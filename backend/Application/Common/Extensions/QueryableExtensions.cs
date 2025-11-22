@@ -87,7 +87,7 @@ public static class QueryableExtensions
     /// Use this in admin panels or audit trails where deleted records need to be visible.
     /// </summary>
     /// <example>
-    /// var allOrders = await context.PurchaseOrders
+    /// var allProducts = await context.Products
     ///     .WithDeleted()
     ///     .ToListAsync();
     /// </example>
@@ -102,7 +102,7 @@ public static class QueryableExtensions
     /// Useful for viewing recycle bin or deleted items list in admin panels.
     /// </summary>
     /// <example>
-    /// var deletedOrders = await context.PurchaseOrders
+    /// var deletedProducts = await context.Products
     ///     .OnlyDeleted()
     ///     .ToListAsync();
     /// </example>
@@ -117,7 +117,7 @@ public static class QueryableExtensions
     /// This is the default behavior but can be used for clarity in code.
     /// </summary>
     /// <example>
-    /// var activeOrders = await context.PurchaseOrders
+    /// var activeProducts = await context.Products
     ///     .WithDeleted()
     ///     .OnlyActive() // Override and show only active
     ///     .ToListAsync();

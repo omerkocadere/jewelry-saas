@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -11,15 +12,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     : DbContext(options),
         IApplicationDbContext
 {
-    protected override void OnModelCreating(ModelBuilder builder)
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        base.OnModelCreating(builder);
+        base.OnModelCreating(modelBuilder);
 
         // Apply all configurations from current assembly
-        builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
         // Configure soft delete features (filters + indexes) in one pass
-        ConfigureSoftDeleteFeatures(builder);
+        ConfigureSoftDeleteFeatures(modelBuilder);
     }
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
@@ -29,23 +32,24 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     private static void ConfigureSoftDeleteFeatures(ModelBuilder modelBuilder)
     {
-        // Get all soft-deletable entities once
+        // Get all soft-deletable entity types
         var softDeletableEntityTypes = modelBuilder
             .Model.GetEntityTypes()
             .Where(entityType => typeof(ISoftDeletable).IsAssignableFrom(entityType.ClrType))
+            .Select(entityType => entityType.ClrType)
             .ToList();
 
-        foreach (var entityType in softDeletableEntityTypes)
+        foreach (var clrType in softDeletableEntityTypes)
         {
             // 1. Apply global query filter: entity => !entity.IsDeleted
-            var parameter = Expression.Parameter(entityType.ClrType, "entity");
+            var parameter = Expression.Parameter(clrType, "entity");
             var isDeletedProperty = Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted));
             var notDeleted = Expression.Not(isDeletedProperty);
             var lambda = Expression.Lambda(notDeleted, parameter);
-            modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
+            modelBuilder.Entity(clrType).HasQueryFilter(lambda);
 
             // 2. Add performance index on IsDeleted column
-            modelBuilder.Entity(entityType.ClrType).HasIndex(nameof(ISoftDeletable.IsDeleted));
+            modelBuilder.Entity(clrType).HasIndex(nameof(ISoftDeletable.IsDeleted));
         }
     }
 }
