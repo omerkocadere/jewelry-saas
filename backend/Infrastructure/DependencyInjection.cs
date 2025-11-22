@@ -1,0 +1,30 @@
+using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Infrastructure.Authentication;
+using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Services.Caching;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KuyumSmart.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IWebHostEnvironment env
+    )
+    {
+        // Register common infrastructure services
+        services.AddMemoryCache();
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<ICacheService, MemoryCacheService>();
+
+        services.AddDatabase(configuration, env);
+        services.AddAuthenticationServices();
+
+        return services;
+    }
+}

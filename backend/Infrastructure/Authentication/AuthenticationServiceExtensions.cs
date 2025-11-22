@@ -8,7 +8,7 @@ public static class AuthenticationServiceExtensions
     public static IServiceCollection AddAuthenticationServices(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, UserContext>();
+        services.AddScoped<ICurrentUser, CurrentUser>();
 
         return services;
     }

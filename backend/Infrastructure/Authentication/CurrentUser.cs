@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Infrastructure.Authentication;
 
-internal sealed class UserContext(IHttpContextAccessor httpContextAccessor) : ICurrentUser
+internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
 {
     public int? UserId => httpContextAccessor.HttpContext?.User.GetUserId();
 
