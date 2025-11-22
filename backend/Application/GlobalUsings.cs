@@ -1,0 +1,9 @@
+global using FluentValidation;
+global using KuyumSmart.Application.Common.Interfaces;
+global using KuyumSmart.Application.Common.Interfaces.Authentication;
+global using KuyumSmart.Application.Common.Interfaces.Messaging;
+global using KuyumSmart.Domain.Common;
+global using Mapster;
+global using MediatR;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.Extensions.Logging;
