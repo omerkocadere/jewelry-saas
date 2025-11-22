@@ -1,0 +1,312 @@
+# KuyumSmart Backend - Copilot Instructions
+
+## Project Overview
+
+KuyumSmart is a jewelry store management system built with .NET 10, following Clean Architecture principles with vertical slice organization. The backend uses Minimal APIs with custom endpoint grouping, Entity Framework Core 10 with SQL Server, and implements a functional Result pattern for error handling.
+
+## Architecture & Project Structure
+
+### Four-Layer Clean Architecture
+
+```
+Domain/         → Core entities, Result types, base classes (no dependencies)
+Application/    → CQRS handlers (MediatR), DTOs, interfaces, behaviors
+Infrastructure/ → EF Core, authentication, caching, external services
+Api/            → Minimal API endpoints, extensions, global exception handling
+```
+
+**Critical Pattern**: Dependencies flow inward (Api → Application → Domain). Infrastructure implements Application interfaces.
+
+### Dependency Injection Flow
+
+- `Application/DependencyInjection.cs`: Registers MediatR, Mapster, FluentValidation, and 5 pipeline behaviors
+- `Infrastructure/DependencyInjection.cs`: Registers DbContext, authentication, caching services
+- `Api/Program.cs`: Calls `.AddApplication()`, `.AddInfrastructure()`, then adds custom extensions
+
+## Domain Layer Patterns
+
+### Entity Hierarchy
+
+All entities inherit from one of these base classes:
+
+```csharp
+BaseEntity<T>              → Just Id property
+BaseAuditableEntity<T>     → Adds Created, CreatedBy, LastModified, LastModifiedBy
+FullAuditableEntity<T>     → Adds IsDeleted, DeletedAt, DeletedBy (soft delete)
+```
+
+**Example**: `Product : FullAuditableEntity<int>` (or `PurchaseOrder : FullAuditableEntity<Guid>`)
+
+### Result Pattern (Functional Error Handling)
+
+Never throw exceptions for business logic failures. Use `Result` or `Result<T>`:
+
+```csharp
+// In handlers/services
+public Result<Product> GetProduct(int id)
+{
+    var product = _db.Products.Find(id);
+    if (product is null)
+        return Result.Failure<Product>(ProductErrors.NotFound);
+
+    return Result.Success(product);
+}
+```
+
+**Error Types**: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, Failure
+
+### Domain Errors Pattern
+
+**CRITICAL**: Never create errors inline using `Error.NotFound()` or similar methods. Always define errors as static readonly fields in domain-specific error classes.
+
+#### Error Code Naming Convention (Hierarchical & Traceable)
+
+Use hierarchical naming for precise log tracing: `{Entity}.{Feature}.{ErrorType}`
+
+```csharp
+// ✅ CORRECT - Define in Domain/{Context}/{Entity}Errors.cs
+public static class ProductErrors
+{
+    // Feature-specific errors - always include the feature/operation context
+    public static readonly Error InvalidPrice = Error.Validation(
+        "Product.Create.InvalidPrice",
+        "Product price must be greater than zero."
+    );
+
+    public static readonly Error StockInsufficient = Error.Problem(
+        "Product.Stock.Insufficient",
+        "Insufficient stock quantity."
+    );
+}
+
+public static class PurchaseOrderErrors
+{
+    // Context-specific: when creating purchase order, product not found
+    public static readonly Error ProductNotFound = Error.NotFound(
+        "PurchaseOrder.Create.ProductNotFound",
+        "The specified product for the order was not found."
+    );
+}
+
+// ✅ Usage in handlers
+return Result.Failure<Product>(ProductErrors.InvalidPrice);
+
+// ❌ WRONG - Never do this (inline error creation)
+return Result.Failure<Product>(Error.NotFound("Product.NotFound", "Product not found"));
+
+// ❌ WRONG - Too generic, can't trace to specific feature
+public static readonly Error NotFound = Error.NotFound("Product.NotFound", "...");
+```
+
+**Benefits**:
+
+- **Pinpoint Debugging**: When you see `"Product.Create.InvalidPrice"` in logs, you go directly to the related code
+- **Hierarchical Organization**: Entity → Feature → Error Type structure
+- **Centralized & Reusable**: Single definition, multiple usage points
+- **Compile-time Safety**: All usages update automatically when refactoring
+- **No Duplication**: No need to write the same error message in multiple places
+
+**In API endpoints**, convert Results to IResult using `CustomResults.Problem()` or `ResultExtensions.Match()`:
+
+```csharp
+static async Task<IResult> GetProduct(int id, IMediator mediator)
+{
+    var result = await mediator.Send(new GetProductQuery(id));
+    return result.Match(Results.Ok, CustomResults.Problem);
+}
+```
+
+## Application Layer Patterns
+
+### MediatR Pipeline Behaviors (Runs in Order)
+
+1. `UnhandledExceptionBehaviour` - Catches and logs unhandled exceptions
+2. `LoggingBehaviour` - Logs request/response with user context
+3. `ValidationBehaviour` - Runs FluentValidation validators, returns ValidationError
+4. `PerformanceBehaviour` - Warns if requests take >500ms
+5. `CachingBehaviour` - Implements query caching (if handler implements `ICacheableQuery`)
+
+### CQRS Pattern
+
+- **Commands**: Mutate state, return `Result` or `Result<T>`
+- **Queries**: Read-only, return `Result<T>` or DTOs
+- Use Mapster for entity-to-DTO mapping (register mappings in `Application/Common/Mappings/`)
+
+## Infrastructure Layer Patterns
+
+### Entity Framework Core Setup
+
+- **DbContext**: `ApplicationDbContext` - registers `DbSet<T>` properties for aggregate roots
+- **Configurations**: Create `IEntityTypeConfiguration<T>` in `Data/Configurations/` for each entity
+  - Example: `ProductConfiguration` maps `Id` to `UrunId` column, sets precision for decimals
+- **Interceptors**:
+  - `AuditableEntityInterceptor` - Auto-fills Created/Modified timestamps
+  - `SoftDeleteInterceptor` - Sets IsDeleted=true instead of deleting
+- **Soft Delete Query Filter**: Automatically applied to all `ISoftDeletable` entities (filters `IsDeleted == false`)
+
+### Migrations
+
+```bash
+# From backend/Api directory
+dotnet ef migrations add MigrationName --project ../Infrastructure
+dotnet ef database update --project ../Infrastructure
+```
+
+### Connection Strings (User Secrets)
+
+```bash
+dotnet user-secrets init --project Api/Api.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection-string>" --project Api/Api.csproj
+```
+
+## API Layer Patterns
+
+### Endpoint Organization (Convention-Based Discovery)
+
+1. Create class inheriting from `EndpointGroupBase` in `Api/Endpoint/`
+2. Override `GroupName` property (optional - defaults to class name)
+3. Implement `Map(RouteGroupBuilder groupBuilder)` method
+4. Define **named static methods** (not lambdas!) for handlers
+5. Use custom extension methods: `MapGet()`, `MapPost()`, `MapPut()`, `MapDelete()`
+
+**Example**:
+
+```csharp
+public class Products : EndpointGroupBase
+{
+    public override string GroupName => "products";
+
+    public void Map(RouteGroupBuilder group)
+    {
+        group.MapGet(GetProduct, "{id}");
+        group.MapPost(CreateProduct);
+    }
+
+    static async Task<IResult> GetProduct(int id, IMediator mediator)
+    {
+        var result = await mediator.Send(new GetProductQuery(id));
+        return result.Match(
+            onSuccess: product => TypedResults.Ok(product),
+            onFailure: CustomResults.Problem
+        );
+    }
+}
+```
+
+**Why named methods?** The extension methods use `handler.Method.Name` for OpenAPI operation names.
+
+### Global Extensions (Applied in Program.cs)
+
+- `AddExceptionHandling()` / `UseExceptionHandling()` - Global exception handler
+- `AddSecurity()` / `UseSecurity()` - Authentication/authorization middleware
+- `AddOpenApiWithSecurity()` / `UseOpenApiWithSecurity()` - Swagger with auth support
+- `AddCorsPolicy()` / `UseCorsPolicy()` - CORS configuration
+- `MapEndpoints()` - Auto-discovers and registers all `EndpointGroupBase` classes
+
+### Global Usings (Api/GlobalUsings.cs)
+
+Pre-imported in all Api files:
+
+```csharp
+global using KuyumSmart.Api.Common;
+global using KuyumSmart.Application;
+global using KuyumSmart.Domain.Common;
+global using KuyumSmart.Infrastructure;
+global using MediatR;
+```
+
+## Build & Run Commands
+
+### Build & Run
+
+```bash
+# From backend/ directory
+dotnet build KuyumSmart.slnx
+dotnet run --project Api
+
+# Or from backend/Api directory
+dotnet run
+```
+
+### Launch Profiles
+
+- **http**: `http://localhost:5122` - Opens Swagger
+- **https**: `https://localhost:7014` - Opens Swagger (SSL)
+
+### Package Management
+
+- **Centralized Package Versions**: `Directory.Packages.props` defines all package versions
+- **Global Settings**: `Directory.Build.props` sets `net10.0`, `ImplicitUsings`, `Nullable`
+
+## Key Conventions
+
+### Naming
+
+- **Entities**: PascalCase, singular (e.g., `Product`, `PurchaseOrder`)
+- **DTOs**: Suffix with purpose (e.g., `ProductDto`, `CreateProductRequest`)
+- **Handlers**: `{Entity}{Action}Handler` (e.g., `GetProductQueryHandler`)
+- **Endpoints**: Named static methods matching HTTP action (e.g., `GetProduct`, `CreateProduct`)
+
+### Decimal Properties
+
+For financial/precision fields (prices, weights), use `decimal` type in C# and configure precision in EF:
+
+```csharp
+builder.Property(p => p.Fiyat).HasPrecision(18, 2);  // Price: 2 decimals
+builder.Property(p => p.GR).HasPrecision(18, 3);     // Weight: 3 decimals
+```
+
+### String Properties
+
+Always initialize with `= string.Empty;` in entities, or configure as required/optional in EF:
+
+```csharp
+builder.Property(p => p.Kod).HasMaxLength(100).IsRequired();
+```
+
+### Indexes
+
+Add indexes for foreign keys and frequently queried columns:
+
+```csharp
+builder.HasIndex(p => p.Kod);
+builder.HasIndex(p => p.ShortCode);
+```
+
+## Common Tasks
+
+### Adding a New Entity
+
+1. Create entity in `Domain/{Context}/{Entity}.cs` inheriting from appropriate base class
+2. Add `DbSet<Entity>` to `ApplicationDbContext`
+3. Create `{Entity}Configuration : IEntityTypeConfiguration<Entity>` in `Infrastructure/Data/Configurations/`
+4. Run `dotnet ef migrations add Add{Entity}` and `dotnet ef database update`
+
+### Adding a New Endpoint Group
+
+1. Create class inheriting `EndpointGroupBase` in `Api/Endpoint/{GroupName}.cs`
+2. Implement `Map()` method with route definitions
+3. Define handler methods (must be named, not lambdas)
+4. Send MediatR commands/queries, return Results converted to IResult
+
+### Adding a New Feature (CQRS)
+
+1. **Command/Query**: Create record in `Application/{Feature}/{Action}Command.cs`
+2. **Validator**: Create `{Action}CommandValidator : AbstractValidator<{Action}Command>`
+3. **Handler**: Implement `IRequestHandler<{Action}Command, Result<T>>`
+4. **Mapping**: Register Mapster mapping if needed
+5. **Endpoint**: Add handler method to appropriate endpoint group
+
+## Debugging & Logging
+
+- **Serilog**: Configured in `appsettings.json`, logs to `Api/Logs/log-{Date}.txt`
+- **Sensitive Data Logging**: Enabled in Development mode (see `DatabaseServiceExtensions.cs`)
+- **Performance Warnings**: Automatically logged for requests >500ms
+
+## Testing
+
+(No test projects found - add this section when tests are added)
+
+---
+
+**Last Updated**: November 2025 | **Target Framework**: .NET 10.0
