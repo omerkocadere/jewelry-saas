@@ -8,7 +8,7 @@ public static class WebApplicationExtensions
     public static RouteGroupBuilder MapGroup(this WebApplication app, EndpointGroupBase group)
     {
         var groupName = group.GroupName ?? group.GetType().Name;
-        return app.MapGroup($"/api/{groupName}").WithGroupName(groupName).WithTags(groupName);
+        return app.MapGroup($"/api/{groupName}").WithTags(groupName);
     }
 
     public static WebApplication MapEndpoints(this WebApplication app)
