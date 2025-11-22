@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Products.Common;
+
 namespace KuyumSmart.Application.Products;
 
 /// <summary>

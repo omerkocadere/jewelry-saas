@@ -1,6 +1,6 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
-using KuyumSmart.Application.Common.Mappings;
+using Mapster;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application;
@@ -11,8 +11,8 @@ public static class DependencyInjection
     {
         var assembly = Assembly.GetExecutingAssembly();
 
-        // Configure mappings
-        MappingConfig.Configure();
+        // Mapster - Register all IRegister implementations
+        TypeAdapterConfig.GlobalSettings.Scan(assembly);
 
         // MediatR
         services.AddMediatR(config => config.RegisterServicesFromAssembly(assembly));

@@ -8,7 +8,7 @@ public class Product : BaseEntity<int>
     public decimal Has { get; set; }
     public string Kategori { get; set; } = string.Empty;
     public decimal Fiyat { get; set; }
-    public string Fotograf { get; set; } = string.Empty;
+    public byte[]? Fotograf { get; set; } // varbinary from database
     public string ShortCode { get; set; } = string.Empty;
     public string Musteri { get; set; } = string.Empty;
 }

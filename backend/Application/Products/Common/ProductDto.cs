@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Products;
+namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
 /// Data Transfer Object for Product/PurchaseOrder
@@ -13,7 +13,7 @@ public class ProductDto
     public decimal Has { get; set; }
     public string Kategori { get; set; } = string.Empty;
     public decimal Fiyat { get; set; }
-    public string Fotograf { get; set; } = string.Empty;
+    public string? Fotograf { get; set; } // Base64 string for image
     public string ShortCode { get; set; } = string.Empty;
     public string Musteri { get; set; } = string.Empty;
 }

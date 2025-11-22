@@ -1,7 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>KuyumSmart.Api</RootNamespace>
     <AssemblyName>KuyumSmart.Api</AssemblyName>
+    <UserSecretsId>9d913b97-886e-47ed-91f5-a36dee50aaef</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Application\Application.csproj" />

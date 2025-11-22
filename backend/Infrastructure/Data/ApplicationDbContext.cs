@@ -3,7 +3,6 @@ using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
