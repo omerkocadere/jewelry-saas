@@ -1,9 +1,10 @@
 {
-  "runtime": "Net80",
+  "$schema": "http://json.schemastore.org/nswag",
+  "runtime": "Net100",
   "defaultVariables": null,
   "documentGenerator": {
     "fromDocument": {
-      "url": "http://redocly.github.io/redoc/openapi.yaml",
+      "url": "http://localhost:5122/openapi/v1.json",
       "output": null,
       "newLineBehavior": "Auto"
     }
@@ -13,21 +14,21 @@
       "className": "{controller}Client",
       "moduleName": "",
       "namespace": "",
-      "typeScriptVersion": 4.3,
-      "template": "Fetch",
+      "typeScriptVersion": 5.9,
+      "template": "Angular",
       "promiseType": "Promise",
       "httpClass": "HttpClient",
       "withCredentials": false,
       "useSingletonProvider": false,
-      "injectionTokenType": "OpaqueToken",
-      "rxJsVersion": 6.0,
+      "injectionTokenType": "InjectionToken",
+      "rxJsVersion": 7.8,
       "dateTimeType": "Date",
       "nullValue": "Undefined",
       "generateClientClasses": true,
       "generateClientInterfaces": false,
-      "generateOptionalParameters": false,
+      "generateOptionalParameters": true,
       "exportTypes": true,
-      "wrapDtoExceptions": false,
+      "wrapDtoExceptions": true,
       "exceptionClass": "ApiException",
       "clientBaseClass": null,
       "wrapResponses": false,
@@ -44,7 +45,7 @@
       "excludedOperationIds": [],
       "markOptionalProperties": true,
       "generateCloneMethod": false,
-      "typeStyle": "Class",
+      "typeStyle": "Interface",
       "enumStyle": "Enum",
       "useLeafType": false,
       "classTypes": [],
@@ -68,7 +69,7 @@
       "templateDirectory": null,
       "serviceHost": null,
       "serviceSchemes": null,
-      "output": null,
+      "output": "../../angular/src/app/core/api/api-client.ts",
       "newLineBehavior": "Auto"
     },
     "openApiToCSharpClient": {
