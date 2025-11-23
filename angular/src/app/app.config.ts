@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 import Aura from '@primeuix/themes/aura';
 import { providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
-import { API_BASE_URL } from './core/api/api-config';
+import { API_BASE_URL, Client } from './core/api/api-client';
+import { environment } from '../environments/environment';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -18,6 +19,7 @@ export const appConfig: ApplicationConfig = {
         preset: Aura,
       },
     }),
-    { provide: API_BASE_URL, useValue: 'http://localhost:5122' },
+    { provide: API_BASE_URL, useValue: environment.apiUrl },
+    Client,
   ],
 };
