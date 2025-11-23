@@ -43,7 +43,7 @@
       "operationGenerationMode": "MultipleClientsFromOperationId",
       "includedOperationIds": [],
       "excludedOperationIds": [],
-      "markOptionalProperties": true,
+      "markOptionalProperties": false,
       "generateCloneMethod": false,
       "typeStyle": "Interface",
       "enumStyle": "Enum",
