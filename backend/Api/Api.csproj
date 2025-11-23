@@ -4,6 +4,10 @@
     <AssemblyName>KuyumSmart.Api</AssemblyName>
     <UserSecretsId>9d913b97-886e-47ed-91f5-a36dee50aaef</UserSecretsId>
   </PropertyGroup>
+  <!-- Auto-restore local dotnet tools -->
+  <Target Name="RestoreTools" BeforeTargets="Restore">
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(MSBuildProjectDirectory)/.." ContinueOnError="true" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="..\Application\Application.csproj" />
     <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
@@ -11,7 +15,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="NSwag.AspNetCore" />
-
     <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
 </Project>
