@@ -45,7 +45,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         foreach (var dtoType in spDtoTypes)
         {
-            modelBuilder.Entity(dtoType).HasNoKey().ToView(null);
+            var entityBuilder = modelBuilder.Entity(dtoType);
+            entityBuilder.HasNoKey().ToView(null);
+
+            // Configure decimal properties with standard precision to suppress warnings
+            foreach (var property in dtoType.GetProperties())
+            {
+                if (property.PropertyType == typeof(decimal) || property.PropertyType == typeof(decimal?))
+                {
+                    entityBuilder.Property(property.Name).HasPrecision(18, 4);
+                }
+            }
         }
     }
 
