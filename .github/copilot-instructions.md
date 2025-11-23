@@ -1,12 +1,28 @@
-# KuyumSmart Backend - Copilot Instructions
+# KuyumSmart - AI Coding Agent Instructions
 
 ## Project Overview
 
-KuyumSmart is a jewelry store management system built with .NET 10, following Clean Architecture principles with vertical slice organization. The backend uses Minimal APIs with custom endpoint grouping, Entity Framework Core 10 with SQL Server, and implements a functional Result pattern for error handling.
+KuyumSmart is a full-stack jewelry store management system with .NET 10 backend and Angular 21 frontend.
+
+**Architecture**: Clean Architecture with vertical slice organization, functional error handling, and type-safe API contract generation.
+
+**Tech Stack**:
+
+- Backend: .NET 10, Minimal API, EF Core 10, SQL Server, MediatR, Mapster
+- Frontend: Angular 21 (standalone), PrimeNG, Tailwind CSS v4, RxJS 7.8
+- API Contract: NSwag (OpenAPI → TypeScript client generation)
 
 ## Architecture & Project Structure
 
-### Four-Layer Clean Architecture
+### Monorepo Layout
+
+```
+backend/     → .NET 10 Clean Architecture (4 projects)
+angular/     → Angular 21 standalone SPA
+StartKuyumSmart.ps1  → Launches both apps in Windows Terminal
+```
+
+### Backend: Four-Layer Clean Architecture
 
 ```
 Domain/         → Core entities, Result types, base classes (no dependencies)
@@ -217,9 +233,16 @@ global using MediatR;
 
 ## Build & Run Commands
 
-### Build & Run
+### Full Stack Development
 
-```bash
+```powershell
+# Start both apps (from workspace root)
+.\StartKuyumSmart.ps1  # Opens Angular (ng serve) + Backend (dotnet watch) in separate terminals
+```
+
+### Backend Only
+
+```powershell
 # From backend/ directory
 dotnet build KuyumSmart.slnx
 dotnet run --project Api
@@ -228,10 +251,44 @@ dotnet run --project Api
 dotnet run
 ```
 
-### Launch Profiles
+**Launch Profiles**:
 
 - **http**: `http://localhost:5122` - Opens Swagger
 - **https**: `https://localhost:7014` - Opens Swagger (SSL)
+
+### Frontend Only
+
+```powershell
+# From angular/ directory
+npm install --legacy-peer-deps  # First time only
+ng serve  # Runs at http://localhost:4200
+```
+
+### API Client Generation (Critical Integration Point)
+
+**IMPORTANT**: After modifying backend endpoints, regenerate TypeScript clients:
+
+```powershell
+# Backend must be running!
+cd angular
+npm run nswag  # Calls nswag.json, outputs to src/app/core/api/api-client.ts
+```
+
+**Configuration**: `backend/Api/nswag.json`
+
+- Runtime: `Net100` (.NET 10)
+- Source: `http://localhost:5122/openapi/v1.json` (backend must be running)
+- Template: `Angular` (uses HttpClient, DI, RxJS 7.8)
+- Output: `angular/src/app/core/api/api-client.ts`
+- Type Style: `Interface` (DTOs as interfaces, not classes)
+
+**When to regenerate**:
+
+- Added/modified endpoints in backend
+- Changed DTOs/request/response models
+- Updated OpenAPI metadata
+
+**See**: `backend/Api/NSWAG-SETUP.md` for detailed NSwag configuration explanation
 
 ### Package Management
 
@@ -306,6 +363,135 @@ builder.HasIndex(p => p.ShortCode);
 ## Testing
 
 (No test projects found - add this section when tests are added)
+
+---
+
+## Frontend (Angular) Patterns
+
+### Modern Angular 21 Standalone Architecture
+
+**No NgModules**: All components/services use standalone APIs.
+
+**Key Patterns**:
+
+- **Standalone Components**: `@Component({ imports: [...], standalone: true })` (default)
+- **Signal-based Reactivity**: Use `signal()` for state, `computed()` for derived values
+- **Functional DI**: Prefer `inject()` function over constructor injection
+
+### Application Bootstrap
+
+**Entry Point**: `angular/src/main.ts` → `angular/src/app/app.config.ts`
+
+```typescript
+// app.config.ts - All providers registered here
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideHttpClient(), // Modern standalone API (replaces HttpClientModule)
+    provideAnimationsAsync(),
+    providePrimeNG({ theme: { preset: Aura } }),
+    { provide: API_BASE_URL, useValue: "http://localhost:5122" }, // NSwag clients use this
+  ],
+};
+```
+
+**No `app.module.ts`**: Angular 21 uses `ApplicationConfig` with provider functions.
+
+### Styling System
+
+**Tailwind CSS v4** + **PrimeNG** + **PrimeUI Tailwind Plugin**
+
+```css
+/* src/styles.css */
+@import "tailwindcss";
+@import "tailwindcss-primeui"; /* Tailwind utilities for PrimeNG components */
+@import "primeicons/primeicons.css";
+```
+
+**Component Styles**: Use Tailwind utilities in templates, component CSS for overrides.
+
+### API Integration (Type-Safe)
+
+**Generated Client Usage**:
+
+```typescript
+import { Component, inject, signal } from "@angular/core";
+import { ProductsClient } from "./core/api/api-client";
+
+@Component({
+  selector: "app-products",
+  imports: [CommonModule], // Import dependencies here, not in module
+  template: `...`,
+})
+export class ProductsComponent {
+  private productsClient = inject(ProductsClient); // Modern DI
+  products = signal<Product[]>([]); // Signal-based state
+
+  ngOnInit() {
+    this.productsClient.getProductByShortCode("ABC").subscribe({
+      next: (product) => this.products.set([product]),
+      error: (err: ApiException) => console.error(err.status, err.message),
+    });
+  }
+}
+```
+
+**Error Handling**: `ApiException` class (from NSwag) contains `status`, `message`, `response`.
+
+### Component Conventions
+
+- **Selector Prefix**: `app-` (configured in `angular.json`)
+- **File Naming**: `{name}.ts`, `{name}.html`, `{name}.css` (no `.component` suffix in filenames)
+- **Signals over Observables**: For component state (unless async pipe needed)
+
+### Key Dependencies
+
+- **PrimeNG 20.3.0**: UI component library (buttons, tables, dialogs)
+- **RxJS 7.8**: Reactive programming (Observables, operators)
+- **Tailwind CSS 4.1**: Utility-first styling with v4 features
+
+### Angular CLI Commands
+
+```powershell
+ng generate component feature/my-component  # Creates standalone component
+ng generate service core/services/my-service
+ng build  # Production build (outputs to dist/)
+```
+
+---
+
+## Cross-Cutting Concerns
+
+### API Contract Synchronization
+
+**Backend-Driven**: Backend OpenAPI spec is the single source of truth.
+
+**Workflow**:
+
+1. Modify backend endpoint/DTO
+2. Run backend (`dotnet run` from `backend/Api`)
+3. Regenerate client (`npm run nswag` from `angular/`)
+4. Angular now has type-safe access to new API
+
+**Base URL Configuration**:
+
+- Backend exposes: `http://localhost:5122`
+- Frontend consumes: `API_BASE_URL` token in `app.config.ts`
+- NSwag clients inject this token for all HTTP calls
+
+### Error Handling Strategy
+
+**Backend**: Result pattern (no exceptions for business logic)
+**Frontend**: RxJS error operators + ApiException type checking
+
+```typescript
+this.client.getProduct(id).pipe(
+  catchError((err: ApiException) => {
+    if (err.status === 404) return of(null);
+    throw err;
+  })
+);
+```
 
 ---
 
