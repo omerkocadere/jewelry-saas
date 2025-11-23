@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -20,6 +21,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         // Apply all configurations from current assembly
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
+        // Configure keyless entities for stored procedure results
+        ConfigureKeylessEntities(modelBuilder);
+
         // Configure soft delete features (filters + indexes) in one pass
         ConfigureSoftDeleteFeatures(modelBuilder);
     }
@@ -27,6 +31,22 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
         return Database.BeginTransactionAsync(cancellationToken);
+    }
+
+    private static void ConfigureKeylessEntities(ModelBuilder modelBuilder)
+    {
+        // Automatically register all IStoredProcedureDto implementations as keyless entities
+        // (used for stored procedure results - no primary key, not tracked)
+        var applicationAssembly = typeof(IApplicationDbContext).Assembly;
+        var spDtoTypes = applicationAssembly
+            .GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(IStoredProcedureDto).IsAssignableFrom(t))
+            .ToList();
+
+        foreach (var dtoType in spDtoTypes)
+        {
+            modelBuilder.Entity(dtoType).HasNoKey().ToView(null);
+        }
     }
 
     private static void ConfigureSoftDeleteFeatures(ModelBuilder modelBuilder)

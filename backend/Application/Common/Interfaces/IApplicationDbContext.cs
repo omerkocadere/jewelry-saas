@@ -7,6 +7,12 @@ public interface IApplicationDbContext
 {
     DbSet<Product> Products { get; }
 
+    /// <summary>
+    /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).
+    /// </summary>
+    DbSet<TEntity> Set<TEntity>()
+        where TEntity : class;
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

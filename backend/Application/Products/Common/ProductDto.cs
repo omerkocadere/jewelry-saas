@@ -1,10 +1,12 @@
 namespace KuyumSmart.Application.Products.Common;
 
+using System.Text.Json.Serialization;
+
 /// <summary>
 /// Data Transfer Object for Product/PurchaseOrder
 /// Maps Domain entity to API contract
 /// </summary>
-public class ProductDto
+public class ProductDto : IStoredProcedureDto
 {
     public int UrunId { get; set; }
     public string Kod { get; set; } = string.Empty;
@@ -13,7 +15,14 @@ public class ProductDto
     public decimal Has { get; set; }
     public string Kategori { get; set; } = string.Empty;
     public decimal Fiyat { get; set; }
-    public string? Fotograf { get; set; } // Base64 string for image
+
+    // Internal: Binary data from database (not serialized to JSON)
+    [JsonIgnore]
+    public byte[]? Fotograf { get; set; }
+
+    // API: Base64-encoded image for frontend consumption
+    public string? FotografBase64 => Fotograf != null ? Convert.ToBase64String(Fotograf) : null;
+
     public string ShortCode { get; set; } = string.Empty;
     public string Musteri { get; set; } = string.Empty;
 }

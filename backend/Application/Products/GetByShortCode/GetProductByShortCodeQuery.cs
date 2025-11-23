@@ -13,19 +13,16 @@ internal sealed class GetProductByShortCodeQueryHandler(IApplicationDbContext co
         CancellationToken cancellationToken
     )
     {
-        // Stored procedure returns result set - need to materialize first with ToListAsync
-        // Cannot use FirstOrDefaultAsync directly on FromSql (non-composable SQL)
         var products = await context
-            .Products.FromSql($"EXECUTE API_GetUrunByShortCode {request.ShortCode}")
+            .Set<ProductDto>()
+            .FromSql($"EXEC API_GetUrunByShortCode {request.ShortCode}")
             .ToListAsync(cancellationToken);
 
-        var product = products.FirstOrDefault();
-
-        if (product == null)
+        return products.Count switch
         {
-            return Result.Failure<ProductDto>(ProductErrors.NotFound);
-        }
-
-        return product.Adapt<ProductDto>();
+            0 => Result.Failure<ProductDto>(ProductErrors.NotFound),
+            1 => Result.Success(products[0]),
+            _ => Result.Failure<ProductDto>(ProductErrors.MultipleFound),
+        };
     }
 }
