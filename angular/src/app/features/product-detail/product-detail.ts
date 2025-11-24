@@ -1,68 +1,86 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Client, ProductDto, ApiException } from '../../core/api/api-client';
-import { CardModule } from 'primeng/card';
-import { SkeletonModule } from 'primeng/skeleton';
-import { MessageModule } from 'primeng/message';
-import { DividerModule } from 'primeng/divider';
-import { TagModule } from 'primeng/tag';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Button } from 'primeng/button';
+import { catchError, of } from 'rxjs';
+import { ImageModule } from 'primeng/image';
 
 @Component({
   selector: 'app-product-detail',
-  imports: [CommonModule, CardModule, SkeletonModule, MessageModule, DividerModule, TagModule],
+  standalone: true,
+  imports: [CommonModule, ProgressSpinner, Button, ImageModule],
   templateUrl: './product-detail.html',
-  styleUrl: './product-detail.css',
+  styleUrls: ['./product-detail.css'],
 })
 export class ProductDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly apiClient = inject(Client);
+  private readonly router = inject(Router);
+  private readonly client = inject(Client);
 
-  // Signals for reactive state
-  protected product = signal<ProductDto | null>(null);
-  protected loading = signal<boolean>(true);
-  protected error = signal<string | null>(null);
+  product = signal<ProductDto | null>(null);
+  loading = signal<boolean>(true);
+  error = signal<string | null>(null);
 
-  // Computed for image URL with fallback
-  protected imageUrl = computed(() => {
-    const prod = this.product();
-    if (prod?.fotografBase64) {
-      return `data:image/jpeg;base64,${prod.fotografBase64}`;
+  ngOnInit() {
+    const shortCode = this.route.snapshot.queryParamMap.get('sc');
+
+    if (!shortCode) {
+      this.error.set('Ürün kodu bulunamadı');
+      this.loading.set(false);
+      return;
     }
-    return 'https://placehold.co/600x800/e5e7eb/64748b?text=No+Image';
-  });
 
-  ngOnInit(): void {
-    // Read 'sc' query parameter and fetch product
-    this.route.queryParams.subscribe((params) => {
-      const shortCode = params['sc'];
-      if (shortCode) {
-        this.fetchProduct(shortCode);
-      } else {
-        this.error.set('No product code provided. Please add ?sc=CODE to the URL.');
-        this.loading.set(false);
-      }
-    });
+    this.loadProduct(shortCode);
   }
 
-  private fetchProduct(shortCode: string): void {
+  private loadProduct(shortCode: string) {
     this.loading.set(true);
     this.error.set(null);
 
-    this.apiClient.getProductByShortCode(shortCode).subscribe({
-      next: (product) => {
-        this.product.set(product);
-        this.loading.set(false);
-      },
-      error: (err: ApiException) => {
-        if (err.status === 404) {
-          this.error.set('Product not found. Please check the product code.');
-        } else {
-          this.error.set('Failed to load product details. Please try again later.');
-        }
-        this.loading.set(false);
-        console.error('API Error:', err);
-      },
-    });
+    this.client
+      .getProductByShortCode(shortCode)
+      .pipe(
+        catchError((err: ApiException) => {
+          if (err.status === 404) {
+            this.error.set('Ürün bulunamadı');
+          } else {
+            this.error.set('Bir hata oluştu. Lütfen tekrar deneyin.');
+          }
+          this.loading.set(false);
+          return of(null);
+        })
+      )
+      .subscribe({
+        next: (product) => {
+          if (product) {
+            this.product.set(product);
+          }
+          this.loading.set(false);
+        },
+      });
+  }
+
+  goBack() {
+    this.router.navigate(['/']);
+  }
+
+  getImageSrc(base64: string | undefined): string {
+    if (!base64) {
+      return 'assets/placeholder-jewelry.jpg';
+    }
+    return `data:image/jpeg;base64,${base64}`;
+  }
+
+  formatPrice(price: number): string {
+    return new Intl.NumberFormat('tr-TR', {
+      style: 'currency',
+      currency: 'TRY',
+    }).format(price);
+  }
+
+  formatWeight(weight: number): string {
+    return `${weight.toFixed(3)} gr`;
   }
 }
