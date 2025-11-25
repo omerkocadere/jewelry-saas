@@ -1,1 +1,54 @@
+<!-- AUTHENTICATED LAYOUT
+@if (session.isAuthenticated()) {
+<app-nav #navComponent></app-nav>
+
+<div
+  class="pt-16 transition-all duration-300"
+  [class.md:ml-64]="navComponent.sidebarVisible()"
+  [class.md:ml-0]="!navComponent.sidebarVisible()"
+>
+  <router-outlet />
+</div>
+} @else {
+PUBLIC / LOGIN LAYOUT
 <router-outlet />
+} -->
+
+<router-outlet />
+<!-- GLOBAL UI ELEMENTS -->
+
+<!-- 1. Custom Global Dialog (Managed by DialogStore) -->
+<p-dialog
+  [header]="dialog.header()"
+  [visible]="dialog.visible()"
+  (visibleChange)="dialog.close()"
+  [modal]="true"
+  [resizable]="false"
+  [draggable]="false"
+  styleClass="max-w-7xl"
+>
+  <div class="flex items-center gap-3">
+    <!-- String Union Check (No Enums) -->
+    @switch (dialog.severity()) { @case ('error') {
+    <i class="pi pi-times-circle text-red-500 text-2xl"></i>
+    } @case ('warn') {
+    <i class="pi pi-exclamation-triangle text-yellow-500 text-2xl"></i>
+    } @case ('info') {
+    <i class="pi pi-info-circle text-blue-500 text-2xl"></i>
+    } @case ('success') {
+    <i class="pi pi-check-circle text-green-500 text-2xl"></i>
+    } }
+
+    <span class="text-gray-700">{{ dialog.message() }}</span>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button label="OK" icon="pi pi-check" (onClick)="dialog.close()" [autofocus]="true" />
+  </ng-template>
+</p-dialog>
+
+<!-- 2. Toast Messages (Managed by MessageHelper) -->
+<p-toast position="bottom-right" />
+
+<!-- 3. Confirm Dialog (Managed by ConfirmationHelper) -->
+<p-confirmDialog [blockScroll]="false" />

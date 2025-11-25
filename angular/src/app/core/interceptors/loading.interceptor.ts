@@ -1,0 +1,19 @@
+import { HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { finalize } from 'rxjs/operators';
+import { BusyStore } from '../ui';
+
+export const loadingInterceptor: HttpInterceptorFn = (req, next) => {
+  const busyStore = inject(BusyStore);
+
+  // Increment the counter
+  busyStore.show();
+
+  return next(req).pipe(
+    // When the request is completed, whether successful or failed
+    finalize(() => {
+      // Decrement the counter
+      busyStore.hide();
+    })
+  );
+};
