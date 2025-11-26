@@ -11,7 +11,7 @@ public static class CorsExtensions
                 policy =>
                 {
                     policy
-                        .WithOrigins("http://localhost:4200") // Angular default port
+                        .SetIsOriginAllowed(_ => true) // Allow any origin for development/ngrok
                         .AllowAnyMethod()
                         .AllowAnyHeader()
                         // AllowCredentials is CRITICAL for cookie-based auth

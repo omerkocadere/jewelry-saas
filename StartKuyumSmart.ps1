@@ -28,7 +28,12 @@ Log "Starting main Web API..."
 wt -w 0 -d "$WebApiPath" --title "WebApi" pwsh -NoExit -Command "dotnet watch"
 Start-Sleep -Milliseconds 500
 
-Log "Core development environment started (Angular Client + Web API)."
+# Start Cloudflare tunnel (uses config.yml for tunnel configuration)
+Log "Starting Cloudflare tunnel (reading from config.yml)..."
+wt -w 0 --title "Cloudflare Tunnel" pwsh -NoExit -Command "cloudflared tunnel run"
+Start-Sleep -Milliseconds 500
+
+Log "Core development environment started (Angular Client + Web API + Cloudflare tunnel)."
 Log ""
 
 Read-Host "Press Enter to exit"

@@ -1,4 +1,5 @@
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:5122',
+  apiUrl: 'https://api.kuyumsmart.com',
+  // apiUrl: 'http://localhost:5122',
 };
