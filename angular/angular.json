@@ -17,7 +17,7 @@
           "builder": "@angular/build:application",
           "options": {
             "outputPath": {
-              "base": "../backend/API/wwwroot",
+              "base": "../backend/Api/wwwroot",
               "browser": ""
             },
             "browser": "src/main.ts",
