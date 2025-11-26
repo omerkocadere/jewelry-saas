@@ -44,13 +44,13 @@ jobs:
 
       - name: Publish .NET backend
         working-directory: ./backend
-        run: dotnet publish Api/Api.csproj -c Release -o ${{env.DOTNET_ROOT}}/myapp
+        run: dotnet publish Api/Api.csproj -c Release -o "../publish"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: publish
 
   deploy:
     runs-on: windows-latest
