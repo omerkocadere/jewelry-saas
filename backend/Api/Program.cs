@@ -36,6 +36,14 @@ app.UseSerilogRequestLogging();
 
 app.UseHttpsRedirection();
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapEndpoints();
+
+// SPA fallback routing - for Angular client-side routes
+// Creates the lowest priority (int.MaxValue) endpoint with the pattern {*path:nonfile}
+// Returns index.html when directly accessing or refreshing Angular routes
+app.MapFallbackToFile("index.html");
 
 await app.RunAsync();
