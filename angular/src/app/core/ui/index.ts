@@ -7,3 +7,4 @@
 export * from './busy.store';
 export * from './dialog.store';
 export * from './error.store';
+export * from './table.state';
