@@ -15,6 +15,8 @@ public class ProductDto : IStoredProcedureDto
     public decimal Has { get; set; }
     public string Kategori { get; set; } = string.Empty;
     public decimal Fiyat { get; set; }
+    public string Aciklama { get; set; } = string.Empty;
+    public decimal Kur { get; set; }
 
     // Internal: Binary data from database (not serialized to JSON)
     [JsonIgnore]

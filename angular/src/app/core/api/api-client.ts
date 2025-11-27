@@ -92,6 +92,8 @@ export interface ProductDto {
     has: number;
     kategori: string;
     fiyat: number;
+    aciklama: string;
+    kur: number;
     fotografBase64: string | undefined;
     shortCode: string;
     musteri: string;

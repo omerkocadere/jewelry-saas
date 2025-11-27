@@ -30,7 +30,7 @@ Start-Sleep -Milliseconds 500
 
 # Start Cloudflare tunnel (uses config.yml for tunnel configuration)
 Log "Starting Cloudflare tunnel (reading from config.yml)..."
-wt -w 0 --title "Cloudflare Tunnel" pwsh -NoExit -Command "cloudflared tunnel run"
+wt -w 0 --title "Cloudflare Tunnel" pwsh -NoExit -Command "cloudflared tunnel run kuyumsmart"
 Start-Sleep -Milliseconds 500
 
 Log "Core development environment started (Angular Client + Web API + Cloudflare tunnel)."
