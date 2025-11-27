@@ -30,13 +30,13 @@
   <div class="max-w-7xl mx-auto">
     <!-- Main Content -->
 
-    <div class="grid grid-cols-2 lg:grid-cols-2 gap-8 items-stretch">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
       <!-- Image Section -->
-      <div class="relative rounded-3xl overflow-hidden bg-white shadow-2xl">
+      <div class="relative rounded-3xl overflow-hidden bg-white shadow-2xl min-h-0">
         <img
           [src]="getImageSrc(product()!.fotografBase64)"
           [alt]="product()!.kod"
-          class="w-full h-full object-cover object-center"
+          class="absolute inset-0 w-full h-full object-cover object-center"
         />
       </div>
 
@@ -44,20 +44,20 @@
       <div class="flex flex-col gap-4">
         <!-- Decorative Background Image -->
         <div class="relative rounded-2xl overflow-hidden shadow-lg">
-          <img src="detail-background.png" alt="" class="w-full h-46 object-cover" />
-          <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center">
+          <img src="detail-background.png" alt="" class="w-full h-36 object-cover" />
+          <div class="absolute inset-x-24 inset-y-0 flex items-center justify-center">
             <span
-              class="text-4xl font-serif font-semibold italic tracking-wide leading-normal text-center text-yellow-600"
+              class="text-3xl font-serif font-semibold italic tracking-wide leading-normal text-center text-yellow-600"
             >
-              KuyumSmart Kuyumculuk
+              {{ product()!.musteri }}
             </span>
           </div>
         </div>
         <!-- Details Card -->
-        <div class="bg-white rounded-3xl p-8 shadow-2xl">
+        <div class="bg-white rounded-3xl p-6 shadow-2xl">
           <div class="flex flex-col">
             <!-- Specifications Grid -->
-            <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="grid grid-cols-3 gap-4 mb-4">
               <!-- Kategori -->
               <div class="bg-slate-100 rounded-2xl p-4 shadow-md">
                 <div class="text-xs text-slate-600 font-medium mb-1">Kategori</div>
@@ -70,17 +70,19 @@
                 <div class="text-sm text-slate-900 font-bold">{{ product()!.ayar }}</div>
               </div>
 
-              <!-- Taş -->
-              <div class="bg-slate-100 rounded-2xl p-4 shadow-md">
-                <div class="text-xs text-slate-600 font-medium mb-1">Has</div>
-                <div class="text-sm text-slate-900 font-bold">{{ product()!.has }} gr</div>
-              </div>
-
               <!-- Weight -->
               <div class="bg-slate-100 rounded-2xl p-4 shadow-md">
                 <div class="text-xs text-slate-600 font-medium mb-1">Ağırlık</div>
                 <div class="text-sm text-slate-900 font-semibold">
                   {{ formatWeight(product()!.gr) }}
+                </div>
+              </div>
+
+              <!-- Ürün Kodu -->
+              <div class="bg-slate-100 rounded-2xl p-4 shadow-md">
+                <div class="text-xs text-slate-600 font-medium mb-1">Ürün Kodu</div>
+                <div class="text-sm text-slate-900 font-semibold">
+                  {{ product()!.kod }}
                 </div>
               </div>
 
@@ -92,17 +94,15 @@
                 </div>
               </div>
 
-              <!-- Müşteri -->
+              <!-- Has -->
               <div class="bg-slate-100 rounded-2xl p-4 shadow-md">
-                <div class="text-xs text-slate-600 font-medium mb-1">Müşteri</div>
-                <div class="text-sm text-slate-900 font-semibold">
-                  {{ product()!.musteri }}
-                </div>
+                <div class="text-xs text-slate-600 font-medium mb-1">Has</div>
+                <div class="text-sm text-slate-900 font-bold">{{ product()!.has }} gr</div>
               </div>
             </div>
 
             <!-- Açıklama -->
-            <div class="bg-slate-100 rounded-2xl p-4 mb-6 shadow-md">
+            <div class="bg-slate-100 rounded-2xl p-4 mb-4 shadow-md">
               <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
               <div class="text-sm text-slate-900 font-semibold">
                 {{ product()!.aciklama }}
@@ -111,12 +111,14 @@
 
             <!-- Price -->
             <div
-              class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-2xl p-6 shadow-lg"
+              class="relative rounded-2xl p-0.5 bg-linear-to-r from-amber-400 via-yellow-300 to-amber-500 shadow-xl"
             >
-              <div
-                class="text-xl font-bold bg-linear-to-r from-slate-900 via-slate-800 to-black bg-clip-text text-transparent text-center"
-              >
-                {{ formatPrice(product()!.fiyat) }}
+              <div class="bg-linear-to-br from-slate-50 via-slate-100 to-slate-50 rounded-2xl p-6">
+                <div
+                  class="text-3xl font-black bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
+                >
+                  {{ formatPrice(product()!.fiyat) }}
+                </div>
               </div>
             </div>
           </div>
