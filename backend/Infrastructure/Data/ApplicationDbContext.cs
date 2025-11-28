@@ -1,15 +1,17 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
 
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options),
+    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext
 {
     public DbSet<Product> Products => Set<Product>();

@@ -14,4 +14,8 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
     public string? FirstName => httpContextAccessor.HttpContext?.User.GetFirstName();
 
     public string? LastName => httpContextAccessor.HttpContext?.User.GetLastName();
+
+    public IEnumerable<string> Roles => httpContextAccessor.HttpContext?.User.GetRoles() ?? [];
+
+    public bool IsAuthenticated => httpContextAccessor.HttpContext?.User.IsAuthenticated() ?? false;
 }
