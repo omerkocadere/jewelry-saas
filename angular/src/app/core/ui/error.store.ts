@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, signal } from '@angular/core';
 import { ProblemDetails } from '../models';
 
@@ -26,24 +25,23 @@ export class ErrorStore {
     this.#validationErrors.set([]);
   }
 
-  setFromResponse(error: HttpErrorResponse): void {
-    const messages = this.parseErrorResponse(error);
+  /**
+   * Set errors from already parsed error body (e.g., from Blob parsing in interceptor)
+   */
+  setFromParsed(parsed: ProblemDetails): void {
+    const messages = this.parseProblemDetails(parsed);
     this.#validationErrors.set(messages);
   }
 
-  // ============ INTERNAL LOGIC (Refactored) ============
+  // ============ INTERNAL LOGIC ============
 
   /**
    * Main orchestrator for error parsing.
-   * Cognitive Complexity is low because it delegates logic to helpers.
    */
-  private parseErrorResponse(error: HttpErrorResponse): string[] {
-    // 1. Fail-safe for non-object errors
-    if (!error.error || typeof error.error !== 'object') {
-      return [error.message || 'An unknown error occurred.'];
+  private parseProblemDetails(problemDetails: ProblemDetails): string[] {
+    if (!problemDetails || typeof problemDetails !== 'object') {
+      return ['An unknown error occurred.'];
     }
-
-    const problemDetails = error.error as ProblemDetails;
 
     // 2. Try parsing .NET Identity format (Dictionary)
     const dictErrors = this.tryParseDictionaryErrors(problemDetails.errors);
@@ -54,7 +52,7 @@ export class ErrorStore {
     if (arrayErrors.length > 0) return arrayErrors;
 
     // 4. Fallback
-    return [this.getFallbackMessage(problemDetails, error)];
+    return [this.getFallbackMessage(problemDetails)];
   }
 
   // Handles format: { "FieldName": ["Error 1", "Error 2"] }
@@ -63,7 +61,6 @@ export class ErrorStore {
       return [];
     }
 
-    // Modern functional approach: Flatten the values directly
     return Object.values(errors)
       .filter((val): val is string[] => Array.isArray(val))
       .flat();
@@ -81,15 +78,7 @@ export class ErrorStore {
   }
 
   // Determines the final fallback message
-  private getFallbackMessage(
-    problemDetails: ProblemDetails,
-    originalError: HttpErrorResponse
-  ): string {
-    return (
-      problemDetails.detail ||
-      problemDetails.title ||
-      originalError.message ||
-      'An unexpected error occurred.'
-    );
+  private getFallbackMessage(problemDetails: ProblemDetails): string {
+    return problemDetails.detail || problemDetails.title || 'An unexpected error occurred.';
   }
 }

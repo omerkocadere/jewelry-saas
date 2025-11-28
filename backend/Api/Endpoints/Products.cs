@@ -1,6 +1,7 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.GetByShortCode;
+using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -14,7 +15,7 @@ public class Products : EndpointGroupBase
             .WithSummary("Get product by ShortCode")
             .WithDescription("Retrieves product details using stored procedure API_GetUrunByShortCode")
             .Produces<ProductDto>(200)
-            .Produces(404);
+            .Produces<ProblemDetails>(404);
     }
 
     private static async Task<IResult> GetByShortCode(ISender sender, string shortCode)
