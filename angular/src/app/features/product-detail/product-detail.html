@@ -11,16 +11,35 @@
 
   <!-- Error State -->
   @else if (error()) {
-  <div class="flex items-center justify-center h-full">
-    <div class="text-center p-8 max-w-md">
-      <i class="pi pi-exclamation-circle text-6xl text-red-500 mb-4 block"></i>
-      <h2 class="text-3xl font-bold text-slate-900 mb-2">Üzgünüz</h2>
-      <p class="text-lg text-slate-600 mb-6">{{ error() }}</p>
+  <div class="flex items-center justify-center h-full p-4">
+    <div
+      class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl p-10 max-w-md w-full text-center border border-white/60 relative overflow-hidden"
+    >
+      <!-- Decorative Top Line -->
+      <div
+        class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-amber-600 via-yellow-400 to-amber-600"
+      ></div>
+
+      <!-- Icon -->
+      <div
+        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
+      >
+        <i class="pi pi-info-circle text-4xl text-amber-600/80 -rotate-3"></i>
+      </div>
+
+      <h2 class="text-2xl font-bold text-slate-800 mb-3">Bilgi</h2>
+      <p class="text-slate-500 mb-8 text-lg font-light leading-relaxed">
+        {{ error() }}
+      </p>
+
       <p-button
-        label="Ana Sayfaya Dön"
-        icon="pi pi-home"
+        label="Listeye Geri Dön"
+        icon="pi pi-arrow-left"
         (onClick)="goBack()"
-        styleClass="p-button-outlined"
+        variant="outlined"
+        severity="secondary"
+        fluid
+        styleClass="p-button-outlined justify-center border-slate-300  hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 transition-all duration-300"
       >
       </p-button>
     </div>
