@@ -19,32 +19,67 @@ PUBLIC / LOGIN LAYOUT
 
 <!-- 1. Custom Global Dialog (Managed by DialogStore) -->
 <p-dialog
-  [header]="dialog.header()"
   [visible]="dialog.visible()"
   (visibleChange)="dialog.close()"
   [modal]="true"
   [resizable]="false"
   [draggable]="false"
-  styleClass="max-w-7xl"
+  styleClass="max-w-7xl "
+  [showHeader]="false"
 >
-  <div class="flex items-center gap-3">
-    <!-- String Union Check (No Enums) -->
+  <div class="relative">
+    <!-- Decorative Top Line - Severity-based gradient -->
     @switch (dialog.severity()) { @case ('error') {
-    <i class="pi pi-times-circle text-red-500 text-2xl"></i>
+    <div
+      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-red-600 via-red-400 to-red-600"
+    ></div>
     } @case ('warn') {
-    <i class="pi pi-exclamation-triangle text-yellow-500 text-2xl"></i>
+    <div
+      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-yellow-600 via-yellow-400 to-yellow-600"
+    ></div>
     } @case ('info') {
-    <i class="pi pi-info-circle text-blue-500 text-2xl"></i>
+    <div
+      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-blue-600 via-blue-400 to-blue-600"
+    ></div>
     } @case ('success') {
-    <i class="pi pi-check-circle text-green-500 text-2xl"></i>
+    <div
+      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-green-600 via-green-400 to-green-600"
+    ></div>
     } }
 
-    <span class="text-gray-700">{{ dialog.message() }}</span>
-  </div>
+    <div class="p-4">
+      <!-- Icon Container -->
+      <div
+        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
+      >
+        @switch (dialog.severity()) { @case ('error') {
+        <i class="pi pi-times-circle text-4xl text-red-500"></i>
+        } @case ('warn') {
+        <i class="pi pi-exclamation-triangle text-4xl text-yellow-500"></i>
+        } @case ('info') {
+        <i class="pi pi-info-circle text-4xl text-blue-500"></i>
+        } @case ('success') {
+        <i class="pi pi-check-circle text-4xl text-green-500"></i>
+        } }
+      </div>
 
-  <ng-template pTemplate="footer">
-    <p-button label="OK" icon="pi pi-check" (onClick)="dialog.close()" [autofocus]="true" />
-  </ng-template>
+      <!-- Header -->
+      <h2 class="text-2xl font-bold text-slate-800 mb-3">{{ dialog.header() }}</h2>
+
+      <!-- Message -->
+      <p class="text-slate-500 mb-8 font-light leading-relaxed">{{ dialog.message() }}</p>
+
+      <!-- Footer Button -->
+      <p-button
+        label="Tamam"
+        icon="pi pi-check"
+        (onClick)="dialog.close()"
+        [autofocus]="true"
+        fluid
+        styleClass="justify-center"
+      />
+    </div>
+  </div>
 </p-dialog>
 
 <!-- 2. Toast Messages (Managed by MessageHelper) -->
