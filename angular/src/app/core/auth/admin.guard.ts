@@ -4,7 +4,9 @@ import { SessionStore } from './session.store';
 
 /**
  * Guard to protect admin-only routes.
- * Ensures the user is authenticated and has the 'ADMIN' role.
+ * Ensures the user is authenticated and has the 'Admin' role.
+ *
+ * Role names should match backend IdentityRole names (case-sensitive).
  */
 export const adminGuard: CanActivateFn = (route, state) => {
   const session = inject(SessionStore);
@@ -18,13 +20,12 @@ export const adminGuard: CanActivateFn = (route, state) => {
     return false;
   }
 
-  // 2. Check for Admin privileges
-  // We use the helper method from SessionStore
-  if (session.hasRole('ADMIN')) {
+  // 2. Check for Admin privileges using shorthand method
+  if (session.isAdmin()) {
     return true;
   }
 
-  // 3. Redirect unauthorized users (e.g., standard workers)
-  router.navigate(['/assignment']);
+  // 3. Redirect unauthorized users to home/dashboard
+  router.navigate(['/']);
   return false;
 };

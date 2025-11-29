@@ -1,9 +1,10 @@
 /**
  * Authentication - Barrel Export
  *
- * Authentication guards and session management
+ * Authentication guards, services and session management
  */
 
 export * from './admin.guard';
 export * from './auth.guard';
+export * from './auth.service';
 export * from './session.store';

@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Common;
 using Microsoft.AspNetCore.Identity;
 
 namespace KuyumSmart.Infrastructure.Identity;
@@ -23,15 +22,4 @@ public class ApplicationUser : IdentityUser<int>, IUser
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public int? DeletedBy { get; set; }
-
-    /// <summary>
-    /// Refresh token for JWT authentication.
-    /// Stored securely and used to issue new access tokens.
-    /// </summary>
-    public string? RefreshToken { get; set; }
-
-    /// <summary>
-    /// Expiration time of the current refresh token.
-    /// </summary>
-    public DateTimeOffset? RefreshTokenExpiryTime { get; set; }
 }

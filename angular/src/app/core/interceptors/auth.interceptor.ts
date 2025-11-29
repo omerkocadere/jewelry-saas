@@ -1,0 +1,141 @@
+import {
+  HttpErrorResponse,
+  HttpEvent,
+  HttpHandlerFn,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
+import { inject } from '@angular/core';
+import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/auth.service';
+
+/**
+ * Token refresh state management
+ * Used to queue requests while token is being refreshed
+ */
+let isRefreshing = false;
+const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+
+/**
+ * Auth endpoints that don't require authorization header.
+ * These are relative paths that will be matched against the full URL.
+ */
+const AUTH_ENDPOINTS = ['/login', '/register', '/refresh'] as const;
+
+/**
+ * Authentication Interceptor
+ *
+ * Responsibilities:
+ * 1. Adds Authorization: Bearer <token> header to API requests
+ * 2. Handles 401 responses by attempting token refresh
+ * 3. Queues requests while refresh is in progress
+ * 4. Calls logout() if refresh fails (redirects to login)
+ *
+ * Skips:
+ * - Login/register/refresh endpoints (they don't need auth)
+ * - Non-API requests (external URLs)
+ */
+export const authInterceptor: HttpInterceptorFn = (
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn
+): Observable<HttpEvent<unknown>> => {
+  const authService = inject(AuthService);
+
+  // Only intercept requests to our API
+  if (!isApiRequest(req.url)) {
+    return next(req);
+  }
+
+  // Skip auth for login, register, and refresh endpoints
+  if (isAuthEndpoint(req.url)) {
+    return next(req);
+  }
+
+  // Add token if available
+  const token = authService.getAccessToken();
+  const authReq = token ? addTokenToRequest(req, token) : req;
+
+  return next(authReq).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === 401) {
+        return handle401Error(req, next, authService);
+      }
+      throw error;
+    })
+  );
+};
+
+/**
+ * Check if the URL is an API request (matches environment.apiUrl)
+ */
+function isApiRequest(url: string): boolean {
+  return url.startsWith(environment.apiUrl) || url.startsWith('/api');
+}
+
+/**
+ * Check if the URL is an auth endpoint (login, register, refresh)
+ */
+function isAuthEndpoint(url: string): boolean {
+  return AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+}
+
+/**
+ * Clone request with Authorization header
+ */
+function addTokenToRequest<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
+  return req.clone({
+    setHeaders: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+/**
+ * Handle 401 error by attempting token refresh.
+ * Queues subsequent requests while refresh is in progress.
+ */
+function handle401Error(
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  authService: AuthService
+): Observable<HttpEvent<unknown>> {
+  if (!isRefreshing) {
+    isRefreshing = true;
+    refreshTokenSubject.next(null);
+
+    // No refresh token available - logout silently
+    if (!authService.hasRefreshToken()) {
+      isRefreshing = false;
+      authService.logout();
+      return EMPTY;
+    }
+
+    // Attempt to refresh the token
+    return authService.refreshToken().pipe(
+      switchMap((response) => {
+        isRefreshing = false;
+
+        if (response?.accessToken) {
+          refreshTokenSubject.next(response.accessToken);
+          return next(addTokenToRequest(req, response.accessToken));
+        }
+
+        authService.logout();
+        return EMPTY;
+      }),
+      catchError(() => {
+        isRefreshing = false;
+        authService.logout();
+        return EMPTY;
+      })
+    );
+  }
+
+  // Already refreshing - wait for new token then retry
+  return refreshTokenSubject.pipe(
+    filter((token): token is string => token !== null),
+    take(1),
+    switchMap((token) => next(addTokenToRequest(req, token)))
+  );
+}
