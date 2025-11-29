@@ -28,7 +28,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   // ============ SETUP ============
   const startTime = Date.now();
   const requestId = generateRequestId();
-  const isAccountRequest = req.url.includes('/account');
+  const isAccountRequest = req.url.includes('/identity');
   const suppressToast = req.context.get(SUPPRESS_ERROR_TOAST);
 
   errorStore.clearErrors();

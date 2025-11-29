@@ -903,6 +903,7 @@ export interface RegisterRequest {
 
 export interface RegisterUserCommand {
     storeName: string;
+    userName: string;
     email: string;
     password: string;
 

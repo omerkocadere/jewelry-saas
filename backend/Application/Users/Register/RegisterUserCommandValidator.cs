@@ -9,22 +9,32 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
     {
         RuleFor(x => x.StoreName)
             .NotEmpty()
-            .WithMessage("Store name is required.")
+            .WithMessage("Mağaza adı zorunludur.")
             .MaximumLength(200)
-            .WithMessage("Store name must not exceed 200 characters.");
+            .WithMessage("Mağaza adı 200 karakterden fazla olamaz.");
+
+        RuleFor(x => x.UserName)
+            .NotEmpty()
+            .WithMessage("Kullanıcı adı zorunludur.")
+            .MinimumLength(3)
+            .WithMessage("Kullanıcı adı en az 3 karakter olmalıdır.")
+            .MaximumLength(50)
+            .WithMessage("Kullanıcı adı 50 karakterden fazla olamaz.")
+            .Matches("^[a-zA-Z0-9_]+$")
+            .WithMessage("Kullanıcı adı yalnızca harf, rakam ve alt çizgi içerebilir.");
 
         RuleFor(x => x.Email)
             .NotEmpty()
-            .WithMessage("Email is required.")
+            .WithMessage("E-posta adresi zorunludur.")
             .EmailAddress()
-            .WithMessage("Please enter a valid email address.")
+            .WithMessage("Lütfen geçerli bir e-posta adresi girin.")
             .MaximumLength(256)
-            .WithMessage("Email must not exceed 256 characters.");
+            .WithMessage("E-posta adresi 256 karakterden fazla olamaz.");
 
         RuleFor(x => x.Password)
             .NotEmpty()
-            .WithMessage("Password is required.")
+            .WithMessage("Şifre zorunludur.")
             .MinimumLength(6)
-            .WithMessage("Password must be at least 6 characters long.");
+            .WithMessage("Şifre en az 6 karakter olmalıdır.");
     }
 }

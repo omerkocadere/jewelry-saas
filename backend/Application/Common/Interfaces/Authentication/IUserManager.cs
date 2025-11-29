@@ -12,15 +12,26 @@ public interface IUserManager
     Task<IUser?> FindByEmailAsync(string email);
 
     /// <summary>
+    /// Find user by username.
+    /// </summary>
+    Task<IUser?> FindByUserNameAsync(string userName);
+
+    /// <summary>
     /// Find user by ID.
     /// </summary>
     Task<IUser?> FindByIdAsync(int userId);
 
     /// <summary>
-    /// Create a new user with email and password.
+    /// Create a new user with username, email and password.
     /// Returns the new user's ID on success.
     /// </summary>
-    Task<Result<int>> CreateUserAsync(string email, string password, string firstName = "", string lastName = "");
+    Task<Result<int>> CreateUserAsync(
+        string userName,
+        string email,
+        string password,
+        string firstName = "",
+        string lastName = ""
+    );
 
     /// <summary>
     /// Add user to a role.

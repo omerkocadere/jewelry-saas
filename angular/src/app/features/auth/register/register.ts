@@ -19,6 +19,7 @@ import { Client, LoginRequest, RegisterUserCommand } from '../../../core/api/api
 import { AuthService } from '../../../core/auth/auth.service';
 import { ErrorStore } from '../../../core/ui/error.store';
 import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
+import { FieldConfig } from '../../../shared/components/field-errors/validation.helper';
 
 /**
  * Custom validator to check if password and confirmPassword match.
@@ -72,10 +73,24 @@ export class Register {
   // Form state
   readonly loading = signal(false);
 
+  // Custom validation messages
+  readonly userNameConfig: FieldConfig = {
+    messages: { pattern: 'Sadece harf, rakam ve alt çizgi kullanılabilir.' },
+  };
+
   // Reactive form with validation
   readonly registerForm: FormGroup = this.fb.group(
     {
       storeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
+      userName: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(50),
+          Validators.pattern(/^\w+$/),
+        ],
+      ],
       email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required]],
@@ -91,7 +106,7 @@ export class Register {
    */
   onSubmit(): void {
     // Mark all fields as touched to show validation errors
-    this.registerForm.markAllAsTouched();
+    this.registerForm.markAllAsDirty();
 
     if (this.registerForm.invalid) {
       return;
@@ -100,16 +115,17 @@ export class Register {
     this.loading.set(true);
     this.errorStore.clearErrors();
 
-    const { confirmPassword, ...registerCommand } = this.registerForm.value;
+    const registerCommand: RegisterUserCommand = { ...this.registerForm.value };
 
     // Register, then auto-login
     this.apiClient
-      .registerUser(registerCommand as RegisterUserCommand)
+      .registerUser(registerCommand)
       .pipe(
         // After successful registration, login with same credentials
+        // Identity API uses 'email' field as userName internally
         switchMap(() => {
           const loginRequest: LoginRequest = {
-            email: registerCommand.email,
+            email: registerCommand.userName, // Identity API expects userName in email field
             password: registerCommand.password,
             twoFactorCode: undefined,
             twoFactorRecoveryCode: undefined,

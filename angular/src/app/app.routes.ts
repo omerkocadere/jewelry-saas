@@ -10,5 +10,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
   },
-  { path: '', redirectTo: '/', pathMatch: 'full' },
+  // Default route - redirect to register for now (will be dashboard later)
+  { path: '', redirectTo: 'register', pathMatch: 'full' },
 ];

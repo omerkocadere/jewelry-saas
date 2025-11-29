@@ -22,12 +22,18 @@ internal sealed partial class UserManagerService(
         return await userManager.FindByEmailAsync(email);
     }
 
+    public async Task<IUser?> FindByUserNameAsync(string userName)
+    {
+        return await userManager.FindByNameAsync(userName);
+    }
+
     public async Task<IUser?> FindByIdAsync(int userId)
     {
         return await userManager.FindByIdAsync(userId.ToString());
     }
 
     public async Task<Result<int>> CreateUserAsync(
+        string userName,
         string email,
         string password,
         string firstName = "",
@@ -36,7 +42,7 @@ internal sealed partial class UserManagerService(
     {
         var user = new ApplicationUser
         {
-            UserName = email,
+            UserName = userName,
             Email = email,
             FirstName = firstName,
             LastName = lastName,

@@ -18,7 +18,7 @@ export interface ValidationErrorConfig {
 
 export interface FieldConfig {
   label?: string;
-  messages?: ValidationErrorConfig; // 'messages' is more understandable than 'errors'
+  messages?: ValidationErrorConfig;
 }
 
 @Injectable({
@@ -27,14 +27,14 @@ export interface FieldConfig {
 export class ValidationHelper {
   // ============ DEFAULT MESSAGES ============
   private readonly defaultMessages: ValidationErrorConfig = {
-    required: '{label} is required.',
-    email: 'Please enter a valid email address.',
-    minlength: 'Must be at least {requiredLength} characters.',
-    maxlength: 'Must not exceed {requiredLength} characters.',
-    pattern: 'Invalid format.',
-    min: 'Minimum value is {min}.',
-    max: 'Maximum value is {max}.',
-    passwordMismatch: 'Passwords do not match.',
+    required: '{label} zorunludur.',
+    email: 'Lütfen geçerli bir e-posta adresi girin.',
+    minlength: 'En az {requiredLength} karakter olmalıdır.',
+    maxlength: '{requiredLength} karakterden fazla olamaz.',
+    pattern: 'Geçersiz format.',
+    min: 'Minimum değer {min} olmalıdır.',
+    max: 'Maksimum değer {max} olmalıdır.',
+    passwordMismatch: 'Şifreler eşleşmiyor.',
   };
 
   // ============ PUBLIC METHODS ============
@@ -67,7 +67,7 @@ export class ValidationHelper {
       }
     }
 
-    return `${label} is invalid.`;
+    return `${label} geçersiz.`;
   }
 
   // ============ PRIVATE LOGIC ============
