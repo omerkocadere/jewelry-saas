@@ -1,0 +1,126 @@
+<div
+  class="min-h-screen flex items-center justify-center bg-linear-to-br from-surface-50 to-surface-100 dark:from-surface-900 dark:to-surface-800 p-4"
+>
+  <div class="w-full max-w-md">
+    <!-- Logo & Title -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary mb-4">
+        <i class="pi pi-shop text-3xl text-primary-contrast"></i>
+      </div>
+      <h1 class="text-3xl font-bold text-surface-900 dark:text-surface-0">Create Account</h1>
+      <p class="text-surface-500 dark:text-surface-400 mt-2">
+        Register your jewelry store to get started
+      </p>
+    </div>
+
+    <!-- Card -->
+    <p-card styleClass="shadow-lg">
+      <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-6">
+        <!-- Store Name -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="storeName"
+              formControlName="storeName"
+              class="w-full"
+              autocomplete="off"
+            />
+            <label for="storeName">Store Name</label>
+          </p-floatlabel>
+          <app-field-errors for="storeName" label="Store name" />
+        </div>
+
+        <!-- Email -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="email"
+              formControlName="email"
+              type="email"
+              class="w-full"
+              autocomplete="email"
+            />
+            <label for="email">Email Address</label>
+          </p-floatlabel>
+          <app-field-errors for="email" label="Email" />
+        </div>
+
+        <!-- Password -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-password
+              id="password"
+              formControlName="password"
+              [toggleMask]="true"
+              [feedback]="true"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+              promptLabel="Enter a password"
+              weakLabel="Weak"
+              mediumLabel="Medium"
+              strongLabel="Strong"
+            />
+            <label for="password">Password</label>
+          </p-floatlabel>
+          <app-field-errors for="password" label="Password" />
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-password
+              id="confirmPassword"
+              formControlName="confirmPassword"
+              [toggleMask]="true"
+              [feedback]="false"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+            />
+            <label for="confirmPassword">Confirm Password</label>
+          </p-floatlabel>
+          <app-field-errors for="confirmPassword" label="Confirm password" />
+        </div>
+
+        <!-- API Validation Errors -->
+        @for (error of errorStore.validationErrors(); track error) {
+        <p-message severity="error" size="small" variant="simple" styleClass="w-full">
+          {{ error }}
+        </p-message>
+        }
+
+        <!-- Submit Button -->
+        <p-button
+          type="submit"
+          label="Create Account"
+          [loading]="loading()"
+          styleClass="w-full"
+          icon="pi pi-user-plus"
+          [disabled]="loading()"
+        />
+
+        <!-- Divider -->
+        <div class="flex items-center gap-4">
+          <div class="flex-1 h-px bg-surface-200 dark:bg-surface-700"></div>
+          <span class="text-surface-500 text-sm">or</span>
+          <div class="flex-1 h-px bg-surface-200 dark:bg-surface-700"></div>
+        </div>
+
+        <!-- Login Link -->
+        <div class="text-center">
+          <span class="text-surface-500 dark:text-surface-400">Already have an account? </span>
+          <a routerLink="/login" class="text-primary font-medium hover:underline"> Sign in </a>
+        </div>
+      </form>
+    </p-card>
+
+    <!-- Footer -->
+    <p class="text-center text-surface-400 text-sm mt-6">
+      By registering, you agree to our
+      <a href="#" class="text-primary hover:underline">Terms of Service</a>
+      and
+      <a href="#" class="text-primary hover:underline">Privacy Policy</a>
+    </p>
+  </div>
+</div>
