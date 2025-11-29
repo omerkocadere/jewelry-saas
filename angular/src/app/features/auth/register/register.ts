@@ -9,7 +9,6 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
@@ -18,6 +17,7 @@ import { switchMap } from 'rxjs';
 import { Client, LoginRequest, RegisterUserCommand } from '../../../core/api/api-client';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ErrorStore } from '../../../core/ui/error.store';
+import { AuthCard } from '../auth-card/auth-card';
 import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
 
 /**
@@ -52,11 +52,11 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
     ReactiveFormsModule,
     RouterLink,
     Button,
-    Card,
     FloatLabel,
     InputText,
     Message,
     Password,
+    AuthCard,
     FieldErrors,
   ],
   templateUrl: './register.html',

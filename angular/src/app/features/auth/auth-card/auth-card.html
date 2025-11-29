@@ -1,0 +1,36 @@
+<div
+  class="h-dvh flex items-center justify-center bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 p-2 sm:p-4"
+>
+  <div class="w-full max-w-[90%] sm:max-w-md">
+    <!-- Main Card Container -->
+    <div
+      class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/60 relative overflow-hidden"
+    >
+      <!-- Decorative Top Line -->
+      <div
+        class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-amber-600 via-yellow-400 to-amber-600"
+      ></div>
+
+      <!-- Content -->
+      <div class="p-8 pt-10">
+        <!-- Icon & Title Section -->
+        <div class="text-center mb-8">
+          <!-- Icon Container -->
+          <div
+            class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
+          >
+            <i class="pi pi-{{ icon() }} text-4xl text-amber-600/80"></i>
+          </div>
+
+          <h1 class="text-2xl font-bold text-slate-800 mb-2">{{ title() }}</h1>
+          @if (subtitle()) {
+          <p class="text-slate-500 font-light">{{ subtitle() }}</p>
+          }
+        </div>
+
+        <!-- Form Content (ng-content) -->
+        <ng-content />
+      </div>
+    </div>
+  </div>
+</div>
