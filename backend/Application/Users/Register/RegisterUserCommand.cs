@@ -3,8 +3,7 @@ using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.Register;
 
-public sealed record RegisterUserCommand(string StoreName, string UserName, string Email, string Password)
-    : ICommand<int>;
+public sealed record RegisterUserCommand(string StoreName, string Email, string Password) : ICommand<int>;
 
 public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplicationDbContext dbContext)
     : ICommandHandler<RegisterUserCommand, int>
@@ -13,23 +12,15 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
 
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
-        // Check if username already exists
-        var existingUserByName = await userManager.FindByUserNameAsync(request.UserName);
-        if (existingUserByName is not null)
-        {
-            return Result.Failure<int>(UserErrors.UsernameAlreadyExists);
-        }
-
         // Check if email already exists
-        var existingUserByEmail = await userManager.FindByEmailAsync(request.Email);
-        if (existingUserByEmail is not null)
+        var existingUser = await userManager.FindByEmailAsync(request.Email);
+        if (existingUser is not null)
         {
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
         }
 
-        // Create user
+        // Create user (email is used as username - Identity API default behavior)
         var createResult = await userManager.CreateUserAsync(
-            request.UserName,
             request.Email,
             request.Password,
             firstName: string.Empty,

@@ -13,16 +13,6 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
             .MaximumLength(200)
             .WithMessage("Mağaza adı 200 karakterden fazla olamaz.");
 
-        RuleFor(x => x.UserName)
-            .NotEmpty()
-            .WithMessage("Kullanıcı adı zorunludur.")
-            .MinimumLength(3)
-            .WithMessage("Kullanıcı adı en az 3 karakter olmalıdır.")
-            .MaximumLength(50)
-            .WithMessage("Kullanıcı adı 50 karakterden fazla olamaz.")
-            .Matches("^[a-zA-Z0-9_]+$")
-            .WithMessage("Kullanıcı adı yalnızca harf, rakam ve alt çizgi içerebilir.");
-
         RuleFor(x => x.Email)
             .NotEmpty()
             .WithMessage("E-posta adresi zorunludur.")
