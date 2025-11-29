@@ -4,10 +4,10 @@ import { Observable, catchError, firstValueFrom, of, tap, throwError } from 'rxj
 import {
   AccessTokenResponse,
   Client,
-  InfoResponse,
   LoginRequest,
   RefreshRequest,
   RegisterRequest,
+  UserProfileDto,
 } from '../api/api-client';
 import { SessionStore } from './session.store';
 
@@ -156,16 +156,19 @@ export class AuthService {
   }
 
   /**
-   * Fetch current user info from the server
-   * Uses NSwag-generated Client.infoGET() method (GET /manage/info)
+   * Fetch current user profile from the server
+   * Uses custom /api/users/profile endpoint with extended user info (name, roles)
    */
-  fetchCurrentUser(): Observable<InfoResponse | null> {
+  fetchCurrentUser(): Observable<UserProfileDto | null> {
     if (!this.#accessToken()) {
       return of(null);
     }
 
-    return this.apiClient.infoGET().pipe(
-      tap((user) => this.sessionStore.setUser(user)),
+    return this.apiClient.getUserProfile().pipe(
+      tap((profile) => {
+        this.sessionStore.setUser(profile);
+        this.sessionStore.setRoles(profile.roles);
+      }),
       catchError(() => {
         this.clearTokens();
         return of(null);

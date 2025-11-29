@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { InfoResponse } from '../api/api-client';
+import { UserProfileDto } from '../api/api-client';
 
 /**
  * Session Store - Single source of truth for authentication state
@@ -12,15 +12,14 @@ import { InfoResponse } from '../api/api-client';
  * - User info must be loaded (not null)
  * - Email must exist (required field from Identity API)
  *
- * Note: InfoResponse from Identity API only contains email and isEmailConfirmed.
- * For roles/permissions, create a custom /api/users/profile endpoint.
+ * UserProfileDto contains: id, email, firstName, lastName, fullName, roles, isEmailConfirmed
  */
 @Injectable({
   providedIn: 'root',
 })
 export class SessionStore {
   // Private state
-  readonly #user = signal<InfoResponse | null>(null);
+  readonly #user = signal<UserProfileDto | null>(null);
   readonly #roles = signal<string[]>([]);
   readonly #permissions = signal<string[]>([]);
 
@@ -36,9 +35,11 @@ export class SessionStore {
   });
 
   readonly isEmailConfirmed = computed(() => this.#user()?.isEmailConfirmed ?? false);
+  readonly fullName = computed(() => this.#user()?.fullName ?? '');
+  readonly email = computed(() => this.#user()?.email ?? '');
 
   // State mutations
-  setUser(user: InfoResponse): void {
+  setUser(user: UserProfileDto): void {
     this.#user.set(user);
   }
 

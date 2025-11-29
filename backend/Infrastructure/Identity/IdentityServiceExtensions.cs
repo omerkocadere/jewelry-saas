@@ -65,7 +65,8 @@ public static class IdentityServiceExtensions
                 options.SignIn.RequireConfirmedPhoneNumber = false; // Default: false - Phone verification is optional
             })
             .AddRoles<IdentityRole<int>>()
-            .AddEntityFrameworkStores<ApplicationDbContext>();
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
 
         // Configure Bearer Token options
         // Using .NET defaults as recommended by Microsoft Learn:
