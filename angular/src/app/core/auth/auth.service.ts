@@ -6,7 +6,7 @@ import {
   Client,
   LoginRequest,
   RefreshRequest,
-  RegisterRequest,
+  RegisterUserCommand,
   UserProfileDto,
 } from '../api/api-client';
 import { SessionStore } from './session.store';
@@ -86,11 +86,11 @@ export class AuthService {
   }
 
   /**
-   * Register a new user
-   * Uses NSwag-generated Client.register() method
+   * Register a new user with store
+   * Uses NSwag-generated Client.registerUser() method
    */
-  register(request: RegisterRequest): Observable<void> {
-    return this.apiClient.register(request);
+  register(request: RegisterUserCommand): Observable<void> {
+    return this.apiClient.registerUser(request);
   }
 
   /**

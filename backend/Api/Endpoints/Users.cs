@@ -1,20 +1,25 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.GetProfile;
+using KuyumSmart.Application.Users.Register;
 using KuyumSmart.Infrastructure.Identity;
-using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
 /// Identity endpoints for user authentication and registration.
-/// Uses ASP.NET Core Identity's MapIdentityApi for SPA-friendly JSON endpoints.
+/// Uses ASP.NET Core Identity's MapIdentityApi for login/token endpoints.
+/// Custom /register endpoint includes store creation.
 /// Custom /profile endpoint provides extended user info with roles.
 /// </summary>
 public class Users : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
     {
+        // Map Identity API endpoints to a sub-group to avoid conflicts
+        // This gives us: POST /api/Users/identity/login, /refresh, etc.
+        // We exclude /register since we have our own custom implementation
+
         // MapIdentityApi provides the following endpoints:
         // POST /register - Register a new user
         // POST /login - Login with email/password, returns bearer token
@@ -26,17 +31,36 @@ public class Users : EndpointGroupBase
         // POST /manage/2fa - Enable/disable 2FA
         // GET /manage/info - Get user info (email only)
         // POST /manage/info - Update user info
-        groupBuilder.MapIdentityApi<ApplicationUser>();
+        var identityGroup = groupBuilder.MapGroup("identity");
+        identityGroup.MapIdentityApi<ApplicationUser>();
+
+        // Custom register endpoint - creates user + store
+        // This is at /api/Users/register (not /api/Users/identity/register)
+        groupBuilder
+            .MapPost(Register, "register")
+            .WithName("RegisterUser") // Unique OpenAPI operationId
+            .WithSummary("Register a new user with store")
+            .Produces(StatusCodes.Status201Created)
+            .AllowAnonymous();
 
         // Custom profile endpoint with extended user info
         groupBuilder
             .MapGet(GetProfile, "profile")
-            .WithName("GetUserProfile")
+            .WithName("GetUserProfile") // Unique OpenAPI operationId
             .WithSummary("Get current user profile")
-            .WithDescription("Returns the authenticated user's profile including name and roles. Uses JWT claims.")
-            .Produces<UserProfileDto>(200)
-            .Produces<ProblemDetails>(401)
+            .Produces<UserProfileDto>(StatusCodes.Status200OK)
             .RequireAuthorization();
+    }
+
+    /// <summary>
+    /// Register a new user with their first store.
+    /// After registration, client should call /login to obtain tokens.
+    /// </summary>
+    private static async Task<IResult> Register(RegisterUserCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+
+        return result.Match(Results.Created, CustomResults.Problem);
     }
 
     /// <summary>

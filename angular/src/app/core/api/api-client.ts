@@ -71,6 +71,12 @@ export class Client {
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProductDto;
             return _observableOf(result200);
             }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result404: any = null;
@@ -89,7 +95,7 @@ export class Client {
      * @return OK
      */
     register(body: RegisterRequest): Observable<void> {
-        let url_ = this.baseUrl + "/api/Users/register";
+        let url_ = this.baseUrl + "/api/Users/identity/register";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -148,7 +154,7 @@ export class Client {
      * @return OK
      */
     login(body: LoginRequest, useCookies?: boolean | undefined, useSessionCookies?: boolean | undefined): Observable<AccessTokenResponse> {
-        let url_ = this.baseUrl + "/api/Users/login?";
+        let url_ = this.baseUrl + "/api/Users/identity/login?";
         if (useCookies === null)
             throw new globalThis.Error("The parameter 'useCookies' cannot be null.");
         else if (useCookies !== undefined)
@@ -198,6 +204,12 @@ export class Client {
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AccessTokenResponse;
             return _observableOf(result200);
             }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -210,7 +222,7 @@ export class Client {
      * @return OK
      */
     refresh(body: RefreshRequest): Observable<AccessTokenResponse> {
-        let url_ = this.baseUrl + "/api/Users/refresh";
+        let url_ = this.baseUrl + "/api/Users/identity/refresh";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -252,6 +264,12 @@ export class Client {
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AccessTokenResponse;
             return _observableOf(result200);
             }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -260,12 +278,8 @@ export class Client {
         return _observableOf(null as any);
     }
 
-    /**
-     * @param changedEmail (optional) 
-     * @return OK
-     */
-    mapIdentityApi_api_Users_confirmEmail(userId: string, code: string, changedEmail?: string | undefined): Observable<void> {
-        let url_ = this.baseUrl + "/api/Users/confirmEmail?";
+    mapIdentityApi_api_Users_identity_confirmEmail(userId: string, code: string, changedEmail?: string | undefined): Observable<void> {
+        let url_ = this.baseUrl + "/api/Users/identity/confirmEmail?";
         if (userId === undefined || userId === null)
             throw new globalThis.Error("The parameter 'userId' must be defined and cannot be null.");
         else
@@ -288,11 +302,11 @@ export class Client {
         };
 
         return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processMapIdentityApi_api_Users_confirmEmail(response_);
+            return this.processMapIdentityApi_api_Users_identity_confirmEmail(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processMapIdentityApi_api_Users_confirmEmail(response_ as any);
+                    return this.processMapIdentityApi_api_Users_identity_confirmEmail(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -301,16 +315,18 @@ export class Client {
         }));
     }
 
-    protected processMapIdentityApi_api_Users_confirmEmail(response: HttpResponseBase): Observable<void> {
+    protected processMapIdentityApi_api_Users_identity_confirmEmail(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
+        if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return _observableOf(null as any);
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -324,7 +340,7 @@ export class Client {
      * @return OK
      */
     resendConfirmationEmail(body: ResendConfirmationEmailRequest): Observable<void> {
-        let url_ = this.baseUrl + "/api/Users/resendConfirmationEmail";
+        let url_ = this.baseUrl + "/api/Users/identity/resendConfirmationEmail";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -363,6 +379,12 @@ export class Client {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return _observableOf(null as any);
             }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -375,7 +397,7 @@ export class Client {
      * @return OK
      */
     forgotPassword(body: ForgotPasswordRequest): Observable<void> {
-        let url_ = this.baseUrl + "/api/Users/forgotPassword";
+        let url_ = this.baseUrl + "/api/Users/identity/forgotPassword";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -432,7 +454,7 @@ export class Client {
      * @return OK
      */
     resetPassword(body: ResetPasswordRequest): Observable<void> {
-        let url_ = this.baseUrl + "/api/Users/resetPassword";
+        let url_ = this.baseUrl + "/api/Users/identity/resetPassword";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -489,7 +511,7 @@ export class Client {
      * @return OK
      */
     _2fa(body: TwoFactorRequest): Observable<TwoFactorResponse> {
-        let url_ = this.baseUrl + "/api/Users/manage/2fa";
+        let url_ = this.baseUrl + "/api/Users/identity/manage/2fa";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -553,7 +575,7 @@ export class Client {
      * @return OK
      */
     infoGET(): Observable<InfoResponse> {
-        let url_ = this.baseUrl + "/api/Users/manage/info";
+        let url_ = this.baseUrl + "/api/Users/identity/manage/info";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -613,7 +635,7 @@ export class Client {
      * @return OK
      */
     infoPOST(body: InfoRequest): Observable<InfoResponse> {
-        let url_ = this.baseUrl + "/api/Users/manage/info";
+        let url_ = this.baseUrl + "/api/Users/identity/manage/info";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -674,6 +696,64 @@ export class Client {
     }
 
     /**
+     * Register a new user with store
+     * @return Created
+     */
+    registerUser(body: RegisterUserCommand): Observable<void> {
+        let url_ = this.baseUrl + "/api/Users/register";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processRegisterUser(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processRegisterUser(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processRegisterUser(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 201) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
      * Get current user profile
      * @return OK
      */
@@ -716,11 +796,11 @@ export class Client {
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as UserProfileDto;
             return _observableOf(result200);
             }));
-        } else if (status === 401) {
+        } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -815,6 +895,14 @@ export interface RefreshRequest {
 }
 
 export interface RegisterRequest {
+    email: string;
+    password: string;
+
+    [key: string]: any;
+}
+
+export interface RegisterUserCommand {
+    storeName: string;
     email: string;
     password: string;
 

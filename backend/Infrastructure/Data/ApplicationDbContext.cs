@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Stores;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -15,6 +16,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         IApplicationDbContext
 {
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Store> Stores => Set<Store>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

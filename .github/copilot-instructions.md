@@ -144,6 +144,56 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 
 ### CQRS Pattern
 
+**CRITICAL**: Always use custom interfaces from `Application/Common/Interfaces/Messaging/`, NOT raw MediatR interfaces.
+
+**File Organization**: Keep Command/Query and its Handler in the **same file**. This improves cohesion and makes navigation easier.
+
+```csharp
+// ✅ CORRECT - Command and Handler in same file: Application/Products/CreateProduct.cs
+public record CreateProductCommand(string Name) : ICommand<int>;
+
+public class CreateProductCommandHandler(
+    IApplicationDbContext dbContext
+) : ICommandHandler<CreateProductCommand, int>
+{
+    public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+    {
+        // Implementation
+    }
+}
+
+// ✅ CORRECT - Query and Handler in same file: Application/Products/GetProduct.cs
+public record GetProductQuery(int Id) : IQuery<ProductDto>;
+
+public class GetProductQueryHandler(
+    IApplicationDbContext dbContext
+) : IQueryHandler<GetProductQuery, ProductDto>
+{
+    public async Task<Result<ProductDto>> Handle(GetProductQuery request, CancellationToken cancellationToken)
+    {
+        // Implementation
+    }
+}
+
+// ❌ WRONG - Separate files for Command and Handler
+// CreateProductCommand.cs
+// CreateProductCommandHandler.cs
+
+// ❌ WRONG - Never use raw MediatR interfaces
+public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
+public class GetProductQueryHandler : IRequestHandler<GetProductQuery, Result<ProductDto>> { }
+```
+
+**Available Interfaces**:
+| Interface | Purpose | Returns |
+|-----------|---------|---------|
+| `IQuery<TResponse>` | Read operations | `Result<TResponse>` |
+| `IQueryHandler<TQuery, TResponse>` | Query handler | `Result<TResponse>` |
+| `ICommand` | Write operations (no return value) | `Result` |
+| `ICommand<TResponse>` | Write operations (with return value) | `Result<TResponse>` |
+| `ICommandHandler<TCommand>` | Command handler (no return) | `Result` |
+| `ICommandHandler<TCommand, TResponse>` | Command handler (with return) | `Result<TResponse>` |
+
 - **Commands**: Mutate state, return `Result` or `Result<T>`
 - **Queries**: Read-only, return `Result<T>` or DTOs
 - Use Mapster for entity-to-DTO mapping (register mappings in `Application/Common/Mappings/`)

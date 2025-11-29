@@ -1,12 +1,12 @@
-namespace KuyumSmart.Domain.Workplaces;
+namespace KuyumSmart.Domain.Stores;
 
 /// <summary>
-/// Workplace entity. A user can have zero, one, or multiple workplaces.
+/// Store entity. A user can have zero, one, or multiple stores (jewelry shops).
 /// </summary>
-public class Workplace : FullAuditableEntity<int>
+public class Store : FullAuditableEntity<int>
 {
     /// <summary>
-    /// Workplace name.
+    /// Store name.
     /// </summary>
     public string Name { get; set; } = string.Empty;
 

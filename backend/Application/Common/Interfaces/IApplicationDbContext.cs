@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Stores;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Application.Common.Interfaces;
@@ -6,6 +7,7 @@ namespace KuyumSmart.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     DbSet<Product> Products { get; }
+    DbSet<Store> Stores { get; }
 
     /// <summary>
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).
