@@ -8,6 +8,7 @@ import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
+import { DecorativeLine } from './shared/components/decorative-line/decorative-line';
 
 @Component({
   selector: 'app-root',
@@ -18,6 +19,7 @@ import { ToastModule } from 'primeng/toast';
     ToastModule,
     ConfirmDialogModule,
     DialogModule,
+    DecorativeLine,
     ...PRIMENG_OVERLAY_IMPORTS,
   ],
   templateUrl: './app.html',

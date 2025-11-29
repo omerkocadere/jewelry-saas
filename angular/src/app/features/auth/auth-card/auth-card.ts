@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { DecorativeLine } from '../../../shared/components/decorative-line/decorative-line';
 
 /**
  * Reusable authentication card component with decorative styling.
@@ -17,6 +18,7 @@ import { Component, input } from '@angular/core';
  */
 @Component({
   selector: 'app-auth-card',
+  imports: [DecorativeLine],
   templateUrl: './auth-card.html',
 })
 export class AuthCard {

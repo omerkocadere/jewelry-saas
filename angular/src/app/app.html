@@ -28,24 +28,7 @@ PUBLIC / LOGIN LAYOUT
   [showHeader]="false"
 >
   <div class="relative">
-    <!-- Decorative Top Line - Severity-based gradient -->
-    @switch (dialog.severity()) { @case ('error') {
-    <div
-      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-red-600 via-red-400 to-red-600"
-    ></div>
-    } @case ('warn') {
-    <div
-      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-yellow-600 via-yellow-400 to-yellow-600"
-    ></div>
-    } @case ('info') {
-    <div
-      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-blue-600 via-blue-400 to-blue-600"
-    ></div>
-    } @case ('success') {
-    <div
-      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-green-600 via-green-400 to-green-600"
-    ></div>
-    } }
+    <app-decorative-line [color]="dialog.severity()" />
 
     <div class="p-4">
       <!-- Icon Container -->
