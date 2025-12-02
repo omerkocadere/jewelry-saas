@@ -42,10 +42,10 @@ Per IETF OAuth 2.0 for Browser-Based Applications (draft-ietf-oauth-browser-base
 
 3. **Bearer Token Configuration** (`IdentityServiceExtensions.cs`)
 
-   ```csharp
-   options.BearerTokenExpiration = TimeSpan.FromMinutes(15);  // Access Token
-   options.RefreshTokenExpiration = TimeSpan.FromDays(7);     // Refresh Token
-   ```
+   Using .NET defaults as recommended by Microsoft Learn:
+
+   - Access Token: 1 hour
+   - Refresh Token: 14 days
 
 4. **MapIdentityApi Endpoints** (`Users.cs`)
 
@@ -81,10 +81,10 @@ Per IETF OAuth 2.0 for Browser-Based Applications (draft-ietf-oauth-browser-base
 
 ### Token Lifetimes
 
-| Token Type    | Lifetime   | Storage Location                  |
-| ------------- | ---------- | --------------------------------- |
-| Access Token  | 15 minutes | Client (sessionStorage/memory)    |
-| Refresh Token | 7 days     | Server-side (Data Protection API) |
+| Token Type    | Lifetime | Storage Location       |
+| ------------- | -------- | ---------------------- |
+| Access Token  | 1 hour   | Client memory (signal) |
+| Refresh Token | 14 days  | Client localStorage    |
 
 ### XSS Mitigation
 
@@ -150,7 +150,7 @@ curl -X POST http://localhost:5122/api/users/login \
 # {
 #   "tokenType": "Bearer",
 #   "accessToken": "...",
-#   "expiresIn": 900,        # 15 minutes
+#   "expiresIn": 3600,       # 1 hour
 #   "refreshToken": "..."
 # }
 

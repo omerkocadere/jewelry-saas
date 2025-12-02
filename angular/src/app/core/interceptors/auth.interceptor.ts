@@ -18,10 +18,15 @@ let isRefreshing = false;
 const refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
 /**
- * Auth endpoints that don't require authorization header.
- * These are relative paths that will be matched against the full URL.
+ * Auth-related API path segments.
+ * Used to identify auth requests that need special handling.
  */
-const AUTH_ENDPOINTS = ['/login', '/register', '/refresh'] as const;
+export const AUTH_PATHS = ['/identity', '/register'] as const;
+
+/**
+ * Auth endpoints that don't require authorization header.
+ */
+const SKIP_AUTH_ENDPOINTS = ['/login', '/register', '/refresh'] as const;
 
 /**
  * Authentication Interceptor
@@ -77,7 +82,7 @@ function isApiRequest(url: string): boolean {
  * Check if the URL is an auth endpoint (login, register, refresh)
  */
 function isAuthEndpoint(url: string): boolean {
-  return AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+  return SKIP_AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
 }
 
 /**

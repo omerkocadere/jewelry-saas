@@ -188,6 +188,8 @@ export class AuthService {
     // Calculate and store expiry time
     // expiresIn is in SECONDS, Date.now() is in MILLISECONDS
     // So we multiply by 1000 to convert seconds to milliseconds
+    // Note: We store the expiry as provided by the server, without adjusting for network latency or clock skew.
+    // The isTokenExpired() method applies a 1-minute buffer when checking expiry to account for these factors.
     const expiryDate = new Date(Date.now() + response.expiresIn * 1000);
     this.#tokenExpiry.set(expiryDate);
 

@@ -91,7 +91,7 @@ export class Register {
    */
   onSubmit(): void {
     // Mark all fields as touched to show validation errors
-    this.registerForm.markAllAsDirty();
+    this.registerForm.markAllAsTouched();
 
     if (this.registerForm.invalid) {
       return;

@@ -13,6 +13,7 @@ import { SessionStore } from '../auth';
 import { ProblemDetails } from '../models';
 import { MessageHelper } from '../services';
 import { DialogStore, ErrorStore } from '../ui';
+import { AUTH_PATHS } from './auth.interceptor';
 
 // Token to suppress error toast for specific requests
 export const SUPPRESS_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
@@ -28,7 +29,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   // ============ SETUP ============
   const startTime = Date.now();
   const requestId = generateRequestId();
-  const isAccountRequest = req.url.includes('/identity');
+  const isAccountRequest = AUTH_PATHS.some((path) => req.url.includes(path));
   const suppressToast = req.context.get(SUPPRESS_ERROR_TOAST);
 
   errorStore.clearErrors();

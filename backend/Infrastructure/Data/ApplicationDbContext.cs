@@ -12,6 +12,19 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
 
+/// <summary>
+/// The application's primary Entity Framework Core context, inheriting from <see cref="IdentityDbContext{TUser, TRole, TKey}"/>
+/// to provide ASP.NET Core Identity integration.
+/// <para>
+/// <b>Identity Integration:</b> This context uses <see cref="ApplicationUser"/> and <see cref="IdentityRole{TKey}"/> with <c>int</c> as the primary key type.
+/// The choice of <c>int</c> (rather than the default <c>string</c>) for user and role keys is intentional for consistency with other entities,
+/// improved performance, and easier migration from legacy systems that use integer keys.
+/// </para>
+/// <para>
+/// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
+/// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
+/// </para>
+/// </summary>
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext

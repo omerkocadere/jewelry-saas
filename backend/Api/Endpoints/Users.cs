@@ -20,17 +20,17 @@ public class Users : EndpointGroupBase
         // This gives us: POST /api/Users/identity/login, /refresh, etc.
         // We exclude /register since we have our own custom implementation
 
-        // MapIdentityApi provides the following endpoints:
-        // POST /register - Register a new user
-        // POST /login - Login with email/password, returns bearer token
-        // POST /refresh - Refresh the bearer token
-        // GET /confirmEmail - Confirm email address
-        // POST /resendConfirmationEmail - Resend confirmation email
-        // POST /forgotPassword - Send password reset email
-        // POST /resetPassword - Reset password with token
-        // POST /manage/2fa - Enable/disable 2FA
-        // GET /manage/info - Get user info (email only)
-        // POST /manage/info - Update user info
+        // MapIdentityApi provides the following endpoints under the '/identity' subgroup:
+        // POST /identity/register - Register a new user
+        // POST /identity/login - Login with email/password, returns bearer token
+        // POST /identity/refresh - Refresh the bearer token
+        // GET /identity/confirmEmail - Confirm email address
+        // POST /identity/resendConfirmationEmail - Resend confirmation email
+        // POST /identity/forgotPassword - Send password reset email
+        // POST /identity/resetPassword - Reset password with token
+        // POST /identity/manage/2fa - Enable/disable 2FA
+        // GET /identity/manage/info - Get user info (email only)
+        // POST /identity/manage/info - Update user info
         var identityGroup = groupBuilder.MapGroup("identity");
         identityGroup.MapIdentityApi<ApplicationUser>();
 
