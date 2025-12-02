@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Infrastructure.Identity;
@@ -15,21 +16,22 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext
 {
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Store> Stores => Set<Store>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        base.OnModelCreating(modelBuilder);
+        base.OnModelCreating(builder);
 
         // Apply all configurations from current assembly
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
         // Configure keyless entities for stored procedure results
-        ConfigureKeylessEntities(modelBuilder);
+        ConfigureKeylessEntities(builder);
 
         // Configure soft delete features (filters + indexes) in one pass
-        ConfigureSoftDeleteFeatures(modelBuilder);
+        ConfigureSoftDeleteFeatures(builder);
     }
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
