@@ -11,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// Implementation of IUserManager using ASP.NET Core Identity.
 /// Wraps UserManager and RoleManager for Application layer abstraction.
 /// </summary>
-internal sealed partial class UserManagerService(
+internal sealed class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
     ILogger<UserManagerService> logger
@@ -34,7 +34,6 @@ internal sealed partial class UserManagerService(
         string lastName = ""
     )
     {
-        // Email is used as both email and username (Identity API default behavior)
         var user = new ApplicationUser
         {
             UserName = email,
@@ -47,11 +46,29 @@ internal sealed partial class UserManagerService(
 
         if (!result.Succeeded)
         {
-            LogCreateUserFailed(email, FormatErrors(result.Errors));
+            logger.LogError("Failed to create user {Email}: {Errors}", email, FormatErrors(result.Errors));
             return Result.Failure<int>(ConvertIdentityErrors(result.Errors));
         }
 
         return Result.Success(user.Id);
+    }
+
+    public async Task<Result> DeleteUserAsync(int userId)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Result.Failure(UserErrors.NotFoundById);
+        }
+
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+        {
+            logger.LogError("Failed to delete user {UserId}: {Errors}", userId, FormatErrors(result.Errors));
+            return Result.Failure(ConvertIdentityErrors(result.Errors));
+        }
+
+        return Result.Success();
     }
 
     public async Task<Result> AddToRoleAsync(int userId, string role)
@@ -62,7 +79,6 @@ internal sealed partial class UserManagerService(
             return Result.Failure(UserErrors.NotFoundById);
         }
 
-        // Ensure role exists before assigning
         var ensureResult = await EnsureRoleExistsAsync(role);
         if (ensureResult.IsFailure)
         {
@@ -72,7 +88,12 @@ internal sealed partial class UserManagerService(
         var result = await userManager.AddToRoleAsync(user, role);
         if (!result.Succeeded)
         {
-            LogAddToRoleFailed(userId, role, FormatErrors(result.Errors));
+            logger.LogError(
+                "Failed to add user {UserId} to role {Role}: {Errors}",
+                userId,
+                role,
+                FormatErrors(result.Errors)
+            );
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -105,17 +126,13 @@ internal sealed partial class UserManagerService(
         var result = await roleManager.CreateAsync(new IdentityRole<int>(role));
         if (!result.Succeeded)
         {
-            LogCreateRoleFailed(role, FormatErrors(result.Errors));
+            logger.LogError("Failed to create role {Role}: {Errors}", role, FormatErrors(result.Errors));
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
-        LogRoleCreated(role);
         return Result.Success();
     }
 
-    /// <summary>
-    /// Converts ASP.NET Identity errors to a ValidationError with detailed error information.
-    /// </summary>
     private static ValidationError ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
     {
         var errors = identityErrors.Select(e => Error.Validation($"Identity.{e.Code}", e.Description)).ToArray();
@@ -123,18 +140,5 @@ internal sealed partial class UserManagerService(
     }
 
     private static string FormatErrors(IEnumerable<IdentityError> errors) =>
-        string.Join(", ", errors.Select(e => e.Description));
-
-    // Source-generated logging (no runtime overhead when logging is disabled)
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to create user {Email}: {Errors}")]
-    private partial void LogCreateUserFailed(string email, string errors);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to add user {UserId} to role {Role}: {Errors}")]
-    private partial void LogAddToRoleFailed(int userId, string role, string errors);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to create role {Role}: {Errors}")]
-    private partial void LogCreateRoleFailed(string role, string errors);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Created role {Role}")]
-    private partial void LogRoleCreated(string role);
+        string.Join("; ", errors.Select(e => $"{e.Code}: {e.Description}"));
 }

@@ -34,8 +34,14 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
 
         var userId = createResult.Value;
 
-        // Assign default role (failure is logged in UserManagerService, not blocking)
-        await userManager.AddToRoleAsync(userId, DefaultRole);
+        // Assign default role - required for proper authorization
+        var roleResult = await userManager.AddToRoleAsync(userId, DefaultRole);
+        if (roleResult.IsFailure)
+        {
+            // Rollback: delete the user if role assignment fails
+            await userManager.DeleteUserAsync(userId);
+            return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
+        }
 
         // Create store
         var store = new Store { Name = request.StoreName, UserId = userId };

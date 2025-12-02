@@ -24,6 +24,12 @@ public interface IUserManager
     Task<Result<int>> CreateUserAsync(string email, string password, string firstName = "", string lastName = "");
 
     /// <summary>
+    /// Delete a user by ID.
+    /// Used for rollback scenarios (e.g., registration failure after user creation).
+    /// </summary>
+    Task<Result> DeleteUserAsync(int userId);
+
+    /// <summary>
     /// Add user to a role.
     /// </summary>
     Task<Result> AddToRoleAsync(int userId, string role);
