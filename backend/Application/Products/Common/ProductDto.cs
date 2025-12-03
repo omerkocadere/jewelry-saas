@@ -54,7 +54,7 @@ public class ProductDto
     /// <summary>
     /// Product description/notes.
     /// </summary>
-    public string Description { get; set; } = string.Empty;
+    public string? Description { get; set; }
 
     /// <summary>
     /// Product image as base64-encoded string.

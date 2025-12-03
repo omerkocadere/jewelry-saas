@@ -52,7 +52,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Product description/notes.
     /// </summary>
-    public string Description { get; set; } = string.Empty;
+    public string? Description { get; set; }
 
     // ============================================================
     // Tenant Relationship (denormalized for performance)
