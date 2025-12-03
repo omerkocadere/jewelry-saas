@@ -2,21 +2,23 @@
 
 ## Migrations
 
+> **Run these commands from the `backend/Api` directory.**
+
 - **Add migration:**
   ```sh
-  dotnet ef migrations add <Name> --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
+  dotnet ef migrations add <Name> --project ../Infrastructure --output-dir Data/Migrations
   ```
 - **Remove migration:**
   ```sh
-  dotnet ef migrations remove --project backend/Infrastructure --startup-project backend/Api
+  dotnet ef migrations remove --project ../Infrastructure
   ```
 - **Update database:**
   ```sh
-  dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
+  dotnet ef database update --project ../Infrastructure
   ```
 - **Drop database:**
   ```sh
-  dotnet ef database drop --project backend/Infrastructure --startup-project backend/Api --force
+  dotnet ef database drop --project ../Infrastructure --force
   ```
 
 ## Secret Management

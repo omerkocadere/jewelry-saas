@@ -61,7 +61,7 @@ public static class IdentityServiceExtensions
                 // SIGN-IN SETTINGS
                 // Authentication requirements
                 // ═══════════════════════════════════════════════════════════════
-                options.SignIn.RequireConfirmedEmail = false; // Default: false - Set to true in production
+                options.SignIn.RequireConfirmedEmail = false; // Disabled - requires SMTP setup. Enable when email service is configured.
                 options.SignIn.RequireConfirmedPhoneNumber = false; // Default: false - Phone verification is optional
             })
             .AddRoles<IdentityRole<int>>()

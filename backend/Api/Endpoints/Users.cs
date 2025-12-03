@@ -34,17 +34,8 @@ public class Users : EndpointGroupBase
         var identityGroup = groupBuilder.MapGroup("identity");
         identityGroup.MapIdentityApi<ApplicationUser>();
 
-        // Custom register endpoint - creates both a user and their first store.
-        // This is mapped at /api/Users/register (not /api/Users/identity/register).
-        //
-        // Clients should use this endpoint for user registration, as it handles both
-        // user creation and initial store setup in a single request.
-        // The Identity API's /api/Users/identity/register endpoint only creates a user
-        // (no store), and is not intended for frontend registration flows.
-        //
-        // In summary:
-        //   - Use /api/Users/register for new user + store registration (recommended for clients)
-        //   - /api/Users/identity/register is for Identity-only scenarios (not used by frontend)
+        // Custom register endpoint - creates user + store in single request
+        // Use this instead of /identity/register for client registration
         groupBuilder
             .MapPost(Register, "register")
             .WithName("RegisterUser") // Unique OpenAPI operationId

@@ -46,7 +46,7 @@ export class Login {
    * Handle form submission.
    */
   onSubmit(): void {
-    this.loginForm.markAllAsDirty();
+    this.loginForm.markAllAsTouched();
 
     if (this.loginForm.invalid) {
       return;
