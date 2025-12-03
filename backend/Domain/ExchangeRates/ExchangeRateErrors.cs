@@ -28,4 +28,12 @@ public static class ExchangeRateErrors
         "ExchangeRate.Query.RatesUnavailable",
         "Exchange rates are currently unavailable."
     );
+
+    /// <summary>
+    /// Single source rate deviates significantly from historical average (anomaly detected).
+    /// </summary>
+    public static readonly Error AnomalousPriceDetected = Error.Problem(
+        "ExchangeRate.Validation.AnomalousPriceDetected",
+        "Exchange rate anomaly detected: current rate deviates significantly from historical average."
+    );
 }
