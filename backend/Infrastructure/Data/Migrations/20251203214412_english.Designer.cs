@@ -4,16 +4,19 @@ using KuyumSmart.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Migrations
+namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    partial class ApplicationDbContextModelSnapshot : ModelSnapshot
+    [Migration("20251203214412_english")]
+    partial class english
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
@@ -52,15 +55,9 @@ namespace KuyumSmart.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CurrencyCode");
+                    b.HasIndex("CurrencyCode", "QueryDate");
 
-                    b.HasIndex("Provider");
-
-                    b.HasIndex("QueryDate");
-
-                    b.HasIndex("RateDate");
-
-                    b.HasIndex("CurrencyCode", "Provider", "RateDate");
+                    b.HasIndex("Provider", "CurrencyCode", "QueryDate");
 
                     b.ToTable("ExchangeRates", (string)null);
                 });
@@ -96,7 +93,6 @@ namespace KuyumSmart.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 

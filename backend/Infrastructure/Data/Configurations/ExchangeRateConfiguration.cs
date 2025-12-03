@@ -30,7 +30,12 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         // Composite index for GetLatestRateAsync query pattern:
         // WHERE Provider = @p AND CurrencyCode = @c ORDER BY QueryDate DESC
         // Column order matters: equality filters first, then sort column
-        builder.HasIndex(r => new { r.Provider, r.CurrencyCode, r.QueryDate });
+        builder.HasIndex(r => new
+        {
+            r.Provider,
+            r.CurrencyCode,
+            r.QueryDate,
+        });
 
         // Individual index for potential CurrencyCode-only queries
         builder.HasIndex(r => new { r.CurrencyCode, r.QueryDate });
