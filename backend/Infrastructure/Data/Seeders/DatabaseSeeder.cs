@@ -41,7 +41,7 @@ public static class DatabaseSeeder
         catch (Exception ex)
         {
             logger.LogError(ex, "An error occurred while seeding the database");
-            throw;
+            throw new InvalidOperationException("Database seeding failed. See inner exception for details.", ex);
         }
     }
 }

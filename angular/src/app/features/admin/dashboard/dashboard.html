@@ -181,11 +181,11 @@
     >
       <ng-template pTemplate="header">
         <tr>
-          <th>Kiracı Adı</th>
-          <th>Durum</th>
-          <th>Kayıt Tarihi</th>
-          <th class="text-center">Kullanıcı</th>
-          <th class="text-center">Mağaza</th>
+          <th scope="col">Kiracı Adı</th>
+          <th scope="col">Durum</th>
+          <th scope="col">Kayıt Tarihi</th>
+          <th scope="col" class="text-center">Kullanıcı</th>
+          <th scope="col" class="text-center">Mağaza</th>
         </tr>
       </ng-template>
       <ng-template pTemplate="body" let-tenant>
@@ -196,7 +196,7 @@
           <td>
             <p-tag
               [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-              [severity]="getStatusSeverity(tenant.isActive)"
+              [severity]="tenant.isActive ? getSuccessSeverity() : getDangerSeverity()"
             />
           </td>
           <td>

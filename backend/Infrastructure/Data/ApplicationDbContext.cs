@@ -107,10 +107,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
 
     private static void ConfigureEntityIndexes(ModelBuilder modelBuilder)
     {
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        foreach (var clrType in modelBuilder.Model.GetEntityTypes().Select(entityType => entityType.ClrType))
         {
-            var clrType = entityType.ClrType;
-
             // Add index on IsDeleted for soft-deletable entities
             if (typeof(ISoftDeletable).IsAssignableFrom(clrType))
             {

@@ -141,10 +141,17 @@ export class Dashboard implements OnInit {
   }
 
   /**
-   * Get severity for tenant status tag
+   * Get success severity for active tenant status tag
    */
-  getStatusSeverity(isActive: boolean): 'success' | 'danger' {
-    return isActive ? 'success' : 'danger';
+  getSuccessSeverity(): 'success' {
+    return 'success';
+  }
+
+  /**
+   * Get danger severity for inactive tenant status tag
+   */
+  getDangerSeverity(): 'danger' {
+    return 'danger';
   }
 
   /**
