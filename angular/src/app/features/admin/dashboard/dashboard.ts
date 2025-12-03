@@ -141,20 +141,6 @@ export class Dashboard implements OnInit {
   }
 
   /**
-   * Get success severity for active tenant status tag
-   */
-  getSuccessSeverity(): 'success' {
-    return 'success';
-  }
-
-  /**
-   * Get danger severity for inactive tenant status tag
-   */
-  getDangerSeverity(): 'danger' {
-    return 'danger';
-  }
-
-  /**
    * Calculate growth percentage
    */
   calculateGrowth(last7Days: number, last30Days: number): number {

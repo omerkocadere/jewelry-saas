@@ -34,7 +34,7 @@ public static class SuperAdminSeeder
 
         if (string.IsNullOrWhiteSpace(config.Email) || string.IsNullOrWhiteSpace(config.Password))
         {
-            logger.LogWarning(
+            logger.LogError(
                 "SuperAdmin configuration not found. Set SuperAdmin:Email and SuperAdmin:Password in configuration or user-secrets."
             );
             return;
