@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class AddMultiTenancy : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -252,17 +252,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "Products",
                 columns: table => new
                 {
-                    UrunId = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Kod = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Ayar = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    GR = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    Has = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    Kategori = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Fiyat = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    Fotograf = table.Column<byte[]>(type: "varbinary(500)", maxLength: 500, nullable: true),
+                    Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Purity = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    WeightInGrams = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
+                    PureWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
+                    Category = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    UnitPrice = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    Image = table.Column<byte[]>(type: "varbinary(500)", maxLength: 500, nullable: true),
                     ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Musteri = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     TenantId = table.Column<int>(type: "int", nullable: false),
                     StoreId = table.Column<int>(type: "int", nullable: false),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -275,7 +275,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Products", x => x.UrunId);
+                    table.PrimaryKey("PK_Products", x => x.Id);
                     table.ForeignKey(
                         name: "FK_Products_Stores_StoreId",
                         column: x => x.StoreId,
@@ -340,39 +340,24 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 filter: "[NormalizedUserName] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_CurrencyCode",
+                name: "IX_ExchangeRates_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
-                column: "CurrencyCode");
+                columns: new[] { "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_CurrencyCode_Provider_RateDate",
+                name: "IX_ExchangeRates_Provider_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
-                columns: new[] { "CurrencyCode", "Provider", "RateDate" });
+                columns: new[] { "Provider", "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_Provider",
-                table: "ExchangeRates",
-                column: "Provider");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_QueryDate",
-                table: "ExchangeRates",
-                column: "QueryDate");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_RateDate",
-                table: "ExchangeRates",
-                column: "RateDate");
+                name: "IX_Products_Code",
+                table: "Products",
+                column: "Code");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_IsDeleted",
                 table: "Products",
                 column: "IsDeleted");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Products_Kod",
-                table: "Products",
-                column: "Kod");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_ShortCode",

@@ -1,19 +1,22 @@
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 
 /// <summary>
-/// Orchestrates all database seeders.
+/// Orchestrates database migrations and seeders.
 /// Called from Program.cs on application startup.
 /// </summary>
 public static class DatabaseSeeder
 {
     /// <summary>
-    /// Runs all seeders in the correct order.
+    /// Applies pending migrations (Development only) and runs all seeders in the correct order.
+    /// WARNING: Auto-migration is disabled in Production. Use CI/CD pipeline or manual migration instead.
     /// </summary>
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
@@ -22,9 +25,28 @@ public static class DatabaseSeeder
 
         var loggerFactory = services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("DatabaseSeeder");
+        var environment = services.GetRequiredService<IHostEnvironment>();
 
         try
         {
+            var context = services.GetRequiredService<ApplicationDbContext>();
+
+            // Apply migrations only in Development
+            // Production migrations should be applied via CI/CD pipeline or manually
+            if (environment.IsDevelopment())
+            {
+                logger.LogInformation("Development environment detected. Applying pending migrations...");
+                await context.Database.MigrateAsync();
+            }
+            else
+            {
+                // In Production, just verify database is accessible
+                logger.LogInformation(
+                    "Production environment. Skipping auto-migration. Verifying database connection..."
+                );
+                await context.Database.CanConnectAsync();
+            }
+
             logger.LogInformation("Starting database seeding...");
 
             // 1. Seed roles first (required for SuperAdmin)
