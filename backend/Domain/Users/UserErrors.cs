@@ -1,0 +1,125 @@
+namespace KuyumSmart.Domain.Users;
+
+/// <summary>
+/// Domain errors related to user operations.
+/// Following the hierarchical naming convention: {Entity}.{Feature}.{ErrorType}
+/// </summary>
+public static class UserErrors
+{
+    // Registration errors
+    public static readonly Error EmailAlreadyExists = Error.Conflict(
+        "User.Register.EmailAlreadyExists",
+        "A user with this email address already exists."
+    );
+
+    public static readonly Error UsernameAlreadyExists = Error.Conflict(
+        "User.Register.UsernameAlreadyExists",
+        "A user with this username already exists."
+    );
+
+    public static readonly Error RegistrationFailed = Error.Problem(
+        "User.Register.Failed",
+        "User registration failed. Please check your information and try again."
+    );
+
+    // Authentication errors
+    public static readonly Error InvalidCredentials = Error.Unauthorized(
+        "User.Login.InvalidCredentials",
+        "Invalid email or password."
+    );
+
+    public static readonly Error AccountLocked = Error.Forbidden(
+        "User.Login.AccountLocked",
+        "Account is locked. Please try again later or contact support."
+    );
+
+    public static readonly Error AccountInactive = Error.Forbidden(
+        "User.Login.AccountInactive",
+        "Account is inactive. Please contact support."
+    );
+
+    public static readonly Error EmailNotConfirmed = Error.Forbidden(
+        "User.Login.EmailNotConfirmed",
+        "Email address has not been confirmed. Please check your email for the confirmation link."
+    );
+
+    public static readonly Error TwoFactorRequired = Error.Unauthorized(
+        "User.Login.TwoFactorRequired",
+        "Two-factor authentication code is required."
+    );
+
+    // Token errors
+    public static readonly Error InvalidToken = Error.Unauthorized(
+        "User.Token.Invalid",
+        "The provided token is invalid or has expired."
+    );
+
+    public static readonly Error RefreshTokenExpired = Error.Unauthorized(
+        "User.Token.RefreshExpired",
+        "Refresh token has expired. Please log in again."
+    );
+
+    public static readonly Error TokenGenerationFailed = Error.Problem(
+        "User.Token.GenerationFailed",
+        "Failed to generate authentication token."
+    );
+
+    // User lookup errors
+    public static readonly Error NotFound = Error.NotFound("User.Get.NotFound", "User not found.");
+
+    public static readonly Error NotFoundById = Error.NotFound(
+        "User.Get.NotFoundById",
+        "User with the specified ID was not found."
+    );
+
+    public static readonly Error NotFoundByEmail = Error.NotFound(
+        "User.Get.NotFoundByEmail",
+        "User with the specified email was not found."
+    );
+
+    // Password errors
+    public static readonly Error PasswordResetFailed = Error.Problem(
+        "User.Password.ResetFailed",
+        "Password reset failed. Please try again."
+    );
+
+    public static readonly Error PasswordChangeFailed = Error.Problem(
+        "User.Password.ChangeFailed",
+        "Password change failed. Please ensure your current password is correct."
+    );
+
+    public static readonly Error InvalidCurrentPassword = Error.Validation(
+        "User.Password.InvalidCurrent",
+        "Current password is incorrect."
+    );
+
+    // Profile update errors
+    public static readonly Error UpdateFailed = Error.Problem("User.Update.Failed", "Failed to update user profile.");
+
+    // Role errors
+    public static readonly Error RoleNotFound = Error.NotFound(
+        "User.Role.NotFound",
+        "The specified role was not found."
+    );
+
+    public static readonly Error RoleAssignmentFailed = Error.Problem(
+        "User.Role.AssignmentFailed",
+        "Failed to assign role to user."
+    );
+
+    public static readonly Error RoleRemovalFailed = Error.Problem(
+        "User.Role.RemovalFailed",
+        "Failed to remove role from user."
+    );
+
+    // Email confirmation errors
+    public static readonly Error EmailConfirmationFailed = Error.Problem(
+        "User.Email.ConfirmationFailed",
+        "Email confirmation failed. The link may have expired."
+    );
+
+    public static readonly Error EmailAlreadyConfirmed = Error.Conflict(
+        "User.Email.AlreadyConfirmed",
+        "Email address is already confirmed."
+    );
+}

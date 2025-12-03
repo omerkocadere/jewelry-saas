@@ -29,4 +29,14 @@ public static class ClaimsPrincipalExtensions
     {
         return user.FindFirstValue(ClaimTypes.Surname);
     }
+
+    public static IEnumerable<string> GetRoles(this ClaimsPrincipal user)
+    {
+        return user.FindAll(ClaimTypes.Role).Select(c => c.Value);
+    }
+
+    public static bool IsAuthenticated(this ClaimsPrincipal user)
+    {
+        return user.Identity?.IsAuthenticated ?? false;
+    }
 }

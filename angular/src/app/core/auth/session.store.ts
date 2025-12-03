@@ -1,55 +1,94 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { User } from '../models';
+import { UserProfileDto } from '../api/api-client';
 
+/**
+ * Session Store - Single source of truth for authentication state
+ *
+ * Architecture:
+ * - AuthService: Manages tokens (access/refresh)
+ * - SessionStore: Manages auth state (user info, roles, permissions)
+ *
+ * isAuthenticated Logic:
+ * - User info must be loaded (not null)
+ * - Email must exist (required field from Identity API)
+ *
+ * UserProfileDto contains: id, email, firstName, lastName, fullName, roles, isEmailConfirmed
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class SessionStore {
-  readonly #user = signal<User | null>(null);
+  // Private state
+  readonly #user = signal<UserProfileDto | null>(null);
+  readonly #roles = signal<string[]>([]);
+  readonly #permissions = signal<string[]>([]);
 
+  // Public readonly signals
   readonly user = this.#user.asReadonly();
+  readonly roles = this.#roles.asReadonly();
+  readonly permissions = this.#permissions.asReadonly();
 
-  // With cookie-based auth, we just check if user object exists
-  // No need to check tokens - they're in HttpOnly cookies managed by the browser
-  readonly isAuthenticated = computed(() => !!this.#user()?.email);
+  // Computed state
+  readonly isAuthenticated = computed(() => {
+    const user = this.#user();
+    return user !== null && !!user.email;
+  });
 
-  readonly permissions = computed(() => this.#user()?.permissions ?? []);
-  readonly roles = computed(() => this.#user()?.roles ?? []);
+  readonly isEmailConfirmed = computed(() => this.#user()?.isEmailConfirmed ?? false);
+  readonly fullName = computed(() => this.#user()?.fullName ?? '');
+  readonly email = computed(() => this.#user()?.email ?? '');
 
-  // Public Actions (State Mutation)
-  // Only these methods can update the signal
-  setUser(user: User) {
+  // State mutations
+  setUser(user: UserProfileDto): void {
     this.#user.set(user);
   }
 
-  clearSession() {
+  setRoles(roles: string[]): void {
+    this.#roles.set(roles);
+  }
+
+  setPermissions(permissions: string[]): void {
+    this.#permissions.set(permissions);
+  }
+
+  clearSession(): void {
     this.#user.set(null);
+    this.#roles.set([]);
+    this.#permissions.set([]);
   }
 
-  // Helpers (Utility)
-
-  // Check if the current user has a specific permission
-  hasPermission(permission: string): boolean {
-    return this.permissions().includes(permission);
-  }
-
-  // Check if the current user has any of the specified permissions
-  hasAnyPermission(permissions: string[]): boolean {
-    return permissions.some((permission) => this.hasPermission(permission));
-  }
-
-  // Check if the current user has all of the specified permissions
-  hasAllPermissions(permissions: string[]): boolean {
-    return permissions.every((permission) => this.hasPermission(permission));
-  }
-
-  // Check if the current user has a specific role
+  // Role checks
   hasRole(role: string): boolean {
-    return this.roles().includes(role);
+    return this.#roles().includes(role);
   }
 
-  // Check if the current user has any of the specified roles
   hasAnyRole(roles: string[]): boolean {
-    return roles.some((role) => this.hasRole(role));
+    const userRoles = this.#roles();
+    return roles.some((role) => userRoles.includes(role));
+  }
+
+  hasAllRoles(roles: string[]): boolean {
+    const userRoles = this.#roles();
+    return roles.every((role) => userRoles.includes(role));
+  }
+
+  // Permission checks
+  hasPermission(permission: string): boolean {
+    return this.#permissions().includes(permission);
+  }
+
+  hasAnyPermission(permissions: string[]): boolean {
+    const userPermissions = this.#permissions();
+    return permissions.some((p) => userPermissions.includes(p));
+  }
+
+  hasAllPermissions(permissions: string[]): boolean {
+    const userPermissions = this.#permissions();
+    return permissions.every((p) => userPermissions.includes(p));
+  }
+
+  // Admin shorthand
+  isAdmin(): boolean {
+    return this.hasRole('Admin');
   }
 }

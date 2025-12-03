@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Infrastructure.Services.Caching;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,7 @@ public static class DependencyInjection
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();
+        services.AddIdentityServices();
 
         return services;
     }

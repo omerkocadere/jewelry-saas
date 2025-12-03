@@ -5,11 +5,12 @@ import { Button } from 'primeng/button';
 import { ImageModule } from 'primeng/image';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { ApiException, Client, ProductDto } from '../../core/api/api-client';
+import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
 
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, ProgressSpinner, Button, ImageModule],
+  imports: [CommonModule, ProgressSpinner, Button, ImageModule, DecorativeLine],
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
 })

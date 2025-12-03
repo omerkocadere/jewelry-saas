@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-KuyumSmart is a full-stack jewelry store management system with .NET 10 backend and Angular 21 frontend.
+KuyumSmart is a **multi-tenant SaaS** jewelry store management system with .NET 10 backend and Angular 21 frontend.
+
+**Product Type**: B2B SaaS - Multiple jewelry stores (tenants) use the same application instance with isolated data.
 
 **Architecture**: Clean Architecture with vertical slice organization, functional error handling, and type-safe API contract generation.
 
@@ -143,6 +145,56 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 5. `CachingBehaviour` - Implements query caching (if handler implements `ICacheableQuery`)
 
 ### CQRS Pattern
+
+**CRITICAL**: Always use custom interfaces from `Application/Common/Interfaces/Messaging/`, NOT raw MediatR interfaces.
+
+**File Organization**: Keep Command/Query and its Handler in the **same file**. This improves cohesion and makes navigation easier.
+
+```csharp
+// ✅ CORRECT - Command and Handler in same file: Application/Products/CreateProduct.cs
+public record CreateProductCommand(string Name) : ICommand<int>;
+
+public class CreateProductCommandHandler(
+    IApplicationDbContext dbContext
+) : ICommandHandler<CreateProductCommand, int>
+{
+    public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+    {
+        // Implementation
+    }
+}
+
+// ✅ CORRECT - Query and Handler in same file: Application/Products/GetProduct.cs
+public record GetProductQuery(int Id) : IQuery<ProductDto>;
+
+public class GetProductQueryHandler(
+    IApplicationDbContext dbContext
+) : IQueryHandler<GetProductQuery, ProductDto>
+{
+    public async Task<Result<ProductDto>> Handle(GetProductQuery request, CancellationToken cancellationToken)
+    {
+        // Implementation
+    }
+}
+
+// ❌ WRONG - Separate files for Command and Handler
+// CreateProductCommand.cs
+// CreateProductCommandHandler.cs
+
+// ❌ WRONG - Never use raw MediatR interfaces
+public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
+public class GetProductQueryHandler : IRequestHandler<GetProductQuery, Result<ProductDto>> { }
+```
+
+**Available Interfaces**:
+| Interface | Purpose | Returns |
+|-----------|---------|---------|
+| `IQuery<TResponse>` | Read operations | `Result<TResponse>` |
+| `IQueryHandler<TQuery, TResponse>` | Query handler | `Result<TResponse>` |
+| `ICommand` | Write operations (no return value) | `Result` |
+| `ICommand<TResponse>` | Write operations (with return value) | `Result<TResponse>` |
+| `ICommandHandler<TCommand>` | Command handler (no return) | `Result` |
+| `ICommandHandler<TCommand, TResponse>` | Command handler (with return) | `Result<TResponse>` |
 
 - **Commands**: Mutate state, return `Result` or `Result<T>`
 - **Queries**: Read-only, return `Result<T>` or DTOs
@@ -495,4 +547,68 @@ this.client.getProduct(id).pipe(
 
 ---
 
-**Last Updated**: November 2025 | **Target Framework**: .NET 10.0
+## Security Considerations (SaaS Requirements)
+
+### Security Mindset
+
+**CRITICAL**: This is a public-facing SaaS application. All code must be written with security as a primary concern.
+
+**Key Principles**:
+- **Defense in Depth**: Multiple layers of security, never rely on a single control
+- **Least Privilege**: Users and services should have minimum required permissions
+- **Input Validation**: Validate and sanitize ALL user inputs on both frontend and backend
+- **Tenant Isolation**: Ensure data is strictly isolated between tenants (stores)
+
+### Authentication & Token Security
+
+**Current Implementation**:
+- ASP.NET Core Identity with Bearer tokens (MapIdentityApi)
+- Access Token: 1 hour, stored in memory (signal)
+- Refresh Token: 14 days, stored in localStorage
+- Server-side revocation via SecurityStamp
+
+**Security Measures Required**:
+- Rate limiting on authentication endpoints (especially /register, /login)
+- HTTPS enforced in production
+- Secure cookie settings for any future cookie usage
+
+### Multi-Tenant Security
+
+**Current Model (MVP)**:
+- User = Tenant (1 user can have multiple stores)
+- User.Id is the tenant identifier
+- Each Store belongs to a User (StoreOwnerId)
+
+**Future Model**:
+- Tenant entity with multiple Users and Stores
+- Tenant.Id becomes the isolation key
+- Role-based access within tenant (Owner, Manager, Staff)
+
+**Tenant Isolation Rules**:
+- Every query MUST filter by tenant identifier (currently User.Id, later Tenant.Id)
+- Never trust client-provided tenant ID - derive from authenticated user's claims
+- Use query filters in EF Core to automatically apply tenant filtering
+- Audit logs should include tenant context
+
+### Input Validation
+
+**Backend**: FluentValidation for all commands/queries
+**Frontend**: Angular reactive forms with validation
+**Both**: Never trust frontend validation alone - always validate server-side
+
+### Sensitive Data
+
+- Never log sensitive information (passwords, tokens, PII)
+- Use structured logging with Serilog (excludes sensitive fields)
+- Encrypt sensitive data at rest when required
+
+### Future Security Enhancements
+
+Track security improvements in GitHub Issues:
+- [ ] Rate Limiting on auth endpoints (#31)
+- [ ] Security audit logging
+- [ ] Penetration testing before production launch
+
+---
+
+**Last Updated**: December 2025 | **Target Framework**: .NET 10.0

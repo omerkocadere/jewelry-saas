@@ -1,31 +1,50 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Stores;
+using KuyumSmart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;
 
+/// <summary>
+/// The application's primary Entity Framework Core context, inheriting from <see cref="IdentityDbContext{TUser, TRole, TKey}"/>
+/// to provide ASP.NET Core Identity integration.
+/// <para>
+/// <b>Identity Integration:</b> This context uses <see cref="ApplicationUser"/> and <see cref="IdentityRole{TKey}"/> with <c>int</c> as the primary key type.
+/// The choice of <c>int</c> (rather than the default <c>string</c>) for user and role keys is intentional for consistency with other entities,
+/// improved performance, and easier migration from legacy systems that use integer keys.
+/// </para>
+/// <para>
+/// <b>Architectural Note:</b> Inheriting from <see cref="IdentityDbContext"/> is a significant architectural decision that tightly couples
+/// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
+/// </para>
+/// </summary>
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options),
+    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext
 {
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Store> Stores => Set<Store>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        base.OnModelCreating(modelBuilder);
+        base.OnModelCreating(builder);
 
         // Apply all configurations from current assembly
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
         // Configure keyless entities for stored procedure results
-        ConfigureKeylessEntities(modelBuilder);
+        ConfigureKeylessEntities(builder);
 
         // Configure soft delete features (filters + indexes) in one pass
-        ConfigureSoftDeleteFeatures(modelBuilder);
+        ConfigureSoftDeleteFeatures(builder);
     }
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

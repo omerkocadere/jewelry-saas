@@ -19,32 +19,51 @@ PUBLIC / LOGIN LAYOUT
 
 <!-- 1. Custom Global Dialog (Managed by DialogStore) -->
 <p-dialog
-  [header]="dialog.header()"
   [visible]="dialog.visible()"
   (visibleChange)="dialog.close()"
   [modal]="true"
   [resizable]="false"
   [draggable]="false"
-  styleClass="max-w-7xl"
+  styleClass="min-w-sm max-w-7xl overflow-hidden"
+  contentStyleClass="p-0"
+  [showHeader]="false"
 >
-  <div class="flex items-center gap-3">
-    <!-- String Union Check (No Enums) -->
-    @switch (dialog.severity()) { @case ('error') {
-    <i class="pi pi-times-circle text-red-500 text-2xl"></i>
-    } @case ('warn') {
-    <i class="pi pi-exclamation-triangle text-yellow-500 text-2xl"></i>
-    } @case ('info') {
-    <i class="pi pi-info-circle text-blue-500 text-2xl"></i>
-    } @case ('success') {
-    <i class="pi pi-check-circle text-green-500 text-2xl"></i>
-    } }
+  <div class="relative">
+    <app-decorative-line [color]="dialog.severity()" />
 
-    <span class="text-gray-700">{{ dialog.message() }}</span>
+    <div class="p-4">
+      <!-- Icon Container -->
+      <div
+        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
+      >
+        @switch (dialog.severity()) { @case ('error') {
+        <i class="pi pi-times-circle text-4xl text-red-500"></i>
+        } @case ('warn') {
+        <i class="pi pi-exclamation-triangle text-4xl text-yellow-500"></i>
+        } @case ('info') {
+        <i class="pi pi-info-circle text-4xl text-blue-500"></i>
+        } @case ('success') {
+        <i class="pi pi-check-circle text-4xl text-green-500"></i>
+        } }
+      </div>
+
+      <!-- Header -->
+      <h2 class="text-2xl font-bold text-slate-800 mb-3">{{ dialog.header() }}</h2>
+
+      <!-- Message -->
+      <p class="text-slate-500 mb-8 font-light leading-relaxed">{{ dialog.message() }}</p>
+
+      <!-- Footer Button -->
+      <p-button
+        label="Tamam"
+        icon="pi pi-check"
+        (onClick)="dialog.close()"
+        [autofocus]="true"
+        fluid
+        styleClass="justify-center"
+      />
+    </div>
   </div>
-
-  <ng-template pTemplate="footer">
-    <p-button label="OK" icon="pi pi-check" (onClick)="dialog.close()" [autofocus]="true" />
-  </ng-template>
 </p-dialog>
 
 <!-- 2. Toast Messages (Managed by MessageHelper) -->
