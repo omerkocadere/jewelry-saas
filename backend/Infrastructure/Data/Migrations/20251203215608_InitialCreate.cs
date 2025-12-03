@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Migrations
+namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration
@@ -262,7 +262,7 @@ namespace KuyumSmart.Infrastructure.Migrations
                     UnitPrice = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
                     Image = table.Column<byte[]>(type: "varbinary(500)", maxLength: 500, nullable: true),
                     ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     TenantId = table.Column<int>(type: "int", nullable: false),
                     StoreId = table.Column<int>(type: "int", nullable: false),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -340,29 +340,14 @@ namespace KuyumSmart.Infrastructure.Migrations
                 filter: "[NormalizedUserName] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_CurrencyCode",
+                name: "IX_ExchangeRates_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
-                column: "CurrencyCode");
+                columns: new[] { "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_CurrencyCode_Provider_RateDate",
+                name: "IX_ExchangeRates_Provider_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
-                columns: new[] { "CurrencyCode", "Provider", "RateDate" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_Provider",
-                table: "ExchangeRates",
-                column: "Provider");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_QueryDate",
-                table: "ExchangeRates",
-                column: "QueryDate");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_RateDate",
-                table: "ExchangeRates",
-                column: "RateDate");
+                columns: new[] { "Provider", "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_Code",

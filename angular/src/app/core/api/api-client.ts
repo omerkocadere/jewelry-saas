@@ -1364,7 +1364,7 @@ export interface ProductDto {
     unitPrice: number;
     price: number;
     exchangeRate: number;
-    description: string;
+    description: string | undefined;
     imageBase64: string | undefined;
     shortCode: string;
     tenantName: string;

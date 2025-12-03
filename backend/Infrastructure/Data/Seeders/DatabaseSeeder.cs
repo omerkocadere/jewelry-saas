@@ -1,5 +1,6 @@
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -25,6 +26,11 @@ public static class DatabaseSeeder
 
         try
         {
+            // 0. Apply pending migrations
+            var context = services.GetRequiredService<ApplicationDbContext>();
+            logger.LogInformation("Applying database migrations...");
+            await context.Database.MigrateAsync();
+
             logger.LogInformation("Starting database seeding...");
 
             // 1. Seed roles first (required for SuperAdmin)
