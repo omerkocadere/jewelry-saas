@@ -4,6 +4,11 @@ namespace KuyumSmart.Infrastructure.Authentication;
 
 public static class ClaimsPrincipalExtensions
 {
+    /// <summary>
+    /// Custom claim type for tenant ID.
+    /// </summary>
+    public const string TenantIdClaimType = "tenant_id";
+
     public static int? GetUserId(this ClaimsPrincipal user)
     {
         var userIdClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -38,5 +43,23 @@ public static class ClaimsPrincipalExtensions
     public static bool IsAuthenticated(this ClaimsPrincipal user)
     {
         return user.Identity?.IsAuthenticated ?? false;
+    }
+
+    /// <summary>
+    /// Gets the tenant ID from the user's claims.
+    /// Returns null for SuperAdmin users who don't belong to a specific tenant.
+    /// </summary>
+    public static int? GetTenantId(this ClaimsPrincipal user)
+    {
+        var tenantIdClaim = user.FindFirstValue(TenantIdClaimType);
+        return tenantIdClaim != null && int.TryParse(tenantIdClaim, out var tenantId) ? tenantId : null;
+    }
+
+    /// <summary>
+    /// Checks if the user has the SuperAdmin role.
+    /// </summary>
+    public static bool IsSuperAdmin(this ClaimsPrincipal user)
+    {
+        return user.IsInRole(Roles.SuperAdmin);
     }
 }

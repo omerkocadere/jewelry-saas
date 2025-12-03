@@ -1,9 +1,13 @@
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Tenants;
+
 namespace KuyumSmart.Domain.Stores;
 
 /// <summary>
-/// Store entity. A user can have zero, one, or multiple stores (jewelry shops).
+/// Store entity representing a jewelry shop.
+/// Belongs to a tenant and contains products.
 /// </summary>
-public class Store : FullAuditableEntity<int>
+public class Store : FullAuditableEntity<int>, ITenantEntity
 {
     /// <summary>
     /// Store name.
@@ -11,12 +15,45 @@ public class Store : FullAuditableEntity<int>
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// Owner user ID (AspNetUsers.Id foreign key).
+    /// Optional store description.
     /// </summary>
-    public int UserId { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
-    /// Owner user navigation property.
+    /// Store address.
     /// </summary>
-    public virtual IUser? User { get; set; }
+    public string? Address { get; set; }
+
+    /// <summary>
+    /// Store phone number.
+    /// </summary>
+    public string? Phone { get; set; }
+
+    /// <summary>
+    /// Whether the store is currently active.
+    /// </summary>
+    public bool IsActive { get; set; } = true;
+
+    // ============================================================
+    // Tenant Relationship
+    // ============================================================
+
+    /// <summary>
+    /// The tenant this store belongs to.
+    /// </summary>
+    public int TenantId { get; set; }
+
+    /// <summary>
+    /// Navigation property to the tenant.
+    /// </summary>
+    public virtual Tenant? Tenant { get; set; }
+
+    // ============================================================
+    // Products Relationship
+    // ============================================================
+
+    /// <summary>
+    /// Products in this store.
+    /// </summary>
+    public virtual ICollection<Product> Products { get; set; } = [];
 }

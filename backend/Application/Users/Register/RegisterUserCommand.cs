@@ -1,15 +1,25 @@
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.Register;
 
-public sealed record RegisterUserCommand(string StoreName, string Email, string Password) : ICommand<int>;
+/// <summary>
+/// Command to register a new user with their first tenant and store.
+/// Creates: Tenant → User (with TenantId) → Store (with TenantId)
+/// </summary>
+public sealed record RegisterUserCommand(
+    string StoreName,
+    string Email,
+    string Password,
+    string? FirstName = null,
+    string? LastName = null,
+    string? TenantName = null
+) : ICommand<int>;
 
 public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplicationDbContext dbContext)
     : ICommandHandler<RegisterUserCommand, int>
 {
-    private const string DefaultRole = "User";
-
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
         // Check if email already exists
@@ -19,36 +29,69 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
         }
 
-        // Create user (email is used as username - Identity API default behavior)
-        var createResult = await userManager.CreateUserAsync(
-            request.Email,
-            request.Password,
-            firstName: string.Empty,
-            lastName: string.Empty
-        );
+        // Generate tenant name - use store name if not provided
+        var tenantName = string.IsNullOrWhiteSpace(request.TenantName) ? request.StoreName : request.TenantName;
 
-        if (createResult.IsFailure)
+        // Use transaction to ensure atomicity
+        await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+
+        try
         {
-            return Result.Failure<int>(createResult.Error);
+            // 1. Create Tenant first
+            var tenant = new Tenant
+            {
+                Name = tenantName,
+                IsActive = true,
+                ContactEmail = request.Email,
+            };
+
+            dbContext.Tenants.Add(tenant);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            // 2. Create User with TenantId
+            var createResult = await userManager.CreateUserWithTenantAsync(
+                request.Email,
+                request.Password,
+                tenant.Id,
+                request.FirstName ?? string.Empty,
+                request.LastName ?? string.Empty
+            );
+
+            if (createResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<int>(createResult.Error);
+            }
+
+            var userId = createResult.Value;
+
+            // 3. Assign default role
+            var roleResult = await userManager.AddToRoleAsync(userId, Roles.User);
+            if (roleResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
+            }
+
+            // 4. Create Store with TenantId
+            var store = new Store
+            {
+                Name = request.StoreName,
+                TenantId = tenant.Id,
+                IsActive = true,
+            };
+
+            dbContext.Stores.Add(store);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return userId;
         }
-
-        var userId = createResult.Value;
-
-        // Assign default role - required for proper authorization
-        var roleResult = await userManager.AddToRoleAsync(userId, DefaultRole);
-        if (roleResult.IsFailure)
+        catch
         {
-            // Rollback: delete the user if role assignment fails
-            await userManager.DeleteUserAsync(userId);
-            return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
         }
-
-        // Create store
-        var store = new Store { Name = request.StoreName, UserId = userId };
-
-        dbContext.Stores.Add(store);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        return userId;
     }
 }

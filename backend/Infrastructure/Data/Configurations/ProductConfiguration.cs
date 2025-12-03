@@ -31,8 +31,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(p => p.Fiyat).HasPrecision(18, 2);
 
-        // Indexes for performance
+        // Indexes for performance (TenantId and IsDeleted added dynamically)
         builder.HasIndex(p => p.Kod);
         builder.HasIndex(p => p.ShortCode);
+        builder.HasIndex(p => p.StoreId);
+
+        // Configure Tenant relationship (denormalized for query performance)
+        builder.HasOne(p => p.Tenant).WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict); // Soft delete handles cascade
     }
 }
