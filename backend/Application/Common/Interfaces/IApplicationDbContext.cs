@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -10,6 +11,7 @@ public interface IApplicationDbContext
     DbSet<Tenant> Tenants { get; }
     DbSet<Product> Products { get; }
     DbSet<Store> Stores { get; }
+    DbSet<ExchangeRate> ExchangeRates { get; }
 
     /// <summary>
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).

@@ -1355,18 +1355,19 @@ export interface ProblemDetails {
 }
 
 export interface ProductDto {
-    urunId: number;
-    kod: string;
-    ayar: string;
-    gr: number;
-    has: number;
-    kategori: string;
-    fiyat: number;
-    aciklama: string;
-    kur: number;
-    fotografBase64: string | undefined;
+    id: number;
+    code: string;
+    purity: string;
+    weightInGrams: number;
+    pureWeight: number;
+    category: string;
+    unitPrice: number;
+    price: number;
+    exchangeRate: number;
+    description: string;
+    imageBase64: string | undefined;
     shortCode: string;
-    musteri: string;
+    tenantName: string;
 
     [key: string]: any;
 }

@@ -27,18 +27,14 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         builder.Property(r => r.RateDate).IsRequired();
         builder.Property(r => r.QueryDate).IsRequired();
 
-        // Indexes for common queries
-        builder.HasIndex(r => r.CurrencyCode);
-        builder.HasIndex(r => r.Provider);
-        builder.HasIndex(r => r.RateDate);
-        builder.HasIndex(r => r.QueryDate);
-
-        // Composite index for common query pattern
+        // Composite index for GetLatestRateAsync query pattern:
+        // WHERE Provider = @p AND CurrencyCode = @c ORDER BY QueryDate DESC
+        // Column order matters: equality filters first, then sort column
         builder.HasIndex(r => new
         {
-            r.CurrencyCode,
             r.Provider,
-            r.RateDate,
+            r.CurrencyCode,
+            r.QueryDate,
         });
     }
 }

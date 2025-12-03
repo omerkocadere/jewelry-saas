@@ -28,6 +28,9 @@ public static class DependencyInjection
         // Multi-tenancy services
         services.AddScoped<ITenantService, TenantService>();
 
+        // Exchange rate service (V_Rates business logic in C#)
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
+
         // SuperAdmin configuration from appsettings/user-secrets
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
 

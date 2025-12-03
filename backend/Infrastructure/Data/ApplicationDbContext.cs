@@ -64,9 +64,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         // Apply all configurations from current assembly
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
-        // Configure keyless entities for stored procedure results
-        ConfigureKeylessEntities(builder);
-
         // Configure performance indexes (IsDeleted, TenantId)
         ConfigureEntityIndexes(builder);
 
@@ -77,32 +74,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
         return Database.BeginTransactionAsync(cancellationToken);
-    }
-
-    private static void ConfigureKeylessEntities(ModelBuilder modelBuilder)
-    {
-        // Automatically register all IStoredProcedureDto implementations as keyless entities
-        // (used for stored procedure results - no primary key, not tracked)
-        var applicationAssembly = typeof(IApplicationDbContext).Assembly;
-        var spDtoTypes = applicationAssembly
-            .GetTypes()
-            .Where(t => t.IsClass && !t.IsAbstract && typeof(IStoredProcedureDto).IsAssignableFrom(t))
-            .ToList();
-
-        foreach (var dtoType in spDtoTypes)
-        {
-            var entityBuilder = modelBuilder.Entity(dtoType);
-            entityBuilder.HasNoKey().ToView(null);
-
-            // Configure decimal properties with standard precision to suppress warnings
-            foreach (var property in dtoType.GetProperties())
-            {
-                if (property.PropertyType == typeof(decimal) || property.PropertyType == typeof(decimal?))
-                {
-                    entityBuilder.Property(property.Name).HasPrecision(18, 4);
-                }
-            }
-        }
     }
 
     private static void ConfigureEntityIndexes(ModelBuilder modelBuilder)

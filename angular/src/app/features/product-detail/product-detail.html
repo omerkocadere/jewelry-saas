@@ -1,6 +1,4 @@
-<div
-  class="h-dvh overflow-y-auto p-4 xl:p-8"
->
+<div class="h-dvh overflow-y-auto p-4 xl:p-8">
   <!-- Loading State -->
   @if (loading()) {
   <div class="flex flex-col items-center justify-center h-full gap-6">
@@ -54,8 +52,8 @@
           class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[250px]"
         >
           <img
-            [src]="getImageSrc(product()!.fotografBase64)"
-            [alt]="product()!.kod"
+            [src]="getImageSrc(product()!.imageBase64)"
+            [alt]="product()!.code"
             class="absolute inset-0 w-full h-full object-cover object-center"
           />
         </div>
@@ -69,7 +67,7 @@
               <span
                 class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
               >
-                {{ product()!.musteri }}
+                {{ product()!.tenantName }}
               </span>
             </div>
           </div>
@@ -84,7 +82,7 @@
                   class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Kategori</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.kategori }}</div>
+                  <div class="text-sm text-slate-900 font-bold">{{ product()!.category }}</div>
                 </div>
 
                 <!-- Ürün Kodu -->
@@ -92,7 +90,7 @@
                   class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Ürün Kodu</div>
-                  <div class="text-sm text-slate-900 font-semibold">{{ product()!.kod }}</div>
+                  <div class="text-sm text-slate-900 font-semibold">{{ product()!.code }}</div>
                 </div>
 
                 <!-- Ayar -->
@@ -100,7 +98,7 @@
                   class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Ayar</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.ayar }}</div>
+                  <div class="text-sm text-slate-900 font-bold">{{ product()!.purity }}</div>
                 </div>
 
                 <!-- Kur -->
@@ -109,7 +107,7 @@
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Kur</div>
                   <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatPrice(product()!.kur) }}
+                    {{ formatPrice(product()!.exchangeRate) }}
                   </div>
                 </div>
 
@@ -119,7 +117,7 @@
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Ağırlık</div>
                   <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatWeight(product()!.gr) }}
+                    {{ formatWeight(product()!.weightInGrams) }}
                   </div>
                 </div>
 
@@ -128,7 +126,7 @@
                   class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Has</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.has }} gr</div>
+                  <div class="text-sm text-slate-900 font-bold">{{ product()!.pureWeight }} gr</div>
                 </div>
               </div>
 
@@ -137,7 +135,7 @@
                 class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4 shadow-sm lg:shadow-md"
               >
                 <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
-                <div class="text-sm text-slate-900 font-semibold">{{ product()!.aciklama }}</div>
+                <div class="text-sm text-slate-900 font-semibold">{{ product()!.description }}</div>
               </div>
 
               <!-- Price -->
@@ -148,7 +146,7 @@
                 <div
                   class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
                 >
-                  {{ formatPrice(product()!.fiyat) }}
+                  {{ formatPrice(product()!.price) }}
                 </div>
               </div>
             </div>
