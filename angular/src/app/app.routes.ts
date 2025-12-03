@@ -14,6 +14,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
   },
+  // Admin routes - SuperAdmin only (lazy-loaded)
+  {
+    path: 'admin',
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
+  },
   // Default route - redirect to login for now (will be dashboard later)
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 ];

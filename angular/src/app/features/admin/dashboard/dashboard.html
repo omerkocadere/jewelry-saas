@@ -1,0 +1,229 @@
+<div class="dashboard-container p-4">
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0">SuperAdmin Dashboard</h1>
+      <p class="text-surface-500 dark:text-surface-400 mt-1">
+        Platform genel bakış ve istatistikler
+      </p>
+    </div>
+    <button
+      class="p-button p-button-outlined p-button-secondary"
+      (click)="refresh()"
+      [disabled]="loading()"
+    >
+      <i class="pi pi-refresh mr-2" [class.pi-spin]="loading()"></i>
+      Yenile
+    </button>
+  </div>
+
+  <!-- Error State -->
+  @if (error()) {
+  <div
+    class="p-4 mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
+  >
+    <div class="flex items-center">
+      <i class="pi pi-exclamation-triangle text-red-500 mr-3 text-xl"></i>
+      <span class="text-red-700 dark:text-red-400">{{ error() }}</span>
+    </div>
+  </div>
+  }
+
+  <!-- Loading State -->
+  @if (loading()) {
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    @for (i of [1, 2, 3, 4]; track i) {
+    <p-card>
+      <p-skeleton height="6rem" />
+    </p-card>
+    }
+  </div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <p-card>
+      <p-skeleton height="20rem" />
+    </p-card>
+    <p-card>
+      <p-skeleton height="20rem" />
+    </p-card>
+  </div>
+  }
+
+  <!-- Data Loaded State -->
+  @if (!loading() && stats()) {
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Total Tenants -->
+    <p-card styleClass="shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-surface-500 dark:text-surface-400 text-sm font-medium mb-1">
+            Toplam Kiracı
+          </p>
+          <p class="text-3xl font-bold text-surface-900 dark:text-surface-0">
+            {{ stats()!.totalTenants | number }}
+          </p>
+          <p class="text-sm mt-2">
+            <span class="text-green-500 font-medium"> +{{ stats()!.newTenantsLast7Days }} </span>
+            <span class="text-surface-400"> son 7 gün</span>
+          </p>
+        </div>
+        <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-full">
+          <i class="pi pi-building text-2xl text-primary-500"></i>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Total Users -->
+    <p-card styleClass="shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-surface-500 dark:text-surface-400 text-sm font-medium mb-1">
+            Toplam Kullanıcı
+          </p>
+          <p class="text-3xl font-bold text-surface-900 dark:text-surface-0">
+            {{ stats()!.totalUsers | number }}
+          </p>
+          <p class="text-sm mt-2">
+            <span class="text-green-500 font-medium"> +{{ stats()!.newUsersLast7Days }} </span>
+            <span class="text-surface-400"> son 7 gün</span>
+          </p>
+        </div>
+        <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full">
+          <i class="pi pi-users text-2xl text-blue-500"></i>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Total Stores -->
+    <p-card styleClass="shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-surface-500 dark:text-surface-400 text-sm font-medium mb-1">
+            Toplam Mağaza
+          </p>
+          <p class="text-3xl font-bold text-surface-900 dark:text-surface-0">
+            {{ stats()!.totalStores | number }}
+          </p>
+        </div>
+        <div class="p-3 bg-orange-100 dark:bg-orange-900/30 rounded-full">
+          <i class="pi pi-shop text-2xl text-orange-500"></i>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Total Products -->
+    <p-card styleClass="shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-surface-500 dark:text-surface-400 text-sm font-medium mb-1">Toplam Ürün</p>
+          <p class="text-3xl font-bold text-surface-900 dark:text-surface-0">
+            {{ stats()!.totalProducts | number }}
+          </p>
+        </div>
+        <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-full">
+          <i class="pi pi-box text-2xl text-purple-500"></i>
+        </div>
+      </div>
+    </p-card>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Tenant Registrations Chart -->
+    <p-card>
+      <ng-template pTemplate="header">
+        <div class="p-4 pb-0">
+          <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-0 m-0">
+            Aylık Kiracı Kayıtları
+          </h3>
+          <p class="text-surface-500 dark:text-surface-400 text-sm mt-1">Son 12 ay</p>
+        </div>
+      </ng-template>
+      <div class="h-80">
+        @if (tenantChartData()) {
+        <p-chart type="line" [data]="tenantChartData()" [options]="chartOptions()" height="100%" />
+        }
+      </div>
+    </p-card>
+
+    <!-- User Registrations Chart -->
+    <p-card>
+      <ng-template pTemplate="header">
+        <div class="p-4 pb-0">
+          <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-0 m-0">
+            Aylık Kullanıcı Kayıtları
+          </h3>
+          <p class="text-surface-500 dark:text-surface-400 text-sm mt-1">Son 12 ay</p>
+        </div>
+      </ng-template>
+      <div class="h-80">
+        @if (userChartData()) {
+        <p-chart type="line" [data]="userChartData()" [options]="chartOptions()" height="100%" />
+        }
+      </div>
+    </p-card>
+  </div>
+
+  <!-- Recent Tenants Table -->
+  <p-card>
+    <ng-template pTemplate="header">
+      <div class="p-4 pb-0">
+        <h3 class="text-lg font-semibold text-surface-900 dark:text-surface-0 m-0">
+          Son Kaydolan Kiracılar
+        </h3>
+        <p class="text-surface-500 dark:text-surface-400 text-sm mt-1">En son 10 kiracı</p>
+      </div>
+    </ng-template>
+    <p-table
+      [value]="stats()!.recentTenants"
+      [tableStyle]="{ 'min-width': '50rem' }"
+      styleClass="p-datatable-sm"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Kiracı Adı</th>
+          <th>Durum</th>
+          <th>Kayıt Tarihi</th>
+          <th class="text-center">Kullanıcı</th>
+          <th class="text-center">Mağaza</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-tenant>
+        <tr>
+          <td>
+            <span class="font-medium">{{ tenant.name }}</span>
+          </td>
+          <td>
+            <p-tag
+              [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
+              [severity]="getStatusSeverity(tenant.isActive)"
+            />
+          </td>
+          <td>
+            {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
+          </td>
+          <td class="text-center">
+            <span
+              class="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-1 rounded-full text-sm font-medium"
+            >
+              {{ tenant.userCount }}
+            </span>
+          </td>
+          <td class="text-center">
+            <span
+              class="bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 px-2 py-1 rounded-full text-sm font-medium"
+            >
+              {{ tenant.storeCount }}
+            </span>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="5" class="text-center text-surface-500 py-4">Henüz kiracı bulunmuyor.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+  }
+</div>

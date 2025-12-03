@@ -207,6 +207,32 @@ internal sealed class UserManagerService(
             .ToDictionaryAsync(x => x.TenantId, x => x.Count);
     }
 
+    public async Task<int> CountAllUsersAsync()
+    {
+        return await userManager.Users.CountAsync(u => !u.IsDeleted);
+    }
+
+    public async Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date)
+    {
+        return await userManager.Users.CountAsync(u => !u.IsDeleted && u.Created >= date);
+    }
+
+    public async Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(DateTimeOffset since)
+    {
+        var data = await userManager
+            .Users.Where(u => !u.IsDeleted && u.Created >= since)
+            .GroupBy(u => new { u.Created.Year, u.Created.Month })
+            .Select(g => new
+            {
+                g.Key.Year,
+                g.Key.Month,
+                Count = g.Count(),
+            })
+            .ToListAsync();
+
+        return data.ToDictionary(x => (x.Year, x.Month), x => x.Count);
+    }
+
     private static ValidationError ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
     {
         var errors = identityErrors.Select(e => Error.Validation($"Identity.{e.Code}", e.Description)).ToArray();

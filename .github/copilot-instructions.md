@@ -232,15 +232,15 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, Result<Pr
 
 ```bash
 # From backend/Api directory
-dotnet ef migrations add MigrationName --project ../Infrastructure
-dotnet ef database update --project ../Infrastructure
+dotnet ef migrations add MigrationName --project backend/Infrastructure --startup-project backend/Api
+dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
 ```
 
 ### Connection Strings (User Secrets)
 
 ```bash
-dotnet user-secrets init --project Api/Api.csproj
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection-string>" --project Api/Api.csproj
+dotnet user-secrets init --project backend/Api/Api.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection-string>" --project backend/Api/Api.csproj
 ```
 
 ## API Layer Patterns

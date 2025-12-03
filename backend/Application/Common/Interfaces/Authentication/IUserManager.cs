@@ -79,4 +79,22 @@ public interface IUserManager
     /// Used for efficient batch tenant statistics.
     /// </summary>
     Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(IEnumerable<int> tenantIds);
+
+    /// <summary>
+    /// Count all users in the system (excluding soft-deleted).
+    /// Used for SuperAdmin dashboard statistics.
+    /// </summary>
+    Task<int> CountAllUsersAsync();
+
+    /// <summary>
+    /// Count users created after a specific date.
+    /// Used for growth statistics (e.g., new users in last 7/30 days).
+    /// </summary>
+    Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date);
+
+    /// <summary>
+    /// Get monthly user registration counts for chart data.
+    /// Returns dictionary with (Year, Month) as key and count as value.
+    /// </summary>
+    Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(DateTimeOffset since);
 }

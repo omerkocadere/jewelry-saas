@@ -42,13 +42,12 @@ internal sealed class TenantService(IHttpContextAccessor httpContextAccessor, IC
 
             // Priority 2: X-Tenant-Id header (SuperAdmin only)
             if (
-                currentUser.IsSuperAdmin && httpContext.Request.Headers.TryGetValue(TenantIdHeader, out var headerValue)
+                currentUser.IsSuperAdmin
+                && httpContext.Request.Headers.TryGetValue(TenantIdHeader, out var headerValue)
+                && int.TryParse(headerValue.FirstOrDefault(), out var headerTenantId)
             )
             {
-                if (int.TryParse(headerValue.FirstOrDefault(), out var headerTenantId))
-                {
-                    return headerTenantId;
-                }
+                return headerTenantId;
             }
 
             // Priority 3: Claims-based tenant ID (regular users)
