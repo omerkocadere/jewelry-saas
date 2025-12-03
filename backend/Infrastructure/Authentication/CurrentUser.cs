@@ -18,4 +18,8 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
     public IEnumerable<string> Roles => httpContextAccessor.HttpContext?.User.GetRoles() ?? [];
 
     public bool IsAuthenticated => httpContextAccessor.HttpContext?.User.IsAuthenticated() ?? false;
+
+    public int? TenantId => httpContextAccessor.HttpContext?.User.GetTenantId();
+
+    public bool IsSuperAdmin => httpContextAccessor.HttpContext?.User.IsSuperAdmin() ?? false;
 }

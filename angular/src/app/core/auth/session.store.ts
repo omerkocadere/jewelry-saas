@@ -91,4 +91,9 @@ export class SessionStore {
   isAdmin(): boolean {
     return this.hasRole('Admin');
   }
+
+  // SuperAdmin shorthand
+  isSuperAdmin(): boolean {
+    return this.hasRole('SuperAdmin');
+  }
 }

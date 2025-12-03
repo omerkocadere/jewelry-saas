@@ -1,11 +1,13 @@
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Tenants;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Application.Common.Interfaces;
 
 public interface IApplicationDbContext
 {
+    DbSet<Tenant> Tenants { get; }
     DbSet<Product> Products { get; }
     DbSet<Store> Stores { get; }
 

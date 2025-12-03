@@ -1,7 +1,9 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Identity;
+using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Infrastructure.Services.Caching;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +24,12 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ICacheService, MemoryCacheService>();
+
+        // Multi-tenancy services
+        services.AddScoped<ITenantService, TenantService>();
+
+        // SuperAdmin configuration from appsettings/user-secrets
+        services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

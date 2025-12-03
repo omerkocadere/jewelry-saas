@@ -150,17 +150,28 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 
 **File Organization**: Keep Command/Query and its Handler in the **same file**. This improves cohesion and makes navigation easier.
 
-```csharp
-// ✅ CORRECT - Command and Handler in same file: Application/Products/CreateProduct.cs
-public record CreateProductCommand(string Name) : ICommand<int>;
+**Validator Organization**: Validators must be in **separate files** from their Command/Query. Name the file `{CommandName}Validator.cs` in the same folder.
 
-public class CreateProductCommandHandler(
+```csharp
+// ✅ CORRECT - Command and Handler in same file: Application/Tenants/Create/CreateTenantCommand.cs
+public record CreateTenantCommand(string Name) : ICommand<int>;
+
+public class CreateTenantCommandHandler(
     IApplicationDbContext dbContext
-) : ICommandHandler<CreateProductCommand, int>
+) : ICommandHandler<CreateTenantCommand, int>
 {
-    public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
     {
         // Implementation
+    }
+}
+
+// ✅ CORRECT - Validator in separate file: Application/Tenants/Create/CreateTenantCommandValidator.cs
+public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
+{
+    public CreateTenantCommandValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
     }
 }
 
@@ -176,6 +187,11 @@ public class GetProductQueryHandler(
         // Implementation
     }
 }
+
+// ❌ WRONG - Validator in same file as Command
+public record CreateTenantCommand(string Name) : ICommand<int>;
+public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand> { }  // Should be separate file!
+public class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, int> { }
 
 // ❌ WRONG - Separate files for Command and Handler
 // CreateProductCommand.cs
@@ -216,15 +232,15 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, Result<Pr
 
 ```bash
 # From backend/Api directory
-dotnet ef migrations add MigrationName --project ../Infrastructure
-dotnet ef database update --project ../Infrastructure
+dotnet ef migrations add MigrationName --project backend/Infrastructure --startup-project backend/Api
+dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
 ```
 
 ### Connection Strings (User Secrets)
 
 ```bash
-dotnet user-secrets init --project Api/Api.csproj
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection-string>" --project Api/Api.csproj
+dotnet user-secrets init --project backend/Api/Api.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection-string>" --project backend/Api/Api.csproj
 ```
 
 ## API Layer Patterns
@@ -554,6 +570,7 @@ this.client.getProduct(id).pipe(
 **CRITICAL**: This is a public-facing SaaS application. All code must be written with security as a primary concern.
 
 **Key Principles**:
+
 - **Defense in Depth**: Multiple layers of security, never rely on a single control
 - **Least Privilege**: Users and services should have minimum required permissions
 - **Input Validation**: Validate and sanitize ALL user inputs on both frontend and backend
@@ -562,12 +579,14 @@ this.client.getProduct(id).pipe(
 ### Authentication & Token Security
 
 **Current Implementation**:
+
 - ASP.NET Core Identity with Bearer tokens (MapIdentityApi)
 - Access Token: 1 hour, stored in memory (signal)
 - Refresh Token: 14 days, stored in localStorage
 - Server-side revocation via SecurityStamp
 
 **Security Measures Required**:
+
 - Rate limiting on authentication endpoints (especially /register, /login)
 - HTTPS enforced in production
 - Secure cookie settings for any future cookie usage
@@ -575,16 +594,19 @@ this.client.getProduct(id).pipe(
 ### Multi-Tenant Security
 
 **Current Model (MVP)**:
+
 - User = Tenant (1 user can have multiple stores)
 - User.Id is the tenant identifier
 - Each Store belongs to a User (StoreOwnerId)
 
 **Future Model**:
+
 - Tenant entity with multiple Users and Stores
 - Tenant.Id becomes the isolation key
 - Role-based access within tenant (Owner, Manager, Staff)
 
 **Tenant Isolation Rules**:
+
 - Every query MUST filter by tenant identifier (currently User.Id, later Tenant.Id)
 - Never trust client-provided tenant ID - derive from authenticated user's claims
 - Use query filters in EF Core to automatically apply tenant filtering
@@ -605,6 +627,7 @@ this.client.getProduct(id).pipe(
 ### Future Security Enhancements
 
 Track security improvements in GitHub Issues:
+
 - [ ] Rate Limiting on auth endpoints (#31)
 - [ ] Security audit logging
 - [ ] Penetration testing before production launch

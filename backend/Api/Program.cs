@@ -1,4 +1,5 @@
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Infrastructure.Data.Seeders;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,9 @@ builder.Services.AddOpenApiWithSecurity();
 builder.Services.AddCorsPolicy();
 
 var app = builder.Build();
+
+// Seed database (roles and SuperAdmin)
+await DatabaseSeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline
 app.UseExceptionHandling();

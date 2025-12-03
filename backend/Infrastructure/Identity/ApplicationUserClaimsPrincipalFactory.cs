@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 
@@ -9,7 +10,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// These claims are included in the JWT bearer token.
 ///
 /// Default Identity claims: NameIdentifier, Name, Email, SecurityStamp, Role
-/// Added by this factory: GivenName (FirstName), Surname (LastName)
+/// Added by this factory: GivenName (FirstName), Surname (LastName), TenantId
 /// </summary>
 public class ApplicationUserClaimsPrincipalFactory(
     UserManager<ApplicationUser> userManager,
@@ -31,6 +32,12 @@ public class ApplicationUserClaimsPrincipalFactory(
         if (!string.IsNullOrWhiteSpace(user.LastName))
         {
             identity.AddClaim(new Claim(ClaimTypes.Surname, user.LastName));
+        }
+
+        // Add tenant ID claim (null for SuperAdmin users)
+        if (user.TenantId.HasValue)
+        {
+            identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
         }
 
         return identity;
