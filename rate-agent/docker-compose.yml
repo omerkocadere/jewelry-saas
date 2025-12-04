@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  rateagent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kuyumsmart-rateagent
+    restart: unless-stopped
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=RateAgentDb;User Id=sa;Password=YourStrong@Password123;TrustServerCertificate=True;
+      - WebSocket__Url=wss://example.com/rates
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      - sqlserver
+    networks:
+      - rateagent-network
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: rateagent-sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong@Password123
+      - MSSQL_PID=Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    networks:
+      - rateagent-network
+
+volumes:
+  sqlserver-data:
+
+networks:
+  rateagent-network:
+    driver: bridge
+
