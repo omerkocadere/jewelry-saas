@@ -102,7 +102,7 @@ function handleError(error: HttpErrorResponse, parsed: ProblemDetails, ctx: Erro
 
     case 401:
       ctx.session.clearSession();
-      ctx.router.navigate(['/auth/login']);
+      ctx.router.navigate(['/login']);
 
       break;
 

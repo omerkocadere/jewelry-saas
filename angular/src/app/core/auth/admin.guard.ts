@@ -14,7 +14,7 @@ export const adminGuard: CanActivateFn = (route, state) => {
 
   // 1. Check if user is authenticated
   if (!session.isAuthenticated()) {
-    router.navigate(['/auth/login'], {
+    router.navigate(['/login'], {
       queryParams: { returnUrl: state.url },
     });
     return false;
