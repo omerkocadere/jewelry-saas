@@ -821,7 +821,7 @@ export class Client {
      * @return OK
      */
     getDashboardStatistics(): Observable<DashboardStatisticsDto> {
-        let url_ = this.baseUrl + "/api/admin/dashboard";
+        let url_ = this.baseUrl + "/api/dashboard";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -879,7 +879,7 @@ export class Client {
      * @return OK
      */
     getAllTenants(includeInactive?: boolean | undefined): Observable<TenantDto[]> {
-        let url_ = this.baseUrl + "/api/admin/tenants?";
+        let url_ = this.baseUrl + "/api/Tenants?";
         if (includeInactive === null)
             throw new globalThis.Error("The parameter 'includeInactive' cannot be null.");
         else if (includeInactive !== undefined)
@@ -940,7 +940,7 @@ export class Client {
      * @return Created
      */
     createTenant(body: CreateTenantCommand): Observable<number> {
-        let url_ = this.baseUrl + "/api/admin/tenants";
+        let url_ = this.baseUrl + "/api/Tenants";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1007,7 +1007,7 @@ export class Client {
      * @return OK
      */
     getTenantById(id: number): Observable<TenantDto> {
-        let url_ = this.baseUrl + "/api/admin/tenants/{id}";
+        let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
@@ -1073,7 +1073,7 @@ export class Client {
      * @return No Content
      */
     updateTenant(id: number, body: UpdateTenantCommand): Observable<void> {
-        let url_ = this.baseUrl + "/api/admin/tenants/{id}";
+        let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
@@ -1140,7 +1140,7 @@ export class Client {
      * @return No Content
      */
     deleteTenant(id: number): Observable<void> {
-        let url_ = this.baseUrl + "/api/admin/tenants/{id}";
+        let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
@@ -1203,7 +1203,7 @@ export class Client {
      * @return No Content
      */
     toggleTenantStatus(id: number, body: ToggleTenantStatusCommand): Observable<void> {
-        let url_ = this.baseUrl + "/api/admin/tenants/{id}/status";
+        let url_ = this.baseUrl + "/api/Tenants/{id}/status";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));

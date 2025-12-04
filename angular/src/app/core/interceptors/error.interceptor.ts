@@ -101,12 +101,9 @@ function handleError(error: HttpErrorResponse, parsed: ProblemDetails, ctx: Erro
       break;
 
     case 401:
-      if (ctx.isAccountRequest) {
-        ctx.msg.error(detail, 'Login Failed');
-      } else {
-        ctx.session.clearSession();
-        ctx.router.navigate(['/auth/login']);
-      }
+      ctx.session.clearSession();
+      ctx.router.navigate(['/auth/login']);
+
       break;
 
     case 403:

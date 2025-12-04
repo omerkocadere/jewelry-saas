@@ -129,7 +129,7 @@ export class Register {
           if (this.sessionStore.isSuperAdmin()) {
             this.router.navigate(['/admin/dashboard']);
           } else {
-            this.router.navigate(['/']);
+            this.router.navigate(['/home']);
           }
         },
         error: (error) => {
