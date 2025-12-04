@@ -121,19 +121,13 @@ export class ProductDetail implements OnInit {
   /** Navigate to previous demo product */
   goPrev(): void {
     if (!this.canGoPrev()) return;
-    const currentIdx = this.demoShortCodes.indexOf(this.currentShortCode());
-    if (currentIdx > 0) {
-      this.navigateToProduct(this.demoShortCodes[currentIdx - 1]);
-    }
+    this.navigateToProduct(this.demoShortCodes[this.currentIndex() - 1]);
   }
 
   /** Navigate to next demo product */
   goNext(): void {
     if (!this.canGoNext()) return;
-    const currentIdx = this.demoShortCodes.indexOf(this.currentShortCode());
-    if (currentIdx < this.demoShortCodes.length - 1) {
-      this.navigateToProduct(this.demoShortCodes[currentIdx + 1]);
-    }
+    this.navigateToProduct(this.demoShortCodes[this.currentIndex() + 1]);
   }
 
   /** Navigate to a specific demo product */
