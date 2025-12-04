@@ -31,7 +31,7 @@ public static class SecurityExtensions
         }
 
         // Authentication & Authorization middleware
-        // MUST be called after UseRouting() and before MapEndpoints()
+        // In Minimal APIs, routing is handled implicitly; these must be called before endpoint mapping.
         app.UseAuthentication();
         app.UseAuthorization();
 
