@@ -102,6 +102,31 @@
             [alt]="product()!.code"
             class="absolute inset-0 w-full h-full object-cover object-center"
           />
+          <!-- Demo Navigation -->
+          @if (isDemoMode()) {
+          <p-button
+            icon="pi pi-chevron-left"
+            [rounded]="true"
+            variant="text"
+            (onClick)="goPrev()"
+            [disabled]="!canGoPrev()"
+            class="absolute left-2 top-1/2 -translate-y-1/2"
+            styleClass="bg-black/50  text-white"
+          />
+          <p-button
+            icon="pi pi-chevron-right"
+            [rounded]="true"
+            variant="text"
+            (onClick)="goNext()"
+            [disabled]="!canGoNext()"
+            class="absolute right-2 top-1/2 -translate-y-1/2"
+            styleClass="bg-black/50 text-white"
+          />
+          <span
+            class="absolute bottom-3 left-1/2 -translate-x-1/2 text-white text-sm font-medium bg-black/50 px-3 py-1 rounded-full"
+            >{{ currentIndex() + 1 }} / {{ demoShortCodes.length }}</span
+          >
+          }
         </div>
 
         <!-- Details Section -->

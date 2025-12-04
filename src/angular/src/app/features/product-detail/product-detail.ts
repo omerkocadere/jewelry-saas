@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ImageModule } from 'primeng/image';
@@ -24,11 +24,40 @@ export class ProductDetail implements OnInit {
   readonly error = signal<string | null>(null);
 
   /** Demo mode - determined by route data, uses public endpoint (TenantId=1) */
-  private isDemo = false;
+  readonly isDemoMode = signal<boolean>(false);
+
+  /** Demo product short codes for navigation */
+  readonly demoShortCodes = ['1', '2', '3', '4', '5'];
+
+  /** Current short code */
+  readonly currentShortCode = signal<string>('');
+
+  /** Current index in demo products (0-based) */
+  readonly currentIndex = computed(() =>
+    Math.max(0, this.demoShortCodes.indexOf(this.currentShortCode()))
+  );
+
+  /** Can navigate to previous */
+  readonly canGoPrev = computed(() => this.currentIndex() > 0);
+
+  /** Can navigate to next */
+  readonly canGoNext = computed(() => this.currentIndex() < this.demoShortCodes.length - 1);
+
+  /** Keyboard navigation for demo mode */
+  @HostListener('window:keydown', ['$event'])
+  handleKeyboard(event: KeyboardEvent) {
+    if (!this.isDemoMode() || this.loading()) return;
+
+    if (event.key === 'ArrowLeft') {
+      this.goPrev();
+    } else if (event.key === 'ArrowRight') {
+      this.goNext();
+    }
+  }
 
   ngOnInit() {
     // Check if this is demo mode from route data
-    this.isDemo = this.route.snapshot.data['demo'] === true;
+    this.isDemoMode.set(this.route.snapshot.data['demo'] === true);
 
     const shortCode = this.route.snapshot.queryParamMap.get('sc');
 
@@ -38,6 +67,7 @@ export class ProductDetail implements OnInit {
       return;
     }
 
+    this.currentShortCode.set(shortCode);
     this.loadProduct(shortCode);
   }
 
@@ -48,7 +78,7 @@ export class ProductDetail implements OnInit {
     // Choose endpoint based on mode:
     // - Demo: Public endpoint, TenantId=1, no auth required
     // - Normal: Auth required, user's tenant
-    const request$ = this.isDemo
+    const request$ = this.isDemoMode()
       ? this.client.getDemoProductByShortCode(shortCode)
       : this.client.getProductByShortCode(shortCode);
 
@@ -86,5 +116,34 @@ export class ProductDetail implements OnInit {
 
   formatWeight(weight: number): string {
     return `${weight.toFixed(3)} gr`;
+  }
+
+  /** Navigate to previous demo product */
+  goPrev(): void {
+    if (!this.canGoPrev()) return;
+    const currentIdx = this.demoShortCodes.indexOf(this.currentShortCode());
+    if (currentIdx > 0) {
+      this.navigateToProduct(this.demoShortCodes[currentIdx - 1]);
+    }
+  }
+
+  /** Navigate to next demo product */
+  goNext(): void {
+    if (!this.canGoNext()) return;
+    const currentIdx = this.demoShortCodes.indexOf(this.currentShortCode());
+    if (currentIdx < this.demoShortCodes.length - 1) {
+      this.navigateToProduct(this.demoShortCodes[currentIdx + 1]);
+    }
+  }
+
+  /** Navigate to a specific demo product */
+  navigateToProduct(shortCode: string): void {
+    this.currentShortCode.set(shortCode);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { sc: shortCode },
+      queryParamsHandling: 'merge',
+    });
+    this.loadProduct(shortCode);
   }
 }

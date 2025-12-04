@@ -35,23 +35,20 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
         var exchangeRate = rateResult.Value;
 
         // Query product from DEMO tenant only (TenantId = 1)
-        var product = await context.Products.FirstOrDefaultAsync(
-            p => p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId,
-            cancellationToken
-        );
+        var product = await context
+            .Products.Where(p => p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId)
+            .ProjectToType<ProductDto>()
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (product is null)
         {
             return Result.Failure<ProductDto>(ProductErrors.NotFound);
         }
 
-        // Map entity to DTO (Mapster handles simple properties)
-        var dto = product.Adapt<ProductDto>();
-
         // Set calculated properties
-        dto.ExchangeRate = exchangeRate;
-        dto.Price = product.UnitPrice * exchangeRate;
+        product.ExchangeRate = exchangeRate;
+        product.Price = product.UnitPrice * exchangeRate;
 
-        return dto;
+        return product;
     }
 }
