@@ -5,7 +5,7 @@
       <!-- Logo/Brand -->
       <div class="flex items-center gap-3">
         <div
-          class="w-10 h-10 bg-linear-to-br from-amber-500 to-amber-700 rounded-xl flex items-center justify-center shadow-lg"
+          class="w-10 h-10 bg-linear-to-br from-yellow-400 to-yellow-600 rounded-xl flex items-center justify-center shadow-lg"
         >
           <i class="pi pi-box text-white text-lg"></i>
         </div>
@@ -27,7 +27,7 @@
   <section class="py-6 lg:py-12 px-4">
     <div class="max-w-4xl mx-auto text-center">
       <h1
-        class="text-4xl lg:text-5xl font-bold mb-4 leading-normal bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent"
+        class="text-4xl lg:text-5xl font-bold mb-4 leading-normal bg-linear-to-r from-yellow-600 via-yellow-500 to-yellow-600 bg-clip-text text-transparent"
       >
         Kuyum Mağazası Yönetim Sistemi
       </h1>
@@ -63,7 +63,7 @@
 
           <!-- Label -->
           <span
-            class="text-sm font-semibold text-slate-700 group-hover:text-amber-700 transition-colors"
+            class="text-sm font-semibold text-slate-700 group-hover:text-yellow-600 transition-colors"
           >
             {{ product.label }}
           </span>
@@ -74,12 +74,12 @@
   </section>
 
   <!-- CTA Section -->
-  <section class="py-16 px-4 bg-linear-to-r from-amber-600 to-amber-700">
+  <section class="py-16 px-4 bg-linear-to-r from-slate-800 to-slate-900">
     <div class="max-w-4xl mx-auto text-center">
       <h2 class="text-2xl lg:text-3xl font-bold text-white mb-4">
         Kendi mağazanız için hemen başlayın
       </h2>
-      <p class="text-amber-100 mb-8">
+      <p class="text-slate-300 mb-8">
         Ürünlerinizi QR kodlarla müşterilerinize sunun, satışlarınızı artırın.
       </p>
       <div class="flex flex-col sm:flex-row gap-4 justify-center">
@@ -88,16 +88,16 @@
           icon="pi pi-arrow-right"
           iconPos="right"
           routerLink="/register"
-          severity="contrast"
           size="large"
+          styleClass="bg-yellow-500 border-yellow-500 text-slate-900 hover:bg-yellow-400"
         />
         <p-button
           label="Giriş Yap"
           icon="pi pi-sign-in"
           routerLink="/login"
           [outlined]="true"
-          severity="contrast"
           size="large"
+          styleClass="text-white border-white/50 hover:bg-white/10"
         />
       </div>
     </div>
