@@ -30,6 +30,11 @@ public static class SecurityExtensions
             app.UseHsts();
         }
 
+        // Authentication & Authorization middleware
+        // MUST be called after UseRouting() and before MapEndpoints()
+        app.UseAuthentication();
+        app.UseAuthorization();
+
         return app;
     }
 }

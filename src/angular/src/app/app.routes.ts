@@ -27,4 +27,6 @@ export const routes: Routes = [
   },
   // Default route - redirect to home (authenticated users land here)
   { path: '', redirectTo: 'home', pathMatch: 'full' },
+  // Catch-all: redirect unknown routes to home
+  { path: '**', redirectTo: 'home' },
 ];
