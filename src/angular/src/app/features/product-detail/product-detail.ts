@@ -3,14 +3,14 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ImageModule } from 'primeng/image';
-import { ProgressSpinner } from 'primeng/progressspinner';
+import { Skeleton } from 'primeng/skeleton';
 import { ApiException, Client, ProductDto } from '../../core/api/api-client';
 import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
 
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, ProgressSpinner, Button, ImageModule, DecorativeLine],
+  imports: [CommonModule, Skeleton, Button, ImageModule, DecorativeLine],
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
 })
@@ -23,7 +23,13 @@ export class ProductDetail implements OnInit {
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
 
+  /** Demo mode - determined by route data, uses public endpoint (TenantId=1) */
+  private isDemo = false;
+
   ngOnInit() {
+    // Check if this is demo mode from route data
+    this.isDemo = this.route.snapshot.data['demo'] === true;
+
     const shortCode = this.route.snapshot.queryParamMap.get('sc');
 
     if (!shortCode) {
@@ -39,7 +45,14 @@ export class ProductDetail implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    this.client.getProductByShortCode(shortCode).subscribe({
+    // Choose endpoint based on mode:
+    // - Demo: Public endpoint, TenantId=1, no auth required
+    // - Normal: Auth required, user's tenant
+    const request$ = this.isDemo
+      ? this.client.getDemoProductByShortCode(shortCode)
+      : this.client.getProductByShortCode(shortCode);
+
+    request$.subscribe({
       next: (product) => {
         this.product.set(product);
         this.loading.set(false);

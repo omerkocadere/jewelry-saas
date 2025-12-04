@@ -1,9 +1,55 @@
 <div class="h-dvh overflow-y-auto p-4 xl:p-8">
-  <!-- Loading State -->
+  <!-- Loading State (Skeleton) -->
   @if (loading()) {
-  <div class="flex flex-col items-center justify-center h-full gap-6">
-    <p-progressSpinner animationDuration="1s"> </p-progressSpinner>
-    <p class="text-lg text-slate-600 font-medium">Ürün bilgileri yükleniyor...</p>
+  <div class="max-w-7xl mx-auto">
+    <div class="w-full lg:bg-white/70 lg:rounded-4xl md:p-4 lg:shadow-2xl">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-stretch">
+        <!-- Image Skeleton -->
+        <div
+          class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[250px]"
+        >
+          <p-skeleton width="100%" height="100%" borderRadius="0" />
+        </div>
+
+        <!-- Details Skeleton -->
+        <div class="flex flex-col gap-2 lg:gap-4">
+          <!-- Header Skeleton -->
+          <div
+            class="relative rounded-xl lg:rounded-2xl overflow-hidden shadow-md lg:shadow-lg bg-slate-100 h-18 lg:h-36 flex items-center justify-center"
+          >
+            <p-skeleton width="60%" height="2rem" />
+          </div>
+
+          <!-- Details Card Skeleton -->
+          <div class="bg-white rounded-2xl lg:rounded-3xl p-4 lg:p-6 shadow-xl lg:shadow-2xl">
+            <div class="flex flex-col">
+              <!-- Specs Grid Skeleton -->
+              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4 mb-3 lg:mb-4">
+                @for (item of [1,2,3,4,5,6]; track item) {
+                <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4">
+                  <p-skeleton width="50%" height="0.75rem" class="mb-2" />
+                  <p-skeleton width="80%" height="1rem" />
+                </div>
+                }
+              </div>
+
+              <!-- Description Skeleton -->
+              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4">
+                <p-skeleton width="30%" height="0.75rem" class="mb-2" />
+                <p-skeleton width="100%" height="1rem" />
+              </div>
+
+              <!-- Price Skeleton -->
+              <div
+                class="bg-slate-100 rounded-xl lg:rounded-2xl p-4 flex items-center justify-center"
+              >
+                <p-skeleton width="50%" height="2.5rem" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
   }
 
