@@ -13,8 +13,8 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         // Primary key - Identity column
         builder.Property(r => r.Id).ValueGeneratedOnAdd();
 
-        // CurrencyCode - stored as int (enum)
-        builder.Property(r => r.CurrencyCode).IsRequired();
+        // CurrencyCode - stored as string for readability (e.g., "XAU_TRY")
+        builder.Property(r => r.CurrencyCode).HasConversion<string>().HasMaxLength(10).IsRequired();
 
         // Provider - stored as int (enum)
         builder.Property(r => r.Provider).IsRequired();

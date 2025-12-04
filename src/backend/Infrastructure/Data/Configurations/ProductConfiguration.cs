@@ -15,7 +15,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Code).HasMaxLength(100).IsRequired();
         builder.Property(p => p.Purity).HasMaxLength(50).IsRequired();
         builder.Property(p => p.Category).HasMaxLength(100).IsRequired();
-        builder.Property(p => p.Image).HasMaxLength(500);
+        // Image: no MaxLength = nvarchar(max) by default
         builder.Property(p => p.ShortCode).HasMaxLength(50).IsRequired();
         builder.Property(p => p.Description).HasMaxLength(500);
 
