@@ -20,7 +20,7 @@ public class RateWebSocketService
     private CancellationTokenSource? _cancellationTokenSource;
 
     // Son gelen kur değerlerini tutmak için buffer
-    private readonly Dictionary<string, Rate> _latestRates = new();
+    private readonly Dictionary<string, ExchangeRate> _latestRates = new();
     private readonly object _ratesLock = new();
     private Timer? _saveTimer;
     private bool _isFirstSave = true;
@@ -154,13 +154,13 @@ public class RateWebSocketService
             }
 
             var queryDate = GetTurkeyTime();
-            var rates = new List<Rate>();
+            var rates = new List<ExchangeRate>();
 
             // Para birimlerini işle
-            TryAddRate(rates, priceData.Altin, "XAU", "Altın", queryDate);
-            TryAddRate(rates, priceData.GumusTry, "XAG", "Gümüş", queryDate);
-            TryAddRate(rates, priceData.UsdTry, "USD", "Dolar", queryDate);
-            TryAddRate(rates, priceData.EurTry, "EUR", "Euro", queryDate);
+            TryAddRate(rates, priceData.Altin, "XAU_TRY", queryDate);
+            TryAddRate(rates, priceData.GumusTry, "XAG_TRY", queryDate);
+            TryAddRate(rates, priceData.UsdTry, "USD_TRY", queryDate);
+            TryAddRate(rates, priceData.EurTry, "EUR_TRY", queryDate);
 
             // İlk kayıt ise direkt kaydet, değilse buffer'a ekle
             if (_isFirstSave && rates.Count > 0)
@@ -171,8 +171,8 @@ public class RateWebSocketService
                     await rateDataService.SaveRatesAsync(rates);
                 }
                 _isFirstSave = false;
-                _logger.LogInformation("İlk kur bilgileri kaydedildi - Source: Harem, Currencies: {Currencies}",
-                    string.Join(", ", rates.Select(r => $"{r.CurrencyName}({r.CurrencyCode})")));
+                _logger.LogInformation("İlk kur bilgileri kaydedildi - Provider: Harem, Currencies: {Currencies}",
+                    string.Join(", ", rates.Select(r => r.CurrencyCode.ToString())));
             }
             else if (rates.Count > 0)
             {
@@ -235,7 +235,7 @@ public class RateWebSocketService
         _logger.LogInformation("Periyodik kayıt kontrolü başlatıldı: {Interval} saniye aralıklarla kontrol edilecek", saveInterval);
     }
 
-    private void TryAddRate(List<Rate> rates, CurrencyData? currencyData, string currencyCode, string currencyName, DateTimeOffset queryDate)
+    private void TryAddRate(List<ExchangeRate> rates, CurrencyData? currencyData, string currencyCode, DateTimeOffset queryDate)
     {
         if (currencyData == null ||
             string.IsNullOrEmpty(currencyData.Satis) ||
@@ -252,11 +252,10 @@ public class RateWebSocketService
                 ? DateTimeOffset.Parse(currencyData.Tarih, new CultureInfo("tr-TR"))
                 : queryDate;
 
-            var rate = new Rate
+            var rate = new ExchangeRate
             {
-                Source = "Harem",
+                Provider = Provider.Harem,
                 CurrencyCode = currencyCode,
-                CurrencyName = currencyName,
                 BuyingPrice = buyingPrice,
                 SellingPrice = sellingPrice,
                 RateDate = rateDate,
@@ -267,25 +266,25 @@ public class RateWebSocketService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "{CurrencyName} verisi parse edilemedi: Alis={Alis}, Satis={Satis}",
-                currencyName, currencyData.Alis, currencyData.Satis);
+            _logger.LogWarning(ex, "{CurrencyCode} verisi parse edilemedi: Alis={Alis}, Satis={Satis}",
+                currencyCode, currencyData.Alis, currencyData.Satis);
         }
     }
 
-    private void UpdateRateBuffer(Rate rate)
+    private void UpdateRateBuffer(ExchangeRate rate)
     {
         lock (_ratesLock)
         {
             _latestRates[rate.CurrencyCode] = rate;
         }
 
-        _logger.LogDebug("{CurrencyName} kur bilgisi buffer'a eklendi: Alış={BuyingPrice}, Satış={SellingPrice}",
-            rate.CurrencyName, rate.BuyingPrice, rate.SellingPrice);
+        _logger.LogDebug("{CurrencyCode} kur bilgisi buffer'a eklendi: Alış={BuyingPrice}, Satış={SellingPrice}",
+            rate.CurrencyCode, rate.BuyingPrice, rate.SellingPrice);
     }
 
     private async Task SaveBufferedRatesAsync()
     {
-        List<Rate> ratesToCheck;
+        List<ExchangeRate> ratesToCheck;
 
         lock (_ratesLock)
         {
@@ -304,9 +303,9 @@ public class RateWebSocketService
                 var rateDataService = scope.ServiceProvider.GetRequiredService<RateDataService>();
                 await rateDataService.SaveRatesAsync(ratesToCheck);
             }
-            _logger.LogInformation("Periyodik kontrol: {Count} adet kur bilgisi kontrol edildi - Source: Harem, Currencies: {Currencies}",
+            _logger.LogInformation("Periyodik kontrol: {Count} adet kur bilgisi kontrol edildi - Provider: Harem, Currencies: {Currencies}",
                 ratesToCheck.Count,
-                string.Join(", ", ratesToCheck.Select(r => $"{r.CurrencyName}({r.CurrencyCode})")));
+                string.Join(", ", ratesToCheck.Select(r => r.CurrencyCode.ToString())));
         }
     }
 

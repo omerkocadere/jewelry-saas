@@ -9,50 +9,45 @@ public class RateAgentDbContext : DbContext
     {
     }
 
-    public DbSet<Rate> Rates { get; set; }
+    public DbSet<ExchangeRate> ExchangeRates { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Rate>(entity =>
+        modelBuilder.Entity<ExchangeRate>(entity =>
         {
-            entity.ToTable("Rates");
+            entity.ToTable("ExchangeRates");
 
             entity.HasKey(e => e.Id);
 
             // Kolon yapılandırmaları
-            entity.Property(e => e.Source)
-                .HasMaxLength(50)
-                .IsRequired(false); // Nullable
+            entity.Property(e => e.Provider)
+                .IsRequired();
 
             entity.Property(e => e.CurrencyCode)
-                .IsRequired()
-                .HasMaxLength(3)
-                .IsFixedLength(); // nchar(3)
-
-            entity.Property(e => e.CurrencyName)
-                .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(20)
+                .IsRequired();
 
             entity.Property(e => e.BuyingPrice)
-                .HasColumnType("decimal(18,4)")
+                .HasColumnType("decimal(18,6)")
                 .IsRequired();
 
             entity.Property(e => e.SellingPrice)
-                .HasColumnType("decimal(18,4)")
+                .HasColumnType("decimal(18,6)")
                 .IsRequired();
 
             entity.Property(e => e.RateDate)
-                .HasColumnType("datetimeoffset(7)")
+                .HasColumnType("datetimeoffset")
                 .IsRequired();
 
             entity.Property(e => e.QueryDate)
-                .HasColumnType("datetimeoffset(7)")
+                .HasColumnType("datetimeoffset")
                 .IsRequired();
 
-            // Not: Index'ler mevcut SQL Server tablosunda zaten tanımlı olmalı
-            // EF Core sadece mapping yapıyor, tablo yapısına müdahale etmiyor
+            // Not: Index'ler mevcut SQL Server tablosunda zaten tanımlı
+            // IX_ExchangeRates_CurrencyCode_QueryDate
+            // IX_ExchangeRates_Provider_CurrencyCode_QueryDate
         });
     }
 }

@@ -95,7 +95,7 @@ public class AltinKaynakService
                     await rateDataService.SaveRatesAsync(rates);
                     _isFirstSave = false;
                     _logger.LogInformation("Altın Kaynak - İlk kur bilgileri kaydedildi: {Currencies}",
-                        string.Join(", ", rates.Select(r => $"{r.CurrencyName}({r.CurrencyCode})")));
+                        string.Join(", ", rates.Select(r => r.CurrencyCode.ToString())));
                 }
                 else
                 {
@@ -110,9 +110,9 @@ public class AltinKaynakService
         }
     }
 
-    private async Task<List<Rate>> FetchRatesAsync(HttpClient httpClient)
+    private async Task<List<ExchangeRate>> FetchRatesAsync(HttpClient httpClient)
     {
-        var rates = new List<Rate>();
+        var rates = new List<ExchangeRate>();
         var queryDate = GetTurkeyTime();
 
         try
@@ -268,7 +268,7 @@ public class AltinKaynakService
         }
     }
 
-    private Rate? CreateRateFromRow(DataRow row, string currencyCode, string currencyName, DateTimeOffset queryDate)
+    private ExchangeRate? CreateRateFromRow(DataRow row, string currencyCode, DateTimeOffset queryDate)
     {
         try
         {
@@ -287,11 +287,10 @@ public class AltinKaynakService
                 ? DateTimeOffset.Parse(guncellenmeZamani, new CultureInfo("tr-TR"))
                 : queryDate;
 
-            return new Rate
+            return new ExchangeRate
             {
-                Source = "Altın Kaynak",
+                Provider = Provider.Altinkaynak,
                 CurrencyCode = currencyCode,
-                CurrencyName = currencyName,
                 BuyingPrice = buyingPrice,
                 SellingPrice = sellingPrice,
                 RateDate = rateDate,
@@ -300,12 +299,12 @@ public class AltinKaynakService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "{CurrencyName} verisi parse edilemedi", currencyName);
+            _logger.LogWarning(ex, "{CurrencyCode} verisi parse edilemedi", currencyCode);
             return null;
         }
     }
 
-    private Rate? CreateRateFromXmlNode(XmlNode kurNode, string kod, DateTimeOffset queryDate)
+    private ExchangeRate? CreateRateFromXmlNode(XmlNode kurNode, string kod, DateTimeOffset queryDate)
     {
         try
         {
@@ -330,37 +329,31 @@ public class AltinKaynakService
                 ? DateTimeOffset.Parse(guncellenmeZamani, new CultureInfo("tr-TR"))
                 : queryDate;
 
-            // Kod'a göre currency code ve name belirle (Harem'in standart isimlerini kullan)
+            // Kod'a göre currency code belirle (string olarak _TRY suffix ile)
             string currencyCode;
-            string currencyName;
 
             switch (kod)
             {
                 case "HH_T":
-                    currencyCode = "XAU";
-                    currencyName = "Altın"; // Harem standartı
+                    currencyCode = "XAU_TRY";
                     break;
                 case "AG_T":
-                    currencyCode = "XAG";
-                    currencyName = "Gümüş"; // Harem standartı
+                    currencyCode = "XAG_TRY";
                     break;
                 case "EUR":
-                    currencyCode = "EUR";
-                    currencyName = "Euro"; // Harem standartı
+                    currencyCode = "EUR_TRY";
                     break;
                 case "USD":
-                    currencyCode = "USD";
-                    currencyName = "Dolar"; // Harem standartı
+                    currencyCode = "USD_TRY";
                     break;
                 default:
                     return null;
             }
 
-            return new Rate
+            return new ExchangeRate
             {
-                Source = "Altın Kaynak",
+                Provider = Provider.Altinkaynak,
                 CurrencyCode = currencyCode,
-                CurrencyName = currencyName,
                 BuyingPrice = buyingPrice,
                 SellingPrice = sellingPrice,
                 RateDate = rateDate,

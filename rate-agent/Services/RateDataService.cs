@@ -20,26 +20,26 @@ public class RateDataService
         _logger = logger;
     }
 
-    public async Task SaveRateAsync(Rate rate)
+    public async Task SaveRateAsync(ExchangeRate rate)
     {
         try
         {
             EnsureQueryDate(rate);
-            _context.Rates.Add(rate);
+            _context.ExchangeRates.Add(rate);
             await _context.SaveChangesAsync();
 
-            _logger.LogDebug("Kur bilgisi kaydedildi: Source={Source}, Currency={CurrencyCode}, SellingPrice={SellingPrice}",
-                rate.Source, rate.CurrencyCode, rate.SellingPrice);
+            _logger.LogDebug("Kur bilgisi kaydedildi: Provider={Provider}, Currency={CurrencyCode}, SellingPrice={SellingPrice}",
+                rate.Provider, rate.CurrencyCode, rate.SellingPrice);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Kur bilgisi kaydedilirken hata oluştu: Source={Source}, Currency={CurrencyCode}",
-                rate.Source, rate.CurrencyCode);
+            _logger.LogError(ex, "Kur bilgisi kaydedilirken hata oluştu: Provider={Provider}, Currency={CurrencyCode}",
+                rate.Provider, rate.CurrencyCode);
             throw;
         }
     }
 
-    public async Task SaveRatesAsync(IEnumerable<Rate> rates)
+    public async Task SaveRatesAsync(IEnumerable<ExchangeRate> rates)
     {
         try
         {
@@ -56,7 +56,7 @@ public class RateDataService
 
             if (ratesToSave.Count > 0)
             {
-                _context.Rates.AddRange(ratesToSave);
+                _context.ExchangeRates.AddRange(ratesToSave);
                 await _context.SaveChangesAsync();
 
                 _logger.LogInformation("{Saved} adet kur bilgisi kaydedildi (Toplam {Total} adet kontrol edildi)",
@@ -74,34 +74,34 @@ public class RateDataService
         }
     }
 
-    public async Task<List<Rate>> GetRecentRatesAsync(int count = 100)
+    public async Task<List<ExchangeRate>> GetRecentRatesAsync(int count = 100)
     {
-        return await _context.Rates
+        return await _context.ExchangeRates
             .OrderByDescending(r => r.QueryDate)
             .Take(count)
             .ToListAsync();
     }
 
-    public async Task<List<Rate>> GetRatesByCurrencyAsync(string currencyCode, int count = 100)
+    public async Task<List<ExchangeRate>> GetRatesByCurrencyAsync(string currencyCode, int count = 100)
     {
-        return await _context.Rates
+        return await _context.ExchangeRates
             .Where(r => r.CurrencyCode == currencyCode)
             .OrderByDescending(r => r.RateDate)
             .Take(count)
             .ToListAsync();
     }
 
-    public async Task<Rate?> GetLatestRateAsync(string source, string currencyCode)
+    public async Task<ExchangeRate?> GetLatestRateAsync(Provider provider, string currencyCode)
     {
-        return await _context.Rates
-            .Where(r => r.Source == source && r.CurrencyCode == currencyCode)
+        return await _context.ExchangeRates
+            .Where(r => r.Provider == provider && r.CurrencyCode == currencyCode)
             .OrderByDescending(r => r.QueryDate)
             .FirstOrDefaultAsync();
     }
 
-    public async Task<bool> IsRateChangedAsync(Rate rate)
+    public async Task<bool> IsRateChangedAsync(ExchangeRate rate)
     {
-        var latestRate = await GetLatestRateAsync(rate.Source ?? string.Empty, rate.CurrencyCode);
+        var latestRate = await GetLatestRateAsync(rate.Provider, rate.CurrencyCode);
 
         // Eğer kayıt yoksa veya fiyatlar 0 ise (ilk kayıt), direkt kaydet
         if (latestRate == null)
@@ -118,9 +118,9 @@ public class RateDataService
         return HasPriceChanged(latestRate, rate);
     }
 
-    private async Task<List<Rate>> FilterChangedRatesAsync(List<Rate> rates)
+    private async Task<List<ExchangeRate>> FilterChangedRatesAsync(List<ExchangeRate> rates)
     {
-        var ratesToSave = new List<Rate>();
+        var ratesToSave = new List<ExchangeRate>();
 
         foreach (var rate in rates)
         {
@@ -130,15 +130,15 @@ public class RateDataService
             }
             else
             {
-                _logger.LogDebug("Kur bilgisi değişmedi, kaydedilmedi: Source={Source}, Currency={CurrencyCode}",
-                    rate.Source, rate.CurrencyCode);
+                _logger.LogDebug("Kur bilgisi değişmedi, kaydedilmedi: Provider={Provider}, Currency={CurrencyCode}",
+                    rate.Provider, rate.CurrencyCode);
             }
         }
 
         return ratesToSave;
     }
 
-    private static bool HasPriceChanged(Rate latestRate, Rate newRate)
+    private static bool HasPriceChanged(ExchangeRate latestRate, ExchangeRate newRate)
     {
         var buyingPriceChanged = Math.Abs(latestRate.BuyingPrice - newRate.BuyingPrice) > PriceTolerance;
         var sellingPriceChanged = Math.Abs(latestRate.SellingPrice - newRate.SellingPrice) > PriceTolerance;
@@ -165,7 +165,7 @@ public class RateDataService
         }
     }
 
-    private static void EnsureQueryDate(Rate rate)
+    private static void EnsureQueryDate(ExchangeRate rate)
     {
         if (rate.QueryDate == default)
         {
@@ -173,7 +173,7 @@ public class RateDataService
         }
     }
 
-    private static void EnsureQueryDates(List<Rate> rates, DateTimeOffset queryDate)
+    private static void EnsureQueryDates(List<ExchangeRate> rates, DateTimeOffset queryDate)
     {
         foreach (var rate in rates)
         {
