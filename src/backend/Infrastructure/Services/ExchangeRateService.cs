@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace KuyumSmart.Infrastructure.Services;
@@ -24,7 +25,8 @@ namespace KuyumSmart.Infrastructure.Services;
 public class ExchangeRateService(
     IApplicationDbContext dbContext,
     TimeProvider timeProvider,
-    ILogger<ExchangeRateService> logger
+    ILogger<ExchangeRateService> logger,
+    IHostEnvironment hostEnvironment
 ) : IExchangeRateService
 {
     /// <summary>
@@ -52,7 +54,12 @@ public class ExchangeRateService(
     public async Task<Result<decimal>> GetCurrentGoldRateAsync(CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
-        var freshnessThreshold = now.AddMinutes(-MaxStaleMinutes);
+
+        // In development environment, stale check is disabled (test data may be outdated)
+        var freshnessThreshold = hostEnvironment.IsDevelopment()
+            ? DateTimeOffset.MinValue
+            : now.AddMinutes(-MaxStaleMinutes);
+
         var historicalCutoff = now.AddHours(-HistoricalAverageHours);
 
         // Single query: Get latest fresh rate per provider
