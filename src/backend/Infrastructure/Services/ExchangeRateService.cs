@@ -56,9 +56,7 @@ public class ExchangeRateService(
         var now = timeProvider.GetUtcNow();
 
         // In development environment, stale check is disabled (test data may be outdated)
-        var freshnessThreshold = hostEnvironment.IsDevelopment()
-            ? DateTimeOffset.MinValue
-            : now.AddMinutes(-MaxStaleMinutes);
+        var freshnessThreshold = hostEnvironment.IsDevelopment() ? now.AddDays(-30) : now.AddMinutes(-MaxStaleMinutes);
 
         var historicalCutoff = now.AddHours(-HistoricalAverageHours);
 
