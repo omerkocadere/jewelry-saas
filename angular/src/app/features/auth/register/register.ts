@@ -122,8 +122,14 @@ export class Register {
           this.loading.set(false);
           this.router.navigate(['/']);
         },
-        error: () => {
+        error: (error) => {
           this.loading.set(false);
+          // Check if it's a 409 authentication error
+          if (error.status === 409) {
+            // Add error to store
+            this.errorStore.setFromParsed(error.result);
+          }
+          // Other errors are handled by the error interceptor
         },
       });
   }

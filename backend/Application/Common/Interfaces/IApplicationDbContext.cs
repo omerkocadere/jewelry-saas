@@ -2,6 +2,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Application.Common.Interfaces;
@@ -12,6 +13,11 @@ public interface IApplicationDbContext
     DbSet<Product> Products { get; }
     DbSet<Store> Stores { get; }
     DbSet<ExchangeRate> ExchangeRates { get; }
+
+    /// <summary>
+    /// Provides access to database-related information and operations (for execution strategy).
+    /// </summary>
+    DatabaseFacade Database { get; }
 
     /// <summary>
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).

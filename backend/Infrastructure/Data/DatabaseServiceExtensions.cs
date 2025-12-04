@@ -26,10 +26,9 @@ public static class DatabaseServiceExtensions
                 var connectionString = configuration.GetConnectionString("DefaultConnection");
                 options.UseSqlServer(
                     connectionString,
-                    sqlServerOptions =>
+                    sqlOptions =>
                     {
-                        sqlServerOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
-                        sqlServerOptions.EnableRetryOnFailure(); // maxRetryCount = 6, maxRetryDelay = 30s
+                        sqlOptions.EnableRetryOnFailure();
                     }
                 );
 
