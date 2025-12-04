@@ -28,29 +28,29 @@ jobs:
         with:
           node-version: "24.x"
           cache: "npm"
-          cache-dependency-path: angular/package-lock.json
+          cache-dependency-path: src/angular/package-lock.json
 
       - name: Install Angular dependencies
-        working-directory: ./angular
+        working-directory: ./src/angular
         run: npm ci --legacy-peer-deps
 
       - name: Build Angular app (production)
-        working-directory: ./angular
+        working-directory: ./src/angular
         run: npm run build -- --configuration production
 
       - name: Build .NET backend
-        working-directory: ./backend
+        working-directory: ./src/backend
         run: dotnet build --configuration Release
 
       - name: Publish .NET backend
-        working-directory: ./backend
+        working-directory: ./src/backend
         run: dotnet publish Api/Api.csproj -c Release -o "../publish"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: publish
+          path: src/publish
 
   deploy:
     runs-on: windows-latest
