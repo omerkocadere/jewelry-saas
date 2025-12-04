@@ -111,33 +111,45 @@ export class Dashboard implements OnInit {
     const emerald600 = documentStyle.getPropertyValue('--color-emerald-600');
     const sky600 = documentStyle.getPropertyValue('--color-sky-600');
 
-    // Kiracı chart - emerald-600 (kartlarla aynı)
-    this.tenantChartData.set({
-      labels: data.monthlyTenantRegistrations.map((m) => m.month),
-      datasets: [
-        {
-          data: data.monthlyTenantRegistrations.map((m) => m.count),
-          fill: true,
-          borderColor: `oklch(from ${emerald600} l c h)`,
-          backgroundColor: `oklch(from ${emerald600} l c h / 0.1)`,
-          tension: 0.4,
-        },
-      ],
-    });
+    // Tenant chart - emerald-600 (same as cards)
+    this.tenantChartData.set(
+      this.buildChartData(
+        data.monthlyTenantRegistrations,
+        `oklch(from ${emerald600} l c h)`,
+        `oklch(from ${emerald600} l c h / 0.1)`
+      )
+    );
 
-    // Kullanıcı chart - sky-600 (kartlarla aynı)
-    this.userChartData.set({
-      labels: data.monthlyUserRegistrations.map((m) => m.month),
+    // User chart - sky-600 (same as cards)
+    this.userChartData.set(
+      this.buildChartData(
+        data.monthlyUserRegistrations,
+        `oklch(from ${sky600} l c h)`,
+        `oklch(from ${sky600} l c h / 0.1)`
+      )
+    );
+  }
+
+  /**
+   * Helper to build chart data for a given dataset and color
+   */
+  private buildChartData(
+    data: { month: string; count: number }[],
+    borderColor: string,
+    backgroundColor: string
+  ): any {
+    return {
+      labels: data.map((m) => m.month),
       datasets: [
         {
-          data: data.monthlyUserRegistrations.map((m) => m.count),
+          data: data.map((m) => m.count),
           fill: true,
-          borderColor: `oklch(from ${sky600} l c h)`,
-          backgroundColor: `oklch(from ${sky600} l c h / 0.1)`,
+          borderColor,
+          backgroundColor,
           tension: 0.4,
         },
       ],
-    });
+    };
   }
 
   /**

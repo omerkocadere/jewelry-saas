@@ -33,7 +33,7 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     public virtual Tenant? Tenant { get; set; }
 
     // ============================================================
-    // Audit properties (manual implementation, not interface)
+    // Audit properties
     // ============================================================
 
     public DateTimeOffset Created { get; set; }

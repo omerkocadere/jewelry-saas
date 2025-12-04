@@ -251,7 +251,7 @@
 
       <!-- Mobile Cards -->
       <div class="md:hidden p-4 pt-0 space-y-3">
-        @for (tenant of stats()!.recentTenants; track tenant.id) {
+        @for (tenant of stats()?.recentTenants ?? []; track tenant.id) {
         <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
           <div class="flex items-center justify-between mb-3">
             <span class="font-semibold text-slate-800">{{ tenant.name }}</span>

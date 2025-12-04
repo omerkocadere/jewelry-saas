@@ -28,7 +28,12 @@ public static class DatabaseServiceExtensions
                     connectionString,
                     sqlOptions =>
                     {
-                        sqlOptions.EnableRetryOnFailure();
+                        // Explicitly specify retry policy (matches EF Core defaults: maxRetryCount = 6, maxRetryDelay = 30s)
+                        sqlOptions.EnableRetryOnFailure(
+                            maxRetryCount: 6,
+                            maxRetryDelay: TimeSpan.FromSeconds(30),
+                            errorNumbersToAdd: null
+                        );
                     }
                 );
 

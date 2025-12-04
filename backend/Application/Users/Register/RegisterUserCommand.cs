@@ -90,7 +90,7 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
 
                 await transaction.CommitAsync(cancellationToken);
 
-                return Result.Success(userId);
+                return userId;
             }
             catch
             {
