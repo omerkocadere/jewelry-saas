@@ -2,11 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { Button } from 'primeng/button';
-
-interface DemoProduct {
-  shortCode: string;
-  label: string;
-}
+import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
 
 @Component({
   selector: 'app-landing',
@@ -17,16 +13,10 @@ interface DemoProduct {
 })
 export class Landing {
   /** Base URL for demo product links */
-  private readonly baseUrl = 'https://kuyumsmart.azurewebsites.net';
+  private readonly baseUrl = DEMO_BASE_URL;
 
   /** Demo products to display with QR codes */
-  readonly demoProducts: DemoProduct[] = [
-    { shortCode: '1', label: 'Ürün 1' },
-    { shortCode: '2', label: 'Ürün 2' },
-    { shortCode: '3', label: 'Ürün 3' },
-    { shortCode: '4', label: 'Ürün 4' },
-    { shortCode: '5', label: 'Ürün 5' },
-  ];
+  readonly demoProducts = DEMO_PRODUCTS;
 
   /** Generate full URL for a demo product */
   getProductUrl(shortCode: string): string {

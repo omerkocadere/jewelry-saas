@@ -6,6 +6,7 @@ import { ImageModule } from 'primeng/image';
 import { Skeleton } from 'primeng/skeleton';
 import { ApiException, Client, ProductDto } from '../../core/api/api-client';
 import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
+import { DEMO_SHORT_CODES } from '../../shared/constants/demo.constants';
 
 @Component({
   selector: 'app-product-detail',
@@ -27,7 +28,7 @@ export class ProductDetail implements OnInit {
   readonly isDemoMode = signal<boolean>(false);
 
   /** Demo product short codes for navigation */
-  readonly demoShortCodes = ['1', '2', '3', '4', '5'];
+  readonly demoShortCodes = DEMO_SHORT_CODES;
 
   /** Current short code */
   readonly currentShortCode = signal<string>('');
@@ -49,8 +50,10 @@ export class ProductDetail implements OnInit {
     if (!this.isDemoMode() || this.loading()) return;
 
     if (event.key === 'ArrowLeft') {
+      event.preventDefault();
       this.goPrev();
     } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
       this.goNext();
     }
   }
