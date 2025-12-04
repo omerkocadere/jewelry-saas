@@ -5,6 +5,7 @@ import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
+import { ButtonModule } from 'primeng/button';
 import { Client, DashboardStatisticsDto } from '@core/api/api-client';
 
 /**
@@ -27,6 +28,7 @@ import { Client, DashboardStatisticsDto } from '@core/api/api-client';
     TableModule,
     TagModule,
     SkeletonModule,
+    ButtonModule,
     DatePipe,
   ],
   templateUrl: './dashboard.html',
@@ -70,18 +72,14 @@ export class Dashboard implements OnInit {
 
   private initChartOptions(): void {
     const documentStyle = getComputedStyle(document.documentElement);
-    const textColor = documentStyle.getPropertyValue('--p-text-color');
     const textColorSecondary = documentStyle.getPropertyValue('--p-text-muted-color');
     const surfaceBorder = documentStyle.getPropertyValue('--p-content-border-color');
 
     this.chartOptions.set({
       maintainAspectRatio: false,
-      aspectRatio: 0.6,
       plugins: {
         legend: {
-          labels: {
-            color: textColor,
-          },
+          display: false,
         },
       },
       scales: {
@@ -96,6 +94,7 @@ export class Dashboard implements OnInit {
         y: {
           ticks: {
             color: textColorSecondary,
+            stepSize: 1,
           },
           grid: {
             color: surfaceBorder,
@@ -108,47 +107,37 @@ export class Dashboard implements OnInit {
 
   private buildCharts(data: DashboardStatisticsDto): void {
     const documentStyle = getComputedStyle(document.documentElement);
+    // Tailwind v4 CSS variables
+    const emerald600 = documentStyle.getPropertyValue('--color-emerald-600');
+    const sky600 = documentStyle.getPropertyValue('--color-sky-600');
 
-    // Tenant registrations chart
+    // Kiracı chart - emerald-600 (kartlarla aynı)
     this.tenantChartData.set({
       labels: data.monthlyTenantRegistrations.map((m) => m.month),
       datasets: [
         {
-          label: 'Yeni Kiracılar',
           data: data.monthlyTenantRegistrations.map((m) => m.count),
           fill: true,
-          borderColor: documentStyle.getPropertyValue('--p-primary-500'),
-          backgroundColor: documentStyle.getPropertyValue('--p-primary-100'),
+          borderColor: `oklch(from ${emerald600} l c h)`,
+          backgroundColor: `oklch(from ${emerald600} l c h / 0.1)`,
           tension: 0.4,
         },
       ],
     });
 
-    // User registrations chart
+    // Kullanıcı chart - sky-600 (kartlarla aynı)
     this.userChartData.set({
       labels: data.monthlyUserRegistrations.map((m) => m.month),
       datasets: [
         {
-          label: 'Yeni Kullanıcılar',
           data: data.monthlyUserRegistrations.map((m) => m.count),
           fill: true,
-          borderColor: documentStyle.getPropertyValue('--p-green-500'),
-          backgroundColor: documentStyle.getPropertyValue('--p-green-100'),
+          borderColor: `oklch(from ${sky600} l c h)`,
+          backgroundColor: `oklch(from ${sky600} l c h / 0.1)`,
           tension: 0.4,
         },
       ],
     });
-  }
-
-  /**
-   * Calculate growth percentage
-   */
-  calculateGrowth(last7Days: number, last30Days: number): number {
-    if (last30Days === 0) return 0;
-    // Compare last 7 days to previous 7 days (approximation)
-    const previous7Days = last30Days - last7Days;
-    if (previous7Days === 0) return last7Days > 0 ? 100 : 0;
-    return Math.round(((last7Days - previous7Days) / previous7Days) * 100);
   }
 
   /**

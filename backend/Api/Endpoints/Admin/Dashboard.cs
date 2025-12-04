@@ -8,8 +8,6 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public class Dashboard : EndpointGroupBase
 {
-    public override string GroupName => "admin/dashboard";
-
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         // Apply SuperAdmin authorization
@@ -19,9 +17,6 @@ public class Dashboard : EndpointGroupBase
             .MapGet(GetDashboardStatistics)
             .WithName("GetDashboardStatistics")
             .WithSummary("Get dashboard statistics")
-            .WithDescription(
-                "Retrieves comprehensive statistics for the SuperAdmin dashboard including tenant, user, store counts and growth charts."
-            )
             .Produces<DashboardStatisticsDto>(200);
     }
 

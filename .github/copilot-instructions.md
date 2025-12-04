@@ -478,6 +478,43 @@ export const appConfig: ApplicationConfig = {
 
 **Component Styles**: Use Tailwind utilities in templates, component CSS for overrides.
 
+### PrimeNG Component Reference
+
+**CRITICAL WORKFLOW**: Before implementing ANY PrimeNG component, you MUST fetch documentation first!
+
+⚠️ **ALWAYS USE `.md` EXTENSION** - Never fetch without it!
+
+| ❌ WRONG                     | ✅ CORRECT                      |
+| ---------------------------- | ------------------------------- |
+| `https://primeng.org/table`  | `https://primeng.org/table.md`  |
+| `https://primeng.org/button` | `https://primeng.org/button.md` |
+
+**Steps:**
+
+1. **Fetch `https://primeng.org/{component}.md`** (NOT `.html`, NOT without extension!)
+
+   - `https://primeng.org/table.md` → p-table
+   - `https://primeng.org/skeleton.md` → p-skeleton
+   - `https://primeng.org/dialog.md` → p-dialog
+
+2. **Review the fetched markdown** for:
+
+   - Correct import statement
+   - Available properties (check for deprecated ones!)
+   - Template syntax (`#header`, `#body`, `#footer` etc.)
+   - TypeScript example code
+
+3. **For multiple components**: Fetch `https://primeng.org/llms/llms.txt`
+
+**DO NOT** implement a PrimeNG component from memory - ALWAYS fetch the `.md` docs first!
+
+**When to use PrimeNG vs Tailwind:**
+
+- **PrimeNG**: ALL interactive components (buttons, tables, forms, dialogs, menus, inputs)
+- **Tailwind**: Layout, spacing, colors, custom containers/cards
+
+**CRITICAL**: Always use PrimeNG components (`p-button`, `p-table`, `p-inputtext`, etc.) instead of native HTML elements for interactive UI.
+
 ### API Integration (Type-Safe)
 
 **Generated Client Usage**:
