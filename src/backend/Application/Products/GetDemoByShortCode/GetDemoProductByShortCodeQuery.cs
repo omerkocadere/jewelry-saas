@@ -35,8 +35,10 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
         var exchangeRate = rateResult.Value;
 
         // Query product from DEMO tenant only (TenantId = 1)
+        // IgnoreQueryFilters bypasses tenant isolation - we manually filter to demo tenant
         var product = await context
-            .Products.Where(p => p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId)
+            .Products.IgnoreQueryFilters()
+            .Where(p => p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId && !p.IsDeleted)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
