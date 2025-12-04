@@ -30,6 +30,11 @@ public static class SecurityExtensions
             app.UseHsts();
         }
 
+        // Authentication & Authorization middleware
+        // In Minimal APIs, routing is handled implicitly; these must be called before endpoint mapping.
+        app.UseAuthentication();
+        app.UseAuthorization();
+
         return app;
     }
 }

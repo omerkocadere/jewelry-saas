@@ -17,7 +17,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
     )
     {
         // Get current gold exchange rate
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync(cancellationToken);
+        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
 
         if (rateResult.IsFailure)
         {

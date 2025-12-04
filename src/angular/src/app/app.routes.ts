@@ -15,10 +15,19 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/home/home').then((m) => m.Home),
   },
+  // Product detail - authenticated users (uses their own tenant)
   {
     path: 'product',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
+  },
+  // Demo product - public showcase (uses demo tenant, TenantId=1)
+  {
+    path: 'demo',
+    loadComponent: () =>
+      import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
+    data: { demo: true },
   },
   // Admin routes - SuperAdmin only (lazy-loaded)
   {
@@ -27,4 +36,6 @@ export const routes: Routes = [
   },
   // Default route - redirect to home (authenticated users land here)
   { path: '', redirectTo: 'home', pathMatch: 'full' },
+  // Catch-all: redirect unknown routes to home
+  { path: '**', redirectTo: 'home' },
 ];

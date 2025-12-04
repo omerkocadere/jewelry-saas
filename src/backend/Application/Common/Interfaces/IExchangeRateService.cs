@@ -19,5 +19,5 @@ public interface IExchangeRateService
     /// - ExchangeRateErrors.RatesStale if data is older than 15 minutes
     /// - ExchangeRateErrors.RatesUnavailable if no rate data found
     /// </returns>
-    Task<Result<decimal>> GetCurrentGoldRateAsync(CancellationToken cancellationToken = default);
+    Task<Result<decimal>> GetCurrentGoldRateAsync();
 }

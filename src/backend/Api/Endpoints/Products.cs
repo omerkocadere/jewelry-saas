@@ -13,9 +13,12 @@ public class Products : EndpointGroupBase
             .MapGet(GetByShortCode, "{shortCode}")
             .WithName("GetProductByShortCode")
             .WithSummary("Get product by ShortCode")
-            .WithDescription("Retrieves product details by short code with current exchange rate applied")
+            .WithDescription(
+                "Requires authentication. Returns product data from the authenticated user's tenant. This endpoint is distinct from the demo endpoint and only exposes data belonging to the current tenant."
+            )
             .Produces<ProductDto>(200)
-            .Produces<ProblemDetails>(404);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization();
     }
 
     private static async Task<IResult> GetByShortCode(ISender sender, string shortCode)
