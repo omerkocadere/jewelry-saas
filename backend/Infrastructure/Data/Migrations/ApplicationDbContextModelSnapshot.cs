@@ -94,8 +94,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<byte[]>("Image")
-                        .HasMaxLength(500)
-                        .HasColumnType("varbinary(500)");
+                        .HasColumnType("varbinary(max)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
