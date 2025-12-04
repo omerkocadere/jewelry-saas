@@ -5,6 +5,7 @@ import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
+import { ButtonModule } from 'primeng/button';
 import { Client, DashboardStatisticsDto } from '@core/api/api-client';
 
 /**
@@ -27,6 +28,7 @@ import { Client, DashboardStatisticsDto } from '@core/api/api-client';
     TableModule,
     TagModule,
     SkeletonModule,
+    ButtonModule,
     DatePipe,
   ],
   templateUrl: './dashboard.html',
@@ -70,18 +72,14 @@ export class Dashboard implements OnInit {
 
   private initChartOptions(): void {
     const documentStyle = getComputedStyle(document.documentElement);
-    const textColor = documentStyle.getPropertyValue('--p-text-color');
     const textColorSecondary = documentStyle.getPropertyValue('--p-text-muted-color');
     const surfaceBorder = documentStyle.getPropertyValue('--p-content-border-color');
 
     this.chartOptions.set({
       maintainAspectRatio: false,
-      aspectRatio: 0.6,
       plugins: {
         legend: {
-          labels: {
-            color: textColor,
-          },
+          display: false,
         },
       },
       scales: {
@@ -96,6 +94,7 @@ export class Dashboard implements OnInit {
         y: {
           ticks: {
             color: textColorSecondary,
+            stepSize: 1,
           },
           grid: {
             color: surfaceBorder,
@@ -108,47 +107,49 @@ export class Dashboard implements OnInit {
 
   private buildCharts(data: DashboardStatisticsDto): void {
     const documentStyle = getComputedStyle(document.documentElement);
+    // Tailwind v4 CSS variables
+    const emerald600 = documentStyle.getPropertyValue('--color-emerald-600');
+    const sky600 = documentStyle.getPropertyValue('--color-sky-600');
 
-    // Tenant registrations chart
-    this.tenantChartData.set({
-      labels: data.monthlyTenantRegistrations.map((m) => m.month),
-      datasets: [
-        {
-          label: 'Yeni Kiracılar',
-          data: data.monthlyTenantRegistrations.map((m) => m.count),
-          fill: true,
-          borderColor: documentStyle.getPropertyValue('--p-primary-500'),
-          backgroundColor: documentStyle.getPropertyValue('--p-primary-100'),
-          tension: 0.4,
-        },
-      ],
-    });
+    // Tenant chart - emerald-600 (same as cards)
+    this.tenantChartData.set(
+      this.buildChartData(
+        data.monthlyTenantRegistrations,
+        `oklch(from ${emerald600} l c h)`,
+        `oklch(from ${emerald600} l c h / 0.1)`
+      )
+    );
 
-    // User registrations chart
-    this.userChartData.set({
-      labels: data.monthlyUserRegistrations.map((m) => m.month),
-      datasets: [
-        {
-          label: 'Yeni Kullanıcılar',
-          data: data.monthlyUserRegistrations.map((m) => m.count),
-          fill: true,
-          borderColor: documentStyle.getPropertyValue('--p-green-500'),
-          backgroundColor: documentStyle.getPropertyValue('--p-green-100'),
-          tension: 0.4,
-        },
-      ],
-    });
+    // User chart - sky-600 (same as cards)
+    this.userChartData.set(
+      this.buildChartData(
+        data.monthlyUserRegistrations,
+        `oklch(from ${sky600} l c h)`,
+        `oklch(from ${sky600} l c h / 0.1)`
+      )
+    );
   }
 
   /**
-   * Calculate growth percentage
+   * Helper to build chart data for a given dataset and color
    */
-  calculateGrowth(last7Days: number, last30Days: number): number {
-    if (last30Days === 0) return 0;
-    // Compare last 7 days to previous 7 days (approximation)
-    const previous7Days = last30Days - last7Days;
-    if (previous7Days === 0) return last7Days > 0 ? 100 : 0;
-    return Math.round(((last7Days - previous7Days) / previous7Days) * 100);
+  private buildChartData(
+    data: { month: string; count: number }[],
+    borderColor: string,
+    backgroundColor: string
+  ): any {
+    return {
+      labels: data.map((m) => m.month),
+      datasets: [
+        {
+          data: data.map((m) => m.count),
+          fill: true,
+          borderColor,
+          backgroundColor,
+          tension: 0.4,
+        },
+      ],
+    };
   }
 
   /**

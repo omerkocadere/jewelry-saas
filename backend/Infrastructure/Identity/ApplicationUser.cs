@@ -10,7 +10,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 /// Implements IUser to allow Domain entities to reference users without Identity dependency.
 /// Implements IMayBelongToTenant for optional tenant association (SuperAdmin has null TenantId).
 /// </summary>
-public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISoftDeletable
+public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISoftDeletable, IAuditableEntity
 {
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
@@ -33,7 +33,7 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     public virtual Tenant? Tenant { get; set; }
 
     // ============================================================
-    // Audit properties (manual implementation, not interface)
+    // Audit properties
     // ============================================================
 
     public DateTimeOffset Created { get; set; }

@@ -16,9 +16,11 @@ import { Password } from 'primeng/password';
 import { switchMap } from 'rxjs';
 import { Client, LoginRequest, RegisterUserCommand } from '../../../core/api/api-client';
 import { AuthService } from '../../../core/auth/auth.service';
+
+import { SessionStore } from '@core/auth';
 import { ErrorStore } from '../../../core/ui/error.store';
-import { AuthCard } from '../auth-card/auth-card';
 import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
+import { AuthCard } from '../auth-card/auth-card';
 
 /**
  * Custom validator to check if password and confirmPassword match.
@@ -67,6 +69,7 @@ export class Register {
   private readonly authService = inject(AuthService);
   private readonly apiClient = inject(Client);
   private readonly router = inject(Router);
+  private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);
 
   // Form state
@@ -102,7 +105,7 @@ export class Register {
 
     const registerCommand: RegisterUserCommand = { ...this.registerForm.value };
 
-    // Register, then auto-login
+    // Register, then auto-login, then fetch user profile
     this.apiClient
       .registerUser(registerCommand)
       .pipe(
@@ -115,15 +118,28 @@ export class Register {
             twoFactorRecoveryCode: undefined,
           };
           return this.authService.login(loginRequest);
-        })
+        }),
+        // Fetch user profile to get roles
+        switchMap(() => this.authService.fetchCurrentUser())
       )
       .subscribe({
         next: () => {
           this.loading.set(false);
-          this.router.navigate(['/']);
+          // Redirect SuperAdmin to admin dashboard, others to home
+          if (this.sessionStore.isSuperAdmin()) {
+            this.router.navigate(['/admin/dashboard']);
+          } else {
+            this.router.navigate(['/']);
+          }
         },
-        error: () => {
+        error: (error) => {
           this.loading.set(false);
+          // Check if it's a 409 authentication error
+          if (error.status === 409) {
+            // Add error to store
+            this.errorStore.setFromParsed(error.result);
+          }
+          // Other errors are handled by the error interceptor
         },
       });
   }

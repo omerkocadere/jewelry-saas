@@ -26,10 +26,14 @@ public static class DatabaseServiceExtensions
                 var connectionString = configuration.GetConnectionString("DefaultConnection");
                 options.UseSqlServer(
                     connectionString,
-                    sqlServerOptions =>
+                    sqlOptions =>
                     {
-                        sqlServerOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
-                        sqlServerOptions.EnableRetryOnFailure(); // maxRetryCount = 6, maxRetryDelay = 30s
+                        // Explicitly specify retry policy (matches EF Core defaults: maxRetryCount = 6, maxRetryDelay = 30s)
+                        sqlOptions.EnableRetryOnFailure(
+                            maxRetryCount: 6,
+                            maxRetryDelay: TimeSpan.FromSeconds(30),
+                            errorNumbersToAdd: null
+                        );
                     }
                 );
 

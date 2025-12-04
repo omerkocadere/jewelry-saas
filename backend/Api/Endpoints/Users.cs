@@ -41,6 +41,7 @@ public class Users : EndpointGroupBase
             .WithName("RegisterUser") // Unique OpenAPI operationId
             .WithSummary("Register a new user with store")
             .Produces(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status409Conflict) // Email already exists
             .AllowAnonymous();
 
         // Custom profile endpoint with extended user info
@@ -59,7 +60,6 @@ public class Users : EndpointGroupBase
     private static async Task<IResult> Register(RegisterUserCommand command, ISender sender)
     {
         var result = await sender.Send(command);
-
         return result.Match(Results.Created, CustomResults.Problem);
     }
 

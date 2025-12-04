@@ -9,7 +9,7 @@ public static class UserErrors
     // Registration errors
     public static readonly Error EmailAlreadyExists = Error.Conflict(
         "User.Register.EmailAlreadyExists",
-        "A user with this email address already exists."
+        "Bu e-posta adresiyle zaten bir kullanıcı mevcut."
     );
 
     public static readonly Error UsernameAlreadyExists = Error.Conflict(

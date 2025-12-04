@@ -5,7 +5,6 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import Aura from '@primeuix/themes/aura';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -29,7 +28,6 @@ export const appConfig: ApplicationConfig = {
         errorInterceptor, // 3. Catch errors (and stop loading)
       ])
     ),
-    provideAnimationsAsync(),
     providePrimeNG({
       theme: {
         preset: Aura,
