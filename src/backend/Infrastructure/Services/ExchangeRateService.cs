@@ -51,7 +51,7 @@ public class ExchangeRateService(
     private const int HistoricalAverageHours = 1;
 
     /// <inheritdoc />
-    public async Task<Result<decimal>> GetCurrentGoldRateAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
     {
         var now = timeProvider.GetUtcNow();
 
@@ -67,7 +67,7 @@ public class ExchangeRateService(
             .ExchangeRates.Where(r => r.CurrencyCode == CurrencyCode.XAU_TRY && r.QueryDate >= freshnessThreshold)
             .GroupBy(r => r.Provider)
             .Select(g => g.OrderByDescending(r => r.QueryDate).First())
-            .ToListAsync(cancellationToken);
+            .ToListAsync();
 
         var haremRate = latestRates.FirstOrDefault(r => r.Provider == Provider.Harem);
         var altinkaynakRate = latestRates.FirstOrDefault(r => r.Provider == Provider.Altinkaynak);
@@ -81,7 +81,7 @@ public class ExchangeRateService(
 
         // Get historical average for anomaly detection
         // Index: (CurrencyCode, QueryDate) - 1 hour = ~2400 rows for AVG (fast)
-        var historicalAverage = await GetHistoricalAverageAsync(historicalCutoff, cancellationToken);
+        var historicalAverage = await GetHistoricalAverageAsync(historicalCutoff);
 
         // Case 1: Both sources available - cross-validate
         if (haremRate is not null && altinkaynakRate is not null)
@@ -236,13 +236,10 @@ public class ExchangeRateService(
     /// Gets the average XAU buying price from the last hour across all providers.
     /// Returns null if no historical data available.
     /// </summary>
-    private async Task<decimal?> GetHistoricalAverageAsync(
-        DateTimeOffset cutoffTime,
-        CancellationToken cancellationToken
-    )
+    private async Task<decimal?> GetHistoricalAverageAsync(DateTimeOffset cutoffTime)
     {
         return await dbContext
             .ExchangeRates.Where(r => r.CurrencyCode == CurrencyCode.XAU_TRY && r.QueryDate >= cutoffTime)
-            .AverageAsync(r => (decimal?)r.BuyingPrice, cancellationToken);
+            .AverageAsync(r => (decimal?)r.BuyingPrice);
     }
 }

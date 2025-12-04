@@ -25,7 +25,7 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
     )
     {
         // Get current gold exchange rate
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync(cancellationToken);
+        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
 
         if (rateResult.IsFailure)
         {
@@ -35,8 +35,9 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
         var exchangeRate = rateResult.Value;
 
         // Query product from DEMO tenant only (TenantId = 1)
-        var product = await context.Products.FirstOrDefaultAsync(p =>
-            p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId
+        var product = await context.Products.FirstOrDefaultAsync(
+            p => p.ShortCode == request.ShortCode && p.TenantId == DemoTenantId,
+            cancellationToken
         );
 
         if (product is null)
