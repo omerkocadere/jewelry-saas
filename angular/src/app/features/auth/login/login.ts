@@ -78,11 +78,19 @@ export class Login {
           if (this.sessionStore.isSuperAdmin()) {
             this.router.navigate(['/admin/dashboard']);
           } else {
-            this.router.navigate(['/']);
+            this.router.navigate(['/home']);
           }
         },
-        error: () => {
+        error: (error) => {
           this.loading.set(false);
+          // Check if it's a 401 authentication error
+          if (error.status === 401) {
+            this.errorStore.setFromParsed({
+              title: 'Hata',
+              detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',
+            });
+          }
+          // Other errors are handled by the error interceptor
         },
       });
   }

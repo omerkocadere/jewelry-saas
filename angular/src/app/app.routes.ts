@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -10,6 +11,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
   },
   {
+    path: 'home',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/home/home').then((m) => m.Home),
+  },
+  {
     path: 'product',
     loadComponent: () =>
       import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
@@ -19,6 +25,6 @@ export const routes: Routes = [
     path: 'admin',
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
   },
-  // Default route - redirect to login for now (will be dashboard later)
-  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  // Default route - redirect to home (authenticated users land here)
+  { path: '', redirectTo: 'home', pathMatch: 'full' },
 ];
