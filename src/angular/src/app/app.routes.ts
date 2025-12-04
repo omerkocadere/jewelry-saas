@@ -2,6 +2,12 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
+  // Public landing page - QR code showcase
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+  },
   {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
@@ -34,8 +40,6 @@ export const routes: Routes = [
     path: 'admin',
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
   },
-  // Default route - redirect to home (authenticated users land here)
-  { path: '', redirectTo: 'home', pathMatch: 'full' },
-  // Catch-all: redirect unknown routes to home
-  { path: '**', redirectTo: 'home' },
+  // Catch-all: redirect unknown routes to landing
+  { path: '**', redirectTo: '' },
 ];

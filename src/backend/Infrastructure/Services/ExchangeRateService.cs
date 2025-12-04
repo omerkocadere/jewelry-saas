@@ -55,22 +55,31 @@ public class ExchangeRateService(
     {
         var now = timeProvider.GetUtcNow();
 
-        // In development environment, stale check is disabled (test data may be outdated)
-        var freshnessThreshold = hostEnvironment.IsDevelopment() ? now.AddDays(-30) : now.AddMinutes(-MaxStaleMinutes);
+        // TODO: Remove this temporary override after exchange rate data is live in production
+        // Original: hostEnvironment.IsDevelopment() ? now.AddDays(-30) : now.AddMinutes(-MaxStaleMinutes)
+        var freshnessThreshold = now.AddDays(-30);
 
         var historicalCutoff = now.AddHours(-HistoricalAverageHours);
 
-        // Single query: Get latest fresh rate per provider
-        // Index: (Provider, CurrencyCode, QueryDate) - seeks directly to recent data
-        // 15 min window with 3 sec intervals = max ~600 rows scanned, returns 2 rows
-        var latestRates = await dbContext
-            .ExchangeRates.Where(r => r.CurrencyCode == CurrencyCode.XAU_TRY && r.QueryDate >= freshnessThreshold)
-            .GroupBy(r => r.Provider)
-            .Select(g => g.OrderByDescending(r => r.QueryDate).First())
-            .ToListAsync();
+        // Get latest rate per provider - separate queries for guaranteed index seek
+        // Index: (Provider, CurrencyCode, QueryDate DESC) - direct seek to latest row
+        var haremRate = await dbContext
+            .ExchangeRates.Where(r =>
+                r.Provider == Provider.Harem
+                && r.CurrencyCode == CurrencyCode.XAU_TRY
+                && r.QueryDate >= freshnessThreshold
+            )
+            .OrderByDescending(r => r.QueryDate)
+            .FirstOrDefaultAsync();
 
-        var haremRate = latestRates.FirstOrDefault(r => r.Provider == Provider.Harem);
-        var altinkaynakRate = latestRates.FirstOrDefault(r => r.Provider == Provider.Altinkaynak);
+        var altinkaynakRate = await dbContext
+            .ExchangeRates.Where(r =>
+                r.Provider == Provider.Altinkaynak
+                && r.CurrencyCode == CurrencyCode.XAU_TRY
+                && r.QueryDate >= freshnessThreshold
+            )
+            .OrderByDescending(r => r.QueryDate)
+            .FirstOrDefaultAsync();
 
         // No fresh data from any source
         if (haremRate is null && altinkaynakRate is null)

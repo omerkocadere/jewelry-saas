@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { AuthService } from '@core/auth/auth.service';
@@ -11,7 +11,7 @@ import { SessionStore } from '@core/auth/session.store';
  */
 @Component({
   selector: 'app-home',
-  imports: [Button, Card],
+  imports: [Button, Card, RouterLink],
   template: `
     <div class="flex min-h-screen items-center justify-center bg-surface-ground p-4">
       <p-card class="w-full max-w-lg">
@@ -34,6 +34,14 @@ import { SessionStore } from '@core/auth/session.store';
           </div>
 
           <div class="mt-4 flex flex-col gap-2">
+            <p-button
+              label="Demo Ürünleri Gör"
+              icon="pi pi-eye"
+              severity="primary"
+              routerLink="/demo"
+              [queryParams]="{ sc: '1' }"
+              styleClass="w-full"
+            />
             <p-button
               label="Çıkış Yap"
               icon="pi pi-sign-out"
