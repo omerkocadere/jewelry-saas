@@ -85,6 +85,8 @@ export class ProductDetail implements OnInit {
       ? this.client.getDemoProductByShortCode(shortCode)
       : this.client.getProductByShortCode(shortCode);
 
+    console.log('Loading product with short code:', shortCode, 'Demo mode:', this.isDemoMode());
+
     request$.subscribe({
       next: (product) => {
         this.product.set(product);
