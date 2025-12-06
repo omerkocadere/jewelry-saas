@@ -18,13 +18,13 @@ public static class RateParsingHelpers
     public static DateTimeOffset ParseTurkishDate(string? dateString)
     {
         if (string.IsNullOrEmpty(dateString))
-            return DateTimeOffset.UtcNow;
+            return DateTimeOffset.Now;
 
         // API returns "06-12-2025 14:00:02" without timezone info
         // DateTime.TryParse only extracts date/time, we must manually add Turkey offset (+03:00)
         return DateTime.TryParse(dateString, TurkishCulture, DateTimeStyles.None, out var parsed)
             ? new DateTimeOffset(parsed, TurkeyOffset)
-            : DateTimeOffset.UtcNow;
+            : DateTimeOffset.Now;
     }
 
     public static RateData CreateRateData(

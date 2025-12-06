@@ -11,4 +11,5 @@ public sealed class HaremOptions
     public int ReconnectionDelayMs { get; set; } = 2000;
     public int MaxReconnectionDelayMs { get; set; } = 10000;
     public int ConnectionTimeoutSeconds { get; set; } = 20;
+    public int MaxReconnectionAttempts { get; set; } = 100;
 }

@@ -25,7 +25,7 @@ public static class HealthEndpoints
         CancellationToken ct
     )
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = DateTimeOffset.Now;
         var staleThreshold = TimeSpan.FromMinutes(5);
 
         // Check database connectivity
@@ -47,8 +47,7 @@ public static class HealthEndpoints
             IsConnected = haremFetcher.IsConnected,
             LastDataReceived = haremFetcher.LastDataReceived,
             IsStale =
-                haremFetcher.LastDataReceived.HasValue
-                && (now - haremFetcher.LastDataReceived.Value) > staleThreshold,
+                haremFetcher.LastDataReceived.HasValue && (now - haremFetcher.LastDataReceived.Value) > staleThreshold,
         };
 
         // Check Altinkaynak status
@@ -62,11 +61,7 @@ public static class HealthEndpoints
                 && (now - altinkaynakFetcher.LastDataReceived.Value) > staleThreshold,
         };
 
-        var overallHealthy =
-            dbHealthy
-            && haremStatus.IsConnected
-            && !haremStatus.IsStale
-            && !altinkaynakStatus.IsStale;
+        var overallHealthy = dbHealthy && haremStatus.IsConnected && !haremStatus.IsStale && !altinkaynakStatus.IsStale;
 
         var response = new HealthResponse
         {

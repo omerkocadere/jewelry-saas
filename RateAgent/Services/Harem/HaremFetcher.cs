@@ -49,9 +49,9 @@ public sealed class HaremFetcher : IAsyncDisposable
             _options.Url,
             new SocketIOOptions
             {
-                Transport = TransportProtocol.WebSocket, // Default: WebSocket + Polling. Using WebSocket only for lower latency.
+                Transport = TransportProtocol.WebSocket, // Default: Polling with fallback to WebSocket. Using WebSocket only for lower latency.
                 Reconnection = true, // Default: true. Automatically reconnect on connection loss.
-                ReconnectionAttempts = int.MaxValue, // Default: 5. Changed to infinite (int.MaxValue) for production reliability.
+                ReconnectionAttempts = _options.MaxReconnectionAttempts, // Default: 5. Changed to configurable max (default 100) for production reliability.
                 ReconnectionDelay = _options.ReconnectionDelayMs, // Default: 1000ms. Changed to 2000ms to reduce server load during reconnects.
                 ReconnectionDelayMax = _options.MaxReconnectionDelayMs, // Default: 5000ms. Changed to 10000ms for exponential backoff ceiling.
                 ConnectionTimeout = TimeSpan.FromSeconds(_options.ConnectionTimeoutSeconds), // Default: 20000ms (20s). Configurable timeout for initial connection.
@@ -105,7 +105,7 @@ public sealed class HaremFetcher : IAsyncDisposable
                 return;
             }
 
-            var now = DateTimeOffset.UtcNow;
+            var now = DateTimeOffset.Now;
 
             // Currency mapping: Property -> CurrencyCode
             var currencies = new[]

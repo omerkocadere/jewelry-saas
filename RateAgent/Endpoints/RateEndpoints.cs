@@ -50,7 +50,7 @@ public static class RateEndpoints
 
         var response = new LatestRatesResponse
         {
-            Timestamp = DateTimeOffset.UtcNow,
+            Timestamp = DateTimeOffset.Now,
             Rates = latestRates.Select(MapToResponse).ToArray(),
         };
 

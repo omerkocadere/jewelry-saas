@@ -23,30 +23,8 @@ public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactor
 
                 await foreach (var rate in fetcher.RateReader.ReadAllAsync(stoppingToken))
                 {
-                    var batch = new List<RateData> { rate };
-                    var batchDeadline = DateTimeOffset.UtcNow.AddSeconds(1);
-
-                    // Collect rates for 1 second or until batch size limit reached
-                    while (DateTimeOffset.UtcNow < batchDeadline && batch.Count < 100)
-                    {
-                        if (fetcher.RateReader.TryRead(out var nextRate))
-                        {
-                            batch.Add(nextRate);
-                        }
-                        else
-                        {
-                            await Task.Delay(10, stoppingToken); // Small delay to avoid tight loop
-                        }
-                    }
-
-                    // Save batch
-                    await using var scope = scopeFactory.CreateAsyncScope();
-                    var db = scope.ServiceProvider.GetRequiredService<RateAgentDbContext>();
-
-                    db.ExchangeRates.AddRange(batch.Select(r => r.ToEntity()));
-                    await db.SaveChangesAsync(stoppingToken);
-
-                    logger.LogDebug("Saved {Count} Harem rates", batch.Count);
+                    var batch = await CollectBatchAsync(rate, stoppingToken);
+                    await SaveBatchAsync(batch, stoppingToken);
                 }
             }
             catch (OperationCanceledException ex) when (stoppingToken.IsCancellationRequested)
@@ -64,7 +42,6 @@ public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactor
                 }
                 catch (Exception disposeEx)
                 {
-                    // Ignore dispose errors during retry, but log for diagnostics
                     logger.LogDebug(disposeEx, "Exception during fetcher.DisposeAsync in retry loop");
                 }
 
@@ -75,6 +52,37 @@ public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactor
         logger.LogInformation("HaremWorker stopped");
     }
 
+    private async Task<List<RateData>> CollectBatchAsync(RateData firstRate, CancellationToken stoppingToken)
+    {
+        var batch = new List<RateData> { firstRate };
+        var batchDeadline = DateTimeOffset.Now.AddSeconds(1);
+
+        while (DateTimeOffset.Now < batchDeadline && batch.Count < 100)
+        {
+            if (fetcher.RateReader.TryRead(out var nextRate))
+            {
+                batch.Add(nextRate);
+            }
+            else
+            {
+                await Task.Delay(10, stoppingToken);
+            }
+        }
+
+        return batch;
+    }
+
+    private async Task SaveBatchAsync(List<RateData> batch, CancellationToken stoppingToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<RateAgentDbContext>();
+
+        db.ExchangeRates.AddRange(batch.Select(r => r.ToEntity()));
+        await db.SaveChangesAsync(stoppingToken);
+
+        logger.LogDebug("Saved {Count} Harem rates", batch.Count);
+    }
+
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("HaremWorker stopping...");
@@ -83,9 +91,12 @@ public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactor
         {
             await base.StopAsync(cancellationToken);
         }
-        catch (AggregateException ex) when (ex.InnerException is InvalidOperationException)
+        catch (AggregateException ex)
+            when (ex.InnerException is InvalidOperationException ioe
+                && ioe.Message.Contains("transition a task to a final state")
+            )
         {
-            // SocketIOClient library bug: throws when task is cancelled during shutdown
+            // SocketIOClient library bug: throws "An attempt was made to transition a task to a final state when it had already completed"
             logger.LogWarning(ex, "Ignored expected SocketIO cancellation error during stop");
         }
         catch (Exception ex)

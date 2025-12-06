@@ -32,7 +32,7 @@ public sealed class AltinkaynakFetcher(
 
             if (rates.Count > 0)
             {
-                LastDataReceived = DateTimeOffset.UtcNow;
+                LastDataReceived = DateTimeOffset.Now;
             }
 
             return rates;
