@@ -78,10 +78,6 @@ public sealed class AltinkaynakWorker(
 
             logger.LogDebug("Saved {Count} Altinkaynak rates", rates.Count);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Shutdown
-        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Error in Altinkaynak fetch cycle");

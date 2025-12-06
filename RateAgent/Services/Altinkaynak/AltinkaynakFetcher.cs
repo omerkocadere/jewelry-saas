@@ -79,8 +79,8 @@ public sealed class AltinkaynakFetcher(
 
             var currencyMappings = new[]
             {
-                (Code: "HH_T", Currency: CurrencyCode.XAU_TRY, Name: "XAU_TRY"),
-                (Code: "AG_T", Currency: CurrencyCode.XAG_TRY, Name: "XAG_TRY"),
+                (Code: "HH_T", Currency: CurrencyCode.XAU_TRY, Name: "XAU_TRY"), // Has Toptan (Gold wholesale)
+                (Code: "AG_T", Currency: CurrencyCode.XAG_TRY, Name: "XAG_TRY"), // Gümüş Toptan (Silver wholesale)
             };
 
             var rates = new List<RateData>();

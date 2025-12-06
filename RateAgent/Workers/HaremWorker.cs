@@ -67,7 +67,19 @@ public sealed class HaremWorker(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("HaremWorker stopping...");
-        await fetcher.DisposeAsync();
-        await base.StopAsync(cancellationToken);
+
+        try
+        {
+            await base.StopAsync(cancellationToken);
+        }
+        catch (AggregateException ex) when (ex.InnerException is InvalidOperationException)
+        {
+            // SocketIOClient library bug: throws when task is cancelled during shutdown
+            logger.LogWarning(ex, "Ignored expected SocketIO cancellation error during stop");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error during HaremWorker stop");
+        }
     }
 }
