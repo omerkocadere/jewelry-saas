@@ -23,7 +23,7 @@ public sealed class AltinkaynakFetcher(
         {
             using var httpClient = httpClientFactory.CreateClient("Altinkaynak");
 
-            var content = new StringContent(BuildSoapRequest(), Encoding.UTF8, "text/xml");
+            using var content = new StringContent(BuildSoapRequest(), Encoding.UTF8, "text/xml");
             content.Headers.Add("SOAPAction", options.SoapAction);
 
             var response = await httpClient.PostAsync(options.Url, content, cancellationToken);

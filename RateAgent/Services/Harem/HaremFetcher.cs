@@ -114,12 +114,9 @@ public sealed class HaremFetcher : IAsyncDisposable
                 (Data: priceData.EUR_TRY, Code: CurrencyCode.EUR_TRY, Name: "EUR_TRY"),
             };
 
-            foreach (var currency in currencies)
+            foreach (var currency in currencies.Where(c => c.Data is not null))
             {
-                if (currency.Data is null)
-                    continue;
-
-                if (TryParseRate(currency.Data, Provider.Harem, currency.Code, out var rate))
+                if (TryParseRate(currency.Data!, Provider.Harem, currency.Code, out var rate))
                 {
                     _rateChannel.Writer.TryWrite(rate);
                     _logger.LogInformation(

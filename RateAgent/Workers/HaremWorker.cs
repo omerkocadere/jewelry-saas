@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using RateAgent.Data;
 using RateAgent.Models;
 using RateAgent.Services.Harem;
@@ -55,9 +56,9 @@ public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactor
     private async Task<List<RateData>> CollectBatchAsync(RateData firstRate, CancellationToken stoppingToken)
     {
         var batch = new List<RateData> { firstRate };
-        var batchDeadline = DateTimeOffset.Now.AddSeconds(1);
+        var stopwatch = Stopwatch.StartNew();
 
-        while (DateTimeOffset.Now < batchDeadline && batch.Count < 100)
+        while (stopwatch.Elapsed < TimeSpan.FromSeconds(1) && batch.Count < 100)
         {
             if (fetcher.RateReader.TryRead(out var nextRate))
             {
