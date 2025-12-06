@@ -41,5 +41,6 @@ public static class RateParsingHelpers
             BuyingPrice = buyingPrice,
             SellingPrice = sellingPrice,
             RateDate = rateDate,
+            QueryDate = DateTimeOffset.Now, // Local time with timezone offset (e.g., +03:00 for Turkey)
         };
 }

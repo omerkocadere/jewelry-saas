@@ -31,6 +31,11 @@ public sealed record RateData
     public required DateTimeOffset RateDate { get; init; }
 
     /// <summary>
+    /// Query timestamp with local timezone offset.
+    /// </summary>
+    public required DateTimeOffset QueryDate { get; init; }
+
+    /// <summary>
     /// Creates an ExchangeRate entity from this DTO.
     /// </summary>
     public ExchangeRate ToEntity() =>
@@ -41,6 +46,6 @@ public sealed record RateData
             BuyingPrice = BuyingPrice,
             SellingPrice = SellingPrice,
             RateDate = RateDate,
-            QueryDate = DateTimeOffset.UtcNow,
+            QueryDate = QueryDate,
         };
 }

@@ -1,4 +1,5 @@
 using RateAgent.Data;
+using RateAgent.Models;
 using RateAgent.Services.Harem;
 
 namespace RateAgent.Workers;
@@ -7,11 +8,8 @@ namespace RateAgent.Workers;
 /// Background worker that manages Harem WebSocket connection
 /// and persists received rates to database.
 /// </summary>
-public sealed class HaremWorker(
-    ILogger<HaremWorker> logger,
-    IServiceScopeFactory scopeFactory,
-    HaremFetcher fetcher
-) : BackgroundService
+public sealed class HaremWorker(ILogger<HaremWorker> logger, IServiceScopeFactory scopeFactory, HaremFetcher fetcher)
+    : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -25,18 +23,30 @@ public sealed class HaremWorker(
 
                 await foreach (var rate in fetcher.RateReader.ReadAllAsync(stoppingToken))
                 {
+                    var batch = new List<RateData> { rate };
+                    var batchDeadline = DateTimeOffset.UtcNow.AddSeconds(1);
+
+                    // Collect rates for 1 second or until batch size limit reached
+                    while (DateTimeOffset.UtcNow < batchDeadline && batch.Count < 100)
+                    {
+                        if (fetcher.RateReader.TryRead(out var nextRate))
+                        {
+                            batch.Add(nextRate);
+                        }
+                        else
+                        {
+                            await Task.Delay(10, stoppingToken); // Small delay to avoid tight loop
+                        }
+                    }
+
+                    // Save batch
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var db = scope.ServiceProvider.GetRequiredService<RateAgentDbContext>();
 
-                    db.ExchangeRates.Add(rate.ToEntity());
+                    db.ExchangeRates.AddRange(batch.Select(r => r.ToEntity()));
                     await db.SaveChangesAsync(stoppingToken);
 
-                    logger.LogDebug(
-                        "Saved Harem rate: {Currency} Buy={Buy:N2} Sell={Sell:N2}",
-                        rate.CurrencyCode,
-                        rate.BuyingPrice,
-                        rate.SellingPrice
-                    );
+                    logger.LogDebug("Saved {Count} Harem rates", batch.Count);
                 }
             }
             catch (OperationCanceledException ex) when (stoppingToken.IsCancellationRequested)
@@ -52,9 +62,10 @@ public sealed class HaremWorker(
                 {
                     await fetcher.DisposeAsync();
                 }
-                catch
+                catch (Exception disposeEx)
                 {
-                    // Ignore dispose errors during retry
+                    // Ignore dispose errors during retry, but log for diagnostics
+                    logger.LogDebug(disposeEx, "Exception during fetcher.DisposeAsync in retry loop");
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);

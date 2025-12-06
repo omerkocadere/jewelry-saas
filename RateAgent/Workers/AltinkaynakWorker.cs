@@ -25,9 +25,7 @@ public sealed class AltinkaynakWorker(
         {
             try
             {
-                using var timer = new PeriodicTimer(
-                    TimeSpan.FromSeconds(options.PollingIntervalSeconds)
-                );
+                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(options.PollingIntervalSeconds));
 
                 // Initial fetch
                 await FetchAndSaveAsync(stoppingToken);
@@ -50,11 +48,10 @@ public sealed class AltinkaynakWorker(
                 {
                     await fetcher.DisposeAsync();
                 }
-                catch
+                catch (Exception disposeEx)
                 {
-                    // Ignore dispose errors during retry
+                    logger.LogDebug(disposeEx, "Exception during fetcher.DisposeAsync() in retry logic");
                 }
-
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }

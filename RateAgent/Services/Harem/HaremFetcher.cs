@@ -13,10 +13,7 @@ namespace RateAgent.Services.Harem;
 /// </summary>
 public sealed class HaremFetcher : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     private readonly ILogger<HaremFetcher> _logger;
     private readonly HaremOptions _options;
@@ -94,10 +91,7 @@ public sealed class HaremFetcher : IAsyncDisposable
             var jsonString = response.ToString();
             _logger.LogDebug("Received JSON from Harem: {Json}", jsonString);
 
-            var responses = JsonSerializer.Deserialize<HaremPriceChangedResponse[]>(
-                jsonString,
-                JsonOptions
-            );
+            var responses = JsonSerializer.Deserialize<HaremPriceChangedResponse[]>(jsonString, JsonOptions);
             if (responses is null || responses.Length == 0)
             {
                 _logger.LogWarning("Harem returned empty price data after deserialization");
@@ -191,10 +185,9 @@ public sealed class HaremFetcher : IAsyncDisposable
                 }
                 _client.Dispose();
             }
-            catch (Exception ex)
+            catch
             {
-                // SocketIO client can throw during disposal on shutdown - this is expected
-                _ = ex;
+                // SocketIO client may throw during disposal on shutdown - safe to ignore
             }
         }
     }
