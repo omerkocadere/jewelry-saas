@@ -8,7 +8,6 @@ public sealed class AltinkaynakOptions
     public int PollingIntervalSeconds { get; set; } = 3;
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
-    public int TimeoutSeconds { get; set; } = 30;
     public string SoapAction { get; set; } = "http://data.altinkaynak.com/GetGold";
     public string ServiceNamespace { get; set; } = "http://data.altinkaynak.com/";
 }

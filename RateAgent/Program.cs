@@ -34,7 +34,7 @@ app.MapHealthEndpoints();
 app.MapRateEndpoints();
 app.MapGet("/", () => Results.Redirect("/health")).ExcludeFromDescription();
 
-Log.Information("RateAgent configured, starting web host...");
+Log.Debug("RateAgent configured, starting web host...");
 await app.RunAsync();
 
 Log.Information("RateAgent shut down");

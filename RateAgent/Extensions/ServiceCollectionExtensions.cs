@@ -13,10 +13,19 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration
     )
     {
+        // Validate connection string
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection is required. Configure it in appsettings.json or user secrets."
+            );
+        }
+
         // Database
         services.AddDbContext<RateAgentDbContext>(options =>
             options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
+                connectionString,
                 sqlOptions =>
                 {
                     sqlOptions.EnableRetryOnFailure(
@@ -29,27 +38,42 @@ public static class ServiceCollectionExtensions
         );
 
         // Configuration options
-        var haremOptions =
-            configuration.GetSection(HaremOptions.SectionName).Get<HaremOptions>()
-            ?? new HaremOptions();
+        var haremOptions = configuration.GetSection(HaremOptions.SectionName).Get<HaremOptions>() ?? new HaremOptions();
         services.AddSingleton(haremOptions);
 
         var altinkaynakOptions =
             configuration.GetSection(AltinkaynakOptions.SectionName).Get<AltinkaynakOptions>()
             ?? new AltinkaynakOptions();
+
+        // Validate Altinkaynak credentials
+        if (string.IsNullOrWhiteSpace(altinkaynakOptions.Username))
+        {
+            throw new InvalidOperationException(
+                "Altinkaynak:Username is required. Configure it in appsettings.json or user secrets."
+            );
+        }
+
+        if (string.IsNullOrWhiteSpace(altinkaynakOptions.Password))
+        {
+            throw new InvalidOperationException(
+                "Altinkaynak:Password is required. Configure it in appsettings.json or user secrets."
+            );
+        }
+
         services.AddSingleton(altinkaynakOptions);
 
-        // Typed HttpClient for Altinkaynak
-        services.AddHttpClient<AltinkaynakFetcher>(
+        // Named HttpClient for Altinkaynak (best practice for singleton services)
+        services.AddHttpClient(
+            "Altinkaynak",
             (serviceProvider, client) =>
             {
                 var options = serviceProvider.GetRequiredService<AltinkaynakOptions>();
                 client.BaseAddress = new Uri(options.Url);
-                client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
             }
         );
 
         // Fetcher services (singleton - maintains connection state)
+        services.AddSingleton<AltinkaynakFetcher>();
         services.AddSingleton<HaremFetcher>();
 
         // Background workers

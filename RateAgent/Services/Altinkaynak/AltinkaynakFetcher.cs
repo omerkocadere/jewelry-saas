@@ -8,7 +8,7 @@ namespace RateAgent.Services.Altinkaynak;
 public sealed class AltinkaynakFetcher(
     ILogger<AltinkaynakFetcher> logger,
     AltinkaynakOptions options,
-    HttpClient httpClient
+    IHttpClientFactory httpClientFactory
 ) : IAsyncDisposable
 {
     private bool _disposed;
@@ -21,6 +21,8 @@ public sealed class AltinkaynakFetcher(
 
         try
         {
+            using var httpClient = httpClientFactory.CreateClient("Altinkaynak");
+
             var content = new StringContent(BuildSoapRequest(), Encoding.UTF8, "text/xml");
             content.Headers.Add("SOAPAction", options.SoapAction);
 
