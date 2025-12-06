@@ -37,7 +37,7 @@ public sealed class AltinkaynakFetcher(
 
             return rates;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching Altinkaynak rates");
             return [];
@@ -65,8 +65,7 @@ public sealed class AltinkaynakFetcher(
         try
         {
             var doc = XDocument.Parse(xml);
-            var resultElement = doc.Descendants()
-                .FirstOrDefault(e => e.Name.LocalName == "GetGoldResult");
+            var resultElement = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "GetGoldResult");
 
             if (resultElement is null || string.IsNullOrWhiteSpace(resultElement.Value))
             {
@@ -96,7 +95,7 @@ public sealed class AltinkaynakFetcher(
                 var satis = row.Element("Satis")?.Value;
                 var tarih = row.Element("GuncellenmeZamani")?.Value;
 
-                if (TryParseRate(alis, satis, tarih, mapping.Currency, out var rate))
+                if (TryParseRate(alis, satis, tarih, mapping.Currency, logger, out var rate))
                 {
                     rates.Add(rate);
                     logger.LogInformation(
@@ -126,6 +125,7 @@ public sealed class AltinkaynakFetcher(
         string? satis,
         string? tarih,
         CurrencyCode currencyCode,
+        ILogger<AltinkaynakFetcher> logger,
         out RateData rate
     )
     {
@@ -137,15 +137,16 @@ public sealed class AltinkaynakFetcher(
         if (!RateParsingHelpers.TryParseDecimal(satis, out var sellPrice))
             return false;
 
-        var rateDate = RateParsingHelpers.ParseTurkishDate(tarih);
+        if (!RateParsingHelpers.TryParseTurkishDate(tarih, out var rateDate))
+        {
+            logger.LogWarning(
+                "Failed to parse date '{Date}' for {Currency}, using current time as fallback",
+                tarih,
+                currencyCode
+            );
+        }
 
-        rate = RateParsingHelpers.CreateRateData(
-            Provider.Altinkaynak,
-            currencyCode,
-            buyPrice,
-            sellPrice,
-            rateDate
-        );
+        rate = RateParsingHelpers.CreateRateData(Provider.Altinkaynak, currencyCode, buyPrice, sellPrice, rateDate);
 
         return true;
     }

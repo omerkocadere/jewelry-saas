@@ -105,8 +105,6 @@ public sealed class HaremFetcher : IAsyncDisposable
                 return;
             }
 
-            var now = DateTimeOffset.Now;
-
             // Currency mapping: Property -> CurrencyCode
             var currencies = new[]
             {
@@ -137,7 +135,7 @@ public sealed class HaremFetcher : IAsyncDisposable
                 }
             }
 
-            LastDataReceived = now;
+            LastDataReceived = DateTimeOffset.Now;
         }
         catch (Exception ex)
         {
@@ -145,12 +143,7 @@ public sealed class HaremFetcher : IAsyncDisposable
         }
     }
 
-    private static bool TryParseRate(
-        HaremCurrencyData currency,
-        Provider provider,
-        CurrencyCode code,
-        out RateData rate
-    )
+    private bool TryParseRate(HaremCurrencyData currency, Provider provider, CurrencyCode code, out RateData rate)
     {
         rate = default!;
 
@@ -160,7 +153,14 @@ public sealed class HaremFetcher : IAsyncDisposable
         if (!RateParsingHelpers.TryParseDecimal(currency.SellingPrice, out var sellPrice))
             return false;
 
-        var rateDate = RateParsingHelpers.ParseTurkishDate(currency.Date);
+        if (!RateParsingHelpers.TryParseTurkishDate(currency.Date, out var rateDate))
+        {
+            _logger.LogWarning(
+                "Failed to parse date '{Date}' for {Currency}, using current time as fallback",
+                currency.Date,
+                code
+            );
+        }
 
         rate = RateParsingHelpers.CreateRateData(provider, code, buyPrice, sellPrice, rateDate);
 

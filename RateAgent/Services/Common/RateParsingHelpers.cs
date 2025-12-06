@@ -15,16 +15,22 @@ public static class RateParsingHelpers
             && decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out result);
     }
 
-    public static DateTimeOffset ParseTurkishDate(string? dateString)
+    public static bool TryParseTurkishDate(string? dateString, out DateTimeOffset result)
     {
+        result = DateTimeOffset.Now;
+
         if (string.IsNullOrEmpty(dateString))
-            return DateTimeOffset.Now;
+            return false;
 
         // API returns "06-12-2025 14:00:02" without timezone info
         // DateTime.TryParse only extracts date/time, we must manually add Turkey offset (+03:00)
-        return DateTime.TryParse(dateString, TurkishCulture, DateTimeStyles.None, out var parsed)
-            ? new DateTimeOffset(parsed, TurkeyOffset)
-            : DateTimeOffset.Now;
+        if (DateTime.TryParse(dateString, TurkishCulture, DateTimeStyles.None, out var parsed))
+        {
+            result = new DateTimeOffset(parsed, TurkeyOffset);
+            return true;
+        }
+
+        return false;
     }
 
     public static RateData CreateRateData(
