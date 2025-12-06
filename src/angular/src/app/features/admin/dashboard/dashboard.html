@@ -29,6 +29,116 @@
     </div>
     }
 
+    <!-- System Health Widget -->
+    @if (health()) {
+    <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
+        <p-tag
+          [value]="health()!.status === 'Healthy' ? 'Sağlıklı' : 'Degraded'"
+          [severity]="health()!.status === 'Healthy' ? 'success' : 'warn'"
+          [icon]="
+            health()!.status === 'Healthy' ? 'pi pi-check-circle' : 'pi pi-exclamation-triangle'
+          "
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Harem Provider -->
+        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-medium text-slate-700">Harem Altın</h3>
+            <p-tag
+              [value]="health()!.harem.hasData && !health()!.harem.isStale ? 'Aktif' : 'Sorunlu'"
+              [severity]="
+                health()!.harem.hasData && !health()!.harem.isStale ? 'success' : 'danger'
+              "
+              [icon]="
+                health()!.harem.hasData && !health()!.harem.isStale
+                  ? 'pi pi-check-circle'
+                  : 'pi pi-exclamation-circle'
+              "
+              class="text-sm"
+            />
+          </div>
+          <div class="space-y-1 text-sm text-slate-600">
+            <p>
+              <span class="font-medium">Veri:</span>
+              {{ health()!.harem.hasData ? 'Mevcut' : 'Yok' }}
+            </p>
+            @if (health()!.harem.lastDataReceived) {
+            <p>
+              <span class="font-medium">Son Güncelleme:</span>
+              {{ health()!.harem.lastDataReceived | date : 'dd.MM.yyyy HH:mm' }}
+            </p>
+            }
+            <p>
+              <span class="font-medium">Durum:</span>
+              <span
+                [class]="
+                  health()!.harem.isStale
+                    ? 'text-red-600 font-semibold'
+                    : 'text-emerald-600 font-semibold'
+                "
+              >
+                {{ health()!.harem.isStale ? 'Eski Veri' : 'Güncel' }}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Altinkaynak Provider -->
+        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-medium text-slate-700">Altınkaynak</h3>
+            <p-tag
+              [value]="
+                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
+                  ? 'Aktif'
+                  : 'Sorunlu'
+              "
+              [severity]="
+                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
+                  ? 'success'
+                  : 'danger'
+              "
+              [icon]="
+                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
+                  ? 'pi pi-check-circle'
+                  : 'pi pi-exclamation-circle'
+              "
+              class="text-sm"
+            />
+          </div>
+          <div class="space-y-1 text-sm text-slate-600">
+            <p>
+              <span class="font-medium">Veri:</span>
+              {{ health()!.altinkaynak.hasData ? 'Mevcut' : 'Yok' }}
+            </p>
+            @if (health()!.altinkaynak.lastDataReceived) {
+            <p>
+              <span class="font-medium">Son Güncelleme:</span>
+              {{ health()!.altinkaynak.lastDataReceived | date : 'dd.MM.yyyy HH:mm' }}
+            </p>
+            }
+            <p>
+              <span class="font-medium">Durum:</span>
+              <span
+                [class]="
+                  health()!.altinkaynak.isStale
+                    ? 'text-red-600 font-semibold'
+                    : 'text-emerald-600 font-semibold'
+                "
+              >
+                {{ health()!.altinkaynak.isStale ? 'Eski Veri' : 'Güncel' }}
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+    }
+
     <!-- Loading State -->
     @if (loading()) {
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
