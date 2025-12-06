@@ -12,7 +12,6 @@ public interface IExchangeRateService
     /// - Price difference between Harem and AltinKaynak sources (max 20 units)
     /// - Data freshness (max 15 minutes old)
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>
     /// Success with the gold rate, or failure with:
     /// - ExchangeRateErrors.PriceDifferenceTooHigh if sources differ by more than 20
