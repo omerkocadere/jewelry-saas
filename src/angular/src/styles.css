@@ -22,3 +22,11 @@
       'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
   }
 }
+
+/* Mobile-only large size for form inputs using PrimeNG design tokens */
+@media (max-width: 640px) {
+  .mobile-input-lg .p-inputtext {
+    padding: var(--p-inputtext-lg-padding-y) var(--p-inputtext-lg-padding-x);
+    font-size: var(--p-inputtext-lg-font-size);
+  }
+}
