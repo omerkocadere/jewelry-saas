@@ -59,15 +59,18 @@ public class GetHealthQueryHandler(
             };
 
             // Evaluate overall health status
-            // Provider is healthy if BOTH gold and USD rates are available and validated
+            // System is Harem-centric: Primary provider (Harem) must be healthy for system to be healthy
+            // Harem is healthy if:
+            //   1. Both Gold and USD data available
+            //   2. Data validated (cross-provider agreement OR historical average check passed)
+            //   3. Altinkaynak serves as fallback/monitoring only
             var haremHealthy = haremStatus.Gold.HasData && haremStatus.Usd.HasData;
             var altinkaynakHealthy = altinkaynakStatus.Gold.HasData && altinkaynakStatus.Usd.HasData;
 
             var status = (haremHealthy, altinkaynakHealthy) switch
             {
-                (true, true) => HealthStatus.Healthy, // Both providers validated
-                (true, false) => HealthStatus.Degraded, // Only Harem working
-                (false, true) => HealthStatus.Degraded, // Only Altinkaynak working
+                (true, _) => HealthStatus.Healthy, // Harem healthy = System healthy (Altinkaynak irrelevant)
+                (false, true) => HealthStatus.Degraded, // Harem down, Altinkaynak working (fallback mode)
                 (false, false) => HealthStatus.Unhealthy, // Both providers failed
             };
 
@@ -110,9 +113,9 @@ public class GetHealthQueryHandler(
     /// </summary>
     private static CurrencyStatusDto CreateCurrencyStatus(Result<CurrencyValidationResult> result, Provider provider)
     {
+        // Validation failed - both providers failed or no data
         if (result.IsFailure)
         {
-            // Validation failed for both providers
             return new CurrencyStatusDto
             {
                 HasData = false,
@@ -128,12 +131,12 @@ public class GetHealthQueryHandler(
 
         var validation = result.Value;
 
-        // Extract rate for the specified provider
+        // Extract this provider's rate
         var rate = provider == Provider.Harem ? validation.HaremRate : validation.AltinkaynakRate;
 
+        // This provider has no data (but validation succeeded for other provider)
         if (rate is null)
         {
-            // This provider has no data (but the other provider might be working)
             return new CurrencyStatusDto
             {
                 HasData = false,
@@ -147,24 +150,24 @@ public class GetHealthQueryHandler(
             };
         }
 
-        // Check if the other provider has data for price difference calculation
+        // This provider has validated data
+        // Price difference only available if other provider also has data
         var otherRate = provider == Provider.Harem ? validation.AltinkaynakRate : validation.HaremRate;
-        var priceDifference = otherRate != null ? validation.PriceDifference : null;
-        var providersAgree = otherRate != null ? validation.ProvidersAgree : (bool?)null;
+        var hasCrossValidation = otherRate != null;
 
-        // Provider has validated data
         return new CurrencyStatusDto
         {
             HasData = true,
             LastDataReceived = rate.QueryDate,
-            IsStale = false, // If ExchangeRateService returned success, data is validated
+            IsStale = false, // ExchangeRateService guarantees validated data is not stale
             BuyingPrice = rate.BuyingPrice,
             SellingPrice = rate.SellingPrice,
-            ErrorMessage = validation.ProvidersAgree
-                ? null
-                : $"Price difference with other provider: {validation.PriceDifference:F2} TL",
-            PriceDifference = priceDifference,
-            ProvidersAgree = providersAgree,
+            ErrorMessage =
+                hasCrossValidation && !validation.ProvidersAgree
+                    ? $"Price difference with other provider: {validation.PriceDifference:F2} TL"
+                    : null,
+            PriceDifference = hasCrossValidation ? validation.PriceDifference : null,
+            ProvidersAgree = hasCrossValidation ? validation.ProvidersAgree : null,
         };
     }
 }

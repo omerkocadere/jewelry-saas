@@ -10,11 +10,16 @@ namespace KuyumSmart.Infrastructure.Services;
 /// Service for retrieving current exchange rates with multi-source validation.
 /// Implements the business logic previously in V_Rates SQL view.
 ///
+/// Data Fetching Strategy:
+/// - ALWAYS fetches data from BOTH providers (Harem + Altinkaynak) for cross-validation
+/// - UseFallbackProvider config only controls whether Altinkaynak can be USED as fallback when Harem is down
+///
 /// Validation Strategy:
-/// 1. If both sources available: Cross-validate (diff ≤ 20 TL)
-/// 2. If only one source: Validate against recent historical average (anomaly detection)
-/// 3. If both sources differ significantly: Use the one closer to historical average
-/// 4. If no sources: Return error
+/// 1. Both sources available: Cross-validate (diff ≤ MaxPriceDifferenceThreshold)
+/// 2. Only one source: Validate against recent historical average (anomaly detection)
+/// 3. Both sources differ significantly: Use the one closer to historical average
+/// 4. Only Altinkaynak available + UseFallbackProvider=false: Return error (strict mode)
+/// 5. No sources: Return error
 ///
 /// Performance Notes:
 /// - Data arrives every 3 seconds from 2 providers
@@ -62,7 +67,7 @@ public class ExchangeRateService(
         // No fresh data from any source
         if (haremRate is null && altinkaynakRate is null)
         {
-            logger.LogError("No fresh exchange rate data available (threshold: {Threshold})", freshnessThreshold);
+            logger.LogWarning("No fresh exchange rate data available from any provider (threshold: {Threshold})", freshnessThreshold);
             return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.RatesStale);
         }
 
@@ -103,8 +108,21 @@ public class ExchangeRateService(
         }
 
         // Case 3: Only Altinkaynak available
+        // NOTE: Altinkaynak is ALWAYS fetched for cross-validation purposes
+        // UseFallbackProvider only controls whether we USE Altinkaynak as fallback when Harem is down
+        if (!Options.UseFallbackProvider)
+        {
+            logger.LogInformation(
+                "{Provider} unavailable and fallback disabled (UseFallbackProvider=false). " +
+                "Note: {Fallback} data was still fetched for cross-validation but cannot be used as fallback.",
+                nameof(Provider.Harem),
+                nameof(Provider.Altinkaynak)
+            );
+            return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.RatesStale);
+        }
+
         logger.LogWarning(
-            "{Provider} unavailable, falling back to {Fallback}",
+            "{Provider} unavailable, using {Fallback} as fallback (UseFallbackProvider=true)",
             nameof(Provider.Harem),
             nameof(Provider.Altinkaynak)
         );
@@ -131,6 +149,17 @@ public class ExchangeRateService(
                 PriceDifference = null,
             }
         );
+    }
+
+    /// <summary>
+    /// Gets the average buying price from the last hour across all providers for the specified currency.
+    /// Returns null if no historical data available.
+    /// </summary>
+    private async Task<decimal?> GetHistoricalAverageAsync(CurrencyCode currencyCode, DateTimeOffset cutoffTime)
+    {
+        return await dbContext
+            .ExchangeRates.Where(r => r.CurrencyCode == currencyCode && r.QueryDate >= cutoffTime)
+            .AverageAsync(r => (decimal?)r.BuyingPrice);
     }
 
     /// <summary>
@@ -179,7 +208,7 @@ public class ExchangeRateService(
         // If no historical data, we can't validate - reject
         if (historicalAverage is null || historicalAverage.Value == 0)
         {
-            logger.LogError("Cannot validate rates - no historical data for comparison");
+            logger.LogInformation("Cannot validate conflicting rates - no historical data available for comparison");
             return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.PriceDifferenceTooHigh);
         }
 
@@ -231,12 +260,21 @@ public class ExchangeRateService(
         }
 
         // Both sources are anomalous
-        logger.LogError(
-            "Both sources anomalous! Harem deviation: {HaremDev}%, AltinKaynak deviation: {AltinDev}%",
+        logger.LogWarning(
+            "Both sources show anomalous prices! Harem deviation: {HaremDev}%, AltinKaynak deviation: {AltinDev}%",
             haremDeviation,
             altinkaynakDeviation
         );
         return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.AnomalousPriceDetected);
+    }
+
+    /// <summary>
+    /// Convenience method for getting the current validated gold (XAU) buying rate in TRY.
+    /// </summary>
+    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
+    {
+        var result = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY);
+        return result.IsSuccess ? Result.Success(result.Value.BestPrice) : Result.Failure<decimal>(result.Error);
     }
 
     /// <summary>
@@ -264,7 +302,7 @@ public class ExchangeRateService(
 
         if (deviationPercentage > Options.MaxDeviationPercentage)
         {
-            logger.LogError(
+            logger.LogWarning(
                 "{Source} rate anomaly detected! Current: {Current}, Historical Avg: {Avg}, Deviation: {Dev}%",
                 sourceName,
                 currentPrice,
@@ -284,25 +322,5 @@ public class ExchangeRateService(
         );
 
         return Result.Success(currentPrice);
-    }
-
-    /// <summary>
-    /// Convenience method for getting the current validated gold (XAU) buying rate in TRY.
-    /// </summary>
-    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
-    {
-        var result = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY);
-        return result.IsSuccess ? Result.Success(result.Value.BestPrice) : Result.Failure<decimal>(result.Error);
-    }
-
-    /// <summary>
-    /// Gets the average buying price from the last hour across all providers for the specified currency.
-    /// Returns null if no historical data available.
-    /// </summary>
-    private async Task<decimal?> GetHistoricalAverageAsync(CurrencyCode currencyCode, DateTimeOffset cutoffTime)
-    {
-        return await dbContext
-            .ExchangeRates.Where(r => r.CurrencyCode == currencyCode && r.QueryDate >= cutoffTime)
-            .AverageAsync(r => (decimal?)r.BuyingPrice);
     }
 }

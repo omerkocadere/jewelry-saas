@@ -36,4 +36,12 @@ public class ExchangeRateOptions
     /// Default: 1 hour
     /// </summary>
     public int HistoricalAverageHours { get; set; } = 1;
+
+    /// <summary>
+    /// Whether to use AltinKaynak as fallback when Harem is unavailable.
+    /// If false, system will return error when Harem is down (stricter validation).
+    /// If true, system will use AltinKaynak when Harem is unavailable (more resilient).
+    /// Default: true (allow fallback)
+    /// </summary>
+    public bool UseFallbackProvider { get; set; } = true;
 }
