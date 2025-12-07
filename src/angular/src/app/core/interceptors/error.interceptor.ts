@@ -122,6 +122,9 @@ function handleError(error: HttpErrorResponse, parsed: ProblemDetails, ctx: Erro
       ctx.dialog.show(title, detail, 'error');
       break;
 
+    case 503:
+      break;
+
     default: {
       const finalTitle = error.status === 0 ? 'Network Error' : title;
       const finalMsg = error.status === 0 ? 'Cannot reach the server.' : error.message;

@@ -1,0 +1,53 @@
+<div class="bg-white rounded-lg p-3 mb-3 border border-slate-200">
+  <div class="flex items-center justify-between mb-2">
+    <div class="flex items-center gap-2">
+      <i [class]="'pi pi-circle-fill text-xs ' + getIconColorClass()"></i>
+      <span class="font-medium text-slate-700 text-sm">{{ data().name }} ({{ data().code }})</span>
+    </div>
+    <p-tag
+      [value]="statusDisplay().label"
+      [severity]="statusDisplay().severity"
+      [icon]="statusDisplay().icon"
+      class="text-xs"
+    />
+  </div>
+  <div class="space-y-1 text-sm text-slate-600">
+    @if (data().rate) {
+    <div class="flex justify-between">
+      <span class="font-medium">Alış:</span>
+      <span class="font-semibold text-slate-700"
+        >{{ data().rate!.buyingPrice | number : '1.2-2' }} ₺</span
+      >
+    </div>
+    <div class="flex justify-between">
+      <span class="font-medium">Satış:</span>
+      <span class="font-semibold text-slate-700"
+        >{{ data().rate!.sellingPrice | number : '1.2-2' }} ₺</span
+      >
+    </div>
+
+    <!-- System Status Messages (Rejection reason) -->
+    @if (systemStatusMessage(); as msg) {
+    <p-message [severity]="msg.severity" size="small" styleClass="mt-1">
+      {{ msg.text }}
+    </p-message>
+    }
+
+    <!-- Last Query Time -->
+    <div
+      class="flex justify-between pt-1 border-t border-slate-100"
+      [class.text-amber-600]="data().status === 'Stale'"
+      [class.font-semibold]="data().status === 'Stale'"
+    >
+      <span class="font-medium flex items-center gap-1">
+        @if (data().status === 'Stale') {
+        <i class="pi pi-exclamation-triangle text-xs"></i>
+        } Sorgulama:
+      </span>
+      <span>{{ data().rate!.queryDate | date : 'HH:mm:ss' }}</span>
+    </div>
+    } @else {
+    <p class="text-slate-500 font-medium italic">Veri bekleniyor...</p>
+    }
+  </div>
+</div>

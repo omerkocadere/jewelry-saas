@@ -28,7 +28,8 @@ public class GetDashboardStatisticsQueryHandler(
         // ============================================================
 
         var tenantStats = await dbContext
-            .Tenants.IgnoreQueryFilters()
+            .Tenants.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(t => !t.IsDeleted)
             .GroupBy(_ => 1)
             .Select(g => new
@@ -41,10 +42,14 @@ public class GetDashboardStatisticsQueryHandler(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var totalStores = await dbContext.Stores.IgnoreQueryFilters().CountAsync(s => !s.IsDeleted, cancellationToken);
+        var totalStores = await dbContext
+            .Stores.AsNoTracking()
+            .IgnoreQueryFilters()
+            .CountAsync(s => !s.IsDeleted, cancellationToken);
 
         var totalProducts = await dbContext
-            .Products.IgnoreQueryFilters()
+            .Products.AsNoTracking()
+            .IgnoreQueryFilters()
             .CountAsync(p => !p.IsDeleted, cancellationToken);
 
         // User statistics from UserManager
@@ -57,7 +62,8 @@ public class GetDashboardStatisticsQueryHandler(
         // ============================================================
 
         var monthlyTenantData = await dbContext
-            .Tenants.IgnoreQueryFilters()
+            .Tenants.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(t => !t.IsDeleted && t.Created >= twelveMonthsAgo)
             .GroupBy(t => new { t.Created.Year, t.Created.Month })
             .Select(g => new
@@ -80,7 +86,8 @@ public class GetDashboardStatisticsQueryHandler(
         // ============================================================
 
         var recentTenantIds = await dbContext
-            .Tenants.IgnoreQueryFilters()
+            .Tenants.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(t => !t.IsDeleted)
             .OrderByDescending(t => t.Created)
             .Take(5)

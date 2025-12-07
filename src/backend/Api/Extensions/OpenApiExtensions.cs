@@ -1,9 +1,17 @@
+using System.Text.Json.Serialization;
+
 namespace KuyumSmart.Api.Extensions;
 
 public static class OpenApiExtensions
 {
     public static IServiceCollection AddOpenApiWithSecurity(this IServiceCollection services)
     {
+        // Configure JSON options for enum serialization
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
+
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer(

@@ -31,8 +31,9 @@ public static class DependencyInjection
         // Exchange rate service (V_Rates business logic in C#)
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
-        // SuperAdmin configuration from appsettings/user-secrets
+        // Configuration options
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
+        services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

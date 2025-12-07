@@ -1,12 +1,29 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ChartModule } from 'primeng/chart';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ButtonModule } from 'primeng/button';
-import { Client, DashboardStatisticsDto } from '@core/api/api-client';
+import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
+import { interval, of } from 'rxjs';
+import { startWith, switchMap, catchError } from 'rxjs/operators';
+import { SummaryCard, SummaryCardData } from './components/summary-card/summary-card';
+import {
+  CurrencyStatusCard,
+  CurrencyCardData,
+} from './components/currency-status-card/currency-status-card';
+import { ChartCard, ChartCardConfig } from './components/chart-card/chart-card';
+
+/**
+ * Type-safe health status display configuration
+ */
+interface HealthStatusDisplay {
+  label: string;
+  severity: 'success' | 'warn' | 'danger';
+  icon: string;
+}
 
 /**
  * SuperAdmin Dashboard Component
@@ -23,33 +40,146 @@ import { Client, DashboardStatisticsDto } from '@core/api/api-client';
   standalone: true,
   imports: [
     CommonModule,
-    ChartModule,
     CardModule,
     TableModule,
     TagModule,
     SkeletonModule,
     ButtonModule,
     DatePipe,
+    SummaryCard,
+    CurrencyStatusCard,
+    ChartCard,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
 export class Dashboard implements OnInit {
   private readonly apiClient = inject(Client);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // Configuration
+  private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
 
   // State
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly stats = signal<DashboardStatisticsDto | null>(null);
+  readonly health = signal<HealthDto | null>(null);
 
-  // Chart configurations
-  readonly tenantChartData = signal<any>(null);
-  readonly userChartData = signal<any>(null);
-  readonly chartOptions = signal<any>(null);
+  // Computed properties for health display - elegant & cached
+  readonly healthDisplay = computed(() => {
+    const status = this.health()?.status;
+    return status ? this.getHealthStatusDisplay(status) : null;
+  });
+
+  // Computed data for reusable components
+  readonly summaryCards = computed<SummaryCardData[]>(() => {
+    const stats = this.stats();
+    if (!stats) return [];
+
+    return [
+      {
+        title: 'Toplam Kiracı',
+        value: stats.totalTenants,
+        badge: { value: stats.newTenantsLast7Days, label: 'son 7 gün' },
+        icon: 'pi-building',
+        iconColor: 'emerald',
+      },
+      {
+        title: 'Toplam Kullanıcı',
+        value: stats.totalUsers,
+        badge: { value: stats.newUsersLast7Days, label: 'son 7 gün' },
+        icon: 'pi-users',
+        iconColor: 'sky',
+      },
+      {
+        title: 'Toplam Mağaza',
+        value: stats.totalStores,
+        subtitle: 'Tüm kiracılar',
+        icon: 'pi-shop',
+        iconColor: 'amber',
+      },
+      {
+        title: 'Toplam Ürün',
+        value: stats.totalProducts,
+        subtitle: 'Tüm mağazalar',
+        icon: 'pi-box',
+        iconColor: 'violet',
+      },
+    ];
+  });
+
+  readonly haremCurrencies = computed<CurrencyCardData[]>(() => {
+    const health = this.health();
+    if (!health?.gold) return [];
+
+    return [
+      {
+        name: 'Altın (Harem)',
+        code: 'XAU/TRY',
+        iconColor: 'amber',
+        rate: health.gold.haremRate,
+        status: health.gold.haremStatus,
+        isActive: health.gold.preferredProvider === 'Harem',
+        rejectionReason: health.gold.rejectionReason,
+      },
+      {
+        name: 'Dolar (Harem)',
+        code: 'USD/TRY',
+        iconColor: 'emerald',
+        rate: health.usd?.haremRate,
+        status: health.usd?.haremStatus ?? 'Missing',
+        isActive: health.usd?.preferredProvider === 'Harem',
+        rejectionReason: health.usd?.rejectionReason,
+      },
+    ];
+  });
+
+  readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
+    const health = this.health();
+    if (!health?.gold) return [];
+
+    // Altinkaynak only provides Gold (XAU/TRY), not USD
+    return [
+      {
+        name: 'Altın (Altınkaynak)',
+        code: 'XAU/TRY',
+        iconColor: 'amber',
+        rate: health.gold.altinkaynakRate,
+        status: health.gold.altinkaynakStatus,
+        isActive: health.gold.preferredProvider === 'Altinkaynak',
+        rejectionReason: health.gold.rejectionReason,
+      },
+    ];
+  });
+
+  readonly tenantChartCard = computed<ChartCardConfig | null>(() => {
+    const stats = this.stats();
+    if (!stats) return null;
+
+    return {
+      title: 'Aylık Kiracı Kayıtları',
+      subtitle: 'Son 12 ay',
+      data: stats.monthlyTenantRegistrations,
+      color: 'emerald',
+    };
+  });
+
+  readonly userChartCard = computed<ChartCardConfig | null>(() => {
+    const stats = this.stats();
+    if (!stats) return null;
+
+    return {
+      title: 'Aylık Kullanıcı Kayıtları',
+      subtitle: 'Son 12 ay',
+      data: stats.monthlyUserRegistrations,
+      color: 'sky',
+    };
+  });
 
   ngOnInit(): void {
     this.loadDashboardData();
-    this.initChartOptions();
+    this.startHealthMonitoring();
   }
 
   private loadDashboardData(): void {
@@ -59,7 +189,6 @@ export class Dashboard implements OnInit {
     this.apiClient.getDashboardStatistics().subscribe({
       next: (data) => {
         this.stats.set(data);
-        this.buildCharts(data);
         this.loading.set(false);
       },
       error: (err) => {
@@ -70,92 +199,78 @@ export class Dashboard implements OnInit {
     });
   }
 
-  private initChartOptions(): void {
-    const documentStyle = getComputedStyle(document.documentElement);
-    const textColorSecondary = documentStyle.getPropertyValue('--p-text-muted-color');
-    const surfaceBorder = documentStyle.getPropertyValue('--p-content-border-color');
-
-    this.chartOptions.set({
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: false,
-        },
-      },
-      scales: {
-        x: {
-          ticks: {
-            color: textColorSecondary,
-          },
-          grid: {
-            color: surfaceBorder,
-          },
-        },
-        y: {
-          ticks: {
-            color: textColorSecondary,
-            stepSize: 1,
-          },
-          grid: {
-            color: surfaceBorder,
-          },
-          beginAtZero: true,
-        },
-      },
-    });
-  }
-
-  private buildCharts(data: DashboardStatisticsDto): void {
-    const documentStyle = getComputedStyle(document.documentElement);
-    // Tailwind v4 CSS variables
-    const emerald600 = documentStyle.getPropertyValue('--color-emerald-600');
-    const sky600 = documentStyle.getPropertyValue('--color-sky-600');
-
-    // Tenant chart - emerald-600 (same as cards)
-    this.tenantChartData.set(
-      this.buildChartData(
-        data.monthlyTenantRegistrations,
-        `oklch(from ${emerald600} l c h)`,
-        `oklch(from ${emerald600} l c h / 0.1)`
-      )
-    );
-
-    // User chart - sky-600 (same as cards)
-    this.userChartData.set(
-      this.buildChartData(
-        data.monthlyUserRegistrations,
-        `oklch(from ${sky600} l c h)`,
-        `oklch(from ${sky600} l c h / 0.1)`
-      )
-    );
-  }
-
-  /**
-   * Helper to build chart data for a given dataset and color
-   */
-  private buildChartData(
-    data: { month: string; count: number }[],
-    borderColor: string,
-    backgroundColor: string
-  ): any {
-    return {
-      labels: data.map((m) => m.month),
-      datasets: [
-        {
-          data: data.map((m) => m.count),
-          fill: true,
-          borderColor,
-          backgroundColor,
-          tension: 0.4,
-        },
-      ],
-    };
-  }
-
   /**
    * Reload dashboard data
    */
   refresh(): void {
     this.loadDashboardData();
+  }
+
+  /**
+   * Start health monitoring with configurable polling interval
+   */
+  private startHealthMonitoring(): void {
+    interval(this.HEALTH_CHECK_INTERVAL_MS)
+      .pipe(
+        startWith(0),
+        switchMap(() =>
+          this.apiClient.getHealth().pipe(
+            catchError((err) => {
+              // 503 status: backend may return health data with "Degraded" status
+              // Verify err.result exists and is valid HealthDto before using
+              if (err.status === 503 && err.result && typeof err.result === 'object') {
+                return of(err.result);
+              }
+              // For other errors or missing result, return null (health widget shows skeleton)
+              return of(null);
+            })
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (health) => {
+          if (health) {
+            this.health.set(health);
+          }
+        },
+      });
+  }
+
+  /**
+   * Get display configuration for health status
+   * Maps HealthStatus type to PrimeNG tag properties
+   *
+   * @private - Use healthDisplay() computed signal instead for better performance
+   */
+  private getHealthStatusDisplay(status: HealthStatus): HealthStatusDisplay {
+    switch (status) {
+      case 'Healthy':
+        return {
+          label: 'Sağlıklı',
+          severity: 'success',
+          icon: 'pi pi-check-circle',
+        };
+      case 'Degraded':
+        return {
+          label: 'Sınırlı',
+          severity: 'warn',
+          icon: 'pi pi-exclamation-triangle',
+        };
+      case 'Unhealthy':
+        return {
+          label: 'Sağlıksız',
+          severity: 'danger',
+          icon: 'pi pi-times-circle',
+        };
+      default:
+        // Exhaustiveness check - TypeScript will error if new status added
+        status satisfies never;
+        return {
+          label: 'Bilinmiyor',
+          severity: 'warn',
+          icon: 'pi pi-question-circle',
+        };
+    }
   }
 }
