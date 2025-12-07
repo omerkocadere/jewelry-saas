@@ -51,46 +51,45 @@ public class ExchangeRateService(
     private const int HistoricalAverageHours = 1;
 
     /// <inheritdoc />
-    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
+    public async Task<Result<CurrencyValidationResult>> GetValidatedCurrencyRateAsync(
+        CurrencyCode currencyCode,
+        CancellationToken cancellationToken = default
+    )
     {
         var now = timeProvider.GetUtcNow();
 
         // TODO: Remove this temporary override after exchange rate data is live in production
-        // Original: hostEnvironment.IsDevelopment() ? now.AddDays(-30) : now.AddMinutes(-MaxStaleMinutes)
+        // PRODUCTION FIX: Change freshnessThreshold to now.AddMinutes(-MaxStaleMinutes)
+        // This currently allows 30-day-old data for testing. In production, data older than 15 minutes should be rejected.
         var freshnessThreshold = now.AddDays(-30);
-
         var historicalCutoff = now.AddHours(-HistoricalAverageHours);
 
         // Get latest rate per provider - separate queries for guaranteed index seek
-        // Index: (Provider, CurrencyCode, QueryDate DESC) - direct seek to latest row
         var haremRate = await dbContext
             .ExchangeRates.Where(r =>
-                r.Provider == Provider.Harem
-                && r.CurrencyCode == CurrencyCode.XAU_TRY
-                && r.QueryDate >= freshnessThreshold
+                r.Provider == Provider.Harem && r.CurrencyCode == currencyCode && r.QueryDate >= freshnessThreshold
             )
             .OrderByDescending(r => r.QueryDate)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken);
 
         var altinkaynakRate = await dbContext
             .ExchangeRates.Where(r =>
                 r.Provider == Provider.Altinkaynak
-                && r.CurrencyCode == CurrencyCode.XAU_TRY
+                && r.CurrencyCode == currencyCode
                 && r.QueryDate >= freshnessThreshold
             )
             .OrderByDescending(r => r.QueryDate)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken);
 
         // No fresh data from any source
         if (haremRate is null && altinkaynakRate is null)
         {
             logger.LogError("No fresh exchange rate data available (threshold: {Threshold})", freshnessThreshold);
-            return Result.Failure<decimal>(ExchangeRateErrors.RatesStale);
+            return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.RatesStale);
         }
 
         // Get historical average for anomaly detection
-        // Index: (CurrencyCode, QueryDate) - 1 hour = ~2400 rows for AVG (fast)
-        var historicalAverage = await GetHistoricalAverageAsync(historicalCutoff);
+        var historicalAverage = await GetHistoricalAverageAsync(currencyCode, historicalCutoff);
 
         // Case 1: Both sources available - cross-validate
         if (haremRate is not null && altinkaynakRate is not null)
@@ -98,31 +97,69 @@ public class ExchangeRateService(
             return ValidateWithBothSources(haremRate, altinkaynakRate, historicalAverage);
         }
 
-        // Case 2: Only Harem available - validate against historical average
+        // Case 2: Only Harem available
         if (haremRate is not null)
         {
-            return ValidateWithHistoricalAverage(haremRate.BuyingPrice, historicalAverage, nameof(Provider.Harem));
+            var validationResult = ValidateWithHistoricalAverage(
+                haremRate.BuyingPrice,
+                historicalAverage,
+                nameof(Provider.Harem)
+            );
+
+            if (validationResult.IsFailure)
+            {
+                return Result.Failure<CurrencyValidationResult>(validationResult.Error);
+            }
+
+            return Result.Success(
+                new CurrencyValidationResult
+                {
+                    HaremRate = haremRate,
+                    AltinkaynakRate = null,
+                    BestPrice = haremRate.BuyingPrice,
+                    PreferredProvider = Provider.Harem,
+                    ProvidersAgree = false, // Only one provider available
+                    PriceDifference = null,
+                }
+            );
         }
 
-        // Case 3: Only AltinKaynak available (Harem is down) - use as fallback
+        // Case 3: Only Altinkaynak available
         logger.LogWarning(
             "{Provider} unavailable, falling back to {Fallback}",
             nameof(Provider.Harem),
             nameof(Provider.Altinkaynak)
         );
-        return ValidateWithHistoricalAverage(
+
+        var altinkaynakValidation = ValidateWithHistoricalAverage(
             altinkaynakRate!.BuyingPrice,
             historicalAverage,
             nameof(Provider.Altinkaynak)
+        );
+
+        if (altinkaynakValidation.IsFailure)
+        {
+            return Result.Failure<CurrencyValidationResult>(altinkaynakValidation.Error);
+        }
+
+        return Result.Success(
+            new CurrencyValidationResult
+            {
+                HaremRate = null,
+                AltinkaynakRate = altinkaynakRate,
+                BestPrice = altinkaynakRate.BuyingPrice,
+                PreferredProvider = Provider.Altinkaynak,
+                ProvidersAgree = false, // Only one provider available
+                PriceDifference = null,
+            }
         );
     }
 
     /// <summary>
     /// Validates when both sources are available.
-    /// If they agree (diff ≤ threshold), use Harem.
-    /// If they disagree, prefer Harem if it's within historical tolerance, otherwise try AltinKaynak.
+    /// Returns detailed validation result with both provider rates and cross-validation status.
     /// </summary>
-    private Result<decimal> ValidateWithBothSources(
+    private Result<CurrencyValidationResult> ValidateWithBothSources(
         ExchangeRate haremRate,
         ExchangeRate altinkaynakRate,
         decimal? historicalAverage
@@ -140,7 +177,17 @@ public class ExchangeRateService(
                 priceDifference
             );
 
-            return Result.Success(haremRate.BuyingPrice);
+            return Result.Success(
+                new CurrencyValidationResult
+                {
+                    HaremRate = haremRate,
+                    AltinkaynakRate = altinkaynakRate,
+                    BestPrice = haremRate.BuyingPrice,
+                    PreferredProvider = Provider.Harem,
+                    ProvidersAgree = true,
+                    PriceDifference = priceDifference,
+                }
+            );
         }
 
         // Sources disagree significantly
@@ -155,7 +202,7 @@ public class ExchangeRateService(
         if (historicalAverage is null || historicalAverage.Value == 0)
         {
             logger.LogError("Cannot validate rates - no historical data for comparison");
-            return Result.Failure<decimal>(ExchangeRateErrors.PriceDifferenceTooHigh);
+            return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.PriceDifferenceTooHigh);
         }
 
         // Try Harem first (primary source)
@@ -167,7 +214,17 @@ public class ExchangeRateService(
                 nameof(Provider.Harem),
                 haremDeviation
             );
-            return Result.Success(haremRate.BuyingPrice);
+            return Result.Success(
+                new CurrencyValidationResult
+                {
+                    HaremRate = haremRate,
+                    AltinkaynakRate = altinkaynakRate,
+                    BestPrice = haremRate.BuyingPrice,
+                    PreferredProvider = Provider.Harem,
+                    ProvidersAgree = false,
+                    PriceDifference = priceDifference,
+                }
+            );
         }
 
         // Harem failed validation, try AltinKaynak
@@ -182,7 +239,17 @@ public class ExchangeRateService(
                 nameof(Provider.Harem),
                 haremDeviation
             );
-            return Result.Success(altinkaynakRate.BuyingPrice);
+            return Result.Success(
+                new CurrencyValidationResult
+                {
+                    HaremRate = haremRate,
+                    AltinkaynakRate = altinkaynakRate,
+                    BestPrice = altinkaynakRate.BuyingPrice,
+                    PreferredProvider = Provider.Altinkaynak,
+                    ProvidersAgree = false,
+                    PriceDifference = priceDifference,
+                }
+            );
         }
 
         // Both sources are anomalous
@@ -191,7 +258,7 @@ public class ExchangeRateService(
             haremDeviation,
             altinkaynakDeviation
         );
-        return Result.Failure<decimal>(ExchangeRateErrors.AnomalousPriceDetected);
+        return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.AnomalousPriceDetected);
     }
 
     /// <summary>
@@ -242,13 +309,22 @@ public class ExchangeRateService(
     }
 
     /// <summary>
-    /// Gets the average XAU buying price from the last hour across all providers.
+    /// Convenience method for getting the current validated gold (XAU) buying rate in TRY.
+    /// </summary>
+    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
+    {
+        var result = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY);
+        return result.IsSuccess ? Result.Success(result.Value.BestPrice) : Result.Failure<decimal>(result.Error);
+    }
+
+    /// <summary>
+    /// Gets the average buying price from the last hour across all providers for the specified currency.
     /// Returns null if no historical data available.
     /// </summary>
-    private async Task<decimal?> GetHistoricalAverageAsync(DateTimeOffset cutoffTime)
+    private async Task<decimal?> GetHistoricalAverageAsync(CurrencyCode currencyCode, DateTimeOffset cutoffTime)
     {
         return await dbContext
-            .ExchangeRates.Where(r => r.CurrencyCode == CurrencyCode.XAU_TRY && r.QueryDate >= cutoffTime)
+            .ExchangeRates.Where(r => r.CurrencyCode == currencyCode && r.QueryDate >= cutoffTime)
             .AverageAsync(r => (decimal?)r.BuyingPrice);
     }
 }

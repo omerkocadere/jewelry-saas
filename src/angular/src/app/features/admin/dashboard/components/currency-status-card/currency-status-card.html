@@ -25,6 +25,24 @@
         >{{ data().status.sellingPrice | number : '1.2-2' }} ₺</span
       >
     </div>
+    } @if (data().status.hasData) {
+    <p-message
+      [severity]="
+        data().status.priceDifference === null || data().status.priceDifference === undefined
+          ? 'secondary'
+          : data().status.providersAgree
+          ? 'success'
+          : 'error'
+      "
+      size="small"
+
+      styleClass="mt-1"
+      >{{
+        data().status.priceDifference !== null && data().status.priceDifference !== undefined
+          ? 'Fiyat Farkı: ' + (data().status.priceDifference | number : '1.2-2') + ' ₺'
+          : 'Fiyat Farkı: Hesaplanamadı'
+      }}</p-message
+    >
     } @if (data().status.lastDataReceived) {
     <div
       class="flex justify-between pt-1 border-t border-slate-100"

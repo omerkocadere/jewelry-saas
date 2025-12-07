@@ -1,8 +1,4 @@
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Domain.ExchangeRates;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace KuyumSmart.Application.Admin.Health;
 
@@ -13,69 +9,66 @@ public record GetHealthQuery : IQuery<HealthDto>;
 
 /// <summary>
 /// Handler for getting system health status.
-/// Checks database connectivity and exchange rate provider data freshness.
+/// Delegates all validation logic to ExchangeRateService and reports results.
+///
+/// Responsibilities:
+/// - Call ExchangeRateService.GetValidatedCurrencyRateAsync() for each currency
+/// - Map validation results to health status for both providers
+/// - Report cross-provider validation status (price agreement)
+///
+/// Does NOT perform:
+/// - Price validation (ExchangeRateService does this)
+/// - Staleness detection (ExchangeRateService does this)
+/// - Anomaly detection (ExchangeRateService does this)
+/// - Cross-provider comparison (ExchangeRateService does this)
 /// </summary>
 public class GetHealthQueryHandler(
-    IApplicationDbContext dbContext,
+    IExchangeRateService exchangeRateService,
     TimeProvider timeProvider,
     ILogger<GetHealthQueryHandler> logger
 ) : IQueryHandler<GetHealthQuery, HealthDto>
 {
-    private static readonly TimeSpan StaleThreshold = TimeSpan.FromMinutes(5);
-
     public async Task<Result<HealthDto>> Handle(GetHealthQuery request, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
 
         try
         {
-            // Execute 4 sequential queries - DbContext is NOT thread-safe, parallel queries cause concurrency issues
-            // Each query uses index seek (reads only 1 row) so sequential execution is still fast (~10-20ms total)
-            var haremGold = await GetCurrencyDataAsync(Provider.Harem, CurrencyCode.XAU_TRY, cancellationToken);
-            var haremUsd = await GetCurrencyDataAsync(Provider.Harem, CurrencyCode.USD_TRY, cancellationToken);
-            var altinkaynakGold = await GetCurrencyDataAsync(
-                Provider.Altinkaynak,
+            // Get validated rates for both currencies
+            // ExchangeRateService handles cross-provider validation + anomaly detection
+            var goldResult = await exchangeRateService.GetValidatedCurrencyRateAsync(
                 CurrencyCode.XAU_TRY,
                 cancellationToken
             );
-            var altinkaynakUsd = await GetCurrencyDataAsync(
-                Provider.Altinkaynak,
+            var usdResult = await exchangeRateService.GetValidatedCurrencyRateAsync(
                 CurrencyCode.USD_TRY,
                 cancellationToken
             );
 
-            // Build provider statuses
+            // Build provider statuses from validation results
             var haremStatus = new ProviderStatusDto
             {
-                Gold = CreateCurrencyStatus(haremGold, now),
-                Usd = CreateCurrencyStatus(haremUsd, now),
+                Gold = CreateCurrencyStatus(goldResult, Provider.Harem),
+                Usd = CreateCurrencyStatus(usdResult, Provider.Harem),
             };
 
             var altinkaynakStatus = new ProviderStatusDto
             {
-                Gold = CreateCurrencyStatus(altinkaynakGold, now),
-                Usd = CreateCurrencyStatus(altinkaynakUsd, now),
+                Gold = CreateCurrencyStatus(goldResult, Provider.Altinkaynak),
+                Usd = CreateCurrencyStatus(usdResult, Provider.Altinkaynak),
             };
 
-            // Evaluate overall health status with three-tier assessment
-            // Provider is healthy if BOTH gold and USD are fresh
-            var haremHealthy =
-                haremStatus.Gold.HasData
-                && !haremStatus.Gold.IsStale
-                && haremStatus.Usd.HasData
-                && !haremStatus.Usd.IsStale;
-            var altinkaynakHealthy =
-                altinkaynakStatus.Gold.HasData
-                && !altinkaynakStatus.Gold.IsStale
-                && altinkaynakStatus.Usd.HasData
-                && !altinkaynakStatus.Usd.IsStale;
+            // Evaluate overall health status
+            // Provider is healthy if BOTH gold and USD rates are available and validated
+            var haremHealthy = haremStatus.Gold.HasData && haremStatus.Usd.HasData;
+            var altinkaynakHealthy = altinkaynakStatus.Gold.HasData && altinkaynakStatus.Usd.HasData;
 
             var status = (haremHealthy, altinkaynakHealthy) switch
             {
-                (true, true) => HealthStatus.Healthy, // Both providers fresh
+                (true, true) => HealthStatus.Healthy, // Both providers validated
                 (true, false) => HealthStatus.Degraded, // Only Harem working
                 (false, true) => HealthStatus.Degraded, // Only Altinkaynak working
-                (false, false) => HealthStatus.Unhealthy, // Both providers compromised
+                (false, false) => HealthStatus.Unhealthy, // Both providers failed
             };
 
             return Result.Success(
@@ -90,10 +83,15 @@ public class GetHealthQueryHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Health check failed: Unable to query provider status from database");
+            logger.LogError(ex, "Health check failed: Unexpected error during exchange rate validation");
 
-            // If database query fails, mark both providers as unhealthy (no data + stale)
-            var unhealthyCurrency = new CurrencyStatusDto { HasData = false, IsStale = true };
+            // If service call fails, mark both providers as unhealthy
+            var unhealthyCurrency = new CurrencyStatusDto
+            {
+                HasData = false,
+                IsStale = true,
+                ErrorMessage = "Service unavailable",
+            };
             return Result.Success(
                 new HealthDto
                 {
@@ -107,61 +105,66 @@ public class GetHealthQueryHandler(
     }
 
     /// <summary>
-    /// Gets the latest exchange rate data for a specific provider and currency.
-    /// Uses OrderByDescending + FirstOrDefault for optimal index seek performance (reads only 1 row).
-    /// Projects only the required fields to minimize data transfer.
-    /// AsNoTracking ensures safe parallel execution on the same DbContext instance.
+    /// Maps CurrencyValidationResult to CurrencyStatusDto for a specific provider.
+    /// Extracts provider-specific rate from validation result.
     /// </summary>
-    private async Task<CurrencyData?> GetCurrencyDataAsync(
-        Provider provider,
-        CurrencyCode currencyCode,
-        CancellationToken cancellationToken
-    )
+    private static CurrencyStatusDto CreateCurrencyStatus(Result<CurrencyValidationResult> result, Provider provider)
     {
-        return await dbContext
-            .ExchangeRates.AsNoTracking()
-            .Where(e => e.Provider == provider && e.CurrencyCode == currencyCode)
-            .OrderByDescending(e => e.QueryDate)
-            .ProjectToType<CurrencyData>()
-            .Select(e => new CurrencyData
-            {
-                QueryDate = e.QueryDate,
-                BuyingPrice = e.BuyingPrice,
-                SellingPrice = e.SellingPrice,
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private static CurrencyStatusDto CreateCurrencyStatus(CurrencyData? data, DateTimeOffset now)
-    {
-        if (data is null)
+        if (result.IsFailure)
         {
+            // Validation failed for both providers
             return new CurrencyStatusDto
             {
                 HasData = false,
                 LastDataReceived = null,
-                IsStale = false,
+                IsStale = true,
                 BuyingPrice = null,
                 SellingPrice = null,
+                ErrorMessage = result.Error.Description,
+                PriceDifference = null,
+                ProvidersAgree = null,
             };
         }
 
-        var isStale = (now - data.QueryDate) > StaleThreshold;
+        var validation = result.Value;
 
+        // Extract rate for the specified provider
+        var rate = provider == Provider.Harem ? validation.HaremRate : validation.AltinkaynakRate;
+
+        if (rate is null)
+        {
+            // This provider has no data (but the other provider might be working)
+            return new CurrencyStatusDto
+            {
+                HasData = false,
+                LastDataReceived = null,
+                IsStale = true,
+                BuyingPrice = null,
+                SellingPrice = null,
+                ErrorMessage = "No data from this provider",
+                PriceDifference = null,
+                ProvidersAgree = null,
+            };
+        }
+
+        // Check if the other provider has data for price difference calculation
+        var otherRate = provider == Provider.Harem ? validation.AltinkaynakRate : validation.HaremRate;
+        var priceDifference = otherRate != null ? validation.PriceDifference : null;
+        var providersAgree = otherRate != null ? validation.ProvidersAgree : (bool?)null;
+
+        // Provider has validated data
         return new CurrencyStatusDto
         {
             HasData = true,
-            LastDataReceived = data.QueryDate,
-            IsStale = isStale,
-            BuyingPrice = data.BuyingPrice,
-            SellingPrice = data.SellingPrice,
+            LastDataReceived = rate.QueryDate,
+            IsStale = false, // If ExchangeRateService returned success, data is validated
+            BuyingPrice = rate.BuyingPrice,
+            SellingPrice = rate.SellingPrice,
+            ErrorMessage = validation.ProvidersAgree
+                ? null
+                : $"Price difference with other provider: {validation.PriceDifference:F2} TL",
+            PriceDifference = priceDifference,
+            ProvidersAgree = providersAgree,
         };
-    }
-
-    private sealed record CurrencyData
-    {
-        public required DateTimeOffset QueryDate { get; init; }
-        public required decimal BuyingPrice { get; init; }
-        public required decimal SellingPrice { get; init; }
     }
 }

@@ -1,6 +1,7 @@
 import { Component, input, computed } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TagModule } from 'primeng/tag';
+import { Message } from 'primeng/message';
 import { CurrencyStatusDto } from '@core/api/api-client';
 
 export interface CurrencyStatusDisplay {
@@ -23,7 +24,7 @@ export interface CurrencyCardData {
 @Component({
   selector: 'app-currency-status-card',
   standalone: true,
-  imports: [CommonModule, TagModule, DatePipe],
+  imports: [CommonModule, TagModule, DatePipe, Message],
   templateUrl: './currency-status-card.html',
 })
 export class CurrencyStatusCard {

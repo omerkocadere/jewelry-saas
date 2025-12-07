@@ -58,7 +58,7 @@ public record CurrencyStatusDto
     public DateTimeOffset? LastDataReceived { get; init; }
 
     /// <summary>
-    /// Whether this currency's data is stale (older than 5 minutes).
+    /// Whether this currency's data is stale (older than 15 minutes).
     /// </summary>
     public bool IsStale { get; init; }
 
@@ -71,4 +71,21 @@ public record CurrencyStatusDto
     /// Latest selling price for this currency.
     /// </summary>
     public decimal? SellingPrice { get; init; }
+
+    /// <summary>
+    /// Error message from ExchangeRateService if validation failed.
+    /// </summary>
+    public string? ErrorMessage { get; init; }
+
+    /// <summary>
+    /// Price difference with the other provider (in TL).
+    /// Null if the other provider has no data.
+    /// </summary>
+    public decimal? PriceDifference { get; init; }
+
+    /// <summary>
+    /// Whether the two providers agree on pricing (within 20 TL threshold).
+    /// Null if the other provider has no data.
+    /// </summary>
+    public bool? ProvidersAgree { get; init; }
 }

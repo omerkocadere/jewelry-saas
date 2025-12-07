@@ -1431,6 +1431,9 @@ export interface CurrencyStatusDto {
     isStale: boolean;
     buyingPrice: number | undefined;
     sellingPrice: number | undefined;
+    errorMessage: string | undefined;
+    priceDifference: number | undefined;
+    providersAgree: boolean | undefined;
 
     [key: string]: any;
 }
