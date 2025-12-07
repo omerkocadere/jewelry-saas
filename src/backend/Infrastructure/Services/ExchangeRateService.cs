@@ -67,7 +67,10 @@ public class ExchangeRateService(
         // No fresh data from any source
         if (haremRate is null && altinkaynakRate is null)
         {
-            logger.LogWarning("No fresh exchange rate data available from any provider (threshold: {Threshold})", freshnessThreshold);
+            logger.LogWarning(
+                "No fresh exchange rate data available from any provider (threshold: {Threshold})",
+                freshnessThreshold
+            );
             return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.RatesStale);
         }
 
@@ -113,8 +116,8 @@ public class ExchangeRateService(
         if (!Options.UseFallbackProvider)
         {
             logger.LogInformation(
-                "{Provider} unavailable and fallback disabled (UseFallbackProvider=false). " +
-                "Note: {Fallback} data was still fetched for cross-validation but cannot be used as fallback.",
+                "{Provider} unavailable and fallback disabled (UseFallbackProvider=false). "
+                    + "Note: {Fallback} data was still fetched for cross-validation but cannot be used as fallback.",
                 nameof(Provider.Harem),
                 nameof(Provider.Altinkaynak)
             );

@@ -54,24 +54,28 @@ Status = switch (Harem Healthy, Altinkaynak Healthy)
 ## Validation Layers (ExchangeRateService)
 
 ### Layer 1: Data Freshness
+
 - **Check**: Is data recent enough?
 - **Threshold**: `MaxStaleMinutes` (default: 15 minutes)
 - **Current Override**: 30 days (development mode)
 - **Failure**: `ExchangeRateErrors.RatesStale`
 
 ### Layer 2: Cross-Provider Validation (Both Sources Available)
+
 - **Check**: Price difference between Harem and Altinkaynak
 - **Threshold**: `MaxPriceDifferenceThreshold` (default: 20 TL)
 - **Pass**: Both providers agree → Use Harem (primary)
 - **Fail**: Proceed to Layer 3 (historical validation)
 
 ### Layer 3: Historical Average Validation
+
 - **Check**: Compare current price to 1-hour historical average
 - **Threshold**: `MaxDeviationPercentage` (default: 5%)
 - **Pass**: Provider's price is within 5% of historical average
 - **Fail**: `ExchangeRateErrors.AnomalousPriceDetected`
 
 ### Layer 4: Provider Selection
+
 - **Data Fetching**: ALWAYS queries both Harem and Altinkaynak (for cross-validation)
 - **Priority**: Always prefer Harem if validated
 - **Fallback**: Use Altinkaynak only if:
@@ -242,14 +246,14 @@ Result:
 
 ```typescript
 interface CurrencyStatusDto {
-  hasData: boolean;              // Provider has validated data
-  lastDataReceived?: Date;       // Last update timestamp
-  isStale: boolean;              // Data older than MaxStaleMinutes
-  buyingPrice?: number;          // Validated price
-  sellingPrice?: number;         // Validated price
-  errorMessage?: string;         // Validation error or price disagreement
-  priceDifference?: number;      // Price diff with other provider (TL)
-  providersAgree?: boolean;      // true if diff ≤ threshold
+  hasData: boolean; // Provider has validated data
+  lastDataReceived?: Date; // Last update timestamp
+  isStale: boolean; // Data older than MaxStaleMinutes
+  buyingPrice?: number; // Validated price
+  sellingPrice?: number; // Validated price
+  errorMessage?: string; // Validation error or price disagreement
+  priceDifference?: number; // Price diff with other provider (TL)
+  providersAgree?: boolean; // true if diff ≤ threshold
 }
 ```
 
@@ -282,6 +286,7 @@ calculateMessage() {
 ### Dashboard Shows "Unhealthy" ❌
 
 **Check 1: Are both providers down?**
+
 ```sql
 -- Query last data from each provider
 SELECT Provider, CurrencyCode, MAX(QueryDate) as LastUpdate
@@ -291,39 +296,41 @@ GROUP BY Provider, CurrencyCode
 ```
 
 **Check 2: Is Harem data anomalous?**
+
 ```sql
 -- Check Harem's latest vs historical average
-SELECT 
+SELECT
     CurrencyCode,
     BuyingPrice as Current,
-    (SELECT AVG(BuyingPrice) 
-     FROM ExchangeRates e2 
-     WHERE e2.CurrencyCode = e1.CurrencyCode 
+    (SELECT AVG(BuyingPrice)
+     FROM ExchangeRates e2
+     WHERE e2.CurrencyCode = e1.CurrencyCode
        AND e2.QueryDate >= DATEADD(HOUR, -1, GETDATE())
     ) as HistoricalAvg,
     ABS(BuyingPrice - (
-        SELECT AVG(BuyingPrice) 
-        FROM ExchangeRates e2 
-        WHERE e2.CurrencyCode = e1.CurrencyCode 
+        SELECT AVG(BuyingPrice)
+        FROM ExchangeRates e2
+        WHERE e2.CurrencyCode = e1.CurrencyCode
           AND e2.QueryDate >= DATEADD(HOUR, -1, GETDATE())
     )) / (
-        SELECT AVG(BuyingPrice) 
-        FROM ExchangeRates e2 
-        WHERE e2.CurrencyCode = e1.CurrencyCode 
+        SELECT AVG(BuyingPrice)
+        FROM ExchangeRates e2
+        WHERE e2.CurrencyCode = e1.CurrencyCode
           AND e2.QueryDate >= DATEADD(HOUR, -1, GETDATE())
     ) * 100 as DeviationPercentage
 FROM ExchangeRates e1
 WHERE Provider = 'Harem'
   AND CurrencyCode IN ('XAU_TRY', 'USD_TRY')
   AND QueryDate = (
-      SELECT MAX(QueryDate) 
-      FROM ExchangeRates 
-      WHERE Provider = 'Harem' 
+      SELECT MAX(QueryDate)
+      FROM ExchangeRates
+      WHERE Provider = 'Harem'
         AND CurrencyCode = e1.CurrencyCode
   )
 ```
 
 **Check 3: Review logs**
+
 ```powershell
 # Search for validation errors in logs
 Get-Content Api/Logs/log-*.txt | Select-String "ExchangeRateService|Health check failed|Anomalous"
@@ -334,6 +341,7 @@ Get-Content Api/Logs/log-*.txt | Select-String "ExchangeRateService|Health check
 **Root Cause**: Harem is down, system running on Altinkaynak
 
 **Action Items**:
+
 1. Check Harem data fetcher service status
 2. Verify Harem API connectivity
 3. Review Harem's last successful update timestamp
@@ -344,6 +352,7 @@ Get-Content Api/Logs/log-*.txt | Select-String "ExchangeRateService|Health check
 **Root Cause**: Providers disagree (difference > 20 TL threshold)
 
 **Action Items**:
+
 1. Compare current prices with historical average
 2. Check which provider is anomalous
 3. Review recent market conditions (gold price volatility)
@@ -353,15 +362,15 @@ Get-Content Api/Logs/log-*.txt | Select-String "ExchangeRateService|Health check
 
 ### When to Adjust Thresholds
 
-| Scenario | Action | Config Setting |
-|----------|--------|----------------|
-| Frequent "price disagreement" warnings in stable market | Decrease threshold | `MaxPriceDifferenceThreshold: 15` |
-| Missing legitimate price changes during volatile market | Increase threshold | `MaxPriceDifferenceThreshold: 30` |
-| False anomaly alerts (market moved significantly) | Increase deviation % | `MaxDeviationPercentage: 8` |
-| Want stricter anomaly detection | Decrease deviation % | `MaxDeviationPercentage: 3` |
-| Data fetcher delayed but operational | Increase staleness window | `MaxStaleMinutes: 20` |
-| **Want system to fail when Harem is down (strict mode)** | **Disable fallback** | **`UseFallbackProvider: false`** |
-| **Want resilient system with Altinkaynak fallback** | **Enable fallback** | **`UseFallbackProvider: true`** |
+| Scenario                                                 | Action                    | Config Setting                    |
+| -------------------------------------------------------- | ------------------------- | --------------------------------- |
+| Frequent "price disagreement" warnings in stable market  | Decrease threshold        | `MaxPriceDifferenceThreshold: 15` |
+| Missing legitimate price changes during volatile market  | Increase threshold        | `MaxPriceDifferenceThreshold: 30` |
+| False anomaly alerts (market moved significantly)        | Increase deviation %      | `MaxDeviationPercentage: 8`       |
+| Want stricter anomaly detection                          | Decrease deviation %      | `MaxDeviationPercentage: 3`       |
+| Data fetcher delayed but operational                     | Increase staleness window | `MaxStaleMinutes: 20`             |
+| **Want system to fail when Harem is down (strict mode)** | **Disable fallback**      | **`UseFallbackProvider: false`**  |
+| **Want resilient system with Altinkaynak fallback**      | **Enable fallback**       | **`UseFallbackProvider: true`**   |
 
 **Note**: All config changes in `appsettings.json` take effect immediately (no restart required).
 
