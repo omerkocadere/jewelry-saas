@@ -1,0 +1,45 @@
+<div class="bg-white rounded-lg p-3 mb-3 border border-slate-200">
+  <div class="flex items-center justify-between mb-2">
+    <div class="flex items-center gap-2">
+      <i [class]="'pi pi-circle-fill text-xs ' + getIconColorClass()"></i>
+      <span class="font-medium text-slate-700 text-sm">{{ data().name }} ({{ data().code }})</span>
+    </div>
+    <p-tag
+      [value]="statusDisplay().label"
+      [severity]="statusDisplay().severity"
+      [icon]="statusDisplay().icon"
+      class="text-xs"
+    />
+  </div>
+  <div class="space-y-1 text-sm text-slate-600">
+    @if (data().status.hasData && data().status.buyingPrice && data().status.sellingPrice) {
+    <div class="flex justify-between">
+      <span class="font-medium">Alış:</span>
+      <span class="font-semibold text-slate-700"
+        >{{ data().status.buyingPrice | number : '1.2-2' }} ₺</span
+      >
+    </div>
+    <div class="flex justify-between">
+      <span class="font-medium">Satış:</span>
+      <span class="font-semibold text-slate-700"
+        >{{ data().status.sellingPrice | number : '1.2-2' }} ₺</span
+      >
+    </div>
+    } @if (data().status.lastDataReceived) {
+    <div
+      class="flex justify-between pt-1 border-t border-slate-100"
+      [class.text-amber-600]="data().status.isStale"
+      [class.font-semibold]="data().status.isStale"
+    >
+      <span class="font-medium flex items-center gap-1">
+        @if (data().status.isStale) {
+        <i class="pi pi-exclamation-triangle text-xs"></i>
+        } Güncelleme:
+      </span>
+      <span>{{ data().status.lastDataReceived | date : 'HH:mm:ss' }}</span>
+    </div>
+    } @else {
+    <p class="text-slate-500 font-medium italic">Veri bekleniyor...</p>
+    }
+  </div>
+</div>

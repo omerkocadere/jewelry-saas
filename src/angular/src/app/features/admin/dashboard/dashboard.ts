@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
-import { ChartModule } from 'primeng/chart';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -10,6 +9,12 @@ import { ButtonModule } from 'primeng/button';
 import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
 import { interval, of } from 'rxjs';
 import { startWith, switchMap, catchError } from 'rxjs/operators';
+import { SummaryCard, SummaryCardData } from './components/summary-card/summary-card';
+import {
+  CurrencyStatusCard,
+  CurrencyCardData,
+} from './components/currency-status-card/currency-status-card';
+import { ChartCard, ChartCardConfig } from './components/chart-card/chart-card';
 
 /**
  * Type-safe health status display configuration
@@ -35,13 +40,15 @@ interface HealthStatusDisplay {
   standalone: true,
   imports: [
     CommonModule,
-    ChartModule,
     CardModule,
     TableModule,
     TagModule,
     SkeletonModule,
     ButtonModule,
     DatePipe,
+    SummaryCard,
+    CurrencyStatusCard,
+    ChartCard,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
@@ -65,14 +72,109 @@ export class Dashboard implements OnInit {
     return status ? this.getHealthStatusDisplay(status) : null;
   });
 
-  // Chart configurations
-  readonly tenantChartData = signal<any>(null);
-  readonly userChartData = signal<any>(null);
-  readonly chartOptions = signal<any>(null);
+  // Computed data for reusable components
+  readonly summaryCards = computed<SummaryCardData[]>(() => {
+    const stats = this.stats();
+    if (!stats) return [];
+
+    return [
+      {
+        title: 'Toplam Kiracı',
+        value: stats.totalTenants,
+        badge: { value: stats.newTenantsLast7Days, label: 'son 7 gün' },
+        icon: 'pi-building',
+        iconColor: 'emerald',
+      },
+      {
+        title: 'Toplam Kullanıcı',
+        value: stats.totalUsers,
+        badge: { value: stats.newUsersLast7Days, label: 'son 7 gün' },
+        icon: 'pi-users',
+        iconColor: 'sky',
+      },
+      {
+        title: 'Toplam Mağaza',
+        value: stats.totalStores,
+        subtitle: 'Tüm kiracılar',
+        icon: 'pi-shop',
+        iconColor: 'amber',
+      },
+      {
+        title: 'Toplam Ürün',
+        value: stats.totalProducts,
+        subtitle: 'Tüm mağazalar',
+        icon: 'pi-box',
+        iconColor: 'violet',
+      },
+    ];
+  });
+
+  readonly haremCurrencies = computed<CurrencyCardData[]>(() => {
+    const health = this.health();
+    if (!health) return [];
+
+    return [
+      {
+        name: 'Altın',
+        code: 'XAU/TRY',
+        iconColor: 'amber',
+        status: health.harem.gold,
+      },
+      {
+        name: 'Dolar',
+        code: 'USD/TRY',
+        iconColor: 'emerald',
+        status: health.harem.usd,
+      },
+    ];
+  });
+
+  readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
+    const health = this.health();
+    if (!health) return [];
+
+    return [
+      {
+        name: 'Altın',
+        code: 'XAU/TRY',
+        iconColor: 'amber',
+        status: health.altinkaynak.gold,
+      },
+      {
+        name: 'Dolar',
+        code: 'USD/TRY',
+        iconColor: 'emerald',
+        status: health.altinkaynak.usd,
+      },
+    ];
+  });
+
+  readonly tenantChartCard = computed<ChartCardConfig | null>(() => {
+    const stats = this.stats();
+    if (!stats) return null;
+
+    return {
+      title: 'Aylık Kiracı Kayıtları',
+      subtitle: 'Son 12 ay',
+      data: stats.monthlyTenantRegistrations,
+      color: 'emerald',
+    };
+  });
+
+  readonly userChartCard = computed<ChartCardConfig | null>(() => {
+    const stats = this.stats();
+    if (!stats) return null;
+
+    return {
+      title: 'Aylık Kullanıcı Kayıtları',
+      subtitle: 'Son 12 ay',
+      data: stats.monthlyUserRegistrations,
+      color: 'sky',
+    };
+  });
 
   ngOnInit(): void {
     this.loadDashboardData();
-    this.initChartOptions();
     this.startHealthMonitoring();
   }
 
@@ -83,7 +185,6 @@ export class Dashboard implements OnInit {
     this.apiClient.getDashboardStatistics().subscribe({
       next: (data) => {
         this.stats.set(data);
-        this.buildCharts(data);
         this.loading.set(false);
       },
       error: (err) => {
@@ -92,88 +193,6 @@ export class Dashboard implements OnInit {
         this.loading.set(false);
       },
     });
-  }
-
-  private initChartOptions(): void {
-    const documentStyle = getComputedStyle(document.documentElement);
-    const textColorSecondary = documentStyle.getPropertyValue('--p-text-muted-color');
-    const surfaceBorder = documentStyle.getPropertyValue('--p-content-border-color');
-
-    this.chartOptions.set({
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: false,
-        },
-      },
-      scales: {
-        x: {
-          ticks: {
-            color: textColorSecondary,
-          },
-          grid: {
-            color: surfaceBorder,
-          },
-        },
-        y: {
-          ticks: {
-            color: textColorSecondary,
-            stepSize: 1,
-          },
-          grid: {
-            color: surfaceBorder,
-          },
-          beginAtZero: true,
-        },
-      },
-    });
-  }
-
-  private buildCharts(data: DashboardStatisticsDto): void {
-    const documentStyle = getComputedStyle(document.documentElement);
-    // Tailwind v4 CSS variables
-    const emerald600 = documentStyle.getPropertyValue('--color-emerald-600');
-    const sky600 = documentStyle.getPropertyValue('--color-sky-600');
-
-    // Tenant chart - emerald-600 (same as cards)
-    this.tenantChartData.set(
-      this.buildChartData(
-        data.monthlyTenantRegistrations,
-        `oklch(from ${emerald600} l c h)`,
-        `oklch(from ${emerald600} l c h / 0.1)`
-      )
-    );
-
-    // User chart - sky-600 (same as cards)
-    this.userChartData.set(
-      this.buildChartData(
-        data.monthlyUserRegistrations,
-        `oklch(from ${sky600} l c h)`,
-        `oklch(from ${sky600} l c h / 0.1)`
-      )
-    );
-  }
-
-  /**
-   * Helper to build chart data for a given dataset and color
-   */
-  private buildChartData(
-    data: { month: string; count: number }[],
-    borderColor: string,
-    backgroundColor: string
-  ): any {
-    return {
-      labels: data.map((m) => m.month),
-      datasets: [
-        {
-          data: data.map((m) => m.count),
-          fill: true,
-          borderColor,
-          backgroundColor,
-          tension: 0.4,
-        },
-      ],
-    };
   }
 
   /**
@@ -217,11 +236,10 @@ export class Dashboard implements OnInit {
   /**
    * Get display configuration for health status
    * Maps HealthStatus type to PrimeNG tag properties
-   * 
+   *
    * @private - Use healthDisplay() computed signal instead for better performance
    */
   private getHealthStatusDisplay(status: HealthStatus): HealthStatusDisplay {
-    console.log('Mapping health status:', status);
     switch (status) {
       case 'Healthy':
         return {
@@ -243,7 +261,6 @@ export class Dashboard implements OnInit {
         };
       default:
         // Exhaustiveness check - TypeScript will error if new status added
-        // Asserting status is never (all cases handled)
         status satisfies never;
         return {
           label: 'Bilinmiyor',

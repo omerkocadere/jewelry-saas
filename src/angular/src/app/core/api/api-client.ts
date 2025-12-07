@@ -1425,6 +1425,16 @@ export interface CreateTenantCommand {
     [key: string]: any;
 }
 
+export interface CurrencyStatusDto {
+    hasData: boolean;
+    lastDataReceived: Date | undefined;
+    isStale: boolean;
+    buyingPrice: number | undefined;
+    sellingPrice: number | undefined;
+
+    [key: string]: any;
+}
+
 export interface DashboardStatisticsDto {
     totalTenants: number;
     activeTenants: number;
@@ -1531,9 +1541,8 @@ export interface ProductDto {
 }
 
 export interface ProviderStatusDto {
-    hasData: boolean;
-    lastDataReceived: Date | undefined;
-    isStale: boolean;
+    gold: CurrencyStatusDto;
+    usd: CurrencyStatusDto;
 
     [key: string]: any;
 }

@@ -41,97 +41,27 @@
         />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Harem Provider -->
         <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-medium text-slate-700">Harem Altın</h3>
-            <p-tag
-              [value]="health()!.harem.hasData && !health()!.harem.isStale ? 'Aktif' : 'Sorunlu'"
-              [severity]="
-                health()!.harem.hasData && !health()!.harem.isStale ? 'success' : 'danger'
-              "
-              [icon]="
-                health()!.harem.hasData && !health()!.harem.isStale
-                  ? 'pi pi-check-circle'
-                  : 'pi pi-exclamation-circle'
-              "
-              class="text-sm"
-            />
-          </div>
-          <div class="space-y-1 text-sm text-slate-600">
-            <p>
-              <span class="font-medium">Veri:</span>
-              {{ health()!.harem.hasData ? 'Mevcut' : 'Yok' }}
-            </p>
-            @if (health()!.harem.lastDataReceived) {
-            <p>
-              <span class="font-medium">Son Güncelleme:</span>
-              {{ health()!.harem.lastDataReceived | date : 'dd.MM.yyyy HH:mm' }}
-            </p>
-            }
-            <p>
-              <span class="font-medium">Durum:</span>
-              <span
-                [class]="
-                  health()!.harem.isStale
-                    ? 'text-red-600 font-semibold'
-                    : 'text-emerald-600 font-semibold'
-                "
-              >
-                {{ health()!.harem.isStale ? 'Eski Veri' : 'Güncel' }}
-              </span>
-            </p>
-          </div>
+          <h3 class="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="pi pi-building text-amber-600"></i>
+            Harem Altın
+          </h3>
+          @for (currency of haremCurrencies(); track currency.code) {
+          <app-currency-status-card [data]="currency" />
+          }
         </div>
 
         <!-- Altinkaynak Provider -->
         <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-medium text-slate-700">Altınkaynak</h3>
-            <p-tag
-              [value]="
-                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
-                  ? 'Aktif'
-                  : 'Sorunlu'
-              "
-              [severity]="
-                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
-                  ? 'success'
-                  : 'danger'
-              "
-              [icon]="
-                health()!.altinkaynak.hasData && !health()!.altinkaynak.isStale
-                  ? 'pi pi-check-circle'
-                  : 'pi pi-exclamation-circle'
-              "
-              class="text-sm"
-            />
-          </div>
-          <div class="space-y-1 text-sm text-slate-600">
-            <p>
-              <span class="font-medium">Veri:</span>
-              {{ health()!.altinkaynak.hasData ? 'Mevcut' : 'Yok' }}
-            </p>
-            @if (health()!.altinkaynak.lastDataReceived) {
-            <p>
-              <span class="font-medium">Son Güncelleme:</span>
-              {{ health()!.altinkaynak.lastDataReceived | date : 'dd.MM.yyyy HH:mm' }}
-            </p>
-            }
-            <p>
-              <span class="font-medium">Durum:</span>
-              <span
-                [class]="
-                  health()!.altinkaynak.isStale
-                    ? 'text-red-600 font-semibold'
-                    : 'text-emerald-600 font-semibold'
-                "
-              >
-                {{ health()!.altinkaynak.isStale ? 'Eski Veri' : 'Güncel' }}
-              </span>
-            </p>
-          </div>
+          <h3 class="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="pi pi-building text-blue-600"></i>
+            Altınkaynak
+          </h3>
+          @for (currency of altinkaynakCurrencies(); track currency.code) {
+          <app-currency-status-card [data]="currency" />
+          }
         </div>
       </div>
     </div>
@@ -142,27 +72,61 @@
         <p-skeleton width="10rem" height="1.5rem" />
         <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Harem Skeleton -->
         <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <div class="flex items-center justify-between mb-3">
-            <p-skeleton width="7rem" height="1.2rem" />
-            <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
+          <!-- Gold Skeleton -->
+          <div class="bg-white rounded-lg p-3 mb-3 border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+              <p-skeleton width="6rem" height="1rem" />
+              <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+            </div>
+            <div class="space-y-2">
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="80%" height="0.75rem" />
+            </div>
           </div>
-          <div class="space-y-2">
-            <p-skeleton width="100%" height="1rem" />
-            <p-skeleton width="80%" height="1rem" />
-            <p-skeleton width="60%" height="1rem" />
+          <!-- USD Skeleton -->
+          <div class="bg-white rounded-lg p-3 border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+              <p-skeleton width="6rem" height="1rem" />
+              <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+            </div>
+            <div class="space-y-2">
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="80%" height="0.75rem" />
+            </div>
           </div>
         </div>
+        <!-- Altinkaynak Skeleton -->
         <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <div class="flex items-center justify-between mb-3">
-            <p-skeleton width="7rem" height="1.2rem" />
-            <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
+          <!-- Gold Skeleton -->
+          <div class="bg-white rounded-lg p-3 mb-3 border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+              <p-skeleton width="6rem" height="1rem" />
+              <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+            </div>
+            <div class="space-y-2">
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="80%" height="0.75rem" />
+            </div>
           </div>
-          <div class="space-y-2">
-            <p-skeleton width="100%" height="1rem" />
-            <p-skeleton width="80%" height="1rem" />
-            <p-skeleton width="60%" height="1rem" />
+          <!-- USD Skeleton -->
+          <div class="bg-white rounded-lg p-3 border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+              <p-skeleton width="6rem" height="1rem" />
+              <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+            </div>
+            <div class="space-y-2">
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="100%" height="0.75rem" />
+              <p-skeleton width="80%" height="0.75rem" />
+            </div>
           </div>
         </div>
       </div>
@@ -198,125 +162,18 @@
     @if (!loading() && stats()) {
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-3">
-      <!-- Total Tenants -->
-      <div
-        class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center justify-between">
-          <div class="min-w-0 flex-1">
-            <p class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Toplam Kiracı</p>
-            <p class="text-2xl sm:text-3xl font-bold text-slate-800">{{ stats()!.totalTenants }}</p>
-            <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-              <i class="pi pi-arrow-up text-emerald-600 text-xs"></i>
-              <span class="text-emerald-600 font-semibold">{{ stats()!.newTenantsLast7Days }}</span>
-              <span class="text-slate-400">son 7 gün</span>
-            </p>
-          </div>
-          <div
-            class="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-100 rounded-xl flex items-center justify-center shrink-0 ml-3"
-          >
-            <i class="pi pi-building text-lg sm:text-xl text-emerald-600"></i>
-          </div>
-        </div>
-      </div>
-
-      <!-- Total Users -->
-      <div
-        class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center justify-between">
-          <div class="min-w-0 flex-1">
-            <p class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Toplam Kullanıcı</p>
-            <p class="text-2xl sm:text-3xl font-bold text-slate-800">{{ stats()!.totalUsers }}</p>
-            <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-              <i class="pi pi-arrow-up text-emerald-600 text-xs"></i>
-              <span class="text-emerald-600 font-semibold">{{ stats()!.newUsersLast7Days }}</span>
-              <span class="text-slate-400">son 7 gün</span>
-            </p>
-          </div>
-          <div
-            class="w-10 h-10 sm:w-12 sm:h-12 bg-sky-100 rounded-xl flex items-center justify-center shrink-0 ml-3"
-          >
-            <i class="pi pi-users text-lg sm:text-xl text-sky-600"></i>
-          </div>
-        </div>
-      </div>
-
-      <!-- Total Stores -->
-      <div
-        class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center justify-between">
-          <div class="min-w-0 flex-1">
-            <p class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Toplam Mağaza</p>
-            <p class="text-2xl sm:text-3xl font-bold text-slate-800">{{ stats()!.totalStores }}</p>
-            <p class="text-xs sm:text-sm mt-2 text-slate-400">Tüm kiracılar</p>
-          </div>
-          <div
-            class="w-10 h-10 sm:w-12 sm:h-12 bg-amber-100 rounded-xl flex items-center justify-center shrink-0 ml-3"
-          >
-            <i class="pi pi-shop text-lg sm:text-xl text-amber-600"></i>
-          </div>
-        </div>
-      </div>
-
-      <!-- Total Products -->
-      <div
-        class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 hover:shadow-md transition-shadow"
-      >
-        <div class="flex items-center justify-between">
-          <div class="min-w-0 flex-1">
-            <p class="text-slate-500 text-xs sm:text-sm font-medium mb-1">Toplam Ürün</p>
-            <p class="text-2xl sm:text-3xl font-bold text-slate-800">
-              {{ stats()!.totalProducts }}
-            </p>
-            <p class="text-xs sm:text-sm mt-2 text-slate-400">Tüm mağazalar</p>
-          </div>
-          <div
-            class="w-10 h-10 sm:w-12 sm:h-12 bg-violet-100 rounded-xl flex items-center justify-center shrink-0 ml-3"
-          >
-            <i class="pi pi-box text-lg sm:text-xl text-violet-600"></i>
-          </div>
-        </div>
-      </div>
+      @for (card of summaryCards(); track card.title) {
+      <app-summary-card [data]="card" />
+      }
     </div>
 
     <!-- Charts Row -->
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-3">
-      <!-- Tenant Registrations Chart -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-        <div class="p-4 sm:p-5 pb-0 sm:pb-0">
-          <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">
-            Aylık Kiracı Kayıtları
-          </h3>
-          <p class="text-slate-500 text-xs sm:text-sm mt-1">Son 12 ay</p>
-        </div>
-        <div class="h-64 sm:h-80 p-3 sm:p-4">
-          @if (tenantChartData()) {
-          <p-chart
-            type="line"
-            [data]="tenantChartData()"
-            [options]="chartOptions()"
-            height="100%"
-          />
-          }
-        </div>
-      </div>
-
-      <!-- User Registrations Chart -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-        <div class="p-4 sm:p-5 pb-0 sm:pb-0">
-          <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">
-            Aylık Kullanıcı Kayıtları
-          </h3>
-          <p class="text-slate-500 text-xs sm:text-sm mt-1">Son 12 ay</p>
-        </div>
-        <div class="h-64 sm:h-80 p-3 sm:p-4">
-          @if (userChartData()) {
-          <p-chart type="line" [data]="userChartData()" [options]="chartOptions()" height="100%" />
-          }
-        </div>
-      </div>
+      @if (tenantChartCard()) {
+      <app-chart-card [config]="tenantChartCard()!" />
+      } @if (userChartCard()) {
+      <app-chart-card [config]="userChartCard()!" />
+      }
     </div>
 
     <!-- Recent Tenants Table -->

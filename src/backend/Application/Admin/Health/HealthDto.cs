@@ -32,17 +32,43 @@ public record HealthDto
 public record ProviderStatusDto
 {
     /// <summary>
-    /// Whether the provider has data in the database.
+    /// Gold (XAU_TRY) currency status.
+    /// </summary>
+    public required CurrencyStatusDto Gold { get; init; }
+
+    /// <summary>
+    /// US Dollar (USD_TRY) currency status.
+    /// </summary>
+    public required CurrencyStatusDto Usd { get; init; }
+}
+
+/// <summary>
+/// Individual currency status information.
+/// </summary>
+public record CurrencyStatusDto
+{
+    /// <summary>
+    /// Whether this currency has data in the database.
     /// </summary>
     public bool HasData { get; init; }
 
     /// <summary>
-    /// Timestamp of the most recent data from this provider.
+    /// Timestamp of the most recent data for this currency.
     /// </summary>
     public DateTimeOffset? LastDataReceived { get; init; }
 
     /// <summary>
-    /// Whether the provider's data is stale (older than 5 minutes).
+    /// Whether this currency's data is stale (older than 5 minutes).
     /// </summary>
     public bool IsStale { get; init; }
+
+    /// <summary>
+    /// Latest buying price for this currency.
+    /// </summary>
+    public decimal? BuyingPrice { get; init; }
+
+    /// <summary>
+    /// Latest selling price for this currency.
+    /// </summary>
+    public decimal? SellingPrice { get; init; }
 }
