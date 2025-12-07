@@ -1,8 +1,8 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services;
 
@@ -26,29 +26,10 @@ public class ExchangeRateService(
     IApplicationDbContext dbContext,
     TimeProvider timeProvider,
     ILogger<ExchangeRateService> logger,
-    IHostEnvironment hostEnvironment
+    IOptionsSnapshot<ExchangeRateOptions> options
 ) : IExchangeRateService
 {
-    /// <summary>
-    /// Maximum allowed price difference between Harem and AltinKaynak sources.
-    /// </summary>
-    private const decimal MaxPriceDifferenceThreshold = 20m;
-
-    /// <summary>
-    /// Maximum allowed deviation from historical average (percentage).
-    /// If a single source deviates more than this from recent average, it's considered anomalous.
-    /// </summary>
-    private const decimal MaxDeviationPercentage = 5m;
-
-    /// <summary>
-    /// Maximum age of rate data in minutes before it's considered stale.
-    /// </summary>
-    private const int MaxStaleMinutes = 15;
-
-    /// <summary>
-    /// Time window for calculating historical average (in hours).
-    /// </summary>
-    private const int HistoricalAverageHours = 1;
+    private ExchangeRateOptions Options => options.Value;
 
     /// <inheritdoc />
     public async Task<Result<CurrencyValidationResult>> GetValidatedCurrencyRateAsync(
@@ -58,11 +39,8 @@ public class ExchangeRateService(
     {
         var now = timeProvider.GetUtcNow();
 
-        // TODO: Remove this temporary override after exchange rate data is live in production
-        // PRODUCTION FIX: Change freshnessThreshold to now.AddMinutes(-MaxStaleMinutes)
-        // This currently allows 30-day-old data for testing. In production, data older than 15 minutes should be rejected.
-        var freshnessThreshold = now.AddDays(-30);
-        var historicalCutoff = now.AddHours(-HistoricalAverageHours);
+        var freshnessThreshold = now.AddMinutes(-Options.MaxStaleMinutes);
+        var historicalCutoff = now.AddHours(-Options.HistoricalAverageHours);
 
         // Get latest rate per provider - separate queries for guaranteed index seek
         var haremRate = await dbContext
@@ -168,7 +146,7 @@ public class ExchangeRateService(
         var priceDifference = Math.Abs(haremRate.BuyingPrice - altinkaynakRate.BuyingPrice);
 
         // Sources agree - use Harem (primary)
-        if (priceDifference <= MaxPriceDifferenceThreshold)
+        if (priceDifference <= Options.MaxPriceDifferenceThreshold)
         {
             logger.LogDebug(
                 "Both sources agree. Harem: {Harem}, AltinKaynak: {AltinKaynak}, Diff: {Diff}",
@@ -207,7 +185,7 @@ public class ExchangeRateService(
 
         // Try Harem first (primary source)
         var haremDeviation = Math.Abs(haremRate.BuyingPrice - historicalAverage.Value) / historicalAverage.Value * 100;
-        if (haremDeviation <= MaxDeviationPercentage)
+        if (haremDeviation <= Options.MaxDeviationPercentage)
         {
             logger.LogWarning(
                 "{Provider} validated against historical avg (deviation: {Dev}%).",
@@ -230,7 +208,7 @@ public class ExchangeRateService(
         // Harem failed validation, try AltinKaynak
         var altinkaynakDeviation =
             Math.Abs(altinkaynakRate.BuyingPrice - historicalAverage.Value) / historicalAverage.Value * 100;
-        if (altinkaynakDeviation <= MaxDeviationPercentage)
+        if (altinkaynakDeviation <= Options.MaxDeviationPercentage)
         {
             logger.LogWarning(
                 "{Provider} validated against historical avg (deviation: {Dev}%). {Rejected} rejected (deviation: {RejectedDev}%).",
@@ -284,7 +262,7 @@ public class ExchangeRateService(
 
         var deviationPercentage = Math.Abs(currentPrice - historicalAverage.Value) / historicalAverage.Value * 100;
 
-        if (deviationPercentage > MaxDeviationPercentage)
+        if (deviationPercentage > Options.MaxDeviationPercentage)
         {
             logger.LogError(
                 "{Source} rate anomaly detected! Current: {Current}, Historical Avg: {Avg}, Deviation: {Dev}%",
