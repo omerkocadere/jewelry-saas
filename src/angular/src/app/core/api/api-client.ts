@@ -1545,7 +1545,7 @@ export interface ProductDto {
 
 export interface ProviderStatusDto {
     gold: CurrencyStatusDto;
-    usd: CurrencyStatusDto;
+    usd: CurrencyStatusDto | undefined;
 
     [key: string]: any;
 }

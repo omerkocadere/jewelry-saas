@@ -38,8 +38,9 @@ public record ProviderStatusDto
 
     /// <summary>
     /// US Dollar (USD_TRY) currency status.
+    /// Nullable because not all providers support USD (e.g., Altinkaynak only provides Gold).
     /// </summary>
-    public required CurrencyStatusDto Usd { get; init; }
+    public CurrencyStatusDto? Usd { get; init; }
 }
 
 /// <summary>

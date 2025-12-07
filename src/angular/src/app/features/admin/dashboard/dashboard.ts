@@ -124,7 +124,7 @@ export class Dashboard implements OnInit {
         name: 'Dolar',
         code: 'USD/TRY',
         iconColor: 'emerald',
-        status: health.harem.usd,
+        status: health.harem.usd!, // Harem always provides USD
       },
     ];
   });
@@ -133,18 +133,13 @@ export class Dashboard implements OnInit {
     const health = this.health();
     if (!health) return [];
 
+    // Altinkaynak only provides Gold (XAU/TRY), not USD
     return [
       {
         name: 'Altın',
         code: 'XAU/TRY',
         iconColor: 'amber',
         status: health.altinkaynak.gold,
-      },
-      {
-        name: 'Dolar',
-        code: 'USD/TRY',
-        iconColor: 'emerald',
-        status: health.altinkaynak.usd,
       },
     ];
   });

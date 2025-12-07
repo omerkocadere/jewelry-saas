@@ -55,7 +55,7 @@ public class GetHealthQueryHandler(
             var altinkaynakStatus = new ProviderStatusDto
             {
                 Gold = CreateCurrencyStatus(goldResult, Provider.Altinkaynak),
-                Usd = CreateCurrencyStatus(usdResult, Provider.Altinkaynak),
+                Usd = null, // Altinkaynak does not provide USD rates
             };
 
             // Evaluate overall health status
@@ -63,9 +63,9 @@ public class GetHealthQueryHandler(
             // Harem is healthy if:
             //   1. Both Gold and USD data available
             //   2. Data validated (cross-provider agreement OR historical average check passed)
-            //   3. Altinkaynak serves as fallback/monitoring only
+            //   3. Altinkaynak serves as fallback/monitoring only (Gold only - no USD)
             var haremHealthy = haremStatus.Gold.HasData && haremStatus.Usd.HasData;
-            var altinkaynakHealthy = altinkaynakStatus.Gold.HasData && altinkaynakStatus.Usd.HasData;
+            var altinkaynakHealthy = altinkaynakStatus.Gold.HasData; // Altinkaynak only provides Gold
 
             var status = (haremHealthy, altinkaynakHealthy) switch
             {
