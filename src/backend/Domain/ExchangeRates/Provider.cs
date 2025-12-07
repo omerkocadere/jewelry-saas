@@ -5,6 +5,9 @@ namespace KuyumSmart.Domain.ExchangeRates;
 /// </summary>
 public enum Provider
 {
+    /// <summary>No provider selected (invalid state)</summary>
+    None = 0,
+
     /// <summary>Harem Altın</summary>
     Harem = 1,
 

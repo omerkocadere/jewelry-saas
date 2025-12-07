@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Domain.ExchangeRates;
 
 namespace KuyumSmart.Application.Common.Interfaces;

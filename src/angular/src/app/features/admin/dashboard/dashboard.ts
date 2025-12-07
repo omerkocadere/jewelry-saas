@@ -111,35 +111,44 @@ export class Dashboard implements OnInit {
 
   readonly haremCurrencies = computed<CurrencyCardData[]>(() => {
     const health = this.health();
-    if (!health) return [];
+    if (!health?.gold) return [];
 
     return [
       {
-        name: 'Altın',
+        name: 'Altın (Harem)',
         code: 'XAU/TRY',
         iconColor: 'amber',
-        status: health.harem.gold,
+        rate: health.gold.haremRate,
+        status: health.gold.haremStatus,
+        isActive: health.gold.preferredProvider === 'Harem',
+        rejectionReason: health.gold.rejectionReason,
       },
       {
-        name: 'Dolar',
+        name: 'Dolar (Harem)',
         code: 'USD/TRY',
         iconColor: 'emerald',
-        status: health.harem.usd!, // Harem always provides USD
+        rate: health.usd?.haremRate,
+        status: health.usd?.haremStatus ?? 'Missing',
+        isActive: health.usd?.preferredProvider === 'Harem',
+        rejectionReason: health.usd?.rejectionReason,
       },
     ];
   });
 
   readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
     const health = this.health();
-    if (!health) return [];
+    if (!health?.gold) return [];
 
     // Altinkaynak only provides Gold (XAU/TRY), not USD
     return [
       {
-        name: 'Altın',
+        name: 'Altın (Altınkaynak)',
         code: 'XAU/TRY',
         iconColor: 'amber',
-        status: health.altinkaynak.gold,
+        rate: health.gold.altinkaynakRate,
+        status: health.gold.altinkaynakStatus,
+        isActive: health.gold.preferredProvider === 'Altinkaynak',
+        rejectionReason: health.gold.rejectionReason,
       },
     ];
   });

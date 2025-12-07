@@ -12,48 +12,39 @@
     />
   </div>
   <div class="space-y-1 text-sm text-slate-600">
-    @if (data().status.hasData && data().status.buyingPrice && data().status.sellingPrice) {
+    @if (data().rate) {
     <div class="flex justify-between">
       <span class="font-medium">Alış:</span>
       <span class="font-semibold text-slate-700"
-        >{{ data().status.buyingPrice | number : '1.2-2' }} ₺</span
+        >{{ data().rate!.buyingPrice | number : '1.2-2' }} ₺</span
       >
     </div>
     <div class="flex justify-between">
       <span class="font-medium">Satış:</span>
       <span class="font-semibold text-slate-700"
-        >{{ data().status.sellingPrice | number : '1.2-2' }} ₺</span
+        >{{ data().rate!.sellingPrice | number : '1.2-2' }} ₺</span
       >
     </div>
-    } @if (data().status.hasData) {
-    <p-message
-      [severity]="
-        data().status.priceDifference === null || data().status.priceDifference === undefined
-          ? 'secondary'
-          : data().status.providersAgree
-          ? 'success'
-          : 'error'
-      "
-      size="small"
-      styleClass="mt-1"
-      >{{
-        data().status.priceDifference !== null && data().status.priceDifference !== undefined
-          ? 'Fiyat Farkı: ' + (data().status.priceDifference | number : '1.2-2') + ' ₺'
-          : 'Fiyat Farkı: Hesaplanamadı'
-      }}</p-message
-    >
-    } @if (data().status.lastDataReceived) {
+
+    <!-- System Status Messages (Rejection reason) -->
+    @if (systemStatusMessage(); as msg) {
+    <p-message [severity]="msg.severity" size="small" styleClass="mt-1">
+      {{ msg.text }}
+    </p-message>
+    }
+
+    <!-- Last Query Time -->
     <div
       class="flex justify-between pt-1 border-t border-slate-100"
-      [class.text-amber-600]="data().status.isStale"
-      [class.font-semibold]="data().status.isStale"
+      [class.text-amber-600]="data().status === 'Stale'"
+      [class.font-semibold]="data().status === 'Stale'"
     >
       <span class="font-medium flex items-center gap-1">
-        @if (data().status.isStale) {
+        @if (data().status === 'Stale') {
         <i class="pi pi-exclamation-triangle text-xs"></i>
-        } Güncelleme:
+        } Sorgulama:
       </span>
-      <span>{{ data().status.lastDataReceived | date : 'HH:mm:ss' }}</span>
+      <span>{{ data().rate!.queryDate | date : 'HH:mm:ss' }}</span>
     </div>
     } @else {
     <p class="text-slate-500 font-medium italic">Veri bekleniyor...</p>

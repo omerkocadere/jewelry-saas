@@ -34,11 +34,17 @@
     <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
-        <p-tag
-          [value]="healthDisplay()!.label"
-          [severity]="healthDisplay()!.severity"
-          [icon]="healthDisplay()!.icon"
-        />
+        <div class="flex items-center gap-3">
+          <span class="text-sm text-slate-500">
+            <i class="pi pi-clock"></i>
+            {{ health()!.timestamp | date : 'dd.MM.yyyy HH:mm:ss' }}
+          </span>
+          <p-tag
+            [value]="healthDisplay()!.label"
+            [severity]="healthDisplay()!.severity"
+            [icon]="healthDisplay()!.icon"
+          />
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">

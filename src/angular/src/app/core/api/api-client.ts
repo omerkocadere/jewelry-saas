@@ -1425,15 +1425,20 @@ export interface CreateTenantCommand {
     [key: string]: any;
 }
 
-export interface CurrencyStatusDto {
-    hasData: boolean;
-    lastDataReceived: Date | undefined;
-    isStale: boolean;
-    buyingPrice: number | undefined;
-    sellingPrice: number | undefined;
-    errorMessage: string | undefined;
+export type CurrencyCode = "XAU_TRY" | "XAU_USD" | "XAG_TRY" | "XAG_USD" | "USD_TRY" | "EUR_TRY";
+
+export interface CurrencyValidationResult {
+    haremRate: ExchangeRate | undefined;
+    altinkaynakRate: ExchangeRate | undefined;
+    haremStatus: ProviderStatus;
+    altinkaynakStatus: ProviderStatus;
+    isValidForOperations: boolean;
+    bestPrice: number | undefined;
+    preferredProvider: Provider;
+    providersAgree: boolean;
     priceDifference: number | undefined;
-    providersAgree: boolean | undefined;
+    fallbackModeEnabled: boolean;
+    rejectionReason: string | undefined;
 
     [key: string]: any;
 }
@@ -1456,6 +1461,18 @@ export interface DashboardStatisticsDto {
     [key: string]: any;
 }
 
+export interface ExchangeRate {
+    provider: Provider;
+    currencyCode: CurrencyCode;
+    buyingPrice: number;
+    sellingPrice: number;
+    rateDate: Date;
+    queryDate: Date;
+    id: number;
+
+    [key: string]: any;
+}
+
 export interface ForgotPasswordRequest {
     email: string;
 
@@ -1465,8 +1482,8 @@ export interface ForgotPasswordRequest {
 export interface HealthDto {
     status: HealthStatus;
     timestamp: Date;
-    harem: ProviderStatusDto;
-    altinkaynak: ProviderStatusDto;
+    gold: CurrencyValidationResult;
+    usd: CurrencyValidationResult | undefined;
 
     [key: string]: any;
 }
@@ -1543,12 +1560,9 @@ export interface ProductDto {
     [key: string]: any;
 }
 
-export interface ProviderStatusDto {
-    gold: CurrencyStatusDto;
-    usd: CurrencyStatusDto | undefined;
+export type Provider = "None" | "Harem" | "Altinkaynak";
 
-    [key: string]: any;
-}
+export type ProviderStatus = "Valid" | "Stale" | "Anomalous" | "Missing";
 
 export interface RecentTenantDto {
     id: number;

@@ -45,33 +45,21 @@ public class GetHealthQueryHandler(
                 cancellationToken
             );
 
-            // Build provider statuses from validation results
-            var haremStatus = new ProviderStatusDto
-            {
-                Gold = CreateCurrencyStatus(goldResult, Provider.Harem),
-                Usd = CreateCurrencyStatus(usdResult, Provider.Harem),
-            };
+            // Extract validation results (always Success now)
+            var goldValidation = goldResult.IsSuccess ? goldResult.Value : null;
+            var usdValidation = usdResult.IsSuccess ? usdResult.Value : null;
 
-            var altinkaynakStatus = new ProviderStatusDto
-            {
-                Gold = CreateCurrencyStatus(goldResult, Provider.Altinkaynak),
-                Usd = null, // Altinkaynak does not provide USD rates
-            };
+            // Evaluate overall health status based on operational validity
+            // System is Harem-centric: Primary provider (Harem) must provide VALID operational data
+            // Healthy = Both Gold and USD have valid data that can be used for operations
+            var goldValid = goldValidation?.IsValidForOperations ?? false;
+            var usdValid = usdValidation?.IsValidForOperations ?? false;
 
-            // Evaluate overall health status
-            // System is Harem-centric: Primary provider (Harem) must be healthy for system to be healthy
-            // Harem is healthy if:
-            //   1. Both Gold and USD data available
-            //   2. Data validated (cross-provider agreement OR historical average check passed)
-            //   3. Altinkaynak serves as fallback/monitoring only (Gold only - no USD)
-            var haremHealthy = haremStatus.Gold.HasData && haremStatus.Usd.HasData;
-            var altinkaynakHealthy = altinkaynakStatus.Gold.HasData; // Altinkaynak only provides Gold
-
-            var status = (haremHealthy, altinkaynakHealthy) switch
+            var status = (goldValid, usdValid) switch
             {
-                (true, _) => HealthStatus.Healthy, // Harem healthy = System healthy (Altinkaynak irrelevant)
-                (false, true) => HealthStatus.Degraded, // Harem down, Altinkaynak working (fallback mode)
-                (false, false) => HealthStatus.Unhealthy, // Both providers failed
+                (true, true) => HealthStatus.Healthy, // Both currencies operational
+                (true, false) or (false, true) => HealthStatus.Degraded, // Partial functionality
+                _ => HealthStatus.Unhealthy, // No operational data
             };
 
             return Result.Success(
@@ -79,8 +67,8 @@ public class GetHealthQueryHandler(
                 {
                     Status = status,
                     Timestamp = now,
-                    Harem = haremStatus,
-                    Altinkaynak = altinkaynakStatus,
+                    Gold = goldValidation!,
+                    Usd = usdValidation,
                 }
             );
         }
@@ -88,86 +76,31 @@ public class GetHealthQueryHandler(
         {
             logger.LogError(ex, "Health check failed: Unexpected error during exchange rate validation");
 
-            // If service call fails, mark both providers as unhealthy
-            var unhealthyCurrency = new CurrencyStatusDto
+            // If service call fails, return empty validation results
+            var emptyValidation = new CurrencyValidationResult
             {
-                HasData = false,
-                IsStale = true,
-                ErrorMessage = "Service unavailable",
+                HaremRate = null,
+                AltinkaynakRate = null,
+                HaremStatus = ProviderStatus.Missing,
+                AltinkaynakStatus = ProviderStatus.Missing,
+                IsValidForOperations = false,
+                BestPrice = null,
+                PreferredProvider = Provider.None,
+                ProvidersAgree = false,
+                PriceDifference = null,
+                FallbackModeEnabled = false,
+                RejectionReason = "Service unavailable",
             };
+
             return Result.Success(
                 new HealthDto
                 {
                     Status = HealthStatus.Unhealthy,
                     Timestamp = now,
-                    Harem = new ProviderStatusDto { Gold = unhealthyCurrency, Usd = unhealthyCurrency },
-                    Altinkaynak = new ProviderStatusDto { Gold = unhealthyCurrency, Usd = unhealthyCurrency },
+                    Gold = emptyValidation,
+                    Usd = null,
                 }
             );
         }
-    }
-
-    /// <summary>
-    /// Maps CurrencyValidationResult to CurrencyStatusDto for a specific provider.
-    /// Extracts provider-specific rate from validation result.
-    /// </summary>
-    private static CurrencyStatusDto CreateCurrencyStatus(Result<CurrencyValidationResult> result, Provider provider)
-    {
-        // Validation failed - both providers failed or no data
-        if (result.IsFailure)
-        {
-            return new CurrencyStatusDto
-            {
-                HasData = false,
-                LastDataReceived = null,
-                IsStale = true,
-                BuyingPrice = null,
-                SellingPrice = null,
-                ErrorMessage = result.Error.Description,
-                PriceDifference = null,
-                ProvidersAgree = null,
-            };
-        }
-
-        var validation = result.Value;
-
-        // Extract this provider's rate
-        var rate = provider == Provider.Harem ? validation.HaremRate : validation.AltinkaynakRate;
-
-        // This provider has no data (but validation succeeded for other provider)
-        if (rate is null)
-        {
-            return new CurrencyStatusDto
-            {
-                HasData = false,
-                LastDataReceived = null,
-                IsStale = true,
-                BuyingPrice = null,
-                SellingPrice = null,
-                ErrorMessage = "No data from this provider",
-                PriceDifference = null,
-                ProvidersAgree = null,
-            };
-        }
-
-        // This provider has validated data
-        // Price difference only available if other provider also has data
-        var otherRate = provider == Provider.Harem ? validation.AltinkaynakRate : validation.HaremRate;
-        var hasCrossValidation = otherRate != null;
-
-        return new CurrencyStatusDto
-        {
-            HasData = true,
-            LastDataReceived = rate.QueryDate,
-            IsStale = false, // ExchangeRateService guarantees validated data is not stale
-            BuyingPrice = rate.BuyingPrice,
-            SellingPrice = rate.SellingPrice,
-            ErrorMessage =
-                hasCrossValidation && !validation.ProvidersAgree
-                    ? $"Price difference with other provider: {validation.PriceDifference:F2} TL"
-                    : null,
-            PriceDifference = hasCrossValidation ? validation.PriceDifference : null,
-            ProvidersAgree = hasCrossValidation ? validation.ProvidersAgree : null,
-        };
     }
 }
