@@ -117,7 +117,6 @@ export class Dashboard implements OnInit {
       {
         name: 'Altın (Harem)',
         code: 'XAU/TRY',
-        iconColor: 'amber',
         rate: health.gold.haremRate,
         status: health.gold.haremStatus,
         isActive: health.gold.preferredProvider === 'Harem',
@@ -126,7 +125,6 @@ export class Dashboard implements OnInit {
       {
         name: 'Dolar (Harem)',
         code: 'USD/TRY',
-        iconColor: 'emerald',
         rate: health.usd?.haremRate,
         status: health.usd?.haremStatus ?? 'Missing',
         isActive: health.usd?.preferredProvider === 'Harem',
@@ -144,7 +142,6 @@ export class Dashboard implements OnInit {
       {
         name: 'Altın (Altınkaynak)',
         code: 'XAU/TRY',
-        iconColor: 'amber',
         rate: health.gold.altinkaynakRate,
         status: health.gold.altinkaynakStatus,
         isActive: health.gold.preferredProvider === 'Altinkaynak',

@@ -1,19 +1,12 @@
 import { Component, input, computed } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TagModule } from 'primeng/tag';
-import { Message } from 'primeng/message';
+import { MessageModule } from 'primeng/message';
 import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
-
-export interface CurrencyStatusDisplay {
-  label: string;
-  severity: 'success' | 'warn' | 'danger';
-  icon: string;
-}
 
 export interface CurrencyCardData {
   name: string;
   code: string;
-  iconColor: 'amber' | 'emerald';
   rate: ExchangeRate | undefined;
   status: ProviderStatus;
   isActive: boolean;
@@ -27,65 +20,41 @@ export interface CurrencyCardData {
 @Component({
   selector: 'app-currency-status-card',
   standalone: true,
-  imports: [CommonModule, TagModule, DatePipe, Message],
+  imports: [CommonModule, TagModule, DatePipe, MessageModule],
   templateUrl: './currency-status-card.html',
 })
 export class CurrencyStatusCard {
   data = input.required<CurrencyCardData>();
 
   /**
-   * Computed status display based on ProviderStatus
+   * Status label based on ProviderStatus
    */
-  readonly statusDisplay = computed(() => {
+  readonly statusLabel = computed(() => {
     const status = this.data().status;
     const isActive = this.data().isActive;
 
     switch (status) {
       case 'Valid':
-        return {
-          label: isActive ? 'Aktif' : 'Geçerli',
-          severity: 'success' as const,
-          icon: 'pi pi-check-circle',
-        };
+        return isActive ? 'Aktif' : 'Geçerli';
       case 'Stale':
-        return {
-          label: 'Eski Veri',
-          severity: 'warn' as const,
-          icon: 'pi pi-exclamation-triangle',
-        };
+        return 'Eski Veri';
       case 'Anomalous':
-        return {
-          label: 'Anomali',
-          severity: 'danger' as const,
-          icon: 'pi pi-exclamation-circle',
-        };
+        return 'Anomali';
       case 'Missing':
-        return { label: 'Veri Yok', severity: 'danger' as const, icon: 'pi pi-times-circle' };
+        return 'Veri Yok';
       default:
-        return { label: 'Bekleniyor', severity: 'warn' as const, icon: 'pi pi-clock' };
+        return 'Bekleniyor';
     }
   });
 
   /**
-   * Computed system status message (rejection reason only)
+   * Computed card colors based on rejection status
    */
-  readonly systemStatusMessage = computed(() => {
-    const rejectionReason = this.data().rejectionReason;
-
-    if (rejectionReason) {
-      return {
-        severity: 'error' as const,
-        text: '⚠️ İŞLEM YAPILAMAZ: ' + rejectionReason,
-      };
-    }
-
-    return null;
+  readonly colors = computed(() => {
+    const hasError = !!this.data().rejectionReason;
+    return {
+      card: hasError ? 'bg-red-50 border-red-300' : 'bg-green-50 border-green-300',
+      icon: hasError ? 'text-red-500' : 'text-green-500',
+    };
   });
-
-  /**
-   * Returns icon color classes
-   */
-  getIconColorClass(): string {
-    return this.data().iconColor === 'amber' ? 'text-amber-500' : 'text-emerald-500';
-  }
 }

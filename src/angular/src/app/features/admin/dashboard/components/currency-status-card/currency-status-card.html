@@ -1,41 +1,41 @@
-<div class="bg-white rounded-lg p-3 mb-3 border border-slate-200">
+<div [ngClass]="colors().card" class="rounded-lg p-3 mb-3 border">
   <div class="flex items-center justify-between mb-2">
     <div class="flex items-center gap-2">
-      <i [class]="'pi pi-circle-fill text-xs ' + getIconColorClass()"></i>
-      <span class="font-medium text-slate-700 text-sm">{{ data().name }} ({{ data().code }})</span>
+      <i [class]="'pi pi-circle-fill text-xs ' + colors().icon"></i>
+      <span class="font-medium text-sm text-slate-700">{{ data().name }} ({{ data().code }})</span>
     </div>
     <p-tag
-      [value]="statusDisplay().label"
-      [severity]="statusDisplay().severity"
-      [icon]="statusDisplay().icon"
+      [value]="statusLabel()"
+      [severity]="data().rejectionReason ? 'danger' : 'success'"
+      [icon]="data().rejectionReason ? 'pi pi-times-circle' : 'pi pi-check-circle'"
       class="text-xs"
     />
   </div>
-  <div class="space-y-1 text-sm text-slate-600">
+  <div class="space-y-1 text-sm">
     @if (data().rate) {
-    <div class="flex justify-between">
+    <div class="flex justify-between text-slate-700">
       <span class="font-medium">Alış:</span>
-      <span class="font-semibold text-slate-700"
+      <span class="font-semibold text-slate-800"
         >{{ data().rate!.buyingPrice | number : '1.2-2' }} ₺</span
       >
     </div>
-    <div class="flex justify-between">
+    <div class="flex justify-between text-slate-700">
       <span class="font-medium">Satış:</span>
-      <span class="font-semibold text-slate-700"
+      <span class="font-semibold text-slate-800"
         >{{ data().rate!.sellingPrice | number : '1.2-2' }} ₺</span
       >
     </div>
 
-    <!-- System Status Messages (Rejection reason) -->
-    @if (systemStatusMessage(); as msg) {
-    <p-message [severity]="msg.severity" size="small" styleClass="mt-1">
-      {{ msg.text }}
+    <!-- Rejection Reason Warning -->
+    @if (data().rejectionReason) {
+    <p-message severity="warn" size="small" icon="pi pi-exclamation-circle">
+      {{ data().rejectionReason }}
     </p-message>
     }
 
     <!-- Last Query Time -->
     <div
-      class="flex justify-between pt-1 border-t border-slate-100"
+      class="flex justify-between pt-1 border-t border-slate-200 text-slate-700"
       [class.text-amber-600]="data().status === 'Stale'"
       [class.font-semibold]="data().status === 'Stale'"
     >
