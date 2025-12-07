@@ -67,7 +67,7 @@ public class ExchangeRateService(
         // No fresh data from any source
         if (haremRate is null && altinkaynakRate is null)
         {
-            logger.LogWarning(
+            logger.LogError(
                 "No fresh exchange rate data available from any provider (threshold: {Threshold})",
                 freshnessThreshold
             );
@@ -211,7 +211,7 @@ public class ExchangeRateService(
         // If no historical data, we can't validate - reject
         if (historicalAverage is null || historicalAverage.Value == 0)
         {
-            logger.LogInformation("Cannot validate conflicting rates - no historical data available for comparison");
+            logger.LogWarning("Cannot validate conflicting rates - no historical data available for comparison");
             return Result.Failure<CurrencyValidationResult>(ExchangeRateErrors.PriceDifferenceTooHigh);
         }
 
@@ -263,7 +263,7 @@ public class ExchangeRateService(
         }
 
         // Both sources are anomalous
-        logger.LogWarning(
+        logger.LogError(
             "Both sources show anomalous prices! Harem deviation: {HaremDev}%, AltinKaynak deviation: {AltinDev}%",
             haremDeviation,
             altinkaynakDeviation
@@ -305,7 +305,7 @@ public class ExchangeRateService(
 
         if (deviationPercentage > Options.MaxDeviationPercentage)
         {
-            logger.LogWarning(
+            logger.LogError(
                 "{Source} rate anomaly detected! Current: {Current}, Historical Avg: {Avg}, Deviation: {Dev}%",
                 sourceName,
                 currentPrice,
