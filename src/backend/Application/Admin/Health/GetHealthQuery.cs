@@ -2,6 +2,7 @@ using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace KuyumSmart.Application.Admin.Health;
 
@@ -14,13 +15,17 @@ public record GetHealthQuery : IQuery<HealthDto>;
 /// Handler for getting system health status.
 /// Checks database connectivity and exchange rate provider data freshness.
 /// </summary>
-public class GetHealthQueryHandler(IApplicationDbContext dbContext) : IQueryHandler<GetHealthQuery, HealthDto>
+public class GetHealthQueryHandler(
+    IApplicationDbContext dbContext,
+    TimeProvider timeProvider,
+    ILogger<GetHealthQueryHandler> logger
+) : IQueryHandler<GetHealthQuery, HealthDto>
 {
     private static readonly TimeSpan StaleThreshold = TimeSpan.FromMinutes(5);
 
     public async Task<Result<HealthDto>> Handle(GetHealthQuery request, CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.Now;
+        var now = timeProvider.GetUtcNow();
 
         // Check provider statuses by querying database
         ProviderStatusDto haremStatus;
@@ -31,20 +36,29 @@ public class GetHealthQueryHandler(IApplicationDbContext dbContext) : IQueryHand
             haremStatus = await GetProviderStatusAsync(Provider.Harem, now, cancellationToken);
             altinkaynakStatus = await GetProviderStatusAsync(Provider.Altinkaynak, now, cancellationToken);
         }
-        catch
+        catch (Exception ex)
         {
-            // If database query fails, mark both providers as unhealthy
+            logger.LogError(ex, "Health check failed: Unable to query provider status from database");
+            // If database query fails, mark both providers as unhealthy (no data + stale)
             haremStatus = new ProviderStatusDto { HasData = false, IsStale = true };
             altinkaynakStatus = new ProviderStatusDto { HasData = false, IsStale = true };
         }
 
-        // Overall health: both providers must have non-stale data
-        var overallHealthy =
-            haremStatus.HasData && !haremStatus.IsStale && altinkaynakStatus.HasData && !altinkaynakStatus.IsStale;
+        // Evaluate overall health status with three-tier assessment
+        var haremHealthy = haremStatus.HasData && !haremStatus.IsStale;
+        var altinkaynakHealthy = altinkaynakStatus.HasData && !altinkaynakStatus.IsStale;
+
+        var status = (haremHealthy, altinkaynakHealthy) switch
+        {
+            (true, true) => HealthStatus.Healthy, // Both providers fresh
+            (true, false) => HealthStatus.Degraded, // Only Harem working
+            (false, true) => HealthStatus.Degraded, // Only Altinkaynak working
+            (false, false) => HealthStatus.Unhealthy, // Both providers compromised
+        };
 
         var response = new HealthDto
         {
-            Status = overallHealthy ? "Healthy" : "Degraded",
+            Status = status,
             Timestamp = now,
             Harem = haremStatus,
             Altinkaynak = altinkaynakStatus,

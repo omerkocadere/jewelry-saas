@@ -1450,13 +1450,15 @@ export interface ForgotPasswordRequest {
 }
 
 export interface HealthDto {
-    status: string;
+    status: HealthStatus;
     timestamp: Date;
     harem: ProviderStatusDto;
     altinkaynak: ProviderStatusDto;
 
     [key: string]: any;
 }
+
+export type HealthStatus = "Healthy" | "Degraded" | "Unhealthy";
 
 export interface HttpValidationProblemDetails {
     type: string | undefined;

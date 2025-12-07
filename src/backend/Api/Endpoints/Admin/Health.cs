@@ -21,10 +21,13 @@ public class Health : EndpointGroupBase
             .WithName("GetHealth")
             .WithSummary("Get system health status")
             .WithDescription(
-                "Returns health status including database connectivity and exchange rate provider status. Only accessible to SuperAdmin users."
+                "Returns health status including database connectivity and exchange rate provider status. "
+                    + "Returns 200 OK when system is healthy or degraded (with warning details), "
+                    + "or 503 Service Unavailable when unhealthy (critical failure). "
+                    + "Only accessible to SuperAdmin users."
             )
-            .Produces<HealthDto>(200)
-            .Produces<HealthDto>(503)
+            .Produces<HealthDto>(StatusCodes.Status200OK)
+            .Produces<HealthDto>(StatusCodes.Status503ServiceUnavailable)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
@@ -36,8 +39,11 @@ public class Health : EndpointGroupBase
         return result.Match(
             onSuccess: response =>
             {
-                // Return 503 Service Unavailable if system is degraded
-                return response.Status == "Healthy" ? Results.Ok(response) : Results.Json(response, statusCode: 503);
+                // Degraded: System is operational but suboptimal (200 OK)
+                // Unhealthy: System is unavailable or critical failure (503 Service Unavailable)
+                return response.Status == HealthStatus.Unhealthy
+                    ? Results.Json(response, statusCode: 503)
+                    : Results.Ok(response);
             },
             onFailure: CustomResults.Problem
         );

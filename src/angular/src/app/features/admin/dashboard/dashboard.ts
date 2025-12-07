@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ChartModule } from 'primeng/chart';
@@ -7,9 +7,18 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ButtonModule } from 'primeng/button';
-import { Client, DashboardStatisticsDto, HealthDto } from '@core/api/api-client';
+import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
 import { interval, of } from 'rxjs';
 import { startWith, switchMap, catchError } from 'rxjs/operators';
+
+/**
+ * Type-safe health status display configuration
+ */
+interface HealthStatusDisplay {
+  label: string;
+  severity: 'success' | 'warn' | 'danger';
+  icon: string;
+}
 
 /**
  * SuperAdmin Dashboard Component
@@ -41,11 +50,20 @@ export class Dashboard implements OnInit {
   private readonly apiClient = inject(Client);
   private readonly destroyRef = inject(DestroyRef);
 
+  // Configuration
+  private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
+
   // State
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly stats = signal<DashboardStatisticsDto | null>(null);
   readonly health = signal<HealthDto | null>(null);
+
+  // Computed properties for health display - elegant & cached
+  readonly healthDisplay = computed(() => {
+    const status = this.health()?.status;
+    return status ? this.getHealthStatusDisplay(status) : null;
+  });
 
   // Chart configurations
   readonly tenantChartData = signal<any>(null);
@@ -166,19 +184,21 @@ export class Dashboard implements OnInit {
   }
 
   /**
-   * Start health monitoring with 5-second polling
+   * Start health monitoring with configurable polling interval
    */
   private startHealthMonitoring(): void {
-    interval(5000)
+    interval(this.HEALTH_CHECK_INTERVAL_MS)
       .pipe(
         startWith(0),
         switchMap(() =>
           this.apiClient.getHealth().pipe(
             catchError((err) => {
-              // 503 status: backend returns health data with "Degraded" status
-              if (err.status === 503 && err.result) {
+              // 503 status: backend may return health data with "Degraded" status
+              // Verify err.result exists and is valid HealthDto before using
+              if (err.status === 503 && err.result && typeof err.result === 'object') {
                 return of(err.result);
               }
+              // For other errors or missing result, return null (health widget shows skeleton)
               return of(null);
             })
           )
@@ -192,5 +212,44 @@ export class Dashboard implements OnInit {
           }
         },
       });
+  }
+
+  /**
+   * Get display configuration for health status
+   * Maps HealthStatus type to PrimeNG tag properties
+   * 
+   * @private - Use healthDisplay() computed signal instead for better performance
+   */
+  private getHealthStatusDisplay(status: HealthStatus): HealthStatusDisplay {
+    console.log('Mapping health status:', status);
+    switch (status) {
+      case 'Healthy':
+        return {
+          label: 'Sağlıklı',
+          severity: 'success',
+          icon: 'pi pi-check-circle',
+        };
+      case 'Degraded':
+        return {
+          label: 'Sınırlı',
+          severity: 'warn',
+          icon: 'pi pi-exclamation-triangle',
+        };
+      case 'Unhealthy':
+        return {
+          label: 'Sağlıksız',
+          severity: 'danger',
+          icon: 'pi pi-times-circle',
+        };
+      default:
+        // Exhaustiveness check - TypeScript will error if new status added
+        // Asserting status is never (all cases handled)
+        status satisfies never;
+        return {
+          label: 'Bilinmiyor',
+          severity: 'warn',
+          icon: 'pi pi-question-circle',
+        };
+    }
   }
 }

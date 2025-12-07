@@ -6,9 +6,9 @@ namespace KuyumSmart.Application.Admin.Health;
 public record HealthDto
 {
     /// <summary>
-    /// Overall health status: "Healthy" or "Degraded".
+    /// Overall health status.
     /// </summary>
-    public required string Status { get; init; }
+    public required HealthStatus Status { get; init; }
 
     /// <summary>
     /// Timestamp when the health check was performed.
