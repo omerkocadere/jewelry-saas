@@ -20,8 +20,8 @@ if (!(Test-Path "node_modules")) {
     npm install --legacy-peer-deps
 }
 
-Log "Starting Angular client with npm run dev..."
-wt -w 0 -d "$angularClientPath" --title "Angular Client" pwsh -NoExit -Command "ng serve"	
+Log "Starting Angular client..."
+wt -w 0 -d "$angularClientPath" --title "Angular Client" pwsh -NoExit -Command "npm start "	
 
 # Start .NET API in a new terminal
 Log "Starting main Web API..."

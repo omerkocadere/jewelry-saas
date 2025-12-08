@@ -1,20 +1,21 @@
-import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
+import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { SkeletonModule } from 'primeng/skeleton';
-import { ButtonModule } from 'primeng/button';
-import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
-import { interval, of } from 'rxjs';
-import { startWith, switchMap, catchError } from 'rxjs/operators';
-import { SummaryCard, SummaryCardData } from './components/summary-card/summary-card';
-import {
-  CurrencyStatusCard,
-  CurrencyCardData,
-} from './components/currency-status-card/currency-status-card';
+import { Subject, interval, merge, of } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { ChartCard, ChartCardConfig } from './components/chart-card/chart-card';
+import { CurrencyCardData } from './components/currency-status-card/currency-status-card';
+import {
+  ProviderCurrencyCardComponent,
+  ProviderCurrencyData,
+} from './components/provider-currency-card/provider-currency-card';
+import { SummaryCard, SummaryCardData } from './components/summary-card/summary-card';
 
 /**
  * Type-safe health status display configuration
@@ -47,7 +48,7 @@ interface HealthStatusDisplay {
     ButtonModule,
     DatePipe,
     SummaryCard,
-    CurrencyStatusCard,
+    ProviderCurrencyCardComponent,
     ChartCard,
   ],
   templateUrl: './dashboard.html',
@@ -59,6 +60,9 @@ export class Dashboard implements OnInit {
 
   // Configuration
   private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
+
+  // Trigger for manual health refresh
+  private readonly refreshHealth$ = new Subject<void>();
 
   // State
   readonly loading = signal(true);
@@ -150,6 +154,21 @@ export class Dashboard implements OnInit {
     ];
   });
 
+  readonly providers = computed<ProviderCurrencyData[]>(() => [
+    {
+      name: 'Harem Altın',
+      icon: 'pi-building',
+      iconColor: 'text-amber-600',
+      currencies: this.haremCurrencies(),
+    },
+    {
+      name: 'Altınkaynak',
+      icon: 'pi-building',
+      iconColor: 'text-blue-600',
+      currencies: this.altinkaynakCurrencies(),
+    },
+  ]);
+
   readonly tenantChartCard = computed<ChartCardConfig | null>(() => {
     const stats = this.stats();
     if (!stats) return null;
@@ -197,19 +216,21 @@ export class Dashboard implements OnInit {
   }
 
   /**
-   * Reload dashboard data
+   * Reload dashboard data and health information
    */
   refresh(): void {
     this.loadDashboardData();
+    this.refreshHealth$.next(); // Trigger health monitoring immediately
   }
 
   /**
    * Start health monitoring with configurable polling interval
+   * Supports manual refresh via refreshHealth$ Subject to avoid code duplication
    */
   private startHealthMonitoring(): void {
-    interval(this.HEALTH_CHECK_INTERVAL_MS)
+    // Merge automatic interval polling with manual refresh trigger
+    merge(interval(this.HEALTH_CHECK_INTERVAL_MS).pipe(startWith(0)), this.refreshHealth$)
       .pipe(
-        startWith(0),
         switchMap(() =>
           this.apiClient.getHealth().pipe(
             catchError((err) => {
