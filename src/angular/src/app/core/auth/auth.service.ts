@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, firstValueFrom, of, tap, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, of, switchMap, tap, throwError } from 'rxjs';
 import {
   AccessTokenResponse,
   Client,
@@ -73,11 +73,13 @@ export class AuthService {
 
   /**
    * Login with email and password
+   * Automatically fetches user profile after successful login
    * Uses NSwag-generated Client.login() method
    */
-  login(request: LoginRequest): Observable<AccessTokenResponse> {
+  login(request: LoginRequest): Observable<UserProfileDto | null> {
     return this.apiClient.login(request).pipe(
       tap((response) => this.handleAuthResponse(response)),
+      switchMap(() => this.fetchCurrentUser()),
       catchError((error) => {
         this.clearTokens();
         return throwError(() => error);
