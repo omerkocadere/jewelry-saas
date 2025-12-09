@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
 import { Button } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -65,33 +64,32 @@ export class Login {
       twoFactorRecoveryCode: undefined,
     };
 
-    this.authService
-      .login(loginRequest)
-      .pipe(
-        // After login, fetch user profile to get roles
-        switchMap(() => this.authService.fetchCurrentUser())
-      )
-      .subscribe({
-        next: () => {
-          this.loading.set(false);
-          // Redirect SuperAdmin to admin dashboard, others to home
-          if (this.sessionStore.isSuperAdmin()) {
-            this.router.navigate(['/admin/dashboard']);
-          } else {
-            this.router.navigate(['/home']);
-          }
-        },
-        error: (error) => {
-          this.loading.set(false);
-          // Check if it's a 401 authentication error
-          if (error.status === 401) {
-            this.errorStore.setFromParsed({
-              title: 'Hata',
-              detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',
-            });
-          }
-          // Other errors are handled by the error interceptor
-        },
-      });
+    this.authService.login(loginRequest).subscribe({
+      next: () => {
+        // Redirect SuperAdmin to admin dashboard, others to home
+        if (this.sessionStore.isSuperAdmin()) {
+          this.router.navigate(['/admin/dashboard']);
+        } else {
+          this.router.navigate(['/home']);
+        }
+        this.loading.set(false);
+      },
+      error: (error) => {
+        this.loading.set(false);
+        // Check if it's a 401 authentication error
+        if (error.status === 401) {
+          this.errorStore.setFromParsed({
+            title: 'Hata',
+            detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',
+          });
+        } else {
+          // Profile fetch or other errors
+          this.errorStore.setFromParsed({
+            title: 'Hata',
+            detail: 'Giriş yapılırken bir hata oluştu. Lütfen tekrar deneyin.',
+          });
+        }
+      },
+    });
   }
 }

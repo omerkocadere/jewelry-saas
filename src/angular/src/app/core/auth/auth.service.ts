@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, firstValueFrom, of, tap, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, of, switchMap, tap, throwError } from 'rxjs';
 import {
   AccessTokenResponse,
   Client,
@@ -73,11 +73,13 @@ export class AuthService {
 
   /**
    * Login with email and password
+   * Automatically fetches user profile after successful login
    * Uses NSwag-generated Client.login() method
    */
-  login(request: LoginRequest): Observable<AccessTokenResponse> {
+  login(request: LoginRequest): Observable<UserProfileDto> {
     return this.apiClient.login(request).pipe(
       tap((response) => this.handleAuthResponse(response)),
+      switchMap(() => this.fetchCurrentUser()),
       catchError((error) => {
         this.clearTokens();
         return throwError(() => error);
@@ -159,19 +161,15 @@ export class AuthService {
    * Fetch current user profile from the server
    * Uses custom /api/users/profile endpoint with extended user info (name, roles)
    */
-  fetchCurrentUser(): Observable<UserProfileDto | null> {
-    if (!this.#accessToken()) {
-      return of(null);
-    }
-
+  fetchCurrentUser(): Observable<UserProfileDto> {
     return this.apiClient.getUserProfile().pipe(
       tap((profile) => {
         this.sessionStore.setUser(profile);
         this.sessionStore.setRoles(profile.roles);
       }),
-      catchError(() => {
+      catchError((error) => {
         this.clearTokens();
-        return of(null);
+        return throwError(() => error);
       })
     );
   }
@@ -219,10 +217,11 @@ export class AuthService {
 
       if (response) {
         // Successfully restored session, fetch user info
+        // If fetchCurrentUser fails, catch block will handle cleanup
         await firstValueFrom(this.fetchCurrentUser());
       }
     } catch {
-      // Refresh failed, clear everything - user needs to login again
+      // Refresh or profile fetch failed, clear everything - user needs to login again
       this.clearTokens();
     }
   }
