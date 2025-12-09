@@ -23,7 +23,7 @@ export class NavStore {
   readonly sidebarCollapsed = signal(false);
 
   // Sidebar visible state (mobile: drawer open/closed, desktop: always true)
-  readonly sidebarVisible = signal(true);
+  readonly sidebarVisible = signal(false);
 
   constructor() {
     // Initialize mobile detection
