@@ -1,4 +1,4 @@
-import { effect, Injectable, signal } from '@angular/core';
+import { effect, Injectable, OnDestroy, signal } from '@angular/core';
 
 /**
  * Navigation Store - Signal-based shared state for responsive navigation
@@ -10,11 +10,17 @@ import { effect, Injectable, signal } from '@angular/core';
  * - Mobile detection (< 1024px)
  * - Sidebar visibility state (desktop: always visible, mobile: drawer overlay)
  * - Collapsed mode (desktop: icon-only sidebar)
+ *
+ * SSR-safe: matchMedia is only accessed in browser context
+ * Memory-safe: Cleans up media query listener on destroy
  */
 @Injectable({ providedIn: 'root' })
-export class NavStore {
-  // Mobile breakpoint media query (reused across methods)
-  private readonly mediaQuery = globalThis.matchMedia('(max-width: 1023px)');
+export class NavStore implements OnDestroy {
+  // Mobile breakpoint media query (initialized in constructor for SSR safety)
+  private mediaQuery?: MediaQueryList;
+  
+  // Store listener reference for cleanup
+  private readonly mediaQueryListener = () => this.updateMobileState();
 
   // Mobile detection using native matchMedia API
   readonly isMobile = signal(false);
@@ -26,11 +32,16 @@ export class NavStore {
   readonly sidebarVisible = signal(false);
 
   constructor() {
-    // Initialize mobile detection
-    this.updateMobileState();
+    // SSR-safe: Only initialize matchMedia in browser context
+    if (globalThis.window !== undefined) {
+      this.mediaQuery = globalThis.window.matchMedia('(max-width: 1023px)');
+      
+      // Initialize mobile detection
+      this.updateMobileState();
 
-    // Listen to viewport changes using native matchMedia
-    this.mediaQuery.addEventListener('change', () => this.updateMobileState());
+      // Listen to viewport changes using native matchMedia
+      this.mediaQuery.addEventListener('change', this.mediaQueryListener);
+    }
 
     // Auto-close mobile drawer when switching to desktop
     effect(() => {
@@ -41,10 +52,22 @@ export class NavStore {
   }
 
   /**
+   * Cleanup: Remove media query listener to prevent memory leak
+   */
+  ngOnDestroy(): void {
+    if (this.mediaQuery) {
+      this.mediaQuery.removeEventListener('change', this.mediaQueryListener);
+    }
+  }
+
+  /**
    * Update mobile state from current viewport
+   * SSR-safe: Only runs if mediaQuery is available
    */
   private updateMobileState(): void {
-    this.isMobile.set(this.mediaQuery.matches);
+    if (this.mediaQuery) {
+      this.isMobile.set(this.mediaQuery.matches);
+    }
   }
 
   /**
