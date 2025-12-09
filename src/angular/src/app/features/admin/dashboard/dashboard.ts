@@ -65,7 +65,8 @@ export class Dashboard implements OnInit {
   private readonly refreshHealth$ = new Subject<void>();
 
   // State
-  readonly loading = signal(true);
+  readonly statsLoading = signal(true);
+  readonly healthLoading = signal(true);
   readonly error = signal<string | null>(null);
   readonly stats = signal<DashboardStatisticsDto | null>(null);
   readonly health = signal<HealthDto | null>(null);
@@ -195,22 +196,23 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboardData();
-    this.startHealthMonitoring();
+    // Start health monitoring asynchronously to avoid blocking stats API
+    setTimeout(() => this.startHealthMonitoring(), 0);
   }
 
   private loadDashboardData(): void {
-    this.loading.set(true);
+    this.statsLoading.set(true);
     this.error.set(null);
 
     this.apiClient.getDashboardStatistics().subscribe({
       next: (data) => {
         this.stats.set(data);
-        this.loading.set(false);
+        this.statsLoading.set(false);
       },
       error: (err) => {
         console.error('Dashboard load failed:', err);
         this.error.set('Dashboard verileri yüklenirken bir hata oluştu.');
-        this.loading.set(false);
+        this.statsLoading.set(false);
       },
     });
   }
@@ -220,6 +222,7 @@ export class Dashboard implements OnInit {
    */
   refresh(): void {
     this.loadDashboardData();
+    this.healthLoading.set(true); // Set health loading to true
     this.refreshHealth$.next(); // Trigger health monitoring immediately
   }
 
@@ -231,8 +234,9 @@ export class Dashboard implements OnInit {
     // Merge automatic interval polling with manual refresh trigger
     merge(interval(this.HEALTH_CHECK_INTERVAL_MS).pipe(startWith(0)), this.refreshHealth$)
       .pipe(
-        switchMap(() =>
-          this.apiClient.getHealth().pipe(
+        switchMap(() => {
+          this.healthLoading.set(true);
+          return this.apiClient.getHealth().pipe(
             catchError((err) => {
               // 503 status: backend may return health data with "Degraded" status
               // Verify err.result exists and is valid HealthDto before using
@@ -242,14 +246,15 @@ export class Dashboard implements OnInit {
               // For other errors or missing result, return null (health widget shows skeleton)
               return of(null);
             })
-          )
-        ),
+          );
+        }),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
         next: (health) => {
           if (health) {
             this.health.set(health);
+            this.healthLoading.set(false);
           }
         },
       });

@@ -11,11 +11,12 @@ export const adminRoutes: Routes = [
   {
     path: '',
     canActivate: [superAdminGuard],
+    title: 'Admin Paneli',
     children: [
       {
         path: 'dashboard',
         loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
-        title: 'SuperAdmin Dashboard - KuyumSmart',
+        title: 'Dashboard',
       },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },

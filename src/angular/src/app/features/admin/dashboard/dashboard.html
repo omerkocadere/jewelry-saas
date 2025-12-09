@@ -10,8 +10,8 @@
       </div>
       <p-button
         (onClick)="refresh()"
-        [disabled]="loading()"
-        [loading]="loading()"
+        [disabled]="statsLoading() || healthLoading()"
+        [loading]="statsLoading() || healthLoading()"
         icon="pi pi-refresh"
         label="Yenile"
         styleClass="self-start sm:self-auto"
@@ -29,7 +29,7 @@
     }
 
     <!-- Health Widget Skeleton -->
-    @if (loading()) {
+    @if (healthLoading()) {
     <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex items-center justify-between mb-4">
         <p-skeleton width="10rem" height="1.5rem" />
@@ -92,33 +92,10 @@
         </div>
       </div>
     </div>
-
-    <!-- Stats -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-      @for (i of [1, 2, 3, 4]; track i) {
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="60%" height="1rem" class="mb-2" />
-        <p-skeleton width="40%" height="2rem" class="mb-2" />
-        <p-skeleton width="50%" height="0.75rem" />
-      </div>
-      }
-    </div>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
-        <p-skeleton width="30%" height="1rem" class="mb-4" />
-        <p-skeleton height="16rem" />
-      </div>
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
-        <p-skeleton width="30%" height="1rem" class="mb-4" />
-        <p-skeleton height="16rem" />
-      </div>
-    </div>
     }
 
     <!-- System Health Widget -->
-    @if (!loading() && health()) {
+    @if (!healthLoading() && health()) {
     <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
@@ -143,8 +120,51 @@
     </div>
     }
 
+    <!-- Stats Skeleton -->
+    @if (statsLoading()) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+      @for (i of [1, 2, 3, 4]; track i) {
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <p-skeleton width="60%" height="1rem" class="mb-2" />
+        <p-skeleton width="40%" height="2rem" class="mb-2" />
+        <p-skeleton width="50%" height="0.75rem" />
+      </div>
+      }
+    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
+        <p-skeleton width="30%" height="1rem" class="mb-4" />
+        <p-skeleton height="16rem" />
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
+        <p-skeleton width="30%" height="1rem" class="mb-4" />
+        <p-skeleton height="16rem" />
+      </div>
+    </div>
+    <!-- Recent Tenants Table Skeleton -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+      <div class="p-4 sm:p-5 pb-2">
+        <p-skeleton width="12rem" height="1.5rem" class="mb-2" />
+        <p-skeleton width="8rem" height="1rem" />
+      </div>
+      <div class="p-4 pt-0 space-y-3">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex-1">
+            <p-skeleton width="60%" height="1rem" class="mb-2" />
+            <p-skeleton width="40%" height="0.75rem" />
+          </div>
+          <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+        </div>
+        }
+      </div>
+    </div>
+    }
+
     <!-- Data Loaded State -->
-    @if (!loading() && stats()) {
+    @if (!statsLoading() && stats()) {
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-3">
       @for (card of summaryCards(); track card.title) {
