@@ -17,8 +17,8 @@ import { effect, Injectable, OnDestroy, signal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class NavStore implements OnDestroy {
   // Mobile breakpoint media query (initialized in constructor for SSR safety)
-  private mediaQuery?: MediaQueryList;
-  
+  private readonly mediaQuery?: MediaQueryList;
+
   // Store listener reference for cleanup
   private readonly mediaQueryListener = () => this.updateMobileState();
 
@@ -35,7 +35,7 @@ export class NavStore implements OnDestroy {
     // SSR-safe: Only initialize matchMedia in browser context
     if (globalThis.window !== undefined) {
       this.mediaQuery = globalThis.window.matchMedia('(max-width: 1023px)');
-      
+
       // Initialize mobile detection
       this.updateMobileState();
 
