@@ -1,61 +1,63 @@
-<!-- Modern Glass Top Menubar (All Screen Sizes) -->
+<!-- Enterprise SaaS Topbar (All Screen Sizes) -->
 <div
-  class="fixed top-0 left-0 right-0 h-16 bg-surface-900/70 backdrop-blur-sm py-1 flex items-center z-50 shadow-lg"
+  class="fixed top-0 left-0 right-0 h-16 bg-surface-0 border-b border-surface-200 flex items-center z-50 shadow-sm"
 >
-  <!-- LEFT SECTION: Sidebar Width with Logo & Amber Border -->
+  <!-- LEFT SECTION: Logo Area with Border -->
   <div
-    class="h-full flex items-center justify-between lg:px-6 transition-all duration-300 relative border-r border-primary"
-    [class]="sidebarCollapsed() ? 'w-16' : 'w-40 lg:w-64'"
+    class="h-full flex items-center justify-between px-6 transition-all duration-300 relative border-r border-surface-200"
+    [class]="sidebarCollapsed() ? 'w-16' : 'w-64'"
   >
     <!-- Logo (hidden when collapsed on desktop) -->
     @if (!sidebarCollapsed()) {
-    <div class="flex items-center gap-2">
-      <i class="pi pi-diamond text-2xl text-primary-400"></i>
-      <span class="text-xl font-bold text-primary">KuyumSmart</span>
+    <div class="flex items-center gap-2.5">
+      <i class="pi pi-diamond text-2xl text-amber-500"></i>
+      <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
     </div>
     }
 
-    <!-- Toggle Button - ON THE BORDER (All Screens) -->
-    <div
-      class="absolute -right-4 transition-transform duration-300"
-      [style.transform]="toggleRotation() ? 'rotate(180deg)' : 'rotate(0deg)'"
+    <!-- Toggle Button - Professional Placement -->
+    <button
+      type="button"
+      (click)="toggleSidebar()"
+      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-200 absolute -right-4 bg-surface-0 border border-surface-200 shadow-sm"
+      [class.rotate-180]="toggleRotation()"
     >
-      <p-button
-        icon="pi pi-chevron-left"
-        (onClick)="toggleSidebar()"
-        [rounded]="true"
-        size="small"
-        styleClass="bg-surface-700 hover:bg-surface-600"
-      />
-    </div>
+      <i class="pi pi-chevron-left text-sm"></i>
+    </button>
   </div>
 
   <!-- RIGHT SECTION: User Profile (Far Right) -->
   <div class="flex-1 flex items-center justify-end px-6">
-    <div class="flex items-center gap-1">
-      <!-- Notifications (Desktop only) -->
+    <div class="flex items-center gap-2">
+      <!-- Notifications Button -->
+      <button
+        type="button"
+        class="cursor-pointer relative w-9 h-9 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-colors"
+      >
+        <i class="pi pi-bell text-lg"></i>
+        <span
+          class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-semibold rounded-full flex items-center justify-center"
+          >3</span
+        >
+      </button>
 
-      <p-button
-        icon="pi pi-bell"
-        [rounded]="true"
-        variant="text"
-        [badge]="'3'"
-        badgeSeverity="danger"
-      ></p-button>
-
-      <!-- User Profile -->
+      <!-- User Profile Dropdown -->
       <div
-        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-800 cursor-pointer transition-colors"
+        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer transition-colors border border-transparent hover:border-surface-200"
       >
         <div class="text-right hidden sm:block">
-          <div class="text-sm font-semibold text-surface-50">
+          <div class="text-sm font-semibold text-surface-900">
             {{ userFullName() || userEmail() }}
           </div>
           @if (roleBadge()) {
-          <div class="text-xs text-primary-400">{{ roleBadge() }}</div>
+          <div class="text-xs font-medium text-amber-600">{{ roleBadge() }}</div>
           }
         </div>
-        <p-avatar icon="pi pi-user" shape="circle" size="normal" />
+        <div
+          class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
+        >
+          {{ getUserInitials() }}
+        </div>
       </div>
     </div>
   </div>
@@ -63,69 +65,78 @@
 
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
-<!-- Mobile: Drawer -->
-<p-drawer [(visible)]="sidebarVisible" header="KuyumSmart">
-  @for (item of menuItems(); track item.label) {
-  <a
-    [routerLink]="item.routerLink"
-    routerLinkActive="bg-primary-100 border-l-2 border-primary"
-    class="flex items-center gap-3 p-3 rounded transition-all duration-300 hover:bg-surface-800 text-surface-400 hover:text-surface-200"
-    [title]="sidebarCollapsed() ? item.label : ''"
-  >
-    <i [class]="item.icon + ' text-lg'"></i>
-    @if (!sidebarCollapsed()) {
-    <span class="font-medium text-sm">{{ item.label }}</span>
-    }
-  </a>
-  }
+<!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
+<p-drawer [(visible)]="sidebarVisible" position="left" [style]="{ width: '280px' }">
+  <!-- Custom Header -->
+  <ng-template #header>
+    <div class="flex items-center gap-2.5 px-2">
+      <i class="pi pi-diamond text-2xl text-amber-500"></i>
+      <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
+    </div>
+  </ng-template>
 
+  <!-- Navigation Menu -->
+  <nav class="flex flex-col gap-1 py-2" aria-label="Ana navigasyon">
+    @for (item of menuItems(); track item.label) {
+    <a
+      [routerLink]="item.routerLink"
+      routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
+      (click)="navigate(item.routerLink)"
+    >
+      <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
+      <span class="font-medium text-sm">{{ item.label }}</span>
+    </a>
+    }
+  </nav>
+
+  <!-- Footer: Logout -->
   <ng-template #footer>
-    <div class="p-2 border-t border-surface-700/40">
-      <!-- Logout -->
+    <div class="border-t border-surface-200 pt-3 px-2">
       <p-button
         label="Çıkış Yap"
         icon="pi pi-sign-out"
-        severity="danger"
-        [text]="true"
-        styleClass="w-full"
+        severity="secondary"
+        styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
+        text="true"
         (onClick)="logout()"
       />
     </div>
   </ng-template>
 </p-drawer>
 } @else {
-<!-- Desktop: Sidebar -->
+<!-- Desktop: Custom Sidebar with Enterprise Design -->
 <aside
-  class="fixed top-16 left-0 h-[calc(100vh-4rem)] bg-surface-50 flex flex-col transition-all duration-300 z-40 border-r border-primary"
+  class="fixed top-16 left-0 h-[calc(100vh-4rem)] bg-surface-0 border-r border-surface-200 flex flex-col transition-all duration-300"
   [class.w-16]="sidebarCollapsed()"
   [class.w-64]="!sidebarCollapsed()"
 >
-  <!-- Navigation -->
-  <nav class="flex-1 flex flex-col gap-1 p-2 overflow-y-auto">
+  <!-- Navigation Menu -->
+  <nav class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto" aria-label="Ana navigasyon">
     @for (item of menuItems(); track item.label) {
     <a
       [routerLink]="item.routerLink"
-      routerLinkActive="bg-primary-100 border-l-2 border-primary"
-      class="flex items-center gap-3 p-3 rounded transition-all duration-300 hover:bg-surface-800 text-surface-400 hover:text-surface-200"
+      routerLinkActive="bg-primary-50 text-primary-700  shadow-sm"
+      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
       [title]="sidebarCollapsed() ? item.label : ''"
     >
-      <i [class]="item.icon + ' text-lg'"></i>
+      <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
       @if (!sidebarCollapsed()) {
-      <span class="font-medium text-sm">{{ item.label }}</span>
+      <span class="font-medium text-md">{{ item.label }}</span>
       }
     </a>
     }
   </nav>
 
-  <!-- Logout -->
-  <div class="p-2 border-t border-surface-700/50">
+  <!-- Footer: Logout Button -->
+  <div class="p-3 border-t border-surface-200">
     <p-button
-      icon="pi pi-sign-out"
+      [icon]="'pi pi-sign-out'"
       [label]="sidebarCollapsed() ? '' : 'Çıkış Yap'"
-      severity="danger"
-      [text]="true"
-      styleClass="w-full"
-      [styleClass]="sidebarCollapsed() ? 'w-full !justify-center' : 'w-full'"
+      [title]="sidebarCollapsed() ? 'Çıkış Yap' : ''"
+      severity="secondary"
+      text="true"
+      styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
       (onClick)="logout()"
     />
   </div>

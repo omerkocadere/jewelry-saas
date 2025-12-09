@@ -3,7 +3,6 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { DrawerModule } from 'primeng/drawer';
 import { ButtonModule } from 'primeng/button';
-import { AvatarModule } from 'primeng/avatar';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { NavStore } from '../nav.store';
@@ -22,7 +21,7 @@ import { getMenuItems, getUserRoleBadge } from '../../../constants/menu-items';
  */
 @Component({
   selector: 'app-nav-sidebar',
-  imports: [CommonModule, DrawerModule, ButtonModule, AvatarModule, RouterLink, RouterLinkActive],
+  imports: [CommonModule, DrawerModule, ButtonModule, RouterLink, RouterLinkActive],
   templateUrl: './nav-sidebar.html',
 })
 export class NavSidebarComponent {
@@ -64,6 +63,22 @@ export class NavSidebarComponent {
     if (this.isMobile()) {
       this.navStore.sidebarVisible.set(false);
     }
+  }
+
+  /**
+   * Get user initials for avatar
+   */
+  getUserInitials(): string {
+    const name = this.userFullName();
+    if (name) {
+      const parts = name.trim().split(' ');
+      if (parts.length >= 2) {
+        return (parts[0][0] + parts.at(-1)![0]).toUpperCase();
+      }
+      return parts[0].substring(0, 2).toUpperCase();
+    }
+    const email = this.userEmail();
+    return email ? email.substring(0, 2).toUpperCase() : 'U';
   }
 
   /**
