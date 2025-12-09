@@ -21,6 +21,7 @@
       (click)="toggleSidebar()"
       class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-200 absolute -right-4 bg-surface-0 border border-surface-200 shadow-sm"
       [class.rotate-180]="toggleRotation()"
+      aria-label="Toggle sidebar"
     >
       <i class="pi pi-chevron-left text-sm"></i>
     </button>
@@ -37,6 +38,7 @@
         <i class="pi pi-bell text-lg"></i>
         <span
           class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-semibold rounded-full flex items-center justify-center"
+          aria-label="Notifications"
           >3</span
         >
       </button>
@@ -66,7 +68,7 @@
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
 <!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
-<p-drawer [(visible)]="sidebarVisible" position="left" [style]="{ width: '280px' }">
+<p-drawer [(visible)]="sidebarVisible" position="left">
   <!-- Custom Header -->
   <ng-template #header>
     <div class="flex items-center gap-2.5 px-2">
@@ -98,7 +100,7 @@
         icon="pi pi-sign-out"
         severity="secondary"
         styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
-        text="true"
+        variant="text"
         (onClick)="logout()"
       />
     </div>
@@ -116,13 +118,13 @@
     @for (item of menuItems(); track item.label) {
     <a
       [routerLink]="item.routerLink"
-      routerLinkActive="bg-primary-50 text-primary-700  shadow-sm"
+      routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
       class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
       [title]="sidebarCollapsed() ? item.label : ''"
     >
       <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
       @if (!sidebarCollapsed()) {
-      <span class="font-medium text-md">{{ item.label }}</span>
+      <span class="font-medium">{{ item.label }}</span>
       }
     </a>
     }
@@ -135,7 +137,7 @@
       [label]="sidebarCollapsed() ? '' : 'Çıkış Yap'"
       [title]="sidebarCollapsed() ? 'Çıkış Yap' : ''"
       severity="secondary"
-      text="true"
+      variant="text"
       styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
       (onClick)="logout()"
     />
