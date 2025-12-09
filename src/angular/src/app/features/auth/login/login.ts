@@ -82,8 +82,13 @@ export class Login {
             title: 'Hata',
             detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',
           });
+        } else {
+          // Profile fetch or other errors
+          this.errorStore.setFromParsed({
+            title: 'Hata',
+            detail: 'Giriş yapılırken bir hata oluştu. Lütfen tekrar deneyin.',
+          });
         }
-        // Other errors are handled by the error interceptor
       },
     });
   }
