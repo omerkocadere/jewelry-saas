@@ -5,7 +5,7 @@ import {
   HttpInterceptorFn,
   HttpRequest,
 } from '@angular/common/http';
-import { inject, isDevMode } from '@angular/core';
+import { inject } from '@angular/core';
 import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
