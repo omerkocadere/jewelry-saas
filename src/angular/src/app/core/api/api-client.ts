@@ -1671,6 +1671,7 @@ export interface UserProfileDto {
     firstName: string;
     lastName: string;
     fullName: string;
+    tenantName: string;
     isEmailConfirmed: boolean;
     roles: string[];
     lastLoginAt: Date | undefined;

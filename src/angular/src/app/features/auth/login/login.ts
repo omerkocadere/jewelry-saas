@@ -8,7 +8,7 @@ import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { LoginRequest } from '../../../core/api/api-client';
 import { AuthService } from '../../../core/auth/auth.service';
-import { SessionStore } from '../../../core/auth/session.store';
+import { SessionStore } from '../../../core/state';
 import { ErrorStore } from '../../../core/ui/error.store';
 import { AuthCard } from '../auth-card/auth-card';
 import { FieldErrors } from '../../../shared/components/field-errors/field-errors';

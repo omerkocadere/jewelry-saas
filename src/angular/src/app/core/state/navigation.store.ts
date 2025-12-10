@@ -15,7 +15,7 @@ import { effect, Injectable, OnDestroy, signal } from '@angular/core';
  * Memory-safe: Cleans up media query listener on destroy
  */
 @Injectable({ providedIn: 'root' })
-export class NavStore implements OnDestroy {
+export class NavigationStore implements OnDestroy {
   // Mobile breakpoint media query (initialized in constructor for SSR safety)
   private readonly mediaQuery?: MediaQueryList;
 

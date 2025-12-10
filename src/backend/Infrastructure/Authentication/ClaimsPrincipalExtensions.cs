@@ -4,10 +4,11 @@ namespace KuyumSmart.Infrastructure.Authentication;
 
 public static class ClaimsPrincipalExtensions
 {
-    /// <summary>
-    /// Custom claim type for tenant ID.
-    /// </summary>
+    // Custom claim type for tenant ID.
     public const string TenantIdClaimType = "tenant_id";
+
+    // Custom claim type for tenant name.
+    public const string TenantNameClaimType = "tenant_name";
 
     public static int? GetUserId(this ClaimsPrincipal user)
     {
@@ -53,6 +54,15 @@ public static class ClaimsPrincipalExtensions
     {
         var tenantIdClaim = user.FindFirstValue(TenantIdClaimType);
         return tenantIdClaim != null && int.TryParse(tenantIdClaim, out var tenantId) ? tenantId : null;
+    }
+
+    /// <summary>
+    /// Gets the tenant name from the user's claims.
+    /// Returns null for SuperAdmin users who don't belong to a specific tenant.
+    /// </summary>
+    public static string? GetTenantName(this ClaimsPrincipal user)
+    {
+        return user.FindFirstValue(TenantNameClaimType);
     }
 
     /// <summary>

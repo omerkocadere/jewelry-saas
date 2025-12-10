@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SessionStore } from '../auth';
+import { SessionStore } from '../state';
 import { PERMISSIONS } from '../constants/permissions';
 import { ConfirmationHelper, MessageHelper } from '../services';
 import { BusyStore, ErrorStore } from '../ui';

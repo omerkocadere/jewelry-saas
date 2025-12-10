@@ -17,7 +17,7 @@ import { switchMap } from 'rxjs';
 import { Client, LoginRequest, RegisterUserCommand } from '../../../core/api/api-client';
 import { AuthService } from '../../../core/auth/auth.service';
 
-import { SessionStore } from '@core/auth';
+import { SessionStore } from '@core/state';
 import { ErrorStore } from '../../../core/ui/error.store';
 import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
 import { AuthCard } from '../auth-card/auth-card';

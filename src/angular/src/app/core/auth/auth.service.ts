@@ -9,7 +9,7 @@ import {
   RegisterUserCommand,
   UserProfileDto,
 } from '../api/api-client';
-import { SessionStore } from './session.store';
+import { SessionStore } from '../state';
 
 /**
  * Authentication Service
@@ -52,11 +52,9 @@ export class AuthService {
   // Access token lives only in memory - cleared on page refresh
   readonly #accessToken = signal<string | null>(null);
   readonly #tokenExpiry = signal<Date | null>(null);
-  readonly #isInitialized = signal(false);
 
   // Public readonly signals
   readonly accessToken = this.#accessToken.asReadonly();
-  readonly isInitialized = this.#isInitialized.asReadonly();
 
   // Use SessionStore.isAuthenticated for auth checks (single source of truth)
   // This service only manages tokens, SessionStore manages auth state
@@ -68,7 +66,6 @@ export class AuthService {
    */
   async initialize(): Promise<void> {
     await this.tryRestoreSession();
-    this.#isInitialized.set(true);
   }
 
   /**
@@ -81,7 +78,7 @@ export class AuthService {
       tap((response) => this.handleAuthResponse(response)),
       switchMap(() => this.fetchCurrentUser()),
       catchError((error) => {
-        this.clearTokens();
+        this.clearAuthState();
         return throwError(() => error);
       })
     );
@@ -97,23 +94,33 @@ export class AuthService {
 
   /**
    * Refresh the access token using stored refresh token
-   * Uses NSwag-generated Client.refresh() method
+   * Note: Error handling delegated to caller (auth interceptor/tryRestoreSession)
    */
   refreshToken(): Observable<AccessTokenResponse | null> {
     const refreshToken = this.getStoredRefreshToken();
 
     if (!refreshToken) {
-      this.clearTokens();
+      this.clearAuthState();
       return of(null);
     }
 
     const request: RefreshRequest = { refreshToken };
 
-    return this.apiClient.refresh(request).pipe(
-      tap((response) => this.handleAuthResponse(response)),
-      catchError((error) => {
-        this.clearTokens();
-        return throwError(() => error);
+    return this.apiClient
+      .refresh(request)
+      .pipe(tap((response) => this.handleAuthResponse(response)));
+  }
+
+  /**
+   * Fetch current user profile from the server
+   * Uses custom /api/users/profile endpoint with extended user info (name, roles)
+   * Note: Error handling delegated to caller (login/tryRestoreSession)
+   */
+  fetchCurrentUser(): Observable<UserProfileDto> {
+    return this.apiClient.getUserProfile().pipe(
+      tap((profile) => {
+        this.sessionStore.setUser(profile);
+        this.sessionStore.setRoles(profile.roles);
       })
     );
   }
@@ -122,8 +129,7 @@ export class AuthService {
    * Logout - clear all tokens and redirect to login
    */
   logout(): void {
-    this.clearTokens();
-    this.sessionStore.clearSession();
+    this.clearAuthState();
     this.router.navigate(['/login']);
   }
 
@@ -157,24 +163,16 @@ export class AuthService {
     return !!this.getStoredRefreshToken();
   }
 
-  /**
-   * Fetch current user profile from the server
-   * Uses custom /api/users/profile endpoint with extended user info (name, roles)
-   */
-  fetchCurrentUser(): Observable<UserProfileDto> {
-    return this.apiClient.getUserProfile().pipe(
-      tap((profile) => {
-        this.sessionStore.setUser(profile);
-        this.sessionStore.setRoles(profile.roles);
-      }),
-      catchError((error) => {
-        this.clearTokens();
-        return throwError(() => error);
-      })
-    );
-  }
-
   // Private Methods
+
+  /**
+   * Clear authentication state (tokens + session)
+   * Centralized cleanup to avoid code duplication
+   */
+  private clearAuthState(): void {
+    this.clearTokens();
+    this.sessionStore.clearSession();
+  }
 
   /**
    * Handle successful auth response - store tokens
@@ -222,7 +220,7 @@ export class AuthService {
       }
     } catch {
       // Refresh or profile fetch failed, clear everything - user needs to login again
-      this.clearTokens();
+      this.clearAuthState();
     }
   }
 

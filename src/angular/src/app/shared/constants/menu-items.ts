@@ -1,4 +1,4 @@
-import { SessionStore } from '../../core/auth/session.store';
+import { SessionStore } from '../../core/state';
 
 export interface NavMenuItem {
   label: string;

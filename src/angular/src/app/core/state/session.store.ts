@@ -12,7 +12,7 @@ import { UserProfileDto } from '../api/api-client';
  * - User info must be loaded (not null)
  * - Email must exist (required field from Identity API)
  *
- * UserProfileDto contains: id, email, firstName, lastName, fullName, roles, isEmailConfirmed
+ * UserProfileDto contains: id, email, firstName, lastName, fullName, tenantName, roles, isEmailConfirmed
  */
 @Injectable({
   providedIn: 'root',
@@ -35,8 +35,26 @@ export class SessionStore {
   });
 
   readonly isEmailConfirmed = computed(() => this.#user()?.isEmailConfirmed ?? false);
-  readonly fullName = computed(() => this.#user()?.fullName ?? '');
-  readonly email = computed(() => this.#user()?.email ?? '');
+
+  /**
+   * Get user initials for avatar badge
+   * Returns first letter of firstName + first letter of lastName
+   * Returns null if both names are empty
+   */
+  readonly userInitials = computed(() => {
+    const user = this.#user();
+    if (!user) return null;
+
+    const first = user.firstName;
+    const last = user.lastName;
+
+    if (!first && !last) return null;
+
+    const firstInitial = first ? first.charAt(0).toUpperCase() : '';
+    const lastInitial = last ? last.charAt(0).toUpperCase() : '';
+
+    return `${firstInitial}${lastInitial}`.trim() || null;
+  });
 
   // State mutations
   setUser(user: UserProfileDto): void {
