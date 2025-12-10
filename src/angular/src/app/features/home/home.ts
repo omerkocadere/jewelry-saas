@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { AuthService } from '@core/auth/auth.service';
-import { SessionStore } from '@core/auth/session.store';
+import { SessionStore } from '@core/state';
 
 /**
  * Home page for authenticated users (non-SuperAdmin).

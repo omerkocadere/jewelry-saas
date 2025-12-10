@@ -9,7 +9,7 @@ import {
   RegisterUserCommand,
   UserProfileDto,
 } from '../api/api-client';
-import { SessionStore } from './session.store';
+import { SessionStore } from '../state';
 
 /**
  * Authentication Service

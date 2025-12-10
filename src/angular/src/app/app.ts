@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { ErrorStore } from './core/ui/error.store';
 import { DialogStore } from './core/ui/dialog.store';
-import { SessionStore } from './core/auth/session.store';
+import { SessionStore } from './core/state';
 import { PRIMENG_OVERLAY_IMPORTS } from './shared/modules/primeng-overlay.collection';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';

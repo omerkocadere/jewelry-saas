@@ -9,7 +9,7 @@ import { inject, isDevMode } from '@angular/core';
 import { Router } from '@angular/router';
 import { from, throwError } from 'rxjs';
 import { catchError, finalize, mergeMap, tap } from 'rxjs/operators';
-import { SessionStore } from '../auth';
+import { SessionStore } from '../state';
 import { ProblemDetails } from '../models';
 import { MessageHelper } from '../services';
 import { DialogStore, ErrorStore } from '../ui';

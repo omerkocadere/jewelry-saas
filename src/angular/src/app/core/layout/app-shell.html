@@ -62,7 +62,7 @@
         <!-- Avatar: User Initials or Icon -->
         @if (userInitials(); as initials) {
         <div
-          class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
+          class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
         >
           {{ initials }}
         </div>
@@ -157,3 +157,12 @@
   </div>
 </aside>
 }
+
+<!-- Main Content Area (Below Menubar) -->
+<main
+  class="min-h-[calc(100vh-4rem)] p-4 pt-16 transition-all duration-300"
+  [class.ml-64]="!isMobile() && !sidebarCollapsed()"
+  [class.ml-16]="!isMobile() && sidebarCollapsed()"
+>
+  <router-outlet />
+</main>

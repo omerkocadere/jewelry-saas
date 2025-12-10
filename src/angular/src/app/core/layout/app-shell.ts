@@ -1,51 +1,49 @@
 import { Component, inject, computed } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { DrawerModule } from 'primeng/drawer';
 import { ButtonModule } from 'primeng/button';
-import { SessionStore } from '../../../../core/auth/session.store';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { NavStore } from '../nav.store';
-import { getMenuItems, getUserRoleBadge } from '../../../constants/menu-items';
+import { SessionStore } from '../state';
+import { AuthService } from '../auth/auth.service';
+import { NavigationStore } from '../state';
+import { getMenuItems, getUserRoleBadge } from '../../shared/constants/menu-items';
 
 /**
- * NavSidebar Component - Unified sidebar for desktop and mobile
+ * App Shell Component - Main layout wrapper for authenticated routes
  *
- * Design matching screenshot:
- * - Dark sidebar on left
- * - Vertical menu items with icons (MODEL-DRIVEN via factory)
- * - User profile at top
- * - Logout at bottom
- * - Desktop: Always visible, can collapse to icon-only
- * - Mobile: Drawer overlay
+ * Combines navigation (topbar + sidebar) with content area
+ * Design: Enterprise SaaS with glass topbar effect
+ * - Desktop: Fixed left sidebar with collapse toggle
+ * - Mobile: Drawer overlay with hamburger menu
  */
 @Component({
-  selector: 'app-nav-sidebar',
-  imports: [CommonModule, DrawerModule, ButtonModule, RouterLink, RouterLinkActive],
-  templateUrl: './nav-sidebar.html',
+  selector: 'app-shell',
+  imports: [CommonModule, RouterOutlet, DrawerModule, ButtonModule, RouterLink, RouterLinkActive],
+  templateUrl: './app-shell.html',
+  styleUrl: './app-shell.css',
 })
-export class NavSidebarComponent {
+export class AppShellComponent {
   private readonly sessionStore = inject(SessionStore);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly navStore = inject(NavStore);
+  private readonly navStore = inject(NavigationStore);
 
   // Expose signals
   readonly isMobile = this.navStore.isMobile;
   readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
-  readonly sidebarVisible = this.navStore.sidebarVisible; // Direct signal exposure
+  readonly sidebarVisible = this.navStore.sidebarVisible;
 
-  // Direct user signal access (cleaner than individual computed)
+  // Direct user signal access
   readonly user = this.sessionStore.user;
   readonly userInitials = this.sessionStore.userInitials;
   readonly roleBadge = computed(() => getUserRoleBadge(this.sessionStore));
 
-  // Toggle button rotation (mobile: drawer closed = rotate, desktop: sidebar collapsed = rotate)
+  // Toggle button rotation
   readonly toggleRotation = computed(() =>
     this.isMobile() ? !this.sidebarVisible() : this.sidebarCollapsed()
   );
 
-  // Menu items (returns array with label, icon, routerLink)
+  // Menu items
   readonly menuItems = computed(() => getMenuItems(this.sessionStore));
 
   /**

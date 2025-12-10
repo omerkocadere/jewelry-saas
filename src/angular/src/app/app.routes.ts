@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
-import { LayoutComponent } from './shared/components/navigation/layout/layout';
+import { AppShellComponent } from './core/layout';
 
 export const routes: Routes = [
   // Public routes (no layout)
@@ -32,7 +32,7 @@ export const routes: Routes = [
   // Authenticated routes (with layout wrapper)
   {
     path: '',
-    component: LayoutComponent,
+    component: AppShellComponent,
     canActivate: [authGuard],
     children: [
       {
