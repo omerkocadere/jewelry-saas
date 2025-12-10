@@ -31,7 +31,7 @@ public class AuditableEntityInterceptor(TimeProvider timeProvider, ICurrentUser 
             .ChangeTracker.Entries<IAuditableEntity>()
             .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified);
 
-        var now = timeProvider.GetLocalNow();
+        var now = timeProvider.GetUtcNow();
         var currentUserId = userContext.UserId;
 
         foreach (var entry in entries)

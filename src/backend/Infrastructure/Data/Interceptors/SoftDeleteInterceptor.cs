@@ -37,7 +37,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             .Where(e => e.State == EntityState.Deleted)
             .ToList();
 
-        var now = timeProvider.GetLocalNow();
+        var now = timeProvider.GetUtcNow();
         var currentUserId = userContext.UserId;
 
         foreach (var entry in softDeleteEntries)

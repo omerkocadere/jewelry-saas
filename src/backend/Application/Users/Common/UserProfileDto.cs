@@ -11,7 +11,7 @@ public sealed record UserProfileDto
     public required string FirstName { get; init; }
     public required string LastName { get; init; }
     public required string FullName { get; init; }
-    public required string TenantName { get; set; }
+    public required string TenantName { get; init; }
     public required bool IsEmailConfirmed { get; init; }
     public required IReadOnlyList<string> Roles { get; init; }
     public DateTimeOffset? LastLoginAt { get; init; }
