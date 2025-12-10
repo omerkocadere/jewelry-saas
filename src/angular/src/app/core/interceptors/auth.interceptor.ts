@@ -5,7 +5,7 @@ import {
   HttpInterceptorFn,
   HttpRequest,
 } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
@@ -16,12 +16,6 @@ import { AuthService } from '../auth/auth.service';
  */
 let isRefreshing = false;
 const refreshTokenSubject = new BehaviorSubject<string | null>(null);
-
-/**
- * Auth-related API path segments.
- * Used to identify auth requests that need special handling.
- */
-export const AUTH_PATHS = ['/identity', '/register'] as const;
 
 /**
  * Auth endpoints that don't require authorization header.
@@ -73,9 +67,16 @@ export const authInterceptor: HttpInterceptorFn = (
 
 /**
  * Check if the URL is an API request (matches environment.apiUrl)
+ * Security: Only our API domain to prevent sending tokens to external URLs
+ * Supports both production and local development URLs
  */
 function isApiRequest(url: string): boolean {
-  return url.startsWith(environment.apiUrl) || url.startsWith('/api');
+  const matchesApiUrl = url.startsWith(environment.apiUrl);
+  const matchesLocalUrl = !environment.production && environment.localUrl 
+    ? url.startsWith(environment.localUrl) 
+    : false;
+  
+  return matchesApiUrl || matchesLocalUrl;
 }
 
 /**
@@ -99,6 +100,8 @@ function addTokenToRequest<T>(req: HttpRequest<T>, token: string): HttpRequest<T
 /**
  * Handle 401 error by attempting token refresh.
  * Queues subsequent requests while refresh is in progress.
+ *
+ * Angular best practice: Centralized error recovery with proper cleanup
  */
 function handle401Error(
   req: HttpRequest<unknown>,
@@ -126,10 +129,12 @@ function handle401Error(
           return next(addTokenToRequest(req, response.accessToken));
         }
 
+        // No valid token received, logout
         authService.logout();
         return EMPTY;
       }),
-      catchError(() => {
+      catchError((error) => {
+        // Cleanup and logout on refresh failure
         isRefreshing = false;
         authService.logout();
         return EMPTY;

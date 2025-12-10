@@ -13,7 +13,12 @@ import { SessionStore } from '../auth';
 import { ProblemDetails } from '../models';
 import { MessageHelper } from '../services';
 import { DialogStore, ErrorStore } from '../ui';
-import { AUTH_PATHS } from './auth.interceptor';
+
+/**
+ * Auth-related API path segments.
+ * Used to suppress error toasts for auth-related requests (handled by components)
+ */
+const AUTH_PATHS = ['/identity', '/register'] as const;
 
 // Token to suppress error toast for specific requests
 export const SUPPRESS_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
