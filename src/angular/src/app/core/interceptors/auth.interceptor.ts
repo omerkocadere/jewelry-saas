@@ -72,10 +72,9 @@ export const authInterceptor: HttpInterceptorFn = (
  */
 function isApiRequest(url: string): boolean {
   const matchesApiUrl = url.startsWith(environment.apiUrl);
-  const matchesLocalUrl = !environment.production && environment.localUrl 
-    ? url.startsWith(environment.localUrl) 
-    : false;
-  
+  const matchesLocalUrl =
+    !environment.production && environment.localUrl ? url.startsWith(environment.localUrl) : false;
+
   return matchesApiUrl || matchesLocalUrl;
 }
 

@@ -106,9 +106,9 @@ export class AuthService {
 
     const request: RefreshRequest = { refreshToken };
 
-    return this.apiClient.refresh(request).pipe(
-      tap((response) => this.handleAuthResponse(response))
-    );
+    return this.apiClient
+      .refresh(request)
+      .pipe(tap((response) => this.handleAuthResponse(response)));
   }
 
   /**
