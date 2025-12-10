@@ -38,6 +38,12 @@ public class ApplicationUserClaimsPrincipalFactory(
         if (user.TenantId.HasValue)
         {
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
+
+            // Add tenant name if tenant is loaded
+            if (user.Tenant is not null)
+            {
+                identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantNameClaimType, user.Tenant.Name));
+            }
         }
 
         return identity;

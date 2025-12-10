@@ -21,5 +21,7 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 
     public int? TenantId => httpContextAccessor.HttpContext?.User.GetTenantId();
 
+    public string? TenantName => httpContextAccessor.HttpContext?.User.GetTenantName();
+
     public bool IsSuperAdmin => httpContextAccessor.HttpContext?.User.IsSuperAdmin() ?? false;
 }

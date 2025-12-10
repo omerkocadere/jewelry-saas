@@ -47,19 +47,32 @@
       <div
         class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer transition-colors border border-transparent hover:border-surface-200"
       >
+        <!-- User Info: Tenant Name (top) + User Name (bottom) -->
         <div class="text-right hidden sm:block">
-          <div class="text-sm font-semibold text-surface-900">
-            {{ userFullName() || userEmail() }}
+          @if (user()?.tenantName; as tenantName) {
+          <div class="text-xs font-medium text-surface-600">
+            {{ tenantName }}
           </div>
-          @if (roleBadge()) {
-          <div class="text-xs font-medium text-amber-600">{{ roleBadge() }}</div>
           }
+          <div class="text-sm font-semibold text-surface-900">
+            {{ user()?.firstName }} {{ user()?.lastName }}
+          </div>
         </div>
+
+        <!-- Avatar: User Initials or Icon -->
+        @if (userInitials(); as initials) {
         <div
-          class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
+          class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
         >
-          {{ getUserInitials() }}
+          {{ initials }}
         </div>
+        } @else {
+        <div
+          class="w-9 h-9 rounded-full bg-surface-200 flex items-center justify-center text-surface-600"
+        >
+          <i class="pi pi-user"></i>
+        </div>
+        }
       </div>
     </div>
   </div>

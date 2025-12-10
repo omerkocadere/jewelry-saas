@@ -20,6 +20,12 @@ public interface ICurrentUser
     int? TenantId { get; }
 
     /// <summary>
+    /// The tenant name the user belongs to.
+    /// Null for SuperAdmin users who don't belong to a specific tenant.
+    /// </summary>
+    string? TenantName { get; }
+
+    /// <summary>
     /// Whether the current user is a SuperAdmin with full system access.
     /// </summary>
     bool IsSuperAdmin { get; }

@@ -35,9 +35,9 @@ export class NavSidebarComponent {
   readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
   readonly sidebarVisible = this.navStore.sidebarVisible; // Direct signal exposure
 
-  // User display info
-  readonly userFullName = this.sessionStore.fullName;
-  readonly userEmail = this.sessionStore.email;
+  // Direct user signal access (cleaner than individual computed)
+  readonly user = this.sessionStore.user;
+  readonly userInitials = this.sessionStore.userInitials;
   readonly roleBadge = computed(() => getUserRoleBadge(this.sessionStore));
 
   // Toggle button rotation (mobile: drawer closed = rotate, desktop: sidebar collapsed = rotate)
@@ -63,22 +63,6 @@ export class NavSidebarComponent {
     if (this.isMobile()) {
       this.navStore.sidebarVisible.set(false);
     }
-  }
-
-  /**
-   * Get user initials for avatar
-   */
-  getUserInitials(): string {
-    const name = this.userFullName();
-    if (name) {
-      const parts = name.trim().split(' ');
-      if (parts.length >= 2) {
-        return (parts[0][0] + parts.at(-1)?.[0]).toUpperCase();
-      }
-      return parts[0].substring(0, 2).toUpperCase();
-    }
-    const email = this.userEmail();
-    return email ? email.substring(0, 2).toUpperCase() : 'U';
   }
 
   /**
