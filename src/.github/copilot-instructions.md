@@ -68,7 +68,8 @@ return result.Match(Results.Ok, CustomResults.Problem);
 
 **CRITICAL**: Always use custom interfaces from `Application/Common/Interfaces/Messaging/`, NOT raw MediatR interfaces.
 
-**File Organization**: 
+**File Organization**:
+
 - Command/Query + Handler → **same file**
 - Validator → **separate file** (`{Command}Validator.cs`)
 
@@ -315,10 +316,12 @@ export class ProductsComponent {
 ### Multi-Tenant Security
 
 **Current Model (MVP)**:
+
 - User.Id is the tenant identifier
 - Each Store belongs to a User (StoreOwnerId)
 
 **Tenant Isolation Rules**:
+
 - Every query MUST filter by tenant identifier (User.Id)
 - Never trust client-provided tenant ID - derive from auth claims
 - Use EF Core query filters for automatic tenant filtering
