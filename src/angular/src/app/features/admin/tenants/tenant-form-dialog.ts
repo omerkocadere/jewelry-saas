@@ -1,5 +1,4 @@
-import { CommonModule } from '@angular/common';
-import { Component, effect, inject, input, model, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -7,6 +6,7 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
+import { finalize } from 'rxjs';
 import { Client, TenantDto } from '../../../core/api/api-client';
 import { MessageHelper } from '../../../core/services/message.helper';
 import { ErrorStore } from '../../../core/ui';
@@ -15,7 +15,6 @@ import { FieldErrors } from '../../../shared/components/field-errors/field-error
 @Component({
   selector: 'app-tenant-form-dialog',
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     DialogModule,
     ButtonModule,
@@ -38,8 +37,10 @@ export class TenantFormDialog {
   saved = output<void>();
 
   readonly loading = signal(false);
-  readonly isEditMode = signal(false);
-  readonly dialogTitle = signal('Yeni Kiracı Oluştur');
+  readonly isEditMode = computed(() => !!this.tenant());
+  readonly dialogTitle = computed(() =>
+    this.isEditMode() ? 'Kiracıyı Düzenle' : 'Yeni Kiracı Oluştur'
+  );
 
   readonly tenantForm = this.fb.group({
     name: ['Trial Tenant', [Validators.required, Validators.maxLength(200)]],
@@ -53,37 +54,24 @@ export class TenantFormDialog {
       const tenantData = this.tenant();
 
       if (tenantData) {
-        this.isEditMode.set(true);
-        this.dialogTitle.set('Kiracıyı Düzenle');
         this.tenantForm.patchValue(tenantData);
       } else {
-        this.isEditMode.set(false);
-        this.dialogTitle.set('Yeni Kiracı Oluştur');
         this.tenantForm.reset();
       }
 
-      this.loading() ? this.tenantForm.disable() : this.tenantForm.enable();
       this.errorStore.clearErrors();
     });
   }
 
   onSubmit(): void {
-    this.tenantForm.markAllAsTouched();
-
     if (this.tenantForm.invalid) {
+      this.tenantForm.markAllAsTouched();
       return;
     }
 
     this.loading.set(true);
     this.errorStore.clearErrors();
-
-    const formValue = this.tenantForm.value;
-    const command = {
-      name: formValue.name!,
-      description: formValue.description || undefined,
-      contactEmail: formValue.contactEmail || undefined,
-      contactPhone: formValue.contactPhone || undefined,
-    };
+    const formValue = this.tenantForm.getRawValue();
 
     const successMessage = this.isEditMode()
       ? 'Kiracı başarıyla güncellendi'
@@ -101,10 +89,14 @@ export class TenantFormDialog {
 
     if (this.isEditMode()) {
       this.api
-        .updateTenant(this.tenant()!.id, { ...command })
-        .subscribe({ next: handleSuccess, complete: handleComplete });
+        .updateTenant(this.tenant()!.id, formValue)
+        .pipe(finalize(handleComplete))
+        .subscribe({ next: handleSuccess });
     } else {
-      this.api.createTenant(command).subscribe({ next: handleSuccess, complete: handleComplete });
+      this.api
+        .createTenant(formValue)
+        .pipe(finalize(handleComplete))
+        .subscribe({ next: handleSuccess });
     }
   }
 

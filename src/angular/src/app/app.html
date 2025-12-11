@@ -51,7 +51,18 @@
 </p-dialog>
 
 <!-- 2. Toast Messages (Managed by MessageHelper) -->
-<p-toast position="bottom-right" />
+<p-toast
+  position="bottom-right"
+  [breakpoints]="{
+    '640px': {
+      width: '70%',
+    },
+    bottom: '0px' 
+  }"
+/>
 
 <!-- 3. Confirm Dialog (Managed by ConfirmationHelper) -->
-<p-confirmDialog [blockScroll]="false" />
+<p-confirmDialog
+  [blockScroll]="false"
+  styleClass="max-w-sm  sm:max-w-3xl"
+/>
