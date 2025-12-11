@@ -62,6 +62,7 @@ export class TenantFormDialog {
         this.tenantForm.reset();
       }
 
+      this.loading() ? this.tenantForm.disable() : this.tenantForm.enable();
       this.errorStore.clearErrors();
     });
   }
@@ -100,12 +101,10 @@ export class TenantFormDialog {
 
     if (this.isEditMode()) {
       this.api
-        .updateTenant(this.tenant()!.id, { id: this.tenant()!.id, ...command })
+        .updateTenant(this.tenant()!.id, { ...command })
         .subscribe({ next: handleSuccess, complete: handleComplete });
     } else {
-      this.api
-        .createTenant(command)
-        .subscribe({ next: handleSuccess, complete: handleComplete });
+      this.api.createTenant(command).subscribe({ next: handleSuccess, complete: handleComplete });
     }
   }
 

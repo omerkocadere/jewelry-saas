@@ -25,7 +25,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         builder.Property(t => t.ContactPhone).HasMaxLength(50);
 
-        // Index on IsActive for filtering
+        // Indexes for filtering
         builder.HasIndex(t => t.IsActive);
 
         // Configure Users relationship (IUser → ApplicationUser)

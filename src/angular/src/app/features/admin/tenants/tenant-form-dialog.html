@@ -5,14 +5,15 @@
   [closable]="!loading()"
   [closeOnEscape]="!loading()"
   [dismissableMask]="!loading()"
+  [draggable]="false"
   [style]="{ width: '600px' }"
 >
-  <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
+  <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
     <!-- Tenant Name -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input pInputText id="name" formControlName="name" class="w-full" [disabled]="loading()" />
-        <label for="name">Kiracı Adı *</label>
+        <input pInputText id="name" formControlName="name" class="w-full" />
+        <label for="name">Kiracı Adı</label>
       </p-floatlabel>
       <app-field-errors for="name" label="Kiracı adı" />
     </div>
@@ -26,7 +27,6 @@
           formControlName="description"
           rows="3"
           class="w-full"
-          [disabled]="loading()"
         ></textarea>
         <label for="description">Açıklama</label>
       </p-floatlabel>
@@ -36,28 +36,16 @@
     <!-- Contact Email -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input
-          pInputText
-          id="contactEmail"
-          formControlName="contactEmail"
-          class="w-full"
-          [disabled]="loading()"
-        />
-        <label for="contactEmail">İletişim Email</label>
+        <input pInputText id="contactEmail" formControlName="contactEmail" class="w-full" />
+        <label for="contactEmail">İletişim E-posta</label>
       </p-floatlabel>
-      <app-field-errors for="contactEmail" label="Email" />
+      <app-field-errors for="contactEmail" label="E-posta" />
     </div>
 
     <!-- Contact Phone -->
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
-        <input
-          pInputText
-          id="contactPhone"
-          formControlName="contactPhone"
-          class="w-full"
-          [disabled]="loading()"
-        />
+        <input pInputText id="contactPhone" formControlName="contactPhone" class="w-full" />
         <label for="contactPhone">İletişim Telefonu</label>
       </p-floatlabel>
       <app-field-errors for="contactPhone" label="Telefon" />

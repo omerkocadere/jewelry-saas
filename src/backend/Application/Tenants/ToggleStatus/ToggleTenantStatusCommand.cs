@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Tenants.ToggleStatus;
@@ -5,7 +6,7 @@ namespace KuyumSmart.Application.Tenants.ToggleStatus;
 /// <summary>
 /// Command to activate or deactivate a tenant (SuperAdmin only).
 /// </summary>
-public record ToggleTenantStatusCommand(int Id, bool IsActive) : ICommand;
+public record ToggleTenantStatusCommand([property: JsonIgnore] int Id, bool IsActive) : ICommand;
 
 public class ToggleTenantStatusCommandHandler(IApplicationDbContext dbContext)
     : ICommandHandler<ToggleTenantStatusCommand>

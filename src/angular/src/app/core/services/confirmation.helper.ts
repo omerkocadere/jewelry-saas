@@ -24,8 +24,7 @@ export class ConfirmationHelper {
     this.showDialog({
       header: options?.header ?? 'Silme Onayı',
       message:
-        options?.message ??
-        'Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.',
+        options?.message ?? 'Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.',
       icon: 'pi pi-exclamation-triangle',
       acceptIcon: 'pi pi-trash',
       acceptLabel: 'Sil',

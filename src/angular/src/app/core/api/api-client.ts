@@ -1661,7 +1661,6 @@ export interface TenantDto {
 }
 
 export interface ToggleTenantStatusCommand {
-    id: number;
     isActive: boolean;
 
     [key: string]: any;
@@ -1688,7 +1687,6 @@ export interface TwoFactorResponse {
 }
 
 export interface UpdateTenantCommand {
-    id: number;
     name: string;
     description: string | undefined;
     contactEmail: string | undefined;

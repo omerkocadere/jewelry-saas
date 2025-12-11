@@ -25,7 +25,7 @@ import { TenantFormDialog } from './tenant-form-dialog';
     FloatLabelModule,
     SelectModule,
     TooltipModule,
-    TenantFormDialog
+    TenantFormDialog,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
@@ -38,7 +38,7 @@ export class Tenants implements OnInit {
 
   // Filter form
   filterForm = new FormGroup({
-    searchTerm: new FormControl(null),
+    searchTerm: new FormControl<string | null>(null),
     isActive: new FormControl<boolean | null>(null),
   });
 
@@ -71,7 +71,7 @@ export class Tenants implements OnInit {
 
   onTenantSaved(): void {
     this.dialogVisible.set(false);
-    // this.tenantsTable.reload();
+    this.tenantsTable.reload();
   }
 
   toggleTenantStatus(tenant: TenantDto): void {
