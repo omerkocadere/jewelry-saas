@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
+import { InputMask } from 'primeng/inputmask';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
@@ -19,6 +20,7 @@ import { FieldErrors } from '../../../shared/components/field-errors/field-error
     DialogModule,
     ButtonModule,
     InputTextModule,
+    InputMask,
     FloatLabelModule,
     TextareaModule,
     MessageModule,
