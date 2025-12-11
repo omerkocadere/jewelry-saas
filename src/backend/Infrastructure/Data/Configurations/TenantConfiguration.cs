@@ -25,8 +25,10 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         builder.Property(t => t.ContactPhone).HasMaxLength(50);
 
-        // Indexes for filtering
+        // Indexes for filtering and search
         builder.HasIndex(t => t.IsActive);
+        builder.HasIndex(t => t.Name); // Improves scan performance even with Contains
+        builder.HasIndex(t => t.ContactEmail); // Improves scan performance even with Contains
 
         // Configure Users relationship (IUser → ApplicationUser)
         builder
