@@ -19,7 +19,7 @@
     <button
       type="button"
       (click)="toggleSidebar()"
-      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-200 absolute -right-4 bg-surface-0 border border-surface-200 shadow-sm"
+      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0 border border-surface-200 shadow-sm"
       [class.rotate-180]="toggleRotation()"
       aria-label="Toggle sidebar"
     >
@@ -33,7 +33,7 @@
       <!-- Notifications Button -->
       <button
         type="button"
-        class="cursor-pointer relative w-9 h-9 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-colors"
+        class="cursor-pointer relative w-9 h-9 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900"
       >
         <i class="pi pi-bell text-lg"></i>
         <span
@@ -45,7 +45,7 @@
 
       <!-- User Profile Dropdown -->
       <div
-        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer transition-colors border border-transparent hover:border-surface-200"
+        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200"
       >
         <!-- User Info: Tenant Name (top) + User Name (bottom) -->
         <div class="text-right hidden sm:block">
@@ -81,7 +81,7 @@
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
 <!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
-<p-drawer [(visible)]="sidebarVisible" position="left">
+<p-drawer [(visible)]="drawerVisible" position="left">
   <!-- Custom Header -->
   <ng-template #header>
     <div class="flex items-center gap-2.5 px-2">
@@ -92,17 +92,53 @@
 
   <!-- Navigation Menu -->
   <nav class="flex flex-col gap-1 py-2" aria-label="Ana navigasyon">
-    @for (item of menuItems(); track item.label) {
+    @for (item of menuItems(); track item.label) { @if (item.children && item.children.length > 0) {
+    <!-- Parent Menu Item (with children) -->
+    <div class="flex flex-col gap-1">
+      <button
+        type="button"
+        (click)="toggleMenuItem(item)"
+        class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left"
+      >
+        <div class="flex items-center gap-3">
+          <i [class]="item.icon + ' text-lg'"></i>
+          <span class="font-medium text-sm">{{ item.label }}</span>
+        </div>
+        <i
+          class="pi pi-chevron-down text-xs transition-transform duration-200"
+          [class.rotate-180]="isExpanded(item)"
+        ></i>
+      </button>
+
+      <!-- Child Menu Items -->
+      @if (isExpanded(item)) {
+      <div class="flex flex-col gap-1 pl-4 mt-1">
+        @for (child of item.children; track child.label) {
+        <a
+          [routerLink]="child.routerLink"
+          routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+          class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50"
+          (click)="navigate(child.routerLink!)"
+        >
+          <i [class]="child.icon + ' text-base shrink-0'" routerLinkActive="text-primary"></i>
+          <span class="font-medium text-sm">{{ child.label }}</span>
+        </a>
+        }
+      </div>
+      }
+    </div>
+    } @else {
+    <!-- Simple Menu Item (no children) -->
     <a
       [routerLink]="item.routerLink"
       routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
       class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
-      (click)="navigate(item.routerLink)"
+      (click)="navigate(item.routerLink!)"
     >
       <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
       <span class="font-medium text-sm">{{ item.label }}</span>
     </a>
-    }
+    } }
   </nav>
 
   <!-- Footer: Logout -->
@@ -128,19 +164,59 @@
 >
   <!-- Navigation Menu -->
   <nav class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto" aria-label="Ana navigasyon">
-    @for (item of menuItems(); track item.label) {
+    @for (item of menuItems(); track item.label) { @if (item.children && item.children.length > 0) {
+    <!-- Parent Menu Item (with children) -->
+    <div class="flex flex-col gap-1">
+      <button
+        type="button"
+        (click)="toggleMenuItem(item)"
+        class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left cursor-pointer"
+        [title]="sidebarCollapsed() ? item.label : ''"
+      >
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <i [class]="item.icon + ' text-lg shrink-0'"></i>
+          @if (!sidebarCollapsed()) {
+          <span class="font-medium truncate">{{ item.label }}</span>
+          }
+        </div>
+        @if (!sidebarCollapsed()) {
+        <i
+          class="pi pi-chevron-down text-xs transition-transform duration-200 shrink-0"
+          [class.rotate-180]="isExpanded(item)"
+        ></i>
+        }
+      </button>
+
+      <!-- Child Menu Items (only show when expanded and sidebar not collapsed) -->
+      @if (isExpanded(item) && !sidebarCollapsed()) {
+      <div class="flex flex-col gap-1 pl-4 mt-1">
+        @for (child of item.children; track child.label) {
+        <a
+          [routerLink]="child.routerLink"
+          routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+          class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
+        >
+          <i [class]="child.icon + ' text-base shrink-0'" routerLinkActive="text-primary"></i>
+          <span class="text-sm truncate">{{ child.label }}</span>
+        </a>
+        }
+      </div>
+      }
+    </div>
+    } @else {
+    <!-- Simple Menu Item (no children) -->
     <a
       [routerLink]="item.routerLink"
       routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
+      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
       [title]="sidebarCollapsed() ? item.label : ''"
     >
       <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
       @if (!sidebarCollapsed()) {
-      <span class="font-medium">{{ item.label }}</span>
+      <span class="font-medium truncate">{{ item.label }}</span>
       }
     </a>
-    }
+    } }
   </nav>
 
   <!-- Footer: Logout Button -->
@@ -160,7 +236,7 @@
 
 <!-- Main Content Area (Below Menubar) -->
 <main
-  class="min-h-[calc(100vh-4rem)] p-4 pt-16 transition-all duration-300"
+  class="min-h-screen p-4 pt-20 transition-all duration-300"
   [class.ml-64]="!isMobile() && !sidebarCollapsed()"
   [class.ml-16]="!isMobile() && sidebarCollapsed()"
 >

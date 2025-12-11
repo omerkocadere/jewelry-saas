@@ -1015,16 +1015,36 @@ export class Client {
     }
 
     /**
-     * Get all tenants
-     * @param includeInactive (optional) 
+     * Get all tenants with pagination and filtering
+     * @param isActive (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
      * @return OK
      */
-    getAllTenants(includeInactive?: boolean | undefined): Observable<TenantDto[]> {
+    getAllTenants(isActive?: boolean | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto> {
         let url_ = this.baseUrl + "/api/Tenants?";
-        if (includeInactive === null)
-            throw new globalThis.Error("The parameter 'includeInactive' cannot be null.");
-        else if (includeInactive !== undefined)
-            url_ += "includeInactive=" + encodeURIComponent("" + includeInactive) + "&";
+        if (isActive === null)
+            throw new globalThis.Error("The parameter 'isActive' cannot be null.");
+        else if (isActive !== undefined)
+            url_ += "IsActive=" + encodeURIComponent("" + isActive) + "&";
+        if (pageNumber === null)
+            throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
+        else if (pageNumber !== undefined)
+            url_ += "PageNumber=" + encodeURIComponent("" + pageNumber) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "PageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (orderBy === null)
+            throw new globalThis.Error("The parameter 'orderBy' cannot be null.");
+        else if (orderBy !== undefined)
+            url_ += "OrderBy=" + encodeURIComponent("" + orderBy) + "&";
+        if (searchTerm === null)
+            throw new globalThis.Error("The parameter 'searchTerm' cannot be null.");
+        else if (searchTerm !== undefined)
+            url_ += "SearchTerm=" + encodeURIComponent("" + searchTerm) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1042,14 +1062,14 @@ export class Client {
                 try {
                     return this.processGetAllTenants(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<TenantDto[]>;
+                    return _observableThrow(e) as any as Observable<PaginatedListOfTenantDto>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<TenantDto[]>;
+                return _observableThrow(response_) as any as Observable<PaginatedListOfTenantDto>;
         }));
     }
 
-    protected processGetAllTenants(response: HttpResponseBase): Observable<TenantDto[]> {
+    protected processGetAllTenants(response: HttpResponseBase): Observable<PaginatedListOfTenantDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1059,7 +1079,7 @@ export class Client {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantDto[];
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfTenantDto;
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -1532,6 +1552,18 @@ export interface MonthlyStatDto {
     [key: string]: any;
 }
 
+export interface PaginatedListOfTenantDto {
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    totalCount: number;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    items: TenantDto[];
+
+    [key: string]: any;
+}
+
 export interface ProblemDetails {
     type: string | undefined;
     title: string | undefined;
@@ -1629,7 +1661,6 @@ export interface TenantDto {
 }
 
 export interface ToggleTenantStatusCommand {
-    id: number;
     isActive: boolean;
 
     [key: string]: any;
@@ -1656,7 +1687,6 @@ export interface TwoFactorResponse {
 }
 
 export interface UpdateTenantCommand {
-    id: number;
     name: string;
     description: string | undefined;
     contactEmail: string | undefined;

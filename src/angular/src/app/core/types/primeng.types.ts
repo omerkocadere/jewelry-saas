@@ -1,16 +1,18 @@
 /**
- * Base severity values shared by all PrimeNG components
+ * Base severity values shared by most PrimeNG components
  */
 type BaseSeverity = 'success' | 'secondary' | 'info' | 'warn' | 'contrast';
 
 /**
- * PrimeNG severity for Tag/Badge components
- * Extracted from PrimeNG's official type definitions (Tag component)
- */
-export type PrimeNGTagSeverity = BaseSeverity | 'danger';
-
-/**
  * PrimeNG severity for Message/Toast components
- * Extracted from PrimeNG's official type definitions (Message component)
+ * Uses 'error' instead of 'danger'
+ * @see https://primeng.org/llms/components/toast.md
  */
 export type PrimeNGMessageSeverity = BaseSeverity | 'error';
+
+/**
+ * PrimeNG severity for Button/ConfirmDialog components
+ * Includes 'primary', 'danger', and 'help' in addition to base severities
+ * @see https://primeng.org/llms/components/confirmdialog.md
+ */
+export type PrimeNGButtonSeverity = BaseSeverity | 'primary' | 'danger' | 'help';

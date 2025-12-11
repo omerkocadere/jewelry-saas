@@ -1,298 +1,292 @@
-<div class="min-h-screen">
-  <div class="max-w-9xl mx-auto sm:px-6 lg:px-8 py-6">
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">SuperAdmin Dashboard</h1>
-        <p class="text-slate-500 text-sm sm:text-base mt-1">
-          Platform genel bakış ve istatistikler
-        </p>
-      </div>
-      <p-button
-        (onClick)="refresh()"
-        [disabled]="statsLoading() || healthLoading()"
-        [loading]="statsLoading() || healthLoading()"
-        icon="pi pi-refresh"
-        label="Yenile"
-        styleClass="self-start sm:self-auto"
-      />
+<div class="min-h-screen max-w-9xl mx-auto">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">SuperAdmin Dashboard</h1>
+      <p class="text-slate-500 text-sm sm:text-base mt-1">Platform genel bakış ve istatistikler</p>
     </div>
+    <p-button
+      (onClick)="refresh()"
+      [disabled]="statsLoading() || healthLoading()"
+      [loading]="statsLoading() || healthLoading()"
+      icon="pi pi-refresh"
+      label="Yenile"
+      styleClass="self-start sm:self-auto"
+    />
+  </div>
 
-    <!-- Error State -->
-    @if (error()) {
-    <div class="p-4 mb-6 bg-red-50 border border-red-200 rounded-lg">
-      <div class="flex items-center">
-        <i class="pi pi-exclamation-triangle text-red-600 mr-3 text-xl"></i>
-        <span class="text-red-700 text-sm sm:text-base">{{ error() }}</span>
-      </div>
+  <!-- Error State -->
+  @if (error()) {
+  <div class="p-4 mb-6 bg-red-50 border border-red-200 rounded-lg">
+    <div class="flex items-center">
+      <i class="pi pi-exclamation-triangle text-red-600 mr-3 text-xl"></i>
+      <span class="text-red-700 text-sm sm:text-base">{{ error() }}</span>
     </div>
-    }
+  </div>
+  }
 
-    <!-- Health Widget Skeleton -->
-    @if (healthLoading()) {
-    <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-      <div class="flex items-center justify-between mb-4">
-        <p-skeleton width="10rem" height="1.5rem" />
-        <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Harem Skeleton -->
-        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
-          <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            <!-- Gold Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-                </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
+  <!-- Health Widget Skeleton -->
+  @if (healthLoading()) {
+  <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+    <div class="flex items-center justify-between mb-4">
+      <p-skeleton width="10rem" height="1.5rem" />
+      <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Harem Skeleton -->
+      <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+        <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
+        <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+          <!-- Gold Skeleton -->
+          <div class="w-full sm:flex-1 min-w-0">
+            <div class="bg-white rounded-lg p-3 border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <p-skeleton width="6rem" height="1rem" />
+                <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+              </div>
+              <div class="space-y-2">
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="80%" height="0.75rem" />
               </div>
             </div>
-            <!-- USD Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-                </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
+          </div>
+          <!-- USD Skeleton -->
+          <div class="w-full sm:flex-1 min-w-0">
+            <div class="bg-white rounded-lg p-3 border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <p-skeleton width="6rem" height="1rem" />
+                <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+              </div>
+              <div class="space-y-2">
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="80%" height="0.75rem" />
               </div>
             </div>
           </div>
         </div>
-        <!-- Altinkaynak Skeleton -->
-        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
-          <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            <!-- Gold Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-                </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
+      </div>
+      <!-- Altinkaynak Skeleton -->
+      <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+        <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
+        <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+          <!-- Gold Skeleton -->
+          <div class="w-full sm:flex-1 min-w-0">
+            <div class="bg-white rounded-lg p-3 border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <p-skeleton width="6rem" height="1rem" />
+                <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+              </div>
+              <div class="space-y-2">
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="100%" height="0.75rem" />
+                <p-skeleton width="80%" height="0.75rem" />
               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-    }
+  </div>
+  }
 
-    <!-- System Health Widget -->
-    @if (!healthLoading() && health()) {
-    <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
-        <div class="flex items-center gap-3">
-          <span class="text-sm text-slate-500">
-            <i class="pi pi-clock"></i>
-            {{ health()!.timestamp | date : 'dd.MM.yyyy HH:mm:ss' }}
-          </span>
-          <p-tag
-            [value]="healthDisplay()!.label"
-            [severity]="healthDisplay()!.severity"
-            [icon]="healthDisplay()!.icon"
-          />
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        @for (provider of providers(); track provider.name) {
-        <app-provider-currency-card [data]="provider" />
-        }
+  <!-- System Health Widget -->
+  @if (!healthLoading() && health()) {
+  <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
+      <div class="flex items-center gap-3">
+        <i class="pi pi-clock text-slate-500"></i>
+        <span class="text-sm text-slate-500">
+          {{ health()!.timestamp | date : 'dd.MM.yyyy HH:mm:ss' }}
+        </span>
+        <p-tag
+          [value]="healthDisplay()!.label"
+          [severity]="healthDisplay()!.severity"
+          [icon]="healthDisplay()!.icon"
+        />
       </div>
     </div>
-    }
 
-    <!-- Stats Skeleton -->
-    @if (statsLoading()) {
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-      @for (i of [1, 2, 3, 4]; track i) {
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="60%" height="1rem" class="mb-2" />
-        <p-skeleton width="40%" height="2rem" class="mb-2" />
-        <p-skeleton width="50%" height="0.75rem" />
-      </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      @for (provider of providers(); track provider.name) {
+      <app-provider-currency-card [data]="provider" />
       }
     </div>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
-        <p-skeleton width="30%" height="1rem" class="mb-4" />
-        <p-skeleton height="16rem" />
-      </div>
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <p-skeleton width="50%" height="1.5rem" class="mb-2" />
-        <p-skeleton width="30%" height="1rem" class="mb-4" />
-        <p-skeleton height="16rem" />
-      </div>
-    </div>
-    <!-- Recent Tenants Table Skeleton -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-      <div class="p-4 sm:p-5 pb-2">
-        <p-skeleton width="12rem" height="1.5rem" class="mb-2" />
-        <p-skeleton width="8rem" height="1rem" />
-      </div>
-      <div class="p-4 pt-0 space-y-3">
-        @for (i of [1, 2, 3, 4, 5]; track i) {
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div class="flex-1">
-            <p-skeleton width="60%" height="1rem" class="mb-2" />
-            <p-skeleton width="40%" height="0.75rem" />
-          </div>
-          <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-        </div>
-        }
-      </div>
-    </div>
-    }
+  </div>
+  }
 
-    <!-- Data Loaded State -->
-    @if (!statsLoading() && stats()) {
-    <!-- Summary Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-3">
-      @for (card of summaryCards(); track card.title) {
-      <app-summary-card [data]="card" />
-      }
-    </div>
-
-    <!-- Charts Row -->
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-3">
-      @if (tenantChartCard()) {
-      <app-chart-card [config]="tenantChartCard()!" />
-      } @if (userChartCard()) {
-      <app-chart-card [config]="userChartCard()!" />
-      }
-    </div>
-
-    <!-- Recent Tenants Table -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-      <div class="p-4 sm:p-5 pb-2">
-        <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">
-          Son Kaydolan Kiracılar
-        </h3>
-        <p class="text-slate-500 text-xs sm:text-sm mt-1">En son 5 kiracı</p>
-      </div>
-
-      <!-- Desktop Table -->
-      <div class="hidden md:block p-4 pt-0">
-        <p-table
-          [value]="stats()!.recentTenants"
-          [tableStyle]="{ 'min-width': '100%' }"
-          size="small"
-          [stripedRows]="true"
-          [rowHover]="true"
-        >
-          <ng-template pTemplate="header">
-            <tr>
-              <th scope="col">Kiracı Adı</th>
-              <th scope="col">Durum</th>
-              <th scope="col">Kayıt Tarihi</th>
-              <th scope="col" class="text-center">Kullanıcı</th>
-              <th scope="col" class="text-center">Mağaza</th>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-tenant>
-            <tr class="p-selectable-row">
-              <td>
-                <span class="font-medium text-slate-700">{{ tenant.name }}</span>
-              </td>
-              <td>
-                <p-tag
-                  [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-                  [severity]="tenant.isActive ? 'success' : 'danger'"
-                />
-              </td>
-              <td class="text-slate-600">
-                {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
-              </td>
-              <td class="text-center">
-                <span
-                  class="inline-flex items-center justify-center w-8 h-8 bg-sky-100 text-sky-700 rounded-full text-sm font-semibold"
-                >
-                  {{ tenant.userCount }}
-                </span>
-              </td>
-              <td class="text-center">
-                <span
-                  class="inline-flex items-center justify-center w-8 h-8 bg-amber-100 text-amber-700 rounded-full text-sm font-semibold"
-                >
-                  {{ tenant.storeCount }}
-                </span>
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td colspan="5" class="text-center py-8">
-                <div class="flex flex-col items-center gap-2">
-                  <i class="pi pi-inbox text-4xl text-slate-300"></i>
-                  <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
-
-      <!-- Mobile Cards -->
-      <div class="md:hidden p-4 pt-0 space-y-3">
-        @for (tenant of stats()?.recentTenants ?? []; track tenant.id) {
-        <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
-          <div class="flex items-center justify-between mb-3">
-            <span class="font-semibold text-slate-800">{{ tenant.name }}</span>
-            <p-tag
-              [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-              [severity]="tenant.isActive ? 'success' : 'danger'"
-            />
-          </div>
-          <p class="text-xs text-slate-500 mb-3">
-            <i class="pi pi-calendar mr-1"></i>
-            {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
-          </p>
-          <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span
-                class="inline-flex items-center justify-center w-6 h-6 bg-sky-100 text-sky-700 rounded-full text-xs font-semibold"
-              >
-                {{ tenant.userCount }}
-              </span>
-              <span class="text-xs text-slate-500">Kullanıcı</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                class="inline-flex items-center justify-center w-6 h-6 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold"
-              >
-                {{ tenant.storeCount }}
-              </span>
-              <span class="text-xs text-slate-500">Mağaza</span>
-            </div>
-          </div>
-        </div>
-        } @empty {
-        <div class="flex flex-col items-center gap-2 py-8">
-          <i class="pi pi-inbox text-4xl text-slate-300"></i>
-          <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
-        </div>
-        }
-      </div>
+  <!-- Stats Skeleton -->
+  @if (statsLoading()) {
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+    @for (i of [1, 2, 3, 4]; track i) {
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <p-skeleton width="60%" height="1rem" class="mb-2" />
+      <p-skeleton width="40%" height="2rem" class="mb-2" />
+      <p-skeleton width="50%" height="0.75rem" />
     </div>
     }
   </div>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <p-skeleton width="50%" height="1.5rem" class="mb-2" />
+      <p-skeleton width="30%" height="1rem" class="mb-4" />
+      <p-skeleton height="16rem" />
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <p-skeleton width="50%" height="1.5rem" class="mb-2" />
+      <p-skeleton width="30%" height="1rem" class="mb-4" />
+      <p-skeleton height="16rem" />
+    </div>
+  </div>
+  <!-- Recent Tenants Table Skeleton -->
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+    <div class="p-4 sm:p-5 pb-2">
+      <p-skeleton width="12rem" height="1.5rem" class="mb-2" />
+      <p-skeleton width="8rem" height="1rem" />
+    </div>
+    <div class="p-4 pt-0 space-y-3">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex-1">
+          <p-skeleton width="60%" height="1rem" class="mb-2" />
+          <p-skeleton width="40%" height="0.75rem" />
+        </div>
+        <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+      </div>
+      }
+    </div>
+  </div>
+  }
+
+  <!-- Data Loaded State -->
+  @if (!statsLoading() && stats()) {
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-3">
+    @for (card of summaryCards(); track card.title) {
+    <app-summary-card [data]="card" />
+    }
+  </div>
+
+  <!-- Charts Row -->
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-3">
+    @if (tenantChartCard()) {
+    <app-chart-card [config]="tenantChartCard()!" />
+    } @if (userChartCard()) {
+    <app-chart-card [config]="userChartCard()!" />
+    }
+  </div>
+
+  <!-- Recent Tenants Table -->
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+    <div class="p-4 sm:p-5 pb-2">
+      <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">Son Kaydolan Kiracılar</h3>
+      <p class="text-slate-500 text-xs sm:text-sm mt-1">En son 5 kiracı</p>
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="hidden md:block p-4 pt-0">
+      <p-table
+        [value]="stats()!.recentTenants"
+        [tableStyle]="{ 'min-width': '100%' }"
+        size="small"
+        [stripedRows]="true"
+        [rowHover]="true"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Kiracı Adı</th>
+            <th scope="col">Durum</th>
+            <th scope="col">Kayıt Tarihi</th>
+            <th scope="col" class="text-center">Kullanıcı</th>
+            <th scope="col" class="text-center">Mağaza</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-tenant>
+          <tr class="p-selectable-row">
+            <td>
+              <span class="font-medium text-slate-700">{{ tenant.name }}</span>
+            </td>
+            <td>
+              <p-tag
+                [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
+                [severity]="tenant.isActive ? 'success' : 'danger'"
+              />
+            </td>
+            <td class="text-slate-600">
+              {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
+            </td>
+            <td class="text-center">
+              <span
+                class="inline-flex items-center justify-center w-8 h-8 bg-sky-100 text-sky-700 rounded-full text-sm font-semibold"
+              >
+                {{ tenant.userCount }}
+              </span>
+            </td>
+            <td class="text-center">
+              <span
+                class="inline-flex items-center justify-center w-8 h-8 bg-amber-100 text-amber-700 rounded-full text-sm font-semibold"
+              >
+                {{ tenant.storeCount }}
+              </span>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="5" class="text-center py-8">
+              <div class="flex flex-col items-center gap-2">
+                <i class="pi pi-inbox text-4xl text-slate-300"></i>
+                <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="md:hidden p-4 pt-0 space-y-3">
+      @for (tenant of stats()?.recentTenants ?? []; track tenant.id) {
+      <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold text-slate-800">{{ tenant.name }}</span>
+          <p-tag
+            [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
+            [severity]="tenant.isActive ? 'success' : 'danger'"
+          />
+        </div>
+        <p class="text-xs text-slate-500 mb-3">
+          <i class="pi pi-calendar mr-1"></i>
+          {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
+        </p>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span
+              class="inline-flex items-center justify-center w-6 h-6 bg-sky-100 text-sky-700 rounded-full text-xs font-semibold"
+            >
+              {{ tenant.userCount }}
+            </span>
+            <span class="text-xs text-slate-500">Kullanıcı</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span
+              class="inline-flex items-center justify-center w-6 h-6 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold"
+            >
+              {{ tenant.storeCount }}
+            </span>
+            <span class="text-xs text-slate-500">Mağaza</span>
+          </div>
+        </div>
+      </div>
+      } @empty {
+      <div class="flex flex-col items-center gap-2 py-8">
+        <i class="pi pi-inbox text-4xl text-slate-300"></i>
+        <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
+      </div>
+      }
+    </div>
+  </div>
+  }
 </div>

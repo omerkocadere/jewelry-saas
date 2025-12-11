@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Tenants.Update;
@@ -5,8 +6,13 @@ namespace KuyumSmart.Application.Tenants.Update;
 /// <summary>
 /// Command to update an existing tenant (SuperAdmin only).
 /// </summary>
-public record UpdateTenantCommand(int Id, string Name, string? Description, string? ContactEmail, string? ContactPhone)
-    : ICommand;
+public record UpdateTenantCommand(
+    [property: JsonIgnore] int Id,
+    string Name,
+    string? Description,
+    string? ContactEmail,
+    string? ContactPhone
+) : ICommand;
 
 public class UpdateTenantCommandHandler(IApplicationDbContext dbContext) : ICommandHandler<UpdateTenantCommand>
 {

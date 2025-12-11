@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ConfirmationService } from 'primeng/api';
 import { Observable, take } from 'rxjs';
+import { PrimeNGButtonSeverity } from '../types/primeng.types';
 import { MessageHelper } from './message.helper';
 
 @Injectable({
@@ -21,16 +22,15 @@ export class ConfirmationHelper {
     options?: { message?: string; header?: string; onSuccess?: () => void }
   ): void {
     this.showDialog({
-      header: options?.header ?? 'Confirm Deletion',
+      header: options?.header ?? 'Silme Onayı',
       message:
-        options?.message ??
-        'Are you sure you want to delete this item? This action cannot be undone.',
+        options?.message ?? 'Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.',
       icon: 'pi pi-exclamation-triangle',
       acceptIcon: 'pi pi-trash',
-      acceptLabel: 'Delete',
+      acceptLabel: 'Sil',
       acceptSeverity: 'danger',
       operation,
-      successMessage: 'Item deleted successfully',
+      successMessage: 'Kayıt başarıyla silindi',
       onSuccessCallback: options?.onSuccess,
     });
   }
@@ -44,14 +44,14 @@ export class ConfirmationHelper {
     options?: { message?: string; header?: string }
   ): void {
     this.showDialog({
-      header: options?.header ?? 'Confirm Removal',
-      message: options?.message ?? 'Are you sure you want to remove this item?',
+      header: options?.header ?? 'Kaldırma Onayı',
+      message: options?.message ?? 'Bu kaydı kaldırmak istediğinize emin misiniz?',
       icon: 'pi pi-exclamation-triangle',
       acceptIcon: 'pi pi-minus',
-      acceptLabel: 'Remove',
+      acceptLabel: 'Kaldır',
       acceptSeverity: 'danger',
       operation,
-      successMessage: 'Item removed successfully',
+      successMessage: 'Kayıt başarıyla kaldırıldı',
     });
   }
 
@@ -63,14 +63,14 @@ export class ConfirmationHelper {
     options?: { message?: string; header?: string }
   ): void {
     this.showDialog({
-      header: options?.header ?? 'Confirm Update',
-      message: options?.message ?? 'Are you sure you want to update this item?',
+      header: options?.header ?? 'Güncelleme Onayı',
+      message: options?.message ?? 'Bu kaydı güncellemek istediğinize emin misiniz?',
       icon: 'pi pi-question-circle',
       acceptIcon: 'pi pi-check',
-      acceptLabel: 'Update',
+      acceptLabel: 'Güncelle',
       acceptSeverity: 'warn',
       operation,
-      successMessage: 'Item updated successfully',
+      successMessage: 'Kayıt başarıyla güncellendi',
     });
   }
 
@@ -82,64 +82,43 @@ export class ConfirmationHelper {
     options?: { message?: string; header?: string }
   ): void {
     this.showDialog({
-      header: options?.header ?? 'Confirm Creation',
-      message: options?.message ?? 'Are you sure you want to create this item?',
+      header: options?.header ?? 'Oluşturma Onayı',
+      message: options?.message ?? 'Bu kaydı oluşturmak istediğinize emin misiniz?',
       icon: 'pi pi-info-circle',
       acceptIcon: 'pi pi-plus',
-      acceptLabel: 'Create',
+      acceptLabel: 'Oluştur',
       acceptSeverity: 'success',
       operation,
-      successMessage: 'Item created successfully',
+      successMessage: 'Kayıt başarıyla oluşturuldu',
     });
   }
 
   /**
    * Generic confirmation for custom scenarios.
    */
-  confirm(options: {
-    header?: string;
-    message?: string;
-    icon?: string;
-    acceptLabel?: string;
-    acceptIcon?: string;
-    // Senin yazdığın type definition (En doğrusu bu)
-    acceptSeverity?:
-      | 'primary'
-      | 'secondary'
-      | 'success'
-      | 'info'
-      | 'warn'
-      | 'danger'
-      | 'help'
-      | 'contrast';
-    rejectLabel?: string;
-    rejectIcon?: string;
-    accept?: () => void;
-    reject?: () => void;
-  }): void {
-    this.confirmationService.confirm({
-      header: options.header ?? 'Confirmation',
-      message: options.message ?? 'Please confirm to proceed.',
-      icon: options.icon ?? 'pi pi-exclamation-circle',
-
-      rejectIcon: options.rejectIcon ?? 'pi pi-times',
-      acceptIcon: options.acceptIcon ?? 'pi pi-check',
-
-      accept: options.accept,
-      reject: options.reject,
-
-      rejectButtonProps: {
-        label: options.rejectLabel ?? 'Cancel',
-        variant: 'outlined',
-        severity: 'secondary',
-        size: 'small',
-      },
-
-      acceptButtonProps: {
-        label: options.acceptLabel ?? 'Confirm',
-        severity: options.acceptSeverity ?? 'primary',
-        size: 'small',
-      },
+  confirm(
+    operation: () => Observable<unknown>,
+    options?: {
+      message?: string;
+      header?: string;
+      icon?: string;
+      acceptLabel?: string;
+      acceptIcon?: string;
+      acceptSeverity?: PrimeNGButtonSeverity;
+      successMessage?: string;
+      onSuccess?: () => void;
+    }
+  ): void {
+    this.showDialog({
+      header: options?.header ?? 'Onay',
+      message: options?.message ?? 'İşleme devam etmek istediğinize emin misiniz?',
+      icon: options?.icon ?? 'pi pi-exclamation-circle',
+      acceptIcon: options?.acceptIcon ?? 'pi pi-check',
+      acceptLabel: options?.acceptLabel ?? 'Onayla',
+      acceptSeverity: options?.acceptSeverity ?? 'primary',
+      operation,
+      successMessage: options?.successMessage ?? 'İşlem başarıyla tamamlandı',
+      onSuccessCallback: options?.onSuccess,
     });
   }
   // ============ PRIVATE HELPER (DRY LOGIC) ============
@@ -150,7 +129,7 @@ export class ConfirmationHelper {
     icon: string;
     acceptIcon: string;
     acceptLabel: string;
-    acceptSeverity: 'danger' | 'warn' | 'success' | 'info' | 'primary';
+    acceptSeverity: PrimeNGButtonSeverity;
     operation: () => Observable<unknown>;
     successMessage: string;
     onSuccessCallback?: () => void;
@@ -164,7 +143,7 @@ export class ConfirmationHelper {
 
       // Button Configurations
       rejectButtonProps: {
-        label: 'Cancel',
+        label: 'Vazgeç',
         icon: 'pi pi-times',
         variant: 'outlined',
         severity: 'secondary',
@@ -192,7 +171,7 @@ export class ConfirmationHelper {
             error: (err: unknown) => {
               console.error(`Error in ${config.header}:`, err);
               // Global error handler usually catches this, but we show a toaster just in case
-              this.messageHelper.error('Operation failed. Please try again.');
+              this.messageHelper.error('İşlem başarısız oldu. Lütfen tekrar deneyin.');
             },
           });
       },

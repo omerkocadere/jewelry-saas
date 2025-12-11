@@ -3,11 +3,13 @@ import { SessionStore } from '../../core/state';
 export interface NavMenuItem {
   label: string;
   icon: string;
-  routerLink: string;
+  routerLink?: string;
+  children?: NavMenuItem[];
+  expanded?: boolean; // For parent items collapse state
 }
 
 /**
- * Menu Items Factory - Returns simple navigation items
+ * Menu Items Factory - Returns navigation items with hierarchical structure
  */
 export function getMenuItems(session: SessionStore): NavMenuItem[] {
   const items: NavMenuItem[] = [
@@ -23,12 +25,24 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
     },
   ];
 
-  // Admin menu for SuperAdmin only
+  // Platform Management menu for SuperAdmin only (with nested children)
   if (session.isSuperAdmin()) {
     items.push({
-      label: 'Yönetim',
+      label: 'Platform Yönetimi',
       icon: 'pi pi-cog',
-      routerLink: '/admin',
+      expanded: false,
+      children: [
+        {
+          label: 'Dashboard',
+          icon: 'pi pi-chart-line',
+          routerLink: '/admin/dashboard',
+        },
+        {
+          label: 'Tenant Yönetimi',
+          icon: 'pi pi-building',
+          routerLink: '/admin/tenants',
+        },
+      ],
     });
   }
 

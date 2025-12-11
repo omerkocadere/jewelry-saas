@@ -6,4 +6,3 @@
 
 export * from './common.model';
 export * from './error.model';
-export * from './user.model';

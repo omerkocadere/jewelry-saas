@@ -1,0 +1,81 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="dialogTitle()"
+  [modal]="true"
+  [closable]="!loading()"
+  [closeOnEscape]="!loading()"
+  [dismissableMask]="!loading()"
+  [draggable]="false"
+  [style]="{ width: '600px' }"
+>
+  <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+    <!-- Tenant Name -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="name" formControlName="name" class="w-full" />
+        <label for="name">Kiracı Adı</label>
+      </p-floatlabel>
+      <app-field-errors for="name" label="Kiracı adı" />
+    </div>
+
+    <!-- Description -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pInputTextarea
+          id="description"
+          formControlName="description"
+          rows="3"
+          class="w-full"
+        ></textarea>
+        <label for="description">Açıklama</label>
+      </p-floatlabel>
+      <app-field-errors for="description" label="Açıklama" />
+    </div>
+
+    <!-- Contact Email -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="contactEmail" formControlName="contactEmail" class="w-full" />
+        <label for="contactEmail">İletişim E-posta</label>
+      </p-floatlabel>
+      <app-field-errors for="contactEmail" label="E-posta" />
+    </div>
+
+    <!-- Contact Phone -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="contactPhone" formControlName="contactPhone" class="w-full" />
+        <label for="contactPhone">İletişim Telefonu</label>
+      </p-floatlabel>
+      <app-field-errors for="contactPhone" label="Telefon" />
+    </div>
+
+    <!-- API Validation Errors -->
+    @if (errorStore.hasErrors()) {
+    <div class="flex flex-col gap-2">
+      @for (error of errorStore.validationErrors(); track error) {
+      <p-message severity="error" size="small">{{ error }}</p-message>
+      }
+    </div>
+    }
+  </form>
+
+  <ng-template #footer>
+    <div class="flex justify-end gap-2">
+      <p-button
+        label="İptal"
+        severity="secondary"
+        variant="outlined"
+        (onClick)="onCancel()"
+        [disabled]="loading()"
+      />
+      <p-button
+        [label]="isEditMode() ? 'Güncelle' : 'Oluştur'"
+        icon="pi pi-check"
+        (onClick)="onSubmit()"
+        [loading]="loading()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

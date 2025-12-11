@@ -28,8 +28,8 @@ export class NavigationStore implements OnDestroy {
   // Sidebar collapsed state (desktop only: icon-only mode)
   readonly sidebarCollapsed = signal(false);
 
-  // Sidebar visible state (mobile: drawer open/closed, desktop: always true)
-  readonly sidebarVisible = signal(false);
+  // Sidebar visible state (mobile: drawer open/closed, desktop: always false)
+  readonly drawerVisible = signal(false);
 
   constructor() {
     // SSR-safe: Only initialize matchMedia in browser context
@@ -46,7 +46,7 @@ export class NavigationStore implements OnDestroy {
     // Auto-close mobile drawer when switching to desktop
     effect(() => {
       if (!this.isMobile()) {
-        this.sidebarVisible.set(true);
+        this.drawerVisible.set(false);
       }
     });
   }
@@ -75,7 +75,7 @@ export class NavigationStore implements OnDestroy {
    */
   toggleSidebar(): void {
     if (this.isMobile()) {
-      this.sidebarVisible.update((v) => !v);
+      this.drawerVisible.update((v) => !v);
     } else {
       this.sidebarCollapsed.update((v) => !v);
     }

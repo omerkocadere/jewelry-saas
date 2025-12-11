@@ -13,7 +13,7 @@ import { SessionStore } from '@core/state';
   selector: 'app-home',
   imports: [Button, Card, RouterLink],
   template: `
-    <div class="flex min-h-screen items-center justify-center bg-surface-ground p-4">
+    <div class="min-h-[calc(100vh-6rem)] flex items-center justify-center bg-surface-ground p-4">
       <p-card class="w-full max-w-lg">
         <ng-template #header>
           <div class="flex flex-col items-center gap-2 p-6 pb-0">
