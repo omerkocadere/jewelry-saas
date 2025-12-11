@@ -46,7 +46,7 @@ export class NavigationStore implements OnDestroy {
     // Auto-close mobile drawer when switching to desktop
     effect(() => {
       if (!this.isMobile()) {
-        this.sidebarVisible.set(true);
+        this.sidebarVisible.set(false);
       }
     });
   }

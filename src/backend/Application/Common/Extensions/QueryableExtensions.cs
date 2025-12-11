@@ -40,6 +40,16 @@ public static class QueryableExtensions
         return DynamicQueryableExtensions.OrderBy(query, orderBy);
     }
 
+    // Applies secondary sorting (for compound sorting)
+    // Example: query.OrderBy("IsActive desc").ThenBy("Name")
+    public static IQueryable<T> ThenBy<T>(this IOrderedQueryable<T> query, string? thenBy)
+    {
+        if (string.IsNullOrWhiteSpace(thenBy))
+            return query;
+
+        return DynamicQueryableExtensions.ThenBy(query, thenBy);
+    }
+
     // Applies pagination with AsNoTracking for better performance
     public static Task<PaginatedList<TEntity>> PageByAsync<TEntity>(
         this IQueryable<TEntity> query,

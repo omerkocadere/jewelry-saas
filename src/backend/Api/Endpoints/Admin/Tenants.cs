@@ -1,4 +1,5 @@
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.Create;
 using KuyumSmart.Application.Tenants.Delete;
@@ -23,9 +24,9 @@ public class Tenants : EndpointGroupBase
         groupBuilder
             .MapGet(GetAllTenants)
             .WithName("GetAllTenants")
-            .WithSummary("Get all tenants")
-            .WithDescription("Retrieves all tenants in the system. SuperAdmin only.")
-            .Produces<IReadOnlyList<TenantDto>>(200);
+            .WithSummary("Get all tenants with pagination and filtering")
+            .WithDescription("Retrieves tenants with pagination, filtering, and sorting. SuperAdmin only.")
+            .Produces<PaginatedList<TenantDto>>(200);
 
         groupBuilder
             .MapGet(GetTenantById, "{id:int}")
@@ -70,9 +71,9 @@ public class Tenants : EndpointGroupBase
             .Produces<ProblemDetails>(404);
     }
 
-    private static async Task<IResult> GetAllTenants(ISender sender, [FromQuery] bool includeInactive = false)
+    private static async Task<IResult> GetAllTenants(ISender sender, [AsParameters] GetAllTenantsQuery query)
     {
-        var result = await sender.Send(new GetAllTenantsQuery(includeInactive));
+        var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

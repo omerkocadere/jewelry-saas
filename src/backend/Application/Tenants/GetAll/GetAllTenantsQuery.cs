@@ -2,67 +2,66 @@ using KuyumSmart.Application.Tenants.Common;
 
 namespace KuyumSmart.Application.Tenants.GetAll;
 
-/// <summary>
-/// Query to retrieve all tenants (SuperAdmin only).
-/// </summary>
-public record GetAllTenantsQuery(bool IncludeInactive = false) : IQuery<IReadOnlyList<TenantDto>>;
+public record GetAllTenantsQuery : QueryParamsBase, IQuery<PaginatedList<TenantDto>>
+{
+    public bool? IsActive { get; init; }
+}
 
 public class GetAllTenantsQueryHandler(IApplicationDbContext dbContext, IUserManager userManager)
-    : IQueryHandler<GetAllTenantsQuery, IReadOnlyList<TenantDto>>
+    : IQueryHandler<GetAllTenantsQuery, PaginatedList<TenantDto>>
 {
-    public async Task<Result<IReadOnlyList<TenantDto>>> Handle(
+    public async Task<Result<PaginatedList<TenantDto>>> Handle(
         GetAllTenantsQuery request,
         CancellationToken cancellationToken
     )
     {
-        var query = dbContext
-            .Tenants.IgnoreQueryFilters() // SuperAdmin needs to see all tenants including soft-deleted
-            .Where(t => !t.IsDeleted) // Exclude soft-deleted
-            .AsQueryable();
+        // Base query: SuperAdmin sees all tenants (exclude soft-deleted only)
+        var query = dbContext.Tenants.IgnoreQueryFilters().Where(t => !t.IsDeleted);
 
-        if (!request.IncludeInactive)
+        // Apply filters
+        query = query
+            .WhereIf(request.IsActive, t => t.IsActive == request.IsActive!.Value)
+            .WhereIf(
+                request.SearchTerm,
+                t => t.Name.Contains(request.SearchTerm!) || t.ContactEmail!.Contains(request.SearchTerm!)
+            )
+            .OrderBy(request.OrderBy ?? "Created desc");
+
+        // Project to DTO with StoreCount
+        var projectedQuery = query.Select(t => new TenantDto
         {
-            query = query.Where(t => t.IsActive);
-        }
+            Id = t.Id,
+            Name = t.Name,
+            IsActive = t.IsActive,
+            Description = t.Description,
+            ContactEmail = t.ContactEmail,
+            ContactPhone = t.ContactPhone,
+            Created = t.Created,
+            LastModified = t.LastModified,
+            StoreCount = t.Stores.Count(s => !s.IsDeleted),
+            UserCount = 0, // Will be populated below
+        });
 
-        // First, get the tenant data
-        var tenants = await query
-            .Select(t => new
-            {
-                t.Id,
-                t.Name,
-                t.IsActive,
-                t.Description,
-                t.ContactEmail,
-                t.ContactPhone,
-                t.Created,
-                t.LastModified,
-                StoreCount = t.Stores.Count(s => !s.IsDeleted),
-            })
-            .OrderBy(t => t.Name)
-            .ToListAsync(cancellationToken);
+        // Paginate
+        var paginatedResult = await projectedQuery.PageByAsync(request);
 
-        // Get user counts in a single query
-        var tenantIds = tenants.Select(t => t.Id).ToList();
+        // Get user counts for the current page only (efficient)
+        var tenantIds = paginatedResult.Items.Select(t => t.Id).ToList();
         var userCounts = await userManager.GetUserCountsByTenantsAsync(tenantIds);
 
-        // Map to DTOs with user counts
-        var result = tenants
-            .Select(t => new TenantDto
-            {
-                Id = t.Id,
-                Name = t.Name,
-                IsActive = t.IsActive,
-                Description = t.Description,
-                ContactEmail = t.ContactEmail,
-                ContactPhone = t.ContactPhone,
-                Created = t.Created,
-                LastModified = t.LastModified,
-                StoreCount = t.StoreCount,
-                UserCount = userCounts.GetValueOrDefault(t.Id, 0),
-            })
+        // Update UserCount in DTOs (create new collection with updated items)
+        var updatedItems = paginatedResult
+            .Items.Select(dto => dto with { UserCount = userCounts.GetValueOrDefault(dto.Id, 0) })
             .ToList();
 
-        return Result.Success<IReadOnlyList<TenantDto>>(result);
+        // Create new PaginatedList with updated items
+        var result = new PaginatedList<TenantDto>(
+            updatedItems,
+            paginatedResult.TotalCount,
+            paginatedResult.PageNumber,
+            paginatedResult.PageSize
+        );
+
+        return result;
     }
 }

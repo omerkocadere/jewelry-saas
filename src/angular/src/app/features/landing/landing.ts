@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { Button } from 'primeng/button';
 import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
+import { SessionStore } from '../../core/state';
 
 @Component({
   selector: 'app-landing',
@@ -12,6 +13,9 @@ import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.consta
   styleUrl: './landing.css',
 })
 export class Landing {
+  private readonly router = inject(Router);
+  private readonly sessionStore = inject(SessionStore);
+
   /** Base URL for demo product links */
   private readonly baseUrl = DEMO_BASE_URL;
 
@@ -21,5 +25,25 @@ export class Landing {
   /** Generate full URL for a demo product */
   getProductUrl(shortCode: string): string {
     return `${this.baseUrl}/demo?sc=${shortCode}`;
+  }
+
+  /**
+   * Handle login button click
+   * If user is authenticated:
+   *   - Admin users → /admin/dashboard
+   *   - Regular users → /home
+   * If not authenticated → /login
+   */
+  handleLoginClick(): void {
+    if (this.sessionStore.isAuthenticated()) {
+      // Check if user has admin role
+      if (this.sessionStore.hasRole('SuperAdmin')) {
+        this.router.navigate(['/admin/dashboard']);
+      } else {
+        this.router.navigate(['/home']);
+      }
+    } else {
+      this.router.navigate(['/login']);
+    }
   }
 }

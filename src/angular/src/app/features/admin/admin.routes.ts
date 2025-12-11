@@ -18,6 +18,11 @@ export const adminRoutes: Routes = [
         loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
         title: 'Dashboard',
       },
+      {
+        path: 'tenants',
+        loadComponent: () => import('./tenants/tenants').then((m) => m.Tenants),
+        title: 'Tenant Yönetimi',
+      },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],

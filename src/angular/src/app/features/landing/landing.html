@@ -16,10 +16,10 @@
       <p-button
         label="Giriş Yap"
         icon="pi pi-sign-in"
-        routerLink="/login"
+        (onClick)="handleLoginClick()"
         severity="secondary"
         size="large"
-        [outlined]="true"
+        variant="outlined"
       />
     </div>
   </header>

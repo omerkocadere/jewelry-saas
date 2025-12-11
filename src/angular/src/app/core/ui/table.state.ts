@@ -3,34 +3,49 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { TableLazyLoadEvent } from 'primeng/table';
 import { Observable } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 import { PaginatedList } from '../models';
-import { MessageHelper } from '../services';
 
 /**
  * TableState - Reusable table state management service
  *
- * Angular 21 best practice: Injectable service with generic type support
+ * **Zero-Lambda Pattern**: Just pass method reference, automatic parameter mapping!
+ * **PrimeNG Table Integration**: Works seamlessly with lazy loading via onLazyLoad
  *
  * @example
- * // In component:
- * export class UsersComponent {
- *   private readonly usersTable = inject(TableState<UserDto, UserFilter>);
+ * // ✅ SIMPLEST: One-line setup
+ * export class TenantsComponent {
+ *   readonly tenantsTable = inject(TableState<TenantDto>);
+ *   readonly filterForm = new FormGroup({
+ *     isActive: new FormControl<boolean | null>(null),
+ *     searchTerm: new FormControl('')
+ *   });
  *
  *   ngOnInit() {
- *     this.usersTable.connectSource(
- *       (page, size, filter, sort, asc) =>
- *         this.api.getUsers(page, size, filter, sort, asc),
- *       { form: this.filterForm, debounce: 500 }
- *     );
+ *     // Backend: GetAllTenantsQuery extends QueryParamsBase
+ *     // NSwag: getAllTenants(isActive?, pageNumber?, pageSize?, orderBy?, searchTerm?)
+ *     this.tenantsTable
+ *       .connectSource(this.api.getAllTenants.bind(this.api))
+ *       .withFilter(this.filterForm);
  *   }
  * }
+ *
+ * @example
+ * // HTML: PrimeNG Table with lazy loading
+ * <p-table
+ *   [value]="tenantsTable.items()"
+ *   [lazy]="true"
+ *   (onLazyLoad)="tenantsTable.onLazyLoad($event)"
+ *   [loading]="tenantsTable.status() === 'loading'"
+ *   [totalRecords]="tenantsTable.totalCount()"
+ *   [paginator]="true"
+ *   [rows]="10"
+ * />
  */
 @Injectable()
-export class TableState<TDto, TFilter = Record<string, unknown>> {
+export class TableState<TDto> {
   // ============ DEPENDENCIES ============
   private readonly destroyRef = inject(DestroyRef);
-  private readonly messageHelper = inject(MessageHelper);
 
   // ============ STATE SIGNALS ============
   readonly page = signal(1);
@@ -44,7 +59,7 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
 
   // ============ PRIVATE CONFIG ============
   private filterForm?: FormGroup;
-  private loadFn?: () => Observable<PaginatedList<TDto>>;
+  private apiFn?: (...args: any[]) => Observable<PaginatedList<TDto>>;
   private readonly reloadTrigger = signal(0);
 
   constructor() {
@@ -59,7 +74,7 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
 
       // Use untracked to avoid infinite loop
       untracked(() => {
-        if (this.loadFn) {
+        if (this.apiFn) {
           this.load();
         }
       });
@@ -71,43 +86,38 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
   /**
    * Binds API loading function to the table.
    *
-   * @example
-   * // ✅ Shorthand - method reference
-   * this.usersTable.connectSource(this.api.getUsers);
+   * **SIMPLE & REUSABLE**: Just pass the NSwag client method reference.
+   * TableState handles all parameter mapping automatically based on QueryParamsBase pattern.
    *
-   * // ✅ With filter form and debounce
-   * this.usersTable.connectSource(this.api.getUsers, {
-   *   form: this.filterForm,
-   *   debounce: 500
+   * @param apiFn - NSwag-generated API method that follows QueryParamsBase pattern:
+   *                (...customFilters, pageNumber?, pageSize?, orderBy?, searchTerm?)
+   *
+   * @example
+   * // ✅ SIMPLEST: Just method reference with .bind() (NO lambda needed!)
+   * this.tenantsTable
+   *   .connectSource(this.api.getAllTenants.bind(this.api))
+   *   .withFilter(this.filterForm);
+   *
+   * // Backend: GetAllTenantsQuery : QueryParamsBase { bool? IsActive }
+   * // NSwag: getAllTenants(isActive?, pageNumber?, pageSize?, orderBy?, searchTerm?)
+   *
+   * // Filter form matches backend query:
+   * filterForm = new FormGroup({
+   *   isActive: new FormControl<boolean | null>(null),
+   *   searchTerm: new FormControl('')
    * });
+   *
+   * // TableState automatically calls:
+   * // getAllTenants(
+   * //   filterForm.value.isActive,    // Custom filter
+   * //   this.page(),                   // QueryParamsBase
+   * //   this.pageSize(),
+   * //   this.sortField(),
+   * //   filterForm.value.searchTerm
+   * // )
    */
-  connectSource(
-    apiFn: (
-      page: number,
-      size: number,
-      filter: TFilter,
-      sort?: string,
-      asc?: boolean
-    ) => Observable<PaginatedList<TDto>>,
-    options?: { form?: FormGroup; debounce?: number }
-  ): this {
-    if (options?.form) {
-      this.filterForm = options.form;
-      this.setupFilterListener(options.debounce ?? 500);
-    }
-
-    this.loadFn = () =>
-      apiFn(
-        this.page(),
-        this.pageSize(),
-        this.cleanFilterValues(),
-        this.sortField(),
-        this.sortOrder() === 1
-      );
-
-    // Initial load
-    this.reload();
-
+  connectSource(apiFn: (...args: any[]) => Observable<PaginatedList<TDto>>): this {
+    this.apiFn = apiFn;
     return this;
   }
 
@@ -118,6 +128,7 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
   withFilter(form: FormGroup, debounce: number = 500): this {
     this.filterForm = form;
     this.setupFilterListener(debounce);
+
     return this;
   }
 
@@ -132,24 +143,59 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
 
   // ============ ACTIONS ============
 
+  /**
+   * Reloads the table with current filters and pagination.
+   * Useful after data changes (create/update/delete operations).
+   */
   reload(): void {
     this.reloadTrigger.update((v) => v + 1);
   }
 
+  /**
+   * Resets the table to initial state:
+   * - Goes back to page 1
+   * - Clears all filters
+   * - Reloads data
+   */
   reset(): void {
     this.page.set(1);
     this.first.set(0);
     this.filterForm?.reset();
-    this.reload();
   }
+
   // ============ INTERNAL LOGIC ============
 
   private load(): void {
-    if (!this.loadFn) return;
+    if (!this.apiFn) return;
 
     this.status.set('loading');
 
-    this.loadFn()
+    // Get all form values (preserve nulls to maintain argument order)
+    const filters = this.getNormalizedFilters();
+
+    // Separate searchTerm from custom filters for QueryParamsBase pattern
+    const { searchTerm, ...customFilters } = filters;
+
+    // Format OrderBy for System.Linq.Dynamic.Core: "FieldName asc" or "FieldName desc"
+    let orderBy: string | undefined;
+    if (this.sortField()) {
+      const direction = this.sortOrder() === 1 ? 'asc' : 'desc';
+      orderBy = `${this.sortField()} ${direction}`;
+    } else {
+      orderBy = undefined;
+    }
+
+    // Arguments order: ...customFilters, pageNumber, pageSize, orderBy, searchTerm
+    // CRITICAL: All filter values included (even nulls) to maintain correct argument positions
+    const args = [
+      ...Object.values(customFilters), // Spread custom filters in form order (e.g., isActive: null)
+      this.page(), // QueryParamsBase.PageNumber
+      this.pageSize(), // QueryParamsBase.PageSize
+      orderBy, // QueryParamsBase.OrderBy (e.g., "Name asc", "Created desc")
+      searchTerm ?? undefined, // QueryParamsBase.SearchTerm
+    ];
+
+    this.apiFn(...args)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
@@ -167,26 +213,66 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
       });
   }
 
-  // Helper to clean null/undefined values
-  private cleanFilterValues(): TFilter {
-    if (!this.filterForm) return {} as TFilter;
+  /**
+   * Normalizes filter values while preserving argument order.
+   *
+   * Converts to undefined (removes from API call):
+   * - null → undefined
+   * - Empty strings → undefined
+   * - Empty arrays → undefined
+   * - undefined stays undefined
+   *
+   * Preserves:
+   * - false (boolean filters)
+   * - 0 (numeric filters)
+   *
+   * This ensures correct argument positions in NSwag method calls and prevents null errors.
+   *
+   * @returns Object with normalized filter values (nulls converted to undefined)
+   * @private
+   */
+  private getNormalizedFilters(): Record<string, any> {
+    if (!this.filterForm) return {};
 
-    const out: any = {};
-    const val = this.filterForm.value;
+    const result: Record<string, any> = {};
+    const formValues = this.filterForm.value;
 
-    for (const key of Object.keys(val)) {
-      const v = val[key];
-      // Exclude empty array, null, undefined, empty string
-      if (v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0)) {
-        out[key] = v;
+    for (const key of Object.keys(formValues)) {
+      const value = formValues[key];
+
+      // Convert null, empty strings, and empty arrays to undefined
+      if (value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+        result[key] = undefined;
+      } else {
+        // Preserve false, 0, and all other values
+        result[key] = value;
       }
     }
-    return out;
+
+    return result;
   }
 
   private setupFilterListener(ms: number): void {
     this.filterForm?.valueChanges
-      .pipe(debounceTime(ms), takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        // 1. Formun ilk halini hafızaya atıyoruz (Referans noktası)
+        startWith(this.filterForm.value),
+
+        debounceTime(ms),
+
+        // 2. Karşılaştırıyoruz. Artık elinde bir referans olduğu için
+        //    ilk Reset işleminde değer aynıysa bunu yakalayabilir.
+        distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
+
+        // 3. startWith yüzünden oluşan 'ilk' otomatik tetiklemeyi görmezden geliyoruz.
+        //    Böylece sayfa açılışında PrimeNG + Bu listener çakışıp 2 kere istek atmaz.
+        skip(1),
+
+        // 4. Eğer prev ve curr değerlerini subscribe içinde görmek istiyorsanız:
+        //    (Sadece debug veya özel mantık için gereklidir, yoksa şart değil)
+        // pairwise(),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe(() => {
         this.page.set(1);
         this.first.set(0);
@@ -196,7 +282,29 @@ export class TableState<TDto, TFilter = Record<string, unknown>> {
 
   // ============ PRIMENG BINDING ============
 
-  // In HTML: (onLazyLoad)="table.onLazyLoad($event)"
+  /**
+   * Handles PrimeNG table lazy load events (pagination, sorting).
+   *
+   * Usage in template:
+   * ```html
+   * <p-table
+   *   [value]="table.items()"
+   *   [lazy]="true"
+   *   [paginator]="true"
+   *   [rows]="table.pageSize()"
+   *   [totalRecords]="table.totalCount()"
+   *   [first]="table.first()"
+   *   [loading]="table.status() === 'loading'"
+   *   (onLazyLoad)="table.onLazyLoad($event)"
+   * />
+   * ```
+   *
+   * This method automatically:
+   * - Calculates the current page from first index
+   * - Updates pageSize if rows changed
+   * - Updates sorting field and order
+   * - Triggers data reload via effect
+   */
   onLazyLoad(event: TableLazyLoadEvent): void {
     const p = Math.floor((event.first ?? 0) / (event.rows ?? 10)) + 1;
     this.page.set(p);
