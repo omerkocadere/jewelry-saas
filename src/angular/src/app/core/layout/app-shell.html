@@ -81,7 +81,7 @@
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
 <!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
-<p-drawer [(visible)]="sidebarVisible" position="left">
+<p-drawer [(visible)]="drawerVisible" position="left">
   <!-- Custom Header -->
   <ng-template #header>
     <div class="flex items-center gap-2.5 px-2">
@@ -236,7 +236,7 @@
 
 <!-- Main Content Area (Below Menubar) -->
 <main
-  class="min-h-[calc(100vh-4rem)] p-4 pt-20 transition-all duration-300"
+  class="min-h-screen p-4 pt-20 transition-all duration-300"
   [class.ml-64]="!isMobile() && !sidebarCollapsed()"
   [class.ml-16]="!isMobile() && sidebarCollapsed()"
 >

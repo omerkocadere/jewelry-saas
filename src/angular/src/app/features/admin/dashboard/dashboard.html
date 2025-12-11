@@ -97,8 +97,8 @@
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
       <div class="flex items-center gap-3">
+        <i class="pi pi-clock text-slate-500"></i>
         <span class="text-sm text-slate-500">
-          <i class="pi pi-clock"></i>
           {{ health()!.timestamp | date : 'dd.MM.yyyy HH:mm:ss' }}
         </span>
         <p-tag

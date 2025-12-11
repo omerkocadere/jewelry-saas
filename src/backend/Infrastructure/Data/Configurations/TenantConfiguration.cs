@@ -27,8 +27,8 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         // Indexes for filtering and search
         builder.HasIndex(t => t.IsActive);
-        builder.HasIndex(t => t.Name); // Improves scan performance even with Contains
-        builder.HasIndex(t => t.ContactEmail); // Improves scan performance even with Contains
+        builder.HasIndex(t => t.Name);
+        builder.HasIndex(t => t.ContactEmail);
 
         // Configure Users relationship (IUser → ApplicationUser)
         builder

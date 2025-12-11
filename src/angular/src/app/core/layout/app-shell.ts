@@ -31,7 +31,7 @@ export class AppShellComponent {
   // Expose signals
   readonly isMobile = this.navStore.isMobile;
   readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
-  readonly sidebarVisible = this.navStore.sidebarVisible;
+  readonly drawerVisible = this.navStore.drawerVisible;
 
   // Direct user signal access
   readonly user = this.sessionStore.user;
@@ -40,7 +40,7 @@ export class AppShellComponent {
 
   // Toggle button rotation
   readonly toggleRotation = computed(() =>
-    this.isMobile() ? !this.sidebarVisible() : this.sidebarCollapsed()
+    this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed()
   );
 
   // Menu items
@@ -121,7 +121,7 @@ export class AppShellComponent {
   navigate(route: string): void {
     this.router.navigate([route]);
     if (this.isMobile()) {
-      this.navStore.sidebarVisible.set(false);
+      this.navStore.drawerVisible.set(false);
     }
   }
 

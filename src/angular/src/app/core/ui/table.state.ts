@@ -255,22 +255,18 @@ export class TableState<TDto> {
   private setupFilterListener(ms: number): void {
     this.filterForm?.valueChanges
       .pipe(
-        // 1. Formun ilk halini hafızaya atıyoruz (Referans noktası)
+        // 1. Store the initial state of the form in memory (reference point)
         startWith(this.filterForm.value),
 
         debounceTime(ms),
 
-        // 2. Karşılaştırıyoruz. Artık elinde bir referans olduğu için
-        //    ilk Reset işleminde değer aynıysa bunu yakalayabilir.
+        // 2. Compare values. Now that we have a reference,
+        //    we can detect if the value is unchanged during the first reset.
         distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
 
-        // 3. startWith yüzünden oluşan 'ilk' otomatik tetiklemeyi görmezden geliyoruz.
-        //    Böylece sayfa açılışında PrimeNG + Bu listener çakışıp 2 kere istek atmaz.
+        // 3. Ignore the initial automatic trigger caused by startWith.
+        //    This prevents double requests on page load due to PrimeNG + this listener conflict.
         skip(1),
-
-        // 4. Eğer prev ve curr değerlerini subscribe içinde görmek istiyorsanız:
-        //    (Sadece debug veya özel mantık için gereklidir, yoksa şart değil)
-        // pairwise(),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(() => {

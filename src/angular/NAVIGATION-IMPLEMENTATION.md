@@ -21,7 +21,7 @@ Modern, responsive navigation system with glassmorphism design for KuyumSmart Sa
 ```typescript
 isMobile = signal(false)              // < 1024px detection
 sidebarCollapsed = signal(false)      // Desktop collapse state
-sidebarVisible = signal(true)         // Mobile drawer visibility
+drawerVisible = signal(true)         // Mobile drawer visibility
 toggleRotation = computed(...)        // Toggle button rotation
 ```
 
@@ -170,7 +170,7 @@ const mediaQuery = globalThis.matchMedia('(max-width: 1023px)');
 
 **Mobile:**
 
-- Toggles `sidebarVisible` signal
+- Toggles `drawerVisible` signal
 - Opens/closes drawer
 - Button rotates 180°
 
@@ -178,7 +178,7 @@ const mediaQuery = globalThis.matchMedia('(max-width: 1023px)');
 
 ```typescript
 toggleRotation = computed(() =>
-  this.isMobile() ? !this.sidebarVisible() : this.sidebarCollapsed()
+  this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed()
 );
 ```
 
