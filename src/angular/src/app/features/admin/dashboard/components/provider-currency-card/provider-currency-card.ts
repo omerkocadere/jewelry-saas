@@ -6,6 +6,8 @@ export interface ProviderCurrencyData {
   icon: string;
   iconColor: string;
   currencies: any[];
+  // Optional layout hint for parent grid - number of columns to span on lg screens
+  colSpan?: number;
 }
 
 @Component({

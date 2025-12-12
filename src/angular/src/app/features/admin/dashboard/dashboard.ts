@@ -120,7 +120,7 @@ export class Dashboard implements OnInit {
 
     return [
       {
-        name: 'Altın (Harem)',
+        name: 'Altın',
         code: 'XAU/TRY',
         rate: health.gold.haremRate,
         status: health.gold.haremStatus,
@@ -128,7 +128,7 @@ export class Dashboard implements OnInit {
         rejectionReason: health.gold.rejectionReason,
       },
       {
-        name: 'Dolar (Harem)',
+        name: 'Dolar',
         code: 'USD/TRY',
         rate: health.usd?.haremRate,
         status: health.usd?.haremStatus ?? 'Missing',
@@ -145,7 +145,7 @@ export class Dashboard implements OnInit {
     // Altinkaynak only provides Gold (XAU/TRY), not USD
     return [
       {
-        name: 'Altın (Altınkaynak)',
+        name: 'Altın',
         code: 'XAU/TRY',
         rate: health.gold.altinkaynakRate,
         status: health.gold.altinkaynakStatus,
@@ -161,12 +161,14 @@ export class Dashboard implements OnInit {
       icon: 'pi-building',
       iconColor: 'text-amber-600',
       currencies: this.haremCurrencies(),
+      colSpan: 2,
     },
     {
       name: 'Altınkaynak',
       icon: 'pi-building',
       iconColor: 'text-blue-600',
       currencies: this.altinkaynakCurrencies(),
+      colSpan: 1,
     },
   ]);
 

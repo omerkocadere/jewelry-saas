@@ -109,9 +109,16 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       @for (provider of providers(); track provider.name) {
-      <app-provider-currency-card [data]="provider" />
+      <div
+        [class]="{
+          'lg:col-span-2': provider.colSpan === 2,
+          'lg:col-span-1': provider.colSpan === 1
+        }"
+      >
+        <app-provider-currency-card [data]="provider" />
+      </div>
       }
     </div>
   </div>
