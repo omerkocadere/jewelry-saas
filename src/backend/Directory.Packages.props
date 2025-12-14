@@ -2,28 +2,49 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspnetVersion>10.0.0</AspnetVersion>
-    <EfcoreVersion>10.0.0</EfcoreVersion>
+    <AspnetVersion>10.0.1</AspnetVersion>
+    <EfcoreVersion>10.0.1</EfcoreVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Application-->
-    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.0" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
     <PackageVersion Include="Mapster" Version="7.4.0" />
-    <PackageVersion Include="MediatR" Version="13.1.0" />
+    <PackageVersion Include="MediatR" Version="14.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
-    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.0" />
+    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfcoreVersion)" />
+    <!-- Used for storing product images and tenant logos in cloud storage instead of database -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.14.3" />
+    <!-- Provides IServiceCollection extensions for registering AWS services with DI container -->
+    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.17" />
+    <!-- HashidsNet: Deterministic URL-safe short code generation -->
+    <!-- Encodes (tenantId, productId) pairs into 6-character alphanumeric strings like "AB12CD" -->
+    <!-- Used for public product URLs: https://kuyumsmart.com/p/AB12CD -->
+    <PackageVersion Include="HashidsNet" Version="1.8.0" />
+    <!-- QRCoder: Pure C# QR code generator without external dependencies -->
+    <!-- Generates QR code PNG images for thermal labels containing full product URLs -->
+    <!-- Error correction level Q (25%) ensures scannability on small jewelry tags -->
+    <PackageVersion Include="QRCoder" Version="1.9.2" />
+    <!-- QuestPDF: Modern PDF generation library using fluent API -->
+    <!-- Creates 50x30mm thermal labels (continuous feed) for jewelry tags -->
+    <!-- Supports precise mm-based layouts, image embedding, and custom fonts -->
+    <PackageVersion Include="QuestPDF" Version="2025.1.0" />
+    <!-- SixLabors.ImageSharp: Cross-platform image processing library -->
+    <!-- Handles: Magic bytes validation, JPEG conversion (92% quality), EXIF stripping -->
+    <!-- Generates thumbnails: small (50x50px), medium (200x200px), preserving aspect ratio -->
+    <!-- Replaces GDI+ for server-side image processing (Linux-compatible) -->
+    <PackageVersion Include="SixLabors.ImageSharp" Version="4.0.0" />
     <!-- Infrastructure -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
     <!-- Api -->
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfcoreVersion)">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageVersion>
     <PackageVersion Include="NSwag.AspNetCore" Version="14.6.3" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
   </ItemGroup>
 </Project>

@@ -50,6 +50,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Store> Stores => Set<Store>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<TenantCategorySettings> TenantCategorySettings => Set<TenantCategorySettings>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
 
     /// <summary>
     /// Current tenant ID from the tenant service.
