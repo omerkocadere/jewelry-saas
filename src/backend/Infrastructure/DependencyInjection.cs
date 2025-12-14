@@ -1,3 +1,4 @@
+using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
@@ -31,9 +32,24 @@ public static class DependencyInjection
         // Exchange rate service (V_Rates business logic in C#)
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
+        // Short code encoding/decoding service (Hashids)
+        services.AddSingleton<IShortCodeService, ShortCodeService>();
+
+        // AWS S3 image service
+        services.AddAWSService<IAmazonS3>();
+        services.AddScoped<IS3ImageService, S3ImageService>();
+
+        // QR code generation service
+        services.AddScoped<IQRCodeService, QRCodeService>();
+
+        // Thermal label generation service
+        services.AddScoped<ILabelGenerationService, ThermalLabelService>();
+
         // Configuration options
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
         services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
+        services.Configure<ShortCodeOptions>(configuration.GetSection("ShortCode"));
+        services.Configure<AwsOptions>(configuration.GetSection("AWS"));
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

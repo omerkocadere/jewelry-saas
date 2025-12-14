@@ -8,6 +8,7 @@
   <ItemGroup>
     <!-- Application-->
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <PackageVersion Include="Hashids.net" Version="1.7.0" />
     <PackageVersion Include="Mapster" Version="7.4.0" />
     <PackageVersion Include="MediatR" Version="14.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
@@ -25,16 +26,16 @@
     <!-- QRCoder: Pure C# QR code generator without external dependencies -->
     <!-- Generates QR code PNG images for thermal labels containing full product URLs -->
     <!-- Error correction level Q (25%) ensures scannability on small jewelry tags -->
-    <PackageVersion Include="QRCoder" Version="1.9.2" />
+    <PackageVersion Include="QRCoder" Version="1.7.0" />
     <!-- QuestPDF: Modern PDF generation library using fluent API -->
     <!-- Creates 50x30mm thermal labels (continuous feed) for jewelry tags -->
     <!-- Supports precise mm-based layouts, image embedding, and custom fonts -->
-    <PackageVersion Include="QuestPDF" Version="2025.1.0" />
+    <PackageVersion Include="QuestPDF" Version="2025.12.0" />
     <!-- SixLabors.ImageSharp: Cross-platform image processing library -->
     <!-- Handles: Magic bytes validation, JPEG conversion (92% quality), EXIF stripping -->
     <!-- Generates thumbnails: small (50x50px), medium (200x200px), preserving aspect ratio -->
     <!-- Replaces GDI+ for server-side image processing (Linux-compatible) -->
-    <PackageVersion Include="SixLabors.ImageSharp" Version="4.0.0" />
+    <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.12" />
     <!-- Infrastructure -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
