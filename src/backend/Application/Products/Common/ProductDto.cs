@@ -162,10 +162,10 @@ public class ProductDto
     public List<ProductImageDto>? Images { get; set; }
 
     /// <summary>
-    /// Internal: Main image S3 key (used for MainImageUrl generation).
+    /// public: Main image S3 key (used for MainImageUrl generation).
     /// Not sent to client - only used during mapping.
     /// </summary>
-    internal string? MainImageKey { get; set; }
+    public string? MainImageKey { get; set; }
 
     /// <summary>
     /// Unique short code for public product access via QR codes and share links.

@@ -73,10 +73,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.Code);
         builder.HasIndex(p => p.ShortCode);
         builder.HasIndex(p => p.StoreId);
-        builder.HasIndex(p => p.CategoryId); // Tek başına kategori filtresi için
-        builder.HasIndex(p => p.State); // Tek başına durum filtresi için
+        builder.HasIndex(p => p.CategoryId); // For standalone category filtering
+        builder.HasIndex(p => p.State); // For standalone state filtering
 
-        // NOT: TenantId index'i ApplicationDbContext.ConfigureEntityIndexes() tarafından otomatik eklenir
+        // NOTE: TenantId index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()
 
         // Configure Tenant relationship (denormalized for query performance)
         builder.HasOne(p => p.Tenant).WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
