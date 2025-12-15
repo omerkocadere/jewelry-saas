@@ -19,7 +19,7 @@
     <PackageVersion Include="AWSSDK.S3" Version="4.0.14.3" />
     <!-- Provides IServiceCollection extensions for registering AWS services with DI container -->
     <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.17" />
-    <!-- HashidsNet: Deterministic URL-safe short code generation -->
+    <!-- Sqids: Deterministic URL-safe short code generation -->
     <!-- Encodes (tenantId, productId) pairs into 6-character alphanumeric strings like "AB12CD" -->
     <!-- Used for public product URLs: https://kuyumsmart.com/p/AB12CD -->
     <PackageVersion Include="Sqids" Version="3.2.0" />

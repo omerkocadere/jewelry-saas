@@ -162,7 +162,7 @@ public class ProductDto
     /// Format: 6-character alphanumeric (e.g., \"AB12CD\").
     /// </summary>
     /// <remarks>
-    /// Generated via HashidsNet from (TenantId, ProductId) tuple.
+    /// Generated via Sqids from (TenantId, ProductId) tuple.
     /// Encoded at product creation, decoded at public access.
     ///
     /// <b>URL Structure:</b>

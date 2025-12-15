@@ -1,7 +1,7 @@
 namespace KuyumSmart.Application.Common.Interfaces;
 
 /// <summary>
-/// Service for encoding and decoding product short codes using Hashids algorithm.
+/// Service for encoding and decoding product short codes using Sqids algorithm.
 /// Provides bi-directional conversion between (TenantId, ProductId) tuples and compact string codes.
 /// </summary>
 /// <remarks>
@@ -18,7 +18,7 @@ namespace KuyumSmart.Application.Common.Interfaces;
 ///
 /// <para>
 /// <b>Implementation Technology:</b>
-/// Uses HashidsNet library (https://github.com/ullmark/hashids.net) which implements Hashids algorithm.
+/// Uses Sqids library (https://github.com/sqids/sqids-csharp) which implements the Sqids algorithm.
 /// NOT a cryptographic hash - designed for short, non-sequential IDs to prevent enumeration.
 /// </para>
 ///
@@ -38,9 +38,7 @@ namespace KuyumSmart.Application.Common.Interfaces;
 /// <code>
 /// {
 ///   "ShortCode": {
-///     "Salt": "YourSecretSaltHere",        // Required: Secret string (min 16 chars recommended)
 ///     "MinLength": 6,                       // Optional: Minimum code length (default 6)
-///     "Alphabet": null                      // Optional: Custom alphabet (default HashidsNet alphabet)
 ///   }
 /// }
 /// </code>
@@ -98,13 +96,13 @@ public interface IShortCodeService
     /// <remarks>
     /// <para>
     /// <b>Encoding Logic:</b>
-    /// Combines tenantId and productId into a single integer array, then applies Hashids encoding.
+    /// Combines tenantId and productId into a single integer array, then applies Sqids encoding.
     /// Output length depends on MinLength configuration and input values.
     /// </para>
     ///
     /// <para>
     /// <b>Collision Safety:</b>
-    /// Hashids algorithm guarantees uniqueness for distinct (tenantId, productId) pairs.
+    /// Sqids algorithm guarantees uniqueness for distinct (tenantId, productId) pairs.
     /// No two products will ever generate the same short code.
     /// </para>
     ///
@@ -121,7 +119,7 @@ public interface IShortCodeService
     /// </para>
     ///
     /// <b>Thread Safety:</b>
-    /// Implementation MUST be thread-safe. Hashids library is immutable and thread-safe.
+    /// Implementation MUST be thread-safe. Sqids library is immutable and thread-safe.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown if tenantId or productId are negative or zero.
@@ -139,7 +137,7 @@ public interface IShortCodeService
     /// <remarks>
     /// <para>
     /// <b>Decoding Logic:</b>
-    /// Applies Hashids decoding to extract original integer array, then splits into tenantId and productId.
+    /// Applies Sqids decoding to extract original integer array, then splits into tenantId and productId.
     /// Validates that exactly 2 integers were encoded.
     /// </para>
     ///
@@ -151,7 +149,7 @@ public interface IShortCodeService
     ///
     /// <para>
     /// <b>Tamper Detection:</b>
-    /// Hashids includes internal checksum - modified codes will fail decoding.
+    /// Sqids includes internal checksum - modified codes will fail decoding.
     /// Safe to expose short codes publicly without encryption.
     /// </para>
     ///

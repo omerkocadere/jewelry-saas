@@ -33,7 +33,7 @@ public static class DependencyInjection
         // Exchange rate service (V_Rates business logic in C#)
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
-        // Short code encoding/decoding service (Hashids)
+        // Short code encoding/decoding service (Sqids)
         services.AddSingleton<IShortCodeService, ShortCodeService>();
 
         // AWS S3 image service
