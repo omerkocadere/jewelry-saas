@@ -25,13 +25,13 @@ namespace KuyumSmart.Application.Common.Interfaces;
 /// <code>
 /// // 1. Generate short code
 /// var shortCode = shortCodeService.Encode(tenantId, productId); // "AB12CD"
-/// 
+///
 /// // 2. Build full URL
 /// var url = $"https://kuyumsmart.com/p/{shortCode}";
-/// 
+///
 /// // 3. Generate QR code
 /// var qrCodeBytes = await qrCodeService.GenerateQRCodeAsync(url, pixelSize: 200);
-/// 
+///
 /// // 4. Embed in thermal label (QuestPDF)
 /// container.Image(qrCodeBytes);
 /// </code>
@@ -66,11 +66,11 @@ public interface IQRCodeService
     /// Generates a QR code as a PNG byte array from a URL.
     /// </summary>
     /// <param name="url">
-    /// The URL to encode in the QR code. 
+    /// The URL to encode in the QR code.
     /// Example: "https://kuyumsmart.com/p/AB12CD"
     /// </param>
     /// <param name="pixelSize">
-    /// The size of the QR code in pixels (square). 
+    /// The size of the QR code in pixels (square).
     /// Default: 200 pixels (~15mm at 300 DPI for thermal printing).
     /// Recommended range: 100-400 pixels depending on print resolution.
     /// </param>
@@ -103,8 +103,5 @@ public interface IQRCodeService
     /// For bulk label generation (100+ labels), consider parallel processing.
     /// </remarks>
     /// <exception cref="ArgumentException">Thrown if pixelSize &lt;= 0.</exception>
-    Task<Result<byte[]>> GenerateQRCodeAsync(
-        string url,
-        int pixelSize = 200,
-        CancellationToken cancellationToken = default);
+    Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 200);
 }

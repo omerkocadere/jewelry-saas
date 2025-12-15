@@ -167,13 +167,7 @@ public interface IS3ImageService
     /// - File too large → Result.Failure("Image exceeds 5MB limit")
     /// - S3 upload fails → Rollback partial uploads, return Result.Failure
     /// </remarks>
-    Task<Result<string>> UploadProductImageAsync(
-        int tenantId,
-        int productId,
-        Stream imageStream,
-        string fileName,
-        CancellationToken cancellationToken = default
-    );
+    Task<Result<string>> UploadProductImageAsync(int tenantId, int productId, Stream imageStream, string fileName);
 
     /// <summary>
     /// Deletes all 4 size variants of a product image from S3.
@@ -210,7 +204,7 @@ public interface IS3ImageService
     /// - Batch deletion: ~100ms for 4 objects
     /// - Individual deletion fallback: ~150-200ms
     /// </remarks>
-    Task<Result> DeleteProductImageAsync(string imageKey, CancellationToken cancellationToken = default);
+    Task<Result> DeleteProductImageAsync(string imageKey);
 
     /// <summary>
     /// Generates public URLs for all 4 size variants of a product image.

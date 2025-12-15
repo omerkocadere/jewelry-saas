@@ -8,13 +8,13 @@
   <ItemGroup>
     <!-- Application-->
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
-    <PackageVersion Include="Hashids.net" Version="1.7.0" />
     <PackageVersion Include="Mapster" Version="7.4.0" />
     <PackageVersion Include="MediatR" Version="14.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
-    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfcoreVersion)" />
+    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.1" />
+    <!-- Infrastructure -->
     <!-- Used for storing product images and tenant logos in cloud storage instead of database -->
     <PackageVersion Include="AWSSDK.S3" Version="4.0.14.3" />
     <!-- Provides IServiceCollection extensions for registering AWS services with DI container -->
@@ -22,7 +22,9 @@
     <!-- HashidsNet: Deterministic URL-safe short code generation -->
     <!-- Encodes (tenantId, productId) pairs into 6-character alphanumeric strings like "AB12CD" -->
     <!-- Used for public product URLs: https://kuyumsmart.com/p/AB12CD -->
-    <PackageVersion Include="HashidsNet" Version="1.8.0" />
+    <PackageVersion Include="Sqids" Version="3.2.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EfcoreVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
     <!-- QRCoder: Pure C# QR code generator without external dependencies -->
     <!-- Generates QR code PNG images for thermal labels containing full product URLs -->
     <!-- Error correction level Q (25%) ensures scannability on small jewelry tags -->
@@ -36,9 +38,6 @@
     <!-- Generates thumbnails: small (50x50px), medium (200x200px), preserving aspect ratio -->
     <!-- Replaces GDI+ for server-side image processing (Linux-compatible) -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.12" />
-    <!-- Infrastructure -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EfcoreVersion)" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
     <!-- Api -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(AspnetVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfcoreVersion)">

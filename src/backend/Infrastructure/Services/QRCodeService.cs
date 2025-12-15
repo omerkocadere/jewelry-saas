@@ -32,35 +32,27 @@ namespace KuyumSmart.Infrastructure.Services;
 ///   <item><description>Thread-safe: QRCodeGenerator is stateless</description></item>
 /// </list>
 ///
-/// <para><strong>Thermal Printing Guidelines:</strong></para>
+/// <para><strong>Thermal Printing Guidelines (300 DPI Standard):</strong></para>
 /// <list type="bullet">
-///   <item><description>203 DPI printers: Use 100-150px</description></item>
-///   <item><description>300 DPI printers: Use 200px (RECOMMENDED)</description></item>
-///   <item><description>600 DPI printers: Use 300-400px</description></item>
+///   <item><description>203 DPI printers (legacy): Use 100-150px</description></item>
+///   <item><description>300 DPI printers (standard): Use 200px - RECOMMENDED</description></item>
+///   <item><description>600 DPI printers (high-end): Use 300-400px</description></item>
 /// </list>
 /// </remarks>
-public class QRCodeService : IQRCodeService
+/// <remarks>
+/// Initializes a new instance of the <see cref="QRCodeService"/> class.
+/// </remarks>
+/// <param name="logger">Logger for diagnostics and error tracking.</param>
+/// <exception cref="ArgumentNullException">Thrown if logger is null.</exception>
+public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 {
-    private readonly ILogger<QRCodeService> _logger;
+    private readonly ILogger<QRCodeService> logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     // QR code capacity limits (Version 40, Error Correction Level M)
     private const int MaxUrlLength = 2953; // Bytes
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="QRCodeService"/> class.
-    /// </summary>
-    /// <param name="logger">Logger for diagnostics and error tracking.</param>
-    /// <exception cref="ArgumentNullException">Thrown if logger is null.</exception>
-    public QRCodeService(ILogger<QRCodeService> logger)
-    {
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
-
     /// <inheritdoc />
-    public Task<Result<byte[]>> GenerateQRCodeAsync(
-        string url,
-        int pixelSize = 200,
-        CancellationToken cancellationToken = default)
+    public Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 200)
     {
         try
         {
@@ -89,14 +81,18 @@ public class QRCodeService : IQRCodeService
             using var qrCode = new PngByteQRCode(qrCodeData);
             var pngBytes = qrCode.GetGraphic(pixelsPerModule: CalculatePixelsPerModule(pixelSize));
 
-            _logger.LogDebug("Generated QR code for URL: {Url} (Size: {Size}px, PNG: {PngSize} bytes)",
-                url, pixelSize, pngBytes.Length);
+            logger.LogTrace(
+                "Generated QR code for URL: {Url} (Size: {Size}px, PNG: {PngSize} bytes)",
+                url,
+                pixelSize,
+                pngBytes.Length
+            );
 
             return Task.FromResult(Result.Success(pngBytes));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to generate QR code for URL: {Url}", url);
+            logger.LogError(ex, "Failed to generate QR code for URL: {Url}", url);
             return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed(ex.Message)));
         }
     }
@@ -144,15 +140,11 @@ public class QRCodeService : IQRCodeService
 /// </summary>
 public static class QRCodeErrors
 {
-    public static readonly Error EmptyUrl = Error.Validation(
-        "QRCode.EmptyUrl",
-        "URL cannot be empty or whitespace.");
+    public static readonly Error EmptyUrl = Error.Validation("QRCode.EmptyUrl", "URL boş olamaz.");
 
-    public static Error UrlTooLong(int maxLength) => Error.Validation(
-        "QRCode.UrlTooLong",
-        $"URL exceeds maximum QR code capacity of {maxLength} bytes.");
+    public static Error UrlTooLong(int maxLength) =>
+        Error.Validation("QRCode.UrlTooLong", $"URL {maxLength} bayt limitini aşıyor.");
 
-    public static Error GenerationFailed(string details) => Error.Problem(
-        "QRCode.GenerationFailed",
-        $"QR code generation failed: {details}");
+    public static Error GenerationFailed(string details) =>
+        Error.Problem("QRCode.GenerationFailed", $"QR kod oluşturma başarısız: {details}");
 }

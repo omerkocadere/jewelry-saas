@@ -141,7 +141,7 @@ public class Tenant : FullAuditableEntity<int>
     /// </remarks>
     public string? LogoImageKey { get; set; }
 
-// ============================================================
+    // ============================================================
     // Navigation Properties
     // ============================================================
 

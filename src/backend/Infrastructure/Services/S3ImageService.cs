@@ -1,6 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
@@ -108,10 +109,7 @@ public class S3ImageService : IS3ImageService
     /// <param name="logger">Logger for diagnostics and error tracking.</param>
     /// <exception cref="ArgumentNullException">Thrown if any parameter is null.</exception>
     /// <exception cref="ArgumentException">Thrown if BucketName is null or empty.</exception>
-    public S3ImageService(
-        IAmazonS3 s3Client,
-        IOptions<AwsOptions> awsOptions,
-        ILogger<S3ImageService> logger)
+    public S3ImageService(IAmazonS3 s3Client, IOptions<AwsOptions> awsOptions, ILogger<S3ImageService> logger)
     {
         _s3Client = s3Client ?? throw new ArgumentNullException(nameof(s3Client));
         _awsOptions = awsOptions?.Value ?? throw new ArgumentNullException(nameof(awsOptions));
@@ -128,8 +126,8 @@ public class S3ImageService : IS3ImageService
         int tenantId,
         int productId,
         Stream imageStream,
-        string fileName,
-        CancellationToken cancellationToken = default)
+        string fileName
+    )
     {
         try
         {
@@ -143,7 +141,7 @@ public class S3ImageService : IS3ImageService
             var imageId = Guid.NewGuid().ToString("N");
 
             // 3. Load and validate image
-            using var image = await Image.LoadAsync(imageStream, cancellationToken);
+            using var image = await Image.LoadAsync(imageStream);
 
             if (image.Width < MinResolution || image.Height < MinResolution)
             {
@@ -164,27 +162,32 @@ public class S3ImageService : IS3ImageService
             // 6. Create thumbnails and upload in parallel
             var uploadTasks = new List<Task<Result>>
             {
-                UploadThumbnailAsync(image.Clone(ctx => {}), keyPrefix, "small", SmallSize, cancellationToken),
-                UploadThumbnailAsync(image.Clone(ctx => {}), keyPrefix, "medium", MediumSize, cancellationToken),
-                UploadThumbnailAsync(image.Clone(ctx => {}), keyPrefix, "large", LargeSize, cancellationToken),
-                UploadOriginalAsync(image, keyPrefix, cancellationToken)
+                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "small", SmallSize),
+                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "medium", MediumSize),
+                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "large", LargeSize),
+                UploadOriginalAsync(image, keyPrefix),
             };
 
             var results = await Task.WhenAll(uploadTasks);
 
             // 7. Check for upload failures
             var failures = results.Where(r => r.IsFailure).ToList();
-            if (failures.Any())
+            if (failures.Count != 0)
             {
                 // Rollback: Delete successfully uploaded files
-                await DeleteProductImageAsync(keyPrefix, cancellationToken);
+                await DeleteProductImageAsync(keyPrefix);
 
-                var firstError = failures.First().Error;
+                var firstError = failures[0].Error;
                 _logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.Description);
                 return Result.Failure<string>(firstError);
             }
 
-            _logger.LogInformation("Successfully uploaded 4 image sizes for {KeyPrefix}", keyPrefix);
+            _logger.LogInformation(
+                "Successfully uploaded 4 image sizes for Product {ProductId}, Tenant {TenantId}, Key: {KeyPrefix}",
+                productId,
+                tenantId,
+                keyPrefix
+            );
 
             // 8. Return key prefix (without size suffix)
             return Result.Success(keyPrefix);
@@ -195,15 +198,18 @@ public class S3ImageService : IS3ImageService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Image processing failed for tenant {TenantId}, product {ProductId}", tenantId, productId);
+            _logger.LogError(
+                ex,
+                "Image processing failed for tenant {TenantId}, product {ProductId}",
+                tenantId,
+                productId
+            );
             return Result.Failure<string>(ImageErrors.ProcessingFailed(ex.Message));
         }
     }
 
     /// <inheritdoc />
-    public async Task<Result> DeleteProductImageAsync(
-        string imageKey,
-        CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteProductImageAsync(string imageKey)
     {
         try
         {
@@ -213,21 +219,19 @@ public class S3ImageService : IS3ImageService
                 $"{imageKey}_small.jpg",
                 $"{imageKey}_medium.jpg",
                 $"{imageKey}_large.jpg",
-                $"{imageKey}_original.jpg"
+                $"{imageKey}_original.jpg",
             };
 
             // Delete all objects in parallel
             var deleteTasks = keys.Select(key =>
-                _s3Client.DeleteObjectAsync(new DeleteObjectRequest
-                {
-                    BucketName = _awsOptions.S3!.BucketName,
-                    Key = key
-                }, cancellationToken)
+                _s3Client.DeleteObjectAsync(
+                    new DeleteObjectRequest { BucketName = _awsOptions.S3!.BucketName, Key = key }
+                )
             );
 
             await Task.WhenAll(deleteTasks);
 
-            _logger.LogInformation("Successfully deleted 4 image sizes for {ImageKey}", imageKey);
+            _logger.LogInformation("Successfully deleted 4 image sizes for Key: {ImageKey}", imageKey);
 
             return Result.Success();
         }
@@ -252,7 +256,7 @@ public class S3ImageService : IS3ImageService
             Small = $"{baseUrl}_small.jpg",
             Medium = $"{baseUrl}_medium.jpg",
             Large = $"{baseUrl}_large.jpg",
-            Original = $"{baseUrl}_original.jpg"
+            Original = $"{baseUrl}_original.jpg",
         };
     }
 
@@ -265,29 +269,28 @@ public class S3ImageService : IS3ImageService
     /// <param name="targetSize">Target size in pixels (square).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Result indicating success or failure.</returns>
-    private async Task<Result> UploadThumbnailAsync(
-        Image image,
-        string keyPrefix,
-        string sizeName,
-        int targetSize,
-        CancellationToken cancellationToken)
+    private async Task<Result> UploadThumbnailAsync(Image image, string keyPrefix, string sizeName, int targetSize)
     {
         using (image)
         {
             // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
-            image.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new Size(targetSize, targetSize),
-                Mode = ResizeMode.Max // Fit within target size, maintain aspect ratio
-            }));
+            image.Mutate(x =>
+                x.Resize(
+                    new ResizeOptions
+                    {
+                        Size = new Size(targetSize, targetSize),
+                        Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
+                    }
+                )
+            );
 
             // Convert to JPEG and upload
             using var ms = new MemoryStream();
-            await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 }, cancellationToken);
+            await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
             ms.Position = 0;
 
             var key = $"{keyPrefix}_{sizeName}.jpg";
-            return await UploadToS3Async(key, ms, cancellationToken);
+            return await UploadToS3Async(key, ms);
         }
     }
 
@@ -298,18 +301,15 @@ public class S3ImageService : IS3ImageService
     /// <param name="keyPrefix">S3 key prefix (without size suffix).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Result indicating success or failure.</returns>
-    private async Task<Result> UploadOriginalAsync(
-        Image image,
-        string keyPrefix,
-        CancellationToken cancellationToken)
+    private async Task<Result> UploadOriginalAsync(Image image, string keyPrefix)
     {
         // Convert to JPEG (original resolution)
         using var ms = new MemoryStream();
-        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 }, cancellationToken);
+        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
         ms.Position = 0;
 
         var key = $"{keyPrefix}_original.jpg";
-        return await UploadToS3Async(key, ms, cancellationToken);
+        return await UploadToS3Async(key, ms);
     }
 
     /// <summary>
@@ -319,10 +319,7 @@ public class S3ImageService : IS3ImageService
     /// <param name="stream">Stream to upload.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Result indicating success or failure.</returns>
-    private async Task<Result> UploadToS3Async(
-        string key,
-        Stream stream,
-        CancellationToken cancellationToken)
+    private async Task<Result> UploadToS3Async(string key, Stream stream)
     {
         try
         {
@@ -332,10 +329,10 @@ public class S3ImageService : IS3ImageService
                 Key = key,
                 InputStream = stream,
                 ContentType = "image/jpeg",
-                CannedACL = S3CannedACL.PublicRead // Public read access
+                CannedACL = S3CannedACL.PublicRead, // Public read access
             };
 
-            await _s3Client.PutObjectAsync(request, cancellationToken);
+            await _s3Client.PutObjectAsync(request);
 
             return Result.Success();
         }
@@ -348,58 +345,6 @@ public class S3ImageService : IS3ImageService
 }
 
 /// <summary>
-/// AWS configuration options for S3 and other AWS services.
-/// Bound from appsettings.json "AWS" section via IOptions pattern.
-/// </summary>
-/// <remarks>
-/// <para><strong>Configuration Example:</strong></para>
-/// <code>
-/// {
-///   "AWS": {
-///     "Region": "eu-central-1",
-///     "S3": {
-///       "BucketName": "kuyumsmart-images"
-///     }
-///   }
-/// }
-/// </code>
-///
-/// <para><strong>Security Note:</strong></para>
-/// Do not store AWS credentials in appsettings.json. Use one of the following methods:
-/// <list type="bullet">
-///   <item><description>IAM roles (EC2, ECS, Lambda)</description></item>
-///   <item><description>AWS credentials file (~/.aws/credentials)</description></item>
-///   <item><description>Environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)</description></item>
-///   <item><description>User secrets (local development): dotnet user-secrets set "AWS:AccessKeyId" "..."</description></item>
-/// </list>
-/// </remarks>
-public class AwsOptions
-{
-    /// <summary>
-    /// AWS region (e.g., "eu-central-1", "us-east-1").
-    /// Required for S3 client initialization.
-    /// </summary>
-    public required string Region { get; init; }
-
-    /// <summary>
-    /// S3-specific configuration options.
-    /// </summary>
-    public S3Options? S3 { get; init; }
-}
-
-/// <summary>
-/// S3-specific configuration options.
-/// </summary>
-public class S3Options
-{
-    /// <summary>
-    /// S3 bucket name for storing product images.
-    /// Example: "kuyumsmart-images"
-    /// </summary>
-    public required string BucketName { get; init; }
-}
-
-/// <summary>
 /// Static class containing domain errors for image operations.
 /// Follows the domain errors pattern - all errors defined as static readonly.
 /// </summary>
@@ -407,29 +352,30 @@ public static class ImageErrors
 {
     public static readonly Error InvalidFormat = Error.Validation(
         "Image.InvalidFormat",
-        "Invalid image format. Only JPEG, PNG, and WebP are supported.");
+        "Geçersiz görsel formatı. Sadece JPEG, PNG ve WebP desteklenir."
+    );
 
-    public static Error FileTooLarge(long maxSizeMB) => Error.Validation(
-        "Image.FileTooLarge",
-        $"File size exceeds the maximum allowed size of {maxSizeMB}MB.");
+    public static Error FileTooLarge(long maxSizeMB) =>
+        Error.Validation("Image.FileTooLarge", $"Dosya boyutu {maxSizeMB}MB limitini aşıyor.");
 
-    public static Error ResolutionTooLow(int minResolution) => Error.Validation(
-        "Image.ResolutionTooLow",
-        $"Image resolution is too low. Minimum resolution is {minResolution}x{minResolution}px.");
+    public static Error ResolutionTooLow(int minResolution) =>
+        Error.Validation(
+            "Image.ResolutionTooLow",
+            $"Görsel çözünürlüğü çok düşük. Minimum {minResolution}x{minResolution}px gerekli."
+        );
 
-    public static Error ResolutionTooHigh(int maxResolution) => Error.Validation(
-        "Image.ResolutionTooHigh",
-        $"Image resolution is too high. Maximum resolution is {maxResolution}x{maxResolution}px.");
+    public static Error ResolutionTooHigh(int maxResolution) =>
+        Error.Validation(
+            "Image.ResolutionTooHigh",
+            $"Görsel çözünürlüğü çok yüksek. Maksimum {maxResolution}x{maxResolution}px."
+        );
 
-    public static Error ProcessingFailed(string details) => Error.Problem(
-        "Image.ProcessingFailed",
-        $"Image processing failed: {details}");
+    public static Error ProcessingFailed(string details) =>
+        Error.Problem("Image.ProcessingFailed", $"Görsel işleme başarısız: {details}");
 
-    public static Error UploadFailed(string key, string details) => Error.Problem(
-        "Image.UploadFailed",
-        $"Failed to upload image '{key}' to S3: {details}");
+    public static Error UploadFailed(string key, string details) =>
+        Error.Problem("Image.UploadFailed", $"Görsel yükleme başarısız '{key}': {details}");
 
-    public static Error DeletionFailed(string details) => Error.Problem(
-        "Image.DeletionFailed",
-        $"Failed to delete image from S3: {details}");
+    public static Error DeletionFailed(string details) =>
+        Error.Problem("Image.DeletionFailed", $"Görsel silme başarısız: {details}");
 }

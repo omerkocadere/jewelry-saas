@@ -1,6 +1,7 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Authentication;
+using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Identity;
@@ -47,8 +48,16 @@ public static class DependencyInjection
 
         // Configuration options
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
-        services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
-        services.Configure<ShortCodeOptions>(configuration.GetSection("ShortCode"));
+        services
+            .AddOptions<ExchangeRateOptions>()
+            .Bind(configuration.GetSection(ExchangeRateOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services
+            .AddOptions<ShortCodeOptions>()
+            .Bind(configuration.GetSection(ShortCodeOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.Configure<AwsOptions>(configuration.GetSection("AWS"));
 
         services.AddDatabase(configuration, env);

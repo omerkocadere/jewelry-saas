@@ -96,7 +96,7 @@ public interface ILabelGenerationService
     /// var product = await dbContext.Products.FindAsync(productId);
     /// var shortCode = shortCodeService.Encode(product.TenantId, product.Id);
     /// var pdfBytes = await labelService.GenerateSingleLabelAsync(product, shortCode, includePrice: false);
-    /// 
+    ///
     /// // Send to printer or return as file
     /// return File(pdfBytes, "application/pdf", $"label-{product.Code}.pdf");
     /// </code>
@@ -111,11 +111,7 @@ public interface ILabelGenerationService
     /// <para><strong>Performance:</strong></para>
     /// Generation time: 20-50ms. Safe to call synchronously in API endpoints.
     /// </remarks>
-    Task<Result<byte[]>> GenerateSingleLabelAsync(
-        Product product,
-        string shortCode,
-        bool includePrice = false,
-        CancellationToken cancellationToken = default);
+    Task<Result<byte[]>> GenerateSingleLabelAsync(Product product, string shortCode, bool includePrice = false);
 
     /// <summary>
     /// Generates a multi-page PDF with thermal labels for multiple products.
@@ -150,13 +146,13 @@ public interface ILabelGenerationService
     /// var products = await dbContext.Products
     ///     .Where(p => p.PurchaseOrderId == orderId)
     ///     .ToListAsync();
-    /// 
+    ///
     /// var shortCodes = products
     ///     .Select(p => shortCodeService.Encode(p.TenantId, p.Id))
     ///     .ToArray();
-    /// 
+    ///
     /// var pdfBytes = await labelService.GenerateBulkLabelsAsync(products, shortCodes, includePrice: false);
-    /// 
+    ///
     /// // Send to printer for batch printing
     /// return File(pdfBytes, "application/pdf", $"labels-order-{orderId}.pdf");
     /// </code>
@@ -187,9 +183,5 @@ public interface ILabelGenerationService
     /// Approximately 100 KB per label. For 100 labels, expect ~10 MB memory usage (transient).
     /// Consider pagination for very large batches (>500 labels).
     /// </remarks>
-    Task<Result<byte[]>> GenerateBulkLabelsAsync(
-        Product[] products,
-        string[] shortCodes,
-        bool includePrice = false,
-        CancellationToken cancellationToken = default);
+    Task<Result<byte[]>> GenerateBulkLabelsAsync(Product[] products, string[] shortCodes, bool includePrice = false);
 }
