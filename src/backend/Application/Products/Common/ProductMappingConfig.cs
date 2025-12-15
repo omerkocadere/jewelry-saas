@@ -9,8 +9,9 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Image Mapping Strategy:</b>
-/// Product.Images (collection) → ProductDto.ImageUrls (array of CloudFront URLs)
-/// Main image is extracted separately for thumbnail display in product lists.
+/// Product.Images (collection) → ProductDto.ImageUrls (array of S3 ImageKeys)
+/// ImageKeys are mapped here, then converted to full S3 URLs in query handlers via IS3ImageService.
+/// Main image is identified by IsMainImage flag and processed separately.
 /// </para>
 ///
 /// <para>
@@ -24,10 +25,9 @@ namespace KuyumSmart.Application.Products.Common;
 /// </para>
 ///
 /// <para>
-/// <b>Migration Note:</b>
-/// Old ImageBase64 mapping from Product.Image byte[] is removed.
-/// New image URLs are constructed from ProductImage.ImageKey + CloudFront domain.
-/// This is handled in query handlers, not in Mapster config.
+/// <b>S3 URL Generation:</b>
+/// ImageKeys are plain S3 object keys (e.g., "tenant1/products/123/abc123").
+/// Full URLs generated via IS3ImageService.GetImageUrls(imageKey) in query handlers.
 /// </para>
 /// </remarks>
 public class ProductMappingConfig : IRegister
@@ -40,13 +40,9 @@ public class ProductMappingConfig : IRegister
             .Map(d => d.CategoryName, s => s.Category != null ? s.Category.Name : string.Empty)
             // Tenant name from navigation property
             .Map(d => d.TenantName, s => s.Tenant != null ? s.Tenant.Name : string.Empty)
-            // Image URLs are mapped manually in query handlers because they require CloudFront domain
-            // Cannot be mapped here since domain configuration is not available in Mapster config
-            .Ignore(d => d.MainImageUrl)
-            .Ignore(d => d.ImageUrls)
-            // Price and ExchangeRate are calculated at runtime based on current gold rates
-            // Set manually in GetProductByShortCodeQueryHandler and GetProductsQueryHandler
-            .Ignore(d => d.Price)
-            .Ignore(d => d.ExchangeRate);
+            // Map ImageKeys from ProductImage collection (S3 keys)
+            .Map(d => d.ImageUrls, s => s.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).ToArray())
+            // Map MainImageKey for efficient MainImageUrl generation
+            .Map(d => d.MainImageKey, s => s.Images.FirstOrDefault(i => i.IsMainImage)!.ImageKey);
     }
 }

@@ -25,7 +25,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal WeightInGrams { get; set; }
 
     /// <summary>
-    /// Pure gold weight in grams (fine weight).
+    /// Pure gold weight in grams (fine weight). HAS
     /// </summary>
     public decimal PureWeight { get; set; }
 

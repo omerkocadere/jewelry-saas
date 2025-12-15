@@ -5,21 +5,19 @@ namespace KuyumSmart.Application.Products.Common;
 /// <summary>
 /// Data Transfer Object for Product entity.
 /// Contains runtime-calculated fields like Price (based on current gold rates)
-/// and CloudFront image URLs (constructed from S3 keys).
+/// and direct S3 image URLs (via IS3ImageService).
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = (PureWeight * ExchangeRate) * (1 + EffectiveProfitMargin / 100)
-///
-/// Where EffectiveProfitMargin resolves from:
-/// Product.ProfitMargin → TenantCategorySettings.ProfitMargin → Category.DefaultProfitMargin
+/// Price = UnitPrice * ExchangeRate
+/// (UnitPrice already includes profit margin from product creation)
 /// </para>
 ///
 /// <para>
 /// <b>Image URL Construction:</b>
-/// ImageUrls are full CloudFront URLs built from ProductImage.ImageKey:
-/// https://d1234567890.cloudfront.net/{tenantId}/products/{productId}/{imageId}_medium.jpg
+/// ImageUrls are direct S3 URLs via IS3ImageService.GetImageUrls():
+/// Returns ProductImageUrls record with Small, Medium, Large, Original variants
 /// </para>
 /// </remarks>
 public class ProductDto
@@ -108,15 +106,16 @@ public class ProductDto
     public string? Description { get; set; }
 
     /// <summary>
-    /// CloudFront URL for the main product image (medium size, 200x200px).
+    /// Direct S3 URL for the main product image (small size, 100x100px).
     /// Used in product listings, search results, and catalog thumbnails.
     /// null if product has no images.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Constructed from ProductImage with IsMainImage = true:
+    /// Retrieved from ProductImage with IsMainImage = true:
     /// <code>
-    /// MainImageUrl = $"https://{cloudFrontDomain}/{mainImage.ImageKey}_medium.jpg"
+    /// var mainImageKey = product.Images.First(i => i.IsMainImage).ImageKey;
+    /// MainImageUrl = s3ImageService.GetImageUrls(mainImageKey).Small;
     /// </code>
     /// </para>
     ///
@@ -125,37 +124,48 @@ public class ProductDto
     public string? MainImageUrl { get; set; }
 
     /// <summary>
-    /// Array of CloudFront URLs for all product images (medium size, 200x200px).
-    /// Ordered by ProductImage.DisplayOrder for consistent gallery display.
+    /// Array of direct S3 URLs for product images.
+    /// Size depends on query context:
+    /// - GetProductsQuery: Small (100x100px) for list thumbnails
+    /// - GetByIdQuery/GetByShortCodeQuery: Large (800x800px) for detail view
     /// Empty array if product has no images.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Query Handler Logic:</b>
+    /// <code>
+    /// // For lists (GetProductsQuery)
+    /// dto.ImageUrls = product.Images.Select(img => s3ImageService.GetImageUrls(img.ImageKey).Small).ToArray();
+    ///
+    /// // For detail pages (GetByIdQuery, GetByShortCodeQuery)
+    /// dto.ImageUrls = product.Images.Select(img => s3ImageService.GetImageUrls(img.ImageKey).Large).ToArray();
+    /// </code>
+    /// </para>
+    /// </remarks>
+    public string[] ImageUrls { get; set; } = [];
+
+    /// <summary>
+    /// Optional: Full image details with all size variants (Small, Medium, Large, Original).
+    /// Only populated by GetByIdQuery for admin/edit pages where all sizes are needed.
+    /// null for list queries (GetProductsQuery) to reduce payload size.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Usage:</b>
     /// <list type="bullet">
-    ///   <item><description>Product detail galleries (PrimeNG Galleria component)</description></item>
-    ///   <item><description>Image carousels and slideshows</description></item>
-    ///   <item><description>Admin panel image management</description></item>
+    ///   <item><description>Image galleries with zoom (Original)</description></item>
+    ///   <item><description>Admin edit forms (all variants)</description></item>
+    ///   <item><description>Download/print features (Original)</description></item>
     /// </list>
     /// </para>
-    ///
-    /// <para>
-    /// <b>Query Handler Logic:</b>
-    /// <code>
-    /// dto.ImageUrls = product.Images
-    ///     .OrderBy(img => img.DisplayOrder)
-    ///     .Select(img => $"https://{cloudFrontDomain}/{img.ImageKey}_medium.jpg")
-    ///     .ToArray();
-    /// </code>
-    /// </para>
-    ///
-    /// <b>Size Selection:</b>
-    /// Medium (200x200px) is used for general display. For full resolution, use:
-    /// <code>
-    /// img.ImageKey}_original.jpg
-    /// </code>
     /// </remarks>
-    public string[] ImageUrls { get; set; } = [];
+    public List<ProductImageDto>? Images { get; set; }
+
+    /// <summary>
+    /// Internal: Main image S3 key (used for MainImageUrl generation).
+    /// Not sent to client - only used during mapping.
+    /// </summary>
+    internal string? MainImageKey { get; set; }
 
     /// <summary>
     /// Unique short code for public product access via QR codes and share links.

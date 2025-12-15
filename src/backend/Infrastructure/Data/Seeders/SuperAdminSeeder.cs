@@ -1,6 +1,5 @@
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;

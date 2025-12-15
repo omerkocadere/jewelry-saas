@@ -2,13 +2,20 @@ namespace KuyumSmart.Domain.Products;
 
 public static class ProductErrors
 {
-    public static readonly Error NotFound = Error.NotFound(
+    public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Ürün bulunamadı.");
+
+    public static readonly Error GetByShortCodeNotFound = Error.NotFound(
         "Product.GetByShortCode.NotFound",
-        "No product found for the specified short code."
+        "Belirtilen kısa kod için ürün bulunamadı."
     );
 
-    public static readonly Error MultipleFound = Error.Problem(
-        "Product.GetByShortCode.MultipleFound",
-        "Multiple products were found for the specified short code. Short code must be unique."
+    public static readonly Error InvalidShortCode = Error.Validation(
+        "Product.GetByShortCode.InvalidShortCode",
+        "Geçersiz kısa kod formatı."
+    );
+
+    public static readonly Error NotPublic = Error.Forbidden(
+        "Product.GetByShortCode.NotPublic",
+        "Bu ürün herkese açık değil. Lütfen mağaza sahibiyle iletişime geçin."
     );
 }
