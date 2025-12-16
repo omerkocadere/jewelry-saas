@@ -119,7 +119,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             var clrType = entityType.ClrType;
 
             // Skip if already has a query filter configured elsewhere
-            if (entityType.GetDeclaredQueryFilters().Any())
+            if (entityType.GetDeclaredQueryFilters().Count != 0)
                 continue;
 
             // Build combined filter expression
