@@ -6,5 +6,3 @@ public sealed record EnumMetadataDto
     public required string Label { get; init; }
     public string? Severity { get; init; }
 }
-
-public sealed record MetadataResponseDto { }
