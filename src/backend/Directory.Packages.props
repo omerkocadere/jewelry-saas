@@ -16,7 +16,7 @@
     <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.1" />
     <!-- Infrastructure -->
     <!-- Used for storing product images and tenant logos in cloud storage instead of database -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.0.14.3" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.15" />
     <!-- Provides IServiceCollection extensions for registering AWS services with DI container -->
     <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.17" />
     <!-- Sqids: Deterministic URL-safe short code generation -->
@@ -46,5 +46,7 @@
     </PackageVersion>
     <PackageVersion Include="NSwag.AspNetCore" Version="14.6.3" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <!--Others-->
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.16.1.129956" />
   </ItemGroup>
 </Project>

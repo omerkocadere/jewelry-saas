@@ -43,6 +43,6 @@ public class ProductMappingConfig : IRegister
             // Map ImageKeys from ProductImage collection (S3 keys)
             .Map(d => d.ImageUrls, s => s.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).ToArray())
             // Map MainImageKey for efficient MainImageUrl generation
-            .Map(d => d.MainImageKey, s => s.Images.FirstOrDefault(i => i.IsMainImage)?.ImageKey);
+            .Map(d => d.MainImageKey, s => s.Images.Where(i => i.IsMainImage).Select(i => i.ImageKey).FirstOrDefault());
     }
 }

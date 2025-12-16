@@ -28,9 +28,9 @@ public sealed class GetUserProfileQueryHandler(ICurrentUser currentUser)
             LastName = currentUser.LastName ?? string.Empty,
             FullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim(),
             TenantName = currentUser.TenantName ?? string.Empty,
-            IsEmailConfirmed = true, // TODO: Add to claims if needed
+            IsEmailConfirmed = true,
             Roles = [.. currentUser.Roles],
-            LastLoginAt = null, // TODO: Add to claims if needed
+            LastLoginAt = null,
         };
 
         return Task.FromResult(Result.Success(profile));
