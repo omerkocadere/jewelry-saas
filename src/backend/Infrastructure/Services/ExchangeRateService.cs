@@ -54,7 +54,6 @@ public class ExchangeRateService(
         var haremStatus = EvaluateProviderStatus(haremRate, freshnessThreshold, historicalAverage);
         var altinkaynakStatus = EvaluateProviderStatus(altinkaynakRate, freshnessThreshold, historicalAverage);
 
-#pragma warning disable CA1873 // Avoid potentially expensive logging
         logger.LogDebug(
             "Provider Status - Harem: {HaremStatus} ({HaremPrice}), Altinkaynak: {AltinStatus} ({AltinPrice})",
             haremStatus,
@@ -62,7 +61,6 @@ public class ExchangeRateService(
             altinkaynakStatus,
             altinkaynakRate?.BuyingPrice
         );
-#pragma warning restore CA1873 // Avoid potentially expensive logging
 
         // Calculate cross-provider metrics
         decimal? priceDifference = null;
@@ -101,9 +99,7 @@ public class ExchangeRateService(
 
         if (!decision.IsValid)
         {
-#pragma warning disable CA1873 // Avoid potentially expensive logging
             logger.LogWarning("Invalid for operations. Reason: {Reason}", decision.RejectionReason);
-#pragma warning restore CA1873 // Avoid potentially expensive logging
         }
 
         return Result.Success(result);
@@ -158,7 +154,6 @@ public class ExchangeRateService(
 
             if (deviation > Options.MaxDeviationPercentage)
             {
-#pragma warning disable CA1873 // Avoid potentially expensive logging
                 logger.LogWarning(
                     "Anomaly in {Provider}: Current={Current}, Historical={Historical}, Deviation={Deviation:F1}%",
                     rate.Provider,
@@ -166,7 +161,6 @@ public class ExchangeRateService(
                     historicalAverage.Value,
                     deviation
                 );
-#pragma warning restore CA1873 // Avoid potentially expensive logging
                 return ProviderStatus.Anomalous;
             }
         }
@@ -224,9 +218,7 @@ public class ExchangeRateService(
         // Harem invalid BUT Altinkaynak valid + fallback enabled → use Altinkaynak
         if (altinkaynakStatus == ProviderStatus.Valid && Options.UseFallbackProvider)
         {
-#pragma warning disable CA1873 // Avoid potentially expensive logging
             logger.LogWarning("Using Altinkaynak as fallback (Harem: {HaremStatus})", haremStatus);
-#pragma warning restore CA1873 // Avoid potentially expensive logging
             return new ValidationDecision(
                 IsValid: true,
                 BestPrice: altinkaynakRate!.BuyingPrice,
@@ -238,9 +230,7 @@ public class ExchangeRateService(
 
         // No valid provider
         var reason = GenerateRejectionReason(haremStatus, altinkaynakStatus, haremRate, altinkaynakRate);
-#pragma warning disable CA1873 // Avoid potentially expensive logging
         logger.LogError("No valid rate. Reason: {Reason}", reason);
-#pragma warning restore CA1873 // Avoid potentially expensive logging
         return new ValidationDecision(
             IsValid: false,
             BestPrice: null,
