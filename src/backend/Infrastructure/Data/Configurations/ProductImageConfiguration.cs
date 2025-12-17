@@ -137,5 +137,7 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
 
         // Audit fields (inherited from FullAuditableEntity<int>)
         // Created, CreatedBy, LastModified, LastModifiedBy, IsDeleted, DeletedAt, DeletedBy configured automatically
+
+        builder.HasQueryFilter(pi => !pi.Product.IsDeleted);
     }
 }

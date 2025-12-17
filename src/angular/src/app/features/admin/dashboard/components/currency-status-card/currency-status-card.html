@@ -1,12 +1,12 @@
-<div [ngClass]="colors().card" class="rounded-lg p-3 mb-3 border">
+<div [class]="colors().card" class="rounded-lg p-3 mb-3 border">
   <div class="flex items-center justify-between mb-2">
     <div class="flex items-center gap-2">
       <i [class]="'pi pi-circle-fill text-xs ' + colors().icon"></i>
       <span class="font-medium text-sm text-slate-700">{{ data().name }} ({{ data().code }})</span>
     </div>
     <p-tag
-      [value]="statusLabel()"
-      [severity]="data().rejectionReason ? 'danger' : 'success'"
+      [value]="statusInfo().label"
+      [severity]="statusInfo().severity"
       [icon]="data().rejectionReason ? 'pi pi-times-circle' : 'pi pi-check-circle'"
       class="text-xs"
     />
@@ -28,9 +28,10 @@
 
     <!-- Rejection Reason Warning -->
     @if (data().rejectionReason) {
-    <p-message severity="warn" size="small" icon="pi pi-exclamation-circle">
-      {{ data().rejectionReason }}
-    </p-message>
+    <div class="flex items-center gap-2 text-amber-600">
+      <i class="pi pi-exclamation-circle text-sm"></i>
+      <span class="text-sm font-semibold">{{ data().rejectionReason }}</span>
+    </div>
     }
 
     <!-- Last Query Time -->

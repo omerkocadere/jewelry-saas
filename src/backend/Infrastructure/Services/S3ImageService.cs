@@ -1,6 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
@@ -85,41 +86,25 @@ namespace KuyumSmart.Infrastructure.Services;
 ///   <item><description>EXIF stripping prevents metadata leakage (GPS, device info)</description></item>
 /// </list>
 /// </remarks>
-public class S3ImageService : IS3ImageService
+/// <remarks>
+/// Initializes a new instance of the <see cref="S3ImageService"/> class.
+/// </remarks>
+public class S3ImageService(
+    IAmazonS3 s3Client,
+    IOptions<AwsOptions> awsOptions,
+    IOptions<ImageOptions> imageOptions,
+    ILogger<S3ImageService> logger
+) : IS3ImageService
 {
-    private readonly IAmazonS3 _s3Client;
-    private readonly AwsOptions _awsOptions;
-    private readonly ILogger<S3ImageService> _logger;
+    private readonly IAmazonS3 s3Client = s3Client;
+    private readonly AwsOptions awsOptions = awsOptions.Value;
+    private readonly ImageOptions imageOptions = imageOptions.Value;
+    private readonly ILogger<S3ImageService> logger = logger;
 
     // Image size constants (in pixels)
     private const int SmallSize = 100;
     private const int MediumSize = 400;
     private const int LargeSize = 800;
-
-    // Validation constants
-    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5MB
-    private const int MinResolution = 200; // 200x200px minimum
-    private const int MaxResolution = 8000; // 8000x8000px maximum
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="S3ImageService"/> class.
-    /// </summary>
-    /// <param name="s3Client">AWS S3 client for S3 operations (injected via DI).</param>
-    /// <param name="awsOptions">AWS configuration options (Region, BucketName).</param>
-    /// <param name="logger">Logger for diagnostics and error tracking.</param>
-    /// <exception cref="ArgumentNullException">Thrown if any parameter is null.</exception>
-    /// <exception cref="ArgumentException">Thrown if BucketName is null or empty.</exception>
-    public S3ImageService(IAmazonS3 s3Client, IOptions<AwsOptions> awsOptions, ILogger<S3ImageService> logger)
-    {
-        _s3Client = s3Client ?? throw new ArgumentNullException(nameof(s3Client));
-        _awsOptions = awsOptions?.Value ?? throw new ArgumentNullException(nameof(awsOptions));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-        if (string.IsNullOrWhiteSpace(_awsOptions.S3?.BucketName))
-        {
-            throw new ArgumentException("S3 BucketName is required in AWS configuration.", nameof(awsOptions));
-        }
-    }
 
     /// <inheritdoc />
     public async Task<Result<string>> UploadProductImageAsync(
@@ -132,9 +117,9 @@ public class S3ImageService : IS3ImageService
         try
         {
             // 1. Validate file size
-            if (imageStream.Length > MaxFileSizeBytes)
+            if (imageStream.Length > imageOptions.MaxFileSizeBytes)
             {
-                return Result.Failure<string>(ImageErrors.FileTooLarge(MaxFileSizeBytes / 1024 / 1024));
+                return Result.Failure<string>(ImageErrors.FileTooLarge(imageOptions.MaxFileSizeBytes / 1024 / 1024));
             }
 
             // 2. Generate unique image ID
@@ -143,14 +128,14 @@ public class S3ImageService : IS3ImageService
             // 3. Load and validate image
             using var image = await Image.LoadAsync(imageStream);
 
-            if (image.Width < MinResolution || image.Height < MinResolution)
+            if (image.Width < imageOptions.MinResolution || image.Height < imageOptions.MinResolution)
             {
-                return Result.Failure<string>(ImageErrors.ResolutionTooLow(MinResolution));
+                return Result.Failure<string>(ImageErrors.ResolutionTooLow(imageOptions.MinResolution));
             }
 
-            if (image.Width > MaxResolution || image.Height > MaxResolution)
+            if (image.Width > imageOptions.MaxResolution || image.Height > imageOptions.MaxResolution)
             {
-                return Result.Failure<string>(ImageErrors.ResolutionTooHigh(MaxResolution));
+                return Result.Failure<string>(ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
             }
 
             // 4. Strip EXIF metadata (privacy, smaller file size)
@@ -178,11 +163,11 @@ public class S3ImageService : IS3ImageService
                 await DeleteProductImageAsync(keyPrefix);
 
                 var firstError = failures[0].Error;
-                _logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.Description);
+                logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.Description);
                 return Result.Failure<string>(firstError);
             }
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Successfully uploaded 4 image sizes for Product {ProductId}, Tenant {TenantId}, Key: {KeyPrefix}",
                 productId,
                 tenantId,
@@ -198,7 +183,7 @@ public class S3ImageService : IS3ImageService
         }
         catch (Exception ex)
         {
-            _logger.LogError(
+            logger.LogError(
                 ex,
                 "Image processing failed for tenant {TenantId}, product {ProductId}",
                 tenantId,
@@ -224,20 +209,18 @@ public class S3ImageService : IS3ImageService
 
             // Delete all objects in parallel
             var deleteTasks = keys.Select(key =>
-                _s3Client.DeleteObjectAsync(
-                    new DeleteObjectRequest { BucketName = _awsOptions.S3!.BucketName, Key = key }
-                )
+                s3Client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = awsOptions.S3.BucketName, Key = key })
             );
 
             await Task.WhenAll(deleteTasks);
 
-            _logger.LogInformation("Successfully deleted 4 image sizes for Key: {ImageKey}", imageKey);
+            logger.LogInformation("Successfully deleted 4 image sizes for Key: {ImageKey}", imageKey);
 
             return Result.Success();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to delete images for {ImageKey}", imageKey);
+            logger.LogError(ex, "Failed to delete images for {ImageKey}", imageKey);
             return Result.Failure(ImageErrors.DeletionFailed(ex.Message));
         }
     }
@@ -245,8 +228,8 @@ public class S3ImageService : IS3ImageService
     /// <inheritdoc />
     public ProductImageUrls GetImageUrls(string imageKey)
     {
-        var region = _awsOptions.Region;
-        var bucket = _awsOptions.S3!.BucketName;
+        var region = awsOptions.Region;
+        var bucket = awsOptions.S3.BucketName;
 
         // Generate direct S3 URLs (no CloudFront for MVP)
         var baseUrl = $"https://s3.{region}.amazonaws.com/{bucket}/{imageKey}";
@@ -325,20 +308,19 @@ public class S3ImageService : IS3ImageService
         {
             var request = new PutObjectRequest
             {
-                BucketName = _awsOptions.S3!.BucketName,
+                BucketName = awsOptions.S3.BucketName,
                 Key = key,
                 InputStream = stream,
                 ContentType = "image/jpeg",
-                CannedACL = S3CannedACL.PublicRead, // Public read access
             };
 
-            await _s3Client.PutObjectAsync(request);
+            await s3Client.PutObjectAsync(request);
 
             return Result.Success();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to upload {Key} to S3", key);
+            logger.LogError(ex, "Failed to upload {Key} to S3", key);
             return Result.Failure(ImageErrors.UploadFailed(key, ex.Message));
         }
     }

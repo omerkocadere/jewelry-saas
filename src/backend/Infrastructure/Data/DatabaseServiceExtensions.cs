@@ -19,6 +19,7 @@ public static class DatabaseServiceExtensions
         // Register interceptors
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<SoftDeleteInterceptor>();
+        services.AddScoped<TenantEntityInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>(
             (serviceProvider, options) =>
@@ -28,19 +29,16 @@ public static class DatabaseServiceExtensions
                     connectionString,
                     sqlOptions =>
                     {
-                        // Explicitly specify retry policy (matches EF Core defaults: maxRetryCount = 6, maxRetryDelay = 30s)
-                        sqlOptions.EnableRetryOnFailure(
-                            maxRetryCount: 6,
-                            maxRetryDelay: TimeSpan.FromSeconds(30),
-                            errorNumbersToAdd: null
-                        );
+                        // Retry policy disabled to support user-initiated transactions with side effects (e.g. S3 uploads)
+                        // sqlOptions.EnableRetryOnFailure(...);
                     }
                 );
 
                 // Add interceptors
                 options.AddInterceptors(
                     serviceProvider.GetRequiredService<AuditableEntityInterceptor>(),
-                    serviceProvider.GetRequiredService<SoftDeleteInterceptor>()
+                    serviceProvider.GetRequiredService<SoftDeleteInterceptor>(),
+                    serviceProvider.GetRequiredService<TenantEntityInterceptor>()
                 );
 
                 // Enable sensitive data logging in development

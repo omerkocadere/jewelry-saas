@@ -16,3 +16,10 @@ export type PrimeNGMessageSeverity = BaseSeverity | 'error';
  * @see https://primeng.org/llms/components/confirmdialog.md
  */
 export type PrimeNGButtonSeverity = BaseSeverity | 'primary' | 'danger' | 'help';
+
+/**
+ * PrimeNG severity for Tag component
+ * Includes 'danger' in addition to base severities
+ * @see https://primeng.org/llms/components/tag.md
+ */
+export type PrimeNGTagSeverity = BaseSeverity | 'danger';

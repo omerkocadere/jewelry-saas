@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.Common;
@@ -34,15 +35,6 @@ public class ProductMappingConfig : IRegister
 {
     public void Register(TypeAdapterConfig config)
     {
-        config
-            .NewConfig<Product, ProductDto>()
-            // Category name from navigation property
-            .Map(d => d.CategoryName, s => s.Category != null ? s.Category.Name : string.Empty)
-            // Tenant name from navigation property
-            .Map(d => d.TenantName, s => s.Tenant != null ? s.Tenant.Name : string.Empty)
-            // Map ImageKeys from ProductImage collection (S3 keys)
-            .Map(d => d.ImageUrls, s => s.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).ToArray())
-            // Map MainImageKey for efficient MainImageUrl generation
-            .Map(d => d.MainImageKey, s => s.Images.Where(i => i.IsMainImage).Select(i => i.ImageKey).FirstOrDefault());
+        config.NewConfig<CreateProductCommand, Product>().Ignore(dest => dest.Images);
     }
 }

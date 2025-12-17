@@ -86,7 +86,7 @@ public class Tenants : EndpointGroupBase
     private static async Task<IResult> CreateTenant(ISender sender, CreateTenantCommand command)
     {
         var result = await sender.Send(command);
-        return result.Match(id => Results.Created($"/api/admin/tenants/{id}", id), CustomResults.Problem);
+        return result.Match(id => Results.Created($"/api/platform/tenants/{id}", id), CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateTenant(ISender sender, int id, UpdateTenantCommand command)

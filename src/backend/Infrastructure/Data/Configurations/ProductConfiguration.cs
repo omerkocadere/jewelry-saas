@@ -58,10 +58,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Decimal properties with precision
         builder.Property(p => p.WeightInGrams).HasPrecision(18, 3);
         builder.Property(p => p.PureWeight).HasPrecision(18, 3);
-        builder.Property(p => p.UnitPrice).HasPrecision(18, 2);
-
-        // NEW: ProfitMargin (decimal nullable) for product-level profit override
-        builder.Property(p => p.ProfitMargin).HasPrecision(5, 2);
+        builder.Property(p => p.SellingWeight).HasPrecision(18, 3);
 
         // NEW: State (int) mapped from ProductState enum (Draft=0, Active=1, Archived=2)
         builder.Property(p => p.State).HasConversion<int>().IsRequired().HasDefaultValue(ProductState.Draft);
@@ -70,7 +67,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.IsPublic).IsRequired().HasDefaultValue(true);
 
         // Indexes for performance
-        builder.HasIndex(p => p.Code);
+        // Unique constraint on TenantId + Code to prevent duplicates within a tenant
+        builder.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+
         builder.HasIndex(p => p.ShortCode);
         builder.HasIndex(p => p.StoreId);
         builder.HasIndex(p => p.CategoryId); // For standalone category filtering

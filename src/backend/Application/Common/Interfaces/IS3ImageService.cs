@@ -50,7 +50,7 @@ namespace KuyumSmart.Application.Common.Interfaces;
 /// </para>
 ///
 /// <para>
-/// <b>Concurrency & Performance:</b>
+/// <b>Concurrency and Performance:</b>
 /// <list type="bullet">
 ///   <item><description>Parallel uploads for 4 sizes (reduces latency by ~75%)</description></item>
 ///   <item><description>Use ImageSharp for efficient memory usage</description></item>

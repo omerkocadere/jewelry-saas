@@ -113,7 +113,12 @@ public class ExchangeRateService(
             return Result.Failure<decimal>(result.Error);
 
         if (!result.Value.IsValidForOperations || result.Value.BestPrice is null)
-            return Result.Failure<decimal>(ExchangeRateErrors.RatesStale);
+            return Result.Failure<decimal>(
+                Error.Problem(
+                    "ExchangeRate.InvalidData",
+                    result.Value.RejectionReason ?? "Geçerli bir döviz kuru bulunamadı."
+                )
+            );
 
         return Result.Success(result.Value.BestPrice.Value);
     }

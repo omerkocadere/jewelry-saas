@@ -83,7 +83,7 @@ namespace KuyumSmart.Domain.Products;
 /// Querying effective margin for a tenant-category combination:
 /// <code>
 /// var effectiveMargin = await context.TenantCategorySettings
-///     .Where(tcs => tcs.TenantId == tenantId && tcs.CategoryId == categoryId)
+///     .Where(tcs => tcs.TenantId == tenantId and tcs.CategoryId == categoryId)
 ///     .Select(tcs => tcs.ProfitMargin)
 ///     .FirstOrDefaultAsync()
 ///     ?? await context.Categories
@@ -94,7 +94,7 @@ namespace KuyumSmart.Domain.Products;
 ///
 /// Bulk updating tenant margins for multiple categories:
 /// <code>
-/// var margins = new Dictionary&lt;int, decimal&gt;
+/// var margins = new Dictionary int, decimal
 /// {
 ///     [1] = 24.0m, // Yüzük
 ///     [2] = 21.0m, // Kolye
@@ -104,7 +104,7 @@ namespace KuyumSmart.Domain.Products;
 /// foreach (var (categoryId, margin) in margins)
 /// {
 ///     var setting = await context.TenantCategorySettings
-///         .FirstOrDefaultAsync(tcs => tcs.TenantId == tenantId && tcs.CategoryId == categoryId);
+///         .FirstOrDefaultAsync(tcs => tcs.TenantId == tenantId and tcs.CategoryId == categoryId);
 ///
 ///     if (setting == null)
 ///     {
@@ -194,7 +194,7 @@ public class TenantCategorySettings : BaseAuditableEntity<int>
     /// <b>Query Pattern:</b>
     /// <code>
     /// var ringSettings = await context.TenantCategorySettings
-    ///     .Where(tcs => tcs.TenantId == tenantId && tcs.CategoryId == ringCategoryId)
+    ///     .Where(tcs => tcs.TenantId == tenantId and tcs.CategoryId == ringCategoryId)
     ///     .Include(tcs => tcs.Category)
     ///     .FirstOrDefaultAsync();
     /// </code>

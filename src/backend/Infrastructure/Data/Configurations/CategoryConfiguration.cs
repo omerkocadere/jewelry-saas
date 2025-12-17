@@ -65,6 +65,10 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
         builder.HasIndex(c => c.Name).IsUnique();
 
+        // Code: Required, max 10 chars, unique index
+        builder.Property(c => c.Code).IsRequired().HasMaxLength(10);
+        builder.HasIndex(c => c.Code).IsUnique();
+
         // DefaultProfitMargin: decimal(5,2) for percentage values
         builder.Property(c => c.DefaultProfitMargin).HasPrecision(5, 2).IsRequired();
 
@@ -86,8 +90,5 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .HasMany(c => c.TenantCategorySettings)
             .WithOne(tcs => tcs.Category)
             .HasForeignKey(tcs => tcs.CategoryId);
-
-        // Audit fields (inherited from BaseAuditableEntity<int>)
-        // Created, CreatedBy, LastModified, LastModifiedBy configured automatically
     }
 }
