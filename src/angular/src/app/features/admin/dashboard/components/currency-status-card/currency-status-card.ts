@@ -1,8 +1,8 @@
 import { Component, input, computed } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TagModule } from 'primeng/tag';
-import { MessageModule } from 'primeng/message';
 import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
+import { PrimeNGTagSeverity } from '@core/types/primeng.types';
 
 export interface CurrencyCardData {
   name: string;
@@ -20,41 +20,62 @@ export interface CurrencyCardData {
 @Component({
   selector: 'app-currency-status-card',
   standalone: true,
-  imports: [CommonModule, TagModule, DatePipe, MessageModule],
+  imports: [CommonModule, TagModule, DatePipe],
   templateUrl: './currency-status-card.html',
 })
 export class CurrencyStatusCard {
   data = input.required<CurrencyCardData>();
 
   /**
-   * Status label based on ProviderStatus
+   * Status info based on ProviderStatus and rejection reason
    */
-  readonly statusLabel = computed(() => {
+  readonly statusInfo = computed(() => {
     const status = this.data().status;
     const isActive = this.data().isActive;
+    const rejectionReason = this.data().rejectionReason;
 
-    switch (status) {
-      case 'Valid':
-        return isActive ? 'Aktif' : 'Geçerli';
-      case 'Stale':
-        return 'Eski Veri';
-      case 'Anomalous':
-        return 'Anomali';
-      case 'Missing':
-        return 'Veri Yok';
-      default:
-        return 'Bekleniyor';
+    if (status === 'Valid') {
+      if (rejectionReason) {
+        return { label: 'Uyarı', severity: 'warn' as PrimeNGTagSeverity };
+      } else {
+        return { label: isActive ? 'Aktif' : 'Yedek', severity: 'success' as PrimeNGTagSeverity };
+      }
     }
+
+    let label: string;
+    switch (status) {
+      case 'Stale':
+        label = 'Eski Veri';
+        break;
+      case 'Anomalous':
+        label = 'Anomali';
+        break;
+      case 'Missing':
+        label = 'Veri Yok';
+        break;
+      default:
+        label = 'Bekleniyor';
+    }
+    return { label, severity: 'danger' as PrimeNGTagSeverity };
   });
 
   /**
    * Computed card colors based on rejection status
    */
   readonly colors = computed(() => {
-    const hasError = !!this.data().rejectionReason;
+    const status = this.data().status;
+    const rejectionReason = this.data().rejectionReason;
+
+    if (status === 'Valid' && rejectionReason) {
+      return {
+        card: 'bg-yellow-50 border-yellow-300',
+        icon: 'text-yellow-500',
+      };
+    }
+
     return {
-      card: hasError ? 'bg-red-50 border-red-300' : 'bg-green-50 border-green-300',
-      icon: hasError ? 'text-red-500' : 'text-green-500',
+      card: rejectionReason ? 'bg-red-50 border-red-300' : 'bg-green-50 border-green-300',
+      icon: rejectionReason ? 'text-red-500' : 'text-green-500',
     };
   });
 }

@@ -50,16 +50,17 @@ public class GetHealthQueryHandler(
             var usdValidation = usdResult.IsSuccess ? usdResult.Value : null;
 
             // Evaluate overall health status based on operational validity
-            // System is Harem-centric: Primary provider (Harem) must provide VALID operational data
-            // Healthy = Both Gold and USD have valid data that can be used for operations
+            // System is gold-centric: Gold must be valid for operations
+            // Healthy = Gold is valid and preferred provider is Harem (primary)
+            // Degraded = Gold is valid but preferred provider is Altinkaynak (fallback)
+            // Unhealthy = Gold is not valid for operations
             var goldValid = goldValidation?.IsValidForOperations ?? false;
-            var usdValid = usdValidation?.IsValidForOperations ?? false;
 
-            var status = (goldValid, usdValid) switch
+            var status = goldValid switch
             {
-                (true, true) => HealthStatus.Healthy, // Both currencies operational
-                (true, false) or (false, true) => HealthStatus.Degraded, // Partial functionality
-                _ => HealthStatus.Unhealthy, // No operational data
+                false => HealthStatus.Unhealthy, // Gold not operational
+                true when goldValidation!.PreferredProvider == Provider.Altinkaynak => HealthStatus.Degraded, // Using fallback provider
+                _ => HealthStatus.Healthy, // Gold operational with primary provider
             };
 
             return Result.Success(

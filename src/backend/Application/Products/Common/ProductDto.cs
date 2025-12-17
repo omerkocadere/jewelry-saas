@@ -35,7 +35,7 @@ public class ProductDto
     /// <summary>
     /// Gold purity/karat designation (e.g., \"14K\", \"18K\", \"22K\").
     /// </summary>
-    public string Purity { get; set; } = string.Empty;
+    public string? Purity { get; set; } = string.Empty;
 
     /// <summary>
     /// Total weight of the jewelry piece in grams (including alloys and stones).
@@ -46,7 +46,7 @@ public class ProductDto
     /// Pure gold weight in grams (WeightInGrams * purity percentage).
     /// Used for price calculation based on gold exchange rates.
     /// </summary>
-    public decimal PureWeight { get; set; }
+    public decimal? PureWeight { get; set; }
 
     /// <summary>
     /// Category identifier (foreign key to Category entity).
@@ -70,20 +70,14 @@ public class ProductDto
     public bool IsPublic { get; set; }
 
     /// <summary>
-    /// Custom profit margin percentage for this product (if specified).
-    /// null means inherit from tenant/category default.
+    /// Selling weight (Satışa Esas Ağırlık).
+    /// Used for price calculation: Price = SellingWeight * ExchangeRate.
     /// </summary>
-    public decimal? ProfitMargin { get; set; }
+    public decimal SellingWeight { get; set; }
 
     /// <summary>
-    /// Unit price (base price before exchange rate multiplication).
-    /// This field is typically UnitPrice from database, not the final calculated price.
-    /// </summary>
-    public decimal UnitPrice { get; set; }
-
-    /// <summary>
-    /// Final calculated selling price including profit margin.
-    /// Calculated at runtime: (PureWeight * ExchangeRate) * (1 + EffectiveProfitMargin / 100)
+    /// Final calculated selling price.
+    /// Calculated at runtime: SellingWeight * ExchangeRate.
     /// Set manually in CQRS query handlers after fetching current gold rates.
     /// </summary>
     /// <remarks>
@@ -124,27 +118,6 @@ public class ProductDto
     public string? MainImageUrl { get; set; }
 
     /// <summary>
-    /// Array of direct S3 URLs for product images.
-    /// Size depends on query context:
-    /// - GetProductsQuery: Small (100x100px) for list thumbnails
-    /// - GetByIdQuery/GetByShortCodeQuery: Large (800x800px) for detail view
-    /// Empty array if product has no images.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Query Handler Logic:</b>
-    /// <code>
-    /// // For lists (GetProductsQuery)
-    /// dto.ImageUrls = product.Images.Select(img => s3ImageService.GetImageUrls(img.ImageKey).Small).ToArray();
-    ///
-    /// // For detail pages (GetByIdQuery, GetByShortCodeQuery)
-    /// dto.ImageUrls = product.Images.Select(img => s3ImageService.GetImageUrls(img.ImageKey).Large).ToArray();
-    /// </code>
-    /// </para>
-    /// </remarks>
-    public string[] ImageUrls { get; set; } = [];
-
-    /// <summary>
     /// Optional: Full image details with all size variants (Small, Medium, Large, Original).
     /// Only populated by GetByIdQuery for admin/edit pages where all sizes are needed.
     /// null for list queries (GetProductsQuery) to reduce payload size.
@@ -162,12 +135,6 @@ public class ProductDto
     public List<ProductImageDto>? Images { get; set; }
 
     /// <summary>
-    /// public: Main image S3 key (used for MainImageUrl generation).
-    /// Not sent to client - only used during mapping.
-    /// </summary>
-    public string? MainImageKey { get; set; }
-
-    /// <summary>
     /// Unique short code for public product access via QR codes and share links.
     /// Format: 6-character alphanumeric (e.g., \"AB12CD\").
     /// </summary>
@@ -181,10 +148,6 @@ public class ProductDto
     /// https://{tenant.BaseUrl}/p/AB12CD
     /// </remarks>
     public string ShortCode { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Tenant (jewelry store) name that owns this product.
-    /// Mapped from Product.Tenant.Name navigation property.
-    /// </summary>
-    public string TenantName { get; set; } = string.Empty;
+    public int StoreId { get; set; }
+    public string StoreName { get; set; } = string.Empty;
 }

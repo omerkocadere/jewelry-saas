@@ -44,7 +44,7 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
 
         if (product is null)
         {
-            return Result.Failure<ProductDto>(ProductErrors.GetByShortCodeNotFound);
+            return Result.Failure<ProductDto>(ProductErrors.GetByShortCodeDemoNotFound);
         }
 
         // Set calculated properties

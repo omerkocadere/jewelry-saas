@@ -58,6 +58,9 @@ public static class DatabaseSeeder
             var superAdminOptions = services.GetRequiredService<IOptions<SuperAdminOptions>>();
             await SuperAdminSeeder.SeedAsync(userManager, superAdminOptions, logger);
 
+            // 3. Seed categories (global data)
+            await CategorySeeder.SeedAsync(context, logger);
+
             logger.LogInformation("Database seeding completed successfully");
         }
         catch (Exception ex)

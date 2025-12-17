@@ -73,6 +73,15 @@ namespace KuyumSmart.Domain.Products;
 public class Category : BaseEntity<int>
 {
     /// <summary>
+    /// Gets or sets the category code used for product SKU generation.
+    /// </summary>
+    /// <remarks>
+    /// <b>Format:</b> 2-5 uppercase alphanumeric characters (e.g., "YZK", "KLY").
+    /// Used as prefix in product codes: {CategoryCode}-{RandomNumber}
+    /// </remarks>
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the category name displayed in UI and reports.
     /// </summary>
     /// <remarks>

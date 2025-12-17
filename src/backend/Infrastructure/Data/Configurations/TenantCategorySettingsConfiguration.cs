@@ -95,14 +95,12 @@ public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<Tena
         builder.HasIndex(tcs => new { tcs.TenantId, tcs.CategoryId }).IsUnique();
 
         // Relationship: TenantCategorySettings -> Tenant (N:1)
-        // DeleteBehavior.Cascade: Remove settings when tenant deleted
         builder
             .HasOne(tcs => tcs.Tenant)
             .WithMany() // Tenant doesn't have inverse navigation
             .HasForeignKey(tcs => tcs.TenantId);
 
         // Relationship: TenantCategorySettings -> Category (N:1)
-        // DeleteBehavior.Cascade: Remove settings when category deleted
         builder
             .HasOne(tcs => tcs.Category)
             .WithMany(c => c.TenantCategorySettings)
@@ -110,5 +108,7 @@ public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<Tena
 
         // Audit fields (inherited from BaseAuditableEntity<int>)
         // Created, CreatedBy, LastModified, LastModifiedBy configured automatically
+
+        builder.HasQueryFilter(tcs => !tcs.Tenant.IsDeleted);
     }
 }

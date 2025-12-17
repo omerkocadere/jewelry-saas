@@ -17,7 +17,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Gold purity/karat (e.g., "14K", "18K", "22K").
     /// </summary>
-    public string Purity { get; set; } = string.Empty;
+    public string? Purity { get; set; } = string.Empty;
 
     /// <summary>
     /// Total weight in grams.
@@ -27,7 +27,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Pure gold weight in grams (fine weight). HAS
     /// </summary>
-    public decimal PureWeight { get; set; }
+    public decimal? PureWeight { get; set; }
 
     /// <summary>
     /// Foreign key to Category entity.
@@ -59,9 +59,11 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public int CategoryId { get; set; }
 
     /// <summary>
-    /// Unit price (base price before exchange rate multiplication).
+    /// Selling weight in grams (Satışa Esas Ağırlık).
+    /// Represents the total weight used for price calculation (Physical Weight + Labor Cost in grams).
+    /// Formula: (WeightInGrams * Margin) + WeightInGrams
     /// </summary>
-    public decimal UnitPrice { get; set; }
+    public decimal SellingWeight { get; set; }
 
     /// <summary>
     /// Lifecycle state of the product: Draft, Active, or Archived.
@@ -128,57 +130,6 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <b>Default Value:</b> true (new products default to public unless explicitly marked private)
     /// </remarks>
     public bool IsPublic { get; set; } = true;
-
-    /// <summary>
-    /// Custom profit margin percentage for this specific product.
-    /// Overrides tenant and category default profit margins.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Profit Margin Resolution Hierarchy:</b>
-    /// <list type="number">
-    ///   <item><description><b>Product.ProfitMargin</b> (THIS FIELD) - Highest priority</description></item>
-    ///   <item><description>TenantCategorySettings.ProfitMargin - Tenant-specific category override</description></item>
-    ///   <item><description>Category.DefaultProfitMargin - Fallback default</description></item>
-    /// </list>
-    /// IProfitMarginService.GetEffectiveMarginAsync() implements this resolution logic.
-    /// </para>
-    ///
-    /// <para>
-    /// <b>Price Calculation Example:</b>
-    /// <code>
-    /// PureWeight: 10g
-    /// Current Gold Rate: 2000 TRY/g
-    /// Profit Margin: 25% (from this field)
-    ///
-    /// Base Cost: 10 * 2000 = 20,000 TRY
-    /// Selling Price: 20,000 * 1.25 = 25,000 TRY
-    /// </code>
-    /// </para>
-    ///
-    /// <para>
-    /// <b>When to Use Product-Level Margin:</b>
-    /// <list type="bullet">
-    ///   <item><description>Special promotional pricing (lower margin)</description></item>
-    ///   <item><description>Premium handcrafted items (higher margin)</description></item>
-    ///   <item><description>Clearance sales or discontinued items</description></item>
-    ///   <item><description>Custom orders with unique pricing</description></item>
-    /// </list>
-    /// </para>
-    ///
-    /// <para>
-    /// <b>Nullable Behavior:</b>
-    /// null = Use tenant/category margin (most common)
-    /// 0.00 = Break-even pricing (no markup)
-    /// 15.50 = 15.5% markup on gold cost
-    /// </para>
-    ///
-    /// <b>Constraints:</b>
-    /// - Range: 0.00 to 100.00 (validated via FluentValidation)
-    /// - Precision: decimal(5,2)
-    /// - Optional: null means inherit from tenant/category
-    /// </remarks>
-    public decimal? ProfitMargin { get; set; }
 
     /// <summary>
     /// Unique short code for quick product lookup.

@@ -69,6 +69,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<decimal>("DefaultProfitMargin")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -88,6 +93,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
 
                     b.HasIndex("DisplayOrder");
 
@@ -143,11 +151,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<decimal?>("ProfitMargin")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
-                    b.Property<decimal>("PureWeight")
+                    b.Property<decimal?>("PureWeight")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
 
@@ -155,6 +159,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("SellingWeight")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("ShortCode")
                         .IsRequired()
@@ -172,10 +180,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("UnitPrice")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<decimal>("WeightInGrams")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
@@ -184,17 +188,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("Code");
-
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("ShortCode");
+
+                    b.HasIndex("State");
 
                     b.HasIndex("StoreId");
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "CategoryId", "State");
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
 
                     b.ToTable("Products");
                 });

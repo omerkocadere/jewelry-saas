@@ -266,10 +266,10 @@ public class ThermalLabelService(IQRCodeService qrCodeService, ILogger<ThermalLa
                                 // Weight
                                 column.Item().Text($"Ağırlık: {product.WeightInGrams:F2}g").FontSize(DetailsFontSize);
 
-                                // Price (optional)
+                                // Price (optional) -> Changed to Selling Weight
                                 if (includePrice)
                                 {
-                                    column.Item().Text($"Fiyat: {product.UnitPrice:N2} TL").FontSize(DetailsFontSize);
+                                    column.Item().Text($"Satış: {product.SellingWeight:F2}g").FontSize(DetailsFontSize);
                                 }
                             });
                     });

@@ -69,8 +69,8 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
 
                 var userId = createResult.Value;
 
-                // 3. Assign default role
-                var roleResult = await userManager.AddToRoleAsync(userId, Roles.User);
+                // 3. Assign Admin role (first user of tenant is admin)
+                var roleResult = await userManager.AddToRoleAsync(userId, Roles.Admin);
                 if (roleResult.IsFailure)
                 {
                     await transaction.RollbackAsync(cancellationToken);

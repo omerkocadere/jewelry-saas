@@ -1,5 +1,6 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Data;
@@ -56,6 +57,18 @@ public static class DependencyInjection
         services
             .AddOptions<ShortCodeOptions>()
             .Bind(configuration.GetSection(ShortCodeOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<AwsOptions>()
+            .Bind(configuration.GetSection(AwsOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<ImageOptions>()
+            .Bind(configuration.GetSection(ImageOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.Configure<AwsOptions>(configuration.GetSection("AWS"));

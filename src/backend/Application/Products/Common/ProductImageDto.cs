@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
@@ -41,25 +43,29 @@ public class ProductImageDto
     /// Direct S3 URL for small image (100x100px).
     /// Used in: Thumbnail grids in edit pages.
     /// </summary>
-    public string SmallUrl { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SmallUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for medium image (400x400px).
     /// Used in: Product cards (future).
     /// </summary>
-    public string MediumUrl { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MediumUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for large image (800x800px).
     /// Used in: Main gallery display.
     /// </summary>
-    public string LargeUrl { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LargeUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for original full-resolution image.
     /// Used in: Zoom modals, downloads, print labels.
     /// </summary>
-    public string OriginalUrl { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OriginalUrl { get; set; }
 
     /// <summary>
     /// Display order for gallery sequence (ascending).
