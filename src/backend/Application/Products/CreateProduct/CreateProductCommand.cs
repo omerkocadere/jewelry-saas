@@ -36,14 +36,14 @@ public sealed record CreateProductCommand : ICommand<int>
     /// Optional product code. If not provided, will be auto-generated as {CategoryCode}-{RandomNumber}.
     /// If provided, must be unique within tenant.
     /// </summary>
-    public string? Code { get; init; }
-    public string? Purity { get; init; } = string.Empty;
+    public string Code { get; init; } = string.Empty;
+    public string? Purity { get; init; }
     public decimal WeightInGrams { get; init; }
     public decimal? PureWeight { get; init; }
-    public int CategoryId { get; init; }
-    public int StoreId { get; init; }
     public decimal SellingWeight { get; init; }
     public string? Description { get; init; }
+    public int CategoryId { get; init; }
+    public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
     public bool IsPublic { get; init; }
 

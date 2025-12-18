@@ -9,8 +9,6 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         var options = imageOptions.Value;
 
-        // Code is auto-generated
-
         RuleFor(x => x.Purity).NotEmpty().MaximumLength(50).When(x => x.PureWeight.HasValue);
 
         RuleFor(x => x.WeightInGrams).GreaterThan(0).WithMessage("Ağırlık sıfırdan büyük olmalıdır.");
@@ -20,13 +18,17 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
             .WithMessage("Saf ağırlık sıfırdan büyük olmalıdır.")
             .When(x => x.PureWeight.HasValue);
 
-        RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
-
-        RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
+        RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
 
         RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
 
         RuleFor(x => x.Description).MaximumLength(500);
+
+        RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
+
+        RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
+
+        RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
 
         RuleFor(x => x.State).IsInEnum().WithMessage("Geçersiz ürün durumu.");
 

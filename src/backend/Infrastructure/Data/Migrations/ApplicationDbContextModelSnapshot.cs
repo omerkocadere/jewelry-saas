@@ -156,7 +156,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Purity")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -289,6 +288,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CategoryId")
                         .IsUnique();

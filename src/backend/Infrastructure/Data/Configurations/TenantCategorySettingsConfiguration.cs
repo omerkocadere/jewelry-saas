@@ -57,17 +57,13 @@ namespace KuyumSmart.Infrastructure.Data.Configurations;
 /// <code>
 /// decimal GetEffectiveProfitMargin(Product product, int tenantId)
 /// {
-///     // Step 1: Check product-level override
-///     if (product.ProfitMargin.HasValue)
-///         return product.ProfitMargin.Value;
-///
-///     // Step 2: Check tenant-category override (THIS TABLE)
+///     // Step 1: Check tenant-category override (THIS TABLE)
 ///     var tenantSetting = context.TenantCategorySettings
 ///         .FirstOrDefault(tcs => tcs.TenantId == tenantId &amp;&amp; tcs.CategoryId == product.CategoryId);
 ///     if (tenantSetting != null)
 ///         return tenantSetting.ProfitMargin;
 ///
-///     // Step 3: Fallback to category default
+///     // Step 2: Fallback to category default
 ///     return product.Category.DefaultProfitMargin;
 /// }
 /// </code>

@@ -250,10 +250,12 @@ export const appConfig: ApplicationConfig = {
 **CRITICAL**: Use **Helper** classes instead of direct PrimeNG services for consistent UX and Turkish localization.
 
 **Helper Classes (Required)**:
+
 - `MessageHelper` - Wraps `MessageService` with Turkish defaults and setTimeout to prevent ExpressionChangedAfterItHasBeenCheckedError
 - `ConfirmationHelper` - Wraps `ConfirmationService` with specialized methods (confirmDelete, confirmRemove, confirmAction) and Turkish messages
 
 **Why Helpers?**
+
 - Consistent Turkish messages across the app
 - Prevents common Angular change detection errors
 - Standardized confirmation dialogs (delete/remove/action)

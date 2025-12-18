@@ -50,15 +50,15 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Id).ValueGeneratedOnAdd();
 
         // String properties
-        builder.Property(p => p.Code).HasMaxLength(100).IsRequired();
-        builder.Property(p => p.Purity).HasMaxLength(50).IsRequired();
-        builder.Property(p => p.ShortCode).HasMaxLength(50).IsRequired();
-        builder.Property(p => p.Description).HasMaxLength(500);
-
-        // Decimal properties with precision
+        builder.Property(p => p.Code).HasMaxLength(100);
+        builder.Property(p => p.Purity).HasMaxLength(50);
         builder.Property(p => p.WeightInGrams).HasPrecision(18, 3);
         builder.Property(p => p.PureWeight).HasPrecision(18, 3);
         builder.Property(p => p.SellingWeight).HasPrecision(18, 3);
+        builder.Property(p => p.ShortCode).HasMaxLength(50);
+        builder.Property(p => p.Description).HasMaxLength(500);
+
+        // Decimal properties with precision
 
         // NEW: State (int) mapped from ProductState enum (Draft=0, Active=1, Archived=2)
         builder.Property(p => p.State).HasConversion<int>().IsRequired().HasDefaultValue(ProductState.Draft);

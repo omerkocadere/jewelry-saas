@@ -58,130 +58,148 @@
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <p-floatlabel>
-      <p-select
-        inputId="purity"
-        formControlName="purity"
-        [options]="purityOptions"
-        optionLabel="label"
-        optionValue="value"
-        class="w-full"
-      />
-      <label for="purity">Ayar *</label>
-    </p-floatlabel>
-    <app-field-errors for="purity" label="Ayar" />
+    <!-- Purity -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="purity"
+          formControlName="purity"
+          [options]="purityOptions"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+        />
+        <label for="purity">Ayar</label>
+      </p-floatlabel>
+      <app-field-errors for="purity" label="Ayar" />
+    </div>
 
     <!-- Weight in Grams -->
-    <p-floatlabel>
-      <p-inputNumber
-        inputId="weightInGrams"
-        formControlName="weightInGrams"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="3"
-        [min]="0"
-        [step]="0.01"
-        suffix=" g"
-        class="w-full"
-      />
-      <label for="weightInGrams">Ağırlık (gr) *</label>
-    </p-floatlabel>
-    <app-field-errors for="weightInGrams" label="Ağırlık" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputNumber
+          inputId="weightInGrams"
+          formControlName="weightInGrams"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="3"
+          [min]="0"
+          [step]="0.001"
+          suffix=" g"
+          class="w-full"
+        />
+        <label for="weightInGrams">Ağırlık (gr)</label>
+      </p-floatlabel>
+      <app-field-errors for="weightInGrams" label="Ağırlık" />
+    </div>
 
     <!-- Pure Weight -->
-    <p-floatlabel>
-      <p-inputNumber
-        inputId="pureWeight"
-        formControlName="pureWeight"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="3"
-        [min]="0"
-        [step]="0.01"
-        suffix=" g"
-        class="w-full"
-      />
-      <label for="pureWeight">Has Ağırlık (gr) *</label>
-    </p-floatlabel>
-    <app-field-errors for="pureWeight" label="Has Ağırlık" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputNumber
+          inputId="pureWeight"
+          formControlName="pureWeight"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="3"
+          [min]="0"
+          [step]="0.001"
+          suffix=" g"
+          class="w-full"
+        />
+        <label for="pureWeight">Has Ağırlık (gr)</label>
+      </p-floatlabel>
+      <app-field-errors for="pureWeight" label="Has Ağırlık" />
+    </div>
 
     <!-- Category -->
-    <p-floatlabel>
-      <p-select
-        inputId="categoryId"
-        formControlName="categoryId"
-        [options]="lookup.categories()"
-        optionLabel="name"
-        optionValue="id"
-        [loading]="lookup.categoriesLoading()"
-        class="w-full"
-      />
-      <label for="categoryId">Kategori *</label>
-    </p-floatlabel>
-    <app-field-errors for="categoryId" label="Kategori" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="categoryId"
+          formControlName="categoryId"
+          [options]="lookup.categories()"
+          optionLabel="name"
+          optionValue="id"
+          [loading]="lookup.categoriesLoading()"
+          class="w-full"
+        />
+        <label for="categoryId">Kategori</label>
+      </p-floatlabel>
+      <app-field-errors for="categoryId" label="Kategori" />
+    </div>
 
     <!-- Store -->
-    <p-floatlabel>
-      <p-select
-        inputId="storeId"
-        formControlName="storeId"
-        [options]="lookup.stores()"
-        optionLabel="name"
-        optionValue="id"
-        class="w-full"
-      />
-      <label for="storeId">Mağaza *</label>
-    </p-floatlabel>
-    <app-field-errors for="storeId" label="Mağaza" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="storeId"
+          formControlName="storeId"
+          [options]="lookup.stores()"
+          optionLabel="name"
+          optionValue="id"
+          class="w-full"
+        />
+        <label for="storeId">Mağaza</label>
+      </p-floatlabel>
+      <app-field-errors for="storeId" label="Mağaza" />
+    </div>
 
     <!-- Profit Margin -->
-    <p-floatlabel>
-      <p-inputNumber
-        inputId="profitMargin"
-        formControlName="profitMargin"
-        [minFractionDigits]="0"
-        [maxFractionDigits]="2"
-        [min]="0"
-        [max]="100"
-        [step]="1"
-        suffix=" %"
-        class="w-full"
-      />
-      <label for="profitMargin">Kar Marjı (%) *</label>
-    </p-floatlabel>
-    <app-field-errors for="profitMargin" label="Kar Marjı" />
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputNumber
+          inputId="profitMargin"
+          formControlName="profitMargin"
+          [minFractionDigits]="0"
+          [maxFractionDigits]="2"
+          [min]="0"
+          [max]="100"
+          [step]="1"
+          suffix=" %"
+          class="w-full"
+        />
+        <label for="profitMargin">Kar Marjı (%)</label>
+      </p-floatlabel>
+      <app-field-errors for="profitMargin" label="Kar Marjı" />
+    </div>
 
     <!-- Selling Weight -->
-    <p-floatlabel>
-      <p-inputNumber
-        inputId="sellingWeight"
-        formControlName="sellingWeight"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="3"
-        [min]="0"
-        [step]="0.01"
-        suffix=" g"
-        class="w-full"
-      />
-      <label for="sellingWeight">Satış Ağırlığı (gr) *</label>
-    </p-floatlabel>
-    <app-field-errors for="sellingWeight" label="Satış Ağırlığı" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputNumber
+          inputId="sellingWeight"
+          formControlName="sellingWeight"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="3"
+          [min]="0"
+          [step]="0.01"
+          suffix=" g"
+          class="w-full"
+        />
+        <label for="sellingWeight">Satış Ağırlığı (gr) *</label>
+      </p-floatlabel>
+      <app-field-errors for="sellingWeight" label="Satış Ağırlığı" />
+    </div>
 
     <!-- State -->
-    <p-floatlabel>
-      <p-select
-        inputId="state"
-        formControlName="state"
-        [options]="stateOptions"
-        optionLabel="label"
-        optionValue="value"
-        class="w-full"
-      />
-      <label for="state">Durum</label>
-    </p-floatlabel>
-    <app-field-errors for="state" label="Durum" />
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="state"
+          formControlName="state"
+          [options]="stateOptions"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+        />
+        <label for="state">Durum</label>
+      </p-floatlabel>
+      <app-field-errors for="state" label="Durum" />
+    </div>
   </div>
 
   <!-- Description -->
-  <p-floatlabel class="mt-6">
+  <p-floatlabel variant="on">
     <textarea
       pTextarea
       id="description"
@@ -191,10 +209,9 @@
     ></textarea>
     <label for="description">Açıklama</label>
   </p-floatlabel>
-  <app-field-errors for="description" label="Açıklama" />
 
   <!-- Is Public Checkbox -->
-  <div class="flex items-center gap-2 mt-6">
+  <div class="flex items-center gap-2 ">
     <p-checkbox inputId="isPublic" formControlName="isPublic" [binary]="true" />
     <label for="isPublic" class="cursor-pointer">Herkese Açık (QR kod ile görülebilir)</label>
   </div>

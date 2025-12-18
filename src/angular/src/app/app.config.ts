@@ -14,6 +14,7 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
 import { AuthService } from './core/auth/auth.service';
+import { LookupDataService } from './core/data';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
@@ -65,7 +66,16 @@ export const appConfig: ApplicationConfig = {
     Client,
 
     // App Initialization (runs before app renders)
-    provideAppInitializer(() => inject(AuthService).initialize()),
+    provideAppInitializer(() => {
+      const authService = inject(AuthService);
+      const lookupService = inject(LookupDataService);
+
+      // Return Promise directly (not a function that returns Promise)
+      return authService.initialize().then(() => {
+        // After auth is ready, start loading reference data in background
+        lookupService.preloadAll().subscribe();
+      });
+    }),
 
     // PrimeNG Services
     MessageService,
