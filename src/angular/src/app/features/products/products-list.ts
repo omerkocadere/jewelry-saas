@@ -19,7 +19,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { ProductFormComponent } from './product-form';
+import { ProductFormDialog } from './product-form';
 import {
   getProductStateLabel,
   getProductStateSeverity,
@@ -42,8 +42,7 @@ import {
     ToastModule,
     FloatLabelModule,
     CardModule,
-    DialogModule,
-    ProductFormComponent,
+    ProductFormDialog,
   ],
   providers: [TableState],
   templateUrl: './products-list.html',
@@ -58,7 +57,7 @@ export class ProductsListComponent implements OnInit {
   readonly productsTable = inject(TableState<ProductDto>);
 
   // Dialog state
-  readonly displayDialog = signal(false);
+  readonly dialogVisible = signal(false);
   public readonly selectedProductId = signal<number | null>(null);
 
   // Stores for filter
@@ -93,21 +92,15 @@ export class ProductsListComponent implements OnInit {
 
   openCreateDialog() {
     this.selectedProductId.set(null);
-    this.displayDialog.set(true);
+    this.dialogVisible.set(true);
   }
 
   openEditDialog(id: number) {
     this.selectedProductId.set(id);
-    this.displayDialog.set(true);
-  }
-
-  onDialogHide() {
-    this.displayDialog.set(false);
-    this.selectedProductId.set(null);
+    this.dialogVisible.set(true);
   }
 
   onProductSaved() {
-    this.displayDialog.set(false);
     this.productsTable.reload();
     this.messageHelper.success('Ürün başarıyla kaydedildi.');
   }
