@@ -32,6 +32,11 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 /// </remarks>
 public sealed record CreateProductCommand : ICommand<int>
 {
+    /// <summary>
+    /// Optional product code. If not provided, will be auto-generated as {CategoryCode}-{RandomNumber}.
+    /// If provided, must be unique within tenant.
+    /// </summary>
+    public string? Code { get; init; }
     public string? Purity { get; init; } = string.Empty;
     public decimal WeightInGrams { get; init; }
     public decimal? PureWeight { get; init; }
@@ -51,7 +56,8 @@ public sealed record CreateProductCommand : ICommand<int>
 internal sealed class CreateProductCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    IS3ImageService s3ImageService
+    IS3ImageService s3ImageService,
+    IShortCodeService shortCodeService
 ) : ICommandHandler<CreateProductCommand, int>
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
@@ -62,23 +68,43 @@ internal sealed class CreateProductCommandHandler(
             return Result.Failure<int>(ProductErrors.SuperAdminCannotCreateProduct);
         }
 
-        // Verify category exists and get code
-        var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
-
-        if (category is null)
-        {
-            return Result.Failure<int>(Error.NotFound("Product.Create.CategoryNotFound", "Category not found."));
-        }
-
-        // Generate unique product code: {CategoryCode}-{RandomNumber}
+        // Determine product code: use provided code or auto-generate
         string productCode;
-        bool codeExists;
-        do
+
+        if (!string.IsNullOrWhiteSpace(request.Code))
         {
-            var randomNum = Random.Shared.Next(10000, 99999);
-            productCode = $"{category.Code}-{randomNum}";
-            codeExists = await context.Products.AnyAsync(p => p.Code == productCode, cancellationToken);
-        } while (codeExists);
+            // User provided a code - validate uniqueness within tenant
+            var codeExists = await context.Products.AnyAsync(p => p.Code == request.Code, cancellationToken);
+
+            if (codeExists)
+            {
+                return Result.Failure<int>(ProductErrors.CreateCodeAlreadyExists(request.Code));
+            }
+
+            productCode = request.Code;
+        }
+        else
+        {
+            // No code provided - generate unique code using category prefix
+            var category = await context.Categories.FirstOrDefaultAsync(
+                c => c.Id == request.CategoryId,
+                cancellationToken
+            );
+
+            if (category is null)
+            {
+                return Result.Failure<int>(Error.NotFound("Product.Create.CategoryNotFound", "Category not found."));
+            }
+
+            // Generate unique product code: {CategoryCode}-{RandomNumber}
+            bool codeExists;
+            do
+            {
+                var randomNum = Random.Shared.Next(10000, 99999);
+                productCode = $"{category.Code}-{randomNum}";
+                codeExists = await context.Products.AnyAsync(p => p.Code == productCode, cancellationToken);
+            } while (codeExists);
+        }
 
         // Verify store exists and belongs to current tenant
         var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.StoreId, cancellationToken);
@@ -89,6 +115,7 @@ internal sealed class CreateProductCommandHandler(
         }
 
         // Create product entity
+        // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
         var product = request.Adapt<Product>();
         product.Code = productCode;
         // TenantId is automatically set by TenantEntityInterceptor
@@ -148,6 +175,11 @@ internal sealed class CreateProductCommandHandler(
             context.ProductImages.AddRange(productImages);
             await context.SaveChangesAsync(cancellationToken);
         }
+
+        // Generate ShortCode using Sqids (TenantId + ProductId)
+        // This must be done after product is saved to get the ID
+        product.ShortCode = shortCodeService.Encode(currentUser.TenantId.Value, product.Id);
+        await context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return Result.Success(product.Id);

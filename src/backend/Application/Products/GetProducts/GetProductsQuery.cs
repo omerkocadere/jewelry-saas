@@ -1,11 +1,5 @@
-using KuyumSmart.Application.Common.Extensions;
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Products.Common;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
-using Mapster;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Application.Products.GetProducts;
 
@@ -55,6 +49,7 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public int? CategoryId { get; init; }
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
+    public int? StoreId { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -81,11 +76,11 @@ internal sealed class GetProductsQueryHandler(
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var query = context
-            .Products.Include(p => p.Category)
-            .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
+            .Products.AsSplitQuery() // Use Split Query to avoid Cartesian Explosion warning
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
+            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(
                 request.SearchTerm,
                 p =>
@@ -101,19 +96,29 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             dto.ExchangeRate = exchangeRate;
-            dto.Price = dto.UnitPrice * exchangeRate;
+            dto.Price = dto.SellingWeight * exchangeRate;
 
             // Convert S3 ImageKeys to full URLs
-            if (dto.ImageUrls.Length > 0)
+            if (dto.Images != null && dto.Images.Count > 0)
             {
-                // Set main image URL from mapped MainImageKey
-                if (!string.IsNullOrEmpty(dto.MainImageKey))
+                // Find main image from the list
+                var mainImage = dto.Images.FirstOrDefault(i => i.IsMainImage);
+                if (mainImage != null)
                 {
-                    dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageKey).Small;
+                    dto.MainImageUrl = s3ImageService.GetImageUrls(mainImage.ImageKey).Small;
                 }
+            }
 
-                // Convert all image keys to S3 URLs
-                dto.ImageUrls = [.. dto.ImageUrls.Select(key => s3ImageService.GetImageUrls(key).Small)];
+            // Populate full Image objects if they exist (fix for empty URLs in Images array)
+            if (dto.Images != null)
+            {
+                foreach (var img in dto.Images)
+                {
+                    var urls = s3ImageService.GetImageUrls(img.ImageKey);
+                    img.SmallUrl = urls.Small;
+                    img.MediumUrl = urls.Medium;
+                    // Large and Original are not needed for list view, kept null to reduce payload
+                }
             }
         }
 

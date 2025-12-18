@@ -60,7 +60,7 @@ public class GetHealthQueryHandler(
             {
                 false => HealthStatus.Unhealthy, // Gold not operational
                 true when goldValidation!.PreferredProvider == Provider.Altinkaynak => HealthStatus.Degraded, // Using fallback provider
-                _ => HealthStatus.Healthy, // Gold operational with primary provider
+                true => HealthStatus.Healthy, // Gold operational with primary provider
             };
 
             return Result.Success(

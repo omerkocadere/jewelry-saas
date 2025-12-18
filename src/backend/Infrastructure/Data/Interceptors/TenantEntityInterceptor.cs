@@ -33,13 +33,10 @@ public class TenantEntityInterceptor(ICurrentUser userContext) : SaveChangesInte
 
         var entries = context.ChangeTracker.Entries<ITenantEntity>().Where(e => e.State == EntityState.Added);
 
-        foreach (var entity in entries.Select(entry => entry.Entity))
+        foreach (var entity in entries.Select(entry => entry.Entity).Where(e => e.TenantId == 0))
         {
             // Only set if not already set (allows manual override if needed, though rare)
-            if (entity.TenantId == 0)
-            {
-                entity.TenantId = userContext.TenantId.Value;
-            }
+            entity.TenantId = userContext.TenantId.Value;
         }
     }
 }
