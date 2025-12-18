@@ -235,27 +235,66 @@
         invalidFileLimitMessageDetail="en fazla {0} dosya yüklenebilir."
       >
         <ng-template #content let-files>
-          @if (files && files.length > 0) {
-          <div class="flex flex-wrap gap-3">
-            @for (file of files; track file.name; let i = $index) {
-            <div
-              class="relative border border-surface-200 rounded-lg flex flex-col items-center gap-2"
-            >
-              <img
-                [src]="file.objectURL"
-                [alt]="file.name"
-                class="w-24 h-24 object-cover overflow-hidden"
-              />
-              <span class="text-xs text-center max-w-24 truncate">{{ file.name }}</span>
-              <span class="text-xs text-surface-500">{{ formatFileSize(file.size) }}</span>
-              <p-button
-                icon="pi pi-times"
-                [rounded]="true"
-                [text]="true"
-                severity="danger"
-                size="small"
-                (onClick)="removeFile(i)"
-              />
+          @if (selectedFiles() && selectedFiles().length > 0) {
+          <div
+            cdkDropList
+            cdkDropListOrientation="mixed"
+            class="flex flex-wrap gap-6"
+            (cdkDropListDropped)="onFileDrop($event)"
+          >
+            @for (file of selectedFiles(); track file.name; let i = $index) {
+            <div cdkDrag>
+              @if (i === 0) {
+              <p-overlaybadge value="Ana" severity="success">
+                <div
+                  class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors w-28"
+                >
+                  <img
+                    [src]="$any(file).objectURL"
+                    [alt]="file.name"
+                    class="w-24 h-24 object-cover rounded"
+                    draggable="false"
+                  />
+                  <span class="text-xs text-center w-full truncate">{{ file.name }}</span>
+                  <span class="text-xs text-surface-500">{{ formatFileSize(file.size) }}</span>
+                  <p-button
+                    icon="pi pi-times"
+                    [rounded]="true"
+                    [text]="true"
+                    severity="danger"
+                    size="small"
+                    (onClick)="removeFile(i)"
+                  />
+                </div>
+              </p-overlaybadge>
+              } @else {
+              <p-overlaybadge [value]="(i + 1).toString()">
+                <div
+                  class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors w-28"
+                >
+                  <img
+                    [src]="$any(file).objectURL"
+                    [alt]="file.name"
+                    class="w-24 h-24 object-cover rounded"
+                    draggable="false"
+                  />
+                  <span class="text-xs text-center w-full truncate">{{ file.name }}</span>
+                  <span class="text-xs text-surface-500">{{ formatFileSize(file.size) }}</span>
+                  <p-button
+                    icon="pi pi-times"
+                    [rounded]="true"
+                    [text]="true"
+                    severity="danger"
+                    size="small"
+                    (onClick)="removeFile(i)"
+                  />
+                </div>
+              </p-overlaybadge>
+              }
+              <div
+                *cdkDragPlaceholder
+                class="w-28 h-48 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
+              ></div>
             </div>
             }
           </div>
@@ -266,6 +305,7 @@
         <div class="text-sm">
           <p class="font-medium">İlk resim ana görsel olacaktır.</p>
           <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 3MB)</p>
+          <p class="text-xs">Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz.</p>
         </div>
       </p-message>
     </div>
