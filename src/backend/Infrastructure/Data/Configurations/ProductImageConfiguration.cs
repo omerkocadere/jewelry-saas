@@ -121,15 +121,8 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
         // DisplayOrder: int for sorting, default 0
         builder.Property(pi => pi.DisplayOrder).IsRequired().HasDefaultValue(0);
 
-        // IsMainImage: bit flag, default false
-        builder.Property(pi => pi.IsMainImage).IsRequired().HasDefaultValue(false);
-
         // Composite index on (ProductId, DisplayOrder) for gallery queries
         builder.HasIndex(pi => new { pi.ProductId, pi.DisplayOrder });
-
-        // Unique filtered index on (ProductId, IsMainImage) WHERE IsMainImage = 1
-        // Enforces single main image per product
-        builder.HasIndex(pi => new { pi.ProductId, pi.IsMainImage }).IsUnique().HasFilter("[IsMainImage] = 1");
 
         // Relationship: ProductImage -> Product (N:1)
         // DeleteBehavior.Cascade: Remove images when product deleted

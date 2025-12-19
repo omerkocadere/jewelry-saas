@@ -227,11 +227,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsMainImage")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
@@ -247,10 +242,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProductId", "DisplayOrder");
-
-                    b.HasIndex("ProductId", "IsMainImage")
-                        .IsUnique()
-                        .HasFilter("[IsMainImage] = 1");
 
                     b.ToTable("ProductImages", (string)null);
                 });

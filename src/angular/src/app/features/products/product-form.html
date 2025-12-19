@@ -208,107 +208,99 @@
     </p-floatlabel>
 
     <!-- Images (Modern Design) -->
-    <div class="mt-2" *ngIf="!isEditMode()">
+    <div class="mt-2">
       <div class="flex items-center gap-2 mb-3">
         <i class="pi pi-images text-xl text-surface-500"></i>
         <span class="font-semibold text-surface-900">Ürün Görselleri</span>
         <span class="text-xs text-surface-500">(Maks 5 resim)</span>
       </div>
+
       <p-fileUpload
         #fileUpload
         mode="advanced"
         [multiple]="true"
         accept="image/*"
-        [maxFileSize]="3000000"
-        [fileLimit]="5"
+        [disabled]="!canAddMoreImages()"
         [showUploadButton]="false"
         [showCancelButton]="false"
         chooseLabel="Resim Seç"
         chooseIcon="pi pi-cloud-upload"
         [auto]="false"
         (onSelect)="onFileSelect($event)"
-        invalidFileSizeMessageSummary="{0}: Geçersiz dosya boyutu,"
-        invalidFileSizeMessageDetail="maksimum yükleme boyutu {0}."
-        invalidFileTypeMessageSummary="{0}: Geçersiz dosya tipi,"
-        invalidFileTypeMessageDetail="izin verilen dosya tipleri: {0}."
-        invalidFileLimitMessageSummary="Maksimum dosya sayısı aşıldı,"
-        invalidFileLimitMessageDetail="en fazla {0} dosya yüklenebilir."
       >
         <ng-template #content let-files>
-          @if (selectedFiles() && selectedFiles().length > 0) {
+          @if (isEditMode()) {
+
           <div
             cdkDropList
             cdkDropListOrientation="mixed"
             class="flex flex-wrap gap-6"
-            (cdkDropListDropped)="onFileDrop($event)"
+            (cdkDropListDropped)="onAllImagesReorder($event)"
           >
-            @for (file of selectedFiles(); track file.name; let i = $index) {
+            @for (item of getCombinedImageList(); track $index; let i = $index) {
             <div cdkDrag>
-              @if (i === 0) {
-              <p-overlaybadge value="Ana" severity="success">
-                <div
-                  class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors w-28"
-                >
-                  <img
-                    [src]="$any(file).objectURL"
-                    [alt]="file.name"
-                    class="w-24 h-24 object-cover rounded"
-                    draggable="false"
-                  />
-                  <span class="text-xs text-center w-full truncate">{{ file.name }}</span>
-                  <span class="text-xs text-surface-500">{{ formatFileSize(file.size) }}</span>
-                  <p-button
-                    icon="pi pi-times"
-                    [rounded]="true"
-                    [text]="true"
-                    severity="danger"
-                    size="small"
-                    (onClick)="removeFile(i)"
-                  />
-                </div>
-              </p-overlaybadge>
-              } @else {
-              <p-overlaybadge [value]="(i + 1).toString()">
-                <div
-                  class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors w-28"
-                >
-                  <img
-                    [src]="$any(file).objectURL"
-                    [alt]="file.name"
-                    class="w-24 h-24 object-cover rounded"
-                    draggable="false"
-                  />
-                  <span class="text-xs text-center w-full truncate">{{ file.name }}</span>
-                  <span class="text-xs text-surface-500">{{ formatFileSize(file.size) }}</span>
-                  <p-button
-                    icon="pi pi-times"
-                    [rounded]="true"
-                    [text]="true"
-                    severity="danger"
-                    size="small"
-                    (onClick)="removeFile(i)"
-                  />
-                </div>
-              </p-overlaybadge>
+              <!-- Existing Image -->
+              @if ('id' in item) {
+              <app-product-image-card
+                [imageUrl]="item.smallUrl || ''"
+                [displayName]="'Resim ' + (i + 1)"
+                [index]="i"
+                (remove)="removeExistingImage(item['id']!)"
+              />
               }
+              <!-- New File -->
+              @else {
+              <app-product-image-card
+                [imageUrl]="getFilePreviewUrl(item)"
+                [displayName]="item.name"
+                [index]="i"
+                [fileSize]="item.size"
+                (remove)="removeUploadedFile(item)"
+              />
+              }
+
               <div
                 *cdkDragPlaceholder
-                class="w-28 h-48 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
+                class="w-28 h-44 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
               ></div>
             </div>
             }
           </div>
-          }
+
+          } @else{ @if (selectedFiles() && selectedFiles().length > 0) {
+          <div
+            cdkDropList
+            cdkDropListOrientation="mixed"
+            class="flex flex-wrap gap-6"
+            (cdkDropListDropped)="onNewImagesReorder($event)"
+          >
+            @for (file of selectedFiles(); track file.name; let i = $index) {
+            <div cdkDrag>
+              <app-product-image-card
+                [imageUrl]="getFilePreviewUrl(file)"
+                [displayName]="file.name"
+                [index]="i"
+                [fileSize]="file.size"
+                (remove)="removeNewImage(i)"
+              />
+              <div
+                *cdkDragPlaceholder
+                class="w-28 h-44 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
+              ></div>
+            </div>
+            }
+          </div>
+          } }
         </ng-template>
       </p-fileUpload>
-      <p-message severity="info" icon="pi pi-info-circle" class="mt-3">
-        <div class="text-sm">
-          <p class="font-medium">İlk resim ana görsel olacaktır.</p>
-          <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 3MB)</p>
-          <p class="text-xs">Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz.</p>
-        </div>
-      </p-message>
     </div>
+    <p-message severity="info" icon="pi pi-info-circle" class="mt-3">
+      <div class="text-sm">
+        <p class="font-medium">İlk resim ana görsel olacaktır.</p>
+        <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 3MB)</p>
+        <p class="text-xs">Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz.</p>
+      </div>
+    </p-message>
 
     <!-- Action Buttons (Improved) -->
     <div class="flex justify-end gap-3 pt-3 border-t border-surface-200">

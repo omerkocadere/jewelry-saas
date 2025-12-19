@@ -46,11 +46,8 @@ public sealed record CreateProductCommand : ICommand<int>
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
     public bool IsPublic { get; init; }
-
-    /// <summary>
-    /// Optional product images (max 5). Uploaded via multipart/form-data.
-    /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
+    public IReadOnlyList<int>? ImageDisplayOrders { get; init; }
 }
 
 internal sealed class CreateProductCommandHandler(
@@ -62,12 +59,6 @@ internal sealed class CreateProductCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
-        // SuperAdmin cannot create products (no tenant context)
-        if (currentUser.TenantId is null)
-        {
-            return Result.Failure<int>(ProductErrors.SuperAdminCannotCreateProduct);
-        }
-
         // Determine product code: use provided code or auto-generate
         string productCode;
 
@@ -93,7 +84,7 @@ internal sealed class CreateProductCommandHandler(
 
             if (category is null)
             {
-                return Result.Failure<int>(Error.NotFound("Product.Create.CategoryNotFound", "Category not found."));
+                return Result.Failure<int>(ProductErrors.CreateCategoryNotFound);
             }
 
             // Generate unique product code: {CategoryCode}-{RandomNumber}
@@ -111,7 +102,7 @@ internal sealed class CreateProductCommandHandler(
 
         if (store is null)
         {
-            return Result.Failure<int>(Error.NotFound("Product.Create.StoreNotFound", "Store not found."));
+            return Result.Failure<int>(ProductErrors.CreateStoreNotFound);
         }
 
         // Create product entity
@@ -134,7 +125,7 @@ internal sealed class CreateProductCommandHandler(
                 {
                     using var imageStream = imageFile.OpenReadStream();
                     var uploadResult = await s3ImageService.UploadProductImageAsync(
-                        currentUser.TenantId.Value,
+                        currentUser.TenantId!.Value,
                         product.Id,
                         imageStream,
                         imageFile.FileName
@@ -168,8 +159,10 @@ internal sealed class CreateProductCommandHandler(
                 {
                     ProductId = product.Id,
                     ImageKey = r.Result.Value,
-                    DisplayOrder = r.Index + 1,
-                    IsMainImage = r.Index == 0,
+                    DisplayOrder =
+                        request.ImageDisplayOrders != null && r.Index < request.ImageDisplayOrders.Count
+                            ? request.ImageDisplayOrders[r.Index]
+                            : r.Index + 1,
                 });
 
             context.ProductImages.AddRange(productImages);
@@ -178,7 +171,7 @@ internal sealed class CreateProductCommandHandler(
 
         // Generate ShortCode using Sqids (TenantId + ProductId)
         // This must be done after product is saved to get the ID
-        product.ShortCode = shortCodeService.Encode(currentUser.TenantId.Value, product.Id);
+        product.ShortCode = shortCodeService.Encode(currentUser.TenantId!.Value, product.Id);
         await context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
