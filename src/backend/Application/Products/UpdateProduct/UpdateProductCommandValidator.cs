@@ -12,7 +12,13 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.Id).GreaterThan(0);
 
-        RuleFor(x => x.Purity).NotEmpty().MaximumLength(50).When(x => x.PureWeight.HasValue);
+        RuleFor(x => x.Code)
+            .NotEmpty()
+            .WithMessage("Ürün kodu gereklidir.")
+            .MaximumLength(20)
+            .WithMessage("Ürün kodu en fazla 100 karakter olabilir.");
+
+        RuleFor(x => x.Purity).MaximumLength(50).When(x => x.PureWeight.HasValue);
 
         RuleFor(x => x.WeightInGrams).GreaterThan(0).WithMessage("Ağırlık sıfırdan büyük olmalıdır.");
 

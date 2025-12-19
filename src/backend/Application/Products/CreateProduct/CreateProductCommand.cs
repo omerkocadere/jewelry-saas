@@ -62,42 +62,12 @@ internal sealed class CreateProductCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
-        // Determine product code: use provided code or auto-generate
-        string productCode;
+        // Validate code uniqueness within tenant (code is guaranteed by validator to be non-empty)
+        var codeExists = await context.Products.AnyAsync(p => p.Code == request.Code, cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(request.Code))
+        if (codeExists)
         {
-            // User provided a code - validate uniqueness within tenant
-            var codeExists = await context.Products.AnyAsync(p => p.Code == request.Code, cancellationToken);
-
-            if (codeExists)
-            {
-                return Result.Failure<int>(ProductErrors.CreateCodeAlreadyExists(request.Code));
-            }
-
-            productCode = request.Code;
-        }
-        else
-        {
-            // No code provided - generate unique code using category prefix
-            var category = await context.Categories.FirstOrDefaultAsync(
-                c => c.Id == request.CategoryId,
-                cancellationToken
-            );
-
-            if (category is null)
-            {
-                return Result.Failure<int>(ProductErrors.CreateCategoryNotFound);
-            }
-
-            // Generate unique product code: {CategoryCode}-{RandomNumber}
-            bool codeExists;
-            do
-            {
-                var randomNum = Random.Shared.Next(10000, 99999);
-                productCode = $"{category.Code}-{randomNum}";
-                codeExists = await context.Products.AnyAsync(p => p.Code == productCode, cancellationToken);
-            } while (codeExists);
+            return Result.Failure<int>(ProductErrors.CreateCodeAlreadyExists(request.Code));
         }
 
         // Verify store exists and belongs to current tenant
@@ -111,7 +81,7 @@ internal sealed class CreateProductCommandHandler(
         // Create product entity
         // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
         var product = request.Adapt<Product>();
-        product.Code = productCode;
+        product.Code = request.Code;
         // TenantId is automatically set by TenantEntityInterceptor
 
         // Use transaction to ensure atomicity (Product + Images)

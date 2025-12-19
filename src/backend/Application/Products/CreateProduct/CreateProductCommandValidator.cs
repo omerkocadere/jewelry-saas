@@ -9,7 +9,13 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         var options = imageOptions.Value;
 
-        RuleFor(x => x.Purity).NotEmpty().MaximumLength(50).When(x => x.PureWeight.HasValue);
+        RuleFor(x => x.Code)
+            .NotEmpty()
+            .WithMessage("Ürün kodu gereklidir.")
+            .MaximumLength(20)
+            .WithMessage("Ürün kodu en fazla 20 karakter olabilir.");
+
+        RuleFor(x => x.Purity).MaximumLength(50).When(x => x.PureWeight.HasValue);
 
         RuleFor(x => x.WeightInGrams).GreaterThan(0).WithMessage("Ağırlık sıfırdan büyük olmalıdır.");
 
@@ -20,13 +26,9 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
 
-        RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
-
         RuleFor(x => x.Description).MaximumLength(500);
 
         RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
-
-        RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
 
         RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
 

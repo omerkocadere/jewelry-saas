@@ -68,6 +68,20 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(ProductErrors.CategoryNotFound);
         }
 
+        // Validate code uniqueness if code has changed (exclude self from check)
+        if (product.Code != request.Code)
+        {
+            var codeExists = await context.Products.AnyAsync(
+                p => p.Code == request.Code && p.Id != request.Id,
+                cancellationToken
+            );
+
+            if (codeExists)
+            {
+                return Result.Failure(ProductErrors.UpdateCodeAlreadyExists(request.Code));
+            }
+        }
+
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
         product.Purity = request.Purity;
@@ -78,6 +92,7 @@ internal sealed class UpdateProductCommandHandler(
         product.Description = request.Description;
         product.State = request.State;
         product.IsPublic = request.IsPublic;
+        product.Code = request.Code;
 
         if (request.ImageOrder?.Count > 0 || request.NewImages?.Count > 0)
         {
@@ -102,7 +117,7 @@ internal sealed class UpdateProductCommandHandler(
             return newImageKeys;
         }
 
-        return ApplyImageOrderAsync(product, request, newImageKeys.Value);
+        return ApplyImageOrder(product, request, newImageKeys.Value);
     }
 
     private async Task<Result<List<string>>> UploadNewImagesAsync(int productId, IReadOnlyList<IFormFile>? newImages)
@@ -131,7 +146,7 @@ internal sealed class UpdateProductCommandHandler(
             : Result.Success(results.Select(r => r.Value).ToList());
     }
 
-    private Result ApplyImageOrderAsync(Product product, UpdateProductCommand request, List<string> newImageKeys)
+    private Result ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
     {
         if (request.ImageOrder is null || request.ImageOrder.Count == 0)
         {
