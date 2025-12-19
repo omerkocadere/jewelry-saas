@@ -51,6 +51,7 @@ export class ProductImageUploadComponent {
   private readonly fileUpload = viewChild<FileUpload>('fileUpload');
 
   readonly isEditMode = input<boolean>(false);
+  readonly loading = input<boolean>(false);
   readonly imagesChange = output<ImageChangeEvent>();
 
   private readonly messageHelper = inject(MessageHelper);
@@ -58,7 +59,9 @@ export class ProductImageUploadComponent {
 
   // Single source of truth - all images (existing + new) in display order
   readonly images = signal<(ProductImageDto | File)[]>([]);
-  readonly canAddMoreImages = computed(() => this.images().length < IMAGE_VALIDATION.MAX_COUNT);
+  readonly canAddMoreImages = computed(
+    () => this.images().length < IMAGE_VALIDATION.MAX_COUNT && !this.loading()
+  );
 
   private objectUrls: string[] = [];
 
