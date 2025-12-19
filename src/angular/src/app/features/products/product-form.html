@@ -220,7 +220,7 @@
         mode="advanced"
         [multiple]="true"
         accept="image/*"
-        [disabled]="!canAddMoreImages()"
+        [disabled]="!imageManager.canAddMoreImages()"
         [showUploadButton]="false"
         [showCancelButton]="false"
         chooseLabel="Resim Seç"
@@ -267,14 +267,14 @@
             }
           </div>
 
-          } @else{ @if (selectedFiles() && selectedFiles().length > 0) {
+          } @else{ @if (imageManager.selectedFiles() && imageManager.selectedFiles().length > 0) {
           <div
             cdkDropList
             cdkDropListOrientation="mixed"
             class="flex flex-wrap gap-6"
             (cdkDropListDropped)="onNewImagesReorder($event)"
           >
-            @for (file of selectedFiles(); track file.name; let i = $index) {
+            @for (file of imageManager.selectedFiles(); track file.name; let i = $index) {
             <div cdkDrag>
               <app-product-image-card
                 [imageUrl]="getFilePreviewUrl(file)"
