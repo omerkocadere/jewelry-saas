@@ -62,4 +62,9 @@ public static class ProductErrors
             "Product.Update.ImageNotFound",
             $"{imageId} numaralı resim kalan resimler arasında bulunamadı."
         );
+
+    public static readonly Error InvalidImageOrderFormat = Error.Validation(
+        "Product.Update.InvalidImageOrderFormat",
+        "Geçersiz resim sıralama formatı. Format: 'existing:X' veya 'new:X' olmalıdır."
+    );
 }

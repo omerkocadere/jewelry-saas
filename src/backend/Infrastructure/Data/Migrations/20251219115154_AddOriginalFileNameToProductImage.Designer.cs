@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20251216135853_RefactorProductPricing")]
-    partial class RefactorProductPricing
+    [Migration("20251219115154_AddOriginalFileNameToProductImage")]
+    partial class AddOriginalFileNameToProductImage
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -74,7 +74,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<decimal>("DefaultProfitMargin")
                         .HasPrecision(5, 2)
@@ -95,6 +96,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
 
                     b.HasIndex("DisplayOrder");
 
@@ -155,7 +159,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Purity")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -187,8 +190,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("Code");
-
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("ShortCode");
@@ -198,6 +199,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("StoreId");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
 
                     b.ToTable("Products");
                 });
@@ -226,16 +230,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsMainImage")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
@@ -246,10 +250,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProductId", "DisplayOrder");
-
-                    b.HasIndex("ProductId", "IsMainImage")
-                        .IsUnique()
-                        .HasFilter("[IsMainImage] = 1");
 
                     b.ToTable("ProductImages", (string)null);
                 });
@@ -287,6 +287,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CategoryId")
                         .IsUnique();

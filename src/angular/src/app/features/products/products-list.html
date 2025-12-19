@@ -169,7 +169,11 @@
           </td>
           <td>{{ product.weightInGrams }}</td>
           <td>{{ product.sellingWeight }}</td>
-          <td>{{ product.price | number : '1.2-2' }} ₺</td>
+          <td>
+            {{
+              product.price === 0 ? 'Fiyat alınamadı' : (product.price | number : '1.2-2') + ' ₺'
+            }}
+          </td>
           <td>{{ product.storeName }}</td>
           <td>
             <div class="flex gap-2">

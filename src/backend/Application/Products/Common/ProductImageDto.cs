@@ -33,6 +33,8 @@ public class ProductImageDto
     /// </summary>
     public string ImageKey { get; set; } = string.Empty;
 
+    public string OriginalFileName { get; set; } = string.Empty;
+
     /// <summary>
     /// Direct S3 URL for small image (100x100px).
     /// Used in: Thumbnail grids in edit pages.

@@ -118,6 +118,10 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
 
         builder.HasIndex(pi => pi.ImageKey).IsUnique();
 
+        // OriginalFileName: Required, max 255 chars, Unicode support (nvarchar)
+        // Stores user's uploaded filename with Turkish characters: "yüzük-elmas.jpg"
+        builder.Property(pi => pi.OriginalFileName).IsRequired().HasMaxLength(255);
+
         // DisplayOrder: int for sorting, default 0
         builder.Property(pi => pi.DisplayOrder).IsRequired().HasDefaultValue(0);
 

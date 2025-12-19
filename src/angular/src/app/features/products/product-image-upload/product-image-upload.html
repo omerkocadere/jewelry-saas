@@ -1,0 +1,64 @@
+<!-- Product Image Upload Component -->
+<div class="col-span-full">
+  <label for="images" class="block text-sm font-medium text-surface-800 mb-3">
+    Ürün Resimleri
+  </label>
+  <p-fileUpload
+    #fileUpload
+    mode="advanced"
+    name="images"
+    [multiple]="true"
+    accept="image/*"
+    [disabled]="!canAddMoreImages()"
+    [showUploadButton]="false"
+    [showCancelButton]="false"
+    chooseLabel="Resim Seç"
+    chooseIcon="pi pi-cloud-upload"
+    [auto]="false"
+    (onSelect)="onFileSelect($event)"
+  >
+    <ng-template #content let-files>
+      @if (images().length > 0) {
+      <div
+        cdkDropList
+        cdkDropListOrientation="mixed"
+        class="flex flex-wrap gap-6"
+        (cdkDropListDropped)="onAllImagesReorder($event)"
+      >
+        @for (item of getAllImagesInOrder(); track $index; let i = $index) {
+        <div cdkDrag>
+          @if ('id' in item) {
+          <app-product-image-card
+            [imageUrl]="item.smallUrl || ''"
+            [displayName]="item.originalFileName || 'Resim ' + (i + 1)"
+            [index]="i"
+            (remove)="removeImage(item)"
+          />
+          } @else {
+          <app-product-image-card
+            [imageUrl]="getFilePreviewUrl(item)"
+            [displayName]="item.name"
+            [index]="i"
+            [fileSize]="item.size"
+            (remove)="removeImage(item)"
+          />
+          }
+
+          <div
+            *cdkDragPlaceholder
+            class="w-28 h-44 border-2 border-dashed border-primary-500 rounded-lg bg-primary-50"
+          ></div>
+        </div>
+        }
+      </div>
+      }
+    </ng-template>
+  </p-fileUpload>
+</div>
+<p-message severity="info" icon="pi pi-info-circle" class="mt-3">
+  <div class="text-sm">
+    <p class="font-medium">İlk resim ana görsel olacaktır.</p>
+    <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 3MB)</p>
+    <p class="text-xs">Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz.</p>
+  </div>
+</p-message>

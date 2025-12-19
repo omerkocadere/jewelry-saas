@@ -49,6 +49,11 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
                 image
                     .RuleFor(f => f.FileName)
+                    .MaximumLength(255)
+                    .WithMessage("Dosya adı en fazla 255 karakter olabilir.");
+
+                image
+                    .RuleFor(f => f.FileName)
                     .Must(fileName =>
                     {
                         var extension = Path.GetExtension(fileName).ToLowerInvariant();

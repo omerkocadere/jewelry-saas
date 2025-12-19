@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 /// - Images uploaded via multipart/form-data in same request (atomic operation)
 /// - Accepted formats: JPEG, PNG, WebP (validated via magic bytes, not extension)
 /// - Max file size: 3MB per image
-/// - First image automatically becomes main image (IsMainImage = true)
+/// - DisplayOrder is assigned based on array order: first image = DisplayOrder 1 (main image)
 /// - Images processed and uploaded to S3 with 4 sizes: small (100x100), medium (400x400), large (800x800), original
 /// </para>
 ///
@@ -46,8 +46,11 @@ public sealed record CreateProductCommand : ICommand<int>
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
     public bool IsPublic { get; init; }
+
+    /// <summary>
+    /// Images to upload. Array order determines DisplayOrder (first = main image with DisplayOrder 1).
+    /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
-    public IReadOnlyList<int>? ImageDisplayOrders { get; init; }
 }
 
 internal sealed class CreateProductCommandHandler(
@@ -153,16 +156,15 @@ internal sealed class CreateProductCommandHandler(
             }
 
             // Create ProductImage entities for successful uploads
+            // DisplayOrder is based on array position: first image = DisplayOrder 1 (main image)
             var productImages = results
                 .OrderBy(r => r.Index)
                 .Select(r => new ProductImage
                 {
                     ProductId = product.Id,
                     ImageKey = r.Result.Value,
-                    DisplayOrder =
-                        request.ImageDisplayOrders != null && r.Index < request.ImageDisplayOrders.Count
-                            ? request.ImageDisplayOrders[r.Index]
-                            : r.Index + 1,
+                    DisplayOrder = r.Index + 1, // 1-based: first image (index 0) gets DisplayOrder 1
+                    OriginalFileName = request.Images[r.Index].FileName, // Preserve user's uploaded filename
                 });
 
             context.ProductImages.AddRange(productImages);

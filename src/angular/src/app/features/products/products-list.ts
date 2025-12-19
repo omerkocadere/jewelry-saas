@@ -19,12 +19,13 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { ProductFormDialog } from './product-form';
+
 import {
   getProductStateLabel,
   getProductStateSeverity,
   PRODUCT_STATE_OPTIONS,
 } from './product-helpers';
+import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
 
 @Component({
   selector: 'app-products-list',
@@ -102,7 +103,6 @@ export class ProductsListComponent implements OnInit {
 
   onProductSaved() {
     this.productsTable.reload();
-    this.messageHelper.success('Ürün başarıyla kaydedildi.');
   }
 
   confirmDelete(product: ProductDto) {

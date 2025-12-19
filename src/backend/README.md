@@ -7,7 +7,7 @@ Run these commands from the repository root (project workspace root). When runni
 - **Add migration:**
   ```pwsh
   # From repository root (recommended)
-  dotnet ef migrations add <Name> --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
+  dotnet ef migrations add InitialCreate --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
   ```
 - **Remove migration:**
   ```pwsh

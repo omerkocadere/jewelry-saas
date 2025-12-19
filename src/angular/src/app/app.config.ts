@@ -2,9 +2,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
+  LOCALE_ID,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeTr from '@angular/common/locales/tr';
 import { provideRouter } from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
@@ -18,6 +21,10 @@ import { LookupDataService } from './core/data';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
+
+// Register Turkish locale for date/number/currency formatting
+// Turkish format: 1.234,56 TL (dot = thousands, comma = decimal)
+registerLocaleData(localeTr, 'tr-TR');
 
 // Custom preset with amber/yellow as primary color (jewelry theme)
 const KuyumPreset = definePreset(Aura, {
@@ -61,6 +68,10 @@ export const appConfig: ApplicationConfig = {
         },
       },
     }),
+    // Turkish locale for DatePipe, CurrencyPipe, DecimalPipe, PercentPipe
+    // Formats numbers as: 1.234,56 (dot=thousands, comma=decimal)
+    // Formats currency as: 1.234,56 TL
+    { provide: LOCALE_ID, useValue: 'tr-TR' },
     // API Client
     { provide: API_BASE_URL, useValue: environment.apiUrl },
     Client,
