@@ -1,0 +1,155 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Header -->
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Çöp Kutusu</h1>
+      <p class="text-slate-500 text-sm sm:text-base mt-1">
+        Silinen ürünler 30 gün boyunca geri yüklenebilir
+      </p>
+    </div>
+  </div>
+
+  <!-- Filter Form -->
+  <form [formGroup]="filterForm" class="mb-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <p-iconfield iconPosition="left">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="text"
+          formControlName="searchTerm"
+          placeholder="Ürün kodu girin"
+          class="w-full"
+        />
+      </p-iconfield>
+
+      <!-- Store Filter -->
+      <p-select
+        formControlName="storeId"
+        [options]="lookupService.stores()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Bütün Mağazalar"
+        [showClear]="true"
+        class="w-full"
+      />
+
+      <!-- Reset Button -->
+      <div class="flex md:justify-end">
+        <p-button
+          label="Temizle"
+          icon="pi pi-filter-slash"
+          severity="secondary"
+          (onClick)="trashTable.reset()"
+        />
+      </div>
+    </div>
+  </form>
+
+  <p-card>
+    <!-- Trash Table -->
+    <p-table
+      [value]="displayItems()"
+      [lazy]="true"
+      [paginator]="true"
+      [rows]="trashTable.pageSize()"
+      [totalRecords]="trashTable.totalCount()"
+      [first]="trashTable.first()"
+      [loading]="trashTable.status() === 'loading'"
+      (onLazyLoad)="trashTable.onLazyLoad($event)"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      [rowHover]="true"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col" style="width: 60px">Resim</th>
+          <th pSortableColumn="code" scope="col">
+            Ürün Kodu <p-sortIcon field="code"></p-sortIcon>
+          </th>
+
+          <th scope="col">Kategori</th>
+          @if (sessionStore.isAdmin()) {
+          <th scope="col">Mağaza</th>
+          }
+          <th pSortableColumn="trashedAt" scope="col">
+            Silinme Tarihi <p-sortIcon field="trashedAt"></p-sortIcon>
+          </th>
+          <th pSortableColumn="trashedAt" scope="col">
+            Kalan Süre <p-sortIcon field="trashedAt"></p-sortIcon>
+          </th>
+          <th class="text-center" scope="col">İşlemler</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-product>
+        <tr>
+          <td>
+            @if (product.mainImageUrl) {
+            <img
+              [src]="product.mainImageUrl"
+              [alt]="product.code"
+              class="w-12 h-12 object-cover rounded"
+            />
+            } @else {
+            <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+              <i class="pi pi-image text-gray-400"></i>
+            </div>
+            }
+          </td>
+          <td>
+            <span class="font-mono font-semibold">{{ product.code }}</span>
+          </td>
+          <td>{{ product.categoryName }}</td>
+          <td>{{ product.storeName }}</td>
+          <td>
+            {{ product.trashedAt | date : 'dd.MM.yyyy HH:mm' }}
+          </td>
+          <td>
+            <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity">
+            </p-tag>
+          </td>
+          <td class="text-center">
+            <div class="flex justify-center gap-2">
+              @if (product.canRestore) {
+              <p-button
+                icon="pi pi-replay"
+                severity="success"
+                size="small"
+                [text]="true"
+                [raised]="true"
+                (onClick)="restoreProduct(product)"
+                pTooltip="Geri Yükle"
+                tooltipPosition="top"
+              />
+              }
+              <p-button
+                icon="pi pi-trash"
+                severity="danger"
+                size="small"
+                [text]="true"
+                [raised]="true"
+                (onClick)="permanentDeleteProduct(product)"
+                pTooltip="Kalıcı Sil"
+                tooltipPosition="top"
+              />
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td [attr.colspan]="sessionStore.isAdmin() ? 8 : 7">
+            <div class="flex flex-col items-center justify-center py-12">
+              <i class="pi pi-trash mb-4 text-6xl text-surface-400"></i>
+              <p class="text-xl font-medium text-surface-600">Çöp kutusu boş</p>
+              <p class="mt-2 text-surface-500">Silinen ürünler burada görünecektir</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+</div>

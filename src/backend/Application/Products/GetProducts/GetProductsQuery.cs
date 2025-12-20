@@ -31,16 +31,12 @@ internal sealed class GetProductsQueryHandler(
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var query = context
             .Products.AsSplitQuery() // Use Split Query to avoid Cartesian Explosion warning
+            .Where(p => p.State != ProductState.Deleted) // Exclude Deleted products
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(
-                request.SearchTerm,
-                p =>
-                    p.Code.Contains(request.SearchTerm!)
-                    || (p.Description != null && p.Description.Contains(request.SearchTerm!))
-            )
+            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
             .OrderBy(request.OrderBy ?? "Created desc");
 
         // Use ProjectToPagedAsync for clean pagination with Mapster mapping

@@ -7,6 +7,7 @@ const PRODUCT_STATE_CONFIG: Record<ProductState, { label: string; severity: Prim
     Active: { label: 'Aktif', severity: 'success' },
     Archived: { label: 'Arşivlendi', severity: 'warn' },
     // Eğer API'den 'Deleted' gibi extra bir state gelirse buraya eklenir.
+    Deleted: { label: 'Silindi', severity: 'danger' },
   };
 
 const UNKNOWN_STATE_CONFIG = { label: 'Bilinmiyor', severity: 'info' as PrimeNGTagSeverity };
@@ -21,10 +22,12 @@ export function getProductStateSeverity(state: ProductState): PrimeNGTagSeverity
 
 export const PRODUCT_STATE_OPTIONS: { label: string; value: ProductState }[] = Object.entries(
   PRODUCT_STATE_CONFIG
-).map(([key, value]) => ({
-  label: value.label,
-  value: key as ProductState,
-}));
+)
+  .filter(([key]) => key !== 'Deleted')
+  .map(([key, value]) => ({
+    label: value.label,
+    value: key as ProductState,
+  }));
 
 /**
  * Generates a product code with format: {CategoryCode}-{RandomNumber}

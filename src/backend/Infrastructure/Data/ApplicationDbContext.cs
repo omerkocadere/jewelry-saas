@@ -53,6 +53,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<TenantCategorySettings> TenantCategorySettings => Set<TenantCategorySettings>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
 
     /// <summary>
     /// Current tenant ID from the tenant service.

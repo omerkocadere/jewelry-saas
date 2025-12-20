@@ -94,6 +94,27 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public ProductState State { get; set; } = ProductState.Draft;
 
     /// <summary>
+    /// Date when product was moved to trash (State = Deleted).
+    /// Used for 30-day retention period calculation before permanent deletion.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>CRITICAL: Different from DeletedAt!</b>
+    /// <list type="bullet">
+    ///   <item><description><b>TrashedAt:</b> Set when State = Deleted (trash), user can restore</description></item>
+    ///   <item><description><b>DeletedAt:</b> Set when IsDeleted = true (permanent soft delete), no restore</description></item>
+    /// </list>
+    /// </para>
+    /// <para>
+    /// <b>Workflow:</b>
+    /// 1. User clicks "Delete" → State = Deleted, TrashedAt = now
+    /// 2. Product visible in trash for 30 days
+    /// 3. After 30 days (or manual permanent delete) → context.Remove() → IsDeleted = true, DeletedAt = now
+    /// </para>
+    /// </remarks>
+    public DateTimeOffset? TrashedAt { get; set; }
+
+    /// <summary>
     /// Indicates whether this product is accessible via public (anonymous) short code URLs.
     /// </summary>
     /// <remarks>

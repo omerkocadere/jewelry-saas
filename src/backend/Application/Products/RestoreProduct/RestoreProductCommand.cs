@@ -1,0 +1,61 @@
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Application.Products.RestoreProduct;
+
+/// <summary>
+/// Command to restore a product from trash (Deleted state) back to active inventory.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Restore Conditions:</b>
+/// - Product must be in Deleted state (State=Deleted, IsDeleted=false)
+/// - Must be within 30-day retention period
+/// - Cannot restore already soft-deleted products (IsDeleted=true)
+/// </para>
+/// <para>
+/// <b>Restore Actions:</b>
+/// - Sets State = Draft (user can activate when ready)
+/// - Clears DeletedAt and DeletedBy timestamps
+/// - Images remain in S3 (already preserved)
+/// </para>
+/// </remarks>
+public sealed record RestoreProductCommand(int Id) : ICommand;
+
+internal sealed class RestoreProductCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    : ICommandHandler<RestoreProductCommand>
+{
+    public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
+    {
+        // Query only products in Deleted state - global filters ensure tenant isolation
+        var product = await context
+            .Products.Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Single error: Product not found in trash (covers all error cases)
+        if (product is null)
+        {
+            return Result.Failure(ProductErrors.RestoreNotInTrash(request.Id));
+        }
+
+        // Check 30-day retention period
+        if (product.DeletedAt.HasValue)
+        {
+            var retentionPeriod = TimeSpan.FromDays(30);
+            var deletedAge = timeProvider.GetUtcNow() - product.DeletedAt.Value;
+
+            if (deletedAge > retentionPeriod)
+            {
+                return Result.Failure(ProductErrors.RestorePeriodExpired(request.Id));
+            }
+        }
+
+        // Restore: Set to Draft so user can review before activating
+        product.State = ProductState.Draft;
+        product.DeletedAt = null;
+        product.DeletedBy = null;
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

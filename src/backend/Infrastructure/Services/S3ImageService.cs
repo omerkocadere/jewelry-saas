@@ -226,6 +226,78 @@ public class S3ImageService(
     }
 
     /// <inheritdoc />
+    public async Task<Result<S3BatchDeleteResult>> DeleteProductImagesAsync(List<string> imageKeys)
+    {
+        if (imageKeys.Count == 0)
+        {
+            return Result.Success(new S3BatchDeleteResult { SuccessfulKeys = [], FailedKeys = [] });
+        }
+
+        try
+        {
+            // Generate S3 keys for all 4 sizes (small, medium, large, original)
+            var allS3Keys = imageKeys
+                .SelectMany(key =>
+                    new[] { $"{key}_small.jpg", $"{key}_medium.jpg", $"{key}_large.jpg", $"{key}_original.jpg" }
+                )
+                .ToList();
+
+            var deleteRequest = new DeleteObjectsRequest
+            {
+                BucketName = awsOptions.S3.BucketName,
+                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })],
+                Quiet = false, // Return both deleted and error objects
+            };
+
+            var response = await s3Client.DeleteObjectsAsync(deleteRequest);
+
+            // Track successful deletions
+            var successfulS3Keys = response.DeletedObjects.Select(d => d.Key).ToHashSet();
+
+            // Check each image: all 4 sizes must be deleted successfully
+            var successfulKeys = imageKeys
+                .Where(imageKey =>
+                    new[]
+                    {
+                        $"{imageKey}_small.jpg",
+                        $"{imageKey}_medium.jpg",
+                        $"{imageKey}_large.jpg",
+                        $"{imageKey}_original.jpg",
+                    }.All(successfulS3Keys.Contains)
+                )
+                .ToList();
+
+            // Track failed deletions
+            var failedKeys = response
+                .DeleteErrors.Select(error => new S3DeleteError
+                {
+                    ImageKey = ExtractImageKeyFromS3Key(error.Key),
+                    ErrorCode = error.Code,
+                    ErrorMessage = error.Message,
+                })
+                .DistinctBy(e => e.ImageKey)
+                .ToList();
+
+            return Result.Success(new S3BatchDeleteResult { SuccessfulKeys = successfulKeys, FailedKeys = failedKeys });
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "S3 batch delete failed for {Count} images", imageKeys.Count);
+            return Result.Failure<S3BatchDeleteResult>(ImageErrors.DeletionFailed(ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Extracts image key prefix from S3 object key.
+    /// Example: "5/products/123/abc_small.jpg" → "5/products/123/abc"
+    /// </summary>
+    private static string ExtractImageKeyFromS3Key(string s3Key)
+    {
+        var lastUnderscore = s3Key.LastIndexOf('_');
+        return lastUnderscore > 0 ? s3Key[..lastUnderscore] : s3Key;
+    }
+
+    /// <inheritdoc />
     public ProductImageUrls GetImageUrls(string imageKey)
     {
         var region = awsOptions.Region;

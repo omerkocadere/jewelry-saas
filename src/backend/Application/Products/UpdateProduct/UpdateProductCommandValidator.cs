@@ -1,4 +1,3 @@
-using FluentValidation;
 using KuyumSmart.Application.Common.Options;
 using Microsoft.Extensions.Options;
 
@@ -16,7 +15,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .NotEmpty()
             .WithMessage("Ürün kodu gereklidir.")
             .MaximumLength(20)
-            .WithMessage("Ürün kodu en fazla 100 karakter olabilir.");
+            .WithMessage("Ürün kodu en fazla 20 karakter olabilir.");
 
         RuleFor(x => x.Purity).MaximumLength(50).When(x => x.PureWeight.HasValue);
 

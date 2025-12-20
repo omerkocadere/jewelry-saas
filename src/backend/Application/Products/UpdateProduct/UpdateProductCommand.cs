@@ -4,12 +4,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-internal static class ImageOrderFormat
-{
-    public const string ExistingPrefix = "existing:";
-    public const string NewPrefix = "new:";
-}
-
 public sealed class UpdateProductCommand : ICommand
 {
     /// <summary>
@@ -111,13 +105,72 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> ProcessImageUpdatesAsync(Product product, UpdateProductCommand request)
     {
+        // CRITICAL: Process in correct order to prevent orphaned S3 files
+        // 1. Delete old images first (validates we can proceed)
+        // 2. Upload new images only if deletion succeeds
+        // This ensures we never exceed max image limit on S3
+
+        var deleteResult = await DeleteRemovedImages(product, request);
+        if (deleteResult.IsFailure)
+        {
+            return deleteResult;
+        }
+
         var newImageKeys = await UploadNewImagesAsync(product.Id, request.NewImages);
         if (newImageKeys.IsFailure)
         {
             return newImageKeys;
         }
 
-        return ApplyImageOrder(product, request, newImageKeys.Value);
+        return await ApplyImageOrder(product, request, newImageKeys.Value);
+    }
+
+    private async Task<Result> DeleteRemovedImages(Product product, UpdateProductCommand request)
+    {
+        if (request.ImageOrder is null || request.ImageOrder.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        // Determine which existing images to keep
+        var keepIds = new HashSet<int>();
+        foreach (var item in request.ImageOrder)
+        {
+            var parseResult = ImageOrderParser.Parse(item);
+            if (parseResult.IsSuccess && parseResult.Value.IsExisting)
+            {
+                keepIds.Add(parseResult.Value.Id);
+            }
+        }
+
+        // Delete images not in keep list
+        var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
+
+        if (imagesToDelete.Count > 0)
+        {
+            var imageKeys = imagesToDelete.Select(img => img.ImageKey).ToList();
+
+            // Batch delete from S3 (all-or-nothing: partial failures rejected)
+            var batchResult = await s3ImageService.DeleteProductImagesAsync(imageKeys);
+
+            if (batchResult.IsFailure)
+            {
+                return Result.Failure(batchResult.Error);
+            }
+
+            // Reject partial failures to maintain data consistency
+            if (batchResult.Value.FailedKeys.Count > 0)
+            {
+                return Result.Failure(
+                    ProductErrors.ImageDeletionPartialFailure(batchResult.Value.FailedKeys.Count, imageKeys.Count)
+                );
+            }
+
+            // All images deleted successfully - remove from DB
+            context.ProductImages.RemoveRange(imagesToDelete);
+        }
+
+        return Result.Success();
     }
 
     private async Task<Result<List<string>>> UploadNewImagesAsync(int productId, IReadOnlyList<IFormFile>? newImages)
@@ -146,64 +199,46 @@ internal sealed class UpdateProductCommandHandler(
             : Result.Success(results.Select(r => r.Value).ToList());
     }
 
-    private Result ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
+    private async Task<Result> ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
     {
         if (request.ImageOrder is null || request.ImageOrder.Count == 0)
         {
             return Result.Success();
         }
 
-        // Parse: hangi resimleri tutacağız, hangi sırada?
-        var keepIds = new HashSet<int>();
+        // Parse image order and apply display order
         var orderedItems = new List<(bool isExisting, int id, int order)>();
 
         for (var i = 0; i < request.ImageOrder.Count; i++)
         {
-            var item = request.ImageOrder[i];
+            var parseResult = ImageOrderParser.Parse(request.ImageOrder[i]);
 
-            if (item.StartsWith(ImageOrderFormat.ExistingPrefix, StringComparison.Ordinal))
+            if (parseResult.IsFailure)
             {
-                if (!int.TryParse(item.AsSpan(ImageOrderFormat.ExistingPrefix.Length), out var imageId))
+                return Result.Failure(parseResult.Error);
+            }
+
+            var (isExisting, id) = parseResult.Value;
+
+            if (isExisting)
+            {
+                if (product.Images.All(img => img.Id != id))
+                {
+                    return Result.Failure(ProductErrors.ImageNotFoundInRemaining(id));
+                }
+            }
+            else // is new image
+            {
+                if (id < 0 || id >= newImageKeys.Count)
                 {
                     return Result.Failure(ProductErrors.InvalidImageOrderFormat);
                 }
-
-                if (product.Images.All(img => img.Id != imageId))
-                {
-                    return Result.Failure(ProductErrors.ImageNotFoundInRemaining(imageId));
-                }
-
-                keepIds.Add(imageId);
-                orderedItems.Add((true, imageId, i + 1));
             }
-            else if (item.StartsWith(ImageOrderFormat.NewPrefix, StringComparison.Ordinal))
-            {
-                if (
-                    !int.TryParse(item.AsSpan(ImageOrderFormat.NewPrefix.Length), out var index)
-                    || index < 0
-                    || index >= newImageKeys.Count
-                )
-                {
-                    return Result.Failure(ProductErrors.InvalidImageOrderFormat);
-                }
 
-                orderedItems.Add((false, index, i + 1));
-            }
-            else
-            {
-                return Result.Failure(ProductErrors.InvalidImageOrderFormat);
-            }
+            orderedItems.Add((isExisting, id, i + 1));
         }
 
-        // Delete: ImageOrder'da olmayan resimleri sil
-        var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
-        foreach (var image in imagesToDelete)
-        {
-            _ = s3ImageService.DeleteProductImageAsync(image.ImageKey);
-            context.ProductImages.Remove(image);
-        }
-
-        // Apply: sırayı uygula
+        // Apply display order to existing images and add new images
         foreach (var (isExisting, id, order) in orderedItems)
         {
             if (isExisting)
@@ -225,5 +260,39 @@ internal sealed class UpdateProductCommandHandler(
         }
 
         return Result.Success();
+    }
+}
+
+internal static class ImageOrderFormat
+{
+    public const string ExistingPrefix = "existing:";
+    public const string NewPrefix = "new:";
+}
+
+internal static class ImageOrderParser
+{
+    /// <summary>
+    /// Parses an image order item into its type (existing/new) and ID.
+    /// </summary>
+    /// <returns>Result containing (IsExisting: bool, Id: int) tuple</returns>
+    public static Result<(bool IsExisting, int Id)> Parse(string item)
+    {
+        if (
+            item.StartsWith(ImageOrderFormat.ExistingPrefix, StringComparison.Ordinal)
+            && int.TryParse(item.AsSpan(ImageOrderFormat.ExistingPrefix.Length), out var existingId)
+        )
+        {
+            return Result.Success((true, existingId));
+        }
+
+        if (
+            item.StartsWith(ImageOrderFormat.NewPrefix, StringComparison.Ordinal)
+            && int.TryParse(item.AsSpan(ImageOrderFormat.NewPrefix.Length), out var newIndex)
+        )
+        {
+            return Result.Success((false, newIndex));
+        }
+
+        return Result.Failure<(bool, int)>(ProductErrors.InvalidImageOrderFormat);
     }
 }

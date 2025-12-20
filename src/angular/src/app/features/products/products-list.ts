@@ -1,16 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Client, ProductDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
-import { MessageHelper } from '@core/services/message.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -19,19 +18,19 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-
+import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
   getProductStateSeverity,
   PRODUCT_STATE_OPTIONS,
 } from './product-helpers';
-import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
 
 @Component({
   selector: 'app-products-list',
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     TableModule,
     ButtonModule,
     TagModule,
@@ -51,7 +50,6 @@ import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
 export class ProductsListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
-  private readonly messageHelper = inject(MessageHelper);
   private readonly confirmationHelper = inject(ConfirmationHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);

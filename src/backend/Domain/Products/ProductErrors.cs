@@ -67,4 +67,37 @@ public static class ProductErrors
         "Product.Update.InvalidImageOrderFormat",
         "Geçersiz resim sıralama formatı. Format: 'existing:X' veya 'new:X' olmalıdır."
     );
+
+    // Restore errors
+    public static Error RestoreAlreadyPermanentlyDeleted(int id) =>
+        Error.Validation(
+            "Product.Restore.AlreadyPermanentlyDeleted",
+            $"{id} numaralı ürün kalıcı olarak silinmiş, geri getirilemez."
+        );
+
+    public static Error RestoreNotInTrash(int id) =>
+        Error.Validation("Product.Restore.NotInTrash", $"{id} numaralı ürün çöp kutusunda değil, geri getirilemez.");
+
+    public static Error RestorePeriodExpired(int id) =>
+        Error.Validation(
+            "Product.Restore.PeriodExpired",
+            $"{id} numaralı ürün için geri getirme süresi (30 gün) dolmuş."
+        );
+
+    // Permanent delete errors
+    public static Error PermanentDeleteAlreadyDeleted(int id) =>
+        Error.Validation("Product.PermanentDelete.AlreadyDeleted", $"{id} numaralı ürün zaten kalıcı olarak silinmiş.");
+
+    public static Error PermanentDeleteNotInTrash(int id) =>
+        Error.Validation(
+            "Product.PermanentDelete.NotInTrash",
+            $"{id} numaralı ürün çöp kutusunda değil, kalıcı olarak silinemez."
+        );
+
+    // Image deletion errors
+    public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
+        Error.Problem(
+            "Product.Update.ImageDeletionPartialFailure",
+            $"Resim silme başarısız: {failedCount}/{totalCount} resim silinemedi. İşlem iptal edildi. Lütfen tekrar deneyin."
+        );
 }
