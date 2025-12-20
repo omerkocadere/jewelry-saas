@@ -186,16 +186,23 @@ public class Products : EndpointGroupBase
 dotnet run  # http://localhost:5122 (Swagger)
 
 # Frontend only (from angular/)
-ng serve  # http://localhost:4200
+npm start  # http://localhost:4201
 ```
 
 ### API Client Generation (Critical)
 
 **After backend changes, regenerate TypeScript client:**
 
+⚠️ **IMPORTANT**: `dotnet run` and `npm run nswag` must run in **separate terminals**. Running `npm run nswag` in the same terminal as `dotnet run` will terminate the backend process.
+
 ```powershell
+# Terminal 1 - Start backend (keep running)
+cd backend/Api
+dotnet run  # http://localhost:5122
+
+# Terminal 2 - Regenerate client (while backend is running)
 cd angular
-npm run nswag  # Backend must be running!
+npm run nswag
 ```
 
 **Config**: `backend/Api/nswag.json` → Output: `angular/src/app/core/api/api-client.ts`
@@ -244,6 +251,21 @@ export const appConfig: ApplicationConfig = {
 ```
 
 **No `app.module.ts`**: Angular 21 uses `ApplicationConfig` with provider functions.
+
+### Service vs Helper Pattern
+
+**CRITICAL**: Use **Helper** classes instead of direct PrimeNG services for consistent UX and Turkish localization.
+
+**Helper Classes (Required)**:
+
+- `MessageHelper` - Wraps `MessageService` with Turkish defaults and setTimeout to prevent ExpressionChangedAfterItHasBeenCheckedError
+- `ConfirmationHelper` - Wraps `ConfirmationService` with specialized methods (confirmDelete, confirmRemove, confirmAction) and Turkish messages
+
+**Why Helpers?**
+
+- Consistent Turkish messages across the app
+- Prevents common Angular change detection errors
+- Standardized confirmation dialogs (delete/remove/action)
 
 ### Styling System
 

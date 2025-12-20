@@ -2,21 +2,29 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
+  LOCALE_ID,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeTr from '@angular/common/locales/tr';
 import { provideRouter } from '@angular/router';
-import Aura from '@primeuix/themes/aura';
 import { definePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
 import { AuthService } from './core/auth/auth.service';
+import { LookupDataService } from './core/data';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
+
+// Register Turkish locale for date/number/currency formatting
+// Turkish format: 1.234,56 TL (dot = thousands, comma = decimal)
+registerLocaleData(localeTr, 'tr-TR');
 
 // Custom preset with amber/yellow as primary color (jewelry theme)
 const KuyumPreset = definePreset(Aura, {
@@ -60,12 +68,25 @@ export const appConfig: ApplicationConfig = {
         },
       },
     }),
+    // Turkish locale for DatePipe, CurrencyPipe, DecimalPipe, PercentPipe
+    // Formats numbers as: 1.234,56 (dot=thousands, comma=decimal)
+    // Formats currency as: 1.234,56 TL
+    { provide: LOCALE_ID, useValue: 'tr-TR' },
     // API Client
     { provide: API_BASE_URL, useValue: environment.apiUrl },
     Client,
 
     // App Initialization (runs before app renders)
-    provideAppInitializer(() => inject(AuthService).initialize()),
+    provideAppInitializer(() => {
+      const authService = inject(AuthService);
+      const lookupService = inject(LookupDataService);
+
+      // Return Promise directly (not a function that returns Promise)
+      return authService.initialize().then(() => {
+        // After auth is ready, start loading reference data in background
+        lookupService.preloadAll().subscribe();
+      });
+    }),
 
     // PrimeNG Services
     MessageService,

@@ -1,0 +1,218 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Header -->
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Ürün Yönetimi</h1>
+      <p class="text-slate-500 text-sm sm:text-base mt-1">Tüm ürünleri görüntüleyin ve yönetin</p>
+    </div>
+    @if (sessionStore.isAdmin()) {
+    <p-button
+      label="Yeni Ürün"
+      icon="pi pi-plus"
+      styleClass="w-full sm:w-auto"
+      (onClick)="openCreateDialog()"
+    />
+    }
+  </div>
+
+  <!-- Filter Form -->
+  <form [formGroup]="filterForm" class="mb-4">
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+      <p-iconfield iconPosition="left">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="text"
+          formControlName="searchTerm"
+          placeholder="Ürün ismi veya kodu girin"
+          class="w-full"
+        />
+      </p-iconfield>
+
+      <p-select
+        formControlName="state"
+        [options]="stateOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All States"
+        [showClear]="true"
+        class="w-full"
+      />
+
+      <p-select
+        formControlName="isPublic"
+        [options]="publicOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All Visibility"
+        [showClear]="true"
+        class="w-full"
+      />
+
+      <!-- Store Filter -->
+      <p-select
+        formControlName="storeId"
+        [options]="lookupService.stores()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="All Stores"
+        [showClear]="true"
+        class="w-full"
+      />
+
+      <!-- Reset Button -->
+      <div class="flex md:justify-end">
+        <p-button
+          label="Temizle"
+          icon="pi pi-filter-slash"
+          severity="secondary"
+          (onClick)="productsTable.reset()"
+        />
+      </div>
+    </div>
+  </form>
+
+  <!-- Data Table -->
+  <p-card>
+    <p-table
+      [value]="displayItems()"
+      [lazy]="true"
+      [paginator]="true"
+      [rows]="productsTable.pageSize()"
+      [totalRecords]="productsTable.totalCount()"
+      [first]="productsTable.first()"
+      [loading]="productsTable.status() === 'loading'"
+      (onLazyLoad)="productsTable.onLazyLoad($event)"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      [rowHover]="true"
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col" style="width: 60px">Resim</th>
+          <th pSortableColumn="code" scope="col">
+            <div class="flex items-center gap-2">
+              Kod
+              <p-sortIcon field="code" />
+            </div>
+          </th>
+          <th pSortableColumn="purity" scope="col">
+            <div class="flex items-center gap-2">
+              Saflık
+              <p-sortIcon field="purity" />
+            </div>
+          </th>
+          <th pSortableColumn="state" scope="col">
+            <div class="flex items-center gap-2">
+              Durum
+              <p-sortIcon field="state" />
+            </div>
+          </th>
+          <th pSortableColumn="isPublic" scope="col">
+            <div class="flex items-center gap-2 justify-center">
+              Görünüm
+              <p-sortIcon field="isPublic" />
+            </div>
+          </th>
+          <th pSortableColumn="weightInGrams" scope="col">
+            <div class="flex items-center gap-2">
+              Ağırlık (g)
+              <p-sortIcon field="weightInGrams" />
+            </div>
+          </th>
+          <th pSortableColumn="sellingWeight" scope="col">
+            <div class="flex items-center gap-2">
+              Satış Ağırlığı
+              <p-sortIcon field="sellingWeight" />
+            </div>
+          </th>
+          <th pSortableColumn="price" scope="col">
+            <div class="flex items-center gap-2">
+              Fiyat
+              <p-sortIcon field="price" />
+            </div>
+          </th>
+          <th scope="col">Mağaza</th>
+          <th scope="col" style="width: 120px">İşlemler</th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-product>
+        <tr>
+          <td>
+            @if (product.mainImageUrl) {
+            <img
+              [src]="product.mainImageUrl"
+              [alt]="product.code"
+              class="w-12 h-12 object-cover rounded"
+            />
+            } @else {
+            <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+              <i class="pi pi-image text-gray-400"></i>
+            </div>
+            }
+          </td>
+          <td>{{ product.code }}</td>
+          <td>{{ product.purity }}</td>
+          <td>
+            <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
+          </td>
+          <td class="text-center">
+            <i
+              class="pi"
+              [ngClass]="{
+                'pi-check text-green-500': product.isPublic,
+                'pi-times text-red-500': !product.isPublic
+              }"
+            ></i>
+          </td>
+          <td>{{ product.weightInGrams }}</td>
+          <td>{{ product.sellingWeight }}</td>
+          <td>
+            {{
+              product.price === 0 ? 'Fiyat alınamadı' : (product.price | number : '1.2-2') + ' ₺'
+            }}
+          </td>
+          <td>{{ product.storeName }}</td>
+          <td>
+            <div class="flex gap-2">
+              <p-button
+                icon="pi pi-pencil"
+                [rounded]="true"
+                [outlined]="true"
+                severity="secondary"
+                (onClick)="openEditDialog(product.id)"
+              />
+              <p-button
+                icon="pi pi-trash"
+                [rounded]="true"
+                [outlined]="true"
+                severity="danger"
+                (onClick)="confirmDelete(product)"
+              />
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="10" class="text-center">
+            <div class="p-4">
+              <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
+              <p class="text-gray-600">Ürün bulunamadı</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <!-- Product Form Dialog -->
+  <app-product-form-dialog
+    [(visible)]="dialogVisible"
+    [productId]="selectedProductId()"
+    (saved)="onProductSaved()"
+  />
+</div>

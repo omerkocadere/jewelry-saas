@@ -118,8 +118,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -156,7 +156,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Purity")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -228,16 +227,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsMainImage")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
@@ -248,10 +247,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("ProductId", "DisplayOrder");
-
-                    b.HasIndex("ProductId", "IsMainImage")
-                        .IsUnique()
-                        .HasFilter("[IsMainImage] = 1");
 
                     b.ToTable("ProductImages", (string)null);
                 });
@@ -289,6 +284,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "CategoryId")
                         .IsUnique();

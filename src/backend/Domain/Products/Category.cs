@@ -10,14 +10,12 @@ namespace KuyumSmart.Domain.Products;
 /// <b>Multi-Tenancy:</b>
 /// Categories are shared across all tenants in the system (global data).
 /// Each tenant can override the default profit margin via <see cref="TenantCategorySettings"/>.
-/// Individual products can further override with their own <see cref="Product.ProfitMargin"/>.
 /// </para>
 ///
 /// <para>
 /// <b>Profit Margin Resolution Hierarchy:</b>
-/// 1. Product.ProfitMargin (highest priority)
-/// 2. TenantCategorySettings.ProfitMargin (tenant-specific override)
-/// 3. Category.DefaultProfitMargin (fallback default)
+/// 1. TenantCategorySettings.ProfitMargin (tenant-specific override, highest priority)
+/// 2. Category.DefaultProfitMargin (fallback default)
 /// </para>
 ///
 /// <para>
@@ -62,9 +60,10 @@ namespace KuyumSmart.Domain.Products;
 ///     .Where(p => p.CategoryId == categoryId)
 ///     .Select(p => new {
 ///         p.Name,
-///         EffectiveMargin = p.ProfitMargin ??
-///                           p.Tenant.CategorySettings
-///                               .FirstOrDefault(cs => cs.CategoryId == p.CategoryId)?.ProfitMargin ??
+///         EffectiveMargin = context.TenantCategorySettings
+///                               .Where(tcs => tcs.TenantId == p.TenantId && tcs.CategoryId == p.CategoryId)
+///                               .Select(tcs => tcs.ProfitMargin)
+///                               .FirstOrDefault() ??
 ///                           p.Category.DefaultProfitMargin
 ///     })
 ///     .ToListAsync();
@@ -167,11 +166,11 @@ public class Category : BaseEntity<int>
     /// </para>
     ///
     /// <b>Override Hierarchy:</b>
-    /// This default can be overridden at two levels:
-    /// 1. Tenant Level: <see cref="TenantCategorySettings.ProfitMargin"/>
-    /// 2. Product Level: <see cref="Product.ProfitMargin"/>
+    /// This default can be overridden at tenant level via <see cref="TenantCategorySettings.ProfitMargin"/>.
     ///
-    /// Service <see cref="IProfitMarginService"/> resolves the effective margin following this hierarchy.
+    /// Service <see cref="IProfitMarginService"/> resolves the effective margin following this hierarchy:
+    /// 1. TenantCategorySettings.ProfitMargin (if exists)
+    /// 2. Category.DefaultProfitMargin (fallback)
     /// </remarks>
     public decimal DefaultProfitMargin { get; set; }
 
@@ -295,7 +294,7 @@ public class Category : BaseEntity<int>
     ///
     /// <b>Service Layer:</b>
     /// Use <see cref="IProfitMarginService.GetEffectiveMarginAsync"/> instead of manual queries
-    /// to properly handle the full resolution hierarchy (Product → Tenant → Category).
+    /// to properly handle the full resolution hierarchy (Tenant → Category).
     /// </remarks>
     public ICollection<TenantCategorySettings> TenantCategorySettings { get; set; } = [];
 }

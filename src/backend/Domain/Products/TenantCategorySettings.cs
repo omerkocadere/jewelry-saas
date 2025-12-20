@@ -40,9 +40,8 @@ namespace KuyumSmart.Domain.Products;
 /// <b>Profit Margin Resolution Hierarchy:</b>
 /// When calculating product selling price, the system checks margins in this order:
 /// <list type="number">
-///   <item><description><b>Product.ProfitMargin</b> - Highest priority, specific to individual product</description></item>
-///   <item><description><b>TenantCategorySettings.ProfitMargin</b> - THIS ENTITY - Tenant's category-wide override</description></item>
-///   <item><description><b>Category.DefaultProfitMargin</b> - Fallback if no overrides exist</description></item>
+///   <item><description><b>TenantCategorySettings.ProfitMargin</b> - THIS ENTITY - Highest priority, tenant's category-wide override</description></item>
+///   <item><description><b>Category.DefaultProfitMargin</b> - Fallback if no tenant override exists</description></item>
 /// </list>
 /// </para>
 ///
@@ -124,7 +123,7 @@ namespace KuyumSmart.Domain.Products;
 /// await context.SaveChangesAsync();
 /// </code>
 /// </example>
-public class TenantCategorySettings : BaseAuditableEntity<int>
+public class TenantCategorySettings : BaseAuditableEntity<int>, ITenantEntity
 {
     /// <summary>
     /// Gets or sets the tenant (jewelry store) identifier.

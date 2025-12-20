@@ -168,13 +168,14 @@ export class Client {
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
+     * @param storeId (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -188,6 +189,10 @@ export class Client {
             throw new globalThis.Error("The parameter 'isPublic' cannot be null.");
         else if (isPublic !== undefined)
             url_ += "IsPublic=" + encodeURIComponent("" + isPublic) + "&";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -269,23 +274,28 @@ export class Client {
 
     /**
      * Create a new product
+     * @param code (optional) 
      * @param purity (optional) 
      * @param weightInGrams (optional) 
      * @param pureWeight (optional) 
-     * @param categoryId (optional) 
-     * @param storeId (optional) 
      * @param sellingWeight (optional) 
      * @param description (optional) 
+     * @param categoryId (optional) 
+     * @param storeId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param images (optional) 
      * @return Created
      */
-    createProduct(purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number> {
+    createProduct(code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
         let content_ = "";
+        if (code === null)
+            throw new globalThis.Error("The parameter 'code' cannot be null.");
+        else if (code !== undefined)
+            content_ += encodeURIComponent("code") + "=" + encodeURIComponent("" + code) + "&";
         if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
         if (weightInGrams === null)
@@ -294,6 +304,12 @@ export class Client {
             content_ += encodeURIComponent("weightInGrams") + "=" + encodeURIComponent("" + weightInGrams) + "&";
         if (pureWeight !== undefined)
             content_ += encodeURIComponent("pureWeight") + "=" + encodeURIComponent("" + pureWeight) + "&";
+        if (sellingWeight === null)
+            throw new globalThis.Error("The parameter 'sellingWeight' cannot be null.");
+        else if (sellingWeight !== undefined)
+            content_ += encodeURIComponent("sellingWeight") + "=" + encodeURIComponent("" + sellingWeight) + "&";
+        if (description !== undefined)
+            content_ += encodeURIComponent("description") + "=" + encodeURIComponent("" + description) + "&";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
         else if (categoryId !== undefined)
@@ -302,12 +318,6 @@ export class Client {
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             content_ += encodeURIComponent("storeId") + "=" + encodeURIComponent("" + storeId) + "&";
-        if (sellingWeight === null)
-            throw new globalThis.Error("The parameter 'sellingWeight' cannot be null.");
-        else if (sellingWeight !== undefined)
-            content_ += encodeURIComponent("sellingWeight") + "=" + encodeURIComponent("" + sellingWeight) + "&";
-        if (description !== undefined)
-            content_ += encodeURIComponent("description") + "=" + encodeURIComponent("" + description) + "&";
         if (state === null)
             throw new globalThis.Error("The parameter 'state' cannot be null.");
         else if (state !== undefined)
@@ -456,24 +466,78 @@ export class Client {
     }
 
     /**
-     * Update an existing product
+     * Update an existing product (including images)
+     * @param code (optional) 
+     * @param purity (optional) 
+     * @param weightInGrams (optional) 
+     * @param pureWeight (optional) 
+     * @param sellingWeight (optional) 
+     * @param description (optional) 
+     * @param categoryId (optional) 
+     * @param storeId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param imageIds (optional) 
+     * @param newImages (optional) 
+     * @param imageOrder (optional) 
      * @return No Content
      */
-    updateProduct(id: number, body: UpdateProductCommand): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, imageIds?: number[] | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
         url_ = url_.replace(/[?&]$/, "");
 
-        const content_ = JSON.stringify(body);
+        let content_ = "";
+        if (code === null)
+            throw new globalThis.Error("The parameter 'code' cannot be null.");
+        else if (code !== undefined)
+            content_ += encodeURIComponent("code") + "=" + encodeURIComponent("" + code) + "&";
+        if (purity !== undefined)
+            content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
+        if (weightInGrams === null)
+            throw new globalThis.Error("The parameter 'weightInGrams' cannot be null.");
+        else if (weightInGrams !== undefined)
+            content_ += encodeURIComponent("weightInGrams") + "=" + encodeURIComponent("" + weightInGrams) + "&";
+        if (pureWeight !== undefined)
+            content_ += encodeURIComponent("pureWeight") + "=" + encodeURIComponent("" + pureWeight) + "&";
+        if (sellingWeight === null)
+            throw new globalThis.Error("The parameter 'sellingWeight' cannot be null.");
+        else if (sellingWeight !== undefined)
+            content_ += encodeURIComponent("sellingWeight") + "=" + encodeURIComponent("" + sellingWeight) + "&";
+        if (description !== undefined)
+            content_ += encodeURIComponent("description") + "=" + encodeURIComponent("" + description) + "&";
+        if (categoryId === null)
+            throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
+        else if (categoryId !== undefined)
+            content_ += encodeURIComponent("categoryId") + "=" + encodeURIComponent("" + categoryId) + "&";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            content_ += encodeURIComponent("storeId") + "=" + encodeURIComponent("" + storeId) + "&";
+        if (state === null)
+            throw new globalThis.Error("The parameter 'state' cannot be null.");
+        else if (state !== undefined)
+            content_ += encodeURIComponent("state") + "=" + encodeURIComponent("" + state) + "&";
+        if (isPublic === null)
+            throw new globalThis.Error("The parameter 'isPublic' cannot be null.");
+        else if (isPublic !== undefined)
+            content_ += encodeURIComponent("isPublic") + "=" + encodeURIComponent("" + isPublic) + "&";
+        if (imageIds !== undefined)
+            imageIds && imageIds.forEach(item => { content_ += encodeURIComponent("imageIds") + "=" + encodeURIComponent("" + item) + "&"; });
+        if (newImages !== undefined)
+            newImages && newImages.forEach(item => { content_ += encodeURIComponent("newImages") + "=" + encodeURIComponent("" + item) + "&"; });
+        if (imageOrder !== undefined)
+            imageOrder && imageOrder.forEach(item => { content_ += encodeURIComponent("imageOrder") + "=" + encodeURIComponent("" + item) + "&"; });
+        content_ = content_.replace(/&$/, "");
 
         let options_ : any = {
             body: content_,
             observe: "response",
             responseType: "blob",
             headers: new HttpHeaders({
-                "Content-Type": "application/json",
+                "Content-Type": "multipart/form-data",
             })
         };
 
@@ -708,6 +772,121 @@ export class Client {
             let result200: any = null;
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as StoreDto[];
             return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Get tenant-specific category profit margin overrides
+     * @return OK
+     */
+    getTenantCategorySettings(): Observable<TenantCategorySettingDto[]> {
+        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetTenantCategorySettings(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetTenantCategorySettings(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<TenantCategorySettingDto[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<TenantCategorySettingDto[]>;
+        }));
+    }
+
+    protected processGetTenantCategorySettings(response: HttpResponseBase): Observable<TenantCategorySettingDto[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantCategorySettingDto[];
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Update tenant-specific category profit margins
+     * @return No Content
+     */
+    updateTenantCategorySettings(body: UpdateTenantCategorySettingsCommand): Observable<void> {
+        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processUpdateTenantCategorySettings(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processUpdateTenantCategorySettings(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processUpdateTenantCategorySettings(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -2005,6 +2184,7 @@ export interface AccessTokenResponse {
 export interface CategoryDto {
     id: number;
     name: string;
+    code: string;
     description: string | undefined;
     defaultProfitMargin: number;
     displayOrder: number;
@@ -2013,13 +2193,14 @@ export interface CategoryDto {
 }
 
 export interface CreateProductCommand {
+    code: string;
     purity: string | undefined;
     weightInGrams: number;
     pureWeight: number | undefined;
-    categoryId: number;
-    storeId: number;
     sellingWeight: number;
     description: string | undefined;
+    categoryId: number;
+    storeId: number;
     state: ProductState;
     isPublic: boolean;
     images: string[] | undefined;
@@ -2192,23 +2373,23 @@ export interface ProductDto {
     exchangeRate: number;
     description: string | undefined;
     mainImageUrl: string | undefined;
-    imageUrls: string[];
     images: ProductImageDto[] | undefined;
-    mainImageKey: string | undefined;
     shortCode: string;
-    tenantName: string;
+    storeId: number;
+    storeName: string;
 
     [key: string]: any;
 }
 
 export interface ProductImageDto {
+    id: number;
     imageKey: string;
-    smallUrl: string;
-    mediumUrl: string;
-    largeUrl: string;
-    originalUrl: string;
+    originalFileName: string;
+    smallUrl: string | undefined;
+    mediumUrl: string | undefined;
+    largeUrl: string | undefined;
+    originalUrl: string | undefined;
     displayOrder: number;
-    isMainImage: boolean;
 
     [key: string]: any;
 }
@@ -2276,6 +2457,13 @@ export interface StoreDto {
     [key: string]: any;
 }
 
+export interface TenantCategorySettingDto {
+    categoryId: number;
+    profitMargin: number | undefined;
+
+    [key: string]: any;
+}
+
 export interface TenantDto {
     id: number;
     name: string;
@@ -2318,15 +2506,25 @@ export interface TwoFactorResponse {
 }
 
 export interface UpdateProductCommand {
-    id: number;
-    purity: string;
+    code: string;
+    purity: string | undefined;
     weightInGrams: number;
     pureWeight: number | undefined;
-    categoryId: number;
     sellingWeight: number;
     description: string | undefined;
+    categoryId: number;
+    storeId: number;
     state: ProductState;
     isPublic: boolean;
+    imageIds: number[] | undefined;
+    newImages: string[] | undefined;
+    imageOrder: string[] | undefined;
+
+    [key: string]: any;
+}
+
+export interface UpdateTenantCategorySettingsCommand {
+    settings: TenantCategorySettingDto[];
 
     [key: string]: any;
 }

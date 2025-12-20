@@ -27,13 +27,30 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Categories",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    Code = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    DefaultProfitMargin = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
+                    DisplayOrder = table.Column<int>(type: "int", nullable: false, defaultValue: 0)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Categories", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ExchangeRates",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     Provider = table.Column<int>(type: "int", nullable: false),
-                    CurrencyCode = table.Column<int>(type: "int", nullable: false),
+                    CurrencyCode = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
                     BuyingPrice = table.Column<decimal>(type: "decimal(18,6)", precision: 18, scale: 6, nullable: false),
                     SellingPrice = table.Column<decimal>(type: "decimal(18,6)", precision: 18, scale: 6, nullable: false),
                     RateDate = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -55,6 +72,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     ContactEmail = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true),
                     ContactPhone = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    AllowPublicProducts = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
+                    LogoImageKey = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     CreatedBy = table.Column<int>(type: "int", nullable: true),
                     LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
@@ -164,6 +183,37 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "TenantCategorySettings",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    TenantId = table.Column<int>(type: "int", nullable: false),
+                    CategoryId = table.Column<int>(type: "int", nullable: false),
+                    ProfitMargin = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
+                    Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    CreatedBy = table.Column<int>(type: "int", nullable: true),
+                    LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    LastModifiedBy = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TenantCategorySettings", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_TenantCategorySettings_Categories_CategoryId",
+                        column: x => x.CategoryId,
+                        principalTable: "Categories",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_TenantCategorySettings_Tenants_TenantId",
+                        column: x => x.TenantId,
+                        principalTable: "Tenants",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "AspNetUserClaims",
                 columns: table => new
                 {
@@ -255,12 +305,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Purity = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Purity = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
                     WeightInGrams = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    PureWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    Category = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    UnitPrice = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    Image = table.Column<byte[]>(type: "varbinary(500)", maxLength: 500, nullable: true),
+                    PureWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: true),
+                    CategoryId = table.Column<int>(type: "int", nullable: false),
+                    SellingWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
+                    State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    IsPublic = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     TenantId = table.Column<int>(type: "int", nullable: false),
@@ -277,6 +328,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     table.PrimaryKey("PK_Products", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_Products_Categories_CategoryId",
+                        column: x => x.CategoryId,
+                        principalTable: "Categories",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_Products_Stores_StoreId",
                         column: x => x.StoreId,
                         principalTable: "Stores",
@@ -288,6 +345,31 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         principalTable: "Tenants",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProductImages",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ProductId = table.Column<int>(type: "int", nullable: false),
+                    ImageKey = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    DisplayOrder = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    CreatedBy = table.Column<int>(type: "int", nullable: true),
+                    LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    LastModifiedBy = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProductImages", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProductImages_Products_ProductId",
+                        column: x => x.ProductId,
+                        principalTable: "Products",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
@@ -340,6 +422,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 filter: "[NormalizedUserName] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Categories_Code",
+                table: "Categories",
+                column: "Code",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Categories_DisplayOrder",
+                table: "Categories",
+                column: "DisplayOrder");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Categories_Name",
+                table: "Categories",
+                column: "Name",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ExchangeRates_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
                 columns: new[] { "CurrencyCode", "QueryDate" });
@@ -350,9 +449,20 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 columns: new[] { "Provider", "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Products_Code",
+                name: "IX_ProductImages_ImageKey",
+                table: "ProductImages",
+                column: "ImageKey",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProductImages_ProductId_DisplayOrder",
+                table: "ProductImages",
+                columns: new[] { "ProductId", "DisplayOrder" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Products_CategoryId",
                 table: "Products",
-                column: "Code");
+                column: "CategoryId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_IsDeleted",
@@ -365,6 +475,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 column: "ShortCode");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Products_State",
+                table: "Products",
+                column: "State");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Products_StoreId",
                 table: "Products",
                 column: "StoreId");
@@ -373,6 +488,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_Products_TenantId",
                 table: "Products",
                 column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Products_TenantId_Code",
+                table: "Products",
+                columns: new[] { "TenantId", "Code" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Stores_IsActive",
@@ -390,6 +511,27 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_TenantCategorySettings_CategoryId",
+                table: "TenantCategorySettings",
+                column: "CategoryId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TenantCategorySettings_TenantId",
+                table: "TenantCategorySettings",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TenantCategorySettings_TenantId_CategoryId",
+                table: "TenantCategorySettings",
+                columns: new[] { "TenantId", "CategoryId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Tenants_ContactEmail",
+                table: "Tenants",
+                column: "ContactEmail");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Tenants_IsActive",
                 table: "Tenants",
                 column: "IsActive");
@@ -398,6 +540,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_Tenants_IsDeleted",
                 table: "Tenants",
                 column: "IsDeleted");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Tenants_Name",
+                table: "Tenants",
+                column: "Name");
         }
 
         /// <inheritdoc />
@@ -422,13 +569,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "ExchangeRates");
 
             migrationBuilder.DropTable(
-                name: "Products");
+                name: "ProductImages");
+
+            migrationBuilder.DropTable(
+                name: "TenantCategorySettings");
 
             migrationBuilder.DropTable(
                 name: "AspNetRoles");
 
             migrationBuilder.DropTable(
                 name: "AspNetUsers");
+
+            migrationBuilder.DropTable(
+                name: "Products");
+
+            migrationBuilder.DropTable(
+                name: "Categories");
 
             migrationBuilder.DropTable(
                 name: "Stores");

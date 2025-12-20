@@ -1,0 +1,77 @@
+using FluentValidation;
+using KuyumSmart.Application.Common.Options;
+using Microsoft.Extensions.Options;
+
+namespace KuyumSmart.Application.Products.UpdateProduct;
+
+public class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
+{
+    public UpdateProductCommandValidator(IOptions<ImageOptions> imageOptions)
+    {
+        var options = imageOptions.Value;
+
+        RuleFor(x => x.Id).GreaterThan(0);
+
+        RuleFor(x => x.Code)
+            .NotEmpty()
+            .WithMessage("Ürün kodu gereklidir.")
+            .MaximumLength(20)
+            .WithMessage("Ürün kodu en fazla 100 karakter olabilir.");
+
+        RuleFor(x => x.Purity).MaximumLength(50).When(x => x.PureWeight.HasValue);
+
+        RuleFor(x => x.WeightInGrams).GreaterThan(0).WithMessage("Ağırlık sıfırdan büyük olmalıdır.");
+
+        RuleFor(x => x.PureWeight)
+            .GreaterThan(0)
+            .WithMessage("Saf ağırlık sıfırdan büyük olmalıdır.")
+            .When(x => x.PureWeight.HasValue);
+
+        RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
+
+        RuleFor(x => x.Description).MaximumLength(1000);
+
+        RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
+
+        RuleFor(x => x.StoreId).GreaterThan(0).WithMessage("Mağaza gereklidir.");
+
+        RuleFor(x => x.State).IsInEnum().WithMessage("Geçersiz ürün durumu.");
+
+        RuleFor(x => x.IsPublic).NotNull().WithMessage("Genel erişim bayrağı gereklidir.");
+
+        // Image validation (when images provided)
+        RuleFor(x => x.NewImages)
+            .Must(images => images == null || images.Count <= options.MaxImageCount)
+            .WithMessage($"Bir ürün için en fazla {options.MaxImageCount} görsel yüklenebilir.");
+
+        RuleForEach(x => x.NewImages)
+            .ChildRules(image =>
+            {
+                image
+                    .RuleFor(f => f.Length)
+                    .LessThanOrEqualTo(options.MaxFileSizeBytes)
+                    .WithMessage($"Görsel boyutu en fazla {options.MaxFileSizeBytes / 1024 / 1024}MB olmalıdır.");
+
+                image
+                    .RuleFor(f => f.FileName)
+                    .MaximumLength(255)
+                    .WithMessage("Dosya adı en fazla 255 karakter olabilir.");
+
+                image
+                    .RuleFor(f => f.FileName)
+                    .Must(fileName =>
+                    {
+                        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+                        return options.AllowedExtensions.Contains(extension);
+                    })
+                    .WithMessage(
+                        $"Sadece şu formatlarda görseller yüklenebilir: {string.Join(", ", options.AllowedExtensions)}."
+                    );
+
+                image
+                    .RuleFor(f => f.ContentType)
+                    .Must(contentType => contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    .WithMessage("Dosya bir görsel olmalıdır.");
+            });
+    }
+}

@@ -83,6 +83,13 @@ public static class ResultExtensions
         return result.IsSuccess ? await func() : Result.Failure<T>(result.Error);
     }
 
+    // Task<Result<T>> → Result (sync function)
+    public static async Task<Result> Bind<T>(this Task<Result<T>> resultTask, Func<T, Result> func)
+    {
+        var result = await resultTask;
+        return result.IsSuccess ? func(result.Value) : Result.Failure(result.Error);
+    }
+
     // ===========================
     // Tap - Side effects without changing the value
     // ===========================

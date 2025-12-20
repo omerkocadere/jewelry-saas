@@ -1,0 +1,232 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="dialogTitle()"
+  [modal]="true"
+  [breakpoints]="{ '960px': '75vw', '640px': '100vw' }"
+  [style]="{ width: '50vw', maxHeight: '100dvh' }"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="false"
+  [dismissableMask]="!loading()"
+>
+  <form [formGroup]="productForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Category -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="categoryId"
+            formControlName="categoryId"
+            [options]="lookup.categories()"
+            optionLabel="name"
+            optionValue="id"
+            [loading]="lookup.categoriesLoading()"
+            class="w-full"
+          />
+          <label for="categoryId">Kategori</label>
+        </p-floatlabel>
+        <app-field-errors for="categoryId" label="Kategori" />
+      </div>
+
+      <!-- Purity -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="purity"
+            formControlName="purity"
+            [options]="purityOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+          />
+          <label for="purity">Ayar</label>
+        </p-floatlabel>
+        <app-field-errors for="purity" label="Ayar" />
+      </div>
+
+      <!-- Weight in Grams -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputNumber
+            inputId="weightInGrams"
+            formControlName="weightInGrams"
+            [minFractionDigits]="1"
+            [maxFractionDigits]="3"
+            [min]="0"
+            [step]="0.001"
+            suffix=" g"
+            class="w-full"
+          />
+          <label for="weightInGrams">Ağırlık (gr)</label>
+        </p-floatlabel>
+        <app-field-errors for="weightInGrams" label="Ağırlık" />
+      </div>
+
+      <!-- Pure Weight -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputNumber
+            inputId="pureWeight"
+            formControlName="pureWeight"
+            [minFractionDigits]="1"
+            [maxFractionDigits]="3"
+            [min]="0"
+            [step]="0.001"
+            suffix=" g"
+            class="w-full"
+          />
+          <label for="pureWeight">Has Ağırlık (gr)</label>
+        </p-floatlabel>
+        <app-field-errors for="pureWeight" label="Has Ağırlık" />
+      </div>
+
+      <!-- Store -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="storeId"
+            formControlName="storeId"
+            [options]="lookup.stores()"
+            optionLabel="name"
+            optionValue="id"
+            class="w-full"
+          />
+          <label for="storeId">Mağaza</label>
+        </p-floatlabel>
+        <app-field-errors for="storeId" label="Mağaza" />
+      </div>
+
+      <!-- Profit Margin -->
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputNumber
+            inputId="profitMargin"
+            formControlName="profitMargin"
+            [minFractionDigits]="0"
+            [maxFractionDigits]="2"
+            [min]="0"
+            [max]="100"
+            [step]="1"
+            suffix=" %"
+            class="w-full"
+          />
+          <label for="profitMargin">Kar Marjı (%)</label>
+        </p-floatlabel>
+        <app-field-errors for="profitMargin" label="Kar Marjı" />
+      </div>
+
+      <!-- Selling Weight -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputNumber
+            inputId="sellingWeight"
+            formControlName="sellingWeight"
+            [minFractionDigits]="2"
+            [maxFractionDigits]="3"
+            [min]="0"
+            [step]="0.01"
+            suffix=" g"
+            class="w-full"
+          />
+          <label for="sellingWeight">Satış Ağırlığı (gr) *</label>
+        </p-floatlabel>
+        <app-field-errors for="sellingWeight" label="Satış Ağırlığı" />
+      </div>
+
+      <!-- State -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="state"
+            formControlName="state"
+            [options]="stateOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+          />
+          <label for="state">Durum</label>
+        </p-floatlabel>
+        <app-field-errors for="state" label="Durum" />
+      </div>
+
+      <div>
+        <div class="flex gap-2">
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input
+                pInputText
+                id="code"
+                formControlName="code"
+                class="w-full font-mono"
+                (input)="onCodeManuallyChanged()"
+                placeholder="Örn: AYK-12345"
+              />
+              <label for="code">Kod</label>
+            </p-floatlabel>
+            <app-field-errors for="code" label="Kod" />
+          </div>
+
+          <p-button
+            icon="pi pi-refresh"
+            (click)="onRefreshCode()"
+            (keydown.enter)="onRefreshCode()"
+            [disabled]="!productForm.controls.categoryId.value"
+            pTooltip="Yeni kod oluştur"
+            tooltipPosition="top"
+            severity="secondary"
+            [rounded]="true"
+          ></p-button>
+        </div>
+        @if (this.productCode() && isCodeAutoGenerated()) {
+        <div class="flex items-center gap-2 text-xs text-blue-700">
+          <i class="pi pi-check-circle"></i>
+          <span>Otomatik oluşturuldu</span>
+        </div>
+        }
+        <app-field-errors for="code" label="Kod" />
+      </div>
+
+      <!-- Is Public Checkbox -->
+      <div class="flex items-center gap-2">
+        <p-checkbox inputId="isPublic" formControlName="isPublic" [binary]="true" />
+        <label for="isPublic" class="cursor-pointer">Herkese Açık (QR kod ile görülebilir)</label>
+      </div>
+    </div>
+
+    <!-- Description -->
+    <p-floatlabel variant="on">
+      <textarea
+        pTextarea
+        id="description"
+        formControlName="description"
+        rows="2"
+        class="w-full"
+      ></textarea>
+      <label for="description">Açıklama</label>
+    </p-floatlabel>
+
+    <!-- Image Upload Component -->
+    <app-product-image-upload #imageUpload [isEditMode]="isEditMode()" [loading]="loading()" />
+
+    <!-- Action Buttons (Improved) -->
+    <div class="flex justify-end gap-3 pt-3 border-t border-surface-200">
+      <p-button
+        label="İptal"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="loading()"
+        (onClick)="visible.set(false)"
+        styleClass="flex-1 md:flex-none"
+      />
+      <p-button
+        type="submit"
+        [label]="isEditMode() ? 'Güncelle' : 'Kaydet'"
+        icon="pi pi-check"
+        [loading]="loading()"
+        styleClass="flex-1 md:flex-none"
+      />
+    </div>
+  </form>
+</p-dialog>
