@@ -11,7 +11,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { Client, TenantDto, ToggleTenantStatusCommand } from '../../../core/api/api-client';
 import { ConfirmationHelper } from '../../../core/services';
 import { TableState } from '../../../core/ui';
-import { TenantFormDialog } from './tenant-form-dialog';
+import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 
 @Component({
   selector: 'app-tenants',

@@ -19,6 +19,7 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { getProductStateLabel, getProductStateSeverity } from './product-helpers';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { TableStateDirective } from '@core/ui/table-state.directive';
 
 @Component({
   selector: 'app-products-trash',
@@ -36,6 +37,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
     ToastModule,
     FloatLabelModule,
     CardModule,
+    TableStateDirective,
   ],
   providers: [TableState],
   templateUrl: './products-trash.html',

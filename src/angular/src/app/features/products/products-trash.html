@@ -49,6 +49,7 @@
   <p-card>
     <!-- Trash Table -->
     <p-table
+      [tableState]="trashTable"
       [value]="displayItems()"
       [lazy]="true"
       [paginator]="true"

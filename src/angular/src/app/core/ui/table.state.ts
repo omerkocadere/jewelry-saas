@@ -1,7 +1,7 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
-import { TableLazyLoadEvent } from 'primeng/table';
+import { Table, TableLazyLoadEvent } from 'primeng/table';
 import { Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 import { PaginatedList } from '../models';
@@ -60,6 +60,7 @@ export class TableState<TDto> {
   // ============ PRIVATE CONFIG ============
   private filterForm?: FormGroup;
   private apiFn?: (...args: any[]) => Observable<PaginatedList<TDto>>;
+  private tableRef?: Table;
   private readonly reloadTrigger = signal(0);
 
   constructor() {
@@ -141,6 +142,24 @@ export class TableState<TDto> {
     return this;
   }
 
+  /**
+   * Bind PrimeNG Table reference for advanced operations like reset().
+   * This enables clearing PrimeNG's internal state (sort icons, etc.).
+   * Chainable method for fluent API.
+   *
+   * @example
+   * // In template: <p-table #dt ...>
+   * // In component:
+   * &#64;ViewChild('dt') tableRef!: Table;
+   * ngAfterViewInit() {
+   *   this.productsTable.withTableRef(this.tableRef);
+   * }
+   */
+  withTableRef(tableRef: Table): this {
+    this.tableRef = tableRef;
+    return this;
+  }
+
   // ============ ACTIONS ============
 
   /**
@@ -155,12 +174,21 @@ export class TableState<TDto> {
    * Resets the table to initial state:
    * - Goes back to page 1
    * - Clears all filters
+   * - Clears sorting (both state and UI)
    * - Reloads data
+   *
+   * **IMPORTANT**: For full UI reset (sort icons), bind table reference with withTableRef()
    */
   reset(): void {
     this.page.set(1);
     this.first.set(0);
+    this.sortField.set(undefined);
     this.filterForm?.reset();
+
+    // ✅ Clear PrimeNG's internal state (sort icons, etc.)
+    if (this.tableRef) {
+      this.tableRef.reset();
+    }
   }
 
   // ============ INTERNAL LOGIC ============

@@ -152,11 +152,11 @@ export class ProductFormDialog implements OnInit {
   }
 
   ngOnInit() {
-    if (!this.sessionStore.isAdmin()) {
-      this.messageHelper.error('Ürünleri yönetmek için yetkiniz yok.', 'Erişim Reddedildi');
-      this.visible.set(false);
-      return;
-    }
+    // if (!this.sessionStore.isAdmin()) {
+    //   this.messageHelper.error('Ürünleri yönetmek için yetkiniz yok.', 'Erişim Reddedildi');
+    //   this.visible.set(false);
+    //   return;
+    // }
 
     // Auto-calculate SellingWeight
     this.productForm.controls.weightInGrams.valueChanges.subscribe(() =>

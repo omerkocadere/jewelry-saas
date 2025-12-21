@@ -1,5 +1,6 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { CategoryDto, Client, StoreDto, TenantCategorySettingDto } from '@core/api/api-client';
+import { SessionStore } from '@core/state/session.store';
 import { forkJoin, Observable, of, tap } from 'rxjs';
 
 /**
@@ -7,12 +8,14 @@ import { forkJoin, Observable, of, tap } from 'rxjs';
  * Handles categories, stores, and other static/semi-static data.
  *
  * **Non-blocking Preload**: Data starts loading in APP_INITIALIZER (background).
+ * **Reactive Login**: Automatically preloads protected data when user logs in.
  * **Caching**: Data is cached in memory until clearCache() is called.
  * **Usage**: Read signals directly - check loading state if needed.
  */
 @Injectable({ providedIn: 'root' })
 export class LookupDataService {
   private readonly api = inject(Client);
+  private readonly sessionStore = inject(SessionStore);
 
   // Categories state
   private readonly _categories = signal<CategoryDto[]>([]);
@@ -35,6 +38,26 @@ export class LookupDataService {
 
   readonly tenantCategorySettings = this._tenantCategorySettings.asReadonly();
   readonly tenantCategorySettingsLoading = this._tenantCategorySettingsLoading.asReadonly();
+
+  constructor() {
+    // ✅ Reactive preload: When user logs in, automatically load protected data
+    // Effect watches isAuthenticated() signal and triggers preload when true
+    //
+    // WHY untracked()?
+    // preloadAll() → loadStores() → _storesLoading.set(true)
+    // Without untracked(), signal mutations inside subscribe() would re-trigger effect → INFINITE LOOP!
+    //
+    // Cache prevents duplicate HTTP calls:
+    // - Session restore: effect triggers → cache hit → returns of(data) → no HTTP
+    // - Fresh login: effect triggers → cache miss → HTTP call → cache filled
+    effect(() => {
+      if (this.sessionStore.isAuthenticated()) {
+        untracked(() => {
+          this.preloadAll().subscribe();
+        });
+      }
+    });
+  }
 
   /**
    * Load categories from API. Uses cache if already loaded.

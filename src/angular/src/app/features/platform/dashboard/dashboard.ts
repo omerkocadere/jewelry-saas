@@ -9,13 +9,13 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Subject, interval, merge, of } from 'rxjs';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
-import { ChartCard, ChartCardConfig } from './components/chart-card/chart-card';
-import { CurrencyCardData } from './components/currency-status-card/currency-status-card';
+import { ChartCard, ChartCardConfig } from './chart-card/chart-card';
+import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
   ProviderCurrencyCardComponent,
   ProviderCurrencyData,
-} from './components/provider-currency-card/provider-currency-card';
-import { SummaryCard, SummaryCardData } from './components/summary-card/summary-card';
+} from './provider-currency-card/provider-currency-card';
+import { SummaryCard, SummaryCardData } from './summary-card/summary-card';
 
 /**
  * Type-safe health status display configuration
@@ -52,7 +52,6 @@ interface HealthStatusDisplay {
     ChartCard,
   ],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css',
 })
 export class Dashboard implements OnInit {
   private readonly apiClient = inject(Client);
