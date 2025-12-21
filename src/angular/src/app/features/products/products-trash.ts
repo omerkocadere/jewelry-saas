@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Client, DeletedProductDto } from '@core/api/api-client';
-import { LookupDataService } from '@core/data';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
 import { SessionStore } from '@core/state';
@@ -18,8 +17,8 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-
 import { getProductStateLabel, getProductStateSeverity } from './product-helpers';
+import { LookupDataService } from '@core/data/lookup-data.service';
 
 @Component({
   selector: 'app-products-trash',
@@ -80,6 +79,7 @@ export class ProductsTrashComponent implements OnInit {
     this.confirmationHelper.confirm(() => this.api.restoreProduct(product.id), {
       message: `${product.code} kodlu ürünü geri yüklemek istediğinize emin misiniz? Ürün aktif duruma getirilecektir.`,
       header: 'Ürün Geri Yükleme',
+      severity: 'help',
       successMessage: `${product.code} başarıyla aktif duruma getirildi.`,
       messageHeader: 'Ürün Geri Yüklendi',
       onSuccess: () => this.trashTable.reload(),

@@ -3,7 +3,6 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Client, ProductDto } from '@core/api/api-client';
-import { LookupDataService } from '@core/data';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
@@ -24,6 +23,7 @@ import {
   getProductStateSeverity,
   PRODUCT_STATE_OPTIONS,
 } from './product-helpers';
+import { LookupDataService } from '@core/data/lookup-data.service';
 
 @Component({
   selector: 'app-products-list',

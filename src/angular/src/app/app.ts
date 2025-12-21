@@ -1,8 +1,7 @@
+import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
-import { BlockUI } from 'primeng/blockui';
 import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmationHelper } from './core/services/confirmation.helper';
@@ -13,18 +12,7 @@ import { DecorativeLine } from './shared/components/decorative-line/decorative-l
 
 @Component({
   selector: 'app-root',
-  imports: [
-    RouterOutlet,
-
-    ButtonModule,
-    ToastModule,
-    ConfirmDialogModule,
-    DialogModule,
-    BlockUI,
-    DecorativeLine,
-    DialogModule,
-    ConfirmDialogModule,
-  ],
+  imports: [CommonModule, RouterOutlet, ButtonModule, ToastModule, DialogModule, DecorativeLine],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

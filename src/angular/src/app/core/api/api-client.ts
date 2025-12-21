@@ -2483,26 +2483,14 @@ export interface DashboardStatisticsDto {
 }
 
 export interface DeletedProductDto {
+    id: number;
     remainingDays: number;
     canRestore: boolean;
-    id: number;
     code: string;
-    purity: string | undefined;
-    weightInGrams: number;
-    pureWeight: number | undefined;
-    categoryId: number;
     categoryName: string;
-    state: ProductState;
-    isPublic: boolean;
-    sellingWeight: number;
-    price: number;
-    exchangeRate: number;
-    description: string | undefined;
     mainImageUrl: string | undefined;
-    images: ProductImageDto[] | undefined;
-    shortCode: string;
-    storeId: number;
     storeName: string;
+    trashedAt: Date;
 
     [key: string]: any;
 }

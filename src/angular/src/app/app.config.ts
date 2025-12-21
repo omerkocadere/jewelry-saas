@@ -17,10 +17,10 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
 import { AuthService } from './core/auth/auth.service';
-import { LookupDataService } from './core/data';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
+import { LookupDataService } from '@core/data/lookup-data.service';
 
 // Register Turkish locale for date/number/currency formatting
 // Turkish format: 1.234,56 TL (dot = thousands, comma = decimal)

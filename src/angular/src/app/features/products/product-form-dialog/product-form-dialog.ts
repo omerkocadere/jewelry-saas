@@ -20,7 +20,6 @@ import {
   ProductImageDto,
   ProductState,
 } from '@core/api/api-client';
-import { LookupDataService } from '@core/data';
 import { MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
@@ -39,6 +38,7 @@ import { TooltipModule } from 'primeng/tooltip';
 
 import { generateProductCode, PRODUCT_STATE_OPTIONS } from '../product-helpers';
 import { ProductImageUploadComponent } from '../product-image-upload/product-image-upload';
+import { LookupDataService } from '@core/data/lookup-data.service';
 
 // Image order format constants (must match backend)
 const IMAGE_ORDER_FORMAT = {
