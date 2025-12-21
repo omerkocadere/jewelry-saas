@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { ConfirmationService } from 'primeng/api';
-import { Observable, take } from 'rxjs';
+import { Observable, finalize, take } from 'rxjs';
 import { PrimeNGButtonSeverity } from '../types/primeng.types';
 import { MessageHelper } from './message.helper';
 
@@ -11,6 +11,10 @@ export class ConfirmationHelper {
   // ============ INJECTIONS ============
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageHelper = inject(MessageHelper);
+
+  // ============ PUBLIC STATE ============
+  /** Global BlockUI state - blocks entire screen during async operations */
+  readonly blockUI = signal(false);
 
   // ============ PUBLIC METHODS ============
 
@@ -106,6 +110,7 @@ export class ConfirmationHelper {
       acceptIcon?: string;
       acceptSeverity?: PrimeNGButtonSeverity;
       successMessage?: string;
+      messageHeader?: string;
       onSuccess?: () => void;
     }
   ): void {
@@ -118,6 +123,7 @@ export class ConfirmationHelper {
       acceptSeverity: options?.acceptSeverity ?? 'primary',
       operation,
       successMessage: options?.successMessage ?? 'İşlem başarıyla tamamlandı',
+      messageHeader: options?.messageHeader,
       onSuccessCallback: options?.onSuccess,
     });
   }
@@ -132,6 +138,7 @@ export class ConfirmationHelper {
     acceptSeverity: PrimeNGButtonSeverity;
     operation: () => Observable<unknown>;
     successMessage: string;
+    messageHeader?: string;
     onSuccessCallback?: () => void;
   }): void {
     this.confirmationService.confirm({
@@ -158,18 +165,24 @@ export class ConfirmationHelper {
 
       // Logic Execution
       accept: () => {
+        // Activate BlockUI before operation starts
+        this.blockUI.set(true);
+
         // execute() -> pipe(take(1)) -> subscribe()
         // take(1) guarantees completion even if the HTTP call somehow hangs open
         config
           .operation()
-          .pipe(take(1))
+          .pipe(
+            take(1),
+            finalize(() => this.blockUI.set(false)) // Always deactivate BlockUI
+          )
           .subscribe({
             next: () => {
-              this.messageHelper.success(config.successMessage);
+              this.messageHelper.success(config.successMessage, config.messageHeader);
               config.onSuccessCallback?.();
             },
             error: (err: unknown) => {
-              console.error(`Error in ${config.header}:`, err);
+              console.error('Operation error:', err);
               // Global error handler usually catches this, but we show a toaster just in case
               this.messageHelper.error('İşlem başarısız oldu. Lütfen tekrar deneyin.');
             },

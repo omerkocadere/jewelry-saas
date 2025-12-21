@@ -62,7 +62,15 @@
 />
 
 <!-- 3. Confirm Dialog (Managed by ConfirmationHelper) -->
-<p-confirmDialog
-  [blockScroll]="false"
-  styleClass="max-w-sm  sm:max-w-3xl"
-/>
+<p-confirmDialog [blockScroll]="false" styleClass="max-w-sm  sm:max-w-3xl" />
+
+<!-- 4. BlockUI (Managed by ConfirmationHelper - blocks screen during operations) -->
+<p-blockui [blocked]="confirmationHelper.blockUI()">
+  <ng-template #content>
+    <div class="flex flex-col items-center justify-center gap-4 text-white mx-auto">
+      <i class="pi pi-spin pi-spinner" style="font-size: 4rem"></i>
+      <span class="text-2xl font-semibold">İşlem yapılıyor...</span>
+      <span class="text-lg opacity-80">Lütfen bekleyin</span>
+    </div>
+  </ng-template>
+</p-blockui>

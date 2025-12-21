@@ -33,7 +33,6 @@ import { TenantFormDialog } from './tenant-form-dialog';
 export class Tenants implements OnInit {
   private readonly api = inject(Client);
   private readonly confirmation = inject(ConfirmationHelper);
-
   readonly tenantsTable = inject(TableState<TenantDto>);
 
   // Filter form

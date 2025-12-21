@@ -51,8 +51,7 @@ internal sealed class RestoreProductCommandHandler(IApplicationDbContext context
 
         // Restore: Set to Draft so user can review before activating
         product.State = ProductState.Draft;
-        product.DeletedAt = null;
-        product.DeletedBy = null;
+        product.TrashedAt = null;
 
         await context.SaveChangesAsync(cancellationToken);
 

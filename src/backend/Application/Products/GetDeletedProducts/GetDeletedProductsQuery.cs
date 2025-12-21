@@ -29,17 +29,21 @@ internal sealed class GetDeletedProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Query products in Deleted state - global filters ensure tenant isolation
-        var query = context.Products.Where(p => p.State == ProductState.Deleted);
+        var now = timeProvider.GetUtcNow();
+        var retentionPeriodDays = 30;
+        var cutoffDate = now.AddDays(-retentionPeriodDays);
+
+        // Query products in Deleted state within retention period (30 days)
+        // Products older than 30 days should be permanently deleted by background job
+        var query = context
+            .Products.Where(p => p.State == ProductState.Deleted)
+            .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate); // Only show restorable items
 
         // Filter by store if specified
         if (request.StoreId.HasValue)
         {
             query = query.Where(p => p.StoreId == request.StoreId);
         }
-
-        // Calculate remaining days and map to DTO
-        var now = timeProvider.GetUtcNow();
 
         var paginatedResult = await query
             .OrderByDescending(p => p.TrashedAt) // Most recent first

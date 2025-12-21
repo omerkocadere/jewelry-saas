@@ -152,7 +152,8 @@
               <!-- Edit Button -->
               <p-button
                 icon="pi pi-pencil"
-                variant="outlined"
+                [text]="true"
+                [raised]="true"
                 size="small"
                 severity="secondary"
                 (onClick)="openEditDialog(tenant)"
@@ -162,7 +163,8 @@
               <!-- Toggle Status Button -->
               <p-button
                 [icon]="tenant.isActive ? 'pi pi-times' : 'pi pi-check'"
-                variant="outlined"
+                [text]="true"
+                [raised]="true"
                 size="small"
                 [severity]="tenant.isActive ? 'warn' : 'success'"
                 (onClick)="toggleTenantStatus(tenant)"
@@ -172,7 +174,8 @@
               <!-- Delete Button -->
               <p-button
                 icon="pi pi-trash"
-                variant="outlined"
+                [text]="true"
+                [raised]="true"
                 size="small"
                 severity="danger"
                 (onClick)="deleteTenant(tenant)"
