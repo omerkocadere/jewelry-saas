@@ -17,7 +17,7 @@
     <div
       class="grid grid-cols-1 gap-2"
       [class]="
-        gridCount === 5
+        gridCount() === 5
           ? 'sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5'
           : 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
       "
@@ -81,7 +81,7 @@
       <div
         class="flex gap-2 justify-end"
         [class]="
-          gridCount === 5
+          gridCount() === 5
             ? 'sm:col-span-2 md:col-span-4 xl:col-span-4 2xl:col-span-1'
             : 'md:col-span-3 xl:col-span-5'
         "

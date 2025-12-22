@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Client, ProductDto } from '@core/api/api-client';
+import { Client, ProductDto, ProductState } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
@@ -55,18 +55,17 @@ export class ProductsListComponent implements OnInit {
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductDto>);
 
-  // Dialog state
-  readonly dialogVisible = signal(false);
-  public readonly selectedProductId = signal<number | null>(null);
-
-  readonly filterForm: FormGroup = this.fb.group({
+  readonly filterForm = this.fb.group({
     searchTerm: [null],
-    categoryId: [null],
-    state: [null],
-    isPublic: [null],
-    storeId: [null],
-    tenantName: [null], // SuperAdmin only
+    categoryId: [null as number | null],
+    state: [null as ProductState | null],
+    isPublic: [null as boolean | null],
+    storeId: [null as number | null],
+    tenantName: [null as string | null],
   });
+
+  readonly dialogVisible = signal(false);
+  readonly selectedProductId = signal<number | null>(null);
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
@@ -82,26 +81,23 @@ export class ProductsListComponent implements OnInit {
     { label: 'Gizli', value: false },
   ];
 
-  readonly gridCount = this.sessionStore.isSuperAdmin()
-    ? Object.keys(this.filterForm.controls).length
-    : Math.max(1, Object.keys(this.filterForm.controls).length - 1);
+  readonly gridCount = computed(() =>
+    this.sessionStore.isSuperAdmin()
+      ? Object.keys(this.filterForm.controls).length
+      : Math.max(1, Object.keys(this.filterForm.controls).length - 1)
+  );
 
   ngOnInit() {
-    this.productsTable
-      .connectSource((standardArgs) => {
-        const f = this.productsTable.value();
-        // const f = this.filterForm.getRawValue();
-        // const f = this.productsTable.queryValue(this.filterForm);
-        return this.api.getProducts(
-          f.categoryId,
-          f.state,
-          f.isPublic,
-          f.storeId,
-          f.tenantName,
-          ...standardArgs
-        );
-      })
-      .withFilter(this.filterForm);
+    this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
+      return this.api.getProducts(
+        f.categoryId,
+        f.state,
+        f.isPublic,
+        f.storeId,
+        f.tenantName,
+        ...args
+      );
+    });
   }
 
   openCreateDialog() {

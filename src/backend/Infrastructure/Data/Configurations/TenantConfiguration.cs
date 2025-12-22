@@ -74,7 +74,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         // Indexes for filtering and search
         builder.HasIndex(t => t.IsActive);
-        builder.HasIndex(t => t.Name);
+        builder.HasIndex(t => t.Name).IsUnique(); // UNIQUE: Tenant name must be unique across system
         builder.HasIndex(t => t.ContactEmail);
 
         // Configure Users relationship (IUser → ApplicationUser)

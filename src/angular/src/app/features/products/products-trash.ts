@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Client, DeletedProductDto } from '@core/api/api-client';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
@@ -19,7 +19,6 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { TableStateDirective } from '@core/ui/table-state.directive';
-import { getProductStateLabel, getProductStateSeverity } from './product-helpers';
 
 @Component({
   selector: 'app-products-trash',
@@ -51,30 +50,24 @@ export class ProductsTrashComponent implements OnInit {
   readonly lookupService = inject(LookupDataService);
   readonly trashTable = inject(TableState<DeletedProductDto>);
 
-  readonly filterForm: FormGroup = this.fb.group({
+  readonly filterForm = this.fb.group({
     searchTerm: [null],
-    storeId: [null],
-    tenantName: [null],
+    storeId: [null as number | null],
+    tenantName: [null as string | null],
   });
 
   readonly displayItems = computed(() =>
     this.trashTable.items().map((p) => ({
       ...p,
-      stateLabel: getProductStateLabel(p.state),
-      stateSeverity: getProductStateSeverity(p.state),
       remainingDaysText: `${p.remainingDays} gün`,
       remainingDaysSeverity: this.getRemainingDaysSeverity(p.remainingDays),
     }))
   );
 
   ngOnInit(): void {
-    // ✅ CLEAN: TableState.value() auto-converts null → undefined
-    this.trashTable
-      .connectSource((standardArgs) => {
-        const f = this.trashTable.value();
-        return this.api.getDeletedProducts(f.storeId, f.tenantName, ...standardArgs);
-      })
-      .withFilter(this.filterForm);
+    this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
+      return this.api.getDeletedProducts(f.storeId, f.tenantName, ...args);
+    });
   }
 
   restoreProduct(product: DeletedProductDto): void {
