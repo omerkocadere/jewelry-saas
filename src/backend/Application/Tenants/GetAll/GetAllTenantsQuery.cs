@@ -24,8 +24,8 @@ public class GetAllTenantsQueryHandler(IApplicationDbContext dbContext, IUserMan
             .WhereIf(
                 request.SearchTerm,
                 t =>
-                    t.Name.Contains(request.SearchTerm!)
-                    || (t.ContactEmail != null && t.ContactEmail.Contains(request.SearchTerm!))
+                    t.Name.StartsWith(request.SearchTerm!)
+                    || (t.ContactEmail != null && t.ContactEmail.StartsWith(request.SearchTerm!))
             )
             .OrderBy(request.OrderBy ?? "Created desc");
 

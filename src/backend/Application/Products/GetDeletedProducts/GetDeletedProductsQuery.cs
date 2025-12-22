@@ -16,6 +16,7 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 public sealed record GetDeletedProductsQuery : QueryParamsBase, IQuery<PaginatedList<DeletedProductDto>>
 {
     public int? StoreId { get; init; }
+    public int? TenantId { get; init; }
 }
 
 internal sealed class GetDeletedProductsQueryHandler(
@@ -35,23 +36,16 @@ internal sealed class GetDeletedProductsQueryHandler(
 
         // Query products in Deleted state within retention period (30 days)
         // Products older than 30 days should be permanently deleted by background job
-        var query = context
-            .Products.Where(p => p.State == ProductState.Deleted)
-            .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate); // Only show restorable items
-
-        // Filter by store if specified
-        if (request.StoreId.HasValue)
-        {
-            query = query.Where(p => p.StoreId == request.StoreId);
-        }
-
-        var paginatedResult = await query
-            .OrderByDescending(p => p.TrashedAt) // Most recent first
+        var paginatedResult = await context
+            .Products.OrderByDescending(p => p.TrashedAt) // Most recent first
             .Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)
+            .Where(p => p.State == ProductState.Deleted)
+            .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
+            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value) // SuperAdmin tenant filter
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(p => new DeletedProductDto
             {

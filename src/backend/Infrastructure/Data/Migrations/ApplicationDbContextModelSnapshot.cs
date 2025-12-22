@@ -250,6 +250,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("Code");
+
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("ShortCode");
@@ -474,8 +476,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 

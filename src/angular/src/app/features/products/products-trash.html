@@ -1,17 +1,15 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <!-- Modern SaaS Header: Title + Primary Action -->
+  <div class="flex flex-row gap-3 sm:flex-row justify-between items-center">
     <div>
       <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Çöp Kutusu</h1>
-      <p class="text-slate-500 text-sm sm:text-base mt-1">
-        Silinen ürünler 30 gün boyunca geri yüklenebilir
-      </p>
+      <p class="text-slate-500 text-sm mt-1">Silinen ürünler 30 gün boyunca geri yüklenebilir</p>
     </div>
   </div>
 
-  <!-- Filter Form -->
-  <form [formGroup]="filterForm" class="mb-4">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+  <!-- Compact Filter Bar with Grid -->
+  <form [formGroup]="filterForm">
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
       <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
@@ -34,12 +32,24 @@
         class="w-full"
       />
 
-      <!-- Reset Button -->
-      <div class="flex md:justify-end">
+      <!-- Tenant Filter (SuperAdmin only) - Simple InputText -->
+      @if (sessionStore.isSuperAdmin()) {
+      <input
+        pInputText
+        type="number"
+        formControlName="tenantId"
+        placeholder="Kiracı Adı"
+        class="w-full"
+      />
+      }
+
+      <!-- Actions - right-aligned on all screens -->
+      <div class="flex gap-2 justify-end">
         <p-button
-          label="Temizle"
           icon="pi pi-filter-slash"
+          label="Temizle"
           severity="secondary"
+          [text]="true"
           (onClick)="trashTable.reset()"
         />
       </div>

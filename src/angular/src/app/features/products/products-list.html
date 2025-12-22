@@ -1,49 +1,47 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <!-- Modern SaaS Header: Title + Primary Action -->
+  <div class="flex flex-row gap-3 sm:flex-row justify-between items-center">
     <div>
       <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Ürün Yönetimi</h1>
-      <p class="text-slate-500 text-sm sm:text-base mt-1">Tüm ürünleri görüntüleyin ve yönetin</p>
+      <p class="text-slate-500 text-sm mt-1">Tüm ürünleri görüntüleyin ve yönetin</p>
     </div>
     @if (sessionStore.isAdmin()) {
-    <div class="flex gap-2 flex-col sm:flex-row">
-      <p-button
-        label="Çöp Kutusu"
-        icon="pi pi-trash"
-        severity="danger"
-        styleClass="w-full sm:w-auto"
-        routerLink="/products/trash"
-      />
-      <p-button
-        label="Yeni Ürün"
-        icon="pi pi-plus"
-        styleClass="w-full sm:w-auto"
-        (onClick)="openCreateDialog()"
-      />
+    <div class="flex justify-end gap-2">
+      <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
     </div>
     }
   </div>
 
-  <!-- Filter Form -->
-  <form [formGroup]="filterForm" class="mb-4">
-    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+  <!-- Compact Filter Bar: Fixed Grid Layout -->
+  <form [formGroup]="filterForm">
+    <div
+      class="grid grid-cols-1 gap-2"
+      [class]="
+        gridCount === 5
+          ? 'sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5'
+          : 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
+      "
+    >
+      <!-- Search - spans 2 cols on desktop -->
+
       <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
           pInputText
           type="text"
           formControlName="searchTerm"
-          placeholder="Ürün ismi veya kodu girin"
+          placeholder="Ürün kodu girin"
           class="w-full"
         />
       </p-iconfield>
 
+      <!-- Secondary filters (auto-grid) -->
       <p-select
         formControlName="state"
         [options]="stateOptions"
         optionLabel="label"
         optionValue="value"
-        placeholder="All States"
+        placeholder="Durum"
         [showClear]="true"
         class="w-full"
       />
@@ -53,28 +51,54 @@
         [options]="publicOptions"
         optionLabel="label"
         optionValue="value"
-        placeholder="All Visibility"
+        placeholder="Görünürlük"
         [showClear]="true"
         class="w-full"
       />
 
-      <!-- Store Filter -->
       <p-select
         formControlName="storeId"
         [options]="lookupService.stores()"
         optionLabel="name"
         optionValue="id"
-        placeholder="Bütün Mağazalar"
+        placeholder="Mağaza"
         [showClear]="true"
         class="w-full"
       />
 
-      <!-- Reset Button -->
-      <div class="flex md:justify-end">
+      <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
+      @if (sessionStore.isSuperAdmin()) {
+      <input
+        pInputText
+        type="number"
+        formControlName="tenantId"
+        placeholder="Kiracı Adı"
+        class="w-full"
+      />
+      }
+
+      <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
+      <div
+        class="flex gap-2 justify-end"
+        [class]="
+          gridCount === 5
+            ? 'sm:col-span-2 md:col-span-4 xl:col-span-4 2xl:col-span-1'
+            : 'md:col-span-3 xl:col-span-5'
+        "
+      >
         <p-button
-          label="Temizle"
-          icon="pi pi-filter-slash"
+          icon="pi pi-trash"
+          label="Çöp Kutusu"
           severity="secondary"
+          [text]="true"
+          routerLink="/products/trash"
+        />
+
+        <p-button
+          icon="pi pi-filter-slash"
+          label="Temizle"
+          severity="secondary"
+          [text]="true"
           (onClick)="productsTable.reset()"
         />
       </div>
@@ -144,6 +168,14 @@
             </div>
           </th>
           <th scope="col">Mağaza</th>
+          @if (sessionStore.isSuperAdmin()) {
+          <th pSortableColumn="tenantName" scope="col">
+            <div class="flex items-center gap-2">
+              Kiracı
+              <p-sortIcon field="tenantName" />
+            </div>
+          </th>
+          }
           <th scope="col" style="width: 120px">İşlemler</th>
         </tr>
       </ng-template>
@@ -185,6 +217,11 @@
             }}
           </td>
           <td>{{ product.storeName }}</td>
+          @if (sessionStore.isSuperAdmin()) {
+          <td>
+            {{ product.tenantName || '-' }}
+          </td>
+          }
           <td>
             <div class="flex gap-2">
               <p-button

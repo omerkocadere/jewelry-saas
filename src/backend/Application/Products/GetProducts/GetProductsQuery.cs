@@ -9,6 +9,7 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
     public int? StoreId { get; init; }
+    public int? TenantId { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -36,6 +37,7 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
+            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value) // SuperAdmin tenant filter
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
             .OrderBy(request.OrderBy ?? "Created desc");
 

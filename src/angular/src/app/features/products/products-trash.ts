@@ -17,9 +17,9 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { getProductStateLabel, getProductStateSeverity } from './product-helpers';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { getProductStateLabel, getProductStateSeverity } from './product-helpers';
 
 @Component({
   selector: 'app-products-trash',
@@ -54,6 +54,7 @@ export class ProductsTrashComponent implements OnInit {
   readonly filterForm: FormGroup = this.fb.group({
     searchTerm: [null],
     storeId: [null],
+    tenantName: [null],
   });
 
   readonly displayItems = computed(() =>
@@ -67,8 +68,12 @@ export class ProductsTrashComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    // ✅ CLEAN: TableState.value() auto-converts null → undefined
     this.trashTable
-      .connectSource(this.api.getDeletedProducts.bind(this.api))
+      .connectSource((standardArgs) => {
+        const f = this.trashTable.value();
+        return this.api.getDeletedProducts(f.storeId, f.tenantName, ...standardArgs);
+      })
       .withFilter(this.filterForm);
   }
 

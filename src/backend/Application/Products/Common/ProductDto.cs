@@ -148,6 +148,28 @@ public class ProductDto
     /// https://{tenant.BaseUrl}/p/AB12CD
     /// </remarks>
     public string ShortCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Tenant/organization name this product belongs to.
+    /// Only populated for SuperAdmin users to identify product ownership across tenants.
+    /// Null for regular users (they only see their own tenant's products).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Visibility:</b>
+    /// <list type="bullet">
+    ///   <item><description>SuperAdmin: Always populated for multi-tenant oversight</description></item>
+    ///   <item><description>Regular users: Can be populated (shows their own tenant name)</description></item>
+    /// </list>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Use Case:</b>
+    /// SuperAdmin viewing product list sees which tenant owns each product,
+    /// enabling cross-tenant product management and analytics.
+    /// </para>
+    /// </remarks>
+    public string? TenantName { get; set; }
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }

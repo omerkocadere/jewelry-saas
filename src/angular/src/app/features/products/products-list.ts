@@ -18,7 +18,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { ToastModule } from 'primeng/toast';
 import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -40,7 +39,6 @@ import {
     IconFieldModule,
     InputIconModule,
     ConfirmDialogModule,
-    ToastModule,
     FloatLabelModule,
     CardModule,
     ProductFormDialog,
@@ -61,14 +59,13 @@ export class ProductsListComponent implements OnInit {
   readonly dialogVisible = signal(false);
   public readonly selectedProductId = signal<number | null>(null);
 
-  // Stores for filter
-  // readonly stores = signal<StoreDto[]>([]);
   readonly filterForm: FormGroup = this.fb.group({
     searchTerm: [null],
     categoryId: [null],
     state: [null],
     isPublic: [null],
-    storeId: [null], // Added store filter
+    storeId: [null],
+    tenantName: [null], // SuperAdmin only
   });
 
   readonly displayItems = computed(() =>
@@ -85,9 +82,25 @@ export class ProductsListComponent implements OnInit {
     { label: 'Gizli', value: false },
   ];
 
+  readonly gridCount = this.sessionStore.isSuperAdmin()
+    ? Object.keys(this.filterForm.controls).length
+    : Math.max(1, Object.keys(this.filterForm.controls).length - 1);
+
   ngOnInit() {
     this.productsTable
-      .connectSource(this.api.getProducts.bind(this.api))
+      .connectSource((standardArgs) => {
+        const f = this.productsTable.value();
+        // const f = this.filterForm.getRawValue();
+        // const f = this.productsTable.queryValue(this.filterForm);
+        return this.api.getProducts(
+          f.categoryId,
+          f.state,
+          f.isPublic,
+          f.storeId,
+          f.tenantName,
+          ...standardArgs
+        );
+      })
       .withFilter(this.filterForm);
   }
 

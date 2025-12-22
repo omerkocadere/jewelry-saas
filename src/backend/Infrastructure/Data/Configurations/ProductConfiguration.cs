@@ -37,6 +37,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.CategoryId); // For standalone category filtering
         builder.HasIndex(p => p.State); // For standalone state filtering
 
+        // Performance: Index for LIKE searches on Code (critical for SearchTerm filtering)
+        // Supports: WHERE Code LIKE 'ABC%' (prefix search uses index)
+        builder.HasIndex(p => p.Code); // Standalone index for search performance
+
         // NOTE: TenantId index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()
 
         // Configure Tenant relationship (denormalized for query performance)
