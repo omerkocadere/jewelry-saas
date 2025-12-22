@@ -24,7 +24,7 @@ export type StandardPaginationArgs = [
   pageNumber: number,
   pageSize: number,
   orderBy: string | undefined,
-  searchTerm: string
+  searchTerm: string | undefined
 ];
 
 /**
@@ -117,7 +117,6 @@ export class TableState<TDto> {
     factoryFn: (args: StandardPaginationArgs) => Observable<PaginatedList<TDto>>
   ): this {
     this.apiFn = (_, args) => factoryFn(args);
-    this.load();
     return this;
   }
 
@@ -141,7 +140,6 @@ export class TableState<TDto> {
         ) => Observable<PaginatedList<TDto>>
       ): TableState<TDto> => {
         this.apiFn = (criteria, args) => factoryFn(criteria as FormCriteria<TForm>, args);
-        this.load();
         return this;
       },
     };
@@ -204,15 +202,21 @@ export class TableState<TDto> {
   private load(): void {
     if (!this.apiFn) return;
 
+    // Get all form values and separate searchTerm from filter criteria
     const rawValues = this.filterForm?.getRawValue() || {};
-    const searchTerm = rawValues['searchTerm'] as string | undefined;
+    const { searchTerm, ...criteriaValues } = rawValues;
 
+    // Minimum search length validation (prevent API calls for 1-char searches)
     if (searchTerm && searchTerm.length > 0 && searchTerm.length < 2) {
       this.status.set('idle');
       return;
     }
 
-    const criteria = removeNulls(rawValues);
+    // Prepare filter criteria (categoryId, state, storeId, etc.) - excludes searchTerm
+    const criteria = removeNulls(criteriaValues);
+
+    // Prepare standard pagination args (page, size, orderBy, searchTerm)
+    // searchTerm goes here (QueryParamsBase), NOT in criteria
     const sortDirection = this.sortOrder() === 1 ? 'asc' : 'desc';
     const orderBy = this.sortField() ? `${this.sortField()} ${sortDirection}` : undefined;
 
@@ -220,10 +224,8 @@ export class TableState<TDto> {
       this.page(),
       this.pageSize(),
       orderBy,
-      searchTerm ?? '',
+      searchTerm || undefined, // undefined prevents empty query string param
     ];
-
-    delete (criteria as any)['searchTerm'];
 
     this.status.set('loading');
 
