@@ -59,6 +59,7 @@
   <!-- Data Table -->
   <div class="bg-surface-0 border border-surface-200 rounded-lg">
     <p-table
+      [tableState]="tenantsTable"
       [value]="tenantsTable.items()"
       [lazy]="true"
       [paginator]="true"
