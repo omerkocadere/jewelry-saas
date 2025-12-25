@@ -11,10 +11,10 @@ import { PaginatedList } from '../models';
  * - Handles nested FormGroups/FormArrays automatically.
  * - Converts `null` -> `undefined` for API compatibility.
  */
+type RawFormValue<T extends FormGroup> = ReturnType<T['getRawValue']>;
+
 export type FormCriteria<T extends FormGroup> = {
-  [K in keyof ReturnType<T['getRawValue']>]:
-    | Exclude<ReturnType<T['getRawValue']>[K], null>
-    | undefined;
+  [K in keyof RawFormValue<T>]: Exclude<RawFormValue<T>[K], null> | undefined;
 };
 
 /**
