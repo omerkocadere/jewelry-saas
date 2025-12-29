@@ -37,7 +37,7 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(request.TenantName, p => p.Tenant != null && p.Tenant.Name == request.TenantName) // SuperAdmin search (Name is unique + indexed)
+            .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
             .OrderBy(request.OrderBy ?? "Created desc");
 

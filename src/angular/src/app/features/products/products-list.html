@@ -22,8 +22,6 @@
           : 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
       "
     >
-      <!-- Search - spans 2 cols on desktop -->
-
       <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
@@ -68,13 +66,7 @@
 
       <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
       @if (sessionStore.isSuperAdmin()) {
-      <input
-        pInputText
-        type="number"
-        formControlName="tenantId"
-        placeholder="Kiracı Adı"
-        class="w-full"
-      />
+      <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
       }
 
       <!-- Actions - mobile: right-aligned, desktop: right-aligned -->

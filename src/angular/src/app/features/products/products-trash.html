@@ -34,13 +34,7 @@
 
       <!-- Tenant Filter (SuperAdmin only) - Simple InputText -->
       @if (sessionStore.isSuperAdmin()) {
-      <input
-        pInputText
-        type="number"
-        formControlName="tenantId"
-        placeholder="Kiracı Adı"
-        class="w-full"
-      />
+      <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
       }
 
       <!-- Actions - right-aligned on all screens -->

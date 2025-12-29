@@ -7,8 +7,46 @@
   [draggable]="false"
   [resizable]="false"
   [closable]="false"
-  [dismissableMask]="!loading()"
+  [dismissableMask]="true"
 >
+  <!-- Upload Progress Indicator -->
+  @if (uploading()) {
+  <p-card class="bg-blue-50 border border-blue-200">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        @if (isProcessing()) {
+        <p-progressSpinner
+          [style]="{ width: '24px', height: '24px' }"
+          strokeWidth="4"
+          animationDuration="1s"
+        />
+        } @else {
+        <i class="pi pi-upload text-xl text-blue-600 animate-pulse"></i>
+        }
+        <div>
+          <p class="font-semibold text-blue-900 text-sm">{{ uploadPhaseText() }}</p>
+          @if (!isProcessing() && uploadSpeed()) {
+          <p class="text-xs text-blue-600 font-mono">{{ uploadSpeed() }}</p>
+          }
+        </div>
+      </div>
+      <span class="text-2xl font-bold text-blue-700 font-mono">{{ uploadProgress() }}%</span>
+    </div>
+
+    <p-progressbar [value]="uploadProgress()" [showValue]="false" [style]="{ height: '10px' }" />
+    <div class="flex items-center gap-2 mt-3 text-xs text-blue-700">
+      @if (isProcessing()) {
+      <i class="pi pi-image"></i>
+      <span>Resimler optimize ediliyor, küçük resimler oluşturuluyor...</span>
+      } @else {
+      <i class="pi pi-info-circle"></i>
+      <span>Lütfen sayfayı kapatmayın. Yükleme devam ediyor...</span>
+      }
+    </div>
+  </p-card>
+
+  }
+
   <form [formGroup]="productForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Category -->
@@ -216,15 +254,16 @@
         icon="pi pi-times"
         severity="secondary"
         [outlined]="true"
-        [disabled]="loading()"
+        [disabled]="isFormDisabled()"
         (onClick)="visible.set(false)"
         styleClass="flex-1 md:flex-none"
       />
       <p-button
         type="submit"
         [label]="isEditMode() ? 'Güncelle' : 'Kaydet'"
-        icon="pi pi-check"
+        [icon]="uploading() ? 'pi pi-spin pi-cog' : 'pi pi-check'"
         [loading]="loading()"
+        [disabled]="isFormDisabled()"
         styleClass="flex-1 md:flex-none"
       />
     </div>
