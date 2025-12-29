@@ -43,6 +43,26 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .Must(images => images == null || images.Count <= options.MaxImageCount)
             .WithMessage($"Bir ürün için en fazla {options.MaxImageCount} görsel yüklenebilir.");
 
+        // CRITICAL: Validate total image count (existing kept + new uploaded)
+        RuleFor(x => x)
+            .Must(cmd =>
+            {
+                if (cmd.ImageOrder == null || cmd.NewImages == null)
+                    return true;
+
+                // Count existing images to keep
+                var existingKeepCount = cmd.ImageOrder.Count(item =>
+                    item.StartsWith(ImageOrderFormat.ExistingPrefix, StringComparison.Ordinal)
+                );
+
+                // Count new images to add
+                var newImageCount = cmd.NewImages.Count;
+
+                // Total must not exceed limit
+                return existingKeepCount + newImageCount <= options.MaxImageCount;
+            })
+            .WithMessage($"Toplam görsel sayısı (mevcut + yeni) {options.MaxImageCount} adedi geçemez.");
+
         RuleForEach(x => x.NewImages)
             .ChildRules(image =>
             {

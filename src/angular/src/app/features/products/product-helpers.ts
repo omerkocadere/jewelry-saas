@@ -23,6 +23,7 @@ export function getProductStateSeverity(state: ProductState): PrimeNGTagSeverity
 export const PRODUCT_STATE_OPTIONS: { label: string; value: ProductState }[] = Object.entries(
   PRODUCT_STATE_CONFIG
 )
+  // We do not show the 'Deleted' state in the filter dropdown; deleted products are managed in a separate trash view.
   .filter(([key]) => key !== 'Deleted')
   .map(([key, value]) => ({
     label: value.label,

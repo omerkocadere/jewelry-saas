@@ -6,6 +6,7 @@ import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
+import { PrimeNGTagSeverity } from '@core/types/primeng.types';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -100,7 +101,7 @@ export class ProductsTrashComponent implements OnInit {
     });
   }
 
-  private getRemainingDaysSeverity(remainingDays: number): 'success' | 'warn' | 'danger' {
+  private getRemainingDaysSeverity(remainingDays: number): PrimeNGTagSeverity {
     if (remainingDays > 15) return 'success';
     if (remainingDays > 7) return 'warn';
     return 'danger';

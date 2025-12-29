@@ -37,13 +37,14 @@ internal sealed class RestoreProductCommandHandler(IApplicationDbContext context
             return Result.Failure(ProductErrors.RestoreNotInTrash(request.Id));
         }
 
-        // Check 30-day retention period
-        if (product.DeletedAt.HasValue)
+        // Check 30-day retention period using TrashedAt (not DeletedAt)
+        // TrashedAt = when moved to trash, DeletedAt = when permanently deleted
+        if (product.TrashedAt.HasValue)
         {
             var retentionPeriod = TimeSpan.FromDays(30);
-            var deletedAge = timeProvider.GetUtcNow() - product.DeletedAt.Value;
+            var trashedAge = timeProvider.GetUtcNow() - product.TrashedAt.Value;
 
-            if (deletedAge > retentionPeriod)
+            if (trashedAge > retentionPeriod)
             {
                 return Result.Failure(ProductErrors.RestorePeriodExpired(request.Id));
             }

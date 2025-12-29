@@ -18,7 +18,14 @@
     (onSelect)="onFileSelect($event)"
   >
     <ng-template #content let-files>
-      @if (images().length > 0) {
+      @if (showSkeletons() && skeletonCount() > 0) {
+      <!-- Loading skeletons for existing images using PrimeNG Skeleton -->
+      <div class="flex flex-wrap gap-6">
+        @for (item of [].constructor(skeletonCount()); track $index) {
+        <p-skeleton width="7rem" height="11rem" borderRadius="0.5rem" />
+        }
+      </div>
+      } @else if (images().length > 0) {
       <div
         cdkDropList
         cdkDropListOrientation="mixed"
@@ -58,7 +65,7 @@
 <p-message severity="info" icon="pi pi-info-circle" class="mt-3">
   <div class="text-sm">
     <p class="font-medium">İlk resim ana görsel olacaktır.</p>
-    <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 3MB)</p>
+    <p class="text-xs mt-1">Desteklenen formatlar: JPEG, PNG, WebP (Her biri max 5MB)</p>
     <p class="text-xs">Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz.</p>
   </div>
 </p-message>

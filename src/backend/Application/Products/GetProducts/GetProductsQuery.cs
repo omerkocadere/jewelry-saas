@@ -32,7 +32,7 @@ internal sealed class GetProductsQueryHandler(
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var query = context
             .Products.AsSplitQuery() // Use Split Query to avoid Cartesian Explosion warning
-            .Where(p => p.State != ProductState.Deleted) // Exclude Deleted products
+            .ExcludeTrashed() // Centralized: Exclude Deleted products (see ProductQueryExtensions)
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)

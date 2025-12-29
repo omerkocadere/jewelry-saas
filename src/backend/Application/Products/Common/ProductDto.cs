@@ -151,22 +151,23 @@ public class ProductDto
 
     /// <summary>
     /// Tenant/organization name this product belongs to.
-    /// Only populated for SuperAdmin users to identify product ownership across tenants.
-    /// Null for regular users (they only see their own tenant's products).
+    /// Populated when the current query/endpoint includes tenant context.
+    /// May be <c>null</c> if tenant information is not requested or not available.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Visibility:</b>
     /// <list type="bullet">
-    ///   <item><description>SuperAdmin: Always populated for multi-tenant oversight</description></item>
-    ///   <item><description>Regular users: Can be populated (shows their own tenant name)</description></item>
+    ///   <item><description>SuperAdmin: Typically populated for multi-tenant oversight when querying across tenants.</description></item>
+    ///   <item><description>Regular users: May be populated with their own tenant name, depending on the endpoint or query.</description></item>
     /// </list>
     /// </para>
     ///
     /// <para>
     /// <b>Use Case:</b>
-    /// SuperAdmin viewing product list sees which tenant owns each product,
-    /// enabling cross-tenant product management and analytics.
+    /// SuperAdmin users can see which tenant owns each product when viewing cross-tenant product lists,
+    /// enabling cross-tenant product management and analytics. Regular users may see their own tenant name
+    /// for informational purposes.
     /// </para>
     /// </remarks>
     public string? TenantName { get; set; }

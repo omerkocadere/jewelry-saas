@@ -41,11 +41,11 @@ internal sealed class GetDeletedProductsQueryHandler(
             .Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)
-            .Where(p => p.State == ProductState.Deleted)
+            .OnlyTrashed() // Centralized: Include only Deleted products (see ProductQueryExtensions)
             .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
-            .WhereIf(request.TenantName, p => p.Tenant != null && p.Tenant.Name == request.TenantName) // SuperAdmin search (Name is unique + indexed)
+            .WhereIf(request.TenantName, p => p.Tenant != null && p.Tenant.Name.StartsWith(request.TenantName!)) // SuperAdmin search (Name is unique + indexed, prefix match for consistency)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(p => new DeletedProductDto
             {
@@ -55,8 +55,12 @@ internal sealed class GetDeletedProductsQueryHandler(
                 // store the ImageKey for now; we'll convert to full URL after query
                 MainImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault(),
                 StoreName = p.Store!.Name,
-                RemainingDays = p.TrashedAt.HasValue ? Math.Max(0, 30 - (now - p.TrashedAt.Value).Days) : 30, // Failsafe: if TrashedAt is null, assume full 30 days
-                CanRestore = p.TrashedAt.HasValue && Math.Max(0, 30 - (now - p.TrashedAt.Value).Days) > 0,
+                // Use TotalDays with Ceiling for accurate retention period
+                // Example: Trashed at 23:59 → Next day = 1 day passed, 29 remaining (not 30)
+                RemainingDays = p.TrashedAt.HasValue
+                    ? (int)Math.Max(0, Math.Ceiling(retentionPeriodDays - (now - p.TrashedAt.Value).TotalDays))
+                    : retentionPeriodDays,
+                CanRestore = p.TrashedAt.HasValue && (retentionPeriodDays - (now - p.TrashedAt.Value).TotalDays) > 0,
                 TrashedAt = p.TrashedAt ?? default,
             })
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);

@@ -10,6 +10,7 @@ import {
   OnInit,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -117,6 +118,9 @@ export class ProductFormDialog implements OnInit {
 
   readonly isFormDisabled = computed(() => this.loading() || this.uploading());
 
+  // Track existing image count for skeleton loading
+  readonly existingImageCount = signal(0);
+
   productForm = this.fb.group({
     code: [null as string | null, [Validators.maxLength(100)]],
     purity: [null as string | null, [Validators.required]],
@@ -143,47 +147,37 @@ export class ProductFormDialog implements OnInit {
   stateOptions = PRODUCT_STATE_OPTIONS;
 
   constructor() {
-    // Cleanup when modal closes
-    effect(() => {
-      if (!this.visible()) {
-        this.resetForm();
-      }
-    });
-
-    // React to productId changes using effect (modern Angular pattern)
-    // CRITICAL: Watch both visible() and productId() to handle reopening with same ID
     effect(() => {
       const isVisible = this.visible();
       const id = this.productId();
 
       if (isVisible && id) {
+        // Modal opened in edit mode
         this.isEditMode.set(true);
         this.loadProduct(id);
       } else if (isVisible && !id) {
+        // Modal opened in create mode
         this.isEditMode.set(false);
-        // No need to resetForm - modal opens clean in create mode
+      } else if (!isVisible) {
+        this.resetForm();
       }
     });
 
-    // Auto-select first store when stores input changes
+    // Only runs when modal is visible to avoid unnecessary form updates
     effect(() => {
       const storeList = this.lookup.stores();
-      if (storeList.length == 1) {
-        const currentStoreId = this.productForm.controls.storeId.value;
-        if (!currentStoreId) {
-          this.productForm.controls.storeId.setValue(storeList[0].id);
-        }
+      const isVisible = this.visible();
+
+      // Auto-assign if:
+      // 1. Modal is open (avoid updating hidden form)
+      // 2. Exactly one store available (user has no choice)
+      if (isVisible && storeList.length === 1) {
+        this.productForm.controls.storeId.setValue(storeList[0].id);
       }
     });
   }
 
   ngOnInit() {
-    // if (!this.sessionStore.isAdmin()) {
-    //   this.messageHelper.error('Ürünleri yönetmek için yetkiniz yok.', 'Erişim Reddedildi');
-    //   this.visible.set(false);
-    //   return;
-    // }
-
     // Auto-calculate SellingWeight
     this.productForm.controls.weightInGrams.valueChanges.subscribe(() =>
       this.calculateSellingWeight()
@@ -242,6 +236,7 @@ export class ProductFormDialog implements OnInit {
         });
 
         if (product.images?.length) {
+          this.existingImageCount.set(product.images.length);
           this.imageUpload()?.loadExistingImages(product.images);
         }
 
@@ -484,5 +479,8 @@ export class ProductFormDialog implements OnInit {
       state: 'Draft' as ProductState,
       isPublic: false,
     });
+
+    // Note: Store auto-selection is handled by effect in constructor
+    // No need to duplicate logic here (DRY principle)
   }
 }
