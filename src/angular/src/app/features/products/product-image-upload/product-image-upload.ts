@@ -15,6 +15,7 @@ import { ProductImageDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
+import { Skeleton } from 'primeng/skeleton';
 import { ProductImageCard } from '../product-image-card/product-image-card';
 
 /**
@@ -28,7 +29,7 @@ interface FileWithPreview extends File {
  * File validation constants
  */
 const IMAGE_VALIDATION = {
-  MAX_FILE_SIZE: 3 * 1024 * 1024, // 3MB in bytes
+  MAX_FILE_SIZE: 5 * 1024 * 1024, // 5MB in bytes
   VALID_TYPES: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/jpg']),
   MAX_COUNT: 5,
 } as const;
@@ -44,7 +45,7 @@ export interface ImageChangeEvent {
 @Component({
   selector: 'app-product-image-upload',
   standalone: true,
-  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
+  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard, Skeleton],
   templateUrl: './product-image-upload.html',
 })
 export class ProductImageUploadComponent {
@@ -52,6 +53,8 @@ export class ProductImageUploadComponent {
 
   readonly isEditMode = input<boolean>(false);
   readonly loading = input<boolean>(false);
+  readonly showSkeletons = input<boolean>(false);
+  readonly skeletonCount = input<number>(0);
   readonly imagesChange = output<ImageChangeEvent>();
 
   private readonly messageHelper = inject(MessageHelper);
@@ -109,7 +112,7 @@ export class ProductImageUploadComponent {
 
     for (const file of upload.files) {
       if (file.size > IMAGE_VALIDATION.MAX_FILE_SIZE) {
-        errors.push(`${file.name}: Dosya boyutu 3MB'dan büyük olamaz`);
+        errors.push(`${file.name}: Dosya boyutu 5MB'dan büyük olamaz`);
         continue;
       }
 

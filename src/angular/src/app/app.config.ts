@@ -1,4 +1,6 @@
+import { registerLocaleData } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import localeTr from '@angular/common/locales/tr';
 import {
   ApplicationConfig,
   inject,
@@ -6,8 +8,6 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { registerLocaleData } from '@angular/common';
-import localeTr from '@angular/common/locales/tr';
 import { provideRouter } from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
@@ -17,7 +17,6 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
 import { AuthService } from './core/auth/auth.service';
-import { LookupDataService } from './core/data';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
@@ -79,13 +78,10 @@ export const appConfig: ApplicationConfig = {
     // App Initialization (runs before app renders)
     provideAppInitializer(() => {
       const authService = inject(AuthService);
-      const lookupService = inject(LookupDataService);
 
       // Return Promise directly (not a function that returns Promise)
-      return authService.initialize().then(() => {
-        // After auth is ready, start loading reference data in background
-        lookupService.preloadAll().subscribe();
-      });
+      // Only restore auth session - lookup data will be loaded reactively via effect()
+      return authService.initialize();
     }),
 
     // PrimeNG Services

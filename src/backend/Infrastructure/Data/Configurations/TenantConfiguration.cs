@@ -61,7 +61,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.Id).ValueGeneratedOnAdd();
 
         // String properties
-        builder.Property(t => t.Name).HasMaxLength(200).IsRequired();
+        builder.Property(t => t.Name).HasMaxLength(20).IsRequired();
         builder.Property(t => t.Description).HasMaxLength(1000);
         builder.Property(t => t.ContactEmail).HasMaxLength(255);
         builder.Property(t => t.ContactPhone).HasMaxLength(50);
@@ -74,7 +74,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         // Indexes for filtering and search
         builder.HasIndex(t => t.IsActive);
-        builder.HasIndex(t => t.Name);
+        builder.HasIndex(t => t.Name).IsUnique(); // UNIQUE: Tenant name must be unique across system
         builder.HasIndex(t => t.ContactEmail);
 
         // Configure Users relationship (IUser → ApplicationUser)

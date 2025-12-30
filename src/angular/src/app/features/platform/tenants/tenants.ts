@@ -11,7 +11,8 @@ import { TooltipModule } from 'primeng/tooltip';
 import { Client, TenantDto, ToggleTenantStatusCommand } from '../../../core/api/api-client';
 import { ConfirmationHelper } from '../../../core/services';
 import { TableState } from '../../../core/ui';
-import { TenantFormDialog } from './tenant-form-dialog';
+import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
+import { TableStateDirective } from '@core/ui/table-state.directive';
 
 @Component({
   selector: 'app-tenants',
@@ -26,6 +27,7 @@ import { TenantFormDialog } from './tenant-form-dialog';
     SelectModule,
     TooltipModule,
     TenantFormDialog,
+    TableStateDirective,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
@@ -33,7 +35,6 @@ import { TenantFormDialog } from './tenant-form-dialog';
 export class Tenants implements OnInit {
   private readonly api = inject(Client);
   private readonly confirmation = inject(ConfirmationHelper);
-
   readonly tenantsTable = inject(TableState<TenantDto>);
 
   // Filter form
@@ -53,10 +54,9 @@ export class Tenants implements OnInit {
   editingTenant = signal<TenantDto | null>(null);
 
   ngOnInit(): void {
-    // TableState automatically maps: isActive, pageNumber, pageSize, orderBy, searchTerm
-    this.tenantsTable
-      .connectSource(this.api.getAllTenants.bind(this.api))
-      .withFilter(this.filterForm);
+    this.tenantsTable.withFilter(this.filterForm).connectSource((f, args) => {
+      return this.api.getAllTenants(f.isActive, ...args);
+    });
   }
 
   openCreateDialog(): void {

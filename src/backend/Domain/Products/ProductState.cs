@@ -111,4 +111,38 @@ public enum ProductState
     /// Archived products can be easily filtered and reported on; soft-deleted products are hidden by global query filters.
     /// </remarks>
     Archived = 2,
+
+    /// <summary>
+    /// Product is in trash/recycle bin pending permanent deletion or restoration.
+    /// </summary>
+    /// <remarks>
+    /// <b>Characteristics:</b>
+    /// <list type="bullet">
+    ///   <item><description>User clicked "Delete" button - moved to trash</description></item>
+    ///   <item><description>NOT visible in any listings (hidden from users)</description></item>
+    ///   <item><description>IsDeleted is still false (not permanently deleted yet)</description></item>
+    ///   <item><description>Can be restored within 30-day retention period</description></item>
+    ///   <item><description>Images remain in S3 for potential restoration</description></item>
+    ///   <item><description>After 30 days OR user confirmation: IsDeleted=true (soft delete)</description></item>
+    ///   <item><description>Once IsDeleted=true: images deleted from S3, hidden by global query filter</description></item>
+    /// </list>
+    ///
+    /// <b>Use Cases:</b>
+    /// <list type="bullet">
+    ///   <item><description>User accidentally deleted a product</description></item>
+    ///   <item><description>Product marked for deletion but recoverable</description></item>
+    ///   <item><description>Compliance with 30-day retention policy</description></item>
+    ///   <item><description>Audit trail before permanent removal</description></item>
+    /// </list>
+    ///
+    /// <b>Lifecycle:</b>
+    /// Delete Button → State=Deleted, IsDeleted=false (trash, 0-30 days) →
+    /// User confirms OR 30 days passed → IsDeleted=true, S3 cleanup (permanent soft delete)
+    ///
+    /// <b>Difference from Archived:</b>
+    /// Deleted products are marked for removal and in trash.
+    /// Archived products are intentionally inactive for business reasons (sold, out of stock).
+    /// Deleted products have 30-day retention; Archived products have no time limit.
+    /// </remarks>
+    Deleted = 3,
 }

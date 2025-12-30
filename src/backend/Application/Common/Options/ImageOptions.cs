@@ -10,7 +10,7 @@ public class ImageOptions
     public int MaxImageCount { get; set; } = 5;
 
     [Range(1024 * 1024, 20 * 1024 * 1024)] // 1MB - 20MB
-    public long MaxFileSizeBytes { get; set; } = 3 * 1024 * 1024; // 3MB default
+    public long MaxFileSizeBytes { get; set; } = 5 * 1024 * 1024; // 5MB default
 
     public string[] AllowedExtensions { get; set; } = [".jpg", ".jpeg", ".png", ".webp"];
 

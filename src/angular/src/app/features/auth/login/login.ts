@@ -68,7 +68,7 @@ export class Login {
       next: () => {
         // Redirect SuperAdmin to admin dashboard, others to home
         if (this.sessionStore.isSuperAdmin()) {
-          this.router.navigate(['/admin/dashboard']);
+          this.router.navigate(['/platform/dashboard']);
         } else {
           this.router.navigate(['/home']);
         }

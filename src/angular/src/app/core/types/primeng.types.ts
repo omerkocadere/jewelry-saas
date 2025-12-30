@@ -23,3 +23,10 @@ export type PrimeNGButtonSeverity = BaseSeverity | 'primary' | 'danger' | 'help'
  * @see https://primeng.org/llms/components/tag.md
  */
 export type PrimeNGTagSeverity = BaseSeverity | 'danger';
+
+/**
+ * Severity for DecorativeLine component
+ * Limited to colors supported by the decorative line gradient
+ * Maps to visual severity indicators in dialogs and cards
+ */
+export type PrimeNGDecorativeLineSeverity = 'error' | 'warn' | 'info' | 'success' | 'help';

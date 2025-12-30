@@ -15,6 +15,9 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
             .WithMessage("Sayfa boyutu 1 ile 100 arasında olmalıdır.");
 
         RuleFor(x => x.SearchTerm)
+            .MinimumLength(2)
+            .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
+            .WithMessage("Arama terimi en az 2 karakter olmalıdır.")
             .MaximumLength(100)
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
             .WithMessage("Arama terimi 100 karakteri geçemez.");

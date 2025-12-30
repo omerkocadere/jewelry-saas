@@ -1,7 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-
-// Modern TS prefers String Unions over Enums for UI states
-export type DialogSeverity = 'error' | 'warn' | 'info' | 'success';
+import { PrimeNGDecorativeLineSeverity } from '@core/types/primeng.types';
 
 @Injectable({
   providedIn: 'root',
@@ -12,7 +10,7 @@ export class DialogStore {
   readonly #visible = signal(false);
   readonly #header = signal('');
   readonly #message = signal('');
-  readonly #severity = signal<DialogSeverity>('error');
+  readonly #severity = signal<PrimeNGDecorativeLineSeverity>('error');
 
   // ============ PUBLIC READONLY SIGNALS ============
   // Components listen to these
@@ -27,7 +25,7 @@ export class DialogStore {
    * Shows the global dialog.
    * Default severity is 'error' if not provided.
    */
-  show(header: string, message: string, severity: DialogSeverity = 'error'): void {
+  show(header: string, message: string, severity: PrimeNGDecorativeLineSeverity = 'error'): void {
     this.#header.set(header);
     this.#message.set(message);
     this.#severity.set(severity);

@@ -62,12 +62,35 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "OrphanedS3Images",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ImageKey = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    ProductId = table.Column<int>(type: "int", nullable: false),
+                    ErrorCode = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    RetryCount = table.Column<int>(type: "int", nullable: false),
+                    LastRetryAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    IsProcessed = table.Column<bool>(type: "bit", nullable: false),
+                    Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    CreatedBy = table.Column<int>(type: "int", nullable: true),
+                    LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    LastModifiedBy = table.Column<int>(type: "int", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OrphanedS3Images", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Tenants",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     ContactEmail = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true),
@@ -304,13 +327,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Code = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     Purity = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
                     WeightInGrams = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
                     PureWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: true),
                     CategoryId = table.Column<int>(type: "int", nullable: false),
                     SellingWeight = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
                     State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    TrashedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     IsPublic = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
@@ -356,6 +380,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     ProductId = table.Column<int>(type: "int", nullable: false),
                     ImageKey = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
                     DisplayOrder = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    OriginalFileName = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     CreatedBy = table.Column<int>(type: "int", nullable: true),
                     LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
@@ -449,6 +474,28 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 columns: new[] { "Provider", "CurrencyCode", "QueryDate" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_OrphanedS3Images_ImageKey",
+                table: "OrphanedS3Images",
+                column: "ImageKey");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrphanedS3Images_IsProcessed",
+                table: "OrphanedS3Images",
+                column: "IsProcessed",
+                filter: "IsProcessed = 0");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrphanedS3Images_IsProcessed_RetryCount",
+                table: "OrphanedS3Images",
+                columns: new[] { "IsProcessed", "RetryCount" },
+                filter: "IsProcessed = 0 AND RetryCount < 5");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrphanedS3Images_ProductId",
+                table: "OrphanedS3Images",
+                column: "ProductId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ProductImages_ImageKey",
                 table: "ProductImages",
                 column: "ImageKey",
@@ -463,6 +510,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_Products_CategoryId",
                 table: "Products",
                 column: "CategoryId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Products_Code",
+                table: "Products",
+                column: "Code");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_IsDeleted",
@@ -544,7 +596,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Tenants_Name",
                 table: "Tenants",
-                column: "Name");
+                column: "Name",
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -567,6 +620,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "ExchangeRates");
+
+            migrationBuilder.DropTable(
+                name: "OrphanedS3Images");
 
             migrationBuilder.DropTable(
                 name: "ProductImages");

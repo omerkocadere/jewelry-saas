@@ -38,7 +38,7 @@ export class Landing {
     if (this.sessionStore.isAuthenticated()) {
       // Check if user has admin role
       if (this.sessionStore.hasRole('SuperAdmin')) {
-        this.router.navigate(['/admin/dashboard']);
+        this.router.navigate(['/platform/dashboard']);
       } else {
         this.router.navigate(['/home']);
       }

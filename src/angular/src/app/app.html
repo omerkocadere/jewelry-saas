@@ -4,7 +4,6 @@
 <!-- 1. Custom Global Dialog (Managed by DialogStore) -->
 <p-dialog
   [visible]="dialog.visible()"
-  (visibleChange)="dialog.close()"
   [modal]="true"
   [resizable]="false"
   [draggable]="false"
@@ -28,6 +27,8 @@
         <i class="pi pi-info-circle text-4xl text-blue-500"></i>
         } @case ('success') {
         <i class="pi pi-check-circle text-4xl text-green-500"></i>
+        } @case ('help') {
+        <i class="pi pi-question-circle text-4xl text-purple-500"></i>
         } }
       </div>
 
@@ -62,7 +63,68 @@
 />
 
 <!-- 3. Confirm Dialog (Managed by ConfirmationHelper) -->
-<p-confirmDialog
-  [blockScroll]="false"
-  styleClass="max-w-sm  sm:max-w-3xl"
-/>
+<p-dialog
+  [visible]="confirmationHelper.visible()"
+  [modal]="true"
+  [closable]="false"
+  [closeOnEscape]="false"
+  [draggable]="false"
+  [resizable]="false"
+  [blockScroll]="true"
+  styleClass="max-w-md overflow-hidden"
+  contentStyleClass="p-0"
+  [showHeader]="false"
+  (visibleChange)="!confirmationHelper.loading() && confirmationHelper.onReject()"
+>
+  <div class="relative">
+    <app-decorative-line [color]="confirmationHelper.config()?.severity || 'info'" />
+
+    <div class="flex flex-col items-center p-8 bg-white rounded-b-lg">
+      <!-- Icon Container -->
+      <div
+        class="w-16 h-16 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
+      >
+        @switch (confirmationHelper.config()?.severity) { @case ('error') {
+        <i class="pi pi-exclamation-triangle text-3xl text-red-500"></i>
+        } @case ('warn') {
+        <i class="pi pi-exclamation-triangle text-3xl text-yellow-500"></i>
+        } @case ('info') {
+        <i class="pi pi-info-circle text-3xl text-blue-500"></i>
+        } @case ('success') {
+        <i class="pi pi-check-circle text-3xl text-green-500"></i>
+        } @case ('help') {
+        <i class="pi pi-question-circle text-3xl text-purple-500"></i>
+        } }
+      </div>
+
+      <!-- Header -->
+      <h2 class="text-2xl font-bold text-slate-800 mb-3">
+        {{ confirmationHelper.config()?.header }}
+      </h2>
+
+      <!-- Message -->
+      <p class="text-slate-500 mb-6">
+        {{ confirmationHelper.config()?.message }}
+      </p>
+
+      <!-- Buttons - Sağa Hizalı -->
+      <div class="flex items-center gap-3 justify-end w-full">
+        <p-button
+          label="Vazgeç"
+          icon="pi pi-times"
+          [outlined]="true"
+          severity="secondary"
+          [disabled]="confirmationHelper.loading()"
+          (onClick)="confirmationHelper.onReject()"
+        />
+        <p-button
+          [label]="confirmationHelper.config()?.acceptLabel || 'Onayla'"
+          [icon]="confirmationHelper.config()?.acceptIcon || 'pi pi-check'"
+          [severity]="confirmationHelper.config()?.acceptSeverity || 'primary'"
+          [loading]="confirmationHelper.loading()"
+          (onClick)="confirmationHelper.onAccept()"
+        />
+      </div>
+    </div>
+  </div>
+</p-dialog>

@@ -9,6 +9,7 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
     public int? StoreId { get; init; }
+    public string? TenantName { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -31,16 +32,13 @@ internal sealed class GetProductsQueryHandler(
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var query = context
             .Products.AsSplitQuery() // Use Split Query to avoid Cartesian Explosion warning
+            .ExcludeTrashed() // Centralized: Exclude Deleted products (see ProductQueryExtensions)
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(
-                request.SearchTerm,
-                p =>
-                    p.Code.Contains(request.SearchTerm!)
-                    || (p.Description != null && p.Description.Contains(request.SearchTerm!))
-            )
+            .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
+            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
             .OrderBy(request.OrderBy ?? "Created desc");
 
         // Use ProjectToPagedAsync for clean pagination with Mapster mapping

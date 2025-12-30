@@ -8,10 +8,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { finalize } from 'rxjs';
-import { Client, TenantDto } from '../../../core/api/api-client';
-import { MessageHelper } from '../../../core/services/message.helper';
-import { ErrorStore } from '../../../core/ui';
-import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
+import { Client, TenantDto } from '../../../../core/api/api-client';
+import { MessageHelper } from '../../../../core/services/message.helper';
+import { ErrorStore } from '../../../../core/ui';
+import { FieldErrors } from '../../../../shared/components/field-errors/field-errors';
 
 @Component({
   selector: 'app-tenant-form-dialog',

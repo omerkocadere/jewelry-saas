@@ -75,6 +75,12 @@ public interface IApplicationDbContext
     DbSet<ProductImage> ProductImages { get; }
 
     /// <summary>
+    /// Orphaned S3 images that failed to delete and need background job retry.
+    /// No tenant isolation - these are cleanup records.
+    /// </summary>
+    DbSet<OrphanedS3Image> OrphanedS3Images { get; }
+
+    /// <summary>
     /// Provides access to database-related information and operations (for execution strategy).
     /// </summary>
     DatabaseFacade Database { get; }

@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { PrimeNGDecorativeLineSeverity } from '@core/types/primeng.types';
 
 /**
  * Decorative gradient top line for cards and dialogs.
@@ -33,14 +34,18 @@ import { Component, input } from '@angular/core';
     <div
       class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-green-600 via-green-400 to-green-600"
     ></div>
+    } @case ('help') {
+    <div
+      class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-purple-600 via-purple-400 to-purple-600"
+    ></div>
     } @default {
     <div
       class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-amber-600 via-yellow-400 to-amber-600"
     ></div>
-    } }
+    }}
   `,
 })
 export class DecorativeLine {
-  /** Color variant: 'default' (amber), 'error', 'warn', 'info', 'success' */
-  readonly color = input<'default' | 'error' | 'warn' | 'info' | 'success'>('default');
+  /** Color variant: 'error' (red), 'warn' (yellow), 'info' (blue), 'success' (green), 'help' (purple) */
+  readonly color = input<PrimeNGDecorativeLineSeverity>();
 }

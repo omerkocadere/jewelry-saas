@@ -1,10 +1,8 @@
 namespace KuyumSmart.Application.Products.TenantCategorySettings;
 
-using KuyumSmart.Domain.Products;
-
 public sealed record GetTenantCategorySettingsQuery : IQuery<List<TenantCategorySettingDto>>;
 
-internal sealed class GetTenantCategorySettingsQueryHandler(IApplicationDbContext context, ITenantService tenantService)
+internal sealed class GetTenantCategorySettingsQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetTenantCategorySettingsQuery, List<TenantCategorySettingDto>>
 {
     public async Task<Result<List<TenantCategorySettingDto>>> Handle(
@@ -12,13 +10,6 @@ internal sealed class GetTenantCategorySettingsQueryHandler(IApplicationDbContex
         CancellationToken cancellationToken
     )
     {
-        var tenantId = tenantService.TenantId;
-
-        if (!tenantId.HasValue)
-        {
-            return Result.Failure<List<TenantCategorySettingDto>>(TenantCategorySettingsErrors.NoTenantContext);
-        }
-
         var settings = await context.TenantCategorySettings.ProjectToListAsync<TenantCategorySettingDto>(
             cancellationToken
         );
