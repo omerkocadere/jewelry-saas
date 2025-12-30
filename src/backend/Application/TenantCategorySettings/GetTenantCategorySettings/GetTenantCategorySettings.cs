@@ -1,4 +1,6 @@
-namespace KuyumSmart.Application.Products.TenantCategorySettings;
+using KuyumSmart.Application.TenantCategorySettings.Common;
+
+namespace KuyumSmart.Application.TenantCategorySettings.GetTenantCategorySettings;
 
 public sealed record GetTenantCategorySettingsQuery : IQuery<List<TenantCategorySettingDto>>;
 

@@ -133,15 +133,11 @@ internal sealed class UpdateProductCommandHandler(
         }
 
         // Determine which existing images to keep
-        var keepIds = new HashSet<int>();
-        foreach (var item in request.ImageOrder)
-        {
-            var parseResult = ImageOrderParser.Parse(item);
-            if (parseResult.IsSuccess && parseResult.Value.IsExisting)
-            {
-                keepIds.Add(parseResult.Value.Id);
-            }
-        }
+        var keepIds = request
+            .ImageOrder.Select(ImageOrderParser.Parse)
+            .Where(r => r.IsSuccess && r.Value.IsExisting)
+            .Select(r => r.Value.Id)
+            .ToHashSet();
 
         // Delete images not in keep list
         var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();

@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.TenantCategorySettings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -69,20 +69,14 @@ namespace KuyumSmart.Infrastructure.Data.Configurations;
 /// </code>
 /// </para>
 /// </remarks>
-public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<TenantCategorySettings>
+public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<TenantCategorySetting>
 {
     /// <summary>
     /// Configures the TenantCategorySettings entity mapping to database table and relationships.
     /// </summary>
     /// <param name="builder">Entity type builder for fluent API configuration.</param>
-    public void Configure(EntityTypeBuilder<TenantCategorySettings> builder)
+    public void Configure(EntityTypeBuilder<TenantCategorySetting> builder)
     {
-        // Table name (default: TenantCategorySettings)
-        builder.ToTable("TenantCategorySettings");
-
-        // Primary key (inherited from BaseAuditableEntity<int>)
-        builder.HasKey(tcs => tcs.Id);
-
         // ProfitMargin: decimal(5,2) for percentage values
         builder.Property(tcs => tcs.ProfitMargin).HasPrecision(5, 2).IsRequired();
 
@@ -102,9 +96,6 @@ public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<Tena
             .WithMany(c => c.TenantCategorySettings)
             .HasForeignKey(tcs => tcs.CategoryId);
 
-        // Audit fields (inherited from BaseAuditableEntity<int>)
-        // Created, CreatedBy, LastModified, LastModifiedBy configured automatically
-
-        builder.HasQueryFilter(tcs => !tcs.Tenant.IsDeleted);
+        // builder.HasQueryFilter(tcs => !tcs.Tenant.IsDeleted);
     }
 }

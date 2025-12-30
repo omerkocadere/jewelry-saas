@@ -1,0 +1,66 @@
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '500px' }"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="false"
+  [dismissableMask]="true"
+  (onHide)="onCancel()"
+>
+  <ng-template pTemplate="header">
+    <div class="flex items-center gap-3">
+      <i class="pi pi-percentage text-primary text-2xl"></i>
+      <div>
+        <h2 class="text-xl font-bold text-surface-900">Kar Marjını Düzenle</h2>
+        @if (category(); as cat) {
+        <p class="text-sm text-surface-600">{{ cat.name }}</p>
+        }
+      </div>
+    </div>
+  </ng-template>
+
+  <form [formGroup]="editForm" (ngSubmit)="onSave()">
+    <div class="flex flex-col gap-2">
+      <label for="profitMargin" class="text-surface-900"> Özel Kar Marjı (%) </label>
+      <p-inputNumber
+        id="profitMargin"
+        formControlName="profitMargin"
+        [min]="0"
+        [minFractionDigits]="2"
+        [maxFractionDigits]="2"
+        suffix="%"
+        placeholder="0.00"
+        [showButtons]="true"
+        [step]="0.5"
+        inputStyleClass="w-full"
+      />
+    </div>
+
+    <p-message severity="warn" icon="pi pi-exclamation-triangle" class="mt-4">
+      <div class="text-sm">
+        Bu değişiklik bu kategorideki <strong>tüm yeni ürünleri</strong> etkileyecektir. Mevcut
+        ürünlerin kar marjları değişmez.
+      </div>
+    </p-message>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <div class="flex justify-end gap-2">
+      <p-button
+        label="İptal"
+        [outlined]="true"
+        severity="secondary"
+        (onClick)="onCancel()"
+        [disabled]="loading()"
+      />
+      <p-button
+        label="Kaydet"
+        icon="pi pi-check"
+        (onClick)="onSave()"
+        [loading]="loading()"
+        [disabled]="editForm.invalid"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

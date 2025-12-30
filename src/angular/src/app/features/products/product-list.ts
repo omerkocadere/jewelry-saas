@@ -45,9 +45,9 @@ import {
     TableStateDirective,
   ],
   providers: [TableState],
-  templateUrl: './products-list.html',
+  templateUrl: './product-list.html',
 })
-export class ProductsListComponent implements OnInit {
+export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly confirmationHelper = inject(ConfirmationHelper);

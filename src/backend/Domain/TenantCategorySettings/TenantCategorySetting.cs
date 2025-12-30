@@ -1,0 +1,15 @@
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Tenants;
+
+namespace KuyumSmart.Domain.TenantCategorySettings;
+
+public class TenantCategorySetting : BaseAuditableEntity<int>, ITenantEntity
+{
+    public int TenantId { get; set; }
+    public int CategoryId { get; set; }
+    public decimal ProfitMargin { get; set; }
+
+    // ============ NAVIGATION PROPERTIES ============
+    public Tenant? Tenant { get; set; }
+    public Category? Category { get; set; }
+}

@@ -40,9 +40,9 @@ import { TableStateDirective } from '@core/ui/table-state.directive';
     TableStateDirective,
   ],
   providers: [TableState],
-  templateUrl: './products-trash.html',
+  templateUrl: './product-trash.html',
 })
-export class ProductsTrashComponent implements OnInit {
+export class ProductTrashComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly messageHelper = inject(MessageHelper);
