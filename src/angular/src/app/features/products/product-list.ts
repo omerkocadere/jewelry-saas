@@ -7,6 +7,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
+import { PageHeaderComponent } from '@shared/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -41,6 +42,7 @@ import {
     ConfirmDialogModule,
     FloatLabelModule,
     CardModule,
+    PageHeaderComponent,
     ProductFormDialog,
     TableStateDirective,
   ],

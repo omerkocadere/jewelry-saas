@@ -3,19 +3,23 @@ import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
+import { TagModule } from 'primeng/tag';
 import { Client, CategoryDto, UpdateTenantCategorySettingCommand } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
+import { PageHeaderComponent } from '@shared/ui';
 import { CategoryMarginEditDialogComponent } from './category-margin-edit-dialog/category-margin-edit-dialog.component';
 import { finalize } from 'rxjs';
 import { CardModule } from 'primeng/card';
+import { PrimeNGTagSeverity } from '@core/types/primeng.types';
 
 interface CategorySettingRow {
   category: CategoryDto;
   tenantProfitMargin: number | null;
   effectiveMargin: number;
   hasOverride: boolean;
+  tagSeverity: PrimeNGTagSeverity;
 }
 
 @Component({
@@ -25,6 +29,8 @@ interface CategorySettingRow {
     TableModule,
     ButtonModule,
     TooltipModule,
+    TagModule,
+    PageHeaderComponent,
     CategoryMarginEditDialogComponent,
     CardModule,
   ],
@@ -50,12 +56,14 @@ export class TenantCategorySettingsComponent {
       const setting = settings.find((s) => s.categoryId === category.id);
       const tenantMargin = setting?.profitMargin ?? null;
       const effectiveMargin = tenantMargin ?? category.defaultProfitMargin;
+      const hasOverride = tenantMargin !== null;
 
       return {
         category,
         tenantProfitMargin: tenantMargin,
         effectiveMargin,
-        hasOverride: tenantMargin !== null,
+        hasOverride,
+        tagSeverity: hasOverride ? 'primary' : 'secondary', // primary (default) if override, secondary if not
       };
     });
   });
@@ -111,9 +119,5 @@ export class TenantCategorySettingsComponent {
         onSuccess: () => this.reloadData(),
       }
     );
-  }
-
-  getMarginBadgeClass(row: CategorySettingRow): string {
-    return row.hasOverride ? 'bg-primary-500 text-white' : 'bg-surface-200 text-surface-700';
   }
 }

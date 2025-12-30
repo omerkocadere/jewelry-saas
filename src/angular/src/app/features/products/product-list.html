@@ -1,16 +1,12 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
-  <div class="flex flex-row gap-3 sm:flex-row justify-between items-center">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Ürün Yönetimi</h1>
-      <p class="text-slate-500 text-sm mt-1">Tüm ürünleri görüntüleyin ve yönetin</p>
-    </div>
+  <app-page-header title="Ürün Yönetimi" subtitle="Tüm ürünleri görüntüleyin ve yönetin">
     @if (sessionStore.isAdmin()) {
-    <div class="flex justify-end gap-2">
+    <ng-template #actions>
       <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
-    </div>
+    </ng-template>
     }
-  </div>
+  </app-page-header>
 
   <!-- Compact Filter Bar: Fixed Grid Layout -->
   <form [formGroup]="filterForm">

@@ -5,10 +5,18 @@ import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { CategoryDto } from '@core/api/api-client';
+import { DialogHeaderComponent } from '@shared/ui';
 
 @Component({
   selector: 'app-category-margin-edit-dialog',
-  imports: [ReactiveFormsModule, DialogModule, ButtonModule, InputNumberModule, MessageModule],
+  imports: [
+    ReactiveFormsModule,
+    DialogModule,
+    ButtonModule,
+    InputNumberModule,
+    MessageModule,
+    DialogHeaderComponent,
+  ],
   templateUrl: './category-margin-edit-dialog.component.html',
 })
 export class CategoryMarginEditDialogComponent {

@@ -1,6 +1,5 @@
 <p-dialog
   [(visible)]="visible"
-  [header]="dialogTitle()"
   [modal]="true"
   [breakpoints]="{ '960px': '75vw', '640px': '100vw' }"
   [style]="{ width: '50vw', maxHeight: '100dvh' }"
@@ -10,6 +9,10 @@
   [dismissableMask]="true"
   (onHide)="onDialogHide()"
 >
+  <ng-template pTemplate="header">
+    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
+  </ng-template>
+
   <!-- Upload Progress Indicator (Sticky at dialog top for mobile visibility) -->
   @if (uploading()) {
   <div class="sticky top-0 z-10 -mx-5 mb-5">

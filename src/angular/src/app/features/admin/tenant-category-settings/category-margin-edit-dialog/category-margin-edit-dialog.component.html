@@ -9,15 +9,11 @@
   (onHide)="onCancel()"
 >
   <ng-template pTemplate="header">
-    <div class="flex items-center gap-3">
-      <i class="pi pi-percentage text-primary text-2xl"></i>
-      <div>
-        <h2 class="text-xl font-bold text-surface-900">Kar Marjını Düzenle</h2>
-        @if (category(); as cat) {
-        <p class="text-sm text-surface-600">{{ cat.name }}</p>
-        }
-      </div>
-    </div>
+    <app-dialog-header
+      icon="pi-percentage"
+      title="Kar Marjını Düzenle"
+      [subtitle]="category()?.name"
+    />
   </ng-template>
 
   <form [formGroup]="editForm" (ngSubmit)="onSave()">

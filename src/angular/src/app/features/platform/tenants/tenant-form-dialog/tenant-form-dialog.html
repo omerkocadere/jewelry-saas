@@ -1,6 +1,5 @@
 <p-dialog
   [(visible)]="visible"
-  [header]="dialogTitle()"
   [modal]="true"
   [closable]="!loading()"
   [closeOnEscape]="!loading()"
@@ -8,6 +7,10 @@
   [draggable]="false"
   [style]="{ width: '600px' }"
 >
+  <ng-template pTemplate="header">
+    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
+  </ng-template>
+
   <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
     <!-- Tenant Name -->
     <div class="flex flex-col gap-2">

@@ -25,6 +25,7 @@ import {
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { MessageHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -71,6 +72,7 @@ const DECIMAL_PRECISION = 2;
     TooltipModule,
     FieldErrors,
     DialogModule,
+    DialogHeaderComponent,
     ProductImageUploadComponent,
   ],
   templateUrl: './product-form-dialog.html',

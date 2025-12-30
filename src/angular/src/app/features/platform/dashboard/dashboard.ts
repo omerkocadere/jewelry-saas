@@ -8,6 +8,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Subject, interval, merge, of } from 'rxjs';
+import { PageHeaderComponent } from '@shared/ui';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { ChartCard, ChartCardConfig } from './chart-card/chart-card';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
@@ -46,6 +47,7 @@ interface HealthStatusDisplay {
     TagModule,
     SkeletonModule,
     ButtonModule,
+    PageHeaderComponent,
     DatePipe,
     SummaryCard,
     ProviderCurrencyCardComponent,

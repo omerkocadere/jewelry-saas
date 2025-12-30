@@ -1,7 +1,7 @@
 /**
  * Base severity values shared by most PrimeNG components
  */
-type BaseSeverity = 'success' | 'secondary' | 'info' | 'warn' | 'contrast';
+type BaseSeverity = 'primary' | 'success' | 'secondary' | 'info' | 'warn' | 'contrast';
 
 /**
  * PrimeNG severity for Message/Toast components

@@ -1,11 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <!-- Page Header -->
-  <div class="flex flex-row gap-3 sm:flex-row justify-between items-center">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Kategori Kar Marjları</h1>
-      <p class="text-slate-500 text-sm mt-1">Kategorilere özel kar marjları belirleyin.</p>
-    </div>
-  </div>
+  <app-page-header
+    title="Kategori Kar Marjları"
+    subtitle="Kategorilere özel kar marjları belirleyin."
+  />
 
   <p-card>
     <!-- Data Table -->
@@ -21,14 +18,16 @@
     >
       <ng-template pTemplate="header">
         <tr>
-          <th pSortableColumn="category.name">Kategori Adı <p-sortIcon field="category.name" /></th>
-          <th pSortableColumn="category.defaultProfitMargin" class="text-center">
+          <th scope="col" pSortableColumn="category.name">
+            Kategori Adı <p-sortIcon field="category.name" />
+          </th>
+          <th scope="col" pSortableColumn="category.defaultProfitMargin" class="text-center">
             Varsayılan Marj (%) <p-sortIcon field="category.defaultProfitMargin" />
           </th>
-          <th pSortableColumn="effectiveMargin" class="text-center">
+          <th scope="col" pSortableColumn="effectiveMargin" class="text-center">
             Geçerli Marj (%) <p-sortIcon field="effectiveMargin" />
           </th>
-          <th class="text-center" style="width: 200px">İşlemler</th>
+          <th scope="col" class="text-center" style="width: 200px">İşlemler</th>
         </tr>
       </ng-template>
 
@@ -41,12 +40,11 @@
             <span class="text-surface-600">{{ row.category.defaultProfitMargin }}%</span>
           </td>
           <td class="text-center">
-            <span
-              class="px-3 py-1.5 rounded-full text-sm font-semibold"
-              [class]="getMarginBadgeClass(row)"
-            >
-              {{ row.effectiveMargin }}%
-            </span>
+            <p-tag
+              [value]="row.effectiveMargin + '%'"
+              [severity]="row.tagSeverity"
+              rounded="true"
+            />
           </td>
           <td class="text-center">
             <div class="flex justify-center gap-2">
@@ -54,7 +52,7 @@
                 icon="pi pi-pencil"
                 [text]="true"
                 [raised]="true"
-                severity="info"
+                severity="secondary"
                 size="small"
                 (onClick)="openEditDialog(row)"
                 pTooltip="Kar Marjını Düzenle"

@@ -42,21 +42,8 @@ export const routes: Routes = [
       },
       {
         path: 'products',
-        loadComponent: () =>
-          import('./features/products/product-list').then((m) => m.ProductListComponent),
-        title: 'Ürünler',
-      },
-      {
-        path: 'products/trash',
-        loadComponent: () =>
-          import('./features/products/product-trash/products-trash').then((m) => m.ProductTrashComponent),
-        title: 'Çöp Kutusu',
-      },
-      {
-        path: 'product',
-        loadComponent: () =>
-          import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
-        title: 'Ürün Detayı',
+        loadChildren: () =>
+          import('./features/products/product.routes').then((m) => m.productRoutes),
       },
       // Platform routes - SuperAdmin only (lazy-loaded)
       {
