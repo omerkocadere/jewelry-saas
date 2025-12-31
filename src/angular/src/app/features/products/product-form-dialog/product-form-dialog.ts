@@ -388,7 +388,7 @@ export class ProductFormDialog implements OnInit {
         // Increase by 1 unit each step
         return current + 1;
       });
-    }, 500); // Increase by 1% every 500ms
+    }, 1000); // Increase by 1% every 500ms
   }
 
   private stopProcessingSimulation() {

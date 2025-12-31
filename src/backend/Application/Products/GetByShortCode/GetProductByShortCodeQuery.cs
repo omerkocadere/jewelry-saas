@@ -34,7 +34,7 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// - Uses IgnoreQueryFilters() to bypass tenant filter
 /// </para>
 /// </remarks>
-public sealed record GetProductByShortCodeQuery(string ShortCode) : IQuery<ProductDto>, ITenantScoped;
+public sealed record GetProductByShortCodeQuery(string ShortCode) : IQuery<ProductDto>;
 
 internal sealed class GetProductByShortCodeQueryHandler(
     IApplicationDbContext context,
@@ -55,11 +55,15 @@ internal sealed class GetProductByShortCodeQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.InvalidShortCode);
         }
 
-        // 2. Data Fetching (Parallel Execution Opportunity)
-        // Exchange rate and product data are independent, so we separate them logically instead of waiting sequentially.
-        var exchangeRateTask = exchangeRateService.GetCurrentGoldRateAsync();
+        // 2. Get Exchange Rate
+        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
+        if (rateResult.IsFailure)
+        {
+            return Result.Failure<ProductDto>(rateResult.Error);
+        }
 
-        var productTask = context
+        // 3. Data Fetching (sequential to avoid DbContext concurrency)
+        var product = await context
             .Products.AsNoTracking() // Performance boost for read-only queries (disables Change Tracker)
             .IgnoreQueryFilters()
             .Include(p => p.Tenant)
@@ -68,17 +72,10 @@ internal sealed class GetProductByShortCodeQueryHandler(
             .Where(p => !p.IsDeleted)
             .FirstOrDefaultAsync(p => p.Id == decoded.ProductId && p.TenantId == decoded.TenantId, cancellationToken);
 
-        await Task.WhenAll(exchangeRateTask, productTask);
-
-        var rateResult = await exchangeRateTask;
-        var product = await productTask;
-
-        if (rateResult.IsFailure)
-            return Result.Failure<ProductDto>(rateResult.Error);
         if (product is null)
             return Result.Failure<ProductDto>(ProductErrors.GetByShortCodeNotFound);
 
-        // 3. Authorization Logic
+        // 4. Authorization Logic
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == product.TenantId;
 
         // Guard Clause: If access is not permitted, return immediately
@@ -87,7 +84,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ProductNotAccessible);
         }
 
-        // 4. Mapping & Enrichment
+        // 5. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
 
         // Domain Logic: Price Calculation
