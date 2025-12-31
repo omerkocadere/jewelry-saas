@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.Common;
@@ -170,7 +171,33 @@ public class ProductDto
     /// for informational purposes.
     /// </para>
     /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TenantName { get; set; }
+
+    /// <summary>
+    /// Indicates whether the current user is the owner of this product.
+    /// Used for conditional UI rendering (edit buttons, warnings) in the frontend.
+    /// Populated only in GetProductByShortCodeQuery for public access scenarios.
+    /// </summary>
+    /// <remarks>
+    /// <b>Security Rationale:</b>
+    /// This boolean flag prevents leaking tenant information (TenantId/TenantName)
+    /// to anonymous users while still enabling owner-specific UI features.
+    /// Backend calculates this value; frontend reads it (single source of truth).
+    /// </remarks>
+    public bool IsOwner { get; set; }
+
+    /// <summary>
+    /// Warning messages for product owners/admins when product is not publicly accessible.
+    /// Provides actionable feedback about why the product cannot be accessed publicly.
+    /// Empty for anonymous users (security - no information disclosure).
+    /// Populated for authenticated owners with specific business logic reasons.
+    /// </summary>
+    /// <example>
+    /// ["Ürün Taslak durumunda ve halka açık erişime kapalı."]
+    /// </example>
+    public List<string> AccessWarnings { get; set; } = [];
+
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }
