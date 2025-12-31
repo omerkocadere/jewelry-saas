@@ -157,10 +157,9 @@ export class ProductFormDialog implements OnInit {
       const isVisible = this.visible();
       const id = this.productId();
 
-      // Dialog açıksa ve ID varsa ürünü yükle
+      // If dialog open & has ID, load product
       if (isVisible && id) {
-        // DEFENSIVE PROGRAMMING: untracked kullanmak, loadProduct içindeki olası sinyal değişimlerinin
-        // bu effect'i tekrar tetiklemesini engeller (loop koruması)
+        // Use untracked to prevent effect loop from loadProduct signal changes
         untracked(() => {
           this.loadProduct(id);
         });

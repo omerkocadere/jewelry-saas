@@ -6,8 +6,10 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
-public class TenantValidationBehaviour<TRequest, TResponse>(ICurrentUser currentUser)
-    : IPipelineBehavior<TRequest, TResponse>
+public class TenantValidationBehaviour<TRequest, TResponse>(
+    ICurrentUser currentUser,
+    ILogger<TenantValidationBehaviour<TRequest, TResponse>> logger
+) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
     where TResponse : class
 {
@@ -31,11 +33,15 @@ public class TenantValidationBehaviour<TRequest, TResponse>(ICurrentUser current
         // Should never happen in normal flow (auth should set TenantId)
         if (!tenantId.HasValue)
         {
-            throw new UnauthorizedAccessException(
-                "Tenant context is required for this operation. "
-                    + $"Request type: {typeof(TRequest).Name}. "
-                    + "This indicates a security configuration issue."
+            // Log detailed diagnostic information server-side for debugging
+            logger.LogError(
+                "Tenant context missing for tenant-scoped operation. Request type: {RequestType}, User: {UserId}",
+                typeof(TRequest).Name,
+                currentUser.UserId
             );
+
+            // Throw generic exception without internal details to prevent information disclosure
+            throw new UnauthorizedAccessException("Tenant context is required for this operation.");
         }
 
         return await next(cancellationToken);

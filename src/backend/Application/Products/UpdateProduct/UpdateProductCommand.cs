@@ -132,12 +132,18 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Success();
         }
 
+        // Parse and validate all image order entries
+        var parseResults = request.ImageOrder.Select(ImageOrderParser.Parse).ToList();
+
+        // Check for any parse failures to prevent silent data corruption
+        var firstFailure = parseResults.FirstOrDefault(r => r.IsFailure);
+        if (firstFailure is not null)
+        {
+            return Result.Failure(firstFailure.Error);
+        }
+
         // Determine which existing images to keep
-        var keepIds = request
-            .ImageOrder.Select(ImageOrderParser.Parse)
-            .Where(r => r.IsSuccess && r.Value.IsExisting)
-            .Select(r => r.Value.Id)
-            .ToHashSet();
+        var keepIds = parseResults.Where(r => r.Value.IsExisting).Select(r => r.Value.Id).ToHashSet();
 
         // Delete images not in keep list
         var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
