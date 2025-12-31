@@ -31,6 +31,7 @@ public class ProductImageDto
     /// Example: "123/products/456/abc123"
     /// Used for: Image deletion, main image setting, reordering.
     /// </summary>
+    [JsonIgnore]
     public string ImageKey { get; set; } = string.Empty;
 
     public string OriginalFileName { get; set; } = string.Empty;

@@ -2703,6 +2703,8 @@ export interface ProductDto {
     images: ProductImageDto[] | undefined;
     shortCode: string;
     tenantName: string | undefined;
+    isOwner: boolean;
+    accessWarnings: string[];
     storeId: number;
     storeName: string;
 

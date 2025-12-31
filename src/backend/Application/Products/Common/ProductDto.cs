@@ -117,22 +117,6 @@ public class ProductDto
     /// <b>Fallback:</b> If no images exist, null is returned (frontend shows placeholder).
     /// </remarks>
     public string? MainImageUrl { get; set; }
-
-    /// <summary>
-    /// Optional: Full image details with all size variants (Small, Medium, Large, Original).
-    /// Only populated by GetByIdQuery for admin/edit pages where all sizes are needed.
-    /// null for list queries (GetProductsQuery) to reduce payload size.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Usage:</b>
-    /// <list type="bullet">
-    ///   <item><description>Image galleries with zoom (Original)</description></item>
-    ///   <item><description>Admin edit forms (all variants)</description></item>
-    ///   <item><description>Download/print features (Original)</description></item>
-    /// </list>
-    /// </para>
-    /// </remarks>
     public List<ProductImageDto>? Images { get; set; }
 
     /// <summary>
