@@ -6,7 +6,6 @@ import { ImageModule } from 'primeng/image';
 import { Skeleton } from 'primeng/skeleton';
 import { ApiException, Client, ProductDto } from '../../core/api/api-client';
 import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
-import { DEMO_SHORT_CODES } from '../../shared/constants/demo.constants';
 
 @Component({
   selector: 'app-product-detail',
@@ -24,44 +23,8 @@ export class ProductDetail implements OnInit {
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
 
-  /** Demo mode - determined by route data, uses public endpoint (TenantId=1) */
-  readonly isDemoMode = signal<boolean>(false);
-
-  /** Demo product short codes for navigation */
-  readonly demoShortCodes = DEMO_SHORT_CODES;
-
-  /** Current short code */
-  readonly currentShortCode = signal<string>('');
-
-  /** Current index in demo products (0-based) */
-  readonly currentIndex = computed(() =>
-    Math.max(0, this.demoShortCodes.indexOf(this.currentShortCode()))
-  );
-
-  /** Can navigate to previous */
-  readonly canGoPrev = computed(() => this.currentIndex() > 0);
-
-  /** Can navigate to next */
-  readonly canGoNext = computed(() => this.currentIndex() < this.demoShortCodes.length - 1);
-
-  /** Keyboard navigation for demo mode */
-  @HostListener('window:keydown', ['$event'])
-  handleKeyboard(event: KeyboardEvent) {
-    if (!this.isDemoMode() || this.loading()) return;
-
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.goPrev();
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.goNext();
-    }
-  }
-
   ngOnInit() {
-    // Check if this is demo mode from route data
-    this.isDemoMode.set(this.route.snapshot.data['demo'] === true);
-
+    // Get shortCode from query params
     const shortCode = this.route.snapshot.queryParamMap.get('sc');
 
     if (!shortCode) {
@@ -70,7 +33,6 @@ export class ProductDetail implements OnInit {
       return;
     }
 
-    this.currentShortCode.set(shortCode);
     this.loadProduct(shortCode);
   }
 
@@ -78,14 +40,7 @@ export class ProductDetail implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    // Choose endpoint based on mode:
-    // - Demo: Public endpoint, TenantId=1, no auth required
-    // - Normal: Auth required, user's tenant
-    const request$ = this.isDemoMode()
-      ? this.client.getDemoProductByShortCode(shortCode)
-      : this.client.getProductByShortCode(shortCode);
-
-    console.log('Loading product with short code:', shortCode, 'Demo mode:', this.isDemoMode());
+    const request$ = this.client.getProductByShortCode(shortCode);
 
     request$.subscribe({
       next: (product) => {
@@ -121,28 +76,5 @@ export class ProductDetail implements OnInit {
 
   formatWeight(weight: number): string {
     return `${weight.toFixed(3)} gr`;
-  }
-
-  /** Navigate to previous demo product */
-  goPrev(): void {
-    if (!this.canGoPrev()) return;
-    this.navigateToProduct(this.demoShortCodes[this.currentIndex() - 1]);
-  }
-
-  /** Navigate to next demo product */
-  goNext(): void {
-    if (!this.canGoNext()) return;
-    this.navigateToProduct(this.demoShortCodes[this.currentIndex() + 1]);
-  }
-
-  /** Navigate to a specific demo product */
-  navigateToProduct(shortCode: string): void {
-    this.currentShortCode.set(shortCode);
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { sc: shortCode },
-      queryParamsHandling: 'merge',
-    });
-    this.loadProduct(shortCode);
   }
 }
