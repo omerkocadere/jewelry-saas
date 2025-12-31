@@ -1,6 +1,5 @@
 <p-dialog
   [(visible)]="visible"
-  [header]="dialogTitle()"
   [modal]="true"
   [breakpoints]="{ '960px': '75vw', '640px': '100vw' }"
   [style]="{ width: '50vw', maxHeight: '100dvh' }"
@@ -8,7 +7,12 @@
   [resizable]="false"
   [closable]="false"
   [dismissableMask]="true"
+  (onHide)="onDialogHide()"
 >
+  <ng-template pTemplate="header">
+    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
+  </ng-template>
+
   <!-- Upload Progress Indicator (Sticky at dialog top for mobile visibility) -->
   @if (uploading()) {
   <div class="sticky top-0 z-10 -mx-5 mb-5">
@@ -247,13 +251,7 @@
     </p-floatlabel>
 
     <!-- Image Upload Component -->
-    <app-product-image-upload
-      #imageUpload
-      [isEditMode]="isEditMode()"
-      [loading]="loading()"
-      [showSkeletons]="loading() && isEditMode()"
-      [skeletonCount]="existingImageCount()"
-    />
+    <app-product-image-upload #imageUpload [isEditMode]="isEditMode()" [loading]="loading()" />
 
     <!-- Action Buttons (Improved) -->
     <div class="flex justify-end gap-3 pt-3 border-t border-surface-200">
@@ -269,7 +267,7 @@
       <p-button
         type="submit"
         [label]="isEditMode() ? 'Güncelle' : 'Kaydet'"
-        [icon]="uploading() ? 'pi pi-spin pi-cog' : 'pi pi-check'"
+        [icon]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
         [loading]="loading()"
         [disabled]="isFormDisabled()"
         styleClass="flex-1 md:flex-none"

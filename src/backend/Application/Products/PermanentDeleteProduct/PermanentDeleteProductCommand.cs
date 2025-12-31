@@ -20,7 +20,7 @@ namespace KuyumSmart.Application.Products.PermanentDeleteProduct;
 /// - Cleanup operation for data retention policy
 /// </para>
 /// </remarks>
-public sealed record PermanentDeleteProductCommand(int Id) : ICommand;
+public sealed record PermanentDeleteProductCommand(int Id) : ICommand, ITenantScoped;
 
 internal sealed class PermanentDeleteProductCommandHandler(
     IApplicationDbContext context,

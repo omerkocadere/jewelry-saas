@@ -143,11 +143,11 @@ export class Client {
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
-        } else if (status === 403) {
+        } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -169,13 +169,14 @@ export class Client {
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param storeId (optional) 
+     * @param tenantName (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -193,6 +194,10 @@ export class Client {
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (tenantName === null)
+            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
+        else if (tenantName !== undefined)
+            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -257,12 +262,6 @@ export class Client {
             let result401: any = null;
             result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Unauthorized", status, _responseText, _headers, result401);
-            }));
-        } else if (status === 403) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -673,18 +672,23 @@ export class Client {
     /**
      * Get products in trash
      * @param storeId (optional) 
+     * @param tenantName (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (tenantName === null)
+            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
+        else if (tenantName !== undefined)
+            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -964,7 +968,7 @@ export class Client {
      * @return OK
      */
     getStores(): Observable<StoreDto[]> {
-        let url_ = this.baseUrl + "/api/Products/stores";
+        let url_ = this.baseUrl + "/api/Stores/stores";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1021,7 +1025,7 @@ export class Client {
      * @return OK
      */
     getTenantCategorySettings(): Observable<TenantCategorySettingDto[]> {
-        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1074,11 +1078,11 @@ export class Client {
     }
 
     /**
-     * Update tenant-specific category profit margins
+     * Update tenant-specific profit margin for a category
      * @return No Content
      */
-    updateTenantCategorySettings(body: UpdateTenantCategorySettingsCommand): Observable<void> {
-        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+    updateTenantCategorySetting(body: UpdateTenantCategorySettingCommand): Observable<void> {
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1093,11 +1097,11 @@ export class Client {
         };
 
         return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processUpdateTenantCategorySettings(response_);
+            return this.processUpdateTenantCategorySetting(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processUpdateTenantCategorySettings(response_ as any);
+                    return this.processUpdateTenantCategorySetting(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -1106,7 +1110,7 @@ export class Client {
         }));
     }
 
-    protected processUpdateTenantCategorySettings(response: HttpResponseBase): Observable<void> {
+    protected processUpdateTenantCategorySetting(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1122,6 +1126,75 @@ export class Client {
             let result400: any = null;
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Remove tenant-specific profit margin override
+     * @return No Content
+     */
+    removeTenantCategorySetting(categoryId: number): Observable<void> {
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings/{categoryId}";
+        if (categoryId === undefined || categoryId === null)
+            throw new globalThis.Error("The parameter 'categoryId' must be defined.");
+        url_ = url_.replace("{categoryId}", encodeURIComponent("" + categoryId));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processRemoveTenantCategorySetting(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processRemoveTenantCategorySetting(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processRemoveTenantCategorySetting(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -2629,6 +2702,7 @@ export interface ProductDto {
     mainImageUrl: string | undefined;
     images: ProductImageDto[] | undefined;
     shortCode: string;
+    tenantName: string | undefined;
     storeId: number;
     storeName: string;
 
@@ -2776,8 +2850,9 @@ export interface UpdateProductCommand {
     [key: string]: any;
 }
 
-export interface UpdateTenantCategorySettingsCommand {
-    settings: TenantCategorySettingDto[];
+export interface UpdateTenantCategorySettingCommand {
+    categoryId: number;
+    profitMargin: number;
 
     [key: string]: any;
 }

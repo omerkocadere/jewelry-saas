@@ -4,6 +4,7 @@ using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -51,7 +52,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<Category> Categories => Set<Category>();
-    public DbSet<TenantCategorySettings> TenantCategorySettings => Set<TenantCategorySettings>();
+    public DbSet<TenantCategorySetting> TenantCategorySettings => Set<TenantCategorySetting>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
 

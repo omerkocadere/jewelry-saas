@@ -1,30 +1,25 @@
 import { Routes } from '@angular/router';
-import { superAdminGuard } from '@core/auth';
+import { adminGuard } from '@core/auth';
 
 /**
- * Admin Module Routes - SuperAdmin only
+ * Admin Module Routes - Tenant Admins only
  *
- * All routes in this module require SuperAdmin role.
+ * All routes in this module require Admin role (tenant-level).
  * Guard is applied at parent level for all child routes.
  */
 export const adminRoutes: Routes = [
   {
     path: '',
-    canActivate: [superAdminGuard],
-    title: 'Admin Paneli',
+    canActivate: [adminGuard],
     children: [
       {
-        path: 'dashboard',
-        loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
-        title: 'Dashboard',
+        path: 'tenant-category-settings',
+        loadComponent: () =>
+          import('./tenant-category-settings/tenant-category-settings').then(
+            (m) => m.TenantCategorySettingsComponent
+          ),
+        title: 'Kategori Kar Marjları',
       },
-      {
-        path: 'tenants',
-        loadComponent: () => import('./tenants/tenants').then((m) => m.Tenants),
-        title: 'Tenant Yönetimi',
-      },
-      // Default redirect to dashboard
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },
 ];

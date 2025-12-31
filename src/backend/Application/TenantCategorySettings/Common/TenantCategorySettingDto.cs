@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Products.TenantCategorySettings;
+namespace KuyumSmart.Application.TenantCategorySettings.Common;
 
 /// <summary>
 /// DTO for tenant-specific category profit margin overrides.

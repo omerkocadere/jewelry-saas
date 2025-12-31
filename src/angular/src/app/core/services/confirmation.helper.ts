@@ -64,7 +64,7 @@ export class ConfirmationHelper {
    */
   confirmRemove(
     operation: () => Observable<unknown>,
-    options?: { message?: string; header?: string }
+    options?: { message?: string; header?: string; onSuccess?: () => void }
   ): void {
     this.showDialog({
       header: options?.header ?? 'Kaldırma Onayı',
@@ -76,6 +76,7 @@ export class ConfirmationHelper {
       acceptSeverity: 'danger',
       operation,
       successMessage: 'Kayıt başarıyla kaldırıldı',
+      onSuccessCallback: options?.onSuccess,
     });
   }
 

@@ -98,7 +98,7 @@
           class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[300px]"
         >
           <img
-            [src]="getImageSrc(product()!.imageBase64)"
+            [src]="getImageSrc(product()!['imageBase64'])"
             [alt]="product()!.code"
             class="absolute inset-0 w-full h-full object-cover object-center"
           />
@@ -138,7 +138,7 @@
               <span
                 class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
               >
-                {{ product()!.tenantName }}
+                {{ product()!['tenantName'] }}
               </span>
             </div>
           </div>
@@ -153,7 +153,7 @@
                   class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
                 >
                   <div class="text-xs text-slate-600 font-medium mb-1">Kategori</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.category }}</div>
+                  <div class="text-sm text-slate-900 font-bold">{{ product()!['category'] }}</div>
                 </div>
 
                 <!-- Ürün Kodu -->

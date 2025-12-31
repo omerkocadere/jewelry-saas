@@ -29,16 +29,16 @@ export class CurrencyStatusCard {
   /**
    * Status info based on ProviderStatus and rejection reason
    */
-  readonly statusInfo = computed(() => {
+  readonly statusInfo = computed<{ label: string; severity: 'success' | 'warn' | 'danger' }>(() => {
     const status = this.data().status;
     const isActive = this.data().isActive;
     const rejectionReason = this.data().rejectionReason;
 
     if (status === 'Valid') {
       if (rejectionReason) {
-        return { label: 'Uyarı', severity: 'warn' as PrimeNGTagSeverity };
+        return { label: 'Uyarı', severity: 'warn' };
       } else {
-        return { label: isActive ? 'Aktif' : 'Yedek', severity: 'success' as PrimeNGTagSeverity };
+        return { label: isActive ? 'Aktif' : 'Yedek', severity: 'success' };
       }
     }
 
@@ -56,7 +56,7 @@ export class CurrencyStatusCard {
       default:
         label = 'Bekleniyor';
     }
-    return { label, severity: 'danger' as PrimeNGTagSeverity };
+    return { label, severity: 'danger' };
   });
 
   /**

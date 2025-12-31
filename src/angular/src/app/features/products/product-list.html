@@ -1,24 +1,20 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
-  <div class="flex flex-row gap-3 sm:flex-row justify-between items-center">
-    <div>
-      <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Ürün Yönetimi</h1>
-      <p class="text-slate-500 text-sm mt-1">Tüm ürünleri görüntüleyin ve yönetin</p>
-    </div>
+  <app-page-header title="Ürün Yönetimi" subtitle="Tüm ürünleri görüntüleyin ve yönetin">
     @if (sessionStore.isAdmin()) {
-    <div class="flex justify-end gap-2">
+    <ng-template #actions>
       <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
-    </div>
+    </ng-template>
     }
-  </div>
+  </app-page-header>
 
   <!-- Compact Filter Bar: Fixed Grid Layout -->
   <form [formGroup]="filterForm">
     <div
       class="grid grid-cols-1 gap-2"
       [class]="
-        gridCount() === 5
-          ? 'sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5'
+        gridCount() === 6
+          ? 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
           : 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
       "
     >
@@ -34,6 +30,16 @@
       </p-iconfield>
 
       <!-- Secondary filters (auto-grid) -->
+      <p-select
+        formControlName="categoryId"
+        [options]="lookupService.categories()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Kategori"
+        [showClear]="true"
+        class="w-full"
+      />
+
       <p-select
         formControlName="state"
         [options]="stateOptions"
@@ -73,9 +79,9 @@
       <div
         class="flex gap-2 justify-end"
         [class]="
-          gridCount() === 5
-            ? 'sm:col-span-2 md:col-span-4 xl:col-span-4 2xl:col-span-1'
-            : 'md:col-span-3 xl:col-span-5'
+          gridCount() === 6
+            ? 'md:col-span-3 xl:col-span-5'
+            : 'sm:col-span-2 md:col-span-2 xl:col-span-4'
         "
       >
         <p-button
@@ -187,7 +193,7 @@
             </div>
             }
           </td>
-          <td>{{ product.code }}</td>
+          <td class="font-mono font-semibold">{{ product.code }}</td>
           <td>{{ product.purity }}</td>
           <td>
             <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />

@@ -4,7 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { filter } from 'rxjs';
-import { getMenuItems, getUserRoleBadge, NavMenuItem } from '../../shared/constants/menu-items';
+import { getMenuItems, NavMenuItem } from '../../shared/constants/menu-items';
 import { AuthService } from '../auth/auth.service';
 import { NavigationStore, SessionStore } from '../state';
 
@@ -36,7 +36,6 @@ export class AppShellComponent {
   // Direct user signal access
   readonly user = this.sessionStore.user;
   readonly userInitials = this.sessionStore.userInitials;
-  readonly roleBadge = computed(() => getUserRoleBadge(this.sessionStore));
 
   // Toggle button rotation
   readonly toggleRotation = computed(() =>

@@ -8,6 +8,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { PageHeaderComponent } from '@shared/ui';
 import { Client, TenantDto, ToggleTenantStatusCommand } from '../../../core/api/api-client';
 import { ConfirmationHelper } from '../../../core/services';
 import { TableState } from '../../../core/ui';
@@ -26,6 +27,7 @@ import { TableStateDirective } from '@core/ui/table-state.directive';
     FloatLabelModule,
     SelectModule,
     TooltipModule,
+    PageHeaderComponent,
     TenantFormDialog,
     TableStateDirective,
   ],

@@ -7,6 +7,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
+import { PageHeaderComponent } from '@shared/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -41,13 +42,14 @@ import {
     ConfirmDialogModule,
     FloatLabelModule,
     CardModule,
+    PageHeaderComponent,
     ProductFormDialog,
     TableStateDirective,
   ],
   providers: [TableState],
-  templateUrl: './products-list.html',
+  templateUrl: './product-list.html',
 })
-export class ProductsListComponent implements OnInit {
+export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly confirmationHelper = inject(ConfirmationHelper);
@@ -83,8 +85,8 @@ export class ProductsListComponent implements OnInit {
 
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
-      ? Object.keys(this.filterForm.controls).length
-      : Math.max(1, Object.keys(this.filterForm.controls).length - 1)
+      ? Object.keys(this.filterForm.controls).length + 1
+      : Object.keys(this.filterForm.controls).length
   );
 
   ngOnInit() {

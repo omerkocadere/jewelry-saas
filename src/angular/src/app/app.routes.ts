@@ -41,16 +41,20 @@ export const routes: Routes = [
         title: 'Ana Sayfa',
       },
       {
-        path: 'product',
-        loadComponent: () =>
-          import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
-        title: 'Ürün Detayı',
+        path: 'products',
+        loadChildren: () =>
+          import('./features/products/product.routes').then((m) => m.productRoutes),
       },
-      // Admin routes - SuperAdmin only (lazy-loaded)
+      // Platform routes - SuperAdmin only (lazy-loaded)
+      {
+        path: 'platform',
+        loadChildren: () =>
+          import('./features/platform/platform.routes').then((m) => m.platformRoutes),
+      },
+      // Admin routes - Tenant Admins (lazy-loaded)
       {
         path: 'admin',
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
-        title: 'Admin Paneli',
       },
     ],
   },

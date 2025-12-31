@@ -45,7 +45,7 @@ export interface ImageChangeEvent {
 @Component({
   selector: 'app-product-image-upload',
   standalone: true,
-  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard, Skeleton],
+  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
   templateUrl: './product-image-upload.html',
 })
 export class ProductImageUploadComponent {
@@ -53,8 +53,6 @@ export class ProductImageUploadComponent {
 
   readonly isEditMode = input<boolean>(false);
   readonly loading = input<boolean>(false);
-  readonly showSkeletons = input<boolean>(false);
-  readonly skeletonCount = input<number>(0);
   readonly imagesChange = output<ImageChangeEvent>();
 
   private readonly messageHelper = inject(MessageHelper);

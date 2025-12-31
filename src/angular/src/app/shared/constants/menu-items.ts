@@ -25,6 +25,22 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
     },
   ];
 
+  // Tenant Management menu for Admin role (with nested children)
+  if (session.isAdmin()) {
+    items.push({
+      label: 'Yönetim',
+      icon: 'pi pi-cog',
+      expanded: false,
+      children: [
+        {
+          label: 'Kategori Kar Marjları',
+          icon: 'pi pi-percentage',
+          routerLink: '/admin/tenant-category-settings',
+        },
+      ],
+    });
+  }
+
   // Platform Management menu for SuperAdmin only (with nested children)
   if (session.isSuperAdmin()) {
     items.push({
@@ -35,30 +51,16 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
         {
           label: 'Dashboard',
           icon: 'pi pi-chart-line',
-          routerLink: '/admin/dashboard',
+          routerLink: '/platform/dashboard',
         },
         {
           label: 'Tenant Yönetimi',
           icon: 'pi pi-building',
-          routerLink: '/admin/tenants',
+          routerLink: '/platform/tenants',
         },
       ],
     });
   }
 
   return items;
-}
-
-/**
- * Get user badge label based on roles
- * Used for displaying role badges in navigation
- */
-export function getUserRoleBadge(session: SessionStore): string | null {
-  if (session.isSuperAdmin()) {
-    return 'Super Admin';
-  }
-  if (session.isAdmin()) {
-    return 'Admin';
-  }
-  return null;
 }

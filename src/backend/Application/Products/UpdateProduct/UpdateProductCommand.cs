@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-public sealed class UpdateProductCommand : ICommand
+public sealed class UpdateProductCommand : ICommand, ITenantScoped
 {
     /// <summary>
     /// Product ID from route parameter. Set by endpoint, not from form data.
@@ -132,16 +132,18 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Success();
         }
 
-        // Determine which existing images to keep
-        var keepIds = new HashSet<int>();
-        foreach (var item in request.ImageOrder)
+        // Parse and validate all image order entries
+        var parseResults = request.ImageOrder.Select(ImageOrderParser.Parse).ToList();
+
+        // Check for any parse failures to prevent silent data corruption
+        var firstFailure = parseResults.FirstOrDefault(r => r.IsFailure);
+        if (firstFailure is not null)
         {
-            var parseResult = ImageOrderParser.Parse(item);
-            if (parseResult.IsSuccess && parseResult.Value.IsExisting)
-            {
-                keepIds.Add(parseResult.Value.Id);
-            }
+            return Result.Failure(firstFailure.Error);
         }
+
+        // Determine which existing images to keep
+        var keepIds = parseResults.Where(r => r.Value.IsExisting).Select(r => r.Value.Id).ToHashSet();
 
         // Delete images not in keep list
         var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();

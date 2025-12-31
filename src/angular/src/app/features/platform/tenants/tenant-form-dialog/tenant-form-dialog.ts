@@ -12,6 +12,7 @@ import { Client, TenantDto } from '../../../../core/api/api-client';
 import { MessageHelper } from '../../../../core/services/message.helper';
 import { ErrorStore } from '../../../../core/ui';
 import { FieldErrors } from '../../../../shared/components/field-errors/field-errors';
+import { DialogHeaderComponent } from '../../../../shared/ui';
 
 @Component({
   selector: 'app-tenant-form-dialog',
@@ -25,6 +26,7 @@ import { FieldErrors } from '../../../../shared/components/field-errors/field-er
     TextareaModule,
     MessageModule,
     FieldErrors,
+    DialogHeaderComponent,
   ],
   templateUrl: './tenant-form-dialog.html',
 })

@@ -1,9 +1,17 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Application.Products.CreateProduct;
+using KuyumSmart.Application.Products.DeleteProduct;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetByShortCode;
+using KuyumSmart.Application.Products.GetCategories;
+using KuyumSmart.Application.Products.GetDeletedProducts;
 using KuyumSmart.Application.Products.GetProducts;
+using KuyumSmart.Application.Products.PermanentDeleteProduct;
+using KuyumSmart.Application.Products.RestoreProduct;
+using KuyumSmart.Application.Products.UpdateProduct;
+using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -20,16 +28,13 @@ public class Products : EndpointGroupBase
             )
             .Produces<ProductDto>(200)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .AllowAnonymous();
 
         groupBuilder
             .MapGet(GetProducts, string.Empty)
             .WithName("GetProducts")
             .WithSummary("Get product list (paginated)")
-            .WithDescription(
-                "Authenticated endpoint. Regular users can only see products belonging to their own tenant. SuperAdmin (TenantId=null) can see all tenants' products (global query filter is automatically bypassed)."
-            )
             .Produces<PaginatedList<ProductDto>>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
@@ -38,10 +43,76 @@ public class Products : EndpointGroupBase
             .MapGet(GetProductById, "{id:int}")
             .WithName("GetProductById")
             .WithSummary("Get product details by ID")
-            .WithDescription("Authenticated endpoint. Returns product details with all image sizes.")
             .Produces<ProductDto>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapPost(CreateProduct, string.Empty)
+            .WithName("CreateProduct")
+            .WithSummary("Create a new product")
+            .DisableAntiforgery()
+            .Produces<int>(201)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
+        groupBuilder
+            .MapPut(UpdateProduct, "{id:int}")
+            .WithName("UpdateProduct")
+            .WithSummary("Update an existing product (including images)")
+            .DisableAntiforgery()
+            .Produces(204)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+
+        groupBuilder
+            .MapDelete(DeleteProduct, "{id:int}")
+            .WithName("DeleteProduct")
+            .WithSummary("Move product to trash (soft delete)")
+            .Produces(204)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+
+        // Trash endpoints
+        groupBuilder
+            .MapGet(GetDeletedProducts, "trash")
+            .WithName("GetDeletedProducts")
+            .WithSummary("Get products in trash")
+            .Produces<PaginatedList<DeletedProductDto>>(200)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapPost(RestoreProduct, "trash/{id:int}/restore")
+            .WithName("RestoreProduct")
+            .WithSummary("Restore product from trash")
+            .Produces(204)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+
+        groupBuilder
+            .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
+            .WithName("PermanentDeleteProduct")
+            .WithSummary("Permanently delete product (soft delete)")
+            .Produces(204)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+
+        // Helper endpoints for dropdown data
+        groupBuilder
+            .MapGet(GetCategories, "categories")
+            .WithName("GetCategories")
+            .WithSummary("Get all categories")
+            .Produces<List<CategoryDto>>(200)
             .RequireAuthorization();
     }
 
@@ -60,6 +131,51 @@ public class Products : EndpointGroupBase
     private static async Task<IResult> GetProductById(ISender sender, int id)
     {
         var result = await sender.Send(new GetProductByIdQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> CreateProduct(ISender sender, [FromForm] CreateProductCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(id => Results.Created($"/api/products/{id}", id), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> UpdateProduct(ISender sender, int id, [FromForm] UpdateProductCommand command)
+    {
+        // Set Id from route parameter
+        command.Id = id;
+
+        var result = await sender.Send(command);
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> DeleteProduct(ISender sender, int id)
+    {
+        var result = await sender.Send(new DeleteProductCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> GetDeletedProducts(ISender sender, [AsParameters] GetDeletedProductsQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> RestoreProduct(ISender sender, int id)
+    {
+        var result = await sender.Send(new RestoreProductCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> PermanentDeleteProduct(ISender sender, int id)
+    {
+        var result = await sender.Send(new PermanentDeleteProductCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> GetCategories(ISender sender)
+    {
+        var result = await sender.Send(new GetCategoriesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 }

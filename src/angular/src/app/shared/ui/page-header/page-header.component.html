@@ -1,0 +1,13 @@
+<div class="flex flex-row gap-3 justify-between items-center">
+  <div>
+    <h1 class="text-xl sm:text-2xl font-bold text-slate-800">{{ title() }}</h1>
+    @if (subtitle()) {
+    <p class="text-slate-500 text-sm mt-1">{{ subtitle() }}</p>
+    }
+  </div>
+  @if (actionsTemplate()) {
+  <div class="flex justify-end gap-2">
+    <ng-container [ngTemplateOutlet]="actionsTemplate()!" />
+  </div>
+  }
+</div>
