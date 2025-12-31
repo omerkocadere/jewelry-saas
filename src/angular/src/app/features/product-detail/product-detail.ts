@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ImageModule } from 'primeng/image';
 import { Skeleton } from 'primeng/skeleton';
-import { ApiException, Client, ProductDto } from '../../core/api/api-client';
-import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
+
+import { ApiException, Client, ProductDto } from '@core/api/api-client';
+import { SessionStore } from '@core/state';
+import { DecorativeLine } from '@shared/components/decorative-line/decorative-line';
 
 @Component({
   selector: 'app-product-detail',
@@ -18,10 +20,26 @@ export class ProductDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly client = inject(Client);
+  readonly session = inject(SessionStore);
 
   readonly product = signal<ProductDto | null>(null);
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
+
+  // Admin & Owner feature flags (computed from backend DTO and session)
+  readonly isOwner = computed(() => this.product()?.isOwner ?? false);
+
+  /**
+   * Shows admin features when the current session user is an Admin or the owner of the product
+   */
+  readonly showAdminFeatures = computed(() => this.isOwner() || this.session.isAdmin());
+
+  /**
+   * Owner-specific warnings to display in the UI (empty for anonymous users)
+   */
+  readonly ownerWarnings = computed(() =>
+    this.isOwner() ? this.product()?.accessWarnings ?? [] : []
+  );
 
   ngOnInit() {
     // Get shortCode from query params
@@ -76,5 +94,19 @@ export class ProductDetail implements OnInit {
 
   formatWeight(weight: number): string {
     return `${weight.toFixed(3)} gr`;
+  }
+
+  /**
+   * Opens the product edit flow by navigating to the product list with `?edit={id}`
+   * The `product-list` component listens for this query param and opens the dialog.
+   */
+  openEditDialog(): void {
+    const productId = this.product()?.id;
+    if (!productId) return;
+
+    this.router.navigate(['/products'], {
+      queryParams: { edit: productId },
+      replaceUrl: true,
+    });
   }
 }
