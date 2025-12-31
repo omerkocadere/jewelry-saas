@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ImageModule } from 'primeng/image';
+import { MessageModule } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 
 import { ApiException, Client, ProductDto } from '@core/api/api-client';
@@ -12,7 +13,7 @@ import { DecorativeLine } from '@shared/components/decorative-line/decorative-li
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CommonModule, Skeleton, Button, ImageModule, DecorativeLine],
+  imports: [CommonModule, Skeleton, Button, ImageModule, MessageModule, DecorativeLine],
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
 })

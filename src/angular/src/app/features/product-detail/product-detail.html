@@ -90,6 +90,15 @@
   <!-- Product Display -->
   @else if (product()) {
   <div class="max-w-7xl mx-auto">
+
+    <!-- Owner/Admin Warnings -->
+    @if (showAdminFeatures() && ownerWarnings().length > 0) {
+    <div class="mb-4 space-y-2">
+      @for (warning of ownerWarnings(); track warning) {
+      <p-message severity="warn" [text]="warning"></p-message>
+      }
+    </div>
+    }
     <!-- Main Container Card (only visible on lg+) -->
     <div class="w-full lg:bg-white/70 lg:rounded-4xl md:p-4 lg:shadow-2xl">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-stretch">
@@ -194,6 +203,13 @@
                 >
                   {{ formatPrice(product()!.price) }}
                 </div>
+
+                <!-- Edit Button for Owners/Admins -->
+                @if (showAdminFeatures()) {
+                <div class="mt-4 text-center">
+                  <p-button label="Ürünü Düzenle" icon="pi pi-pencil" (onClick)="openEditDialog()" variant="outlined" />
+                </div>
+                }
               </div>
             </div>
           </div>
