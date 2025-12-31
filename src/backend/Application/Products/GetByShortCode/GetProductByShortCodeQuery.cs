@@ -56,11 +56,11 @@ internal sealed class GetProductByShortCodeQueryHandler(
         }
 
         // 2. Data Fetching (Parallel Execution Opportunity)
-        // Kur bilgisi ve Ürün verisi birbirinden bağımsızdır, sıralı beklemek yerine mantıksal olarak ayrıştırıyoruz.
+        // Exchange rate and product data are independent, so we separate them logically instead of waiting sequentially.
         var exchangeRateTask = exchangeRateService.GetCurrentGoldRateAsync();
 
         var productTask = context
-            .Products.AsNoTracking() // Read-only sorgular için performans artışı (Change Tracker devre dışı)
+            .Products.AsNoTracking() // Performance boost for read-only queries (disables Change Tracker)
             .IgnoreQueryFilters()
             .Include(p => p.Tenant)
             .Include(p => p.Category)
@@ -81,7 +81,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // 3. Authorization Logic
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == product.TenantId;
 
-        // Guard Clause: Erişim yetkisi yoksa hemen dön
+        // Guard Clause: If access is not permitted, return immediately
         if (!IsAccessible(product, isOwner))
         {
             return Result.Failure<ProductDto>(ProductErrors.ProductNotAccessible);
@@ -90,7 +90,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // 4. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
 
-        // Domain Logic: Fiyat Hesaplama
+        // Domain Logic: Price Calculation
         dto.ExchangeRate = rateResult.Value;
         dto.Price = product.SellingWeight * dto.ExchangeRate;
 
@@ -98,7 +98,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         dto.TenantName = null;
         dto.IsOwner = isOwner;
 
-        // Enrichment: Resimler ve Uyarılar
+        // Enrichment: Images and Warnings
         EnrichImages(dto);
 
         if (isOwner)
@@ -130,7 +130,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         if (isOwner)
             return true;
 
-        // Pattern matching ile daha okunaklı logic
+        // More readable logic with pattern matching
         return product is { State: ProductState.Active, IsPublic: true, Tenant.AllowPublicProducts: true };
     }
 
