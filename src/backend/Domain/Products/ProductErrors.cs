@@ -24,6 +24,20 @@ public static class ProductErrors
         "Bu ürün herkese açık değil. Lütfen mağaza sahibiyle iletişime geçin."
     );
 
+    /// <summary>
+    /// Generic access denied error for products that cannot be accessed publicly.
+    /// Used for security purposes to prevent information disclosure about:
+    /// - Product state (Draft/Archived)
+    /// - Tenant settings (AllowPublicProducts disabled)
+    /// - Product visibility (IsPublic false)
+    ///
+    /// This single error message prevents enumeration attacks and protects business information.
+    /// </summary>
+    public static readonly Error ProductNotAccessible = Error.Forbidden(
+        "Product.GetByShortCode.NotAccessible",
+        "Bu ürüne şu anda erişilemiyor. Detaylı bilgi için mağaza ile iletişime geçin."
+    );
+
     public static Error NotFound(int id) => Error.NotFound("Product.NotFound", $"{id} numaralı ürün bulunamadı.");
 
     public static Error CreateCodeAlreadyExists(string code) =>
