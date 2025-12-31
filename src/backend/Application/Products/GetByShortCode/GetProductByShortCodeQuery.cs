@@ -34,7 +34,7 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// - Uses IgnoreQueryFilters() to bypass tenant filter
 /// </para>
 /// </remarks>
-public sealed record GetProductByShortCodeQuery(string ShortCode) : IQuery<ProductDto>;
+public sealed record GetProductByShortCodeQuery(string ShortCode) : IQuery<ProductDto>, ITenantScoped;
 
 internal sealed class GetProductByShortCodeQueryHandler(
     IApplicationDbContext context,
@@ -49,72 +49,131 @@ internal sealed class GetProductByShortCodeQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Decode short code to get (TenantId, ProductId)
-        (int tenantId, int productId) decodedIds;
-        try
-        {
-            decodedIds = shortCodeService.Decode(request.ShortCode);
-        }
-        catch (ArgumentException)
+        // 1. Decode & Validation
+        if (!TryDecodeShortCode(request.ShortCode, out var decoded))
         {
             return Result.Failure<ProductDto>(ProductErrors.InvalidShortCode);
         }
 
-        // Get current gold exchange rate
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        if (rateResult.IsFailure)
-        {
-            return Result.Failure<ProductDto>(rateResult.Error);
-        }
+        // 2. Data Fetching (Parallel Execution Opportunity)
+        // Kur bilgisi ve Ürün verisi birbirinden bağımsızdır, sıralı beklemek yerine mantıksal olarak ayrıştırıyoruz.
+        var exchangeRateTask = exchangeRateService.GetCurrentGoldRateAsync();
 
-        var exchangeRate = rateResult.Value;
-
-        // Query product - bypass tenant filter for public access check
-        var product = await context
-            .Products.IgnoreQueryFilters()
+        var productTask = context
+            .Products.AsNoTracking() // Read-only sorgular için performans artışı (Change Tracker devre dışı)
+            .IgnoreQueryFilters()
             .Include(p => p.Tenant)
             .Include(p => p.Category)
             .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
-            .Where(p => !p.IsDeleted) // Still respect soft-delete
-            .FirstOrDefaultAsync(
-                p => p.Id == decodedIds.productId && p.TenantId == decodedIds.tenantId,
-                cancellationToken
-            );
+            .Where(p => !p.IsDeleted)
+            .FirstOrDefaultAsync(p => p.Id == decoded.ProductId && p.TenantId == decoded.TenantId, cancellationToken);
 
+        await Task.WhenAll(exchangeRateTask, productTask);
+
+        var rateResult = await exchangeRateTask;
+        var product = await productTask;
+
+        if (rateResult.IsFailure)
+            return Result.Failure<ProductDto>(rateResult.Error);
         if (product is null)
-        {
             return Result.Failure<ProductDto>(ProductErrors.GetByShortCodeNotFound);
-        }
 
-        // Check visibility permissions
+        // 3. Authorization Logic
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == product.TenantId;
-        var isPubliclyAccessible = product.IsPublic && product.Tenant!.AllowPublicProducts;
 
-        if (!isOwner && !isPubliclyAccessible)
+        // Guard Clause: Erişim yetkisi yoksa hemen dön
+        if (!IsAccessible(product, isOwner))
         {
-            return Result.Failure<ProductDto>(ProductErrors.NotPublic);
+            return Result.Failure<ProductDto>(ProductErrors.ProductNotAccessible);
         }
 
-        // Map entity to DTO
+        // 4. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
 
-        // Set calculated properties
-        dto.ExchangeRate = exchangeRate;
-        dto.Price = product.UnitPrice * exchangeRate;
+        // Domain Logic: Fiyat Hesaplama
+        dto.ExchangeRate = rateResult.Value;
+        dto.Price = product.SellingWeight * dto.ExchangeRate;
 
-        // Build S3 URLs for images (large size for detail view - 800x800px)
-        if (product.Images.Count != 0)
+        // Security: never expose tenant name in public API responses
+        dto.TenantName = null;
+        dto.IsOwner = isOwner;
+
+        // Enrichment: Resimler ve Uyarılar
+        EnrichImages(dto);
+
+        if (isOwner)
         {
-            // Set MainImageUrl to Large
-            if (!string.IsNullOrEmpty(dto.MainImageKey))
-            {
-                dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageKey).Large;
-            }
-
-            // ImageUrls: Large (800x800) for gallery display
-            dto.ImageUrls = [.. product.Images.Select(img => s3ImageService.GetImageUrls(img.ImageKey).Large)];
+            dto.AccessWarnings = GetOwnerWarnings(product);
         }
 
         return Result.Success(dto);
+    }
+
+    // --- Helper Methods (Private Implementation Details) ---
+
+    private bool TryDecodeShortCode(string shortCode, out (int TenantId, int ProductId) result)
+    {
+        try
+        {
+            result = shortCodeService.Decode(shortCode);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            result = default;
+            return false;
+        }
+    }
+
+    private static bool IsAccessible(Product product, bool isOwner)
+    {
+        if (isOwner)
+            return true;
+
+        // Pattern matching ile daha okunaklı logic
+        return product is { State: ProductState.Active, IsPublic: true, Tenant.AllowPublicProducts: true };
+    }
+
+    private void EnrichImages(ProductDto dto)
+    {
+        if (dto.Images is null || dto.Images.Count == 0)
+            return;
+
+        // Main Image URL (Optimized lookup)
+        if (dto.Images.Find(i => i.DisplayOrder == 1)?.ImageKey is { } mainKey)
+        {
+            dto.MainImageUrl = s3ImageService.GetImageUrls(mainKey).Large;
+        }
+
+        // All Images URL Generation
+        foreach (var img in dto.Images)
+        {
+            var urls = s3ImageService.GetImageUrls(img.ImageKey);
+            img.MediumUrl = urls.Medium;
+            img.LargeUrl = urls.Large;
+        }
+    }
+
+    private static List<string> GetOwnerWarnings(Product product)
+    {
+        var warnings = new List<string>();
+
+        var stateWarning = product.State switch
+        {
+            ProductState.Draft => "Ürün Taslak durumunda ve halka açık erişime kapalı.",
+            ProductState.Archived => "Ürün Arşivlenmiş durumda ve halka açık erişime kapalı.",
+            _ => null,
+        };
+
+        if (stateWarning != null)
+            warnings.Add(stateWarning);
+
+        if (!product.IsPublic)
+            warnings.Add("Ürün gizli olarak işaretlenmiş ve halka açık erişime kapalı.");
+
+        if (product.Tenant is { AllowPublicProducts: false })
+            warnings.Add("Mağaza yönetimi halka açık ürün erişimini devre dışı bırakmış.");
+
+        return warnings;
     }
 }

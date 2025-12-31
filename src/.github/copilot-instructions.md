@@ -1,3 +1,7 @@
+# STRICT SYNTAX REQUIREMENT
+
+**You MUST use C# 14 syntax for all backend code and Angular 21 syntax for all frontend code. This is an ABSOLUTE and NON-NEGOTIABLE rule. Any code not strictly following C# 14 or Angular 21 syntax will be rejected.**
+
 # KuyumSmart - AI Coding Agent Instructions
 
 ## Project Overview
