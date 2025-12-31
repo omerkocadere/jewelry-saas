@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-public sealed class UpdateProductCommand : ICommand
+public sealed class UpdateProductCommand : ICommand, ITenantScoped
 {
     /// <summary>
     /// Product ID from route parameter. Set by endpoint, not from form data.

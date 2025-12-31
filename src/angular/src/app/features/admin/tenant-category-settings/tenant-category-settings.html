@@ -8,7 +8,6 @@
     <!-- Data Table -->
     <p-table
       [value]="categoryRows()"
-      [loading]="loading()"
       [paginator]="true"
       [rows]="10"
       [rowsPerPageOptions]="[10, 25, 50]"
@@ -88,7 +87,6 @@
     [(visible)]="showDialog"
     [category]="editingCategory()"
     [initialMargin]="editingMargin()"
-    [loading]="loading()"
-    (save)="onDialogSave($event)"
+    (saved)="onDialogSaved()"
   />
 </div>

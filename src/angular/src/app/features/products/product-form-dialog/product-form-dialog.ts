@@ -123,9 +123,6 @@ export class ProductFormDialog implements OnInit {
 
   readonly isFormDisabled = computed(() => this.loading() || this.uploading());
 
-  // Track existing image count for skeleton loading
-  readonly existingImageCount = signal(0);
-
   productForm = this.fb.group({
     code: [null as string | null, [Validators.maxLength(100)]],
     purity: [null as string | null, [Validators.required]],
@@ -243,7 +240,6 @@ export class ProductFormDialog implements OnInit {
         });
 
         if (product.images?.length) {
-          this.existingImageCount.set(product.images.length);
           this.imageUpload()?.loadExistingImages(product.images);
         }
 
@@ -315,7 +311,12 @@ export class ProductFormDialog implements OnInit {
 
     files.forEach((file: File) => formData.append('Images', file));
 
-    this.startUploadTracking();
+    // Only track upload progress if there are files to upload
+    if (files.length > 0) {
+      this.startUploadTracking();
+    } else {
+      this.loading.set(true);
+    }
 
     this.http
       .post<number>(`${this.baseUrl}/api/products`, formData, {
@@ -443,7 +444,12 @@ export class ProductFormDialog implements OnInit {
     this.buildImageOrder(allImages, newFiles, formData);
     newFiles.forEach((file: File) => formData.append('NewImages', file));
 
-    this.startUploadTracking();
+    // Only track upload progress if there are new files to upload
+    if (newFiles.length > 0) {
+      this.startUploadTracking();
+    } else {
+      this.loading.set(true);
+    }
 
     this.http
       .put(`${this.baseUrl}/api/products/${this.productId()}`, formData, {

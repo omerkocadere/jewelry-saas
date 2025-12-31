@@ -2,7 +2,7 @@ using KuyumSmart.Domain.TenantCategorySettings;
 
 namespace KuyumSmart.Application.TenantCategorySettings.RemoveTenantCategorySetting;
 
-public sealed record RemoveTenantCategorySettingCommand : ICommand
+public sealed record RemoveTenantCategorySettingCommand : ICommand, ITenantScoped
 {
     public required int CategoryId { get; init; }
 }

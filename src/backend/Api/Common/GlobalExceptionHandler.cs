@@ -31,6 +31,13 @@ public class GlobalExceptionHandler(
 
         var showStackTrace = env.IsDevelopment();
 
+        // Determine status code based on exception type
+        var statusCode = exception switch
+        {
+            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
+            _ => StatusCodes.Status500InternalServerError,
+        };
+
         return await problemDetailsService.TryWriteAsync(
             new ProblemDetailsContext
             {
@@ -38,6 +45,7 @@ public class GlobalExceptionHandler(
                 Exception = exception,
                 ProblemDetails = new ProblemDetails
                 {
+                    Status = statusCode,
                     Detail = showStackTrace ? exception.ToString() : exception.Message,
                 },
             }

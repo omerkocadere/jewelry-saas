@@ -42,7 +42,6 @@ export class TenantCategorySettingsComponent {
   private readonly messageHelper = inject(MessageHelper);
   private readonly confirmationHelper = inject(ConfirmationHelper);
 
-  loading = signal(false);
   showDialog = signal(false);
   editingCategory = signal<CategoryDto | null>(null);
   editingMargin = signal<number>(0);
@@ -71,11 +70,7 @@ export class TenantCategorySettingsComponent {
   // ============ ACTIONS ============
 
   reloadData() {
-    this.loading.set(true);
-    this.lookup
-      .loadTenantCategorySettings(true)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe();
+    this.lookup.loadTenantCategorySettings(true).subscribe();
   }
 
   openEditDialog(row: CategorySettingRow) {
@@ -84,30 +79,8 @@ export class TenantCategorySettingsComponent {
     this.showDialog.set(true);
   }
 
-  onDialogSave(newMargin: number) {
-    const category = this.editingCategory();
-    if (!category) return;
-
-    this.loading.set(true);
-
-    const command: UpdateTenantCategorySettingCommand = {
-      categoryId: category.id,
-      profitMargin: newMargin,
-    };
-
-    this.api
-      .updateTenantCategorySetting(command)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(
-            `${category.name} kategorisi için kar marjı güncellendi.`,
-            'Başarılı'
-          );
-          this.showDialog.set(false);
-          this.reloadData();
-        },
-      });
+  onDialogSaved() {
+    this.reloadData();
   }
 
   removeOverride(row: CategorySettingRow) {

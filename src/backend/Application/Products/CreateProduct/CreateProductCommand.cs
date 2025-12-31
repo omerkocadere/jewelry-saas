@@ -30,7 +30,7 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 /// </list>
 /// </para>
 /// </remarks>
-public sealed record CreateProductCommand : ICommand<int>
+public sealed record CreateProductCommand : ICommand<int>, ITenantScoped
 {
     /// <summary>
     /// Optional product code. If not provided, will be auto-generated as {CategoryCode}-{RandomNumber}.

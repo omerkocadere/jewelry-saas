@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Products.DeleteProduct;
 /// - Permanent deletion happens after 30 days via background job
 /// </para>
 /// </remarks>
-public sealed record DeleteProductCommand(int Id) : ICommand;
+public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped;
 
 internal sealed class DeleteProductCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     : ICommandHandler<DeleteProductCommand>

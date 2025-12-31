@@ -143,11 +143,11 @@ export class Client {
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
-        } else if (status === 403) {
+        } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -262,12 +262,6 @@ export class Client {
             let result401: any = null;
             result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Unauthorized", status, _responseText, _headers, result401);
-            }));
-        } else if (status === 403) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -974,7 +968,7 @@ export class Client {
      * @return OK
      */
     getStores(): Observable<StoreDto[]> {
-        let url_ = this.baseUrl + "/api/Products/stores";
+        let url_ = this.baseUrl + "/api/Stores/stores";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1031,7 +1025,7 @@ export class Client {
      * @return OK
      */
     getTenantCategorySettings(): Observable<TenantCategorySettingDto[]> {
-        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -1088,7 +1082,7 @@ export class Client {
      * @return No Content
      */
     updateTenantCategorySetting(body: UpdateTenantCategorySettingCommand): Observable<void> {
-        let url_ = this.baseUrl + "/api/Products/tenant-category-settings";
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1152,7 +1146,7 @@ export class Client {
      * @return No Content
      */
     removeTenantCategorySetting(categoryId: number): Observable<void> {
-        let url_ = this.baseUrl + "/api/Products/tenant-category-settings/{categoryId}";
+        let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings/{categoryId}";
         if (categoryId === undefined || categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' must be defined.");
         url_ = url_.replace("{categoryId}", encodeURIComponent("" + categoryId));

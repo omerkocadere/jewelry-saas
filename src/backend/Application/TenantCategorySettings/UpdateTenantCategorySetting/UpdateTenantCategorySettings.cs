@@ -2,28 +2,19 @@ using KuyumSmart.Domain.TenantCategorySettings;
 
 namespace KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySetting;
 
-public sealed record UpdateTenantCategorySettingCommand : ICommand
+public sealed record UpdateTenantCategorySettingCommand : ICommand, ITenantScoped
 {
     public required int CategoryId { get; init; }
 
     public required decimal ProfitMargin { get; init; }
 }
 
-internal sealed class UpdateTenantCategorySettingCommandHandler(
-    IApplicationDbContext context,
-    ITenantService tenantService
-) : ICommandHandler<UpdateTenantCategorySettingCommand>
+internal sealed class UpdateTenantCategorySettingCommandHandler(IApplicationDbContext context)
+    : ICommandHandler<UpdateTenantCategorySettingCommand>
 {
     public async Task<Result> Handle(UpdateTenantCategorySettingCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = tenantService.TenantId;
-
-        if (!tenantId.HasValue)
-        {
-            return Result.Failure(TenantCategorySettingErrors.NoTenantContext);
-        }
-
-        // Verify category exists
+        // Verify category exists (automatically filtered by tenant via global filter)
         var categoryExists = await context.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken);
 
         if (!categoryExists)

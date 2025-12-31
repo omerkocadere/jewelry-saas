@@ -85,8 +85,8 @@ export class ProductListComponent implements OnInit {
 
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
-      ? Object.keys(this.filterForm.controls).length
-      : Math.max(1, Object.keys(this.filterForm.controls).length - 1)
+      ? Object.keys(this.filterForm.controls).length + 1
+      : Object.keys(this.filterForm.controls).length
   );
 
   ngOnInit() {

@@ -18,12 +18,16 @@
     (onSelect)="onFileSelect($event)"
   >
     <ng-template #content let-files>
-      @if (showSkeletons() && skeletonCount() > 0) {
-      <!-- Loading skeletons for existing images using PrimeNG Skeleton -->
-      <div class="flex flex-wrap gap-6">
-        @for (item of [].constructor(skeletonCount()); track $index) {
-        <p-skeleton width="7rem" height="11rem" borderRadius="0.5rem" />
-        }
+      @if (loading() && isEditMode() && images().length === 0) {
+      <!-- Fixed height container to prevent layout shift -->
+      <div class="relative min-h-44">
+        <!-- Loading state for initial load -->
+        <div class="absolute inset-0 flex items-center justify-center bg-surface-50 rounded-lg">
+          <div class="text-center">
+            <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
+            <p class="text-sm text-surface-600">Resimler yükleniyor...</p>
+          </div>
+        </div>
       </div>
       } @else if (images().length > 0) {
       <div

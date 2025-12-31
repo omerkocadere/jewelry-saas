@@ -267,9 +267,9 @@ public class S3ImageService(
                 )
                 .ToList();
 
-            // Track failed deletions
-            var failedKeys = response
-                .DeleteErrors.Select(error => new S3DeleteError
+            // Track failed deletions (handle null DeleteErrors when all succeed)
+            var failedKeys = (response.DeleteErrors ?? [])
+                .Select(error => new S3DeleteError
                 {
                     ImageKey = ExtractImageKeyFromS3Key(error.Key),
                     ErrorCode = error.Code,
