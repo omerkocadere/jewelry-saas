@@ -98,7 +98,7 @@
           class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[300px]"
         >
           <img
-            [src]="getImageSrc(product()!.imageBase64)"
+            [src]="getImageSrc(product()!['imageBase64'])"
             [alt]="product()!.code"
             class="absolute inset-0 w-full h-full object-cover object-center"
           />

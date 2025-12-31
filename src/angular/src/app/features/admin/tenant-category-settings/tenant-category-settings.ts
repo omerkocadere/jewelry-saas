@@ -1,18 +1,17 @@
-import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
-import { Client, CategoryDto, UpdateTenantCategorySettingCommand } from '@core/api/api-client';
+import { Component, computed, inject, signal } from '@angular/core';
+import { CategoryDto, Client } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
-import { PageHeaderComponent } from '@shared/ui';
-import { CategoryMarginEditDialogComponent } from './category-margin-edit-dialog/category-margin-edit-dialog.component';
-import { finalize } from 'rxjs';
-import { CardModule } from 'primeng/card';
 import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { PageHeaderComponent } from '@shared/ui';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
+import { CategoryMarginEditDialogComponent } from './category-margin-edit-dialog/category-margin-edit-dialog.component';
 
 interface CategorySettingRow {
   category: CategoryDto;
