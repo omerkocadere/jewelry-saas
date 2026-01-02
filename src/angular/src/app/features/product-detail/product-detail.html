@@ -1,4 +1,4 @@
-<div class="h-dvh overflow-y-auto p-4 xl:p-8">
+<div class="h-dvh overflow-y-auto p-4 xl:p-8 flex items-center justify-center">
   <!-- Loading State (Skeleton) -->
   @if (loading()) {
   <div class="max-w-7xl mx-auto">
@@ -33,12 +33,6 @@
                 }
               </div>
 
-              <!-- Description Skeleton -->
-              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4">
-                <p-skeleton width="30%" height="0.75rem" class="mb-2" />
-                <p-skeleton width="100%" height="1rem" />
-              </div>
-
               <!-- Price Skeleton -->
               <div
                 class="bg-slate-100 rounded-xl lg:rounded-2xl p-4 flex items-center justify-center"
@@ -51,171 +45,164 @@
       </div>
     </div>
   </div>
-  }
-
-  <!-- Error State -->
-  @else if (error()) {
-  <div class="flex items-center justify-center h-full p-4">
-    <div
-      class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl p-10 max-w-md w-full text-center border border-white/60 relative overflow-hidden"
-    >
-      <app-decorative-line />
-
-      <!-- Icon -->
-      <div
-        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
-      >
-        <i class="pi pi-info-circle text-4xl text-amber-600/80 -rotate-3"></i>
-      </div>
-
-      <h2 class="text-2xl font-bold text-slate-800 mb-3">Bilgi</h2>
-      <p class="text-slate-500 mb-8">
-        {{ error() }}
-      </p>
-
+  } @else if (this.error(); as error) {
+  <p-card class="max-w-md w-full">
+    <div class="flex flex-col items-center gap-4">
+      <i class="pi pi-info-circle text-6xl text-primary"></i>
+      <h2 class="text-2xl font-bold text-slate-800">Ürün Bulunamadı</h2>
+      <p class="text-slate-600">Aradığınız ürün sistemde mevcut değil.</p>
+      @if (!isModal()) {
       <p-button
-        label="Listeye Geri Dön"
-        icon="pi pi-arrow-left"
-        (onClick)="goBack()"
+        label="Ana Sayfaya Dön"
+        icon="pi pi-home"
         variant="outlined"
         severity="secondary"
-        fluid
-        styleClass="p-button-outlined justify-center border-slate-300  hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 transition-all duration-300"
-      >
-      </p-button>
-    </div>
-  </div>
-  }
-
-  <!-- Product Display -->
-  @else if (product()) {
-  <div class="max-w-7xl mx-auto">
-
-    <!-- Owner/Admin Warnings -->
-    @if (showAdminFeatures() && ownerWarnings().length > 0) {
-    <div class="mb-4 space-y-2">
-      @for (warning of ownerWarnings(); track warning) {
-      <p-message severity="warn" [text]="warning"></p-message>
+        routerLink="/"
+      />
       }
+    </div> </p-card
+  >} @else if (product(); as p) {
+  <div class="max-w-7xl xl:max-w-9xl mx-auto w-full">
+    <!-- DRAFT MODE -->
+    @if (isDraft()) {
+    <div class="flex items-center justify-center h-full p-4">
+      <!-- Admin: Draft Warning & Edit Button -->
+      <p-card class="max-w-2xl w-full text-center">
+        <div class="flex flex-col items-center gap-4">
+          <i class="pi pi-file-edit text-6xl text-amber-500"></i>
+          <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
+          @if (showAdminFeatures()) {
+          <p class="text-slate-600">
+            Bu ürün henüz yayınlanmamış. Düzenlemek için aşağıdaki butona tıklayın.
+          </p>
+          <p-button
+            label="Ürünü Düzenle"
+            icon="pi pi-pencil"
+            (onClick)="openEditDialog()"
+            size="large"
+          />}@else { @if (!isModal()) {
+          <p-button
+            label="Ana Sayfaya Dön"
+            icon="pi pi-home"
+            variant="outlined"
+            severity="secondary"
+            routerLink="/"
+          />
+          }}
+        </div>
+      </p-card>
     </div>
     }
-    <!-- Main Container Card (only visible on lg+) -->
-    <div class="w-full lg:bg-white/70 lg:rounded-4xl md:p-4 lg:shadow-2xl">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-stretch">
-        <!-- Image Section -->
-        <div
-          class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[300px]"
-        >
-          <img
-            [src]="getImageSrc(product()!['imageBase64'])"
-            [alt]="product()!.code"
-            class="absolute inset-0 w-full h-full object-cover object-center"
-          />
-        </div>
 
-        <!-- Details Section -->
+    <!-- ACTIVE MODE: Show full product details -->
+    @else {
+
+    <!-- Main Container Card -->
+    <p-card class="bg-gray-100">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
+        <!-- Image Gallery Section (height constrained to 500px) -->
+        <p-card>
+          @if (images().length > 0) {
+          <p-galleria
+            [value]="images()"
+            [numVisible]="Math.min(5, images().length - 1)"
+            [circular]="true"
+            [showItemNavigators]="true"
+            [showThumbnails]="true"
+            [responsiveOptions]="[
+              { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
+              { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) }
+            ]"
+          >
+            <ng-template #item let-image>
+              <img
+                [src]="image.largeUrl"
+                [alt]="p.code"
+                class="w-full h-[400px] xl:h-[700px] object-cover object-center"
+              />
+            </ng-template>
+            <ng-template #thumbnail let-image>
+              <img
+                [src]="image.mediumUrl || image.largeUrl"
+                [alt]="p.code"
+                class="w-full h-16 object-cover object-center"
+              />
+            </ng-template>
+          </p-galleria>
+          } @else if (this.product()?.mainImageUrl; as mainImageUrl) {
+          <img
+            [src]="mainImageUrl"
+            [alt]="p.code"
+            class="w-full h-full object-cover object-center"
+            style="height: 400px"
+          />
+          } @else {
+          <div class="w-full h-[450px] flex items-center justify-center bg-slate-100">
+            <i class="pi pi-image text-6xl text-slate-300"></i>
+          </div>
+          }
+        </p-card>
+
+        <!-- Right Side: Details Card -->
         <div class="flex flex-col gap-2 lg:gap-4">
-          <!-- Decorative Background Image with Customer Name -->
-          <div class="relative rounded-xl lg:rounded-2xl overflow-hidden shadow-md lg:shadow-lg">
-            <img src="detail-background.png" alt="" class="w-full h-18 lg:h-36 object-cover" />
+          <!-- Store Header -->
+          <div class="relative rounded-xl overflow-hidden shadow-lg">
+            <img
+              src="https://kuyumsmart.s3.eu-north-1.amazonaws.com/store-background.webp"
+              alt="store-background"
+              class="w-full h-18 lg:h-36 object-cover"
+            />
             <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center px-4">
               <span
                 class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
               >
-                {{ product()!['tenantName'] }}
+                {{ p.storeName }}
               </span>
             </div>
           </div>
 
           <!-- Details Card -->
-          <div class="bg-white rounded-2xl lg:rounded-3xl p-4 lg:p-6 shadow-xl lg:shadow-2xl">
-            <div class="flex flex-col">
+          <p-card>
+            <div class="flex flex-col gap-4">
               <!-- Specifications Grid -->
-              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4 mb-3 lg:mb-4">
-                <!-- Kategori -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Kategori</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!['category'] }}</div>
+              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
+                @for (item of productDetails(); track item.label) {
+                <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
+                  <div class="text-xs text-slate-500 font-medium mb-1">{{ item.label }}</div>
+                  <div class="text-sm text-slate-800 font-semibold">{{ item.value }}</div>
                 </div>
-
-                <!-- Ürün Kodu -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ürün Kodu</div>
-                  <div class="text-sm text-slate-900 font-semibold">{{ product()!.code }}</div>
-                </div>
-
-                <!-- Ayar -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ayar</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.purity }}</div>
-                </div>
-
-                <!-- Kur -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Kur</div>
-                  <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatPrice(product()!.exchangeRate) }}
-                  </div>
-                </div>
-
-                <!-- Weight -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ağırlık</div>
-                  <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatWeight(product()!.weightInGrams) }}
-                  </div>
-                </div>
-
-                <!-- Has -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Has</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.pureWeight }} gr</div>
-                </div>
+                }
               </div>
 
               <!-- Açıklama -->
-              <div
-                class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4 shadow-sm lg:shadow-md"
-              >
+              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md">
                 <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
-                <div class="text-sm text-slate-900 font-semibold">{{ product()!.description }}</div>
+                <div class="text-sm text-slate-900">{{ p.description }}</div>
               </div>
 
-              <!-- Price -->
-
+              <!-- Price Card -->
               <div
                 class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2"
               >
                 <div
                   class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
                 >
-                  {{ formatPrice(product()!.price) }}
+                  {{ p.price | number : '1.2-2' }} ₺
                 </div>
-
-                <!-- Edit Button for Owners/Admins -->
-                @if (showAdminFeatures()) {
-                <div class="mt-4 text-center">
-                  <p-button label="Ürünü Düzenle" icon="pi pi-pencil" (onClick)="openEditDialog()" variant="outlined" />
-                </div>
-                }
               </div>
             </div>
-          </div>
+          </p-card>
         </div>
       </div>
-    </div>
+    </p-card>
+    }
   </div>
   }
+
+  <!-- Product Form Dialog (for editing) -->
+  <app-product-form-dialog
+    [(visible)]="dialogVisible"
+    [productId]="editProductId()"
+    (saved)="onProductSaved()"
+  />
 </div>

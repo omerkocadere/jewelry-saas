@@ -1,8 +1,7 @@
-import { Component, input, computed } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import { TagModule } from 'primeng/tag';
+import { Component, computed, input } from '@angular/core';
 import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
-import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { TagModule } from 'primeng/tag';
 
 export interface CurrencyCardData {
   name: string;

@@ -20,6 +20,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
     title: 'Kayıt',
   },
+  // Product detail - public route (QR code accessible)
+  {
+    path: 'product/:shortCode',
+    loadComponent: () =>
+      import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
+    title: 'Ürün Detayı',
+  },
   // Demo product - public showcase (uses demo tenant, TenantId=1)
   {
     path: 'demo',

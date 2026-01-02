@@ -31,22 +31,10 @@ namespace KuyumSmart.Infrastructure.Data;
 /// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
 /// </para>
 /// </summary>
-public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>, IApplicationDbContext
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ITenantService tenantService)
+    : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
+        IApplicationDbContext
 {
-    private readonly ITenantService? _tenantService;
-
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-        : base(options)
-    {
-        // Constructor for migrations and design-time scenarios
-    }
-
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ITenantService tenantService)
-        : base(options)
-    {
-        _tenantService = tenantService;
-    }
-
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Product> Products => Set<Product>();
@@ -60,7 +48,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     /// Current tenant ID from the tenant service.
     /// Used in query filters - null means SuperAdmin bypass mode (no filtering).
     /// </summary>
-    private int? CurrentTenantId => _tenantService?.TenantId;
+    private int? CurrentTenantId => tenantService?.TenantId;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -108,7 +96,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     }
 
     /// <summary>
-    /// Configures global query filters for soft-delete and multi-tenancy.
+    /// Configures named query filters for soft-delete and multi-tenancy.
+    /// Creates separate filters: "SoftDelete" and "TenantFilter" for selective disabling.
     /// Dynamically applies filters to all entities implementing the appropriate interfaces:
     /// - ISoftDeletable: !IsDeleted filter
     /// - ITenantEntity: Required tenant filter (int TenantId)
@@ -124,81 +113,77 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             if (entityType.GetDeclaredQueryFilters().Count != 0)
                 continue;
 
-            // Build combined filter expression
-            var filterExpression = BuildQueryFilter(clrType);
-            if (filterExpression != null)
-            {
-                modelBuilder.Entity(clrType).HasQueryFilter(filterExpression);
-            }
+            BuildQueryFilters(modelBuilder, clrType);
         }
     }
 
     /// <summary>
-    /// Builds a query filter expression for the given entity type based on implemented interfaces.
-    /// Combines ISoftDeletable (!IsDeleted), ITenantEntity (required TenantId), and IMayBelongToTenant (nullable TenantId) expressions.
+    /// Builds named query filters for the given entity type based on implemented interfaces.
+    /// <para>
+    /// EF Core 10+ feature: Named filters allow selective disabling (e.g., bypass tenant filter while keeping soft-delete active).
+    /// </para>
+    /// <para>
+    /// Creates two independent filters:
+    /// - "SoftDelete": Applied to ISoftDeletable entities (!e.IsDeleted)
+    /// - "TenantFilter": Applied to ITenantEntity (required int TenantId) or IMayBelongToTenant (nullable int? TenantId)
+    /// </para>
     /// </summary>
-    private LambdaExpression? BuildQueryFilter(Type entityType)
+    private void BuildQueryFilters(ModelBuilder modelBuilder, Type entityType)
     {
         var isSoftDeletable = typeof(ISoftDeletable).IsAssignableFrom(entityType);
         var isTenantEntity = typeof(ITenantEntity).IsAssignableFrom(entityType);
         var isMayBelongToTenant = typeof(IMayBelongToTenant).IsAssignableFrom(entityType) && !isTenantEntity;
 
         if (!isSoftDeletable && !isTenantEntity && !isMayBelongToTenant)
-            return null;
+            return;
 
-        // Parameter: e => ...
         var parameter = Expression.Parameter(entityType, "e");
-        Expression? combinedFilter = null;
+        var entityBuilder = modelBuilder.Entity(entityType);
 
-        // Soft-delete filter: !e.IsDeleted
+        // Filter 1: Soft-delete (!e.IsDeleted)
         if (isSoftDeletable)
         {
             var isDeletedProperty = Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted));
             var notDeleted = Expression.Not(isDeletedProperty);
-            combinedFilter = notDeleted;
+            var softDeleteLambda = Expression.Lambda(notDeleted, parameter);
+
+            entityBuilder.HasQueryFilter("SoftDelete", softDeleteLambda);
         }
 
-        // Access CurrentTenantId via closure (this.CurrentTenantId)
-        var currentTenantIdExpr = Expression.Property(Expression.Constant(this), nameof(CurrentTenantId));
-
-        // SuperAdmin bypass: CurrentTenantId == null
-        var superAdminBypass = Expression.Equal(currentTenantIdExpr, Expression.Constant(null, typeof(int?)));
-
-        // Tenant filter for required TenantId (ITenantEntity): CurrentTenantId == null || e.TenantId == CurrentTenantId
-        if (isTenantEntity)
+        // Filter 2: Multi-tenancy (e.TenantId == CurrentTenantId OR SuperAdmin bypass)
+        if (isTenantEntity || isMayBelongToTenant)
         {
-            var tenantIdProperty = Expression.Property(parameter, nameof(ITenantEntity.TenantId));
+            // CurrentTenantId from closure (null = SuperAdmin bypass mode)
+            var currentTenantIdExpr = Expression.Property(Expression.Constant(this), nameof(CurrentTenantId));
+            var superAdminBypass = Expression.Equal(currentTenantIdExpr, Expression.Constant(null, typeof(int?)));
 
-            // e.TenantId == CurrentTenantId (convert int to int? for comparison)
-            var tenantIdMatch = Expression.Equal(
-                Expression.Convert(tenantIdProperty, typeof(int?)),
-                currentTenantIdExpr
-            );
+            Expression tenantIdMatch;
 
-            // Combine: (CurrentTenantId == null) || (e.TenantId == CurrentTenantId)
+            if (isTenantEntity)
+            {
+                // Required TenantId (int): Strict isolation - only owner tenant or SuperAdmin
+                // Filter: CurrentTenantId == null || e.TenantId == CurrentTenantId
+                var tenantIdProperty = Expression.Property(parameter, nameof(ITenantEntity.TenantId));
+                tenantIdMatch = Expression.Equal(
+                    Expression.Convert(tenantIdProperty, typeof(int?)),
+                    currentTenantIdExpr
+                );
+            }
+            else // isMayBelongToTenant
+            {
+                // Nullable TenantId (int?): Same isolation logic as ITenantEntity
+                // Filter: CurrentTenantId == null || e.TenantId == CurrentTenantId
+                // - e.TenantId == null (SuperAdmin-only data): Only SuperAdmin can access
+                // - e.TenantId == X (tenant-specific): Only tenant X or SuperAdmin can access
+                var tenantIdProperty = Expression.Property(parameter, nameof(IMayBelongToTenant.TenantId));
+                tenantIdMatch = Expression.Equal(tenantIdProperty, currentTenantIdExpr);
+            }
+
+            // Final filter: (CurrentTenantId == null) OR (e.TenantId == CurrentTenantId)
             var tenantFilter = Expression.OrElse(superAdminBypass, tenantIdMatch);
+            var tenantLambda = Expression.Lambda(tenantFilter, parameter);
 
-            combinedFilter = combinedFilter == null ? tenantFilter : Expression.AndAlso(combinedFilter, tenantFilter);
+            entityBuilder.HasQueryFilter("TenantFilter", tenantLambda);
         }
-
-        // Tenant filter for nullable TenantId (IMayBelongToTenant): CurrentTenantId == null || e.TenantId == CurrentTenantId
-        if (isMayBelongToTenant)
-        {
-            var tenantIdProperty = Expression.Property(parameter, nameof(IMayBelongToTenant.TenantId));
-
-            // e.TenantId == CurrentTenantId (both are int?, direct comparison)
-            var tenantIdMatch = Expression.Equal(tenantIdProperty, currentTenantIdExpr);
-
-            // Combine: (CurrentTenantId == null) || (e.TenantId == CurrentTenantId)
-            var tenantFilter = Expression.OrElse(superAdminBypass, tenantIdMatch);
-
-            combinedFilter = combinedFilter == null ? tenantFilter : Expression.AndAlso(combinedFilter, tenantFilter);
-        }
-
-        if (combinedFilter == null)
-            return null;
-
-        // Create lambda: e => combinedFilter
-        return Expression.Lambda(combinedFilter, parameter);
     }
 }

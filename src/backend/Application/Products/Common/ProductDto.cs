@@ -117,7 +117,7 @@ public class ProductDto
     /// <b>Fallback:</b> If no images exist, null is returned (frontend shows placeholder).
     /// </remarks>
     public string? MainImageUrl { get; set; }
-    public List<ProductImageDto>? Images { get; set; }
+    public List<ProductImageDto> Images { get; set; } = [];
 
     /// <summary>
     /// Unique short code for public product access via QR codes and share links.

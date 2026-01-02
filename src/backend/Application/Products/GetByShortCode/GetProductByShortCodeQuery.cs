@@ -41,7 +41,8 @@ internal sealed class GetProductByShortCodeQueryHandler(
     IExchangeRateService exchangeRateService,
     IShortCodeService shortCodeService,
     IS3ImageService s3ImageService,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    ILogger<GetProductByShortCodeQueryHandler> logger
 ) : IQueryHandler<GetProductByShortCodeQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(
@@ -52,28 +53,42 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // 1. Decode & Validation
         if (!TryDecodeShortCode(request.ShortCode, out var decoded))
         {
-            return Result.Failure<ProductDto>(ProductErrors.InvalidShortCode);
+            logger.LogWarning("Invalid short code format: {ShortCode}", request.ShortCode);
+            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
         }
 
-        // 2. Get Exchange Rate
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        if (rateResult.IsFailure)
-        {
-            return Result.Failure<ProductDto>(rateResult.Error);
-        }
-
-        // 3. Data Fetching (sequential to avoid DbContext concurrency)
+        // 2. Data Fetching (sequential to avoid DbContext concurrency)
         var product = await context
             .Products.AsNoTracking() // Performance boost for read-only queries (disables Change Tracker)
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters(["TenantFilter"]) // Sadece TenantFilter'ı devre dışı (SoftDelete aktif kalır)
             .Include(p => p.Tenant)
             .Include(p => p.Category)
+            .Include(p => p.Store)
             .Include(p => p.Images.OrderBy(i => i.DisplayOrder))
-            .Where(p => !p.IsDeleted)
             .FirstOrDefaultAsync(p => p.Id == decoded.ProductId && p.TenantId == decoded.TenantId, cancellationToken);
 
         if (product is null)
-            return Result.Failure<ProductDto>(ProductErrors.GetByShortCodeNotFound);
+        {
+            logger.LogWarning(
+                "Product not found for ShortCode: {ShortCode}, TenantId: {TenantId}, ProductId: {ProductId}",
+                request.ShortCode,
+                decoded.TenantId,
+                decoded.ProductId
+            );
+            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
+        }
+
+        // 3. State Validation: Only Draft and Active products can be returned to frontend
+        if (product.State is not (ProductState.Draft or ProductState.Active))
+        {
+            logger.LogInformation(
+                "Product {ProductId} in state {State} cannot be accessed via QR code. ShortCode: {ShortCode}",
+                product.Id,
+                product.State,
+                request.ShortCode
+            );
+            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
+        }
 
         // 4. Authorization Logic
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == product.TenantId;
@@ -81,10 +96,25 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // Guard Clause: If access is not permitted, return immediately
         if (!IsAccessible(product, isOwner))
         {
-            return Result.Failure<ProductDto>(ProductErrors.ProductNotAccessible);
+            logger.LogInformation(
+                "Access denied to product {ProductId}. IsOwner: {IsOwner}, State: {State}, IsPublic: {IsPublic}, AllowPublicProducts: {AllowPublicProducts}",
+                product.Id,
+                isOwner,
+                product.State,
+                product.IsPublic,
+                product.Tenant?.AllowPublicProducts
+            );
+            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
         }
 
-        // 5. Mapping & Enrichment
+        // 5. Get Exchange Rate (moved here - less likely to fail)
+        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
+        if (rateResult.IsFailure)
+        {
+            return Result.Failure<ProductDto>(rateResult.Error);
+        }
+
+        // 6. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
 
         // Domain Logic: Price Calculation
@@ -155,15 +185,8 @@ internal sealed class GetProductByShortCodeQueryHandler(
     {
         var warnings = new List<string>();
 
-        var stateWarning = product.State switch
-        {
-            ProductState.Draft => "Ürün Taslak durumunda ve halka açık erişime kapalı.",
-            ProductState.Archived => "Ürün Arşivlenmiş durumda ve halka açık erişime kapalı.",
-            _ => null,
-        };
-
-        if (stateWarning != null)
-            warnings.Add(stateWarning);
+        if (product.State == ProductState.Draft)
+            warnings.Add("Ürün Taslak durumunda ve halka açık erişime kapalı.");
 
         if (!product.IsPublic)
             warnings.Add("Ürün gizli olarak işaretlenmiş ve halka açık erişime kapalı.");

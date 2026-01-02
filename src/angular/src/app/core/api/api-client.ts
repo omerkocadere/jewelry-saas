@@ -2700,7 +2700,7 @@ export interface ProductDto {
     exchangeRate: number;
     description: string | undefined;
     mainImageUrl: string | undefined;
-    images: ProductImageDto[] | undefined;
+    images: ProductImageDto[];
     shortCode: string;
     tenantName: string | undefined;
     isOwner: boolean;
@@ -2713,7 +2713,6 @@ export interface ProductDto {
 
 export interface ProductImageDto {
     id: number;
-    imageKey: string;
     originalFileName: string;
     smallUrl: string | undefined;
     mediumUrl: string | undefined;
