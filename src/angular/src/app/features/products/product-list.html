@@ -119,6 +119,7 @@
       [showCurrentPageReport]="true"
       currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
       [rowHover]="true"
+      dataKey="id"
     >
       <ng-template #header>
         <tr>
@@ -179,7 +180,7 @@
       </ng-template>
 
       <ng-template #body let-product>
-        <tr>
+        <tr (click)="openDetailModal(product)" class="cursor-pointer">
           <td>
             @if (product.mainImageUrl) {
             <img
@@ -228,7 +229,7 @@
                 [raised]="true"
                 size="small"
                 severity="secondary"
-                (onClick)="openEditDialog(product.id)"
+                (onClick)="openEditDialog(product.id); $event.stopPropagation()"
               />
               <p-button
                 icon="pi pi-trash"
@@ -236,7 +237,7 @@
                 [raised]="true"
                 size="small"
                 severity="danger"
-                (onClick)="confirmDelete(product)"
+                (onClick)="confirmDelete(product); $event.stopPropagation()"
               />
             </div>
           </td>
@@ -261,5 +262,12 @@
     [(visible)]="dialogVisible"
     [productId]="selectedProductId()"
     (saved)="onProductSaved()"
+  />
+
+  <!-- Product Detail Modal -->
+  <app-product-detail
+    [shortCode]="selectedProductShortCode()"
+    [isModal]="true"
+    [(visible)]="detailDialogVisible"
   />
 </div>

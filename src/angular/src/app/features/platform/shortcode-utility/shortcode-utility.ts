@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,6 +9,7 @@ import {
   EncodeShortCodeCommand,
   ProblemDetails,
 } from '@core/api/api-client';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error.interceptor';
 import { MessageHelper } from '@core/services/message.helper';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -103,7 +105,7 @@ export class ShortCodeUtility {
     const command: DecodeShortCodeCommand = { shortCode };
 
     this.client
-      .decodeShortCode(command)
+      .decodeShortCode(command, new HttpContext().set(SUPPRESS_ERROR_TOAST, true))
       .pipe(
         finalize(() => this.decodeLoading.set(false)),
         catchError(({ result }: ApiException & { result: ProblemDetails }) => {

@@ -1,3 +1,19 @@
+# ⚠️ CRITICAL TERMINAL SEPARATION WARNING
+
+**ALWAYS run backend and NSwag in SEPARATE terminals:**
+
+```powershell
+# Terminal 1 - Backend (keep running)
+cd backend/Api
+dotnet run
+
+# Terminal 2 - NSwag (while backend is running)
+cd angular
+npm run nswag
+```
+
+**NEVER run `npm run nswag` in the same terminal as `dotnet run` - it will terminate the backend process!**
+
 # STRICT SYNTAX REQUIREMENT
 
 **You MUST use C# 14 syntax for all backend code and Angular 21 syntax for all frontend code. This is an ABSOLUTE and NON-NEGOTIABLE rule. Any code not strictly following C# 14 or Angular 21 syntax will be rejected.**

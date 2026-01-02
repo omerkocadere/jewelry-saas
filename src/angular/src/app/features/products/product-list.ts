@@ -6,9 +6,9 @@ import { Client, ProductDto, ProductState } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
-import { TableState } from '@core/ui';
+import { TableState, TableStateDirective } from '@core/ui';
+import { ProductDetail } from '@features/product-detail/product-detail';
 import { PageHeaderComponent } from '@shared/ui';
-import { TableStateDirective } from '@core/ui/table-state.directive';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -44,6 +44,7 @@ import {
     CardModule,
     PageHeaderComponent,
     ProductFormDialog,
+    ProductDetail,
     TableStateDirective,
   ],
   providers: [TableState],
@@ -68,6 +69,10 @@ export class ProductListComponent implements OnInit {
 
   readonly dialogVisible = signal(false);
   readonly selectedProductId = signal<number | null>(null);
+
+  // Product detail modal signals
+  readonly detailDialogVisible = signal(false);
+  readonly selectedProductShortCode = signal<string | null>(null);
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
@@ -114,6 +119,12 @@ export class ProductListComponent implements OnInit {
 
   onProductSaved() {
     this.productsTable.reload();
+  }
+
+  openDetailModal(product: ProductDto) {
+    if (!product?.shortCode) return;
+    this.selectedProductShortCode.set(product.shortCode);
+    this.detailDialogVisible.set(true);
   }
 
   confirmDelete(product: ProductDto) {

@@ -16,6 +16,7 @@ public class ProductSummaryDto
     public bool IsPublic { get; set; }
     public decimal SellingWeight { get; set; }
     public decimal Price { get; set; }
+    public string ShortCode { get; set; } = string.Empty;
 
     [JsonIgnore]
     public string? MainImageKey { get; set; }

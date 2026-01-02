@@ -1,7 +1,8 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, model, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ApiException, Client, ProductDto } from '@core/api/api-client';
+import { Client } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +12,6 @@ import { GalleriaModule } from 'primeng/galleria';
 import { ImageModule } from 'primeng/image';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
-import { finalize } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -40,7 +40,7 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
     DialogModule,
   ],
 })
-export class ProductDetail implements OnInit {
+export class ProductDetail {
   // Input properties for modal mode
   shortCode = input<string | null>(null);
   isModal = input<boolean>(false);
@@ -50,6 +50,29 @@ export class ProductDetail implements OnInit {
   readonly session = inject(SessionStore);
   readonly Math = Math;
 
+  // rxResource for async product data loading (Angular v21 best practice)
+  // Automatically manages loading state, error handling, and reactivity
+  private readonly productResource = rxResource({
+    params: () => ({ code: this.shortCode() }),
+    stream: ({ params }) => {
+      // Only fetch if shortCode is valid
+      if (!params.code || params.code.length === 0) {
+        throw new Error('Invalid shortCode');
+      }
+      return this.client.getProductByShortCode(params.code);
+    },
+  });
+
+  // Exposed reactive state from resource
+  readonly product = computed(() => this.productResource.value() ?? null);
+  readonly loading = computed(() => this.productResource.isLoading());
+  readonly error = computed(() => this.productResource.error()?.message ?? null);
+
+  // Dialog state
+  readonly dialogVisible = signal(false);
+  readonly editProductId = signal<number | null>(null);
+
+  // Product details computation
   productDetails = computed(() => {
     const p = this.product();
     const pipe = new DecimalPipe('tr-TR');
@@ -70,13 +93,6 @@ export class ProductDetail implements OnInit {
 
     return details;
   });
-
-  // Signals
-  readonly product = signal<ProductDto | null>(null);
-  readonly loading = signal<boolean>(true);
-  readonly error = signal<string | null>(null);
-  readonly dialogVisible = signal(false);
-  readonly editProductId = signal<number | null>(null);
 
   // State Machine - Computed Signal (Reactive)
   readonly viewState = computed<ProductViewState>(() => {
@@ -100,28 +116,7 @@ export class ProductDetail implements OnInit {
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
-  ngOnInit() {
-    if (this.shortCode()) {
-      this.loadProduct(this.shortCode()!);
-    }
-  }
-
-  private loadProduct(shortCode: string): void {
-    this.loading.set(true);
-
-    this.client
-      .getProductByShortCode(shortCode)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (product) => {
-          this.product.set(product);
-        },
-        error: (err: ApiException) => {
-          this.error.set('Ürün yüklenirken bir hata oluştu.');
-          console.error('Failed to load product:', err);
-        },
-      });
-  }
+  // No constructor needed! rxResource handles everything automatically
 
   openEditDialog(): void {
     const productId = this.product()?.id;
@@ -133,8 +128,7 @@ export class ProductDetail implements OnInit {
 
   onProductSaved(): void {
     this.dialogVisible.set(false);
-    if (this.shortCode()) {
-      this.loadProduct(this.shortCode()!);
-    }
+    // Reload product data by calling resource.reload()
+    this.productResource.reload();
   }
 }
