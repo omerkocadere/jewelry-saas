@@ -1,22 +1,34 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { CommonModule, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, input, model, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiException, Client, ProductDto } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { GalleriaModule } from 'primeng/galleria';
 import { ImageModule } from 'primeng/image';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { finalize } from 'rxjs';
 
+/**
+ * Product view states for state machine pattern
+ * - loading: Loading skeleton
+ * - error: Error message
+ * - draft-editable: Draft product with admin edit capabilities
+ * - draft-readonly: Draft product, read-only (guest/non-owner)
+ * - active: Published product view
+ */
+type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly' | 'active';
+
 @Component({
   selector: 'app-product-detail',
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
   imports: [
+    CommonModule,
     SkeletonModule,
     ImageModule,
     MessageModule,
@@ -25,12 +37,14 @@ import { finalize } from 'rxjs';
     CardModule,
     ButtonModule,
     RouterLink,
+    DialogModule,
   ],
 })
 export class ProductDetail implements OnInit {
   // Input properties for modal mode
   shortCode = input<string | null>(null);
   isModal = input<boolean>(false);
+  visible = model<boolean>(false); // Two-way binding for modal visibility
 
   private readonly client = inject(Client);
   readonly session = inject(SessionStore);
@@ -63,6 +77,23 @@ export class ProductDetail implements OnInit {
   readonly error = signal<string | null>(null);
   readonly dialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
+
+  // State Machine - Computed Signal (Reactive)
+  readonly viewState = computed<ProductViewState>(() => {
+    if (this.loading()) return 'loading';
+    if (this.error()) return 'error';
+    if (!this.product()) return 'error';
+
+    const isDraft = this.product()?.state === 'Draft';
+    const isOwner = this.product()?.isOwner;
+    const isAdmin = this.session.isAdmin();
+
+    if (isDraft) {
+      return isOwner && isAdmin ? 'draft-editable' : 'draft-readonly';
+    }
+
+    return 'active';
+  });
 
   // Derived State (Computed)
   readonly showAdminFeatures = computed(() => this.product()?.isOwner && this.session.isAdmin());

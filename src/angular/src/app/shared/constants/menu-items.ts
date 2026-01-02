@@ -58,6 +58,11 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
           icon: 'pi pi-building',
           routerLink: '/platform/tenants',
         },
+        {
+          label: 'ShortCode Utility',
+          icon: 'pi pi-key',
+          routerLink: '/platform/shortcode-utility',
+        },
       ],
     });
   }

@@ -22,6 +22,12 @@ export const platformRoutes: Routes = [
         loadComponent: () => import('./tenants/tenants').then((m) => m.Tenants),
         title: 'Tenant Yönetimi',
       },
+      {
+        path: 'shortcode-utility',
+        loadComponent: () =>
+          import('./shortcode-utility/shortcode-utility').then((m) => m.ShortCodeUtility),
+        title: 'ShortCode Utility',
+      },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
