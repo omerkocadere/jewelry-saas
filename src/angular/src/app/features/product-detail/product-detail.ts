@@ -51,6 +51,7 @@ export class ProductDetail {
   private readonly client = inject(Client);
   readonly session = inject(SessionStore);
   readonly Math = Math;
+  private readonly decimalPipe = new DecimalPipe('tr-TR');
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity
@@ -77,7 +78,6 @@ export class ProductDetail {
   // Product details computation
   productDetails = computed(() => {
     const p = this.product();
-    const pipe = new DecimalPipe('tr-TR');
 
     if (!p) return [];
 
@@ -85,11 +85,11 @@ export class ProductDetail {
       { label: 'Kategori', value: p.categoryName },
       { label: 'Ürün Kodu', value: p.code },
       { label: 'Ayar', value: p.purity },
-      { label: 'Kur', value: `${pipe.transform(p.exchangeRate, '1.2-2')} ₺` },
-      { label: 'Ağırlık', value: `${pipe.transform(p.weightInGrams, '1.3-3')} gr` },
+      { label: 'Kur', value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺` },
+      { label: 'Ağırlık', value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr` },
       {
         label: 'Has',
-        value: p.pureWeight ? `${pipe.transform(p.pureWeight, '1.3-3')} gr` : '',
+        value: p.pureWeight ? `${this.decimalPipe.transform(p.pureWeight, '1.3-3')} gr` : '',
       },
     ];
 

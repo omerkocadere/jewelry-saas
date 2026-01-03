@@ -130,7 +130,8 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> DeleteRemovedImages(Product product, UpdateProductCommand request)
     {
-        if (request.ImageOrder is null && !request.DeleteAllImages)
+        // No changes requested + not deleting all → skip
+        if (!request.DeleteAllImages && (request.ImageOrder is null || request.ImageOrder.Count == 0))
             return Result.Success();
 
         var imagesToDelete = request.DeleteAllImages
