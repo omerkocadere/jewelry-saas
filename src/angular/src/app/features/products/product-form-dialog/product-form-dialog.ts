@@ -345,8 +345,8 @@ export class ProductFormDialog implements OnInit {
       this.uploadedBytes.set(loaded);
       this.totalBytes.set(total);
 
-      // MANTIK: Gerçek upload %100 olsa bile, biz barı en fazla %90'a kadar dolduruyoruz.
-      // Upload işlemi barın aslan payını (%90) oluşturur.
+      // NOTE: Even if the real upload reaches 100%, we cap the progress bar at 90%.
+      // The upload itself constitutes the majority of the progress (90%).
       const realUploadPercent = loaded / total;
       const visualPercent = Math.round(realUploadPercent * 90);
 
@@ -359,8 +359,6 @@ export class ProductFormDialog implements OnInit {
         this.startProcessingSimulation();
       }
     } else if (event.type === HttpEventType.Response) {
-      // Sunucudan "Tamam" cevabı geldi!
-      this.stopProcessingSimulation();
       // Received "OK" response from the server!
       this.stopProcessingSimulation();
 

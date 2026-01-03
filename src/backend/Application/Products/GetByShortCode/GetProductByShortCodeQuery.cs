@@ -60,7 +60,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // 2. Data Fetching (sequential to avoid DbContext concurrency)
         var product = await context
             .Products.AsNoTracking() // Performance boost for read-only queries (disables Change Tracker)
-            .IgnoreQueryFilters(["TenantFilter"]) // Sadece TenantFilter'ı devre dışı (SoftDelete aktif kalır)
+            .IgnoreQueryFilters(["TenantFilter"]) // Disable only the TenantFilter (SoftDelete remains active)
             .Include(p => p.Tenant)
             .Include(p => p.Category)
             .Include(p => p.Store)

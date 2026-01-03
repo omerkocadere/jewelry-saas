@@ -7,11 +7,11 @@
   [draggable]="false"
   [resizable]="false"
   [style]="{ width: '90vw', maxWidth: '1400px' }"
-  header="Ürün Detayı"
 >
-  <div class="">
-    <ng-container *ngTemplateOutlet="productContent" />
-  </div>
+  <ng-template pTemplate="header">
+    <app-dialog-header title="Ürün Detayı" icon="pi-box" />
+  </ng-template>
+  <ng-container *ngTemplateOutlet="productContent" />
 </p-dialog>
 } @else {
 <div class="min-h-dvh overflow-auto p-4 xl:p-8 flex justify-center">
@@ -25,11 +25,17 @@
   @switch (viewState()) {
   <!-- LOADING STATE -->
   @case ('loading') {
-  <div class="max-w-7xl xl:max-w-9xl mx-auto w-full">
+  <div class="max-w-7xl xl:max-w-9xl m-auto w-full">
     <p-card class="bg-gray-100">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
         <!-- Image Skeleton - Match active state: h-[400px] xl:h-[700px] -->
-        <div class="rounded-lg overflow-hidden shadow-2xl h-[520px] xl:h-[820px]">
+        <div
+          class="rounded-xl overflow-hidden shadow-2xl h-[500px] xl:h-[800px]"
+          [class.max-h-[470px]]="isModal()"
+          [class.xl:max-h-[640px]]="isModal()"
+          [class.max-h-[500px]]="!isModal()"
+          [class.xl:max-h-[800px]]="!isModal()"
+        >
           <p-skeleton width="100%" height="100%" borderRadius="" />
         </div>
 
@@ -37,13 +43,13 @@
         <div class="flex flex-col gap-2 lg:gap-4">
           <!-- Header Skeleton - Removed fixed height for natural flow -->
           <div
-            class="bg-white rounded-lg overflow-hidden shadow-lg p-4 flex items-center justify-center"
+            class="bg-white h-18 lg:h-36 rounded-xl overflow-hidden shadow-lg p-4 flex items-center justify-center"
           >
-            <p-skeleton width="100%" height="4.5rem" />
+            <p-skeleton width="100%" height="90%" />
           </div>
 
           <!-- Details Card Skeleton -->
-          <div class="bg-white rounded-lg overflow-hidden shadow-lg p-4">
+          <div class="bg-white rounded-xl overflow-hidden shadow-lg p-4">
             <div class="flex flex-col gap-4">
               <!-- Specs Grid Skeleton -->
               <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
@@ -55,7 +61,7 @@
                 }
               </div>
 
-              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4">
+              <div class="bg-slate-100 rounded-xl p-3 lg:p-4">
                 <p-skeleton width="50%" height="0.75rem" class="mb-2" />
                 <p-skeleton width="80%" height="1rem" />
               </div>
@@ -141,10 +147,10 @@
   @case ('active') { @if (product(); as p) {
   <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
     <!-- Main Container Card -->
-    <p-card class="bg-gray-100">
+    <p-card class="bg-slate-100 shadow-2xl">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
         <!-- Image Gallery Section (height constrained to 500px) -->
-        <p-card>
+        <p-card class="shadow-lg">
           @if (images().length > 0) {
           <p-galleria
             [value]="images()"
@@ -209,12 +215,12 @@
           </div>
 
           <!-- Details Card -->
-          <p-card>
+          <p-card class="shadow-lg">
             <div class="flex flex-col gap-4">
               <!-- Specifications Grid -->
               <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
                 @for (item of productDetails(); track item.label) {
-                <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
+                <div class="bg-slate-50 rounded-xl p-3 shadow-md border border-slate-100">
                   <div class="text-xs text-slate-500 font-medium mb-1">{{ item.label }}</div>
                   <div class="text-sm text-slate-800 font-semibold">{{ item.value }}</div>
                 </div>
@@ -222,14 +228,14 @@
               </div>
 
               <!-- Açıklama -->
-              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md">
+              <div class="bg-slate-100 rounded-xl p-3 lg:p-4 shadow-md">
                 <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
                 <div class="text-sm text-slate-900">{{ p.description }}</div>
               </div>
 
               <!-- Price Card -->
               <div
-                class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2"
+                class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2 shadow-md"
               >
                 <div
                   class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"

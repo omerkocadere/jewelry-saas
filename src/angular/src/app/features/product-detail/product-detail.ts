@@ -12,6 +12,7 @@ import { GalleriaModule } from 'primeng/galleria';
 import { ImageModule } from 'primeng/image';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
+import { DialogHeaderComponent } from "@shared/ui";
 
 /**
  * Product view states for state machine pattern
@@ -38,7 +39,8 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
     ButtonModule,
     RouterLink,
     DialogModule,
-  ],
+    DialogHeaderComponent
+],
 })
 export class ProductDetail {
   // Input properties for modal mode
