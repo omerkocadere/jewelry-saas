@@ -483,9 +483,10 @@ export class Client {
      * @param isPublic (optional) 
      * @param newImages (optional) 
      * @param imageOrder (optional) 
+     * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -531,6 +532,10 @@ export class Client {
             newImages && newImages.forEach(item => { content_ += encodeURIComponent("newImages") + "=" + encodeURIComponent("" + item) + "&"; });
         if (imageOrder !== undefined)
             imageOrder && imageOrder.forEach(item => { content_ += encodeURIComponent("imageOrder") + "=" + encodeURIComponent("" + item) + "&"; });
+        if (deleteAllImages === null)
+            throw new globalThis.Error("The parameter 'deleteAllImages' cannot be null.");
+        else if (deleteAllImages !== undefined)
+            content_ += encodeURIComponent("deleteAllImages") + "=" + encodeURIComponent("" + deleteAllImages) + "&";
         content_ = content_.replace(/&$/, "");
 
         let options_ : any = {
@@ -3050,6 +3055,7 @@ export interface UpdateProductCommand {
     isPublic: boolean;
     newImages: string[] | undefined;
     imageOrder: string[] | undefined;
+    deleteAllImages: boolean;
 
     [key: string]: any;
 }

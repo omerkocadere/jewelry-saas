@@ -102,7 +102,7 @@
 
   <!-- DRAFT - EDITABLE (Admin/Owner) -->
   @case ('draft-editable') {
-  <div class="flex  justify-center m-auto h-full p-4">
+  <div class="flex justify-center m-auto h-full p-4">
     <p-card class="max-w-2xl w-full text-center shadow-2xl">
       <div class="flex flex-col items-center gap-4">
         <i class="pi pi-file-edit text-6xl text-amber-500"></i>
@@ -182,15 +182,14 @@
               />
             </ng-template>
           </p-galleria>
-          } @else if (this.product()?.mainImageUrl; as mainImageUrl) {
-          <img
-            [src]="mainImageUrl"
-            [alt]="p.code"
-            class="w-full h-full object-cover object-center"
-            style="height: 400px"
-          />
           } @else {
-          <div class="w-full h-[450px] flex items-center justify-center bg-slate-100">
+          <div
+            class="w-full flex items-center justify-center bg-slate-100"
+            [class.max-[450px]]="isModal()"
+            [class.xl:h-[620px]]="isModal()"
+            [class.max-h-[480px]]="!isModal()"
+            [class.xl:max-h-[780px]]="!isModal()"
+          >
             <i class="pi pi-image text-6xl text-slate-300"></i>
           </div>
           }

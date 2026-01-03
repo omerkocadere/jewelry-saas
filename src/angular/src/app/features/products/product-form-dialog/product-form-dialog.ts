@@ -363,13 +363,9 @@ export class ProductFormDialog implements OnInit {
 
       // Push the bar all the way to the end
       this.uploadProgress.set(100);
-
-      // Wait half a second so the user sees 100%, then close
-      setTimeout(() => {
-        this.uploading.set(false);
-        this.isProcessing.set(false);
-        this.handleSaveSuccess(isUpdate, event.body || undefined);
-      }, 500);
+      this.uploading.set(false);
+      this.isProcessing.set(false);
+      this.handleSaveSuccess(isUpdate, event.body || undefined);
     }
   }
 
@@ -385,7 +381,7 @@ export class ProductFormDialog implements OnInit {
         // Increase by 1 unit each step
         return current + 1;
       });
-    }, 1000); // Increase by 1% every 500ms
+    }, 1000); // Increase by 1% every 1000ms
   }
 
   private stopProcessingSimulation() {
@@ -462,9 +458,8 @@ export class ProductFormDialog implements OnInit {
     newFiles: File[],
     formData: FormData
   ): void {
-    // Empty array requires explicit item for ASP.NET Core model binding
     if (allImages.length === 0) {
-      formData.append('ImageOrder[0]', '');
+      formData.append('DeleteAllImages', 'true');
       return;
     }
 

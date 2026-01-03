@@ -37,6 +37,11 @@ public sealed class UpdateProductCommand : ICommand, ITenantScoped
     /// Images not in this list will be deleted from DB and S3.
     /// </summary>
     public IReadOnlyList<string>? ImageOrder { get; init; }
+
+    /// <summary>
+    /// Explicit flag to delete all product images. When true, ImageOrder is ignored.
+    /// </summary>
+    public bool DeleteAllImages { get; init; }
 }
 
 internal sealed class UpdateProductCommandHandler(
@@ -125,13 +130,12 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> DeleteRemovedImages(Product product, UpdateProductCommand request)
     {
-        if (request.ImageOrder is null)
+        if (request.ImageOrder is null && !request.DeleteAllImages)
             return Result.Success();
 
-        // Empty string at [0] = delete all images
-        var isDeleteAll = request.ImageOrder.Count == 1 && string.IsNullOrEmpty(request.ImageOrder[0]);
-
-        var imagesToDelete = isDeleteAll ? [.. product.Images] : GetImagesToDelete(product, request.ImageOrder);
+        var imagesToDelete = request.DeleteAllImages
+            ? [.. product.Images]
+            : GetImagesToDelete(product, request.ImageOrder!);
 
         if (imagesToDelete.Count == 0)
             return Result.Success();
@@ -195,11 +199,7 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
     {
-        if (request.ImageOrder is null || request.ImageOrder.Count == 0)
-            return Result.Success();
-
-        // Skip if delete-all marker (already handled in DeleteRemovedImages)
-        if (request.ImageOrder.Count == 1 && string.IsNullOrEmpty(request.ImageOrder[0]))
+        if (request.ImageOrder is null || request.ImageOrder.Count == 0 || request.DeleteAllImages)
             return Result.Success();
 
         var orderedItems = new List<(bool isExisting, int id, int order)>();

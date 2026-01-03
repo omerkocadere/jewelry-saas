@@ -18,17 +18,8 @@
     (onSelect)="onFileSelect($event)"
   >
     <ng-template #content let-files>
-      @if (loading() && isEditMode() && images().length === 0) {
-      <!-- Fixed height container to prevent layout shift -->
-      <div class="relative min-h-44">
-        <!-- Loading state for initial load -->
-        <div class="absolute inset-0 flex items-center justify-center bg-surface-50 rounded-lg">
-          <div class="text-center">
-            <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
-            <p class="text-sm text-surface-600">Resimler yükleniyor...</p>
-          </div>
-        </div>
-      </div>
+      @if (loading() && isEditMode() && images().length !== 0) {
+      <p-progress-spinner ariaLabel="loading" [style]="{ width: '50px', height: '50px' }" />
       } @else if (images().length > 0) {
       <div
         cdkDropList
@@ -65,7 +56,7 @@
       }
     </ng-template>
     <ng-template #empty>
-      <div class="h-10">Yüklemek için dosyaları buraya sürükleyip bırakın veya seçin.</div>
+      <div>Yüklemek için dosyaları buraya sürükleyip bırakın veya seçin.</div>
     </ng-template>
   </p-fileUpload>
 </div>
