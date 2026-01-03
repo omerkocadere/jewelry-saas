@@ -16,9 +16,4 @@ export const productRoutes: Routes = [
       import('./product-trash/products-trash').then((m) => m.ProductTrashComponent),
     title: 'Çöp Kutusu',
   },
-  {
-    path: ':shortCode',
-    loadComponent: () => import('../product-detail/product-detail').then((m) => m.ProductDetail),
-    title: 'Ürün Detayı',
-  },
 ];

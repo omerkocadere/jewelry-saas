@@ -1,148 +1,136 @@
-import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Button } from 'primeng/button';
+import { CommonModule, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { Client } from '@core/api/api-client';
+import { SessionStore } from '@core/state';
+import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
+import { GalleriaModule } from 'primeng/galleria';
 import { ImageModule } from 'primeng/image';
-import { Skeleton } from 'primeng/skeleton';
-import { ApiException, Client, ProductDto } from '../../core/api/api-client';
-import { DecorativeLine } from '../../shared/components/decorative-line/decorative-line';
-import { DEMO_SHORT_CODES } from '../../shared/constants/demo.constants';
+import { MessageModule } from 'primeng/message';
+import { SkeletonModule } from 'primeng/skeleton';
+import { DialogHeaderComponent } from '@shared/ui';
+
+/**
+ * Product view states for state machine pattern
+ * - loading: Loading skeleton
+ * - error: Error message
+ * - draft-editable: Draft product with admin edit capabilities
+ * - draft-readonly: Draft product, read-only (guest/non-owner)
+ * - active: Published product view
+ */
+type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly' | 'active';
 
 @Component({
   selector: 'app-product-detail',
-  standalone: true,
-  imports: [CommonModule, Skeleton, Button, ImageModule, DecorativeLine],
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
+  imports: [
+    CommonModule,
+    SkeletonModule,
+    ImageModule,
+    MessageModule,
+    ProductFormDialog,
+    GalleriaModule,
+    CardModule,
+    ButtonModule,
+    RouterLink,
+    DialogModule,
+    DialogHeaderComponent,
+  ],
 })
-export class ProductDetail implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+export class ProductDetail {
+  // Input properties for modal mode
+  shortCode = input<string | null>(null);
+  isModal = input<boolean>(false);
+  visible = model<boolean>(false); // Two-way binding for modal visibility
+
   private readonly client = inject(Client);
+  readonly session = inject(SessionStore);
+  readonly Math = Math;
+  private readonly decimalPipe = new DecimalPipe('tr-TR');
 
-  readonly product = signal<ProductDto | null>(null);
-  readonly loading = signal<boolean>(true);
-  readonly error = signal<string | null>(null);
+  // rxResource for async product data loading (Angular v21 best practice)
+  // Automatically manages loading state, error handling, and reactivity
+  private readonly productResource = rxResource({
+    params: () => ({ code: this.shortCode() }),
+    stream: ({ params }) => {
+      // Only fetch if shortCode is valid
+      if (!params.code || params.code.length === 0) {
+        throw new Error('Invalid shortCode');
+      }
+      return this.client.getProductByShortCode(params.code);
+    },
+  });
 
-  /** Demo mode - determined by route data, uses public endpoint (TenantId=1) */
-  readonly isDemoMode = signal<boolean>(false);
+  // Exposed reactive state from resource
+  readonly product = computed(() => this.productResource.value() ?? null);
+  readonly loading = computed(() => this.productResource.isLoading());
+  readonly error = computed(() => this.productResource.error()?.message ?? null);
 
-  /** Demo product short codes for navigation */
-  readonly demoShortCodes = DEMO_SHORT_CODES;
+  // Dialog state
+  readonly dialogVisible = signal(false);
+  readonly editProductId = signal<number | null>(null);
 
-  /** Current short code */
-  readonly currentShortCode = signal<string>('');
+  // Product details computation
+  productDetails = computed(() => {
+    const p = this.product();
 
-  /** Current index in demo products (0-based) */
-  readonly currentIndex = computed(() =>
-    Math.max(0, this.demoShortCodes.indexOf(this.currentShortCode()))
-  );
+    if (!p) return [];
 
-  /** Can navigate to previous */
-  readonly canGoPrev = computed(() => this.currentIndex() > 0);
-
-  /** Can navigate to next */
-  readonly canGoNext = computed(() => this.currentIndex() < this.demoShortCodes.length - 1);
-
-  /** Keyboard navigation for demo mode */
-  @HostListener('window:keydown', ['$event'])
-  handleKeyboard(event: KeyboardEvent) {
-    if (!this.isDemoMode() || this.loading()) return;
-
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.goPrev();
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.goNext();
-    }
-  }
-
-  ngOnInit() {
-    // Check if this is demo mode from route data
-    this.isDemoMode.set(this.route.snapshot.data['demo'] === true);
-
-    const shortCode = this.route.snapshot.queryParamMap.get('sc');
-
-    if (!shortCode) {
-      this.error.set('Ürün kodu bulunamadı');
-      this.loading.set(false);
-      return;
-    }
-
-    this.currentShortCode.set(shortCode);
-    this.loadProduct(shortCode);
-  }
-
-  private loadProduct(shortCode: string): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    // Choose endpoint based on mode:
-    // - Demo: Public endpoint, TenantId=1, no auth required
-    // - Normal: Auth required, user's tenant
-    const request$ = this.isDemoMode()
-      ? this.client.getDemoProductByShortCode(shortCode)
-      : this.client.getProductByShortCode(shortCode);
-
-    console.log('Loading product with short code:', shortCode, 'Demo mode:', this.isDemoMode());
-
-    request$.subscribe({
-      next: (product) => {
-        this.product.set(product);
-        this.loading.set(false);
+    const details = [
+      { label: 'Kategori', value: p.categoryName },
+      { label: 'Ürün Kodu', value: p.code },
+      { label: 'Ayar', value: p.purity },
+      { label: 'Kur', value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺` },
+      { label: 'Ağırlık', value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr` },
+      {
+        label: 'Has',
+        value: p.pureWeight ? `${this.decimalPipe.transform(p.pureWeight, '1.3-3')} gr` : '',
       },
-      error: (err: ApiException) => {
-        const detail = err.result?.detail || err.result?.title;
-        this.error.set(detail || 'Bir hata oluştu');
-        this.loading.set(false);
-      },
-    });
-  }
+    ];
 
-  goBack(): void {
-    this.router.navigate(['/']);
-  }
+    return details;
+  });
 
-  getImageSrc(base64: string | undefined): string {
-    if (!base64) {
-      return 'assets/placeholder-jewelry.jpg';
+  // State Machine - Computed Signal (Reactive)
+  readonly viewState = computed<ProductViewState>(() => {
+    if (this.loading()) return 'loading';
+    if (this.error()) return 'error';
+    if (!this.product()) return 'error';
+
+    const isDraft = this.product()?.state === 'Draft';
+    const isOwner = this.product()?.isOwner;
+    const isAdmin = this.session.isAdmin();
+
+    if (isDraft) {
+      return isOwner && isAdmin ? 'draft-editable' : 'draft-readonly';
     }
-    return `data:image/jpeg;base64,${base64}`;
+
+    return 'active';
+  });
+
+  // Derived State (Computed)
+  readonly showAdminFeatures = computed(() => this.product()?.isOwner && this.session.isAdmin());
+  readonly isDraft = computed(() => this.product()?.state === 'Draft');
+  readonly images = computed(() => this.product()?.images ?? []);
+
+  // No constructor needed! rxResource handles everything automatically
+
+  openEditDialog(): void {
+    const productId = this.product()?.id;
+    if (!productId) return;
+
+    this.editProductId.set(productId);
+    this.dialogVisible.set(true);
   }
 
-  formatPrice(price: number): string {
-    const formatted = price.toLocaleString('tr-TR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    return `${formatted} ₺`;
-  }
-
-  formatWeight(weight: number): string {
-    return `${weight.toFixed(3)} gr`;
-  }
-
-  /** Navigate to previous demo product */
-  goPrev(): void {
-    if (!this.canGoPrev()) return;
-    this.navigateToProduct(this.demoShortCodes[this.currentIndex() - 1]);
-  }
-
-  /** Navigate to next demo product */
-  goNext(): void {
-    if (!this.canGoNext()) return;
-    this.navigateToProduct(this.demoShortCodes[this.currentIndex() + 1]);
-  }
-
-  /** Navigate to a specific demo product */
-  navigateToProduct(shortCode: string): void {
-    this.currentShortCode.set(shortCode);
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { sc: shortCode },
-      queryParamsHandling: 'merge',
-    });
-    this.loadProduct(shortCode);
+  onProductSaved(): void {
+    this.dialogVisible.set(false);
+    // Reload product data by calling resource.reload()
+    this.productResource.reload();
   }
 }

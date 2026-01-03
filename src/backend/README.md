@@ -27,10 +27,12 @@ Run these commands from the repository root (project workspace root). When runni
 
 ## Secret Management
 
-```pwsh
-# From repository root
-dotnet user-secrets init --project backend/Api/Api.csproj
-```
+- **Initialize**
+
+  ```pwsh
+  # From repository root
+  dotnet user-secrets init --project backend/Api/Api.csproj
+  ```
 
 - **Add connection string:**
 
@@ -55,3 +57,15 @@ dotnet user-secrets init --project backend/Api/Api.csproj
   - These secrets are stored locally in the user secrets store and are NOT committed to git.
   - DO NOT use these secrets in production. For production use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
   - To change/remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
+
+## Local SQL Server with Docker
+
+To run a local SQL Server instance for development:
+
+```pwsh
+docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Password@1" -e "MSSQL_PID=Developer" -p 1433:1433 --name sqlpreview -v sql_data:/var/opt/mssql -d mcr.microsoft.com/mssql/server:2025-latest
+```
+
+This will start a SQL Server Developer Edition on port 1433 with a persistent volume. Default SA password is `Password@1` (change as needed).
+
+---

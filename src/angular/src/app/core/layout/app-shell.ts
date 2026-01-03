@@ -7,6 +7,7 @@ import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from '../../shared/constants/menu-items';
 import { AuthService } from '../auth/auth.service';
 import { NavigationStore, SessionStore } from '../state';
+import { ErrorStore } from '@core/ui/error.store';
 
 /**
  * App Shell Component - Main layout wrapper for authenticated routes
@@ -27,6 +28,7 @@ export class AppShellComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
+  private readonly errorStore = inject(ErrorStore);
 
   // Expose signals
   readonly isMobile = this.navStore.isMobile;
@@ -129,5 +131,6 @@ export class AppShellComponent {
    */
   logout(): void {
     this.authService.logout();
+    this.errorStore.clearErrors();
   }
 }

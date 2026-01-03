@@ -37,6 +37,11 @@ public sealed class UpdateProductCommand : ICommand, ITenantScoped
     /// Images not in this list will be deleted from DB and S3.
     /// </summary>
     public IReadOnlyList<string>? ImageOrder { get; init; }
+
+    /// <summary>
+    /// Explicit flag to delete all product images. When true, ImageOrder is ignored.
+    /// </summary>
+    public bool DeleteAllImages { get; init; }
 }
 
 internal sealed class UpdateProductCommandHandler(
@@ -88,13 +93,11 @@ internal sealed class UpdateProductCommandHandler(
         product.IsPublic = request.IsPublic;
         product.Code = request.Code;
 
-        if (request.ImageOrder?.Count > 0 || request.NewImages?.Count > 0)
+        // ALWAYS process image updates to handle deletions (empty ImageOrder = delete all)
+        var imageResult = await ProcessImageUpdatesAsync(product, request);
+        if (imageResult.IsFailure)
         {
-            var result = await ProcessImageUpdatesAsync(product, request);
-            if (result.IsFailure)
-            {
-                return result;
-            }
+            return imageResult;
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -127,51 +130,45 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> DeleteRemovedImages(Product product, UpdateProductCommand request)
     {
-        if (request.ImageOrder is null || request.ImageOrder.Count == 0)
-        {
+        // No changes requested + not deleting all → skip
+        if (!request.DeleteAllImages && (request.ImageOrder is null || request.ImageOrder.Count == 0))
             return Result.Success();
-        }
 
-        // Parse and validate all image order entries
-        var parseResults = request.ImageOrder.Select(ImageOrderParser.Parse).ToList();
+        var imagesToDelete = request.DeleteAllImages
+            ? [.. product.Images]
+            : GetImagesToDelete(product, request.ImageOrder!);
 
-        // Check for any parse failures to prevent silent data corruption
-        var firstFailure = parseResults.FirstOrDefault(r => r.IsFailure);
-        if (firstFailure is not null)
-        {
-            return Result.Failure(firstFailure.Error);
-        }
+        if (imagesToDelete.Count == 0)
+            return Result.Success();
 
-        // Determine which existing images to keep
-        var keepIds = parseResults.Where(r => r.Value.IsExisting).Select(r => r.Value.Id).ToHashSet();
+        return await DeleteImagesFromS3AndDb(imagesToDelete);
+    }
 
-        // Delete images not in keep list
-        var imagesToDelete = product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
+    private static List<ProductImage> GetImagesToDelete(Product product, IReadOnlyList<string> imageOrder)
+    {
+        var keepIds = imageOrder
+            .Select(ImageOrderParser.Parse)
+            .Where(r => r.IsSuccess && r.Value.IsExisting)
+            .Select(r => r.Value.Id)
+            .ToHashSet();
 
-        if (imagesToDelete.Count > 0)
-        {
-            var imageKeys = imagesToDelete.Select(img => img.ImageKey).ToList();
+        return product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
+    }
 
-            // Batch delete from S3 (all-or-nothing: partial failures rejected)
-            var batchResult = await s3ImageService.DeleteProductImagesAsync(imageKeys);
+    private async Task<Result> DeleteImagesFromS3AndDb(List<ProductImage> images)
+    {
+        var imageKeys = images.Select(img => img.ImageKey).ToList();
+        var result = await s3ImageService.DeleteProductImagesAsync(imageKeys);
 
-            if (batchResult.IsFailure)
-            {
-                return Result.Failure(batchResult.Error);
-            }
+        if (result.IsFailure)
+            return Result.Failure(result.Error);
 
-            // Reject partial failures to maintain data consistency
-            if (batchResult.Value.FailedKeys.Count > 0)
-            {
-                return Result.Failure(
-                    ProductErrors.ImageDeletionPartialFailure(batchResult.Value.FailedKeys.Count, imageKeys.Count)
-                );
-            }
+        if (result.Value.FailedKeys.Count > 0)
+            return Result.Failure(
+                ProductErrors.ImageDeletionPartialFailure(result.Value.FailedKeys.Count, imageKeys.Count)
+            );
 
-            // All images deleted successfully - remove from DB
-            context.ProductImages.RemoveRange(imagesToDelete);
-        }
-
+        context.ProductImages.RemoveRange(images);
         return Result.Success();
     }
 
@@ -203,12 +200,9 @@ internal sealed class UpdateProductCommandHandler(
 
     private async Task<Result> ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
     {
-        if (request.ImageOrder is null || request.ImageOrder.Count == 0)
-        {
+        if (request.ImageOrder is null || request.ImageOrder.Count == 0 || request.DeleteAllImages)
             return Result.Success();
-        }
 
-        // Parse image order and apply display order
         var orderedItems = new List<(bool isExisting, int id, int order)>();
 
         for (var i = 0; i < request.ImageOrder.Count; i++)

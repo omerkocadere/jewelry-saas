@@ -49,7 +49,7 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
 
         // Set calculated properties
         product.ExchangeRate = exchangeRate;
-        product.Price = product.UnitPrice * exchangeRate;
+        product.Price = product.SellingWeight * exchangeRate;
 
         return product;
     }

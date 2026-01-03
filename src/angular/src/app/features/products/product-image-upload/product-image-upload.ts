@@ -15,7 +15,7 @@ import { ProductImageDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
-import { Skeleton } from 'primeng/skeleton';
+import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { ProductImageCard } from '../product-image-card/product-image-card';
 
 /**
@@ -45,7 +45,14 @@ export interface ImageChangeEvent {
 @Component({
   selector: 'app-product-image-upload',
   standalone: true,
-  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
+  imports: [
+    CommonModule,
+    DragDropModule,
+    FileUploadModule,
+    MessageModule,
+    ProductImageCard,
+    ProgressSpinnerModule,
+  ],
   templateUrl: './product-image-upload.html',
 })
 export class ProductImageUploadComponent {

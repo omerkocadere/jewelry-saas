@@ -14,14 +14,19 @@ public static class ProductErrors
         "Belirtilen kısa kod için ürün bulunamadı."
     );
 
-    public static readonly Error InvalidShortCode = Error.Validation(
-        "Product.GetByShortCode.InvalidShortCode",
-        "Geçersiz kısa kod formatı."
-    );
-
     public static readonly Error NotPublic = Error.Forbidden(
         "Product.GetByShortCode.NotPublic",
         "Bu ürün herkese açık değil. Lütfen mağaza sahibiyle iletişime geçin."
+    );
+
+    /// <summary>
+    /// Generic "not found" error for QR code access.
+    /// Used for security purposes to prevent information disclosure.
+    /// Detailed information is logged server-side.
+    /// </summary>
+    public static readonly Error QrCodeProductNotFound = Error.NotFound(
+        "Product.GetByShortCode.QrCodeNotFound",
+        "Ürün bulunamadı."
     );
 
     public static Error NotFound(int id) => Error.NotFound("Product.NotFound", $"{id} numaralı ürün bulunamadı.");

@@ -10,7 +10,7 @@
 import { mergeMap as _observableMergeMap, catchError as _observableCatch } from 'rxjs/operators';
 import { Observable, throwError as _observableThrow, of as _observableOf } from 'rxjs';
 import { Injectable, Inject, Optional, InjectionToken } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpResponse, HttpResponseBase } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse, HttpResponseBase, HttpContext } from '@angular/common/http';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
@@ -29,7 +29,7 @@ export class Client {
      * Get demo product by ShortCode (public, no auth required)
      * @return OK
      */
-    getDemoProductByShortCode(shortCode: string): Observable<ProductDto> {
+    getDemoProductByShortCode(shortCode: string, httpContext?: HttpContext): Observable<ProductDto> {
         let url_ = this.baseUrl + "/api/Demo/products/{shortCode}";
         if (shortCode === undefined || shortCode === null)
             throw new globalThis.Error("The parameter 'shortCode' must be defined.");
@@ -39,6 +39,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -95,7 +96,7 @@ export class Client {
      * Get product by short code (Public Access)
      * @return OK
      */
-    getProductByShortCode(shortCode: string): Observable<ProductDto> {
+    getProductByShortCode(shortCode: string, httpContext?: HttpContext): Observable<ProductDto> {
         let url_ = this.baseUrl + "/api/Products/short/{shortCode}";
         if (shortCode === undefined || shortCode === null)
             throw new globalThis.Error("The parameter 'shortCode' must be defined.");
@@ -105,6 +106,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -176,7 +178,7 @@ export class Client {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -219,6 +221,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -286,7 +289,7 @@ export class Client {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number> {
+    createProduct(code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -333,6 +336,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "multipart/form-data",
                 "Accept": "application/json"
@@ -396,7 +400,7 @@ export class Client {
      * Get product details by ID
      * @return OK
      */
-    getProductById(id: number): Observable<ProductDto> {
+    getProductById(id: number, httpContext?: HttpContext): Observable<ProductDto> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -406,6 +410,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -478,9 +483,10 @@ export class Client {
      * @param isPublic (optional) 
      * @param newImages (optional) 
      * @param imageOrder (optional) 
+     * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: string | null | undefined, weightInGrams?: number | undefined, pureWeight?: number | null | undefined, sellingWeight?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -526,12 +532,17 @@ export class Client {
             newImages && newImages.forEach(item => { content_ += encodeURIComponent("newImages") + "=" + encodeURIComponent("" + item) + "&"; });
         if (imageOrder !== undefined)
             imageOrder && imageOrder.forEach(item => { content_ += encodeURIComponent("imageOrder") + "=" + encodeURIComponent("" + item) + "&"; });
+        if (deleteAllImages === null)
+            throw new globalThis.Error("The parameter 'deleteAllImages' cannot be null.");
+        else if (deleteAllImages !== undefined)
+            content_ += encodeURIComponent("deleteAllImages") + "=" + encodeURIComponent("" + deleteAllImages) + "&";
         content_ = content_.replace(/&$/, "");
 
         let options_ : any = {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "multipart/form-data",
             })
@@ -598,7 +609,7 @@ export class Client {
      * Move product to trash (soft delete)
      * @return No Content
      */
-    deleteProduct(id: number): Observable<void> {
+    deleteProduct(id: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -608,6 +619,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -679,7 +691,7 @@ export class Client {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
@@ -710,6 +722,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -766,7 +779,7 @@ export class Client {
      * Restore product from trash
      * @return No Content
      */
-    restoreProduct(id: number): Observable<void> {
+    restoreProduct(id: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/trash/{id}/restore";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -776,6 +789,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -841,7 +855,7 @@ export class Client {
      * Permanently delete product (soft delete)
      * @return No Content
      */
-    permanentDeleteProduct(id: number): Observable<void> {
+    permanentDeleteProduct(id: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/trash/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -851,6 +865,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -910,13 +925,14 @@ export class Client {
      * Get all categories
      * @return OK
      */
-    getCategories(): Observable<CategoryDto[]> {
+    getCategories(httpContext?: HttpContext): Observable<CategoryDto[]> {
         let url_ = this.baseUrl + "/api/Products/categories";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -967,13 +983,14 @@ export class Client {
      * Get stores for current tenant
      * @return OK
      */
-    getStores(): Observable<StoreDto[]> {
+    getStores(httpContext?: HttpContext): Observable<StoreDto[]> {
         let url_ = this.baseUrl + "/api/Stores/stores";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -1024,13 +1041,14 @@ export class Client {
      * Get tenant-specific category profit margin overrides
      * @return OK
      */
-    getTenantCategorySettings(): Observable<TenantCategorySettingDto[]> {
+    getTenantCategorySettings(httpContext?: HttpContext): Observable<TenantCategorySettingDto[]> {
         let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -1081,7 +1099,7 @@ export class Client {
      * Update tenant-specific profit margin for a category
      * @return No Content
      */
-    updateTenantCategorySetting(body: UpdateTenantCategorySettingCommand): Observable<void> {
+    updateTenantCategorySetting(body: UpdateTenantCategorySettingCommand, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1091,6 +1109,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1145,7 +1164,7 @@ export class Client {
      * Remove tenant-specific profit margin override
      * @return No Content
      */
-    removeTenantCategorySetting(categoryId: number): Observable<void> {
+    removeTenantCategorySetting(categoryId: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/TenantCategorySettings/tenant-category-settings/{categoryId}";
         if (categoryId === undefined || categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' must be defined.");
@@ -1155,6 +1174,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -1207,7 +1227,7 @@ export class Client {
     /**
      * @return OK
      */
-    register(body: RegisterRequest): Observable<void> {
+    register(body: RegisterRequest, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/identity/register";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1217,6 +1237,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1266,7 +1287,7 @@ export class Client {
      * @param useSessionCookies (optional) 
      * @return OK
      */
-    login(body: LoginRequest, useCookies?: boolean | undefined, useSessionCookies?: boolean | undefined): Observable<AccessTokenResponse> {
+    login(body: LoginRequest, useCookies?: boolean | undefined, useSessionCookies?: boolean | undefined, httpContext?: HttpContext): Observable<AccessTokenResponse> {
         let url_ = this.baseUrl + "/api/Users/identity/login?";
         if (useCookies === null)
             throw new globalThis.Error("The parameter 'useCookies' cannot be null.");
@@ -1284,6 +1305,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
                 "Accept": "application/json"
@@ -1334,7 +1356,7 @@ export class Client {
     /**
      * @return OK
      */
-    refresh(body: RefreshRequest): Observable<AccessTokenResponse> {
+    refresh(body: RefreshRequest, httpContext?: HttpContext): Observable<AccessTokenResponse> {
         let url_ = this.baseUrl + "/api/Users/identity/refresh";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1344,6 +1366,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
                 "Accept": "application/json"
@@ -1391,7 +1414,7 @@ export class Client {
         return _observableOf(null as any);
     }
 
-    mapIdentityApi_api_Users_identity_confirmEmail(userId: string, code: string, changedEmail?: string | undefined): Observable<void> {
+    mapIdentityApi_api_Users_identity_confirmEmail(userId: string, code: string, changedEmail?: string | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/identity/confirmEmail?";
         if (userId === undefined || userId === null)
             throw new globalThis.Error("The parameter 'userId' must be defined and cannot be null.");
@@ -1410,6 +1433,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -1452,7 +1476,7 @@ export class Client {
     /**
      * @return OK
      */
-    resendConfirmationEmail(body: ResendConfirmationEmailRequest): Observable<void> {
+    resendConfirmationEmail(body: ResendConfirmationEmailRequest, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/identity/resendConfirmationEmail";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1462,6 +1486,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1509,7 +1534,7 @@ export class Client {
     /**
      * @return OK
      */
-    forgotPassword(body: ForgotPasswordRequest): Observable<void> {
+    forgotPassword(body: ForgotPasswordRequest, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/identity/forgotPassword";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1519,6 +1544,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1566,7 +1592,7 @@ export class Client {
     /**
      * @return OK
      */
-    resetPassword(body: ResetPasswordRequest): Observable<void> {
+    resetPassword(body: ResetPasswordRequest, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/identity/resetPassword";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1576,6 +1602,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1623,7 +1650,7 @@ export class Client {
     /**
      * @return OK
      */
-    _2fa(body: TwoFactorRequest): Observable<TwoFactorResponse> {
+    _2fa(body: TwoFactorRequest, httpContext?: HttpContext): Observable<TwoFactorResponse> {
         let url_ = this.baseUrl + "/api/Users/identity/manage/2fa";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1633,6 +1660,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
                 "Accept": "application/json"
@@ -1687,13 +1715,14 @@ export class Client {
     /**
      * @return OK
      */
-    infoGET(): Observable<InfoResponse> {
+    infoGET(httpContext?: HttpContext): Observable<InfoResponse> {
         let url_ = this.baseUrl + "/api/Users/identity/manage/info";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -1747,7 +1776,7 @@ export class Client {
     /**
      * @return OK
      */
-    infoPOST(body: InfoRequest): Observable<InfoResponse> {
+    infoPOST(body: InfoRequest, httpContext?: HttpContext): Observable<InfoResponse> {
         let url_ = this.baseUrl + "/api/Users/identity/manage/info";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1757,6 +1786,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
                 "Accept": "application/json"
@@ -1812,7 +1842,7 @@ export class Client {
      * Register a new user with store
      * @return Created
      */
-    registerUser(body: RegisterUserCommand): Observable<void> {
+    registerUser(body: RegisterUserCommand, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Users/register";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -1822,6 +1852,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -1876,13 +1907,14 @@ export class Client {
      * Get current user profile
      * @return OK
      */
-    getUserProfile(): Observable<UserProfileDto> {
+    getUserProfile(httpContext?: HttpContext): Observable<UserProfileDto> {
         let url_ = this.baseUrl + "/api/Users/profile";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -1933,13 +1965,14 @@ export class Client {
      * Get dashboard statistics
      * @return OK
      */
-    getDashboardStatistics(): Observable<DashboardStatisticsDto> {
+    getDashboardStatistics(httpContext?: HttpContext): Observable<DashboardStatisticsDto> {
         let url_ = this.baseUrl + "/api/Dashboard";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -1990,13 +2023,14 @@ export class Client {
      * Get system health status
      * @return OK
      */
-    getHealth(): Observable<HealthDto> {
+    getHealth(httpContext?: HttpContext): Observable<HealthDto> {
         let url_ = this.baseUrl + "/api/Health";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -2062,6 +2096,154 @@ export class Client {
     }
 
     /**
+     * Encode TenantId + ProductId into ShortCode (SuperAdmin only)
+     * @return OK
+     */
+    encodeShortCode(body: EncodeShortCodeCommand, httpContext?: HttpContext): Observable<string> {
+        let url_ = this.baseUrl + "/api/ShortCodes/encode";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processEncodeShortCode(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processEncodeShortCode(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<string>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<string>;
+        }));
+    }
+
+    protected processEncodeShortCode(response: HttpResponseBase): Observable<string> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Decode ShortCode into TenantId + ProductId (SuperAdmin only)
+     * @return OK
+     */
+    decodeShortCode(body: DecodeShortCodeCommand, httpContext?: HttpContext): Observable<DecodedShortCodeDto> {
+        let url_ = this.baseUrl + "/api/ShortCodes/decode";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processDecodeShortCode(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processDecodeShortCode(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<DecodedShortCodeDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<DecodedShortCodeDto>;
+        }));
+    }
+
+    protected processDecodeShortCode(response: HttpResponseBase): Observable<DecodedShortCodeDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as DecodedShortCodeDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
      * Get all tenants with pagination and filtering
      * @param isActive (optional) 
      * @param pageNumber (optional) 
@@ -2070,7 +2252,7 @@ export class Client {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getAllTenants(isActive?: boolean | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto> {
+    getAllTenants(isActive?: boolean | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfTenantDto> {
         let url_ = this.baseUrl + "/api/Tenants?";
         if (isActive === null)
             throw new globalThis.Error("The parameter 'isActive' cannot be null.");
@@ -2097,6 +2279,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -2147,7 +2330,7 @@ export class Client {
      * Create a new tenant
      * @return Created
      */
-    createTenant(body: CreateTenantCommand): Observable<number> {
+    createTenant(body: CreateTenantCommand, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Tenants";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -2157,6 +2340,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
                 "Accept": "application/json"
@@ -2214,7 +2398,7 @@ export class Client {
      * Get tenant by ID
      * @return OK
      */
-    getTenantById(id: number): Observable<TenantDto> {
+    getTenantById(id: number, httpContext?: HttpContext): Observable<TenantDto> {
         let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -2224,6 +2408,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Accept": "application/json"
             })
@@ -2280,7 +2465,7 @@ export class Client {
      * Update tenant
      * @return No Content
      */
-    updateTenant(id: number, body: UpdateTenantCommand): Observable<void> {
+    updateTenant(id: number, body: UpdateTenantCommand, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -2293,6 +2478,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -2347,7 +2533,7 @@ export class Client {
      * Delete tenant
      * @return No Content
      */
-    deleteTenant(id: number): Observable<void> {
+    deleteTenant(id: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Tenants/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -2357,6 +2543,7 @@ export class Client {
         let options_ : any = {
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
             })
         };
@@ -2410,7 +2597,7 @@ export class Client {
      * Activate or deactivate tenant
      * @return No Content
      */
-    toggleTenantStatus(id: number, body: ToggleTenantStatusCommand): Observable<void> {
+    toggleTenantStatus(id: number, body: ToggleTenantStatusCommand, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Tenants/{id}/status";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -2423,6 +2610,7 @@ export class Client {
             body: content_,
             observe: "response",
             responseType: "blob",
+            context: httpContext,
             headers: new HttpHeaders({
                 "Content-Type": "application/json",
             })
@@ -2555,6 +2743,19 @@ export interface DashboardStatisticsDto {
     [key: string]: any;
 }
 
+export interface DecodedShortCodeDto {
+    tenantId: number;
+    productId: number;
+
+    [key: string]: any;
+}
+
+export interface DecodeShortCodeCommand {
+    shortCode: string;
+
+    [key: string]: any;
+}
+
 export interface DeletedProductDto {
     id: number;
     remainingDays: number;
@@ -2564,6 +2765,13 @@ export interface DeletedProductDto {
     mainImageUrl: string | undefined;
     storeName: string;
     trashedAt: Date;
+
+    [key: string]: any;
+}
+
+export interface EncodeShortCodeCommand {
+    tenantId: number;
+    productId: number;
 
     [key: string]: any;
 }
@@ -2700,9 +2908,11 @@ export interface ProductDto {
     exchangeRate: number;
     description: string | undefined;
     mainImageUrl: string | undefined;
-    images: ProductImageDto[] | undefined;
+    images: ProductImageDto[];
     shortCode: string;
     tenantName: string | undefined;
+    isOwner: boolean;
+    accessWarnings: string[];
     storeId: number;
     storeName: string;
 
@@ -2711,7 +2921,6 @@ export interface ProductDto {
 
 export interface ProductImageDto {
     id: number;
-    imageKey: string;
     originalFileName: string;
     smallUrl: string | undefined;
     mediumUrl: string | undefined;
@@ -2846,6 +3055,7 @@ export interface UpdateProductCommand {
     isPublic: boolean;
     newImages: string[] | undefined;
     imageOrder: string[] | undefined;
+    deleteAllImages: boolean;
 
     [key: string]: any;
 }

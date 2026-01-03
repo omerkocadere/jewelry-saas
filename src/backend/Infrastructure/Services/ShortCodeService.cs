@@ -115,10 +115,7 @@ public class ShortCodeService : IShortCodeService
 
         if (decoded.Count != 2)
         {
-            throw new ArgumentException(
-                $"Geçersiz kısa kod formatı. 2 sayı beklendi, {decoded.Count} alındı.",
-                nameof(shortCode)
-            );
+            throw new ArgumentException($"Geçersiz kısa kod formatı. 2 sayı beklendi, {decoded.Count} alındı.");
         }
 
         return (TenantId: decoded[0], ProductId: decoded[1]);

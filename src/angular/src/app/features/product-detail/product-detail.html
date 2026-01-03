@@ -1,42 +1,69 @@
-<div class="h-dvh overflow-y-auto p-4 xl:p-8">
-  <!-- Loading State (Skeleton) -->
-  @if (loading()) {
-  <div class="max-w-7xl mx-auto">
-    <div class="w-full lg:bg-white/70 lg:rounded-4xl md:p-4 lg:shadow-2xl">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-stretch">
-        <!-- Image Skeleton -->
+<!-- Modal Wrapper -->
+@if (isModal()) {
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '90vw', maxWidth: '1400px' }"
+>
+  <ng-template pTemplate="header">
+    <app-dialog-header title="Ürün Detayı" icon="pi-box" />
+  </ng-template>
+  <ng-container *ngTemplateOutlet="productContent" />
+</p-dialog>
+} @else {
+<div class="min-h-dvh overflow-auto p-4 xl:p-8 flex justify-center">
+  <ng-container *ngTemplateOutlet="productContent" />
+</div>
+}
+
+<!-- Product Content Template -->
+<ng-template #productContent>
+  <!-- State Machine: @switch instead of nested @if blocks -->
+  @switch (viewState()) {
+  <!-- LOADING STATE -->
+  @case ('loading') {
+  <div class="max-w-7xl xl:max-w-9xl m-auto w-full">
+    <p-card class="bg-gray-100">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
+        <!-- Image Skeleton - Match active state: h-[400px] xl:h-[700px] -->
         <div
-          class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[300px]"
+          class="rounded-xl overflow-hidden shadow-2xl h-[500px] xl:h-[800px]"
+          [class.max-h-[470px]]="isModal()"
+          [class.xl:max-h-[640px]]="isModal()"
+          [class.max-h-[500px]]="!isModal()"
+          [class.xl:max-h-[800px]]="!isModal()"
         >
-          <p-skeleton width="100%" height="100%" borderRadius="0" />
+          <p-skeleton width="100%" height="100%" borderRadius="" />
         </div>
 
         <!-- Details Skeleton -->
         <div class="flex flex-col gap-2 lg:gap-4">
-          <!-- Header Skeleton -->
+          <!-- Header Skeleton - Removed fixed height for natural flow -->
           <div
-            class="relative rounded-xl lg:rounded-2xl overflow-hidden shadow-md lg:shadow-lg bg-slate-100 h-18 lg:h-36 flex items-center justify-center"
+            class="bg-white h-18 lg:h-36 rounded-xl overflow-hidden shadow-lg p-4 flex items-center justify-center"
           >
-            <p-skeleton width="60%" height="2rem" />
+            <p-skeleton width="100%" height="90%" />
           </div>
 
           <!-- Details Card Skeleton -->
-          <div class="bg-white rounded-2xl lg:rounded-3xl p-4 lg:p-6 shadow-xl lg:shadow-2xl">
-            <div class="flex flex-col">
+          <div class="bg-white rounded-xl overflow-hidden shadow-lg p-4">
+            <div class="flex flex-col gap-4">
               <!-- Specs Grid Skeleton -->
-              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4 mb-3 lg:mb-4">
+              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
                 @for (item of [1,2,3,4,5,6]; track item) {
-                <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4">
+                <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
                   <p-skeleton width="50%" height="0.75rem" class="mb-2" />
                   <p-skeleton width="80%" height="1rem" />
                 </div>
                 }
               </div>
 
-              <!-- Description Skeleton -->
-              <div class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4">
-                <p-skeleton width="30%" height="0.75rem" class="mb-2" />
-                <p-skeleton width="100%" height="1rem" />
+              <div class="bg-slate-100 rounded-xl p-3 lg:p-4">
+                <p-skeleton width="50%" height="0.75rem" class="mb-2" />
+                <p-skeleton width="80%" height="1rem" />
               </div>
 
               <!-- Price Skeleton -->
@@ -49,182 +76,183 @@
           </div>
         </div>
       </div>
-    </div>
+    </p-card>
   </div>
   }
 
-  <!-- Error State -->
-  @else if (error()) {
-  <div class="flex items-center justify-center h-full p-4">
-    <div
-      class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl p-10 max-w-md w-full text-center border border-white/60 relative overflow-hidden"
-    >
-      <app-decorative-line />
-
-      <!-- Icon -->
-      <div
-        class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
-      >
-        <i class="pi pi-info-circle text-4xl text-amber-600/80 -rotate-3"></i>
-      </div>
-
-      <h2 class="text-2xl font-bold text-slate-800 mb-3">Bilgi</h2>
-      <p class="text-slate-500 mb-8">
-        {{ error() }}
-      </p>
-
+  <!-- ERROR STATE -->
+  @case ('error') {
+  <p-card class="max-w-md w-full m-auto">
+    <div class="flex flex-col items-center gap-4">
+      <i class="pi pi-info-circle text-6xl text-primary"></i>
+      <h2 class="text-2xl font-bold text-slate-800">Ürün Bulunamadı</h2>
+      <p class="text-slate-600">Aradığınız ürün sistemde mevcut değil.</p>
+      @if (!isModal()) {
       <p-button
-        label="Listeye Geri Dön"
-        icon="pi pi-arrow-left"
-        (onClick)="goBack()"
+        label="Ana Sayfaya Dön"
+        icon="pi pi-home"
         variant="outlined"
         severity="secondary"
-        fluid
-        styleClass="p-button-outlined justify-center border-slate-300  hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 transition-all duration-300"
-      >
-      </p-button>
+        routerLink="/"
+      />
+      }
     </div>
+  </p-card>
+  }
+
+  <!-- DRAFT - EDITABLE (Admin/Owner) -->
+  @case ('draft-editable') {
+  <div class="flex justify-center m-auto h-full p-4">
+    <p-card class="max-w-2xl w-full text-center shadow-2xl">
+      <div class="flex flex-col items-center gap-4">
+        <i class="pi pi-file-edit text-6xl text-amber-500"></i>
+        <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
+        <p class="text-slate-600">
+          Bu ürün henüz yayınlanmamış. Düzenlemek için aşağıdaki butona tıklayın.
+        </p>
+        <p-button
+          label="Ürünü Düzenle"
+          icon="pi pi-pencil"
+          (onClick)="openEditDialog()"
+          size="large"
+        />
+      </div>
+    </p-card>
   </div>
   }
 
-  <!-- Product Display -->
-  @else if (product()) {
-  <div class="max-w-7xl mx-auto">
-    <!-- Main Container Card (only visible on lg+) -->
-    <div class="w-full lg:bg-white/70 lg:rounded-4xl md:p-4 lg:shadow-2xl">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-stretch">
-        <!-- Image Section -->
-        <div
-          class="relative rounded-2xl lg:rounded-3xl overflow-hidden bg-white shadow-xl lg:shadow-2xl min-h-[300px]"
-        >
-          <img
-            [src]="getImageSrc(product()!['imageBase64'])"
-            [alt]="product()!.code"
-            class="absolute inset-0 w-full h-full object-cover object-center"
-          />
-          <!-- Demo Navigation -->
-          @if (isDemoMode()) {
-          <p-button
-            icon="pi pi-chevron-left"
-            [rounded]="true"
-            variant="text"
-            (onClick)="goPrev()"
-            [disabled]="!canGoPrev()"
-            class="absolute left-2 top-1/2 -translate-y-1/2"
-            styleClass="bg-black/50 text-white"
-          />
-          <p-button
-            icon="pi pi-chevron-right"
-            [rounded]="true"
-            variant="text"
-            (onClick)="goNext()"
-            [disabled]="!canGoNext()"
-            class="absolute right-2 top-1/2 -translate-y-1/2"
-            styleClass="bg-black/50 text-white"
-          />
-          <span
-            class="absolute bottom-3 left-1/2 -translate-x-1/2 text-white text-sm font-medium bg-black/50 px-3 py-1 rounded-full"
-            >{{ currentIndex() + 1 }} / {{ demoShortCodes.length }}</span
-          >
-          }
-        </div>
+  <!-- DRAFT - READONLY (Guest/Non-owner) -->
+  @case ('draft-readonly') {
+  <div class="flex items-center justify-center h-full p-4">
+    <p-card class="max-w-2xl w-full text-center">
+      <div class="flex flex-col items-center gap-4">
+        <i class="pi pi-file-edit text-6xl text-amber-500"></i>
+        <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
+        <p class="text-slate-600">Bu ürün henüz yayınlanmamış.</p>
+        @if (!isModal()) {
+        <p-button
+          label="Ana Sayfaya Dön"
+          icon="pi pi-home"
+          variant="outlined"
+          severity="secondary"
+          routerLink="/"
+        />
+        }
+      </div>
+    </p-card>
+  </div>
+  }
 
-        <!-- Details Section -->
+  <!-- ACTIVE STATE -->
+  @case ('active') { @if (product(); as p) {
+  <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
+    <!-- Main Container Card -->
+    <p-card class="bg-slate-100 shadow-2xl">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
+        <!-- Image Gallery Section (height constrained to 500px) -->
+        <p-card class="shadow-lg">
+          @if (images().length > 0) {
+          <p-galleria
+            [value]="images()"
+            [numVisible]="Math.min(5, images().length - 1)"
+            [circular]="true"
+            [showItemNavigators]="true"
+            [showThumbnails]="true"
+            [responsiveOptions]="[
+              { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
+              { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) }
+            ]"
+          >
+            <ng-template #item let-image>
+              <img
+                [src]="image.largeUrl"
+                [alt]="p.code"
+                class="w-full object-cover object-center"
+                [class.max-h-[350px]]="isModal()"
+                [class.xl:max-h-[520px]]="isModal()"
+                [class.max-h-[380px]]="!isModal()"
+                [class.xl:max-h-[680px]]="!isModal()"
+              />
+            </ng-template>
+            <ng-template #thumbnail let-image>
+              <img
+                [src]="image.mediumUrl || image.largeUrl"
+                [alt]="p.code"
+                class="w-full h-16 object-cover object-center"
+              />
+            </ng-template>
+          </p-galleria>
+          } @else {
+          <div
+            class="w-full flex items-center justify-center bg-slate-100"
+            [class.max-[450px]]="isModal()"
+            [class.xl:h-[620px]]="isModal()"
+            [class.max-h-[480px]]="!isModal()"
+            [class.xl:max-h-[780px]]="!isModal()"
+          >
+            <i class="pi pi-image text-6xl text-slate-300"></i>
+          </div>
+          }
+        </p-card>
+
+        <!-- Right Side: Details Card -->
         <div class="flex flex-col gap-2 lg:gap-4">
-          <!-- Decorative Background Image with Customer Name -->
-          <div class="relative rounded-xl lg:rounded-2xl overflow-hidden shadow-md lg:shadow-lg">
-            <img src="detail-background.png" alt="" class="w-full h-18 lg:h-36 object-cover" />
+          <!-- Store Header -->
+          <div class="relative rounded-xl overflow-hidden shadow-lg">
+            <img
+              src="https://kuyumsmart.s3.eu-north-1.amazonaws.com/store-background.webp"
+              alt="store-background"
+              class="w-full h-18 lg:h-36 object-cover"
+            />
             <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center px-4">
               <span
                 class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
               >
-                {{ product()!['tenantName'] }}
+                {{ p.storeName }}
               </span>
             </div>
           </div>
 
           <!-- Details Card -->
-          <div class="bg-white rounded-2xl lg:rounded-3xl p-4 lg:p-6 shadow-xl lg:shadow-2xl">
-            <div class="flex flex-col">
+          <p-card class="shadow-lg">
+            <div class="flex flex-col gap-4">
               <!-- Specifications Grid -->
-              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4 mb-3 lg:mb-4">
-                <!-- Kategori -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Kategori</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!['category'] }}</div>
+              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
+                @for (item of productDetails(); track item.label) {
+                <div class="bg-slate-50 rounded-xl p-3 shadow-md border border-slate-100">
+                  <div class="text-xs text-slate-500 font-medium mb-1">{{ item.label }}</div>
+                  <div class="text-sm text-slate-800 font-semibold">{{ item.value }}</div>
                 </div>
-
-                <!-- Ürün Kodu -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ürün Kodu</div>
-                  <div class="text-sm text-slate-900 font-semibold">{{ product()!.code }}</div>
-                </div>
-
-                <!-- Ayar -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ayar</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.purity }}</div>
-                </div>
-
-                <!-- Kur -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Kur</div>
-                  <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatPrice(product()!.exchangeRate) }}
-                  </div>
-                </div>
-
-                <!-- Weight -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Ağırlık</div>
-                  <div class="text-sm text-slate-900 font-semibold">
-                    {{ formatWeight(product()!.weightInGrams) }}
-                  </div>
-                </div>
-
-                <!-- Has -->
-                <div
-                  class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 shadow-sm lg:shadow-md"
-                >
-                  <div class="text-xs text-slate-600 font-medium mb-1">Has</div>
-                  <div class="text-sm text-slate-900 font-bold">{{ product()!.pureWeight }} gr</div>
-                </div>
+                }
               </div>
 
               <!-- Açıklama -->
-              <div
-                class="bg-slate-100 rounded-xl lg:rounded-2xl p-3 lg:p-4 mb-3 lg:mb-4 shadow-sm lg:shadow-md"
-              >
+              <div class="bg-slate-100 rounded-xl p-3 lg:p-4 shadow-md">
                 <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
-                <div class="text-sm text-slate-900 font-semibold">{{ product()!.description }}</div>
+                <div class="text-sm text-slate-900">{{ p.description }}</div>
               </div>
 
-              <!-- Price -->
-
+              <!-- Price Card -->
               <div
-                class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2"
+                class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2 shadow-md"
               >
                 <div
                   class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
                 >
-                  {{ formatPrice(product()!.price) }}
+                  {{ p.price | number : '1.2-2' }} ₺
                 </div>
               </div>
             </div>
-          </div>
+          </p-card>
         </div>
       </div>
-    </div>
+    </p-card>
   </div>
-  }
-</div>
+  } } }
+
+  <!-- Product Form Dialog (for editing) -->
+  <app-product-form-dialog
+    [(visible)]="dialogVisible"
+    [productId]="editProductId()"
+    (saved)="onProductSaved()"
+/></ng-template>
