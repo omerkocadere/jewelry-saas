@@ -58,7 +58,7 @@ Run these commands from the repository root (project workspace root). When runni
   - DO NOT use these secrets in production. For production use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
   - To change/remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
 
-  ## Local SQL Server with Docker
+## Local SQL Server with Docker
 
 To run a local SQL Server instance for development:
 

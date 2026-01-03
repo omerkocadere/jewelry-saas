@@ -105,7 +105,7 @@ public class ShortCodeService : IShortCodeService
     {
         if (string.IsNullOrWhiteSpace(shortCode))
         {
-            throw new ArgumentException("Kısa kod boş olamaz.");
+            throw new ArgumentException("Kısa kod boş olamaz.", nameof(shortCode));
         }
 
         // Convert to lowercase for case-insensitive comparison
