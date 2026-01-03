@@ -38,3 +38,29 @@ export function generateProductCode(categoryCode = 'PRD'): string {
   const random = Math.floor(Math.random() * 90000) + 10000;
   return `${categoryCode}-${random}`;
 }
+
+/**
+ * Calculates selling weight from base weight and profit margin.
+ * Formula: SellingWeight = Weight + (Weight * Margin / 100)
+ * @param weightInGrams - Base weight in grams
+ * @param profitMargin - Profit margin percentage (0-100)
+ * @returns Calculated selling weight rounded to 3 decimals
+ */
+export function calculateSellingWeight(weightInGrams: number, profitMargin: number): number {
+  if (weightInGrams <= 0 || profitMargin < 0) return 0;
+  const sellingWeight = weightInGrams + (weightInGrams * profitMargin) / 100;
+  return Number.parseFloat(sellingWeight.toFixed(3));
+}
+
+/**
+ * Calculates profit margin from weight and selling weight.
+ * Formula: Margin = ((SellingWeight - Weight) / Weight) * 100
+ * @param weightInGrams - Base weight in grams
+ * @param sellingWeight - Selling weight in grams
+ * @returns Calculated profit margin percentage rounded to 2 decimals
+ */
+export function calculateProfitMargin(weightInGrams: number, sellingWeight: number): number {
+  if (weightInGrams <= 0 || sellingWeight <= 0) return 0;
+  const margin = ((sellingWeight - weightInGrams) / weightInGrams) * 100;
+  return Number.parseFloat(margin.toFixed(2));
+}
