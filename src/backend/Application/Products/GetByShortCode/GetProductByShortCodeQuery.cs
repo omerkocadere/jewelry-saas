@@ -109,6 +109,15 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Get Exchange Rate (moved here - less likely to fail)
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
+        if (rateResult.IsFailure)
+        {
+            logger.LogError(
+                "Failed to retrieve exchange rate for product {ProductId} access via ShortCode: {ShortCode}. Error: {Error}",
+                product.Id,
+                request.ShortCode,
+                rateResult.Error
+            );
+        }
 
         // 6. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();

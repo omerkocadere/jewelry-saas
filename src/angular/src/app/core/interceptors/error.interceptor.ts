@@ -1,4 +1,3 @@
-// error.interceptor.ts
 import {
   HttpContextToken,
   HttpErrorResponse,

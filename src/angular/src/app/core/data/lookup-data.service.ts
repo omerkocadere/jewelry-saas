@@ -27,7 +27,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Not authenticated');
+        throw new Error('Cannot load categories: User not authenticated');
       }
       return this.api.getCategories();
     },
@@ -41,7 +41,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Not authenticated');
+        throw new Error('Cannot load stores: User not authenticated');
       }
       return this.api.getStores();
     },
@@ -55,7 +55,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Not authenticated');
+        throw new Error('Cannot load tenant category settings: User not authenticated');
       }
       return this.api.getTenantCategorySettings();
     },

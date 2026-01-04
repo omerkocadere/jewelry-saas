@@ -97,7 +97,7 @@ export class ShortCodeUtility {
 
   decode(): void {
     const shortCode = this.decodeForm.controls.shortCode.value;
-    if (!shortCode || shortCode.length < 6) return;
+    if (!shortCode || shortCode.length < 10) return;
 
     this.decodeLoading.set(true);
     this.decodeError.set(null);

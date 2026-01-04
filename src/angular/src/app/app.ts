@@ -37,7 +37,7 @@ export class App {
     // Global Navigation Listener
     this.router.events
       .pipe(
-        // Sadece navigasyon BAŞLAMA olayını yakala
+        // Only capture navigation START events
         filter((event) => event instanceof NavigationStart)
       )
       .subscribe((event) => {
