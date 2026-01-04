@@ -109,16 +109,14 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Get Exchange Rate (moved here - less likely to fail)
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        if (rateResult.IsFailure)
-        {
-            return Result.Failure<ProductDto>(rateResult.Error);
-        }
 
         // 6. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
 
         // Domain Logic: Price Calculation
-        dto.ExchangeRate = rateResult.Value;
+        if (rateResult.IsSuccess)
+            dto.ExchangeRate = rateResult.Value;
+
         dto.Price = product.SellingWeight * dto.ExchangeRate;
 
         // Security: never expose tenant name in public API responses
