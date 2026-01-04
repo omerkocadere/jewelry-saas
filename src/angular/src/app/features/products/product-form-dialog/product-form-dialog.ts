@@ -113,9 +113,15 @@ export class ProductFormDialog implements OnInit {
       }
 
       this.loading.set(true);
+      // Disable form during loading to prevent user input loss
+      this.productForm.disable();
 
       return this.api.getProductById(params.id).pipe(
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          this.loading.set(false);
+          // Re-enable form after loading completes
+          this.productForm.enable();
+        }),
         tap((product: any) => {
           const margin = calculateProfitMargin(product.weightInGrams, product.sellingWeight);
 

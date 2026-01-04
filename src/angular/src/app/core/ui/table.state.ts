@@ -18,14 +18,27 @@ export type FormCriteria<T extends FormGroup> = {
 };
 
 /**
- * Standard pagination arguments: [page, size, orderBy, search]
+ * Pagination arguments tuple for backend API calls.
+ * Backend uses [AsParameters] QueryParamsBase - accepts individual parameters.
  */
-export type StandardPaginationArgs = [
+export type PaginationArgs = readonly [
   pageNumber: number,
   pageSize: number,
   orderBy: string | undefined,
   searchTerm: string | undefined
 ];
+
+/**
+ * Filter configuration options
+ */
+export interface FilterOptions {
+  /** Debounce time in milliseconds (default: 500) */
+  debounceMs?: number;
+  /** Minimum search term length before triggering API call (default: 2) */
+  minSearchLength?: number;
+  /** Form field name for search term (default: 'searchTerm') */
+  searchFieldName?: string;
+}
 
 /**
  * Recursively converts null → undefined (NSwag compatibility).
@@ -64,7 +77,9 @@ function removeNulls<T>(obj: unknown): T {
  *     this.table
  *       .withFilter(this.filterForm)
  *       .connectSource((f, args) => {
- *         return this.api.getProducts(f.categoryId, f.state, ...args);
+ *         return this.api.getProducts(
+ *           f.categoryId, f.state, ...args
+ *         );
  *       });
  *   }
  * }
@@ -80,9 +95,14 @@ export class TableState<TDto> {
   readonly sortOrder = signal<number>(1);
 
   private filterForm?: FormGroup;
+  private filterOptions: FilterOptions = {
+    debounceMs: 500,
+    minSearchLength: 2,
+    searchFieldName: 'searchTerm',
+  };
   private apiFn?: (
     criteria: unknown,
-    standardArgs: StandardPaginationArgs
+    pagination: PaginationArgs
   ) => Observable<PaginatedList<TDto>>;
   private tableRef?: Table;
   private readonly reloadTrigger = signal(0);
@@ -103,28 +123,33 @@ export class TableState<TDto> {
       }
 
       // Get all form values and separate searchTerm from filter criteria
-      const { searchTerm, ...criteriaValues } = params.filterValues || {};
+      const searchFieldName = this.filterOptions.searchFieldName || 'searchTerm';
+      const formValues = params.filterValues || {};
+      const searchTerm = formValues[searchFieldName];
+      const criteriaValues = { ...formValues };
+      delete criteriaValues[searchFieldName];
 
-      // Minimum search length validation (prevent API calls for 1-char searches)
-      if (searchTerm && searchTerm.length > 0 && searchTerm.length < 2) {
+      // Minimum search length validation (configurable)
+      const minLength = this.filterOptions.minSearchLength ?? 2;
+      if (searchTerm && searchTerm.length > 0 && searchTerm.length < minLength) {
         return of({ items: [] as TDto[], totalCount: 0 });
       }
 
       // Prepare filter criteria (categoryId, state, storeId, etc.) - excludes searchTerm
       const criteria = removeNulls(criteriaValues);
 
-      // Prepare standard pagination args (page, size, orderBy, searchTerm)
+      // Prepare pagination tuple for spread operator
       const sortDirection = params.sortOrder === 1 ? 'asc' : 'desc';
       const orderBy = params.sortField ? `${params.sortField} ${sortDirection}` : undefined;
 
-      const standardArgs: StandardPaginationArgs = [
+      const pagination: PaginationArgs = [
         params.page,
         params.pageSize,
         orderBy,
         searchTerm || undefined,
       ];
 
-      return this.apiFn(criteria, standardArgs);
+      return this.apiFn(criteria, pagination);
     },
   });
 
@@ -142,12 +167,12 @@ export class TableState<TDto> {
    * Useful for simple lists or dashboard tables.
    *
    * @example
-   * this.table.connectSource((args) => this.api.getRecentProducts(...args));
+   * this.table.connectSource((args) => {
+   *   return this.api.getRecentProducts(...args);
+   * });
    */
-  connectSource(
-    factoryFn: (args: StandardPaginationArgs) => Observable<PaginatedList<TDto>>
-  ): this {
-    this.apiFn = (_, args) => factoryFn(args);
+  connectSource(factoryFn: (pagination: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
+    this.apiFn = (_, pagination) => factoryFn(pagination);
     return this;
   }
 
@@ -156,21 +181,25 @@ export class TableState<TDto> {
    *
    * @example
    * this.table
-   *   .withFilter(this.filterForm)
-   *   .connectSource((f, args) => this.api.getProducts(f.categoryId, ...args));
+   *   .withFilter(this.filterForm, { minSearchLength: 3 })
+   *   .connectSource((f, args) => {
+   *     return this.api.getProducts(f.categoryId, ...args);
+   *   });
    */
-  withFilter<TForm extends FormGroup>(form: TForm, debounceMs = 500) {
+  withFilter<TForm extends FormGroup>(form: TForm, options?: FilterOptions) {
     this.filterForm = form;
-    this.setupFilterListener(debounceMs);
+    this.filterOptions = { ...this.filterOptions, ...options };
+    this.setupFilterListener(this.filterOptions.debounceMs ?? 500);
 
     return {
       connectSource: (
         factoryFn: (
           criteria: FormCriteria<TForm>,
-          args: StandardPaginationArgs
+          pagination: PaginationArgs
         ) => Observable<PaginatedList<TDto>>
       ): TableState<TDto> => {
-        this.apiFn = (criteria, args) => factoryFn(criteria as FormCriteria<TForm>, args);
+        this.apiFn = (criteria, pagination) =>
+          factoryFn(criteria as FormCriteria<TForm>, pagination);
         return this;
       },
     };
