@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+using KuyumSmart.Application.Admin.ShortCodes;
 using KuyumSmart.Application.Common.Interfaces;
 using Microsoft.Extensions.Options;
 using Sqids;
@@ -120,41 +120,4 @@ public class ShortCodeService : IShortCodeService
 
         return (TenantId: decoded[0], ProductId: decoded[1]);
     }
-}
-
-/// <summary>
-/// Configuration options for short code generation service.
-/// Bound from appsettings.json "ShortCode" section via IOptions pattern.
-/// </summary>
-/// <remarks>
-/// <para><strong>Configuration Example:</strong></para>
-/// <code>
-/// {
-///   "ShortCode": {
-///     "MinLength": 6
-///   }
-/// }
-/// </code>
-///
-/// <para><strong>Validation:</strong></para>
-/// Options are validated on application startup using DataAnnotations.
-/// Invalid configuration will prevent the application from starting.
-///
-/// <para><strong>MinLength Guidelines:</strong></para>
-/// <list type="bullet">
-///   <item><description>4-5: Very short, higher collision risk (small catalogs)</description></item>
-///   <item><description>6-8: Balanced (recommended for most use cases)</description></item>
-///   <item><description>9+: Longer codes, lower collision risk (large catalogs)</description></item>
-/// </list>
-/// </remarks>
-public class ShortCodeOptions
-{
-    public const string SectionName = "ShortCode";
-
-    /// <summary>
-    /// Minimum length of generated short codes.
-    /// Default: 6 characters (balances brevity with collision resistance).
-    /// </summary>
-    [Range(4, 20, ErrorMessage = "MinLength 4 ile 20 arasında olmalıdır.")]
-    public int MinLength { get; set; } = 6;
 }

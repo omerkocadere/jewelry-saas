@@ -39,7 +39,7 @@ export class ShortCodeUtility {
 
   // Decode Section
   readonly decodeForm = this.fb.group({
-    shortCode: ['', [Validators.required, Validators.minLength(6)]],
+    shortCode: ['', [Validators.required, Validators.minLength(10)]],
   });
 
   readonly decodeLoading = signal(false);
@@ -76,7 +76,7 @@ export class ShortCodeUtility {
     this.decodeForm.controls.shortCode.valueChanges
       .pipe(debounceTime(500), distinctUntilChanged())
       .subscribe((shortCode) => {
-        if (shortCode && shortCode.length >= 6) {
+        if (shortCode && shortCode.length >= 10) {
           this.decode();
         } else {
           this.decodedResult.set(null);
