@@ -69,7 +69,7 @@ export class TenantCategorySettingsComponent {
   // ============ ACTIONS ============
 
   reloadData() {
-    this.lookup.loadTenantCategorySettings(true).subscribe();
+    this.lookup.refresh();
   }
 
   openEditDialog(row: CategorySettingRow) {
