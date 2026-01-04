@@ -5,4 +5,4 @@
  */
 
 export * from './common.model';
-export * from './error.model';
+// error.model.ts removed - using NSwag-generated ProblemDetailsDto from api-client.ts

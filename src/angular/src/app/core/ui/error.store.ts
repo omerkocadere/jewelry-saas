@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { ProblemDetails } from '../models';
+import { ProblemDetails } from '../api/api-client';
 
 @Injectable({
   providedIn: 'root',
@@ -26,9 +26,13 @@ export class ErrorStore {
   }
 
   /**
-   * Set errors from already parsed error body (e.g., from Blob parsing in interceptor)
+   * Set errors from already parsed error body (e.g., from Blob parsing in interceptor).
+   * Parses top-level 'errors' property which can be:
+   * - Array format: [{ code, description, type }] (custom ValidationError)
+   * - Dictionary format: { "FieldName": ["Error 1"] } (.NET ModelState)
+   * Accepts Partial to handle incomplete error responses gracefully.
    */
-  setFromParsed(parsed: ProblemDetails): void {
+  setFromParsed(parsed: Partial<ProblemDetails>): void {
     const messages = this.parseProblemDetails(parsed);
     this.#validationErrors.set(messages);
   }
@@ -37,26 +41,40 @@ export class ErrorStore {
 
   /**
    * Main orchestrator for error parsing.
+   * Parses top-level 'errors' property from ProblemDetails.
    */
-  private parseProblemDetails(problemDetails: ProblemDetails): string[] {
+  private parseProblemDetails(problemDetails: Partial<ProblemDetails>): string[] {
     if (!problemDetails || typeof problemDetails !== 'object') {
       return ['An unknown error occurred.'];
     }
 
-    // 2. Try parsing .NET Identity format (Dictionary)
-    const dictErrors = this.tryParseDictionaryErrors(problemDetails.errors);
+    // 1. Try parsing Extensions['errors'] array - custom ValidationError format
+    const extensionErrors = this.tryParseExtensionErrors(problemDetails);
+    if (extensionErrors.length > 0) return extensionErrors;
+
+    // 2. Try parsing .NET Identity format (Dictionary) - fallback for non-custom errors
+    const dictErrors = this.tryParseDictionaryErrors(problemDetails);
     if (dictErrors.length > 0) return dictErrors;
 
-    // 3. Try parsing Custom Array format
-    const arrayErrors = this.tryParseArrayErrors(problemDetails.errors);
-    if (arrayErrors.length > 0) return arrayErrors;
-
-    // 4. Fallback
+    // 3. Fallback to detail or title
     return [this.getFallbackMessage(problemDetails)];
   }
 
-  // Handles format: { "FieldName": ["Error 1", "Error 2"] }
-  private tryParseDictionaryErrors(errors: unknown): string[] {
+  // Handles format: { errors: [{ code, description, type }] }
+  private tryParseExtensionErrors(problemDetails: Partial<ProblemDetails>): string[] {
+    const errors = (problemDetails as any)?.errors;
+    if (!Array.isArray(errors)) {
+      return [];
+    }
+
+    return errors
+      .map((err: any) => err.description || err.code)
+      .filter((msg): msg is string => !!msg);
+  }
+
+  // Handles format: { "FieldName": ["Error 1", "Error 2"] } - .NET ModelState
+  private tryParseDictionaryErrors(problemDetails: Partial<ProblemDetails>): string[] {
+    const errors = (problemDetails as any)?.errors;
     if (!errors || Array.isArray(errors) || typeof errors !== 'object') {
       return [];
     }
@@ -66,19 +84,8 @@ export class ErrorStore {
       .flat();
   }
 
-  // Handles format: [{ code: "Auth.Invalid", description: "Bad pass" }]
-  private tryParseArrayErrors(errors: unknown): string[] {
-    if (!Array.isArray(errors)) {
-      return [];
-    }
-
-    return errors
-      .map((err) => err.description || err.code || err.message)
-      .filter((msg): msg is string => !!msg);
-  }
-
   // Determines the final fallback message
-  private getFallbackMessage(problemDetails: ProblemDetails): string {
+  private getFallbackMessage(problemDetails: Partial<ProblemDetails>): string {
     return problemDetails.detail || problemDetails.title || 'An unexpected error occurred.';
   }
 }
