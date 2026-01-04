@@ -124,9 +124,10 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // Domain Logic: Price Calculation
         if (rateResult.IsSuccess)
+        {
             dto.ExchangeRate = rateResult.Value;
-
-        dto.Price = product.SellingWeight * dto.ExchangeRate;
+            dto.Price = product.SellingWeight * dto.ExchangeRate;
+        }
 
         // Security: never expose tenant name in public API responses
         dto.TenantName = null;

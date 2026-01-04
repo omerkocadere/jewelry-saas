@@ -27,7 +27,9 @@ export class ErrorStore {
 
   /**
    * Set errors from already parsed error body (e.g., from Blob parsing in interceptor).
-   * Uses NSwag-generated ProblemDetails with Extensions dictionary.
+   * Parses top-level 'errors' property which can be:
+   * - Array format: [{ code, description, type }] (custom ValidationError)
+   * - Dictionary format: { "FieldName": ["Error 1"] } (.NET ModelState)
    * Accepts Partial to handle incomplete error responses gracefully.
    */
   setFromParsed(parsed: Partial<ProblemDetails>): void {
@@ -39,7 +41,7 @@ export class ErrorStore {
 
   /**
    * Main orchestrator for error parsing.
-   * Parses ProblemDetails.Extensions['errors'] array (ValidationError[]).
+   * Parses top-level 'errors' property from ProblemDetails.
    */
   private parseProblemDetails(problemDetails: Partial<ProblemDetails>): string[] {
     if (!problemDetails || typeof problemDetails !== 'object') {
@@ -58,7 +60,7 @@ export class ErrorStore {
     return [this.getFallbackMessage(problemDetails)];
   }
 
-  // Handles format: Extensions['errors'] = [{ code, description, type }]
+  // Handles format: { errors: [{ code, description, type }] }
   private tryParseExtensionErrors(problemDetails: Partial<ProblemDetails>): string[] {
     const errors = (problemDetails as any)?.errors;
     if (!Array.isArray(errors)) {

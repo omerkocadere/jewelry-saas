@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CategoryDto, Client, StoreDto, TenantCategorySettingDto } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
+import { of } from 'rxjs';
 
 /**
  * Centralized service for managing reference/lookup data.
@@ -27,7 +28,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Cannot load categories: User not authenticated');
+        return of([]);
       }
       return this.api.getCategories();
     },
@@ -41,7 +42,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Cannot load stores: User not authenticated');
+        return of([]);
       }
       return this.api.getStores();
     },
@@ -55,7 +56,7 @@ export class LookupDataService {
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {
-        throw new Error('Cannot load tenant category settings: User not authenticated');
+        return of([]);
       }
       return this.api.getTenantCategorySettings();
     },

@@ -34,7 +34,7 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
-import { finalize, tap } from 'rxjs';
+import { EMPTY, finalize, tap } from 'rxjs';
 import {
   calculateProfitMargin,
   calculateSellingWeight,
@@ -109,7 +109,7 @@ export class ProductFormDialog implements OnInit {
     params: () => ({ id: this.productId(), visible: this.visible() }),
     stream: ({ params }) => {
       if (!params.visible || !params.id) {
-        throw new Error('Invalid params');
+        return EMPTY;
       }
 
       this.loading.set(true);

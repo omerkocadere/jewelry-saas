@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -38,7 +39,8 @@ export class App {
     this.router.events
       .pipe(
         // Only capture navigation START events
-        filter((event) => event instanceof NavigationStart)
+        filter((event) => event instanceof NavigationStart),
+        takeUntilDestroyed()
       )
       .subscribe((event) => {
         this.errorStore.clearErrors();
