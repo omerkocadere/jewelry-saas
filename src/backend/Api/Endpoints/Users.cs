@@ -57,7 +57,7 @@ public class Users : EndpointGroupBase
             .WithSummary("Update current user profile")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+            .RequireAuthorization();
 
         // ===== USER MANAGEMENT ENDPOINTS (Admin/SuperAdmin) =====
 
@@ -72,7 +72,7 @@ public class Users : EndpointGroupBase
             .MapPost(CreateUser, string.Empty)
             .WithSummary("Create new user (SuperAdmin: any tenant, Admin: own tenant)")
             .Produces<string>(StatusCodes.Status201Created)
-            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Update user
         groupBuilder
@@ -81,7 +81,7 @@ public class Users : EndpointGroupBase
             .WithSummary("Update user details")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Delete user
         groupBuilder
@@ -99,7 +99,7 @@ public class Users : EndpointGroupBase
             .WithSummary("Reset user password (logs user out from all devices)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
     /// <summary>

@@ -33,7 +33,6 @@ public class Products : EndpointGroupBase
 
         groupBuilder
             .MapGet(GetProducts, string.Empty)
-            .WithName("GetProducts")
             .WithSummary("Get product list (paginated)")
             .Produces<PaginatedList<ProductDto>>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -41,7 +40,6 @@ public class Products : EndpointGroupBase
 
         groupBuilder
             .MapGet(GetProductById, "{id:int}")
-            .WithName("GetProductById")
             .WithSummary("Get product details by ID")
             .Produces<ProductDto>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -50,39 +48,35 @@ public class Products : EndpointGroupBase
 
         groupBuilder
             .MapPost(CreateProduct, string.Empty)
-            .WithName("CreateProduct")
             .WithSummary("Create a new product")
             .DisableAntiforgery()
             .Produces<int>(201)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
-            .WithName("UpdateProduct")
             .WithSummary("Update an existing product (including images)")
             .DisableAntiforgery()
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(DeleteProduct, "{id:int}")
-            .WithName("DeleteProduct")
             .WithSummary("Move product to trash (soft delete)")
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Trash endpoints
         groupBuilder
             .MapGet(GetDeletedProducts, "trash")
-            .WithName("GetDeletedProducts")
             .WithSummary("Get products in trash")
             .Produces<PaginatedList<DeletedProductDto>>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -90,27 +84,24 @@ public class Products : EndpointGroupBase
 
         groupBuilder
             .MapPost(RestoreProduct, "trash/{id:int}/restore")
-            .WithName("RestoreProduct")
             .WithSummary("Restore product from trash")
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
-            .WithName("PermanentDeleteProduct")
             .WithSummary("Permanently delete product (soft delete)")
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Helper endpoints for dropdown data
         groupBuilder
             .MapGet(GetCategories, "categories")
-            .WithName("GetCategories")
             .WithSummary("Get all categories")
             .Produces<List<CategoryDto>>(200)
             .RequireAuthorization();
