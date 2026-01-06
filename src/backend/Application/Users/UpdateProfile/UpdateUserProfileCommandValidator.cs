@@ -10,10 +10,6 @@ public class UpdateUserProfileCommandValidator : AbstractValidator<UpdateUserPro
 
         RuleFor(x => x.PhoneNumber).MaximumLength(15);
 
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(50)
-            .WithMessage("Email address is already in use.");
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(50);
     }
 }

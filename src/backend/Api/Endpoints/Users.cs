@@ -1,17 +1,17 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Users.Common;
+using KuyumSmart.Application.Users.Create;
+using KuyumSmart.Application.Users.Delete;
+using KuyumSmart.Application.Users.GetByTenant;
 using KuyumSmart.Application.Users.GetProfile;
 using KuyumSmart.Application.Users.Register;
+using KuyumSmart.Application.Users.ResetPassword;
+using KuyumSmart.Application.Users.Update;
+using KuyumSmart.Application.Users.UpdateProfile;
 using KuyumSmart.Infrastructure.Identity;
 
 namespace KuyumSmart.Api.Endpoints;
 
-/// <summary>
-/// Identity endpoints for user authentication and registration.
-/// Uses ASP.NET Core Identity's MapIdentityApi for login/token endpoints.
-/// Custom /register endpoint includes store creation.
-/// Custom /profile endpoint provides extended user info with roles.
-/// </summary>
 public class Users : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
@@ -47,10 +47,59 @@ public class Users : EndpointGroupBase
         // Custom profile endpoint with extended user info
         groupBuilder
             .MapGet(GetProfile, "profile")
-            .WithName("GetUserProfile") // Unique OpenAPI operationId
             .WithSummary("Get current user profile")
             .Produces<UserProfileDto>(StatusCodes.Status200OK)
             .RequireAuthorization();
+
+        // Update profile endpoint
+        groupBuilder
+            .MapPut(UpdateProfile, "profile")
+            .WithSummary("Update current user profile")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+
+        // ===== USER MANAGEMENT ENDPOINTS (Admin/SuperAdmin) =====
+
+        groupBuilder
+            .MapGet(GetUsersByTenant, "tenant/{tenantId}")
+            .WithSummary("Get users for specific tenant (SuperAdmin)")
+            .Produces<List<UserProfileDto>>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.AdminOrSuperAdminPolicy);
+
+        // Create user
+        groupBuilder
+            .MapPost(CreateUser, string.Empty)
+            .WithSummary("Create new user (SuperAdmin: any tenant, Admin: own tenant)")
+            .Produces<string>(StatusCodes.Status201Created)
+            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+
+        // Update user
+        groupBuilder
+            .MapPut(UpdateUser, "{id}")
+            .WithName("UpdateUser")
+            .WithSummary("Update user details")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(SecurityExtensions.AdminPolicy);
+
+        // Delete user
+        groupBuilder
+            .MapDelete(DeleteUser, "{id}")
+            .WithName("DeleteUser")
+            .WithSummary("Delete user (prevents deleting last admin)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(SecurityExtensions.AdminOrSuperAdminPolicy);
+
+        // Reset user password
+        groupBuilder
+            .MapPost(ResetUserPassword, "{id}/reset-password")
+            .WithName("ResetUserPassword")
+            .WithSummary("Reset user password (logs user out from all devices)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(SecurityExtensions.AdminPolicy);
     }
 
     /// <summary>
@@ -72,5 +121,53 @@ public class Users : EndpointGroupBase
     {
         var result = await sender.Send(new GetUserProfileQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    // ===== USER MANAGEMENT HANDLERS =====
+
+    private static async Task<IResult> GetUsersByTenant(int tenantId, ISender sender)
+    {
+        var result = await sender.Send(new GetUsersByTenantQuery(tenantId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> CreateUser(CreateUserCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);
+    }
+
+    private static async Task<IResult> UpdateUser(string id, UpdateUserCommand command, ISender sender)
+    {
+        // Bind route parameter
+        var updatedCommand = command with
+        {
+            UserId = id,
+        };
+        var result = await sender.Send(updatedCommand);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> DeleteUser(string id, ISender sender)
+    {
+        var result = await sender.Send(new DeleteUserCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> ResetUserPassword(string id, ResetUserPasswordCommand command, ISender sender)
+    {
+        // Bind route parameter
+        var updatedCommand = command with
+        {
+            UserId = id,
+        };
+        var result = await sender.Send(updatedCommand);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }
