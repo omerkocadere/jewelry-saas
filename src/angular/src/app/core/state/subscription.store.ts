@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@core/types/primeng.types';
-import { AccessLevel, SubscriptionStatus } from '../api/api-client';
+import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
 
 /**
  * Subscription Store - Centralized state management for subscription status
@@ -13,6 +13,10 @@ import { AccessLevel, SubscriptionStatus } from '../api/api-client';
 })
 export class SubscriptionStore {
   // Private writable signals (state)
+  // Default to 'Active' as an optimistic initial state until the real subscription
+  // status is loaded from the backend. This avoids a separate "Unknown" state in
+  // the UI; if initialization behavior changes, consider introducing an explicit
+  // 'Unknown' or null status instead of assuming 'Active'.
   readonly #status = signal<SubscriptionStatus>('Active');
   readonly #accessLevel = signal<AccessLevel>('Full');
   readonly #daysUntilExpiry = signal<number | null>(null);

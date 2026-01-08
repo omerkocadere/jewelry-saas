@@ -5,6 +5,7 @@ import { MessageHelper } from '../../services';
 import { DialogStore, ErrorStore } from '../../ui';
 import { SessionStore } from '../../state';
 import { ProblemDetails } from '../../api/api-client';
+import { ErrorCodes } from '../../constants/error-codes';
 
 @Injectable({ providedIn: 'root' })
 export class ApiErrorHandlerService {
@@ -53,7 +54,7 @@ export class ApiErrorHandlerService {
 
       case HttpStatusCode.Forbidden: // 403
         // Check if it's a subscription-related error
-        if (title === 'Subscription.Suspended.WriteAttempt') {
+        if (title === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
           // Subscription error - redirect only (banner shows message)
           // Single source of truth: SubscriptionStore generates all subscription messages
           this.router.navigate(['/subscription/payment']);

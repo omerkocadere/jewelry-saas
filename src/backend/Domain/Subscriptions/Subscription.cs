@@ -53,17 +53,18 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// All billing periods for this subscription.
     /// </summary>
     public IReadOnlyCollection<SubscriptionPeriod> Periods => _periods.AsReadOnly();
-    private const int SuspensionThresholdDays = 30;
 
     /// <summary>
     /// Gets the current active period (if any).
     /// </summary>
-    public SubscriptionPeriod? GetCurrentPeriod(DateOnly? referenceDate = null)
+    /// <param name="referenceDate">The date to check (defaults to today).</param>
+    /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
+    public SubscriptionPeriod? GetCurrentPeriod(DateOnly? referenceDate = null, int suspensionBufferDays = 30)
     {
         DateOnly date = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
         return _periods
-            .Where(p => p.IncludesDate(date, SuspensionThresholdDays))
+            .Where(p => p.IncludesDate(date, suspensionBufferDays))
             .OrderByDescending(p => p.PeriodStart)
             .FirstOrDefault();
     }
@@ -72,7 +73,9 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// Computes the current subscription status from dates.
     /// NEVER store this value - always calculate on demand.
     /// </summary>
-    public SubscriptionStatus GetCurrentStatus(DateOnly? referenceDate = null)
+    /// <param name="referenceDate">The date to check (defaults to today).</param>
+    /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
+    public SubscriptionStatus GetCurrentStatus(DateOnly? referenceDate = null, int suspensionBufferDays = 30)
     {
         DateOnly date = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -82,7 +85,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             return SubscriptionStatus.Inactive;
         }
 
-        var currentPeriod = GetCurrentPeriod(date);
+        var currentPeriod = GetCurrentPeriod(date, suspensionBufferDays);
         if (currentPeriod is null)
         {
             return SubscriptionStatus.Inactive;
@@ -92,8 +95,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         {
             _ when date <= currentPeriod.PeriodEnd => SubscriptionStatus.Active,
             _ when date <= currentPeriod.GracePeriodEnd => SubscriptionStatus.Overdue,
-            _ when date <= currentPeriod.GracePeriodEnd.AddDays(SuspensionThresholdDays) =>
-                SubscriptionStatus.Suspended,
+            _ when date <= currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays) => SubscriptionStatus.Suspended,
             _ => SubscriptionStatus.Inactive,
         };
     }
@@ -102,9 +104,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// Gets the access level based on current status.
     /// Used for feature gating and UI restrictions.
     /// </summary>
-    public AccessLevel GetAccessLevel(DateOnly? referenceDate = null)
+    /// <param name="referenceDate">The date to check (defaults to today).</param>
+    /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
+    public AccessLevel GetAccessLevel(DateOnly? referenceDate = null, int suspensionBufferDays = 30)
     {
-        return GetCurrentStatus(referenceDate) switch
+        return GetCurrentStatus(referenceDate, suspensionBufferDays) switch
         {
             SubscriptionStatus.Active or SubscriptionStatus.Overdue => AccessLevel.Full,
             SubscriptionStatus.Suspended => AccessLevel.ReadOnly,

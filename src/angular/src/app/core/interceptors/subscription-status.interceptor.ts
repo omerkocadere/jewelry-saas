@@ -36,7 +36,7 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
       const accessLevel = accessLevelHeader as AccessLevel;
 
       // Parse days until expiry (may be null)
-      const parsedDays = daysUntilExpiryHeader ? Number.parseInt(daysUntilExpiryHeader) : null;
+      const parsedDays = daysUntilExpiryHeader ? Number.parseInt(daysUntilExpiryHeader, 10) : null;
       const daysUntilExpiry = parsedDays !== null && !Number.isNaN(parsedDays) ? parsedDays : null;
 
       // Parse isTrial (default false if not present or invalid)

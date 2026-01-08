@@ -80,7 +80,7 @@ export class AuthService {
   login(request: LoginRequest): Observable<UserProfileDto> {
     return this.apiClient.login(request).pipe(
       tap((response) => this.handleAuthResponse(response)),
-      switchMap(() => this.fetchCurrentUser())
+      switchMap(() => this.fetchCurrentUserProfile())
       // No catchError needed - all errors handled by interceptors or component
     );
   }
@@ -118,7 +118,7 @@ export class AuthService {
    * - Network/server errors: Caller decides what to do (retry, show error, etc.)
    * - We DON'T clear state here to allow retry logic in callers
    */
-  fetchCurrentUser(): Observable<UserProfileDto> {
+  fetchCurrentUserProfile(): Observable<UserProfileDto> {
     return this.apiClient.getProfile().pipe(
       tap((profile) => {
         this.sessionStore.setUser(profile);
@@ -218,7 +218,7 @@ export class AuthService {
       if (response) {
         // Successfully restored session, fetch user info
         // If fetchCurrentUser fails, catch block will handle cleanup
-        await firstValueFrom(this.fetchCurrentUser());
+        await firstValueFrom(this.fetchCurrentUserProfile());
       }
     } catch {
       // Refresh or profile fetch failed, clear everything - user needs to login again
