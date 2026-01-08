@@ -2,15 +2,18 @@ namespace KuyumSmart.Api.Extensions;
 
 public static class SecurityExtensions
 {
-    /// <summary>
-    /// Authorization policy for SuperAdmin-only endpoints.
-    /// </summary>
     public const string SuperAdminPolicy = "SuperAdminOnly";
+    public const string AdminPolicy = "AdminOnly";
+    public const string AdminOrSuperAdminPolicy = "AdminOrSuperAdmin";
 
     public static IServiceCollection AddSecurity(this IServiceCollection services)
     {
         // Configure authorization policies
         services.AddAuthorizationBuilder().AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin));
+        services.AddAuthorizationBuilder().AddPolicy(AdminPolicy, policy => policy.RequireRole(Roles.Admin));
+        services
+            .AddAuthorizationBuilder()
+            .AddPolicy(AdminOrSuperAdminPolicy, policy => policy.RequireRole(Roles.Admin, Roles.SuperAdmin));
 
         // Configure HSTS for production
         services.AddHsts(options =>

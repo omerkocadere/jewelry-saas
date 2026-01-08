@@ -12,26 +12,23 @@ public class TenantCategorySettings : EndpointGroupBase
     {
         groupBuilder
             .MapGet(GetTenantCategorySettings, "tenant-category-settings")
-            .WithName("GetTenantCategorySettings")
             .WithSummary("Get tenant-specific category profit margin overrides")
             .Produces<List<TenantCategorySettingDto>>(200)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateTenantCategorySetting, "tenant-category-settings")
-            .WithName("UpdateTenantCategorySetting")
             .WithSummary("Update tenant-specific profit margin for a category")
             .Produces(204)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(RemoveTenantCategorySetting, "tenant-category-settings/{categoryId:int}")
-            .WithName("RemoveTenantCategorySetting")
             .WithSummary("Remove tenant-specific profit margin override")
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
     private static async Task<IResult> GetTenantCategorySettings(ISender sender)

@@ -13,7 +13,7 @@ public class Stores : EndpointGroupBase
             .WithName("GetStores")
             .WithSummary("Get stores for current tenant")
             .Produces<List<StoreDto>>(200)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin, Roles.Admin));
+            .RequireAuthorization();
     }
 
     private static async Task<IResult> GetStores(ISender sender)
