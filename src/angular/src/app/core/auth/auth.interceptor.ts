@@ -8,7 +8,7 @@ import {
 import { inject } from '@angular/core';
 import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthService } from '../auth/auth.service';
+import { AuthService } from './auth.service';
 
 /**
  * Token refresh state management

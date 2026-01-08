@@ -1,7 +1,7 @@
 /**
  * Base severity values shared by most PrimeNG components
  */
-type BaseSeverity = 'primary' | 'success' | 'secondary' | 'info' | 'warn' | 'contrast';
+type BaseSeverity =  'success' | 'secondary' | 'info' | 'warn' | 'contrast' | undefined;
 
 /**
  * PrimeNG severity for Message/Toast components
@@ -30,3 +30,10 @@ export type PrimeNGTagSeverity = BaseSeverity | 'danger';
  * Maps to visual severity indicators in dialogs and cards
  */
 export type PrimeNGDecorativeLineSeverity = 'error' | 'warn' | 'info' | 'success' | 'help';
+
+/**
+ * PrimeNG severity for Tag component
+ * Includes 'danger' in addition to base severities
+ * @see https://primeng.org/llms/components/badge.md
+ */
+export type PrimeNGBadgeSeverity = 'success' | 'danger' | 'info' | 'warn';

@@ -21,7 +21,7 @@ export const adminGuard: CanActivateFn = (route, state) => {
   }
 
   // 2. Check for Admin privileges using shorthand method
-  if (session.isAdmin()) {
+  if (session.isTenantAdmin()) {
     return true;
   }
 

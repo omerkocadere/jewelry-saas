@@ -1,13 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ErrorStore } from '@core/ui/error.store';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from '../../shared/constants/menu-items';
 import { AuthService } from '../auth/auth.service';
-import { NavigationStore, SessionStore } from '../state';
-import { ErrorStore } from '@core/ui/error.store';
+import { SubscriptionBanner } from '../components/subscription-banner/subscription-banner';
+import { SubscriptionNotificationsComponent } from '../components/subscription-notifications/subscription-notifications';
+import { NavigationStore, SessionStore, SubscriptionStore } from '../state';
 
 /**
  * App Shell Component - Main layout wrapper for authenticated routes
@@ -19,12 +21,22 @@ import { ErrorStore } from '@core/ui/error.store';
  */
 @Component({
   selector: 'app-shell',
-  imports: [CommonModule, RouterOutlet, DrawerModule, ButtonModule, RouterLink, RouterLinkActive],
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    DrawerModule,
+    ButtonModule,
+    RouterLink,
+    RouterLinkActive,
+    SubscriptionNotificationsComponent,
+    SubscriptionBanner,
+  ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
 })
 export class AppShellComponent {
-  private readonly sessionStore = inject(SessionStore);
+  readonly sessionStore = inject(SessionStore); // Public for template access
+  private readonly subscriptionStore = inject(SubscriptionStore);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
@@ -45,7 +57,7 @@ export class AppShellComponent {
   );
 
   // Menu items
-  readonly menuItems = computed(() => getMenuItems(this.sessionStore));
+  readonly menuItems = computed(() => getMenuItems(this.sessionStore, this.subscriptionStore));
 
   // Track expanded state for parent items
   readonly expandedItems = signal<Set<string>>(new Set());

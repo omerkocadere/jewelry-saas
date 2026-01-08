@@ -1,7 +1,6 @@
 ---
 name: sa-implement
 description: 'Structured Autonomy Implementation Prompt'
-model: Raptor mini (Preview) (copilot)
 agent: agent
 ---
 

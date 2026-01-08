@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, firstValueFrom, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import {
   AccessTokenResponse,
   Client,
@@ -53,12 +53,6 @@ export class AuthService {
   readonly #accessToken = signal<string | null>(null);
   readonly #tokenExpiry = signal<Date | null>(null);
 
-  // Public readonly signals
-  readonly accessToken = this.#accessToken.asReadonly();
-
-  // Use SessionStore.isAuthenticated for auth checks (single source of truth)
-  // This service only manages tokens, SessionStore manages auth state
-
   /**
    * Initialize authentication state on app startup.
    * Called via APP_INITIALIZER to ensure auth is ready before app renders.
@@ -71,23 +65,26 @@ export class AuthService {
   /**
    * Login with email and password
    * Automatically fetches user profile after successful login
-   * Uses NSwag-generated Client.login() method
+   *
+   * Error Handling Strategy:
+   * - 401: Auth interceptor handles (attempts refresh, then logout)
+   * - 402: Subscription interceptor handles (redirects to payment page)
+   * - 403: Subscription interceptor handles subscription-related 403s
+   * - Other errors: Propagated to caller (component shows error message)
+   *
+   * Note: We DON'T handle errors here because:
+   * 1. Interceptors handle all HTTP errors appropriately
+   * 2. Network/server errors shouldn't clear auth state
+   * 3. Component layer handles displaying errors to user
    */
   login(request: LoginRequest): Observable<UserProfileDto> {
     return this.apiClient.login(request).pipe(
       tap((response) => this.handleAuthResponse(response)),
-      switchMap(() => this.fetchCurrentUser()),
-      catchError((error) => {
-        this.clearAuthState();
-        return throwError(() => error);
-      })
+      switchMap(() => this.fetchCurrentUserProfile())
+      // No catchError needed - all errors handled by interceptors or component
     );
   }
 
-  /**
-   * Register a new user with store
-   * Uses NSwag-generated Client.registerUser() method
-   */
   register(request: RegisterUserCommand): Observable<void> {
     return this.apiClient.registerUser(request);
   }
@@ -114,10 +111,15 @@ export class AuthService {
   /**
    * Fetch current user profile from the server
    * Uses custom /api/users/profile endpoint with extended user info (name, roles)
-   * Note: Error handling delegated to caller (login/tryRestoreSession)
+   *
+   * Error Handling:
+   * - Errors are propagated to caller (login/tryRestoreSession)
+   * - 401 errors: Auth interceptor handles (refresh attempt → logout if fails)
+   * - Network/server errors: Caller decides what to do (retry, show error, etc.)
+   * - We DON'T clear state here to allow retry logic in callers
    */
-  fetchCurrentUser(): Observable<UserProfileDto> {
-    return this.apiClient.getUserProfile().pipe(
+  fetchCurrentUserProfile(): Observable<UserProfileDto> {
+    return this.apiClient.getProfile().pipe(
       tap((profile) => {
         this.sessionStore.setUser(profile);
         this.sessionStore.setRoles(profile.roles);
@@ -216,7 +218,7 @@ export class AuthService {
       if (response) {
         // Successfully restored session, fetch user info
         // If fetchCurrentUser fails, catch block will handle cleanup
-        await firstValueFrom(this.fetchCurrentUser());
+        await firstValueFrom(this.fetchCurrentUserProfile());
       }
     } catch {
       // Refresh or profile fetch failed, clear everything - user needs to login again

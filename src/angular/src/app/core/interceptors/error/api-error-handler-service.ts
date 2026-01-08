@@ -1,10 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { MessageHelper } from '../services';
-import { DialogStore, ErrorStore } from '../ui';
-import { SessionStore } from '../state';
-import { ProblemDetails } from '../api/api-client';
+import { MessageHelper } from '../../services';
+import { DialogStore, ErrorStore } from '../../ui';
+import { SessionStore } from '../../state';
+import { ProblemDetails } from '../../api/api-client';
+import { ErrorCodes } from '../../constants/error-codes';
 
 @Injectable({ providedIn: 'root' })
 export class ApiErrorHandlerService {
@@ -28,7 +29,7 @@ export class ApiErrorHandlerService {
     const detail = parsedBody.detail || error.message;
 
     // Helper for showing toast
-    const showToast = (t: string, d: string) => {
+    const showToast = (d: string, t: string) => {
       if (!isAccountRequest && !suppressToast) {
         this.msg.error(d, t);
       }
@@ -45,12 +46,26 @@ export class ApiErrorHandlerService {
         this.router.navigate(['/login']);
         break;
 
+      case HttpStatusCode.PaymentRequired: // 402
+        // Subscription inactive - redirect only (banner shows message)
+        // Single source of truth: SubscriptionStore generates all subscription messages
+        this.router.navigate(['/subscription/payment']);
+        break;
+
       case HttpStatusCode.Forbidden: // 403
-        showToast('Access Denied', 'You do not have permission to perform this action.');
+        // Check if it's a subscription-related error
+        if (title === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
+          // Subscription error - redirect only (banner shows message)
+          // Single source of truth: SubscriptionStore generates all subscription messages
+          this.router.navigate(['/subscription/payment']);
+        } else {
+          // Generic 403 - access denied (not subscription-related)
+          showToast('Bu işlem için yetkiniz yok.', title);
+        }
         break;
 
       case HttpStatusCode.Conflict: // 409
-        showToast(title, detail);
+        showToast(detail, title);
         break;
 
       case HttpStatusCode.InternalServerError: // 500
