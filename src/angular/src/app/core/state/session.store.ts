@@ -34,8 +34,6 @@ export class SessionStore {
     return user !== null && !!user.email;
   });
 
-  readonly isEmailConfirmed = computed(() => this.#user()?.isEmailConfirmed ?? false);
-
   /**
    * Get user initials for avatar badge
    * Returns first letter of firstName + first letter of lastName
@@ -106,8 +104,8 @@ export class SessionStore {
   }
 
   // Admin shorthand
-  isAdmin(): boolean {
-    return this.hasRole('Admin');
+  isTenantAdmin(): boolean {
+    return this.hasRole('TenantAdmin');
   }
 
   // SuperAdmin shorthand

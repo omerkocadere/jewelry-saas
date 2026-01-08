@@ -1,0 +1,31 @@
+<!-- Notification Bell with Badge (Only show if there's a notification) -->
+@if (hasNotification()) {
+<p-overlaybadge
+  [value]="notificationCount()"
+  [severity]="subscriptionStore.bannerSeverity().severity"
+  badgeSize="small"
+>
+  <p-button
+    icon="pi pi-bell"
+    [rounded]="true"
+    (onClick)="op.toggle($event)"
+    size="small"
+    [severity]="subscriptionStore.bannerSeverity().severity"
+  ></p-button>
+</p-overlaybadge>
+
+<!-- Popover for Notification -->
+<p-popover #op>
+  <div class="p-1 min-w-80 max-w-md">
+    <p-message
+      [icon]="subscriptionStore.bannerSeverity().icon"
+      [severity]="subscriptionStore.bannerSeverity().messageSeverity"
+    >
+      <h4 class="font-semibold text-sm text-surface-900 mb-1">
+        {{ notificationMessage().title }}
+      </h4>
+      <p class="text-sm text-surface-600">{{ notificationMessage().message }}</p>
+    </p-message>
+  </div>
+</p-popover>
+}

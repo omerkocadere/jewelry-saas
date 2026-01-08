@@ -30,18 +30,10 @@
   <!-- RIGHT SECTION: User Profile (Far Right) -->
   <div class="flex-1 flex items-center justify-end px-6">
     <div class="flex items-center gap-2">
-      <!-- Notifications Button -->
-      <button
-        type="button"
-        class="cursor-pointer relative w-9 h-9 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900"
-      >
-        <i class="pi pi-bell text-lg"></i>
-        <span
-          class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-semibold rounded-full flex items-center justify-center"
-          aria-label="Notifications"
-          >3</span
-        >
-      </button>
+      <!-- Subscription Notifications (TenantAdmin ONLY) -->
+      @if (sessionStore.isTenantAdmin()) {
+      <app-subscription-notifications />
+      }
 
       <!-- User Profile Dropdown -->
       <div
@@ -49,11 +41,6 @@
       >
         <!-- User Info: Tenant Name (top) + User Name (bottom) -->
         <div class="text-right hidden sm:block">
-          @if (user()?.tenantName; as tenantName) {
-          <div class="text-xs font-medium text-surface-600">
-            {{ tenantName }}
-          </div>
-          }
           <div class="text-sm font-semibold text-surface-900">
             {{ user()?.firstName }} {{ user()?.lastName }}
           </div>
@@ -240,5 +227,8 @@
   [class.ml-64]="!isMobile() && !sidebarCollapsed()"
   [class.ml-16]="!isMobile() && sidebarCollapsed()"
 >
+  <!-- Global Subscription Banner (Overdue/Suspended alerts) -->
+  <app-subscription-banner />
+
   <router-outlet />
 </main>
