@@ -13,10 +13,12 @@ import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
 })
 export class SubscriptionStore {
   // Private writable signals (state)
-  // Default to 'Active' as an optimistic initial state until the real subscription
-  // status is loaded from the backend. This avoids a separate "Unknown" state in
-  // the UI; if initialization behavior changes, consider introducing an explicit
-  // 'Unknown' or null status instead of assuming 'Active'.
+  // Default to 'Active' as a temporary placeholder/loading state until the real
+  // subscription status is loaded from the backend. This avoids a separate
+  // "Unknown" state in the UI but means that, if the backend call fails or is
+  // delayed, the UI may incorrectly appear as if the subscription is active.
+  // If stricter correctness is required, introduce an explicit 'Unknown' or null
+  // status instead of assuming 'Active'.
   readonly #status = signal<SubscriptionStatus>('Active');
   readonly #accessLevel = signal<AccessLevel>('Full');
   readonly #daysUntilExpiry = signal<number | null>(null);
