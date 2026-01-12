@@ -83,7 +83,6 @@ export class CategoryMarginEditDialogComponent {
   }
 
   onCancel() {
-    this.visible.set(false);
     this.editForm.reset();
   }
 }

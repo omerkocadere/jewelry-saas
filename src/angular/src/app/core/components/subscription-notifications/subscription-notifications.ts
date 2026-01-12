@@ -29,15 +29,9 @@ import { TagModule } from 'primeng/tag';
 export class SubscriptionNotificationsComponent {
   readonly subscriptionStore = inject(SubscriptionStore);
 
-  // Computed: Show notification badge if there's a problem
-  readonly hasNotification = computed(() => {
-    const status = this.subscriptionStore.showPaymentBanner();
-    return status; // Overdue or Suspended
-  });
-
   // Computed: Notification message (from store)
-  readonly notificationMessage = this.subscriptionStore.bannerMessage;
+  readonly notificationMessage = this.subscriptionStore.subsMessage;
 
   // Computed: Badge count (1 if there's a notification, 0 otherwise)
-  readonly notificationCount = computed(() => (this.hasNotification() ? 1 : 0));
+  readonly notificationCount = computed(() => (this.subscriptionStore.showNotification() ? 1 : 0));
 }

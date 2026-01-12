@@ -20,6 +20,17 @@ export const adminRoutes: Routes = [
           ),
         title: 'Kategori Kar Marjları',
       },
+      {
+        path: 'subscription',
+        loadComponent: () =>
+          import('./tenant-subscription/tenant-subscription').then((m) => m.TenantSubscription),
+        title: 'Abonelik Bilgileri',
+      },
+      {
+        path: 'users',
+        loadComponent: () => import('./users/admin-users').then((m) => m.AdminUsersComponent),
+        title: 'Kullanıcı Yönetimi',
+      },
     ],
   },
 ];

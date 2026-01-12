@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { CategoryDto, Client, StoreDto, TenantCategorySettingDto } from '@core/api/api-client';
+import { CategoryDto, Client, StoreDto } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { of } from 'rxjs';
 

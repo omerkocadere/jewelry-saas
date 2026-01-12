@@ -311,27 +311,119 @@ export const appConfig: ApplicationConfig = {
 
 ### API Integration (Type-Safe)
 
+**NSwag Client**: Auto-generated TypeScript client from backend OpenAPI spec. All methods return **RxJS Observables**.
+
+#### Pattern 1: Reactive State Management with rxResource (Recommended)
+
+**Use for**: Loading data reactively based on signal inputs, automatic loading/error states.
+
 ```typescript
-import { Component, inject, signal } from "@angular/core";
-import { ProductsClient } from "./core/api/api-client";
+import { Component, computed, inject, input } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
+import { catchError, of } from "rxjs";
+import { Client } from "@core/api/api-client";
 
 @Component({
-  selector: "app-products",
-  imports: [CommonModule],
-  template: `...`,
+  selector: "app-user-profile",
+  template: `
+    @if (loading()) {
+    <p-progress-spinner />
+    } @else if (user()) {
+    <h1>{{ user()?.name }}</h1>
+    }
+  `,
 })
-export class ProductsComponent {
-  private productsClient = inject(ProductsClient); // Modern DI
-  products = signal<Product[]>([]); // Signal-based state
+export class UserProfileComponent {
+  private client = inject(Client);
+  userId = input.required<number>();
 
-  ngOnInit() {
-    this.productsClient.getProductByShortCode("ABC").subscribe({
-      next: (product) => this.products.set([product]),
-      error: (err: ApiException) => console.error(err.status, err.message),
+  // rxResource: Auto-manages loading, error, and data states
+  private userResource = rxResource({
+    params: () => ({ userId: this.userId() }),
+    stream: ({ params }) =>
+      this.client.getUser(params.userId).pipe(
+        catchError((error) => {
+          console.error("Load error:", error);
+          return of(null);
+        })
+      ),
+  });
+
+  // Computed signals from resource
+  user = computed(() => this.userResource.value());
+  loading = computed(() => this.userResource.isLoading());
+}
+```
+
+#### Pattern 2: Subscribe Pattern (Recommended for Mutations)
+
+**Use for**: Create/Update/Delete operations, simple reactive flow.
+
+**CRITICAL**: Angular 21+ auto-manages subscriptions in components. No manual unsubscribe needed.
+
+```typescript
+import { Component, inject } from "@angular/core";
+import { Client, CreateProductCommand } from "@core/api/api-client";
+import { MessageHelper } from "@core/services";
+
+@Component({
+  selector: "app-product-form",
+})
+export class ProductFormComponent {
+  private client = inject(Client);
+  private messageHelper = inject(MessageHelper);
+
+  createProduct(command: CreateProductCommand) {
+    this.client.createProduct(command).subscribe({
+      next: (result) => {
+        this.messageHelper.success("Ürün oluşturuldu");
+        // Handle success (navigate, refresh, etc.)
+      },
+      error: (error) => {
+        this.messageHelper.error("Ürün oluşturulamadı");
+        console.error("Create product error:", error);
+      },
     });
   }
 }
 ```
+
+**Why subscribe() for mutations?**
+
+- ✅ Angular-native reactive pattern
+- ✅ No async/await complexity
+- ✅ Auto-cleanup on component destroy (Angular 21+)
+- ✅ Observable chain can continue
+- ✅ Consistent with RxJS paradigm
+
+#### Pattern 3: Subscribe for Side Effects
+
+**Use for**: Event handling, navigation after success, complex reactive flows.
+
+```typescript
+deleteProduct(id: number) {
+  this.client.deleteProduct(id).subscribe({
+    next: () => {
+      this.messageHelper.success('Ürün silindi');
+      this.router.navigate(['/products']);
+    },
+    error: (err) => {
+      this.messageHelper.error('Ürün silinemedi');
+      console.error(err);
+    }
+  });
+}
+```
+
+**Pattern Selection Guide**:
+| Scenario | Pattern | Reason |
+|----------|---------|--------|
+| Load data reactively | `rxResource` | Auto loading states, signal-based |
+| Create/Update/Delete | `subscribe` | Angular-native, no async complexity |
+| Navigation after success | `subscribe` | Need side effects (navigate, show dialog) |
+| Component init data load | `rxResource` or `toSignal()` | Declarative, auto cleanup |
+
+**Memory Management**: All patterns auto-unsubscribe on component destroy (Angular 21+ handles cleanup).
 
 ---
 
