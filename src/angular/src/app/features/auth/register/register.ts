@@ -1,52 +1,19 @@
 import { Component, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Client, LoginRequest, RegisterUserCommand } from '@core/api/api-client';
+import { AuthService } from '@core/auth';
+import { SessionStore } from '@core/state';
+import { ErrorStore } from '@core/ui';
+import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { passwordMatchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { switchMap } from 'rxjs';
-import { Client, LoginRequest, RegisterUserCommand } from '../../../core/api/api-client';
-import { AuthService } from '../../../core/auth/auth.service';
-
-import { SessionStore } from '@core/state';
-import { ErrorStore } from '../../../core/ui/error.store';
-import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
 import { AuthCard } from '../auth-card/auth-card';
-
-/**
- * Custom validator to check if password and confirmPassword match.
- */
-function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password');
-  const confirmPassword = control.get('confirmPassword');
-
-  if (!password || !confirmPassword) {
-    return null;
-  }
-
-  if (password.value !== confirmPassword.value) {
-    confirmPassword.setErrors({ passwordMismatch: true });
-    return { passwordMismatch: true };
-  }
-
-  // Clear passwordMismatch error if passwords match (but keep other errors)
-  const errors = confirmPassword.errors;
-  if (errors?.['passwordMismatch']) {
-    delete errors['passwordMismatch'];
-    confirmPassword.setErrors(Object.keys(errors).length ? errors : null);
-  }
-
-  return null;
-}
 
 @Component({
   selector: 'app-register',
@@ -65,7 +32,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
   styleUrl: './register.css',
 })
 export class Register {
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly apiClient = inject(Client);
   private readonly router = inject(Router);
@@ -76,7 +43,7 @@ export class Register {
   readonly loading = signal(false);
 
   // Reactive form with validation
-  readonly registerForm: FormGroup = this.fb.group(
+  readonly registerForm = this.fb.group(
     {
       storeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
       email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
@@ -93,17 +60,24 @@ export class Register {
    * 3. Navigate to dashboard
    */
   onSubmit(): void {
-    // Mark all fields as touched to show validation errors
-    this.registerForm.markAllAsTouched();
-
     if (this.registerForm.invalid) {
+      this.registerForm.markAllAsTouched();
       return;
     }
 
     this.loading.set(true);
     this.errorStore.clearErrors();
 
-    const registerCommand: RegisterUserCommand = { ...this.registerForm.value };
+    const formValue = this.registerForm.value;
+
+    const registerCommand: RegisterUserCommand = {
+      storeName: formValue.storeName!,
+      email: formValue.email!,
+      password: formValue.password!,
+      tenantName: formValue.storeName!,
+      firstName: undefined,
+      lastName: undefined,
+    };
 
     // Register, then auto-login, then fetch user profile
     this.apiClient
@@ -120,7 +94,7 @@ export class Register {
           return this.authService.login(loginRequest);
         }),
         // Fetch user profile to get roles
-        switchMap(() => this.authService.fetchCurrentUser())
+        switchMap(() => this.authService.fetchCurrentUserProfile())
       )
       .subscribe({
         next: () => {

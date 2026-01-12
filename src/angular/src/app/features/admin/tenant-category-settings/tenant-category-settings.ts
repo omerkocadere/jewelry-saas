@@ -15,7 +15,6 @@ import { CategoryMarginEditDialogComponent } from './category-margin-edit-dialog
 
 interface CategorySettingRow {
   category: CategoryDto;
-  tenantProfitMargin: number | null;
   effectiveMargin: number;
   hasOverride: boolean;
   tagSeverity: PrimeNGTagSeverity;
@@ -38,7 +37,6 @@ interface CategorySettingRow {
 export class TenantCategorySettingsComponent {
   private readonly api = inject(Client);
   private readonly lookup = inject(LookupDataService);
-  private readonly messageHelper = inject(MessageHelper);
   private readonly confirmationHelper = inject(ConfirmationHelper);
 
   showDialog = signal(false);
@@ -52,16 +50,14 @@ export class TenantCategorySettingsComponent {
 
     return cats.map((category) => {
       const setting = settings.find((s) => s.categoryId === category.id);
-      const tenantMargin = setting?.profitMargin ?? null;
-      const effectiveMargin = tenantMargin ?? category.defaultProfitMargin;
-      const hasOverride = tenantMargin !== null;
+      const effectiveMargin = setting?.profitMargin ?? 0;
+      const hasOverride = setting?.profitMargin !== undefined;
 
       return {
         category,
-        tenantProfitMargin: tenantMargin,
         effectiveMargin,
         hasOverride,
-        tagSeverity: hasOverride ? 'primary' : 'secondary', // primary (default) if override, secondary if not
+        tagSeverity: hasOverride ? undefined : 'secondary', // primary (default) if override, secondary if not
       };
     });
   });
@@ -86,7 +82,7 @@ export class TenantCategorySettingsComponent {
     this.confirmationHelper.confirmRemove(
       () => this.api.removeTenantCategorySetting(row.category.id),
       {
-        message: `${row.category.name} kategorisi için özel kar marjı kaldırılacak ve varsayılan değer (${row.category.defaultProfitMargin}%) kullanılacak. Onaylıyor musunuz?`,
+        message: `${row.category.name} kategorisi için özel kar marjı kaldırılacak. Onaylıyor musunuz?`,
         header: 'Varsayılan Değere Dön',
         onSuccess: () => this.reloadData(),
       }

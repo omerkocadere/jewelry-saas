@@ -36,6 +36,10 @@ export class SubscriptionStore {
    * 3. Suspended (grace period expired - read-only access)
    */
   readonly showPaymentBanner = computed(() => {
+    return this.#status() === 'Suspended';
+  });
+
+  readonly showNotification = computed(() => {
     const status = this.#status();
     const days = this.#daysUntilExpiry();
 
@@ -56,7 +60,7 @@ export class SubscriptionStore {
    * - Overdue (grace period): Warning (yellow) - urgent, payment needed soon
    * - Suspended (read-only): Error (red) - critical, limited access
    */
-  readonly bannerSeverity = computed<{
+  readonly subsSeverity = computed<{
     severity: PrimeNGBadgeSeverity;
     icon: string;
     messageSeverity: PrimeNGMessageSeverity;
@@ -82,7 +86,7 @@ export class SubscriptionStore {
    * Banner message and title: Frontend generates Turkish messages based on status + days
    * Modern SaaS pattern: Backend sends data, frontend generates localized messages
    */
-  readonly bannerMessage = computed<{ title: string; message: string }>(() => {
+  readonly subsMessage = computed<{ title: string; message: string }>(() => {
     const status = this.#status();
     const days = this.#daysUntilExpiry();
     const isTrial = this.#isTrial();

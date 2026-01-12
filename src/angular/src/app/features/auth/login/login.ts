@@ -1,17 +1,18 @@
+import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { LoginRequest } from '@core/api/api-client';
+import { AuthService } from '@core/auth';
+import { SessionStore } from '@core/state';
+import { ErrorStore } from '@core/ui';
+import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { Button } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
-import { LoginRequest } from '../../../core/api/api-client';
-import { AuthService } from '../../../core/auth/auth.service';
-import { SessionStore } from '../../../core/state';
-import { ErrorStore } from '../../../core/ui/error.store';
 import { AuthCard } from '../auth-card/auth-card';
-import { FieldErrors } from '../../../shared/components/field-errors/field-errors';
 
 @Component({
   selector: 'app-login',
@@ -76,8 +77,7 @@ export class Login {
       },
       error: (error) => {
         this.loading.set(false);
-        // Check if it's a 401 authentication error
-        if (error.status === 401) {
+        if (error.status === HttpStatusCode.Unauthorized) {
           this.errorStore.setFromParsed({
             title: 'Hata',
             detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',

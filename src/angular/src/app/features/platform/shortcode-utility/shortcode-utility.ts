@@ -9,7 +9,7 @@ import {
   EncodeShortCodeCommand,
   ProblemDetails,
 } from '@core/api/api-client';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error.interceptor';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
 import { MessageHelper } from '@core/services/message.helper';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
