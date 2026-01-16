@@ -14,11 +14,11 @@
   <div class="mb-6"></div>
 
   <!-- Error State -->
-  @if (error()) {
+  @if (statsError()) {
   <div class="p-4 mb-6 bg-red-50 border border-red-200 rounded-lg">
     <div class="flex items-center">
       <i class="pi pi-exclamation-triangle text-red-600 mr-3 text-xl"></i>
-      <span class="text-red-700 text-sm sm:text-base">{{ error() }}</span>
+      <span class="text-red-700 text-sm sm:text-base">{{ statsError() }}</span>
     </div>
   </div>
   }
@@ -165,14 +165,34 @@
   </div>
   }
 
-  <!-- Data Loaded State -->
-  @if (!statsLoading() && stats()) {
   <!-- Summary Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-3">
+  @if (summaryCards().length > 0) {
+  <h3 class="text-lg font-semibold text-slate-800 mb-1">Özet</h3>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
     @for (card of summaryCards(); track card.title) {
     <app-summary-card [data]="card" />
     }
   </div>
+
+  <!-- Subscription Health Cards -->
+  @if (subscriptionCards().length > 0) {
+  <h3 class="text-lg font-semibold text-slate-800 mb-1">Abonelik Durumu</h3>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+    @for (card of subscriptionCards(); track card.title) {
+    <app-summary-card [data]="card" />
+    }
+  </div>
+  }
+
+  <!-- Subscription Plan Distribution Cards -->
+  @if (planCards().length > 0) {
+  <h3 class="text-lg font-semibold text-slate-800 mb-1">Plan Dağılımı</h3>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
+    @for (card of planCards(); track card.title) {
+    <app-summary-card [data]="card" />
+    }
+  </div>
+  }
 
   <!-- Charts Row -->
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-3">
@@ -202,7 +222,6 @@
         <ng-template pTemplate="header">
           <tr>
             <th scope="col">Kiracı Adı</th>
-            <th scope="col">Durum</th>
             <th scope="col">Kayıt Tarihi</th>
             <th scope="col" class="text-center">Kullanıcı</th>
             <th scope="col" class="text-center">Mağaza</th>
@@ -212,12 +231,6 @@
           <tr class="p-selectable-row">
             <td>
               <span class="font-medium text-slate-700">{{ tenant.name }}</span>
-            </td>
-            <td>
-              <p-tag
-                [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-                [severity]="tenant.isActive ? 'success' : 'danger'"
-              />
             </td>
             <td class="text-slate-600">
               {{ tenant.created | date : 'dd MMM yyyy HH:mm' }}
@@ -257,10 +270,6 @@
       <div class="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors">
         <div class="flex items-center justify-between mb-3">
           <span class="font-semibold text-slate-800">{{ tenant.name }}</span>
-          <p-tag
-            [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-            [severity]="tenant.isActive ? 'success' : 'danger'"
-          />
         </div>
         <p class="text-xs text-slate-500 mb-3">
           <i class="pi pi-calendar mr-1"></i>

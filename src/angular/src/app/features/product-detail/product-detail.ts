@@ -104,7 +104,7 @@ export class ProductDetail {
 
     const isDraft = this.product()?.state === 'Draft';
     const isOwner = this.product()?.isOwner;
-    const isAdmin = this.session.isAdmin();
+    const isAdmin = this.session.isTenantAdmin();
 
     if (isDraft) {
       return isOwner && isAdmin ? 'draft-editable' : 'draft-readonly';
@@ -114,7 +114,9 @@ export class ProductDetail {
   });
 
   // Derived State (Computed)
-  readonly showAdminFeatures = computed(() => this.product()?.isOwner && this.session.isAdmin());
+  readonly showAdminFeatures = computed(
+    () => this.product()?.isOwner && this.session.isTenantAdmin()
+  );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 

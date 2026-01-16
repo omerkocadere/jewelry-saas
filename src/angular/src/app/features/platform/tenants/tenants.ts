@@ -1,24 +1,35 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { TableStateDirective } from '@core/ui/table-state.directive';
+import { SubscriptionView } from '@shared/components/subscription-view/subscription-view';
+import { UserManagement } from '@shared/components/user-management/user-management';
+import { PageHeaderComponent } from '@shared/ui';
+import {
+  getDaysUntilExpiryDisplay,
+  getSubscriptionPlanDisplay,
+  getSubscriptionStatusDisplay,
+} from '@shared/utils';
+import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { PageHeaderComponent } from '@shared/ui';
-import { Client, TenantDto, ToggleTenantStatusCommand } from '../../../core/api/api-client';
-import { ConfirmationHelper } from '../../../core/services';
-import { TableState } from '../../../core/ui';
+
+import { Client, SubscriptionPlan, SubscriptionStatus, TenantDto } from '@core/api/api-client';
+import { ConfirmationHelper } from '@core/services';
+import { TableState } from '@core/ui';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
-import { TableStateDirective } from '@core/ui/table-state.directive';
 
 @Component({
   selector: 'app-tenants',
   imports: [
-    CommonModule,
+    DatePipe,
     ReactiveFormsModule,
     ButtonModule,
     TableModule,
@@ -27,74 +38,92 @@ import { TableStateDirective } from '@core/ui/table-state.directive';
     FloatLabelModule,
     SelectModule,
     TooltipModule,
+    NgxMaskPipe,
     PageHeaderComponent,
     TenantFormDialog,
     TableStateDirective,
+    UserManagement,
+    SubscriptionView,
+    Card,
+    DialogModule,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
 })
 export class Tenants implements OnInit {
+  private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly confirmation = inject(ConfirmationHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
 
-  // Filter form
-  filterForm = new FormGroup({
-    searchTerm: new FormControl<string | null>(null),
-    isActive: new FormControl<boolean | null>(null),
+  readonly filterForm = this.fb.group({
+    searchTerm: [null],
+    subscriptionPlan: [null],
+    subscriptionStatus: [null],
   });
 
-  // Status filter options
-  statusOptions = [
-    { label: 'Aktif', value: true },
-    { label: 'Pasif', value: false },
-  ];
+  // Filter options - Type-safe, local definitions
+  readonly planOptions = (
+    ['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]
+  ).map((plan) => ({
+    label: getSubscriptionPlanDisplay(plan).label,
+    value: plan,
+  }));
+
+  readonly statusOptions = (
+    ['Active', 'Overdue', 'Suspended', 'Inactive'] as const satisfies readonly SubscriptionStatus[]
+  ).map((status) => ({
+    label: getSubscriptionStatusDisplay(status).label,
+    value: status,
+  }));
 
   // Dialog state
-  dialogVisible = signal(false);
-  editingTenant = signal<TenantDto | null>(null);
+  crateDialogVisible = signal(false);
+  tenantUsersDialogVisible = signal(false);
+  subscriptionDialogVisible = signal(false);
+  selectedTenant = signal<TenantDto | null>(null);
+
+  // ==================== COMPUTED DISPLAY DATA (Modern Pattern - No Middleman) ====================
+  // Single computed signal that enriches tenant data with display properties
+  // Avoids multiple function calls in template, memoized for performance
+  readonly enrichedTenants = computed(() =>
+    this.tenantsTable.items().map((tenant) => ({
+      ...tenant,
+      planDisplay: getSubscriptionPlanDisplay(tenant.subscription?.plan),
+      statusDisplay: getSubscriptionStatusDisplay(tenant.subscription?.status),
+      daysDisplay: getDaysUntilExpiryDisplay(tenant.subscription?.daysUntilExpiry),
+    }))
+  );
 
   ngOnInit(): void {
     this.tenantsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getAllTenants(f.isActive, ...args);
+      return this.api.getAllTenants(f.subscriptionPlan, f.subscriptionStatus, ...args);
     });
   }
 
   openCreateDialog(): void {
-    this.editingTenant.set(null);
-    this.dialogVisible.set(true);
+    this.selectedTenant.set(null);
+    this.crateDialogVisible.set(true);
   }
 
   openEditDialog(tenant: TenantDto): void {
-    this.editingTenant.set(tenant);
-    this.dialogVisible.set(true);
+    this.selectedTenant.set(tenant);
+    this.crateDialogVisible.set(true);
+  }
+
+  openTenantUsersDialog(tenant: TenantDto): void {
+    this.selectedTenant.set(tenant);
+    this.tenantUsersDialogVisible.set(true);
+  }
+
+  openSubscriptionDialog(tenant: TenantDto): void {
+    this.selectedTenant.set(tenant);
+    this.subscriptionDialogVisible.set(true);
   }
 
   onTenantSaved(): void {
-    this.dialogVisible.set(false);
+    this.crateDialogVisible.set(false);
     this.tenantsTable.reload();
-  }
-
-  toggleTenantStatus(tenant: TenantDto): void {
-    const newStatus = !tenant.isActive;
-    const message = newStatus
-      ? `"${tenant.name}" kiracısını aktifleştirmek istediğinizden emin misiniz?`
-      : `"${tenant.name}" kiracısını pasifleştirmek istediğinizden emin misiniz?`;
-
-    const command: ToggleTenantStatusCommand = {
-      id: tenant.id,
-      isActive: newStatus,
-    };
-
-    this.confirmation.confirm(() => this.api.toggleTenantStatus(tenant.id, command), {
-      header: newStatus ? 'Kiracıyı Aktifleştir' : 'Kiracıyı Pasifleştir',
-      message: message,
-      icon: 'pi pi-exclamation-triangle',
-      acceptSeverity: newStatus ? 'success' : 'danger',
-      successMessage: newStatus ? 'Kiracı aktifleştirildi' : 'Kiracı pasifleştirildi',
-      onSuccess: () => this.tenantsTable.reload(),
-    });
   }
 
   deleteTenant(tenant: TenantDto): void {

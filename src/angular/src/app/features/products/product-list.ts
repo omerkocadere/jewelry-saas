@@ -2,7 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Client, ProductDto, ProductState } from '@core/api/api-client';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Client, ProductDto, ProductState, UsageInfoDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
@@ -93,6 +94,13 @@ export class ProductListComponent implements OnInit {
       ? Object.keys(this.filterForm.controls).length + 1
       : Object.keys(this.filterForm.controls).length
   );
+
+  protected readonly usageResource = rxResource<UsageInfoDto, void>({
+    stream: () => this.api.getSubscriptionUsage(0),
+  });
+
+  // Computed usage values
+  readonly productUsage = computed(() => this.usageResource.value());
 
   ngOnInit() {
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {

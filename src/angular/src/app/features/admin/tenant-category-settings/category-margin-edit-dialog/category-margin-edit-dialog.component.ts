@@ -1,13 +1,14 @@
-import { Component, effect, inject, input, model, output, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, model, output, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
+import { CategoryDto, Client, UpdateTenantCategorySettingCommand } from '@core/api/api-client';
+import { MessageHelper } from '@core/services';
+import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
-import { CategoryDto, Client, UpdateTenantCategorySettingCommand } from '@core/api/api-client';
-import { DialogHeaderComponent } from '@shared/ui';
-import { MessageHelper } from '@core/services';
-import { finalize } from 'rxjs';
+import { combineLatest, finalize } from 'rxjs';
 
 @Component({
   selector: 'app-category-margin-edit-dialog',
@@ -25,6 +26,7 @@ export class CategoryMarginEditDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly messageHelper = inject(MessageHelper);
+  private readonly destroyRef = inject(DestroyRef);
 
   visible = model.required<boolean>();
   category = input<CategoryDto | null>(null);
@@ -39,15 +41,15 @@ export class CategoryMarginEditDialogComponent {
 
   // ============ LIFECYCLE ============
   constructor() {
-    // Auto-populate form when initialMargin changes
-    effect(() => {
-      const isVisible = this.visible();
-      const margin = this.initialMargin();
-
-      if (isVisible) {
-        this.editForm.patchValue({ profitMargin: margin }, { emitEvent: false });
-      }
-    });
+    // Sync form when EITHER visibility OR margin changes
+    // combineLatest makes the intent explicit: both signals matter
+    combineLatest([toObservable(this.visible), toObservable(this.initialMargin)])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([visible, margin]) => {
+        if (visible) {
+          this.editForm.patchValue({ profitMargin: margin }, { emitEvent: false });
+        }
+      });
   }
 
   // ============ ACTIONS ============
@@ -83,6 +85,7 @@ export class CategoryMarginEditDialogComponent {
   }
 
   onCancel() {
+    this.visible.set(false);
     this.editForm.reset();
   }
 }

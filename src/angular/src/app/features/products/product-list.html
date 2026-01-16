@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header title="Ürün Yönetimi" subtitle="Tüm ürünleri görüntüleyin ve yönetin">
-    @if (sessionStore.isAdmin()) {
+    @if (sessionStore.isTenantAdmin()) {
     <ng-template #actions>
       <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
     </ng-template>
@@ -259,7 +259,7 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="10" class="text-center">
+          <td colspan="11" class="text-center">
             <div class="p-4">
               <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
               <p class="text-gray-600">Ürün bulunamadı</p>
@@ -274,6 +274,7 @@
   <app-product-form-dialog
     [(visible)]="dialogVisible"
     [productId]="selectedProductId()"
+    [productUsage]="productUsage()"
     (saved)="onProductSaved()"
   />
 

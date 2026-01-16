@@ -38,7 +38,7 @@ export class ApiErrorHandlerService {
     switch (error.status) {
       case HttpStatusCode.BadRequest: // 400
         this.errorStore.setFromParsed(parsedBody);
-        showToast('Validation Error', this.errorStore.formattedErrorList());
+        showToast(this.errorStore.formattedErrorList(), 'Validation Error');
         break;
 
       case HttpStatusCode.Unauthorized: // 401

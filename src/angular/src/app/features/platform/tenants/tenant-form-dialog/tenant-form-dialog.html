@@ -5,7 +5,7 @@
   [closeOnEscape]="!loading()"
   [dismissableMask]="!loading()"
   [draggable]="false"
-  [style]="{ width: '600px' }"
+  [style]="{ width: '500px' }"
 >
   <ng-template pTemplate="header">
     <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
@@ -19,6 +19,37 @@
         <label for="name">Kiracı Adı</label>
       </p-floatlabel>
       <app-field-errors for="name" label="Kiracı adı" />
+    </div>
+
+    <!-- Contact Email -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input
+          pInputText
+          id="contactEmail"
+          type="email"
+          formControlName="contactEmail"
+          class="w-full"
+        />
+        <label for="contactEmail">E-posta</label>
+      </p-floatlabel>
+      <app-field-errors for="contactEmail" label="E-posta" />
+    </div>
+
+    <!-- Contact Phone -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputmask
+          id="contactPhone"
+          formControlName="contactPhone"
+          mask="(999) 999-9999"
+          [unmask]="true"
+          [autoClear]="true"
+          fluid
+        />
+        <label for="contactPhone">Telefon</label>
+      </p-floatlabel>
+      <app-field-errors for="contactPhone" label="Telefon" />
     </div>
 
     <!-- Description -->
@@ -36,56 +67,34 @@
       <app-field-errors for="description" label="Açıklama" />
     </div>
 
-    <!-- Contact Email -->
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <input pInputText id="contactEmail" formControlName="contactEmail" class="w-full" />
-        <label for="contactEmail">İletişim E-posta</label>
-      </p-floatlabel>
-      <app-field-errors for="contactEmail" label="E-posta" />
-    </div>
-
-    <!-- Contact Phone -->
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <p-inputmask
-          id="contactPhone"
-          formControlName="contactPhone"
-          mask="(999) 999-9999"
-          placeholder="(___) ___-____"
-          [unmask]="true"
-          [autoClear]="true"
-          fluid
-        />
-        <label for="contactPhone">İletişim Telefonu</label>
-      </p-floatlabel>
-      <app-field-errors for="contactPhone" label="Telefon" />
-    </div>
-
-    <!-- API Validation Errors -->
-    @if (errorStore.hasErrors()) {
-    <div class="flex flex-col gap-2">
-      @for (error of errorStore.validationErrors(); track error) {
-      <p-message severity="error" size="small">{{ error }}</p-message>
-      }
+    <!-- Trial Subscription (Create mode only) -->
+    @if (!isEditMode()) {
+    <div class="flex items-center gap-3 p-4 border border-surface-200 rounded-lg bg-surface-50">
+      <p-checkbox formControlName="createWithTrial" [binary]="true" inputId="createWithTrial" />
+      <label for="createWithTrial" class="cursor-pointer flex-1">
+        <div class="font-medium">Deneme süresi ile oluştur</div>
+        <div class="text-xs text-muted-color mt-1">
+          Basic plan, aylık faturalama - Otomatik subscription başlatılır
+        </div>
+      </label>
     </div>
     }
   </form>
 
   <ng-template #footer>
-    <div class="flex justify-end gap-2">
+    <div class="flex gap-2 justify-end">
       <p-button
         label="İptal"
         severity="secondary"
-        variant="outlined"
         (onClick)="onCancel()"
+        [outlined]="true"
         [disabled]="loading()"
       />
       <p-button
+        type="submit"
         [label]="isEditMode() ? 'Güncelle' : 'Oluştur'"
-        icon="pi pi-check"
-        (onClick)="onSubmit()"
         [loading]="loading()"
+        (onClick)="onSubmit()"
       />
     </div>
   </ng-template>

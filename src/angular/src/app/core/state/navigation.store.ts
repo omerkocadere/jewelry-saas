@@ -1,4 +1,6 @@
-import { effect, Injectable, OnDestroy, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, OnDestroy, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, filter } from 'rxjs';
 
 /**
  * Navigation Store - Signal-based shared state for responsive navigation
@@ -16,6 +18,8 @@ import { effect, Injectable, OnDestroy, signal } from '@angular/core';
  */
 @Injectable({ providedIn: 'root' })
 export class NavigationStore implements OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
+
   // Mobile breakpoint media query (initialized in constructor for SSR safety)
   private readonly mediaQuery?: MediaQueryList;
 
@@ -43,12 +47,16 @@ export class NavigationStore implements OnDestroy {
       this.mediaQuery.addEventListener('change', this.mediaQueryListener);
     }
 
-    // Auto-close mobile drawer when switching to desktop
-    effect(() => {
-      if (!this.isMobile()) {
+    // Auto-close mobile drawer when switching to desktop (signal → signal sync)
+    toObservable(this.isMobile)
+      .pipe(
+        distinctUntilChanged(),
+        filter((isMobile) => !isMobile),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
         this.drawerVisible.set(false);
-      }
-    });
+      });
   }
 
   /**

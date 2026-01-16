@@ -7,7 +7,7 @@
 
   <!-- Filters -->
   <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
-    <form [formGroup]="filterForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <form [formGroup]="filterForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <!-- Search Term -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
@@ -16,19 +16,35 @@
         </p-floatlabel>
       </div>
 
-      <!-- Status Filter -->
+      <!-- Subscription Plan Filter -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            inputId="isActive"
-            formControlName="isActive"
+            id="subscriptionPlan"
+            formControlName="subscriptionPlan"
+            [options]="planOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            [showClear]="true"
+          />
+          <label for="subscriptionPlan">Üyelik Planı</label>
+        </p-floatlabel>
+      </div>
+
+      <!-- Subscription Status Filter -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            id="subscriptionStatus"
+            formControlName="subscriptionStatus"
             [options]="statusOptions"
             optionLabel="label"
             optionValue="value"
             class="w-full"
             [showClear]="true"
           />
-          <label for="isActive">Durum</label>
+          <label for="subscriptionStatus">Üyelik Durumu</label>
         </p-floatlabel>
       </div>
 
@@ -47,10 +63,10 @@
   </div>
 
   <!-- Data Table -->
-  <div class="bg-surface-0 border border-surface-200 rounded-lg">
+  <p-card>
     <p-table
       [tableState]="tenantsTable"
-      [value]="tenantsTable.items()"
+      [value]="enrichedTenants()"
       [lazy]="true"
       [paginator]="true"
       [rows]="tenantsTable.pageSize()"
@@ -66,13 +82,12 @@
       <ng-template #header>
         <tr>
           <th pSortableColumn="Name" scope="col">İsim <p-sortIcon field="Name" /></th>
-          <th style="width: 120px" scope="col">Durum</th>
-          <th scope="col">E-Posta</th>
-          <th scope="col">Telefon</th>
-          <th style="width: 100px" class="text-center" scope="col">Mağazalar</th>
+          <th scope="col">İletişim</th>
+          <th style="width: 6rem" class="text-center" scope="col">Mağazalar</th>
           <th style="width: 8rem" class="text-center" scope="col">Kullanıcılar</th>
-          <th pSortableColumn="Created" style="width: 10rem" scope="col">
-            Oluşturulma <p-sortIcon field="Created" />
+          <th style="width: 10rem" class="text-center" scope="col">Üyelik</th>
+          <th pSortableColumn="Created" style="width: 9rem" scope="col">
+            <span class="whitespace-nowrap"> Oluşturulma <p-sortIcon field="Created" /></span>
           </th>
           <th style="width: 12rem" class="text-center" scope="col">İşlemler</th>
         </tr>
@@ -80,17 +95,14 @@
 
       <ng-template #body let-tenant>
         <tr>
-          <!-- Name & Description -->
+          <!-- Name -->
           <td>
-            <span class="font-semibold text-surface-900">{{ tenant.name }}</span>
-          </td>
-
-          <!-- Status Badge -->
-          <td>
-            <p-tag
-              [value]="tenant.isActive ? 'Aktif' : 'Pasif'"
-              [severity]="tenant.isActive ? 'success' : 'danger'"
-            />
+            <div class="flex flex-col gap-1">
+              <span class="font-semibold text-surface-900">{{ tenant.name }}</span>
+              @if (tenant.description) {
+              <span class="text-sm text-muted-color line-clamp-1">{{ tenant.description }}</span>
+              }
+            </div>
           </td>
 
           <!-- Contact Info -->
@@ -101,17 +113,13 @@
                 <i class="pi pi-envelope text-surface-500"></i>
                 <span>{{ tenant.contactEmail }}</span>
               </div>
+              } @if (tenant.contactPhone) {
+              <div class="flex items-center gap-2">
+                <i class="pi pi-phone text-surface-500"></i>
+                <span>{{ tenant.contactPhone | mask : '(000) 000-0000' }}</span>
+              </div>
               }
             </div>
-          </td>
-
-          <td>
-            @if (tenant.contactPhone) {
-            <div class="flex items-center gap-2 text-sm">
-              <i class="pi pi-phone text-surface-500"></i>
-              <span>{{ tenant.contactPhone }}</span>
-            </div>
-            }
           </td>
 
           <!-- Store Count -->
@@ -132,6 +140,27 @@
             </span>
           </td>
 
+          <!-- Subscription Status & Plan -->
+          <td class="text-center">
+            @if (tenant.subscription) {
+            <div class="flex flex-col gap-1">
+              <!-- Plan Badge -->
+              <p-tag [value]="tenant.planDisplay.label" [severity]="tenant.planDisplay.severity" />
+              <!-- Status Tag -->
+              <p-tag
+                [value]="tenant.statusDisplay.label"
+                [severity]="tenant.statusDisplay.severity"
+              />
+              <!-- Days Until Expiry (if available) -->
+              @if (tenant.daysDisplay.label) {
+              <span class="text-xs text-surface-500">{{ tenant.daysDisplay.label }}</span>
+              }
+            </div>
+            } @else {
+            <span class="text-sm text-muted-color">Üyelik yok</span>
+            }
+          </td>
+
           <!-- Created Date -->
           <td class="text-center">
             <span class="text-sm">{{ tenant.created | date : 'dd.MM.yyyy' }}</span>
@@ -140,6 +169,28 @@
           <!-- Actions -->
           <td class="text-center">
             <div class="flex items-center justify-center gap-2">
+              <!-- Subscription Button -->
+              <p-button
+                icon="pi pi-credit-card"
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="help"
+                (onClick)="openSubscriptionDialog(tenant)"
+                [pTooltip]="'Subscription Yönetimi'"
+              />
+
+              <!-- Users Button -->
+              <p-button
+                icon="pi pi-users"
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="info"
+                (onClick)="openTenantUsersDialog(tenant)"
+                [pTooltip]="'Kullanıcılar'"
+              />
+
               <!-- Edit Button -->
               <p-button
                 icon="pi pi-pencil"
@@ -149,17 +200,6 @@
                 severity="secondary"
                 (onClick)="openEditDialog(tenant)"
                 [pTooltip]="'Düzenle'"
-              />
-
-              <!-- Toggle Status Button -->
-              <p-button
-                [icon]="tenant.isActive ? 'pi pi-times' : 'pi pi-check'"
-                [text]="true"
-                [raised]="true"
-                size="small"
-                [severity]="tenant.isActive ? 'warn' : 'success'"
-                (onClick)="toggleTenantStatus(tenant)"
-                [pTooltip]="tenant.isActive ? 'Pasifleştir' : 'Aktifleştir'"
               />
 
               <!-- Delete Button -->
@@ -179,7 +219,7 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="8" class="text-center py-8">
+          <td colspan="11" class="text-center py-8">
             <div class="flex flex-col items-center gap-3">
               <i class="pi pi-inbox text-4xl text-surface-400"></i>
               <p class="text-surface-600">Kayıt bulunamadı</p>
@@ -188,12 +228,37 @@
         </tr>
       </ng-template>
     </p-table>
-  </div>
+  </p-card>
 </div>
 
 <!-- Form Dialog -->
 <app-tenant-form-dialog
-  [(visible)]="dialogVisible"
-  [tenant]="editingTenant()"
+  [(visible)]="crateDialogVisible"
+  [tenant]="selectedTenant()"
   (saved)="onTenantSaved()"
+/>
+
+<!-- User Management Dialog -->
+<p-dialog
+  [(visible)]="tenantUsersDialogVisible"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="true"
+  [style]="{ width: '90vw', maxWidth: '1200px' }"
+  header="Kullanıcı Yönetimi"
+>
+  <app-user-management
+    [isModal]="true"
+    [(visible)]="tenantUsersDialogVisible"
+    [tenantId]="selectedTenant()?.id ?? 0"
+  />
+</p-dialog>
+
+<!-- Subscription View Dialog -->
+<app-subscription-view
+  mode="dialog"
+  [(visible)]="subscriptionDialogVisible"
+  [tenantId]="selectedTenant()?.id ?? 0"
+  (succeeded)="tenantsTable.reload()"
 />

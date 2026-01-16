@@ -1,18 +1,28 @@
-import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Client, TenantDto } from '@core/api/api-client';
+import { MessageHelper } from '@core/services';
+import { ErrorStore } from '@core/ui';
+import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
+import { Checkbox } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputMask } from 'primeng/inputmask';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
-import { finalize } from 'rxjs';
-import { Client, TenantDto } from '../../../../core/api/api-client';
-import { MessageHelper } from '../../../../core/services/message.helper';
-import { ErrorStore } from '../../../../core/ui';
-import { FieldErrors } from '../../../../shared/components/field-errors/field-errors';
-import { DialogHeaderComponent } from '../../../../shared/ui';
+import { distinctUntilChanged, finalize } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-form-dialog',
@@ -22,18 +32,19 @@ import { DialogHeaderComponent } from '../../../../shared/ui';
     ButtonModule,
     InputTextModule,
     InputMask,
+    Checkbox,
     FloatLabelModule,
     TextareaModule,
-    MessageModule,
     FieldErrors,
     DialogHeaderComponent,
   ],
   templateUrl: './tenant-form-dialog.html',
 })
 export class TenantFormDialog {
-  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly messageHelper = inject(MessageHelper);
+  private readonly destroyRef = inject(DestroyRef);
   readonly errorStore = inject(ErrorStore);
 
   visible = model.required<boolean>();
@@ -47,24 +58,34 @@ export class TenantFormDialog {
   );
 
   readonly tenantForm = this.fb.group({
-    name: ['Trial Tenant', [Validators.required, Validators.maxLength(200)]],
-    description: ['', [Validators.maxLength(1000)]],
-    contactEmail: ['', [Validators.email, Validators.maxLength(255)]],
-    contactPhone: ['', [Validators.maxLength(50)]],
+    name: [null as string | null, [Validators.required, Validators.maxLength(200)]],
+    description: [null as string | null, [Validators.maxLength(1000)]],
+    contactEmail: [null as string | null, [Validators.email, Validators.maxLength(255)]],
+    contactPhone: [null as string | null, [Validators.maxLength(50)]],
+    createWithTrial: [true], // Default to true for better UX
   });
 
   constructor() {
-    effect(() => {
-      const tenantData = this.tenant();
-
-      if (tenantData) {
-        this.tenantForm.patchValue(tenantData);
-      } else {
-        this.tenantForm.reset();
-      }
-
-      this.errorStore.clearErrors();
-    });
+    // Sync tenant data to form (signal → form)
+    toObservable(this.tenant)
+      .pipe(
+        distinctUntilChanged((prev, curr) => prev?.id === curr?.id),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((tenantData) => {
+        if (tenantData) {
+          this.tenantForm.patchValue({
+            name: tenantData.name,
+            description: tenantData.description,
+            contactEmail: tenantData.contactEmail,
+            contactPhone: tenantData.contactPhone,
+          });
+          this.tenantForm.get('createWithTrial')?.disable();
+        } else {
+          this.tenantForm.reset({ createWithTrial: true });
+          this.tenantForm.get('createWithTrial')?.enable();
+        }
+      });
   }
 
   onSubmit(): void {
@@ -92,14 +113,28 @@ export class TenantFormDialog {
     };
 
     if (this.isEditMode()) {
+      // Edit mode: update tenant only (subscription managed separately)
       this.api
-        .updateTenant(this.tenant()!.id, formValue)
+        .updateTenant(this.tenant()!.id, {
+          id: this.tenant()!.id,
+          name: formValue.name!,
+          description: formValue.description || undefined,
+          contactEmail: formValue.contactEmail || undefined,
+          contactPhone: formValue.contactPhone || undefined,
+        })
         .pipe(finalize(handleComplete))
         .subscribe({ next: handleSuccess });
     } else {
+      // Create mode: create tenant with optional trial subscription
       this.api
-        .createTenant(formValue)
-        .pipe(finalize(handleComplete))
+        .createTenant({
+          name: formValue.name!,
+          description: formValue.description || undefined,
+          contactEmail: formValue.contactEmail || undefined,
+          contactPhone: formValue.contactPhone || undefined,
+          createWithTrial: formValue.createWithTrial!,
+        })
+        .pipe(finalize(() => this.loading.set(false)))
         .subscribe({ next: handleSuccess });
     }
   }
