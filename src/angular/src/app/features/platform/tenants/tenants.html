@@ -1,4 +1,4 @@
-<div class="max-w-9xl mx-auto flex flex-col gap-6">
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header title="Tenant Yönetimi" subtitle="Platform kiracılarını görüntüleyin ve yönetin">
     <ng-template #actions>
       <p-button label="Yeni Tenant" icon="pi pi-plus" (onClick)="openCreateDialog()" />
@@ -239,21 +239,11 @@
 />
 
 <!-- User Management Dialog -->
-<p-dialog
+<app-user-management
+  [isModal]="true"
   [(visible)]="tenantUsersDialogVisible"
-  [modal]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [closable]="true"
-  [style]="{ width: '90vw', maxWidth: '1200px' }"
-  header="Kullanıcı Yönetimi"
->
-  <app-user-management
-    [isModal]="true"
-    [(visible)]="tenantUsersDialogVisible"
-    [tenantId]="selectedTenant()?.id ?? 0"
-  />
-</p-dialog>
+  [tenantId]="selectedTenant()?.id ?? 0"
+/>
 
 <!-- Subscription View Dialog -->
 <app-subscription-view

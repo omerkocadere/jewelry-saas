@@ -1,7 +1,7 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+
 import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
 import { PageHeaderComponent } from '@shared/ui';
 import { getSubscriptionPlanDisplay, getSubscriptionStatusDisplay } from '@shared/utils';
@@ -10,7 +10,7 @@ import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { of } from 'rxjs';
+import { interval, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ChartCard, ChartCardConfig } from './chart-card/chart-card';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
@@ -19,6 +19,7 @@ import {
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
 import { SummaryCard, SummaryCardData } from './summary-card/summary-card';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /**
  * Type-safe health status display configuration
@@ -102,12 +103,12 @@ export class Dashboard {
   // Automatic health polling with proper cleanup
   constructor() {
     // Auto-refresh health every 30 seconds with proper cleanup
-    const intervalId = setInterval(() => {
-      this.refreshHealthTrigger.update((v) => v + 1);
-    }, this.HEALTH_CHECK_INTERVAL_MS);
 
-    // Register cleanup - called automatically when component is destroyed
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
+    interval(this.HEALTH_CHECK_INTERVAL_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.refreshHealthTrigger.update((v) => v + 1);
+      });
   }
 
   // Computed properties for health display - elegant & cached

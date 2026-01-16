@@ -288,6 +288,7 @@
         [icon]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
         [loading]="isSaving()"
         [disabled]="isFormDisabled()"
+        (onClick)="onSubmit()"
       />
     </div>
   </ng-template>

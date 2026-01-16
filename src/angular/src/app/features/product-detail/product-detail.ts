@@ -60,7 +60,7 @@ export class ProductDetail {
     stream: ({ params }) => {
       // Only fetch if shortCode is valid
       if (!params.code || params.code.length === 0) {
-        throw new Error('Invalid shortCode');
+        throw new Error('Geçersiz ürün kodu');
       }
       return this.client.getProductByShortCode(params.code);
     },
