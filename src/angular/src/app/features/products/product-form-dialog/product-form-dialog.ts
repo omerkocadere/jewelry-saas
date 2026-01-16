@@ -33,6 +33,7 @@ import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { OverlayBadgeModule } from 'primeng/overlaybadge';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -88,6 +89,7 @@ interface UploadState {
     DialogHeaderComponent,
     ProductImageUploadComponent,
     UsageIndicator,
+    Message,
   ],
   templateUrl: './product-form-dialog.html',
 })
@@ -159,8 +161,16 @@ export class ProductFormDialog {
   readonly isLoadingProduct = computed(() => this.productResource.isLoading());
   readonly productData = computed(() => this.productResource.value());
 
+  readonly submitEnabled = computed(() => {
+    if (this.isEditMode()) return true; // Edit mode always allowed
+    const usageData = this.productUsage();
+    if (!usageData) return true; // Loading state - allow
+    if (usageData.limits.maxProducts === -1) return true; // Unlimited
+    return usageData.productCount < usageData.limits.maxProducts;
+  });
+
   readonly isFormDisabled = computed(
-    () => this.isLoadingProduct() || this.isSaving() || this.uploading()
+    () => this.isLoadingProduct() || this.isSaving() || this.uploading() || !this.submitEnabled()
   );
 
   productForm = this.fb.group({

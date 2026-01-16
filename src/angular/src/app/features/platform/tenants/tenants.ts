@@ -78,7 +78,7 @@ export class Tenants implements OnInit {
   }));
 
   // Dialog state
-  crateDialogVisible = signal(false);
+  createDialogVisible = signal(false);
   tenantUsersDialogVisible = signal(false);
   subscriptionDialogVisible = signal(false);
   selectedTenant = signal<TenantDto | null>(null);
@@ -103,12 +103,12 @@ export class Tenants implements OnInit {
 
   openCreateDialog(): void {
     this.selectedTenant.set(null);
-    this.crateDialogVisible.set(true);
+    this.createDialogVisible.set(true);
   }
 
   openEditDialog(tenant: TenantDto): void {
     this.selectedTenant.set(tenant);
-    this.crateDialogVisible.set(true);
+    this.createDialogVisible.set(true);
   }
 
   openTenantUsersDialog(tenant: TenantDto): void {
@@ -122,7 +122,7 @@ export class Tenants implements OnInit {
   }
 
   onTenantSaved(): void {
-    this.crateDialogVisible.set(false);
+    this.createDialogVisible.set(false);
     this.tenantsTable.reload();
   }
 

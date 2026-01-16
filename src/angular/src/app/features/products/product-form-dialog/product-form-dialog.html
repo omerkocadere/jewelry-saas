@@ -184,7 +184,7 @@
             suffix=" g"
             class="w-full"
           />
-          <label for="sellingWeight">Satış Ağırlığı (gr) *</label>
+          <label for="sellingWeight">Satış Ağırlığı (gr)</label>
         </p-floatlabel>
         <app-field-errors for="sellingWeight" label="Satış Ağırlığı" />
       </div>
@@ -261,6 +261,13 @@
       <label for="description">Açıklama</label>
     </p-floatlabel>
 
+    @if (!isEditMode() && !submitEnabled() && productUsage(); as usageData) {
+    <p-message icon="pi pi-minus-circle" severity="error">
+      <strong>Ürün limiti doldu!</strong> Mevcut: {{ usageData.productCount }} /
+      {{ usageData.limits.maxProducts }}
+    </p-message>
+    }
+
     <!-- Image Upload Component -->
     <app-product-image-upload
       #imageUpload
@@ -283,7 +290,6 @@
         class="me-2"
       />
       <p-button
-        type="submit"
         [label]="isEditMode() ? 'Güncelle' : 'Kaydet'"
         [icon]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
         [loading]="isSaving()"

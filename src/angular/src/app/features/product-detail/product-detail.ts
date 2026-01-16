@@ -115,12 +115,18 @@ export class ProductDetail {
 
   // Derived State (Computed)
   readonly showAdminFeatures = computed(
-    () => this.product()?.isOwner && this.session.isTenantAdmin()
+    () => this.product()?.isOwner && this.session.isTenantAdmin(),
   );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
-  // No constructor needed! rxResource handles everything automatically
+  /**
+   * Public method to reload product data
+   * Call this from parent component after product updates
+   */
+  reloadProduct(): void {
+    this.productResource.reload();
+  }
 
   openEditDialog(): void {
     const productId = this.product()?.id;
@@ -132,7 +138,7 @@ export class ProductDetail {
 
   onProductSaved(): void {
     this.dialogVisible.set(false);
-    // Reload product data by calling resource.reload()
+    // Reload product data after save
     this.productResource.reload();
   }
 }

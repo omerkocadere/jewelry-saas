@@ -219,7 +219,7 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="11" class="text-center py-8">
+          <td colspan="7" class="text-center py-8">
             <div class="flex flex-col items-center gap-3">
               <i class="pi pi-inbox text-4xl text-surface-400"></i>
               <p class="text-surface-600">Kayıt bulunamadı</p>
@@ -233,7 +233,7 @@
 
 <!-- Form Dialog -->
 <app-tenant-form-dialog
-  [(visible)]="crateDialogVisible"
+  [(visible)]="createDialogVisible"
   [tenant]="selectedTenant()"
   (saved)="onTenantSaved()"
 />

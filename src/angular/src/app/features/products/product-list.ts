@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -74,13 +74,14 @@ export class ProductListComponent implements OnInit {
   // Product detail modal signals
   readonly detailDialogVisible = signal(false);
   readonly selectedProductShortCode = signal<string | null>(null);
+  private readonly productDetailComponent = viewChild(ProductDetail);
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
       ...p,
       stateLabel: getProductStateLabel(p.state),
       stateSeverity: getProductStateSeverity(p.state),
-    }))
+    })),
   );
 
   stateOptions = PRODUCT_STATE_OPTIONS;
@@ -92,7 +93,7 @@ export class ProductListComponent implements OnInit {
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
       ? Object.keys(this.filterForm.controls).length + 1
-      : Object.keys(this.filterForm.controls).length
+      : Object.keys(this.filterForm.controls).length,
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({
@@ -110,7 +111,7 @@ export class ProductListComponent implements OnInit {
         f.isPublic,
         f.storeId,
         f.tenantName,
-        ...args
+        ...args,
       );
     });
   }
@@ -127,6 +128,8 @@ export class ProductListComponent implements OnInit {
 
   onProductSaved() {
     this.productsTable.reload();
+    // If product detail modal is open, reload it to show updated data
+    this.productDetailComponent()?.reloadProduct();
   }
 
   openDetailModal(product: ProductDto) {
