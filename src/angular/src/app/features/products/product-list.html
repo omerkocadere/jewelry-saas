@@ -1,10 +1,10 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header title="Ürün Yönetimi" subtitle="Tüm ürünleri görüntüleyin ve yönetin">
-    @if (sessionStore.isAdmin()) {
-    <ng-template #actions>
-      <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
-    </ng-template>
+    @if (sessionStore.isTenantAdmin()) {
+      <ng-template #actions>
+        <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
+      </ng-template>
     }
   </app-page-header>
 
@@ -72,7 +72,7 @@
 
       <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
       @if (sessionStore.isSuperAdmin()) {
-      <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
+        <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
       }
 
       <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
@@ -174,12 +174,12 @@
           </th>
           <th scope="col">Mağaza</th>
           @if (sessionStore.isSuperAdmin()) {
-          <th pSortableColumn="tenantName" scope="col">
-            <div class="flex items-center gap-2">
-              Kiracı
-              <p-sortIcon field="tenantName" />
-            </div>
-          </th>
+            <th pSortableColumn="tenantName" scope="col">
+              <div class="flex items-center gap-2">
+                Kiracı
+                <p-sortIcon field="tenantName" />
+              </div>
+            </th>
           }
           <th scope="col" style="width: 120px">İşlemler</th>
         </tr>
@@ -193,15 +193,15 @@
         >
           <td>
             @if (product.mainImageUrl) {
-            <img
-              [src]="product.mainImageUrl"
-              [alt]="product.code"
-              class="w-12 h-12 object-cover rounded"
-            />
+              <img
+                [src]="product.mainImageUrl"
+                [alt]="product.code"
+                class="w-12 h-12 object-cover rounded"
+              />
             } @else {
-            <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
-              <i class="pi pi-image text-gray-400"></i>
-            </div>
+              <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+                <i class="pi pi-image text-gray-400"></i>
+              </div>
             }
           </td>
           <td class="font-mono font-semibold">{{ product.code }}</td>
@@ -222,17 +222,17 @@
           <td>{{ product.sellingWeight }}</td>
           <td>
             @if (product.price === 0) {
-            <span>Fiyat alınamadı</span>
+              <span>Fiyat alınamadı</span>
             } @else {
-            <span class="whitespace-nowrap"> {{ product.price | number : '1.2-2' }} ₺ </span>
+              <span class="whitespace-nowrap"> {{ product.price | number: '1.2-2' }} ₺ </span>
             }
           </td>
           <td>{{ product.categoryName || '-' }}</td>
           <td>{{ product.storeName }}</td>
           @if (sessionStore.isSuperAdmin()) {
-          <td>
-            {{ product.tenantName || '-' }}
-          </td>
+            <td>
+              {{ product.tenantName || '-' }}
+            </td>
           }
           <td>
             <div class="flex gap-2">
@@ -259,7 +259,7 @@
 
       <ng-template #emptymessage>
         <tr>
-          <td colspan="10" class="text-center">
+          <td [attr.colspan]="sessionStore.isSuperAdmin() ? 12 : 11" class="text-center">
             <div class="p-4">
               <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
               <p class="text-gray-600">Ürün bulunamadı</p>
@@ -274,6 +274,7 @@
   <app-product-form-dialog
     [(visible)]="dialogVisible"
     [productId]="selectedProductId()"
+    [productUsage]="productUsage()"
     (saved)="onProductSaved()"
   />
 

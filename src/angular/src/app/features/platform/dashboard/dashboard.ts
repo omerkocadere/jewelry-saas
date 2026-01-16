@@ -1,15 +1,17 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpStatusCode } from '@angular/common/http';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+
 import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
+import { PageHeaderComponent } from '@shared/ui';
+import { getSubscriptionPlanDisplay, getSubscriptionStatusDisplay } from '@shared/utils';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { Subject, interval, merge, of } from 'rxjs';
-import { PageHeaderComponent } from '@shared/ui';
-import { catchError, startWith, switchMap } from 'rxjs/operators';
+import { interval, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ChartCard, ChartCardConfig } from './chart-card/chart-card';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
@@ -17,6 +19,7 @@ import {
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
 import { SummaryCard, SummaryCardData } from './summary-card/summary-card';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /**
  * Type-safe health status display configuration
@@ -30,16 +33,12 @@ interface HealthStatusDisplay {
 /**
  * SuperAdmin Dashboard Component
  *
- * Displays key statistics for the entire platform:
- * - Summary cards (totals & growth)
- * - Line charts for monthly registrations
- * - Recent tenants table
- *
- * Uses NSwag-generated Client and DashboardStatisticsDto for type safety.
+ * - Consistent pattern for stats and health monitoring
+ * - Automatic polling with effect (no manual cleanup needed)
+ * - Signal-based reactivity throughout
  */
 @Component({
   selector: 'app-dashboard',
-  standalone: true,
   imports: [
     CommonModule,
     CardModule,
@@ -55,22 +54,62 @@ interface HealthStatusDisplay {
   ],
   templateUrl: './dashboard.html',
 })
-export class Dashboard implements OnInit {
+export class Dashboard {
   private readonly apiClient = inject(Client);
   private readonly destroyRef = inject(DestroyRef);
 
   // Configuration
   private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
 
-  // Trigger for manual health refresh
-  private readonly refreshHealth$ = new Subject<void>();
+  // Triggers for manual refresh
+  private readonly refreshStatsTrigger = signal(0);
+  private readonly refreshHealthTrigger = signal(0);
 
-  // State
-  readonly statsLoading = signal(true);
-  readonly healthLoading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly stats = signal<DashboardStatisticsDto | null>(null);
-  readonly health = signal<HealthDto | null>(null);
+  // Dashboard statistics - rxResource for consistency
+  private readonly statsResource = rxResource<DashboardStatisticsDto, number>({
+    params: () => this.refreshStatsTrigger(),
+    stream: () => this.apiClient.getDashboardStatistics(),
+  });
+
+  // Health monitoring - rxResource (simplified, no unnecessary params wrapper)
+  private readonly healthResource = rxResource<HealthDto | null, number>({
+    params: () => this.refreshHealthTrigger(),
+    stream: () =>
+      this.apiClient.getHealth().pipe(
+        catchError((err) => {
+          // Backend may return 503 with valid HealthDto (Degraded status)
+          if (
+            err.status === HttpStatusCode.ServiceUnavailable &&
+            err.result &&
+            typeof err.result === 'object'
+          ) {
+            return of(err.result as HealthDto);
+          }
+          // For other errors, return null (skeleton shown)
+          console.warn('Health check failed:', err);
+          return of(null);
+        })
+      ),
+  });
+
+  // Expose resource data as computed signals
+  readonly stats = computed(() => this.statsResource.value());
+  readonly statsLoading = computed(() => this.statsResource.isLoading());
+  readonly statsError = computed(() => this.statsResource.error());
+
+  readonly health = computed(() => this.healthResource.value() ?? null);
+  readonly healthLoading = computed(() => this.healthResource.isLoading());
+
+  // Automatic health polling with proper cleanup
+  constructor() {
+    // Auto-refresh health every 30 seconds with proper cleanup
+
+    interval(this.HEALTH_CHECK_INTERVAL_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.refreshHealthTrigger.update((v) => v + 1);
+      });
+  }
 
   // Computed properties for health display - elegant & cached
   readonly healthDisplay = computed(() => {
@@ -111,6 +150,78 @@ export class Dashboard implements OnInit {
         subtitle: 'Tüm mağazalar',
         icon: 'pi-box',
         iconColor: 'violet',
+      },
+    ];
+  });
+
+  // Subscription health cards - uses direct DTO properties
+  readonly subscriptionCards = computed<SummaryCardData[]>(() => {
+    const stats = this.stats();
+    if (!stats) return [];
+
+    return [
+      {
+        title: `${getSubscriptionStatusDisplay('Active').label}`,
+        value: stats.activeSubscriptions,
+        subtitle: 'Tam erişim',
+        icon: 'pi-check-circle',
+        iconColor: 'emerald',
+      },
+      {
+        title: `${getSubscriptionStatusDisplay('Overdue').label}`,
+        value: stats.overdueSubscriptions,
+        subtitle: 'Grace period',
+        icon: 'pi-exclamation-triangle',
+        iconColor: 'amber',
+      },
+      {
+        title: `${getSubscriptionStatusDisplay('Suspended').label}`,
+        value: stats.suspendedSubscriptions,
+        subtitle: 'Read-only',
+        icon: 'pi-pause-circle',
+        iconColor: 'amber',
+      },
+      {
+        title: `${getSubscriptionStatusDisplay('Inactive').label}`,
+        value: stats.inactiveSubscriptions,
+        subtitle: 'Payment-only',
+        icon: 'pi-times-circle',
+        iconColor: 'red',
+      },
+    ];
+  });
+
+  // Subscription plan distribution cards
+  readonly planCards = computed<SummaryCardData[]>(() => {
+    const stats = this.stats();
+    if (!stats) return [];
+
+    const total = stats.basicPlanCount + stats.proPlanCount + stats.enterprisePlanCount;
+    if (total === 0) return [];
+
+    return [
+      {
+        title: `${getSubscriptionPlanDisplay('Basic').label}`,
+        value: stats.basicPlanCount,
+        subtitle: `${total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0}% dağılım`,
+        icon: 'pi-circle',
+        iconColor: 'slate',
+      },
+      {
+        title: `${getSubscriptionPlanDisplay('Pro').label}`,
+        value: stats.proPlanCount,
+        subtitle: `${total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0}% dağılım`,
+        icon: 'pi-star',
+        iconColor: 'cyan',
+      },
+      {
+        title: `${getSubscriptionPlanDisplay('Enterprise').label}`,
+        value: stats.enterprisePlanCount,
+        subtitle: `${
+          total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0
+        }% dağılım`,
+        icon: 'pi-crown',
+        iconColor: 'blue',
       },
     ];
   });
@@ -197,70 +308,13 @@ export class Dashboard implements OnInit {
     };
   });
 
-  ngOnInit(): void {
-    this.loadDashboardData();
-    // Start health monitoring asynchronously to avoid blocking stats API
-    setTimeout(() => this.startHealthMonitoring(), 0);
-  }
-
-  private loadDashboardData(): void {
-    this.statsLoading.set(true);
-    this.error.set(null);
-
-    this.apiClient.getDashboardStatistics().subscribe({
-      next: (data) => {
-        this.stats.set(data);
-        this.statsLoading.set(false);
-      },
-      error: (err) => {
-        console.error('Dashboard load failed:', err);
-        this.error.set('Dashboard verileri yüklenirken bir hata oluştu.');
-        this.statsLoading.set(false);
-      },
-    });
-  }
-
   /**
-   * Reload dashboard data and health information
+   * Reload both dashboard data and health information
+   * Triggers both rxResource loaders
    */
   refresh(): void {
-    this.loadDashboardData();
-    this.healthLoading.set(true); // Set health loading to true
-    this.refreshHealth$.next(); // Trigger health monitoring immediately
-  }
-
-  /**
-   * Start health monitoring with configurable polling interval
-   * Supports manual refresh via refreshHealth$ Subject to avoid code duplication
-   */
-  private startHealthMonitoring(): void {
-    // Merge automatic interval polling with manual refresh trigger
-    merge(interval(this.HEALTH_CHECK_INTERVAL_MS).pipe(startWith(0)), this.refreshHealth$)
-      .pipe(
-        switchMap(() => {
-          this.healthLoading.set(true);
-          return this.apiClient.getHealth().pipe(
-            catchError((err) => {
-              // 503 status: backend may return health data with "Degraded" status
-              // Verify err.result exists and is valid HealthDto before using
-              if (err.status === 503 && err.result && typeof err.result === 'object') {
-                return of(err.result);
-              }
-              // For other errors or missing result, return null (health widget shows skeleton)
-              return of(null);
-            })
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: (health) => {
-          if (health) {
-            this.health.set(health);
-            this.healthLoading.set(false);
-          }
-        },
-      });
+    this.refreshStatsTrigger.update((v) => v + 1);
+    this.refreshHealthTrigger.update((v) => v + 1);
   }
 
   /**

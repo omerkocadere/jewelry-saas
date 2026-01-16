@@ -60,7 +60,7 @@ export class ProductDetail {
     stream: ({ params }) => {
       // Only fetch if shortCode is valid
       if (!params.code || params.code.length === 0) {
-        throw new Error('Invalid shortCode');
+        throw new Error('Geçersiz ürün kodu');
       }
       return this.client.getProductByShortCode(params.code);
     },
@@ -104,7 +104,7 @@ export class ProductDetail {
 
     const isDraft = this.product()?.state === 'Draft';
     const isOwner = this.product()?.isOwner;
-    const isAdmin = this.session.isAdmin();
+    const isAdmin = this.session.isTenantAdmin();
 
     if (isDraft) {
       return isOwner && isAdmin ? 'draft-editable' : 'draft-readonly';
@@ -114,11 +114,19 @@ export class ProductDetail {
   });
 
   // Derived State (Computed)
-  readonly showAdminFeatures = computed(() => this.product()?.isOwner && this.session.isAdmin());
+  readonly showAdminFeatures = computed(
+    () => this.product()?.isOwner && this.session.isTenantAdmin(),
+  );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
-  // No constructor needed! rxResource handles everything automatically
+  /**
+   * Public method to reload product data
+   * Call this from parent component after product updates
+   */
+  reloadProduct(): void {
+    this.productResource.reload();
+  }
 
   openEditDialog(): void {
     const productId = this.product()?.id;
@@ -130,7 +138,7 @@ export class ProductDetail {
 
   onProductSaved(): void {
     this.dialogVisible.set(false);
-    // Reload product data by calling resource.reload()
+    // Reload product data after save
     this.productResource.reload();
   }
 }

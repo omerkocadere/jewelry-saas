@@ -10,7 +10,7 @@ export interface SummaryCardData {
     label: string;
   };
   icon: string;
-  iconColor: 'emerald' | 'sky' | 'amber' | 'violet';
+  iconColor: 'emerald' | 'sky' | 'amber' | 'violet' | 'red' | 'slate' | 'blue' | 'cyan';
 }
 
 /**
@@ -35,6 +35,10 @@ export class SummaryCard {
       sky: 'bg-sky-100 text-sky-600',
       amber: 'bg-amber-100 text-amber-600',
       violet: 'bg-violet-100 text-violet-600',
+      red: 'bg-red-100 text-red-600',
+      slate: 'bg-slate-100 text-slate-600',
+      cyan: 'bg-cyan-100 text-cyan-600',
+      blue: 'bg-blue-100 text-blue-600',
     };
     return colorMap[this.data().iconColor];
   }
