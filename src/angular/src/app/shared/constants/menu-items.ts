@@ -1,4 +1,5 @@
 import { SessionStore } from '../../core/state';
+import { SubscriptionStore } from '../../core/state/subscription.store';
 
 export interface NavMenuItem {
   label: string;
@@ -10,8 +11,23 @@ export interface NavMenuItem {
 
 /**
  * Menu Items Factory - Returns navigation items with hierarchical structure
+ *
+ * @param session - User session information
+ * @param subscription - Subscription status information
+ *
+ * CRITICAL: PaymentOnly users (inactive subscription) should NOT see navigation menu.
+ * They should be automatically redirected to payment page by interceptor.
+ * This filtering is defensive programming - interceptor should handle primary blocking.
  */
-export function getMenuItems(session: SessionStore): NavMenuItem[] {
+export function getMenuItems(
+  session: SessionStore,
+  subscription: SubscriptionStore
+): NavMenuItem[] {
+  // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
+  if (subscription.isPaymentOnly()) {
+    return [];
+  }
+
   const items: NavMenuItem[] = [
     {
       label: 'Ana Sayfa',
@@ -23,10 +39,15 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
       icon: 'pi pi-box',
       routerLink: '/products',
     },
+    {
+      label: 'Profil',
+      icon: 'pi pi-user',
+      routerLink: '/profile',
+    },
   ];
 
   // Tenant Management menu for Admin role (with nested children)
-  if (session.isAdmin()) {
+  if (session.isTenantAdmin()) {
     items.push({
       label: 'Yönetim',
       icon: 'pi pi-cog',
@@ -36,6 +57,16 @@ export function getMenuItems(session: SessionStore): NavMenuItem[] {
           label: 'Kategori Kar Marjları',
           icon: 'pi pi-percentage',
           routerLink: '/admin/tenant-category-settings',
+        },
+        {
+          label: 'Abonelik Bilgileri',
+          icon: 'pi pi-credit-card',
+          routerLink: '/admin/subscription',
+        },
+        {
+          label: 'Kullanıcı Yönetimi',
+          icon: 'pi pi-users',
+          routerLink: '/admin/users',
         },
       ],
     });
