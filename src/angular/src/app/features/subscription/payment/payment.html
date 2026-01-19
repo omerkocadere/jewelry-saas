@@ -1,0 +1,177 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Modern SaaS Header: Title + Primary Action -->
+  <app-page-header title="Abonelik Ödemesi" subtitle="Aboneliğinizi yönetin ve ödeme yapın">
+  </app-page-header>
+
+  @if (loading()) {
+    <!-- Loading skeleton -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <p-card>
+        <p-skeleton height="2rem" class="mb-4"></p-skeleton>
+        <p-skeleton height="1.5rem" class="mb-2"></p-skeleton>
+        <p-skeleton height="1.5rem" class="mb-2"></p-skeleton>
+        <p-skeleton height="1.5rem"></p-skeleton>
+      </p-card>
+      <p-card>
+        <p-skeleton height="2rem" class="mb-4"></p-skeleton>
+        <p-skeleton height="1.5rem" class="mb-2"></p-skeleton>
+        <p-skeleton height="1.5rem"></p-skeleton>
+      </p-card>
+    </div>
+  } @else if (displayData(); as data) {
+    <!-- Subscription Overview + Payment Instructions -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <!-- Left Column: Subscription Overview -->
+      <div class="space-y-4">
+        <p-card header="Abonelik Durumu">
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-4 items-center">
+              <div class="text-gray-600">Plan :</div>
+              <div class="font-semibold">{{ data.plan.label }}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 items-center">
+              <div class="text-gray-600">Faturalama Döngüsü :</div>
+              <div class="font-semibold">{{ data.billingCycle.label }}</div>
+            </div>
+            @if (data.paidUntilDate) {
+              <div class="grid grid-cols-2 gap-4 items-center">
+                <div class="text-gray-600">Abonelik Geçerlilik Süresi :</div>
+                <div class="font-semibold">
+                  {{ data.paidUntilDate | date: 'dd.MM.yyyy' }}
+                </div>
+              </div>
+            }
+            <div class="grid grid-cols-2 gap-4 items-center">
+              <div class="text-gray-600">Durum :</div>
+              <p-tag
+                [value]="data.status.label"
+                [severity]="data.status.severity"
+                [rounded]="true"
+                class="max-w-48 p-0"
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-4 items-center">
+              <div class="text-gray-600">Kalan Gün :</div>
+              <p-tag
+                [value]="data.daysUntilExpiryValue.label"
+                [severity]="data.daysUntilExpiryValue.severity"
+                [rounded]="true"
+                class="max-w-48 p-0"
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-4 items-center">
+              <div class="text-gray-600">Erişim :</div>
+              <p-tag [value]="data.accessLevel" [rounded]="true" class="max-w-48 p-0" />
+            </div>
+            @if (data.isTrial) {
+              <div>
+                <p-message severity="info" styleClass="w-full text-sm"
+                  >Deneme sürümü kullanıyorsunuz</p-message
+                >
+              </div>
+            }
+          </div>
+        </p-card>
+
+        @if (data.usage) {
+          <p-card header="Kullanım İstatistikleri">
+            <div class="space-y-3">
+              <div>
+                <app-usage-indicator
+                  label="Kullanıcı"
+                  [current]="data.usage.userCount"
+                  [limit]="data.usage.limits.maxUsers"
+                  unit="kullanıcı"
+                />
+              </div>
+
+              <div>
+                <app-usage-indicator
+                  label="Ürün"
+                  [current]="data.usage.productCount"
+                  [limit]="data.usage.limits.maxProducts"
+                  unit="ürün"
+                />
+              </div>
+
+              <div>
+                <app-usage-indicator
+                  label="Mağaza"
+                  [current]="data.usage.storeCount"
+                  [limit]="data.usage.limits.maxStores"
+                  unit="mağaza"
+                />
+              </div>
+            </div>
+          </p-card>
+        }
+      </div>
+
+      <!-- Right Column: Bank Details + Instructions -->
+      <div class="space-y-4">
+        <!-- Bank Details Card -->
+        <p-card header="Banka Hesap Bilgileri">
+          <div class="space-y-3">
+            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+              <div>
+                <div class="text-sm text-surface-600">Banka Adı</div>
+                <div class="font-semibold">{{ bankDetails.bankName }}</div>
+              </div>
+            </div>
+
+            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+              <div class="flex-1">
+                <div class="text-sm text-surface-600">IBAN</div>
+                <div class="font-mono font-semibold">{{ bankDetails.iban }}</div>
+              </div>
+              <p-button
+                icon="pi pi-copy"
+                label="Kopyala"
+                [text]="true"
+                size="small"
+                (onClick)="copyIban()"
+              />
+            </div>
+
+            <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
+              <div>
+                <div class="text-sm text-surface-600">Hesap Sahibi</div>
+                <div class="font-semibold">{{ bankDetails.accountHolder }}</div>
+              </div>
+            </div>
+
+            <p-message severity="warn">
+              <div>
+                <div class="text-sm text-primary-800 font-medium">Açıklama (Önemli!)</div>
+                <div class="font-mono text-sm mt-1 text-gray-700">{{ bankDetails.recipientDescription() }}</div>
+              </div>
+            </p-message>
+          </div>
+        </p-card>
+
+        <!-- Payment Instructions Card -->
+        <p-card header="Ödeme Talimatları">
+          <ol class="list-decimal list-inside space-y-2">
+            @for (instruction of paymentInstructions; track $index) {
+              <li class="text-surface-700">{{ instruction }}</li>
+            }
+          </ol>
+
+          <div class="mt-4 pt-4 border-t border-surface-200">
+            <div class="flex items-center gap-2 text-sm">
+              <i class="pi pi-info-circle text-primary-500"></i>
+              <span
+                >Sorularınız için:
+                <a [href]="'mailto:' + supportContact" class="text-primary-600 hover:underline">{{
+                  supportContact
+                }}</a></span
+              >
+            </div>
+          </div>
+        </p-card>
+      </div>
+    </div>
+  } @else {
+    <p-message severity="info" styleClass="w-full">Abonelik bilgisi bulunamadı</p-message>
+  }
+</div>
