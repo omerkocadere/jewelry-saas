@@ -45,7 +45,7 @@ export class App {
       .subscribe((event) => {
         this.errorStore.clearErrors();
         // Optionally, you can also close the dialog:
-        // this.dialog.close();
+        this.dialog.close();
       });
   }
 }

@@ -48,6 +48,12 @@ export const routes: Routes = [
         title: 'Ana Sayfa',
       },
       {
+        path: 'profile',
+        loadComponent: () =>
+          import('./features/user-profile/user-profile').then((m) => m.UserProfile),
+        title: 'Profil',
+      },
+      {
         path: 'products',
         loadChildren: () =>
           import('./features/products/product.routes').then((m) => m.productRoutes),
@@ -62,6 +68,12 @@ export const routes: Routes = [
       {
         path: 'admin',
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
+      },
+      // Subscription routes - Always accessible (even for Inactive subscriptions)
+      {
+        path: 'subscription',
+        loadChildren: () =>
+          import('./features/subscription/subscription.routes').then((m) => m.subscriptionRoutes),
       },
     ],
   },
