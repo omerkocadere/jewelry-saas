@@ -11,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -24,7 +23,7 @@ import {
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { MessageHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { UsageIndicator } from '@shared/components/usage-indicator/usage-indicator';
+import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -47,8 +46,8 @@ import {
   calculateSellingWeight,
   generateProductCode,
   PRODUCT_STATE_OPTIONS,
-} from '../product-helpers';
-import { ProductImageUploadComponent } from '../product-image-upload/product-image-upload';
+} from '../product-list/product-helpers';
+import { ProductImageUploadComponent } from './product-image-upload/product-image-upload';
 
 // Image order format constants (must match backend)
 const IMAGE_ORDER_FORMAT = {
@@ -170,7 +169,7 @@ export class ProductFormDialog {
   });
 
   readonly isFormDisabled = computed(
-    () => this.isLoadingProduct() || this.isSaving() || this.uploading() || !this.submitEnabled()
+    () => this.isLoadingProduct() || this.isSaving() || this.uploading() || !this.submitEnabled(),
   );
 
   productForm = this.fb.group({
@@ -218,7 +217,7 @@ export class ProductFormDialog {
     toObservable(this.defaultStoreId)
       .pipe(
         filter((id) => id !== null),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((id) => {
         if (!this.productForm.controls.storeId.value) {
@@ -230,7 +229,7 @@ export class ProductFormDialog {
     toObservable(this.productData)
       .pipe(
         filter((product) => product !== null && product !== undefined),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((product) => {
         if (!this.productForm.dirty) {
@@ -265,7 +264,7 @@ export class ProductFormDialog {
     toObservable(sellingWeight)
       .pipe(
         filter((value) => value !== null),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((value) => {
         this.productForm.controls.sellingWeight.setValue(value, { emitEvent: false });
@@ -275,7 +274,7 @@ export class ProductFormDialog {
     toObservable(this.categoryId)
       .pipe(
         filter((id) => id !== null && id !== undefined),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((categoryId) => {
         // Auto-generate code if still auto-generated
@@ -500,7 +499,7 @@ export class ProductFormDialog {
   private buildImageOrder(
     allImages: (ProductImageDto | File)[],
     newFiles: File[],
-    formData: FormData
+    formData: FormData,
   ): void {
     if (allImages.length === 0) {
       formData.append('DeleteAllImages', 'true');

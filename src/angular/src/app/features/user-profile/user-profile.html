@@ -1,0 +1,151 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    title="Profil Ayarları"
+    subtitle="Kullanıcı bilgilerinizi ve güvenlik ayarlarınızı yönetin"
+  />
+
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+    <p-card header="Profil Bilgileri" class="h-full">
+      <form
+        [formGroup]="profileForm()"
+        (ngSubmit)="onProfileSubmit()"
+        class="flex flex-col gap-4 mt-3"
+      >
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- First Name -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+              <label for="firstName">Ad</label>
+            </p-floatlabel>
+            <app-field-errors for="firstName" label="Ad" />
+          </div>
+
+          <!-- Last Name -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+              <label for="lastName">Soyad</label>
+            </p-floatlabel>
+            <app-field-errors for="lastName" label="Soyad" />
+          </div>
+
+          <!-- Email -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <input pInputText id="email" formControlName="email" type="email" class="w-full" />
+              <label for="email">E-posta</label>
+            </p-floatlabel>
+            <app-field-errors for="email" label="E-posta" />
+            <small class="block mt-1 text-color-secondary"
+              >E-posta değiştirirseniz çıkış yapılır</small
+            >
+          </div>
+
+          <!-- Phone Number -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-inputmask
+                id="phoneNumber"
+                formControlName="phoneNumber"
+                mask="(999) 999-9999"
+                [unmask]="true"
+                [autoClear]="true"
+                fluid
+              />
+              <label for="phoneNumber">Telefon</label>
+            </p-floatlabel>
+            <app-field-errors for="phoneNumber" label="Telefon" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <p-button label="Kaydet" icon="pi pi-check" type="submit" [loading]="profileLoading()" />
+        </div>
+      </form>
+    </p-card>
+
+    <p-card header="Şifre Değiştir" class="h-full">
+      <p-message
+        severity="warn"
+        text="Şifre değiştirirseniz güvenlik nedeniyle tüm cihazlardan çıkış yapılır ve tekrar giriş yapmanız gerekir."
+        [closable]="false"
+        styleClass="mb-4"
+      />
+
+      <form
+        [formGroup]="passwordResetForm"
+        (ngSubmit)="onPasswordResetSubmit()"
+        class="flex flex-col gap-4 mt-3"
+      >
+        <div class="grid grid-cols-1 gap-3">
+          <!-- Old Password -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-password
+                id="oldPassword"
+                formControlName="oldPassword"
+                [feedback]="false"
+                [toggleMask]="true"
+                fluid
+              />
+              <label for="oldPassword">Mevcut Şifre</label>
+            </p-floatlabel>
+            <app-field-errors for="oldPassword" label="Mevcut şifre" />
+          </div>
+
+          <!-- New Password -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-password
+                id="password"
+                formControlName="password"
+                [feedback]="false"
+                [toggleMask]="true"
+                fluid
+              />
+              <label for="password">Yeni Şifre</label>
+            </p-floatlabel>
+            <app-field-errors for="password" label="Yeni şifre" />
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="flex flex-col gap-2">
+            <p-floatlabel variant="on">
+              <p-password
+                id="confirmPassword"
+                formControlName="confirmPassword"
+                [toggleMask]="true"
+                [feedback]="false"
+                fluid
+              />
+              <label for="confirmPassword">Yeni Şifre Tekrar</label>
+            </p-floatlabel>
+            <app-field-errors for="confirmPassword" label="Yeni şifre tekrar" />
+          </div>
+
+          <!-- API Validation Errors -->
+          @if (errorStore.hasErrors()) {
+            <div>
+              @for (error of errorStore.validationErrors(); track error) {
+                <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
+                  {{ error }}
+                </p-message>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="flex justify-end">
+          <p-button
+            label="Şifreyi Değiştir"
+            icon="pi pi-lock"
+            type="submit"
+            severity="warn"
+            [loading]="passwordResetLoading()"
+          />
+        </div>
+      </form>
+    </p-card>
+  </div>
+</div>

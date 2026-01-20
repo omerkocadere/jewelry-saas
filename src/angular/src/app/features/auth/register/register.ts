@@ -12,7 +12,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
-import { switchMap } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 import { AuthCard } from '../auth-card/auth-card';
 
 @Component({
@@ -50,7 +50,7 @@ export class Register {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required]],
     },
-    { validators: passwordMatchValidator }
+    { validators: passwordMatchValidator },
   );
 
   /**
@@ -94,26 +94,18 @@ export class Register {
           return this.authService.login(loginRequest);
         }),
         // Fetch user profile to get roles
-        switchMap(() => this.authService.fetchCurrentUserProfile())
+        switchMap(() => this.authService.fetchCurrentUserProfile()),
+        // Set loading to false after ALL operations complete
+        finalize(() => this.loading.set(false)),
       )
       .subscribe({
         next: () => {
-          this.loading.set(false);
           // Redirect SuperAdmin to admin dashboard, others to home
           if (this.sessionStore.isSuperAdmin()) {
             this.router.navigate(['/admin/dashboard']);
           } else {
             this.router.navigate(['/home']);
           }
-        },
-        error: (error) => {
-          this.loading.set(false);
-          // Check if it's a 409 authentication error
-          if (error.status === 409) {
-            // Add error to store
-            this.errorStore.setFromParsed(error.result);
-          }
-          // Other errors are handled by the error interceptor
         },
       });
   }

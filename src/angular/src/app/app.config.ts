@@ -13,13 +13,15 @@ import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
+import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
 import { AuthService } from './core/auth/auth.service';
-import { authInterceptor } from './core/interceptors/auth.interceptor';
-import { errorInterceptor } from './core/interceptors/error.interceptor';
+import { authInterceptor } from './core/auth/auth.interceptor';
+import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
+import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
 
 // Register Turkish locale for date/number/currency formatting
 // Turkish format: 1.234,56 TL (dot = thousands, comma = decimal)
@@ -52,14 +54,15 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withRouterConfig({
         paramsInheritanceStrategy: 'always',
-      })
+      }),
     ),
     provideHttpClient(
       withInterceptors([
         authInterceptor, // 1. Add Bearer token + handle 401
         loadingInterceptor, // 2. Start loading
-        errorInterceptor, // 3. Catch errors (and stop loading)
-      ])
+        subscriptionStatusInterceptor, // 3. Handle subscription status
+        errorInterceptor, // 4. Catch errors (and stop loading)
+      ]),
     ),
     providePrimeNG({
       theme: {
@@ -73,6 +76,7 @@ export const appConfig: ApplicationConfig = {
         },
       },
     }),
+    provideEnvironmentNgxMask(),
     // Turkish locale for DatePipe, CurrencyPipe, DecimalPipe, PercentPipe
     // Formats numbers as: 1.234,56 (dot=thousands, comma=decimal)
     // Formats currency as: 1.234,56 TL

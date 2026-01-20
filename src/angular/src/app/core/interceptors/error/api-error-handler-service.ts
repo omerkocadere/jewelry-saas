@@ -1,11 +1,11 @@
-import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { MessageHelper } from '../../services';
-import { DialogStore, ErrorStore } from '../../ui';
-import { SessionStore } from '../../state';
-import { ProblemDetails } from '../../api/api-client';
-import { ErrorCodes } from '../../constants/error-codes';
+import { ProblemDetails } from '@core/api/api-client';
+import { ErrorCodes } from '@core/constants';
+import { MessageHelper } from '@core/services';
+import { SessionStore } from '@core/state';
+import { DialogStore, ErrorStore } from '@core/ui';
 
 @Injectable({ providedIn: 'root' })
 export class ApiErrorHandlerService {
@@ -22,7 +22,7 @@ export class ApiErrorHandlerService {
     error: HttpErrorResponse,
     parsedBody: Partial<ProblemDetails>,
     url: string,
-    suppressToast: boolean
+    suppressToast: boolean,
   ): void {
     const isAccountRequest = this.AUTH_PATHS.some((path) => url.includes(path));
     const title = parsedBody.title || 'Error';

@@ -1,0 +1,111 @@
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [closable]="false"
+  [draggable]="false"
+  [style]="{ width: '500px' }"
+  (onHide)="userForm.reset()"
+>
+  <ng-template pTemplate="header">
+    <app-dialog-header [editMode]="isEditMode()" [title]="dialogTitle()" />
+  </ng-template>
+
+  <!-- Usage Indicator (Create mode only) -->
+  @if (!isEditMode() && usage(); as usageData) {
+  <div class="mb-4">
+    <app-usage-indicator
+      label="Kullanıcı Kullanımı"
+      [current]="usageData.userCount"
+      [limit]="usageData.limits.maxUsers"
+      unit="kullanıcı"
+    />
+  </div>
+  }
+
+  <form [formGroup]="userForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+    <!-- Email -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="email" type="email" formControlName="email" class="w-full" />
+        <label for="email">E-posta</label>
+      </p-floatlabel>
+      <app-field-errors for="email" label="E-posta" />
+    </div>
+
+    <!-- First Name -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+        <label for="firstName">Ad</label>
+      </p-floatlabel>
+      <app-field-errors for="firstName" label="Ad" />
+    </div>
+
+    <!-- Last Name -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+        <label for="lastName">Soyad</label>
+      </p-floatlabel>
+      <app-field-errors for="lastName" label="Soyad" />
+    </div>
+
+    <!-- Phone -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-inputmask
+          id="phoneNumber"
+          formControlName="phoneNumber"
+          mask="(999) 999-9999"
+          [unmask]="true"
+          [autoClear]="true"
+          fluid
+        />
+        <label for="phoneNumber">Telefon</label>
+      </p-floatlabel>
+      <app-field-errors for="phoneNumber" label="Telefon" />
+    </div>
+
+    <!-- Role -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          id="role"
+          formControlName="role"
+          [options]="roleOptions"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+          appendTo="body"
+        />
+        <label for="role">Rol</label>
+      </p-floatlabel>
+      <app-field-errors for="role" label="Rol" />
+    </div>
+
+    @if (!isEditMode() && submitEnabled()) {
+    <p-message icon="pi pi-info-circle">
+      Kullanıcı <strong>Temp123!</strong> geçici şifresi ile oluşturulacaktır.
+    </p-message>
+    }
+
+  </form>
+
+  <ng-template #footer>
+    <div class="flex gap-2 justify-end">
+      <p-button
+        label="İptal"
+        severity="secondary"
+        (onClick)="visible.set(false)"
+        [outlined]="true"
+      />
+      <p-button
+        type="submit"
+        [label]="isEditMode() ? 'Güncelle' : 'Oluştur'"
+        [loading]="loading()"
+        [disabled]="saveDisabled()"
+        (onClick)="onSubmit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

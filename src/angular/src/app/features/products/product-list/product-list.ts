@@ -8,7 +8,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
-import { ProductDetail } from '@features/product-detail/product-detail';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -20,7 +20,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { ProductFormDialog } from './product-form-dialog/product-form-dialog';
+import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
   getProductStateSeverity,

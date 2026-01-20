@@ -1,15 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '@core/auth';
+import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
+import { SubscriptionNotificationsComponent } from '@core/components/subscription-notifications/subscription-notifications';
+import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { filter } from 'rxjs';
-import { getMenuItems, NavMenuItem } from '../../shared/constants/menu-items';
-import { AuthService } from '../auth/auth.service';
-import { SubscriptionBanner } from '../components/subscription-banner/subscription-banner';
-import { SubscriptionNotificationsComponent } from '../components/subscription-notifications/subscription-notifications';
-import { NavigationStore, SessionStore, SubscriptionStore } from '../state';
+import { getMenuItems, NavMenuItem } from './menu-items';
 
 /**
  * App Shell Component - Main layout wrapper for authenticated routes
@@ -53,7 +53,7 @@ export class AppShellComponent {
 
   // Toggle button rotation
   readonly toggleRotation = computed(() =>
-    this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed()
+    this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed(),
   );
 
   // Menu items
@@ -84,7 +84,7 @@ export class AppShellComponent {
       if (item.children) {
         // Check if any child route matches current URL
         const hasActiveChild = item.children.some(
-          (child) => child.routerLink && url.startsWith(child.routerLink)
+          (child) => child.routerLink && url.startsWith(child.routerLink),
         );
 
         if (hasActiveChild) {

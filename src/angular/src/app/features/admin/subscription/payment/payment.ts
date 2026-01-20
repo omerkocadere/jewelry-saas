@@ -1,0 +1,123 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Client } from '@core/api/api-client';
+import { MessageHelper } from '@core/services';
+import { SessionStore } from '@core/state';
+import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { PageHeaderComponent } from '@shared/ui';
+
+import { Button } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Message } from 'primeng/message';
+import { Skeleton } from 'primeng/skeleton';
+import { Tag } from 'primeng/tag';
+import {
+  getBillingCycleLabel,
+  getDaysUntilExpiryDisplay,
+  getSubscriptionPlanDisplay,
+  getSubscriptionStatusDisplay,
+} from '../subscription.utils';
+
+/**
+ * Subscription Payment Page - Always Accessible
+ *
+ * This page is accessible even when subscription is Inactive.
+ * Users can view their subscription details and payment information.
+ *
+ */
+@Component({
+  selector: 'app-subscription-payment',
+  imports: [DatePipe, Card, Message, Skeleton, Tag, Button, UsageIndicator, PageHeaderComponent],
+  templateUrl: './payment.html',
+  styleUrl: './payment.css',
+})
+export class SubscriptionPayment {
+  private readonly apiClient = inject(Client);
+  private readonly messageHelper = inject(MessageHelper);
+  readonly sessionStore = inject(SessionStore);
+
+  // Bank details for manual payment (manual transfer to company account)
+  readonly bankDetails = {
+    bankName: 'Ziraat Bankası',
+    iban: 'TR00 0000 0000 0000 0000 0000 00',
+    accountHolder: 'KuyumSmart A.Ş.',
+    recipientDescription: () => {
+      const user = this.sessionStore.user();
+      const tenantId = user?.id ?? 0; // User.Id is the tenant identifier
+      return `Kiracı numarası: ${tenantId} - Abonelik Ödemesi`;
+    },
+  };
+
+  // Payment instructions (Turkish)
+  readonly paymentInstructions = [
+    'Yukarıdaki banka hesabına ödeme yapın',
+    'Açıklama kısmına Kiracı Numaranızı yazın',
+    'Dekont/makbuzu saklayın',
+    'Ödemeniz 24 saat içinde aktif edilecektir',
+  ];
+
+  // Contact information for support
+  readonly supportContact = 'destek@kuyumsmart.com';
+
+  // rxResource for subscription data (Angular 21 pattern)
+  private readonly subscriptionResource = rxResource({
+    stream: () => {
+      const user = this.sessionStore.user();
+      const tenantId = user?.id ?? 0;
+      return this.apiClient.getSubscriptionByTenant(tenantId);
+    },
+  });
+
+  // Computed states
+  subscription = computed(() =>
+    this.subscriptionResource.hasValue() ? this.subscriptionResource.value() : null,
+  );
+  loading = computed(() => this.subscriptionResource.isLoading());
+
+  // Display data transformation (matching subscription-view pattern)
+  displayData = computed(() => {
+    const sub = this.subscription();
+    if (!sub) return null;
+
+    const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
+    const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(sub.daysUntilExpiry);
+
+    return {
+      status: {
+        value: sub.currentStatus,
+        label: statusDisplay.label,
+        severity: statusDisplay.severity,
+      },
+      plan: {
+        value: sub.subscription?.plan,
+        label: planDisplay.label,
+        severity: planDisplay.severity,
+      },
+      billingCycle: {
+        value: sub.subscription?.billingCycle,
+        label: getBillingCycleLabel(sub.subscription?.billingCycle),
+      },
+      isTrial: sub.currentPeriod?.isTrial ?? false,
+      daysUntilExpiryValue: daysUntilExpiryDisplay,
+      accessLevel: sub.accessLevel,
+      usage: sub.usage,
+      paidUntilDate: sub.paidUntilDate,
+    };
+  });
+
+  /**
+   * Copy IBAN to clipboard
+   */
+  copyIban(): void {
+    navigator.clipboard.writeText(this.bankDetails.iban).then(
+      () => {
+        this.messageHelper.success('IBAN kopyalandı');
+      },
+      () => {
+        this.messageHelper.error('IBAN kopyalanamadı');
+      },
+    );
+  }
+}

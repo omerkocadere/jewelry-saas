@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
-import { AppShellComponent } from './core/layout';
+import { AppShellComponent } from '@core/layout/app-shell';
 
 export const routes: Routes = [
   // Public routes (no layout)
@@ -24,14 +24,14 @@ export const routes: Routes = [
   {
     path: 'product/:shortCode',
     loadComponent: () =>
-      import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
+      import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     title: 'Ürün Detayı',
   },
   // Demo product - public showcase (uses demo tenant, TenantId=1)
   {
     path: 'demo',
     loadComponent: () =>
-      import('./features/product-detail/product-detail').then((m) => m.ProductDetail),
+      import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     data: { demo: true },
     title: 'Demo Ürün',
   },
@@ -46,6 +46,20 @@ export const routes: Routes = [
         path: 'home',
         loadComponent: () => import('./features/home/home').then((m) => m.Home),
         title: 'Ana Sayfa',
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./features/user-profile/user-profile').then((m) => m.UserProfile),
+        title: 'Profil',
+      },
+      {
+        path: 'payment',
+        loadComponent: () =>
+          import('./features/admin/subscription/payment/payment').then(
+            (m) => m.SubscriptionPayment,
+          ),
+        title: 'Abonelik Ödemesi',
       },
       {
         path: 'products',

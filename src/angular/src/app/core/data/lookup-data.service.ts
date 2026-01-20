@@ -70,10 +70,10 @@ export class LookupDataService {
   readonly storesLoading = computed(() => this.storesResource.isLoading());
 
   readonly tenantCategorySettings = computed(
-    () => this.tenantCategorySettingsResource.value() ?? []
+    () => this.tenantCategorySettingsResource.value() ?? [],
   );
   readonly tenantCategorySettingsLoading = computed(() =>
-    this.tenantCategorySettingsResource.isLoading()
+    this.tenantCategorySettingsResource.isLoading(),
   );
 
   /**

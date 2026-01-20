@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { SessionStore } from '../state';
+import { SessionStore } from '@core/state';
 
 /**
  * Guard to protect SuperAdmin-only routes.

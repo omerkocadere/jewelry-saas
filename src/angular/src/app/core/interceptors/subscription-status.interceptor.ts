@@ -1,8 +1,8 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
+import { SubscriptionStore } from '@core/state';
 import { tap } from 'rxjs';
-import { AccessLevel, SubscriptionStatus } from '../api/api-client';
-import { SubscriptionStore } from '../state/subscription.store';
 
 /**
  * Subscription Status Interceptor
@@ -63,6 +63,6 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
           extractSubscriptionHeaders(error.headers);
         }
       },
-    })
+    }),
   );
 };

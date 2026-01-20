@@ -47,13 +47,13 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
           // Rethrow the error (so components can also be notified)
           return throwError(() => error);
-        })
+        }),
       );
     }),
     finalize(() => {
       if (isDev) {
         console.debug(`🏁 [${requestId}] Completed in ${Date.now() - startTime}ms`);
       }
-    })
+    }),
   );
 };
