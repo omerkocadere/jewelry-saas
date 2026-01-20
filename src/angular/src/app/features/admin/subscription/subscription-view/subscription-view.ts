@@ -22,8 +22,8 @@ import {
 } from '@core/api/api-client';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
-import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -39,7 +39,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
+import { distinctUntilChanged, filter, finalize, map } from 'rxjs';
 import {
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
