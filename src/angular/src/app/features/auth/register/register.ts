@@ -99,7 +99,6 @@ export class Register {
       )
       .subscribe({
         next: () => {
-          this.loading.set(false);
           // Redirect SuperAdmin to admin dashboard, others to home
           if (this.sessionStore.isSuperAdmin()) {
             this.router.navigate(['/admin/dashboard']);

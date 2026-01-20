@@ -61,23 +61,9 @@ export class UserManagement {
 
   // Users resource
   protected readonly usersResource = rxResource({
-    params: () => ({
-      isModal: this.isModal(),
-      visible: this.visible(),
-      tenantId: this.tenantId(),
-      isSuperAdmin: this.sessionStore.isSuperAdmin(),
-    }),
-    stream: ({ params }) => {
-      // For modal mode, only fetch when visible
-      if (params.isModal && !params.visible) {
-        return of([]);
-      }
-
-      if (params.isSuperAdmin) {
-        return this.apiClient.getUsersByTenant(params.tenantId);
-      }
-
-      return this.apiClient.getUsersByTenant(0);
+    stream: () => {
+      const targetTenantId = this.sessionStore.isSuperAdmin() ? this.tenantId() : 0;
+      return this.apiClient.getUsersByTenant(targetTenantId);
     },
   });
 

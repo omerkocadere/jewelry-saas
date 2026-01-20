@@ -105,21 +105,10 @@ export class SubscriptionView {
 
   // Data fetching
   private readonly subscriptionResource = rxResource({
-    params: () => ({
-      isModal: this.isModal(),
-      visible: this.visible(),
-      tenantId: this.tenantId(),
-      isSuperAdmin: this.sessionStore.isSuperAdmin(),
-    }),
-    stream: ({ params }) => {
-      // For modal mode, only fetch when visible
-      if (params.isModal && !params.visible) {
-        return of(null);
-      }
-
+    stream: () => {
       // Use tenantId for SuperAdmin (modal from tenants table)
       // Use 0 (current user's tenant) for TenantAdmin (page mode)
-      const targetTenantId = params.isSuperAdmin ? params.tenantId : 0;
+      const targetTenantId = this.sessionStore.isSuperAdmin() ? this.tenantId() : 0;
       return this.client.getSubscriptionByTenant(targetTenantId);
     },
   });
