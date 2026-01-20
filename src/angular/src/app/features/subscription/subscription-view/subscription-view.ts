@@ -9,8 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   BillingCycle,
@@ -23,14 +22,8 @@ import {
 } from '@core/api/api-client';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
-import { UsageIndicator } from '@shared/components/usage-indicator/usage-indicator';
-import {
-  getBillingCycleLabel,
-  getDaysUntilExpiryDisplay,
-  getPaymentMethodLabel,
-  getSubscriptionPlanDisplay,
-  getSubscriptionStatusDisplay,
-} from '@shared/utils';
+import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
+import { UsageIndicator } from '@features/subscription/usage-indicator/usage-indicator';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -46,17 +39,23 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { combineLatest, distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
+import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
+import {
+  getBillingCycleLabel,
+  getDaysUntilExpiryDisplay,
+  getPaymentMethodLabel,
+  getSubscriptionPlanDisplay,
+  getSubscriptionStatusDisplay,
+} from '../subscription.utils';
 
 /**
  * Unified subscription component - handles both display and management
- * Modes:
- * - 'page': Full-page view (from route)
- * - 'dialog': Dialog view (from Tenants table)
+ * Can be used standalone as page or wrapped in p-dialog for modal mode
+ * Pattern: Similar to user-management (isModal input controls behavior)
  *
- * Role-based tabs:
- * - TenantAdmin: Overview, Periods, Payments (read-only)
- * - SuperAdmin: + Create, Payment, Upgrade, Actions (full control)
+ * Features:
+ * - Role-based tabs (TenantAdmin: read-only | SuperAdmin: full control)
+ * - Create subscription, record payment, upgrade plan, cancel subscription
  */
 @Component({
   selector: 'app-subscription-view',
@@ -81,6 +80,8 @@ import { combineLatest, distinctUntilChanged, filter, finalize, map, of } from '
     Textarea,
     FloatLabel,
     UsageIndicator,
+    PageHeaderComponent,
+    DialogHeaderComponent,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
@@ -93,9 +94,9 @@ export class SubscriptionView {
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
 
-  mode = input<'page' | 'dialog'>('page');
-  tenantId = input.required<number>();
-  visible = model<boolean>(true); // For dialog mode
+  isModal = input<boolean>(false);
+  tenantId = input<number>(0); // Required for modal mode, auto-derived for page mode
+  visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
 
   // State
@@ -104,13 +105,22 @@ export class SubscriptionView {
 
   // Data fetching
   private readonly subscriptionResource = rxResource({
-    params: () => ({ mode: this.mode(), visible: this.visible(), tenantId: this.tenantId() }),
+    params: () => ({
+      isModal: this.isModal(),
+      visible: this.visible(),
+      tenantId: this.tenantId(),
+      isSuperAdmin: this.sessionStore.isSuperAdmin(),
+    }),
     stream: ({ params }) => {
-      // For dialog mode, only fetch when visible
-      if (params.mode === 'dialog' && !params.visible) {
+      // For modal mode, only fetch when visible
+      if (params.isModal && !params.visible) {
         return of(null);
       }
-      return this.client.getSubscriptionByTenant(params.tenantId);
+
+      // Use tenantId for SuperAdmin (modal from tenants table)
+      // Use 0 (current user's tenant) for TenantAdmin (page mode)
+      const targetTenantId = params.isSuperAdmin ? params.tenantId : 0;
+      return this.client.getSubscriptionByTenant(targetTenantId);
     },
   });
 

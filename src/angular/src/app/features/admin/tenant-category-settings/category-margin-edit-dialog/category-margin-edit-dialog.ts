@@ -20,9 +20,9 @@ import { combineLatest, finalize } from 'rxjs';
     MessageModule,
     DialogHeaderComponent,
   ],
-  templateUrl: './category-margin-edit-dialog.component.html',
+  templateUrl: './category-margin-edit-dialog.html',
 })
-export class CategoryMarginEditDialogComponent {
+export class CategoryMarginEditDialog {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(Client);
   private readonly messageHelper = inject(MessageHelper);
@@ -76,7 +76,7 @@ export class CategoryMarginEditDialogComponent {
         next: () => {
           this.messageHelper.success(
             `${category.name} kategorisi için kar marjı güncellendi.`,
-            'Başarılı'
+            'Başarılı',
           );
           this.visible.set(false);
           this.saved.emit();

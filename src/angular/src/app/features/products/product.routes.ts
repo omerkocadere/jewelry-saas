@@ -7,7 +7,7 @@ import { Routes } from '@angular/router';
 export const productRoutes: Routes = [
   {
     path: '',
-    loadComponent: () => import('./product-list').then((m) => m.ProductListComponent),
+    loadComponent: () => import('./product-list/product-list').then((m) => m.ProductListComponent),
     title: 'Ürünler',
   },
   {

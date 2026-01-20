@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
-import { ProblemDetails } from '../../api/api-client';
+import { ProblemDetails } from '@core/api/api-client';
 
 /**
  * Safely parses a Blob or JSON body.

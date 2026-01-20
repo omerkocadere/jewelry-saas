@@ -1,7 +1,7 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { BusyStore } from '@core/ui';
 import { finalize } from 'rxjs/operators';
-import { BusyStore } from '../ui';
 
 export const loadingInterceptor: HttpInterceptorFn = (req, next) => {
   const busyStore = inject(BusyStore);
@@ -14,6 +14,6 @@ export const loadingInterceptor: HttpInterceptorFn = (req, next) => {
     finalize(() => {
       // Decrement the counter
       busyStore.hide();
-    })
+    }),
   );
 };

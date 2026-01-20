@@ -1,15 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Client, SubscriptionPlan, SubscriptionStatus, TenantDto } from '@core/api/api-client';
+import { ConfirmationHelper } from '@core/services';
+import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
-import { SubscriptionView } from '@shared/components/subscription-view/subscription-view';
-import { UserManagement } from '@shared/components/user-management/user-management';
-import { PageHeaderComponent } from '@shared/ui';
+import { UserManagement } from '@features/admin/user-management/user-management';
+import { SubscriptionView } from '@features/subscription/subscription-view/subscription-view';
 import {
   getDaysUntilExpiryDisplay,
   getSubscriptionPlanDisplay,
   getSubscriptionStatusDisplay,
-} from '@shared/utils';
+} from '@features/subscription/subscription.utils';
+import { PageHeaderComponent } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -20,10 +23,6 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-
-import { Client, SubscriptionPlan, SubscriptionStatus, TenantDto } from '@core/api/api-client';
-import { ConfirmationHelper } from '@core/services';
-import { TableState } from '@core/ui';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 
 @Component({
@@ -92,7 +91,7 @@ export class Tenants implements OnInit {
       planDisplay: getSubscriptionPlanDisplay(tenant.subscription?.plan),
       statusDisplay: getSubscriptionStatusDisplay(tenant.subscription?.status),
       daysDisplay: getDaysUntilExpiryDisplay(tenant.subscription?.daysUntilExpiry),
-    }))
+    })),
   );
 
   ngOnInit(): void {

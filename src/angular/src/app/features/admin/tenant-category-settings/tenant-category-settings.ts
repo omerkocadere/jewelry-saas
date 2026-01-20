@@ -11,7 +11,7 @@ import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { CategoryMarginEditDialogComponent } from './category-margin-edit-dialog/category-margin-edit-dialog.component';
+import { CategoryMarginEditDialog } from './category-margin-edit-dialog/category-margin-edit-dialog';
 
 interface CategorySettingRow {
   category: CategoryDto;
@@ -29,7 +29,7 @@ interface CategorySettingRow {
     TooltipModule,
     TagModule,
     PageHeaderComponent,
-    CategoryMarginEditDialogComponent,
+    CategoryMarginEditDialog,
     CardModule,
   ],
   templateUrl: './tenant-category-settings.html',
@@ -85,7 +85,7 @@ export class TenantCategorySettingsComponent {
         message: `${row.category.name} kategorisi için özel kar marjı kaldırılacak. Onaylıyor musunuz?`,
         header: 'Varsayılan Değere Dön',
         onSuccess: () => this.reloadData(),
-      }
+      },
     );
   }
 }

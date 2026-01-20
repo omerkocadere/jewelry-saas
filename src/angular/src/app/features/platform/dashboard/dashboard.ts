@@ -1,10 +1,10 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
+import { getSubscriptionPlanDisplay, getSubscriptionStatusDisplay } from '@features/subscription/subscription.utils';
 import { PageHeaderComponent } from '@shared/ui';
-import { getSubscriptionPlanDisplay, getSubscriptionStatusDisplay } from '@shared/utils';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -19,7 +19,6 @@ import {
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
 import { SummaryCard, SummaryCardData } from './summary-card/summary-card';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /**
  * Type-safe health status display configuration

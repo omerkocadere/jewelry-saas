@@ -1,5 +1,4 @@
-<!-- Dialog wrapper (only for dialog mode) -->
-@if (mode() === 'dialog') {
+@if (isModal()) {
   <p-dialog
     [(visible)]="visible"
     [modal]="true"
@@ -7,25 +6,39 @@
     [resizable]="false"
     [closable]="false"
     [style]="{ width: '90vw', maxWidth: '1200px' }"
-    (onHide)="visible.set(false)"
-    header="Abonelik Yönetimi"
   >
-    <ng-container *ngTemplateOutlet="content" />
+    <ng-template pTemplate="header">
+      <app-dialog-header
+        title="Abonelik Yönetimi"
+        subtitle="Abonelik bilgilerinizi görüntüleyin ve yönetin"
+        icon="pi-credit-card"
+      />
+    </ng-template>
+    <ng-container *ngTemplateOutlet="subscriptionContent" />
     <ng-template pTemplate="footer">
       <p-button label="Kapat" severity="secondary" (onClick)="visible.set(false)"></p-button>
     </ng-template>
   </p-dialog>
+} @else {
+  <div class="max-w-9xl mx-auto flex flex-col gap-4">
+    <app-page-header
+      title="Abonelik Yönetimi"
+      subtitle="Abonelik bilgilerinizi görüntüleyin ve yönetin"
+    >
+      @if (sessionStore.isTenantAdmin()) {
+        <ng-template #actions>
+          <p-button label="Ödeme Yap" icon="pi pi-credit-card" />
+        </ng-template>
+      }
+    </app-page-header>
+    <p-card>
+      <ng-container *ngTemplateOutlet="subscriptionContent" />
+    </p-card>
+  </div>
 }
 
-<!-- Page wrapper (only for page mode) -->
-@if (mode() === 'page') {
-  <p-card>
-    <ng-container *ngTemplateOutlet="content" />
-  </p-card>
-}
-
-<!-- Shared content template -->
-<ng-template #content>
+<!-- Main content (always rendered) -->
+<ng-template #subscriptionContent>
   @if (loading()) {
     <!-- Loading skeleton -->
     <p-card class="mb-4">

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
+import { PrimeNGMessageSeverity } from '@core/types/primeng.types';
 import { MessageService } from 'primeng/api';
-import { PrimeNGMessageSeverity } from '../types/primeng.types';
 
 @Injectable({
   providedIn: 'root',
@@ -36,7 +36,7 @@ export class MessageHelper {
     severity: PrimeNGMessageSeverity,
     summary: string,
     detail: string,
-    life: number = 5000
+    life: number = 5000,
   ): void {
     // Prevent ExpressionChangedAfterItHasBeenCheckedError by deferring to next tick
     // To avoid ExpressionChangedAfterItHasBeenCheckedError,

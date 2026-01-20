@@ -15,7 +15,7 @@ import { ProductImageDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
-import { ProductImageCard } from '../product-image-card/product-image-card';
+import { ProductImageCard } from './product-image-card/product-image-card';
 
 /**
  * Custom type for File with object URL preview
@@ -60,7 +60,7 @@ export class ProductImageUploadComponent {
   // Single source of truth - all images (existing + new) in display order
   readonly images = signal<(ProductImageDto | File)[]>([]);
   readonly canAddMoreImages = computed(
-    () => this.images().length < IMAGE_VALIDATION.MAX_COUNT && !this.loading()
+    () => this.images().length < IMAGE_VALIDATION.MAX_COUNT && !this.loading(),
   );
 
   private objectUrls: string[] = [];
@@ -134,12 +134,12 @@ export class ProductImageUploadComponent {
         validFiles.splice(allowedCount);
         this.messageHelper.warn(
           `Toplam ${IMAGE_VALIDATION.MAX_COUNT} resimden fazla yükleyemezsiniz. İlk ${allowedCount} resim seçildi.`,
-          'Dosya Sınırı'
+          'Dosya Sınırı',
         );
       } else {
         this.messageHelper.error(
           `Zaten ${IMAGE_VALIDATION.MAX_COUNT} resim yüklenmiş. Yeni resim eklemek için önce mevcut resimleri silin.`,
-          'Dosya Sınırı'
+          'Dosya Sınırı',
         );
         upload.files = [];
         return;

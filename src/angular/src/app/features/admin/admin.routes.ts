@@ -16,22 +16,22 @@ export const adminRoutes: Routes = [
         path: 'tenant-category-settings',
         loadComponent: () =>
           import('./tenant-category-settings/tenant-category-settings').then(
-            (m) => m.TenantCategorySettingsComponent
+            (m) => m.TenantCategorySettingsComponent,
           ),
         title: 'Kategori Kar Marjları',
       },
       {
         path: 'subscription',
         loadComponent: () =>
-          import('./tenant-subscription/tenant-subscription').then((m) => m.TenantSubscription),
+          import('@features/subscription/subscription-view/subscription-view').then(
+            (m) => m.SubscriptionView,
+          ),
         title: 'Abonelik Bilgileri',
       },
       {
         path: 'users',
         loadComponent: () =>
-          import('@shared/components/user-management/user-management').then(
-            (m) => m.UserManagement
-          ),
+          import('@features/admin/user-management/user-management').then((m) => m.UserManagement),
         title: 'Kullanıcı Yönetimi',
       },
     ],

@@ -6,8 +6,8 @@ import {
   HttpRequest,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { environment } from '@environments/environment';
 import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
 /**
@@ -37,7 +37,7 @@ const SKIP_AUTH_ENDPOINTS = ['/login', '/register', '/refresh'] as const;
  */
 export const authInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
-  next: HttpHandlerFn
+  next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> => {
   const authService = inject(AuthService);
 
@@ -61,7 +61,7 @@ export const authInterceptor: HttpInterceptorFn = (
         return handle401Error(req, next, authService);
       }
       throw error;
-    })
+    }),
   );
 };
 
@@ -105,7 +105,7 @@ function addTokenToRequest<T>(req: HttpRequest<T>, token: string): HttpRequest<T
 function handle401Error(
   req: HttpRequest<unknown>,
   next: HttpHandlerFn,
-  authService: AuthService
+  authService: AuthService,
 ): Observable<HttpEvent<unknown>> {
   if (!isRefreshing) {
     isRefreshing = true;
@@ -137,7 +137,7 @@ function handle401Error(
         isRefreshing = false;
         authService.logout();
         return EMPTY;
-      })
+      }),
     );
   }
 
@@ -145,6 +145,6 @@ function handle401Error(
   return refreshTokenSubject.pipe(
     filter((token): token is string => token !== null),
     take(1),
-    switchMap((token) => next(addTokenToRequest(req, token)))
+    switchMap((token) => next(addTokenToRequest(req, token))),
   );
 }

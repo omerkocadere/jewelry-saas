@@ -100,7 +100,7 @@
             <div class="flex flex-col gap-1">
               <span class="font-semibold text-surface-900">{{ tenant.name }}</span>
               @if (tenant.description) {
-              <span class="text-sm text-muted-color line-clamp-1">{{ tenant.description }}</span>
+                <span class="text-sm text-muted-color line-clamp-1">{{ tenant.description }}</span>
               }
             </div>
           </td>
@@ -109,15 +109,16 @@
           <td>
             <div class="flex flex-col gap-1 text-sm">
               @if (tenant.contactEmail) {
-              <div class="flex items-center gap-2">
-                <i class="pi pi-envelope text-surface-500"></i>
-                <span>{{ tenant.contactEmail }}</span>
-              </div>
-              } @if (tenant.contactPhone) {
-              <div class="flex items-center gap-2">
-                <i class="pi pi-phone text-surface-500"></i>
-                <span>{{ tenant.contactPhone | mask : '(000) 000-0000' }}</span>
-              </div>
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-envelope text-surface-500"></i>
+                  <span>{{ tenant.contactEmail }}</span>
+                </div>
+              }
+              @if (tenant.contactPhone) {
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-phone text-surface-500"></i>
+                  <span>{{ tenant.contactPhone | mask: '(000) 000-0000' }}</span>
+                </div>
               }
             </div>
           </td>
@@ -143,27 +144,30 @@
           <!-- Subscription Status & Plan -->
           <td class="text-center">
             @if (tenant.subscription) {
-            <div class="flex flex-col gap-1">
-              <!-- Plan Badge -->
-              <p-tag [value]="tenant.planDisplay.label" [severity]="tenant.planDisplay.severity" />
-              <!-- Status Tag -->
-              <p-tag
-                [value]="tenant.statusDisplay.label"
-                [severity]="tenant.statusDisplay.severity"
-              />
-              <!-- Days Until Expiry (if available) -->
-              @if (tenant.daysDisplay.label) {
-              <span class="text-xs text-surface-500">{{ tenant.daysDisplay.label }}</span>
-              }
-            </div>
+              <div class="flex flex-col gap-1">
+                <!-- Plan Badge -->
+                <p-tag
+                  [value]="tenant.planDisplay.label"
+                  [severity]="tenant.planDisplay.severity"
+                />
+                <!-- Status Tag -->
+                <p-tag
+                  [value]="tenant.statusDisplay.label"
+                  [severity]="tenant.statusDisplay.severity"
+                />
+                <!-- Days Until Expiry (if available) -->
+                @if (tenant.daysDisplay.label) {
+                  <span class="text-xs text-surface-500">{{ tenant.daysDisplay.label }}</span>
+                }
+              </div>
             } @else {
-            <span class="text-sm text-muted-color">Üyelik yok</span>
+              <span class="text-sm text-muted-color">Üyelik yok</span>
             }
           </td>
 
           <!-- Created Date -->
           <td class="text-center">
-            <span class="text-sm">{{ tenant.created | date : 'dd.MM.yyyy' }}</span>
+            <span class="text-sm">{{ tenant.created | date: 'dd.MM.yyyy' }}</span>
           </td>
 
           <!-- Actions -->
@@ -247,7 +251,7 @@
 
 <!-- Subscription View Dialog -->
 <app-subscription-view
-  mode="dialog"
+  [isModal]="true"
   [(visible)]="subscriptionDialogVisible"
   [tenantId]="selectedTenant()?.id ?? 0"
   (succeeded)="tenantsTable.reload()"

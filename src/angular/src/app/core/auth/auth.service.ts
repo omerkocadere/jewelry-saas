@@ -1,6 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import {
   AccessTokenResponse,
   Client,
@@ -8,8 +7,9 @@ import {
   RefreshRequest,
   RegisterUserCommand,
   UserProfileDto,
-} from '../api/api-client';
-import { SessionStore } from '../state';
+} from '@core/api/api-client';
+import { SessionStore } from '@core/state';
+import { Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
 
 /**
  * Authentication Service
@@ -80,7 +80,7 @@ export class AuthService {
   login(request: LoginRequest): Observable<UserProfileDto> {
     return this.apiClient.login(request).pipe(
       tap((response) => this.handleAuthResponse(response)),
-      switchMap(() => this.fetchCurrentUserProfile())
+      switchMap(() => this.fetchCurrentUserProfile()),
       // No catchError needed - all errors handled by interceptors or component
     );
   }
@@ -123,7 +123,7 @@ export class AuthService {
       tap((profile) => {
         this.sessionStore.setUser(profile);
         this.sessionStore.setRoles(profile.roles);
-      })
+      }),
     );
   }
 

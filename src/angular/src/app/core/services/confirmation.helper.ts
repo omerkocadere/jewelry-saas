@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@core/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
-import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '../types/primeng.types';
 import { MessageHelper } from './message.helper';
 
 type ConfirmationConfig = {
@@ -41,7 +41,7 @@ export class ConfirmationHelper {
    */
   confirmDelete(
     operation: () => Observable<unknown>,
-    options?: { message?: string; header?: string; onSuccess?: () => void }
+    options?: { message?: string; header?: string; onSuccess?: () => void },
   ): void {
     this.showDialog({
       header: options?.header ?? 'Silme Onayı',
@@ -64,7 +64,7 @@ export class ConfirmationHelper {
    */
   confirmRemove(
     operation: () => Observable<unknown>,
-    options?: { message?: string; header?: string; onSuccess?: () => void }
+    options?: { message?: string; header?: string; onSuccess?: () => void },
   ): void {
     this.showDialog({
       header: options?.header ?? 'Kaldırma Onayı',
@@ -85,7 +85,7 @@ export class ConfirmationHelper {
    */
   confirmUpdate(
     operation: () => Observable<unknown>,
-    options?: { message?: string; header?: string }
+    options?: { message?: string; header?: string },
   ): void {
     this.showDialog({
       header: options?.header ?? 'Güncelleme Onayı',
@@ -105,7 +105,7 @@ export class ConfirmationHelper {
    */
   confirmCreate(
     operation: () => Observable<unknown>,
-    options?: { message?: string; header?: string }
+    options?: { message?: string; header?: string },
   ): void {
     this.showDialog({
       header: options?.header ?? 'Oluşturma Onayı',
@@ -136,7 +136,7 @@ export class ConfirmationHelper {
       successMessage?: string;
       messageHeader?: string;
       onSuccess?: () => void;
-    }
+    },
   ): void {
     this.showDialog({
       header: options?.header ?? 'Onay',
@@ -172,7 +172,7 @@ export class ConfirmationHelper {
       .operation()
       .pipe(
         take(1),
-        finalize(() => this.loading.set(false))
+        finalize(() => this.loading.set(false)),
       )
       .subscribe({
         next: () => {

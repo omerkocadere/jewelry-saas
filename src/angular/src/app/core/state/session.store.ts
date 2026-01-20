@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { UserProfileDto } from '../api/api-client';
+import { UserProfileDto } from '@core/api/api-client';
 
 /**
  * Session Store - Single source of truth for authentication state

@@ -1,10 +1,10 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
+import { PaginatedList } from '@core/models/common.model';
 import { Table, TableLazyLoadEvent } from 'primeng/table';
 import { Observable, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
-import { PaginatedList } from '../models';
 
 /**
  * Extracts the raw value type directly from the FormGroup's behavior.
@@ -25,7 +25,7 @@ export type PaginationArgs = readonly [
   pageNumber: number,
   pageSize: number,
   orderBy: string | undefined,
-  searchTerm: string | undefined
+  searchTerm: string | undefined,
 ];
 
 /**
@@ -102,7 +102,7 @@ export class TableState<TDto> {
   };
   private apiFn?: (
     criteria: unknown,
-    pagination: PaginationArgs
+    pagination: PaginationArgs,
   ) => Observable<PaginatedList<TDto>>;
   private tableRef?: Table;
   private readonly reloadTrigger = signal(0);
@@ -195,8 +195,8 @@ export class TableState<TDto> {
       connectSource: (
         factoryFn: (
           criteria: FormCriteria<TForm>,
-          pagination: PaginationArgs
-        ) => Observable<PaginatedList<TDto>>
+          pagination: PaginationArgs,
+        ) => Observable<PaginatedList<TDto>>,
       ): TableState<TDto> => {
         this.apiFn = (criteria, pagination) =>
           factoryFn(criteria as FormCriteria<TForm>, pagination);
@@ -268,7 +268,7 @@ export class TableState<TDto> {
         debounceTime(debounce),
         distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
         skip(1),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => {
         this.page.set(1);
