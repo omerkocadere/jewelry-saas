@@ -282,14 +282,13 @@ export class SubscriptionView {
 
     // ✅ Start from paidUntilDate (end of all paid periods)
     // If paidUntilDate is not available, use currentPeriod.periodEnd as fallback
-    let startDate: Date;
-    if (sub.paidUntilDate) {
-      startDate = new Date(sub.paidUntilDate);
-    } else if (sub.currentPeriod?.periodEnd) {
-      startDate = new Date(sub.currentPeriod.periodEnd);
-    } else {
-      startDate = new Date();
+    // If neither is available, return null (no reliable base date for calculation)
+    const baseDateString = sub.paidUntilDate ?? sub.currentPeriod?.periodEnd ?? null;
+    if (!baseDateString) {
+      // No reliable base date available for payment preview
+      return null;
     }
+    const startDate = new Date(baseDateString);
 
     const newEndDate = new Date(startDate);
     newEndDate.setMonth(newEndDate.getMonth() + periodCount * cycleMonths);

@@ -58,7 +58,7 @@ export function passwordMatchValidator(control: AbstractControl): ValidationErro
   // Clean up passwordMismatch error if passwords match (but keep other errors)
   if (confirmPassword.errors?.['passwordMismatch']) {
     // Use destructuring to create new object without passwordMismatch (immutable pattern)
-    const { passwordMismatch, ...otherErrors } = confirmPassword.errors;
+    const { passwordMismatch: _passwordMismatch, ...otherErrors } = confirmPassword.errors;
     confirmPassword.setErrors(Object.keys(otherErrors).length > 0 ? otherErrors : null);
   }
 

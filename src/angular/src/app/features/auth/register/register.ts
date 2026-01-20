@@ -83,7 +83,6 @@ export class Register {
     this.apiClient
       .registerUser(registerCommand)
       .pipe(
-        finalize(() => this.loading.set(false)),
         // After successful registration, login with same credentials
         switchMap(() => {
           const loginRequest: LoginRequest = {
@@ -96,6 +95,8 @@ export class Register {
         }),
         // Fetch user profile to get roles
         switchMap(() => this.authService.fetchCurrentUserProfile()),
+        // Set loading to false after ALL operations complete
+        finalize(() => this.loading.set(false)),
       )
       .subscribe({
         next: () => {
