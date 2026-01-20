@@ -19,7 +19,7 @@ import {
 } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { UsageIndicator } from '@features/subscription/usage-indicator/usage-indicator';
+import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';

@@ -6,12 +6,12 @@ import { ConfirmationHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { UserManagement } from '@features/admin/user-management/user-management';
-import { SubscriptionView } from '@features/subscription/subscription-view/subscription-view';
+import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
   getDaysUntilExpiryDisplay,
   getSubscriptionPlanDisplay,
   getSubscriptionStatusDisplay,
-} from '@features/subscription/subscription.utils';
+} from '@features/admin/subscription/subscription.utils';
 import { PageHeaderComponent } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';

@@ -23,7 +23,7 @@ import {
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
-import { UsageIndicator } from '@features/subscription/usage-indicator/usage-indicator';
+import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';

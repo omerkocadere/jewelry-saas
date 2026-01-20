@@ -23,7 +23,7 @@ export const adminRoutes: Routes = [
       {
         path: 'subscription',
         loadComponent: () =>
-          import('@features/subscription/subscription-view/subscription-view').then(
+          import('@features/admin/subscription/subscription-view/subscription-view').then(
             (m) => m.SubscriptionView,
           ),
         title: 'Abonelik Bilgileri',

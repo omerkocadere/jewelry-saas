@@ -56,7 +56,9 @@ export const routes: Routes = [
       {
         path: 'payment',
         loadComponent: () =>
-          import('./features/subscription/payment/payment').then((m) => m.SubscriptionPayment),
+          import('./features/admin/subscription/payment/payment').then(
+            (m) => m.SubscriptionPayment,
+          ),
         title: 'Abonelik Ödemesi',
       },
       {

@@ -4,7 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Client } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
-import { UsageIndicator } from '@features/subscription/usage-indicator/usage-indicator';
+import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { PageHeaderComponent } from '@shared/ui';
 
 import { Button } from 'primeng/button';
@@ -12,7 +12,12 @@ import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
-import { getBillingCycleLabel, getDaysUntilExpiryDisplay, getSubscriptionPlanDisplay, getSubscriptionStatusDisplay } from '../subscription.utils';
+import {
+  getBillingCycleLabel,
+  getDaysUntilExpiryDisplay,
+  getSubscriptionPlanDisplay,
+  getSubscriptionStatusDisplay,
+} from '../subscription.utils';
 
 /**
  * Subscription Payment Page - Always Accessible
