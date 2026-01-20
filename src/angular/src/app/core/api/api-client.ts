@@ -1166,64 +1166,6 @@ export class Client {
     }
 
     /**
-     * Get subscription alerts for current tenant (payment reminders, expiration warnings)
-     * @return OK
-     */
-    getSubscriptionAlerts(httpContext?: HttpContext): Observable<SubscriptionAlertDto[]> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/alerts";
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetSubscriptionAlerts(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetSubscriptionAlerts(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<SubscriptionAlertDto[]>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<SubscriptionAlertDto[]>;
-        }));
-    }
-
-    protected processGetSubscriptionAlerts(response: HttpResponseBase): Observable<SubscriptionAlertDto[]> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as SubscriptionAlertDto[];
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
      * Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)
      * @return OK
      */
@@ -1348,7 +1290,7 @@ export class Client {
      * @return Created
      */
     createSubscription(body: CreateSubscriptionCommand, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform";
+        let url_ = this.baseUrl + "/api/Subscriptions";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1416,7 +1358,7 @@ export class Client {
      * @return Created
      */
     recordPayment(body: RecordPaymentRequest, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform/record-payment";
+        let url_ = this.baseUrl + "/api/Subscriptions/record-payment";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1478,7 +1420,7 @@ export class Client {
      * @return No Content
      */
     upgradeSubscription(body: UpgradeSubscriptionRequest, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform/upgrade";
+        let url_ = this.baseUrl + "/api/Subscriptions/upgrade";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -3893,20 +3835,6 @@ export interface StoreDto {
 
     [key: string]: any;
 }
-
-export interface SubscriptionAlertDto {
-    type: SubscriptionAlertType;
-    message: string;
-    severity: SubscriptionAlertSeverity;
-    timestamp: Date;
-    daysRemaining: number | undefined;
-
-    [key: string]: any;
-}
-
-export type SubscriptionAlertSeverity = "Info" | "Warning" | "Error";
-
-export type SubscriptionAlertType = "PaymentDue" | "GracePeriod" | "Suspended" | "Inactive" | "CancellationScheduled";
 
 export interface SubscriptionDetailDto {
     subscription: SubscriptionDto;

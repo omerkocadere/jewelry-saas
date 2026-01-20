@@ -246,13 +246,13 @@
 <app-user-management
   [isModal]="true"
   [(visible)]="tenantUsersDialogVisible"
-  [tenantId]="selectedTenant()?.id ?? 0"
+  [tenantId]="selectedTenant()?.id"
 />
 
 <!-- Subscription View Dialog -->
 <app-subscription-view
   [isModal]="true"
   [(visible)]="subscriptionDialogVisible"
-  [tenantId]="selectedTenant()?.id ?? 0"
+  [tenantId]="selectedTenant()?.id"
   (succeeded)="tenantsTable.reload()"
 />

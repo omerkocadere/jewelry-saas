@@ -50,7 +50,7 @@ export class UserManagement {
   readonly sessionStore = inject(SessionStore);
 
   // Inputs
-  tenantId = input<number>(0); // Required for modal mode, auto-derived for page mode
+  tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
   isModal = input<boolean>(false);
   visible = model<boolean>(false);
 
@@ -62,12 +62,22 @@ export class UserManagement {
   // Users resource
   protected readonly usersResource = rxResource({
     stream: () => {
-      const targetTenantId = this.sessionStore.isSuperAdmin() ? this.tenantId() : 0;
-      return this.apiClient.getUsersByTenant(targetTenantId);
+      const tenantId = this.tenantId();
+
+      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
+      if (tenantId == undefined) {
+        return of([]);
+      }
+
+      // Use tenantId (or 0 for current user's tenant)
+      return this.apiClient.getUsersByTenant(tenantId ?? 0);
     },
   });
 
-  readonly users = computed(() => this.usersResource.value() ?? []);
+  readonly users = computed(() =>
+    this.usersResource.hasValue() ? this.usersResource.value() : [],
+  );
+
   readonly loading = computed(() => this.usersResource.isLoading());
 
   // Enrich users with role display data
@@ -81,25 +91,16 @@ export class UserManagement {
 
   // Usage resource
   protected readonly usageResource = rxResource({
-    params: () => ({
-      isModal: this.isModal(),
-      visible: this.visible(),
-      tenantId: this.tenantId(),
-      isSuperAdmin: this.sessionStore.isSuperAdmin(),
-    }),
-    stream: ({ params }) => {
-      // For modal mode, only fetch when visible
-      if (params.isModal && !params.visible) {
+    stream: () => {
+      const tenantId = this.tenantId();
+
+      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
+      if (tenantId == undefined) {
         return of(null);
       }
 
-      // SuperAdmin: fetch usage for specified tenant
-      if (params.isSuperAdmin) {
-        return this.apiClient.getSubscriptionUsage(params.tenantId);
-      }
-
-      // TenantAdmin: fetch own tenant's usage (backend ignores tenantId for TenantAdmin)
-      return this.apiClient.getSubscriptionUsage(0);
+      // Use tenantId (or 0 for current user's tenant)
+      return this.apiClient.getSubscriptionUsage(tenantId ?? 0);
     },
   });
 

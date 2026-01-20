@@ -39,7 +39,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { distinctUntilChanged, filter, finalize, map } from 'rxjs';
+import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
 import {
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
@@ -95,7 +95,7 @@ export class SubscriptionView {
   readonly sessionStore = inject(SessionStore);
 
   isModal = input<boolean>(false);
-  tenantId = input<number>(0); // Required for modal mode, auto-derived for page mode
+  tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
   visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
 
@@ -106,10 +106,15 @@ export class SubscriptionView {
   // Data fetching
   private readonly subscriptionResource = rxResource({
     stream: () => {
-      // Use tenantId for SuperAdmin (modal from tenants table)
-      // Use 0 (current user's tenant) for TenantAdmin (page mode)
-      const targetTenantId = this.sessionStore.isSuperAdmin() ? this.tenantId() : 0;
-      return this.client.getSubscriptionByTenant(targetTenantId);
+      const tenantId = this.tenantId();
+
+      // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
+      if (tenantId == undefined) {
+        return of(null);
+      }
+
+      // Use tenantId (or 0 for current user's tenant)
+      return this.client.getSubscriptionByTenant(tenantId ?? 0);
     },
   });
 
@@ -325,14 +330,25 @@ export class SubscriptionView {
       });
   }
 
+  // Helper: Validate tenant ID for modal mode actions
+  private validateTenantId(): boolean {
+    if (this.isModal() && this.tenantId() == null) {
+      this.messageHelper.error('Geçersiz tenant ID');
+      return false;
+    }
+    return true;
+  }
+
   // Actions
   createSubscription() {
     this.createForm.markAllAsTouched();
     if (this.createForm.invalid) return;
 
+    if (!this.validateTenantId()) return;
+
     const formValues = this.createForm.getRawValue();
     const command: CreateSubscriptionCommand = {
-      tenantId: this.tenantId(),
+      tenantId: this.tenantId() ?? 0,
       ...formValues,
     };
 
@@ -354,9 +370,11 @@ export class SubscriptionView {
     this.paymentForm.markAllAsDirty();
     if (this.paymentForm.invalid || !this.subscription()?.subscription.id) return;
 
+    if (!this.validateTenantId()) return;
+
     const formValues = this.paymentForm.value;
     const request: RecordPaymentRequest = {
-      tenantId: this.tenantId(),
+      tenantId: this.tenantId() ?? 0,
       amount: formValues.amount!,
       periodCount: formValues.periodCount ?? 1,
       paymentMethod: formValues.paymentMethod!,
@@ -386,8 +404,10 @@ export class SubscriptionView {
 
     if (!this.subscription()?.subscription?.id) return;
 
+    if (!this.validateTenantId()) return;
+
     const request: UpgradeSubscriptionRequest = {
-      tenantId: this.tenantId(),
+      tenantId: this.tenantId() ?? 0,
       newPlan: this.upgradeForm.value.newPlan!,
       newBillingCycle: this.upgradeForm.value.newBillingCycle!,
     };
@@ -410,10 +430,12 @@ export class SubscriptionView {
     const sub = this.subscription();
     if (!sub?.subscription?.id) return;
 
+    if (!this.validateTenantId()) return;
+
     this.confirmation.confirm(
       () =>
         this.client.cancelSubscription({
-          tenantId: this.tenantId(),
+          tenantId: this.tenantId() ?? 0,
           reason: 'Admin tarafından iptal edildi',
         }),
       {
