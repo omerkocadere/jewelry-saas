@@ -6,7 +6,6 @@ public static class SecurityExtensions
 {
     public const string SuperAdminPolicy = "SuperAdminOnly";
     public const string TenantAdminPolicy = "TenantAdminOnly";
-    public const string TenantAdminOrTenantStaffPolicy = "TenantAdminOrTenantStaff";
     public const string TenantAdminOrSuperAdminPolicy = "TenantAdminOrSuperAdmin";
 
     public static IServiceCollection AddSecurity(this IServiceCollection services)

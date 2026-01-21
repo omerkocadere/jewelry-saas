@@ -330,7 +330,7 @@ export class SubscriptionView {
   // Helper: Validate tenant ID for modal mode actions
   private validateTenantId(): boolean {
     if (this.isModal() && this.tenantId() == null) {
-      this.messageHelper.error('Geçersiz tenant ID');
+      this.messageHelper.error('Geçersiz kiracı. Lütfen bir kiracı seçin ve tekrar deneyin.');
       return false;
     }
     return true;

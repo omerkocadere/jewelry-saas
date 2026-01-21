@@ -23,7 +23,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        int tenantId = 0;
+        int tenantId;
 
         if (currentUser.IsSuperAdmin)
         {
@@ -31,13 +31,17 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
             // Validate tenant exists
             var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Id == tenantId, cancellationToken);
-
             if (!tenantExists)
                 return Result.Failure<SubscriptionDetailDto?>(TenantErrors.NotFound);
         }
         else if (currentUser.IsTenantAdmin)
         {
             tenantId = currentUser.TenantId!.Value;
+        }
+        else
+        {
+            // Explicit authorization failure for unauthorized users
+            return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.GetByTenantUnauthorized);
         }
 
         // Fetch subscription with periods (need full entity for GetCurrentStatus domain logic)
@@ -71,10 +75,17 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         // Current Period: Find the period containing TODAY (based on PeriodStart/PeriodEnd)
         // If null, there's a data integrity issue - no defensive fallback
+
         var currentPeriod = subscription
             .Periods.Where(p => now >= p.PeriodStart && now <= p.PeriodEnd)
             .OrderByDescending(p => p.PeriodStart)
             .FirstOrDefault();
+
+        if (currentPeriod == null)
+        {
+            // Data integrity issue: No current period found for today
+            return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.CurrentPeriodNotFound);
+        }
 
         // Mapster for current period
         var currentPeriodDto = currentPeriod?.Adapt<SubscriptionPeriodDto>();

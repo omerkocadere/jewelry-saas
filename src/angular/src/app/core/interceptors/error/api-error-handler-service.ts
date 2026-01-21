@@ -89,7 +89,11 @@ export class ApiErrorHandlerService {
   private handleUnknownError(error: HttpErrorResponse, defaultTitle: string, detail: string): void {
     const isNetworkError = error.status === 0;
     const title = isNetworkError ? 'Network Error' : defaultTitle;
-    const msg = isNetworkError ? 'Cannot reach the server.' : detail;
+    const effectiveDetail =
+      (detail && detail.trim().length > 0 ? detail : '') ||
+      (error.message && error.message.trim().length > 0 ? error.message : '') ||
+      'An unexpected error occurred.';
+    const msg = isNetworkError ? 'Cannot reach the server.' : effectiveDetail;
     this.dialog.show(title, msg, 'error');
   }
 }
