@@ -17,7 +17,16 @@ public static class CorsExtensions
                         // AllowCredentials is CRITICAL for cookie-based auth
                         // Without this, browsers won't send cookies in cross-origin requests
                         // This allows the HttpOnly auth cookies to flow between Angular and API
-                        .AllowCredentials();
+                        .AllowCredentials()
+                        // CRITICAL: Expose custom headers to JavaScript
+                        // Without this, Angular cannot read custom headers from responses
+                        // Browser security restricts custom headers unless explicitly exposed via CORS
+                        .WithExposedHeaders(
+                            "X-Subscription-Status",
+                            "X-Access-Level",
+                            "X-Days-Until-Expiry",
+                            "X-Is-Trial"
+                        );
                 }
             );
         });
