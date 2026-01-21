@@ -30,7 +30,7 @@ public sealed class Subscriptions : EndpointGroupBase
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         adminGroup
-            .MapGet(GetUsage, "usage/{tenantId?}")
+            .MapGet(GetUsage, "usage/{tenantId}")
             .WithSummary(
                 "Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)"
             )

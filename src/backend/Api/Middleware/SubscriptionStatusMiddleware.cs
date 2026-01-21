@@ -43,7 +43,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/identity/refresh",
         "/api/users/register",
         "/api/users/profile", // User profile - needed for app initialization
-        "/swagger",
+        "/swagger/",
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
