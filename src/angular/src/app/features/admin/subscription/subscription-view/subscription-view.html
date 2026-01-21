@@ -77,9 +77,16 @@
                 </div>
                 @if (subscription()?.paidUntilDate) {
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Abonelik Geçerlilik Süresi :</div>
+                    <div class="text-gray-600">Ödeme Geçerlilik Tarihi :</div>
                     <div class="font-semibold">
                       {{ subscription()!.paidUntilDate | date: 'dd.MM.yyyy' }}
+                    </div>
+                  </div>
+                } @else if (data.isTrial && data.currentPeriodEnd) {
+                  <div class="grid grid-cols-2 gap-4 items-center">
+                    <div class="text-gray-600">Deneme Süresi Bitiş :</div>
+                    <div class="font-semibold text-orange-600">
+                      {{ data.currentPeriodEnd | date: 'dd.MM.yyyy' }}
                     </div>
                   </div>
                 }
@@ -203,7 +210,7 @@
                 </ng-template>
               </p-table>
             } @else {
-              <p-message severity="info" text="Henüz dönem kaydı bulunmuyor" styleClass="w-full" />
+              <p-message severity="info">Henüz dönem kaydı bulunmuyor</p-message>
             }
           </p-tabpanel>
 

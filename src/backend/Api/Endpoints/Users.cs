@@ -65,7 +65,7 @@ public class Users : EndpointGroupBase
             .MapGet(GetUsersByTenant, "tenant/{tenantId}")
             .WithSummary("Get users for specific tenant (SuperAdmin)")
             .Produces<List<UserProfileDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.AdminOrSuperAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // Create user
         groupBuilder
@@ -90,7 +90,7 @@ public class Users : EndpointGroupBase
             .WithSummary("Delete user (prevents deleting last admin)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(SecurityExtensions.AdminOrSuperAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // Reset user password
         groupBuilder

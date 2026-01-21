@@ -16,9 +16,9 @@ import {
   Client,
   CreateSubscriptionCommand,
   PaymentMethod,
-  RecordPaymentRequest,
+  RecordPaymentCommand,
   SubscriptionPlan,
-  UpgradeSubscriptionRequest,
+  UpgradeSubscriptionCommand,
 } from '@core/api/api-client';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
@@ -105,11 +105,12 @@ export class SubscriptionView {
 
   // Data fetching
   private readonly subscriptionResource = rxResource({
+    params: () => [this.tenantId()],
     stream: () => {
       const tenantId = this.tenantId();
 
       // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (tenantId == undefined) {
+      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
         return of(null);
       }
 
@@ -191,11 +192,7 @@ export class SubscriptionView {
         label: getBillingCycleLabel(sub.subscription?.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
-      currentPeriodStart: sub.currentPeriod?.periodStart,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
-      gracePeriodEnd: sub.currentPeriod?.gracePeriodEnd,
-      monthlyPrice: sub.currentPeriod?.amount,
-      daysUntilExpiry: sub.daysUntilExpiry,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
       accessLevel: sub.accessLevel,
       usage: sub.usage,
@@ -373,7 +370,7 @@ export class SubscriptionView {
     if (!this.validateTenantId()) return;
 
     const formValues = this.paymentForm.value;
-    const request: RecordPaymentRequest = {
+    const command: RecordPaymentCommand = {
       tenantId: this.tenantId() ?? 0,
       amount: formValues.amount!,
       periodCount: formValues.periodCount ?? 1,
@@ -384,7 +381,7 @@ export class SubscriptionView {
 
     this.isSubmitting.set(true);
     this.client
-      .recordPayment(request)
+      .recordPayment(command)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
@@ -406,7 +403,7 @@ export class SubscriptionView {
 
     if (!this.validateTenantId()) return;
 
-    const request: UpgradeSubscriptionRequest = {
+    const command: UpgradeSubscriptionCommand = {
       tenantId: this.tenantId() ?? 0,
       newPlan: this.upgradeForm.value.newPlan!,
       newBillingCycle: this.upgradeForm.value.newBillingCycle!,
@@ -414,7 +411,7 @@ export class SubscriptionView {
 
     this.isSubmitting.set(true);
     this.client
-      .upgradeSubscription(request)
+      .upgradeSubscription(command)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {

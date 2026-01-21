@@ -61,11 +61,12 @@ export class UserManagement {
 
   // Users resource
   protected readonly usersResource = rxResource({
+    params: () => [this.tenantId()],
     stream: () => {
       const tenantId = this.tenantId();
 
       // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (tenantId == undefined) {
+      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
         return of([]);
       }
 
@@ -91,16 +92,17 @@ export class UserManagement {
 
   // Usage resource
   protected readonly usageResource = rxResource({
+    params: () => [this.tenantId()],
     stream: () => {
       const tenantId = this.tenantId();
 
       // Don't fetch if tenantId is undefined (modal not opened yet or no tenant selected)
-      if (tenantId == undefined) {
+      if (this.sessionStore.isSuperAdmin() && tenantId == undefined) {
         return of(null);
       }
 
       // Use tenantId (or 0 for current user's tenant)
-      return this.apiClient.getSubscriptionUsage(tenantId ?? 0);
+      return this.apiClient.getUsage(tenantId ?? 0);
     },
   });
 
