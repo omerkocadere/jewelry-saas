@@ -64,6 +64,10 @@ export class ApiErrorHandlerService {
         }
         break;
 
+      case HttpStatusCode.NotFound: // 404
+        showToast(detail, title);
+        break;
+
       case HttpStatusCode.Conflict: // 409
         showToast(detail, title);
         break;
@@ -77,15 +81,19 @@ export class ApiErrorHandlerService {
         break;
 
       default:
-        this.handleUnknownError(error, title);
+        this.handleUnknownError(error, title, detail);
         break;
     }
   }
 
-  private handleUnknownError(error: HttpErrorResponse, defaultTitle: string): void {
+  private handleUnknownError(error: HttpErrorResponse, defaultTitle: string, detail: string): void {
     const isNetworkError = error.status === 0;
     const title = isNetworkError ? 'Network Error' : defaultTitle;
-    const msg = isNetworkError ? 'Cannot reach the server.' : error.message;
+    const effectiveDetail =
+      (detail && detail.trim().length > 0 ? detail : '') ||
+      (error.message && error.message.trim().length > 0 ? error.message : '') ||
+      'An unexpected error occurred.';
+    const msg = isNetworkError ? 'Cannot reach the server.' : effectiveDetail;
     this.dialog.show(title, msg, 'error');
   }
 }

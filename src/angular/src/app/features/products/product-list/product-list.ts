@@ -97,7 +97,7 @@ export class ProductListComponent implements OnInit {
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({
-    stream: () => this.api.getSubscriptionUsage(0),
+    stream: () => this.api.getUsage(0),
   });
 
   // Computed usage values

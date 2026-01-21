@@ -30,18 +30,33 @@ var app = builder.Build();
 await DatabaseSeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline
-app.UseExceptionHandling();
-app.UseSecurity();
-app.UseOpenApiWithSecurity();
-app.UseCorsPolicy();
+// Middleware order is CRITICAL per Microsoft docs:
+// https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/?view=aspnetcore-10.0#middleware-order
 
-// Add Serilog request logging
+// 1. Exception handling - must be first to catch all errors
+app.UseExceptionHandling();
+
+// 2. Swagger/OpenAPI (development only)
+app.UseOpenApiWithSecurity();
+
+// 3. Request logging - early in pipeline for complete request/response logging
 app.UseSerilogRequestLogging();
 
+// 4. HTTPS redirection - before components that consume the URL
 app.UseHttpsRedirection();
 
+// 5-6. Static files - early in pipeline to short-circuit static file requests
+// No authentication/CORS needed for static files (wwwroot)
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+// 7. CORS - MUST be after static files, before authentication
+// Per Microsoft: "Before components that use CORS"
+// https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0#cors-with-named-policy-and-middleware
+app.UseCorsPolicy();
+
+// 8. Authentication & Authorization - in this specific order
+app.UseSecurity();
 
 app.MapEndpoints();
 

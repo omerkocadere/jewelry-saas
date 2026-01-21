@@ -1042,7 +1042,7 @@ export class Client {
      * @return OK
      */
     getSubscriptionByTenant(tenantId: number, httpContext?: HttpContext): Observable<SubscriptionDetailDto> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/tenant/{tenantId}";
+        let url_ = this.baseUrl + "/api/Subscriptions/tenant/{tenantId}";
         if (tenantId === undefined || tenantId === null)
             throw new globalThis.Error("The parameter 'tenantId' must be defined.");
         url_ = url_.replace("{tenantId}", encodeURIComponent("" + tenantId));
@@ -1105,130 +1105,11 @@ export class Client {
     }
 
     /**
-     * Get current subscription status and access level
-     * @return OK
-     */
-    getSubscriptionStatus(tenantId: number, httpContext?: HttpContext): Observable<SubscriptionStatusDto> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/status/{tenantId}";
-        if (tenantId === undefined || tenantId === null)
-            throw new globalThis.Error("The parameter 'tenantId' must be defined.");
-        url_ = url_.replace("{tenantId}", encodeURIComponent("" + tenantId));
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetSubscriptionStatus(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetSubscriptionStatus(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<SubscriptionStatusDto>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<SubscriptionStatusDto>;
-        }));
-    }
-
-    protected processGetSubscriptionStatus(response: HttpResponseBase): Observable<SubscriptionStatusDto> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as SubscriptionStatusDto;
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
-     * Get subscription alerts for current tenant (payment reminders, expiration warnings)
-     * @return OK
-     */
-    getSubscriptionAlerts(httpContext?: HttpContext): Observable<SubscriptionAlertDto[]> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/alerts";
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetSubscriptionAlerts(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetSubscriptionAlerts(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<SubscriptionAlertDto[]>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<SubscriptionAlertDto[]>;
-        }));
-    }
-
-    protected processGetSubscriptionAlerts(response: HttpResponseBase): Observable<SubscriptionAlertDto[]> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as SubscriptionAlertDto[];
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
      * Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)
      * @return OK
      */
-    getSubscriptionUsage(tenantId: number, httpContext?: HttpContext): Observable<UsageInfoDto> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/usage/{tenantId}";
+    getUsage(tenantId: number, httpContext?: HttpContext): Observable<UsageInfoDto> {
+        let url_ = this.baseUrl + "/api/Subscriptions/usage/{tenantId}";
         if (tenantId === undefined || tenantId === null)
             throw new globalThis.Error("The parameter 'tenantId' must be defined.");
         url_ = url_.replace("{tenantId}", encodeURIComponent("" + tenantId));
@@ -1244,11 +1125,11 @@ export class Client {
         };
 
         return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetSubscriptionUsage(response_);
+            return this.processGetUsage(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processGetSubscriptionUsage(response_ as any);
+                    return this.processGetUsage(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<UsageInfoDto>;
                 }
@@ -1257,7 +1138,7 @@ export class Client {
         }));
     }
 
-    protected processGetSubscriptionUsage(response: HttpResponseBase): Observable<UsageInfoDto> {
+    protected processGetUsage(response: HttpResponseBase): Observable<UsageInfoDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -1285,70 +1166,11 @@ export class Client {
     }
 
     /**
-     * Cancel subscription auto-renewal (stops auto-renewal after current period)
-     * @return No Content
-     */
-    cancelSubscription(body: CancelSubscriptionRequest, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/Subscriptions/admin/cancel";
-        url_ = url_.replace(/[?&]$/, "");
-
-        const content_ = JSON.stringify(body);
-
-        let options_ : any = {
-            body: content_,
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Content-Type": "application/json",
-            })
-        };
-
-        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processCancelSubscription(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processCancelSubscription(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<void>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<void>;
-        }));
-    }
-
-    protected processCancelSubscription(response: HttpResponseBase): Observable<void> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return _observableOf(null as any);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
      * Create new subscription with first period (SuperAdmin only)
      * @return Created
      */
     createSubscription(body: CreateSubscriptionCommand, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform";
+        let url_ = this.baseUrl + "/api/Subscriptions";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1415,8 +1237,8 @@ export class Client {
      * Record manual payment (SuperAdmin only)
      * @return Created
      */
-    recordPayment(body: RecordPaymentRequest, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform/record-payment";
+    recordPayment(body: RecordPaymentCommand, httpContext?: HttpContext): Observable<number> {
+        let url_ = this.baseUrl + "/api/Subscriptions/record-payment";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1477,8 +1299,8 @@ export class Client {
      * Upgrade/downgrade subscription plan (SuperAdmin only)
      * @return No Content
      */
-    upgradeSubscription(body: UpgradeSubscriptionRequest, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/Subscriptions/platform/upgrade";
+    upgradeSubscription(body: UpgradeSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Subscriptions/upgrade";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1508,6 +1330,65 @@ export class Client {
     }
 
     protected processUpgradeSubscription(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Cancel subscription auto-renewal (stops auto-renewal after current period)
+     * @return No Content
+     */
+    cancelSubscription(body: CancelSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Subscriptions/cancel";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processCancelSubscription(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processCancelSubscription(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processCancelSubscription(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -3489,7 +3370,7 @@ export interface AccessTokenResponse {
 
 export type BillingCycle = "Monthly" | "Yearly";
 
-export interface CancelSubscriptionRequest {
+export interface CancelSubscriptionCommand {
     tenantId: number;
     reason: string | undefined;
 
@@ -3734,13 +3615,10 @@ export interface PaginatedListOfTenantDto {
 }
 
 export interface PaymentDto {
-    id: number;
-    tenantId: number;
     amount: number;
     paidAt: Date;
     paymentMethod: PaymentMethod;
     transactionReference: string | undefined;
-    invoiceUrl: string | undefined;
     notes: string | undefined;
 
     [key: string]: any;
@@ -3830,11 +3708,11 @@ export interface RecentTenantDto {
     [key: string]: any;
 }
 
-export interface RecordPaymentRequest {
+export interface RecordPaymentCommand {
     tenantId: number;
     amount: number;
-    paymentMethod: PaymentMethod;
     periodCount: number;
+    paymentMethod: PaymentMethod;
     transactionReference: string | undefined;
     notes: string | undefined;
 
@@ -3894,20 +3772,6 @@ export interface StoreDto {
     [key: string]: any;
 }
 
-export interface SubscriptionAlertDto {
-    type: SubscriptionAlertType;
-    message: string;
-    severity: SubscriptionAlertSeverity;
-    timestamp: Date;
-    daysRemaining: number | undefined;
-
-    [key: string]: any;
-}
-
-export type SubscriptionAlertSeverity = "Info" | "Warning" | "Error";
-
-export type SubscriptionAlertType = "PaymentDue" | "GracePeriod" | "Suspended" | "Inactive" | "CancellationScheduled";
-
 export interface SubscriptionDetailDto {
     subscription: SubscriptionDto;
     periods: SubscriptionPeriodDto[];
@@ -3925,28 +3789,18 @@ export interface SubscriptionDetailDto {
 
 export interface SubscriptionDto {
     id: number;
-    tenantId: number;
     plan: SubscriptionPlan;
     billingCycle: BillingCycle;
-    startedAt: Date;
-    cancelAtPeriodEnd: boolean;
-    cancellationReason: string | undefined;
-    created: Date;
 
     [key: string]: any;
 }
 
 export interface SubscriptionPeriodDto {
-    id: number;
-    subscriptionId: number;
     periodStart: Date;
     periodEnd: Date;
-    gracePeriodEnd: Date;
     amount: number;
     planSnapshot: SubscriptionPlan;
     isTrial: boolean;
-    paymentId: number | undefined;
-    created: Date;
 
     [key: string]: any;
 }
@@ -4061,7 +3915,7 @@ export interface UpdateUserProfileCommand {
     [key: string]: any;
 }
 
-export interface UpgradeSubscriptionRequest {
+export interface UpgradeSubscriptionCommand {
     tenantId: number;
     newPlan: SubscriptionPlan;
     newBillingCycle: BillingCycle;

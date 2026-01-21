@@ -13,20 +13,20 @@ public class TenantCategorySettings : EndpointGroupBase
         groupBuilder
             .MapGet(GetTenantCategorySettings, "tenant-category-settings")
             .WithSummary("Get tenant-specific category profit margin overrides")
-            .Produces<List<TenantCategorySettingDto>>(200)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .Produces<List<TenantCategorySettingDto>>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateTenantCategorySetting, "tenant-category-settings")
             .WithSummary("Update tenant-specific profit margin for a category")
-            .Produces(204)
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(RemoveTenantCategorySetting, "tenant-category-settings/{categoryId:int}")
             .WithSummary("Remove tenant-specific profit margin override")
-            .Produces(204)
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
@@ -43,12 +43,12 @@ public class TenantCategorySettings : EndpointGroupBase
     )
     {
         var result = await sender.Send(command);
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     private static async Task<IResult> RemoveTenantCategorySetting(ISender sender, int categoryId)
     {
         var result = await sender.Send(new RemoveTenantCategorySettingCommand { CategoryId = categoryId });
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

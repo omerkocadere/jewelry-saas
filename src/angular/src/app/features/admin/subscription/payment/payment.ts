@@ -104,6 +104,7 @@ export class SubscriptionPayment {
       accessLevel: sub.accessLevel,
       usage: sub.usage,
       paidUntilDate: sub.paidUntilDate,
+      currentPeriodEnd: sub.currentPeriod?.periodEnd,
     };
   });
 
