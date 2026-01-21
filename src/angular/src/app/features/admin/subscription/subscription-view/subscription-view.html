@@ -21,10 +21,7 @@
   </p-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
-    <app-page-header
-      title="Abonelik Yönetimi"
-      subtitle="Abonelik bilgilerinizi görüntüleyin ve yönetin"
-    >
+    <app-page-header title="Abonelik Bilgileri" subtitle="Abonelik bilgilerinizi görüntüleyin">
       @if (sessionStore.isTenantAdmin()) {
         <ng-template #actions>
           <p-button label="Ödeme Yap" icon="pi pi-credit-card" />
@@ -110,7 +107,12 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4 items-center">
                   <div class="text-gray-600">Erişim :</div>
-                  <p-tag [value]="data.accessLevel" [rounded]="true" class="max-w-48 p-0" />
+                  <p-tag
+                    [value]="data.accessLevel.label"
+                    [severity]="data.accessLevel.severity"
+                    [rounded]="true"
+                    class="max-w-48 p-0"
+                  />
                 </div>
                 @if (data.isTrial) {
                   <div>

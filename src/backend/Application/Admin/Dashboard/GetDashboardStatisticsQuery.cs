@@ -1,4 +1,7 @@
 using System.Globalization;
+using KuyumSmart.Application.Platform.Dashboard;
+using KuyumSmart.Domain.Subscriptions;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Admin.Dashboard;
 
@@ -10,9 +13,12 @@ public record GetDashboardStatisticsQuery : IQuery<DashboardStatisticsDto>;
 public class GetDashboardStatisticsQueryHandler(
     IApplicationDbContext dbContext,
     IUserManager userManager,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    IOptions<SubscriptionOptions> subscriptionOptions
 ) : IQueryHandler<GetDashboardStatisticsQuery, DashboardStatisticsDto>
 {
+    private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
+
     public async Task<Result<DashboardStatisticsDto>> Handle(
         GetDashboardStatisticsQuery request,
         CancellationToken cancellationToken
@@ -29,33 +35,86 @@ public class GetDashboardStatisticsQueryHandler(
 
         var tenantStats = await dbContext
             .Tenants.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(t => !t.IsDeleted)
             .GroupBy(_ => 1)
             .Select(g => new
             {
                 Total = g.Count(),
-                Active = g.Count(t => t.IsActive),
-                Inactive = g.Count(t => !t.IsActive),
                 NewLast7Days = g.Count(t => t.Created >= sevenDaysAgo),
                 NewLast30Days = g.Count(t => t.Created >= thirtyDaysAgo),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var totalStores = await dbContext
-            .Stores.AsNoTracking()
-            .IgnoreQueryFilters()
-            .CountAsync(s => !s.IsDeleted, cancellationToken);
+        var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(s => !s.IsDeleted, cancellationToken);
 
-        var totalProducts = await dbContext
-            .Products.AsNoTracking()
-            .IgnoreQueryFilters()
-            .CountAsync(p => !p.IsDeleted, cancellationToken);
+        var totalProducts = await dbContext.Products.AsNoTracking().CountAsync(p => !p.IsDeleted, cancellationToken);
 
         // User statistics from UserManager
         var totalUsers = await userManager.CountAllUsersAsync();
         var newUsersLast7Days = await userManager.CountUsersCreatedAfterAsync(sevenDaysAgo);
         var newUsersLast30Days = await userManager.CountUsersCreatedAfterAsync(thirtyDaysAgo);
+
+        // ============================================================
+        // Subscription Health Statistics
+        // ============================================================
+
+        var today = DateOnly.FromDateTime(now.DateTime);
+
+        // Load active subscriptions with their periods (domain entities)
+        // Use domain logic instead of duplicating status calculation
+        var subscriptions = await dbContext
+            .Subscriptions.AsNoTracking()
+            .Include(s => s.Periods)
+            .Where(s => s.EndedAt == null) // Only active subscriptions
+            .ToListAsync(cancellationToken);
+
+        var activeCount = 0;
+        var overdueCount = 0;
+        var suspendedCount = 0;
+        var inactiveCount = 0;
+
+        var basicCount = 0;
+        var proCount = 0;
+        var enterpriseCount = 0;
+
+        foreach (var subscription in subscriptions)
+        {
+            // Count by plan
+            switch (subscription.Plan)
+            {
+                case SubscriptionPlan.Basic:
+                    basicCount++;
+                    break;
+                case SubscriptionPlan.Pro:
+                    proCount++;
+                    break;
+                case SubscriptionPlan.Enterprise:
+                    enterpriseCount++;
+                    break;
+            }
+
+            // Use domain method for status calculation (DRY - single source of truth)
+            var (status, _) = subscription.GetCurrentStatus(
+                suspensionBufferDays: _suspensionPeriodDays,
+                referenceDate: today
+            );
+
+            // Count by status
+            switch (status)
+            {
+                case SubscriptionStatus.Active:
+                    activeCount++;
+                    break;
+                case SubscriptionStatus.Overdue:
+                    overdueCount++;
+                    break;
+                case SubscriptionStatus.Suspended:
+                    suspendedCount++;
+                    break;
+                case SubscriptionStatus.Inactive:
+                    inactiveCount++;
+                    break;
+            }
+        }
 
         // ============================================================
         // Monthly Chart Data (last 12 months)
@@ -95,7 +154,6 @@ public class GetDashboardStatisticsQueryHandler(
             {
                 t.Id,
                 t.Name,
-                t.IsActive,
                 t.Created,
                 StoreCount = t.Stores.Count(s => !s.IsDeleted),
             })
@@ -109,7 +167,6 @@ public class GetDashboardStatisticsQueryHandler(
             {
                 Id = t.Id,
                 Name = t.Name,
-                IsActive = t.IsActive,
                 Created = t.Created,
                 StoreCount = t.StoreCount,
                 UserCount = userCounts.GetValueOrDefault(t.Id, 0),
@@ -124,8 +181,6 @@ public class GetDashboardStatisticsQueryHandler(
             new DashboardStatisticsDto
             {
                 TotalTenants = tenantStats?.Total ?? 0,
-                ActiveTenants = tenantStats?.Active ?? 0,
-                InactiveTenants = tenantStats?.Inactive ?? 0,
                 TotalUsers = totalUsers,
                 TotalStores = totalStores,
                 TotalProducts = totalProducts,
@@ -133,6 +188,13 @@ public class GetDashboardStatisticsQueryHandler(
                 NewTenantsLast30Days = tenantStats?.NewLast30Days ?? 0,
                 NewUsersLast7Days = newUsersLast7Days,
                 NewUsersLast30Days = newUsersLast30Days,
+                ActiveSubscriptions = activeCount,
+                OverdueSubscriptions = overdueCount,
+                SuspendedSubscriptions = suspendedCount,
+                InactiveSubscriptions = inactiveCount,
+                BasicPlanCount = basicCount,
+                ProPlanCount = proCount,
+                EnterprisePlanCount = enterpriseCount,
                 MonthlyTenantRegistrations = monthlyTenantRegistrations,
                 MonthlyUserRegistrations = monthlyUserRegistrations,
                 RecentTenants = recentTenants,

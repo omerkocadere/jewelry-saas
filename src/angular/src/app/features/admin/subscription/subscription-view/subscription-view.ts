@@ -41,6 +41,7 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
 import {
+  getAccessLevelDisplay,
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
   getPaymentMethodLabel,
@@ -194,7 +195,9 @@ export class SubscriptionView {
       isTrial: sub.currentPeriod?.isTrial ?? false,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
-      accessLevel: sub.accessLevel,
+      accessLevel: {
+        ...getAccessLevelDisplay(sub.accessLevel),
+      },
       usage: sub.usage,
       periods:
         sub.periods?.map((p) => {

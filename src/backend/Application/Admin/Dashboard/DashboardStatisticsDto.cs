@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Admin.Dashboard;
+namespace KuyumSmart.Application.Platform.Dashboard;
 
 /// <summary>
 /// Dashboard statistics for SuperAdmin overview.
@@ -9,39 +9,43 @@ public record DashboardStatisticsDto
     // Summary Statistics
     // ============================================================
 
-    /// <summary>Total number of tenants in the system.</summary>
     public int TotalTenants { get; init; }
-
-    /// <summary>Number of active tenants.</summary>
-    public int ActiveTenants { get; init; }
-
-    /// <summary>Number of inactive tenants.</summary>
-    public int InactiveTenants { get; init; }
-
-    /// <summary>Total number of users across all tenants.</summary>
     public int TotalUsers { get; init; }
-
-    /// <summary>Total number of stores across all tenants.</summary>
     public int TotalStores { get; init; }
-
-    /// <summary>Total number of products across all tenants.</summary>
     public int TotalProducts { get; init; }
 
     // ============================================================
     // Growth Statistics (for summary cards)
     // ============================================================
 
-    /// <summary>New tenants registered in the last 7 days.</summary>
     public int NewTenantsLast7Days { get; init; }
-
-    /// <summary>New tenants registered in the last 30 days.</summary>
     public int NewTenantsLast30Days { get; init; }
-
-    /// <summary>New users registered in the last 7 days.</summary>
     public int NewUsersLast7Days { get; init; }
-
-    /// <summary>New users registered in the last 30 days.</summary>
     public int NewUsersLast30Days { get; init; }
+
+    // ============================================================
+    // Subscription Health (for SuperAdmin monitoring)
+    // ============================================================
+
+    /// <summary>Number of active subscriptions.</summary>
+    public int ActiveSubscriptions { get; init; }
+
+    /// <summary>Number of overdue subscriptions (grace period).</summary>
+    public int OverdueSubscriptions { get; init; }
+
+    /// <summary>Number of suspended subscriptions (read-only access).</summary>
+    public int SuspendedSubscriptions { get; init; }
+
+    /// <summary>Number of inactive subscriptions (payment-only access).</summary>
+    public int InactiveSubscriptions { get; init; }
+
+    // ============================================================
+    // Subscription Plan Distribution
+    // ============================================================
+
+    public int BasicPlanCount { get; init; }
+    public int ProPlanCount { get; init; }
+    public int EnterprisePlanCount { get; init; }
 
     // ============================================================
     // Chart Data
@@ -80,7 +84,6 @@ public record RecentTenantDto
 {
     public int Id { get; init; }
     public string Name { get; init; } = string.Empty;
-    public bool IsActive { get; init; }
     public DateTimeOffset Created { get; init; }
     public int UserCount { get; init; }
     public int StoreCount { get; init; }
