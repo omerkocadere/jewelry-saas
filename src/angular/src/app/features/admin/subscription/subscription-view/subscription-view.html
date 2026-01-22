@@ -46,7 +46,6 @@
     </p-card>
   } @else if (displayData(); as data) {
     <!-- Tabbed Interface -->
-
     <p-tabs [value]="activeTab()" (activeIndexChange)="activeTab.set($any($event))">
       <p-tablist>
         @for (tab of tabs(); track tab.value) {
@@ -216,63 +215,8 @@
             }
           </p-tabpanel>
 
-          <!-- Tab 3: Create Subscription (SuperAdmin only) -->
+          <!-- Tab 3: Record Payment (SuperAdmin only) -->
           <p-tabpanel [value]="3">
-            <form [formGroup]="createForm" class="space-y-4 mt-4">
-              <div>
-                <p-floatlabel variant="on">
-                  <p-select
-                    id="plan"
-                    formControlName="plan"
-                    [options]="planOptions"
-                    optionLabel="label"
-                    optionValue="value"
-                    class="min-w-50"
-                    appendTo="body"
-                  >
-                    <ng-template let-option pTemplate="item">
-                      <div class="flex flex-col">
-                        <div class="font-semibold">{{ option.label }}</div>
-                        <div class="text-sm text-surface-500">{{ option.description }}</div>
-                      </div>
-                    </ng-template>
-                  </p-select>
-                  <label for="plan">Plan</label>
-                </p-floatlabel>
-              </div>
-
-              <div class="flex items-center gap-4">
-                <div class="text-sm font-medium text-surface-700">Faturalama Döngüsü</div>
-                <div class="flex gap-4">
-                  @for (option of billingCycleOptions; track option.value) {
-                    <div class="flex items-center gap-2">
-                      <p-radiobutton
-                        [inputId]="option.value"
-                        [value]="option.value"
-                        formControlName="billingCycle"
-                      />
-                      <label [for]="option.value">{{ option.label }}</label>
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <p-checkbox formControlName="isTrial" inputId="isTrial" [binary]="true" />
-                <label for="isTrial" class="text-sm font-medium">Deneme sürümü</label>
-              </div>
-
-              <p-button
-                label="Abonelik Oluştur"
-                icon="pi pi-plus"
-                (onClick)="createSubscription()"
-                [loading]="isSubmitting()"
-              />
-            </form>
-          </p-tabpanel>
-
-          <!-- Tab 4: Record Payment (SuperAdmin only) -->
-          <p-tabpanel [value]="4">
             <!-- Current Subscription State -->
             <div class="grid grid-cols-2 gap-4 bg-surface-50 p-4 rounded-lg mb-4">
               <div>
@@ -407,8 +351,8 @@
             </form>
           </p-tabpanel>
 
-          <!-- Tab 5: Upgrade Plan (SuperAdmin only) -->
-          <p-tabpanel [value]="5">
+          <!-- Tab 3: Upgrade Plan (SuperAdmin only) -->
+          <p-tabpanel [value]="3">
             <form [formGroup]="upgradeForm" class="space-y-4">
               <!-- Current State -->
               <div class="grid grid-cols-2 gap-4 bg-surface-50 p-4 rounded-lg">
@@ -488,8 +432,8 @@
             </form>
           </p-tabpanel>
 
-          <!-- Tab 6: Actions (SuperAdmin only) -->
-          <p-tabpanel [value]="6">
+          <!-- Tab 4: Actions (SuperAdmin only) -->
+          <p-tabpanel [value]="4">
             <div class="p-4 border border-surface-200 rounded">
               <h4 class="font-semibold mb-2">Abonelik İptal</h4>
               <p class="text-sm text-surface-600 mb-3">
@@ -507,7 +451,70 @@
         }
       </p-tabpanels>
     </p-tabs>
+  } @else if (sessionStore.isSuperAdmin()) {
+    <!-- No subscription - SuperAdmin can create one -->
+    <div class="text-center py-6 max-w-sm mx-auto">
+      <i class="pi pi-inbox text-6xl text-surface-400 mb-4"></i>
+      <h3 class="text-xl font-semibold mb-2">Henüz Abonelik Yok</h3>
+      <p class="text-surface-600 mb-6">Bu kiracı için henüz bir abonelik oluşturulmamış</p>
+    </div>
+
+    <!-- Create Subscription Form -->
+    <div class="max-w-sm mx-auto">
+      <form [formGroup]="createForm" class="space-y-3">
+        <p-floatlabel variant="on">
+          <p-select
+            id="plan"
+            formControlName="plan"
+            [options]="planOptions"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            appendTo="body"
+          >
+            <ng-template let-option pTemplate="item">
+              <div class="flex flex-col">
+                <div class="font-semibold">{{ option.label }}</div>
+                <div class="text-sm text-surface-500">{{ option.description }}</div>
+              </div>
+            </ng-template>
+          </p-select>
+          <label for="plan">Plan</label>
+        </p-floatlabel>
+
+        <div class="flex items-center gap-4">
+          <div class="text-sm font-medium text-surface-700">Faturalama Döngüsü</div>
+          <div class="flex gap-4">
+            @for (option of billingCycleOptions; track option.value) {
+              <div class="flex items-center gap-2">
+                <p-radiobutton
+                  [inputId]="option.value"
+                  [value]="option.value"
+                  formControlName="billingCycle"
+                />
+                <label [for]="option.value">{{ option.label }}</label>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 p-4 border border-surface-200 rounded-lg bg-surface-50">
+          <p-checkbox formControlName="isTrial" [binary]="true" inputId="isTrial" />
+          <label for="isTrial" class="cursor-pointer flex-1">
+            <div class="font-medium">Deneme süresi ile oluştur</div>
+          </label>
+        </div>
+
+        <p-button
+          label="Abonelik Oluştur"
+          icon="pi pi-plus"
+          (onClick)="createSubscription()"
+          [loading]="isSubmitting()"
+          styleClass="w-full"
+        />
+      </form>
+    </div>
   } @else {
-    <p-message severity="info">Abonelik bilgisi bulunamadı </p-message>
+    <p-message severity="info" class="mt-2">Abonelik bilgisi bulunamadı</p-message>
   }
 </ng-template>

@@ -1,7 +1,7 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
-using Mapster;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Subscriptions.GetByTenant;
@@ -44,14 +44,12 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.GetByTenantUnauthorized);
         }
 
-        // Fetch subscription with periods (need full entity for GetCurrentStatus domain logic)
+        // Fetch ACTIVE subscription with periods (need full entity for GetCurrentStatus domain logic)
+        // CRITICAL: Database constraint guarantees only one active subscription per tenant
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
-            .IgnoreQueryFilters(["TenantFilter"])
-            .Include(s => s.Periods)
-            .Where(s => s.TenantId == tenantId)
-            .OrderByDescending(s => s.StartedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+            .WhereActiveTenant(tenantId, PeriodIncludeStrategy.All)
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
         {
@@ -63,7 +61,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         // Projection for payments - only fetch needed columns from database
         var paymentsDto = await dbContext
-            .Payments.IgnoreQueryFilters(["TenantFilter"])
+            .Payments.AsNoTracking()
             .Where(p => p.TenantId == tenantId)
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);
@@ -94,25 +92,23 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // TenantAdmin only needs current period (already in currentPeriodDto)
         var periodsDto = currentUser.IsSuperAdmin ? subscription.Periods.Adapt<List<SubscriptionPeriodDto>>() : [];
 
-        // Days until expiry & Paid until date (based on LATEST PAID period's PeriodEnd)
+        // Days until expiry & Paid until date (based on LATEST PAID OR TRIAL period's PeriodEnd)
         int? daysUntilExpiry = null;
         DateOnly? paidUntilDate = null;
         if (currentStatus is SubscriptionStatus.Active or SubscriptionStatus.Overdue)
         {
-            var latestPaidPeriod = subscription
-                .Periods.Where(p => p.PaymentId != null)
-                .OrderByDescending(p => p.PeriodEnd)
-                .FirstOrDefault();
+            // Use domain method for consistent logic across queries
+            var latestValidPeriod = subscription.GetLatestValidPeriod();
 
-            if (latestPaidPeriod is not null)
+            if (latestValidPeriod is not null)
             {
-                daysUntilExpiry = latestPaidPeriod.GetDaysUntilExpiry(now);
-                paidUntilDate = latestPaidPeriod.PeriodEnd;
+                daysUntilExpiry = latestValidPeriod.GetDaysUntilExpiry(now);
+                paidUntilDate = latestValidPeriod.PeriodEnd;
             }
         }
 
         // Get current usage information
-        var usage = await subscriptionLimitService.GetCurrentUsageAsync(tenantId, cancellationToken);
+        var usage = await subscriptionLimitService.GetCurrentUsageAsync(tenantId);
 
         // Get standard price for current plan
         var standardPrice = subscriptionOptions.Value.GetMonthlyPrice(subscription.Plan);

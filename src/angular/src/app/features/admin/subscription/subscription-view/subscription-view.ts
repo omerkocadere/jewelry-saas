@@ -127,9 +127,6 @@ export class SubscriptionView {
 
   // Tab configuration based on role
   tabs = computed(() => {
-    const sub = this.subscription();
-    const hasSubscription = !!sub?.subscription;
-
     const baseTabs = [
       { label: 'Genel Bakış', value: 0, icon: 'pi-home', disabled: false },
       { label: 'Ödeme Geçmişi', value: 1, icon: 'pi-credit-card', disabled: false },
@@ -144,24 +141,18 @@ export class SubscriptionView {
           disabled: false,
         },
         {
-          label: 'Abonelik Oluştur',
-          value: 3,
-          icon: 'pi-plus',
-          disabled: hasSubscription,
-        },
-        {
           label: 'Ödeme Kaydet',
-          value: 4,
+          value: 3,
           icon: 'pi-money-bill',
           disabled: false,
         },
         {
           label: 'Plan Değiştir',
-          value: 5,
+          value: 4,
           icon: 'pi-arrow-up',
           disabled: false,
         },
-        { label: 'İşlemler', value: 6, icon: 'pi-cog', disabled: false },
+        { label: 'İşlemler', value: 5, icon: 'pi-cog', disabled: false },
       );
     }
 
@@ -219,7 +210,7 @@ export class SubscriptionView {
   createForm = this.fb.group({
     plan: ['Basic' as SubscriptionPlan, Validators.required],
     billingCycle: ['Monthly' as BillingCycle, Validators.required],
-    isTrial: [false],
+    isTrial: [true],
   });
 
   paymentForm = this.fb.group({
