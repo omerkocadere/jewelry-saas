@@ -1,4 +1,5 @@
 using System.Globalization;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Platform.Dashboard;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;

@@ -1296,11 +1296,11 @@ export class Client {
     }
 
     /**
-     * Upgrade/downgrade subscription plan (SuperAdmin only)
+     * Update subscription plan and/or billing cycle (SuperAdmin only)
      * @return No Content
      */
-    upgradeSubscription(body: UpgradeSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/Subscriptions/upgrade";
+    updateSubscription(body: UpdateSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Subscriptions/update";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -1316,11 +1316,11 @@ export class Client {
         };
 
         return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processUpgradeSubscription(response_);
+            return this.processUpdateSubscription(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processUpgradeSubscription(response_ as any);
+                    return this.processUpdateSubscription(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -1329,7 +1329,7 @@ export class Client {
         }));
     }
 
-    protected processUpgradeSubscription(response: HttpResponseBase): Observable<void> {
+    protected processUpdateSubscription(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -3879,6 +3879,14 @@ export interface UpdateProductCommand {
     [key: string]: any;
 }
 
+export interface UpdateSubscriptionCommand {
+    tenantId: number;
+    newPlan: SubscriptionPlan;
+    newBillingCycle: BillingCycle;
+
+    [key: string]: any;
+}
+
 export interface UpdateTenantCategorySettingCommand {
     categoryId: number;
     profitMargin: number;
@@ -3911,14 +3919,6 @@ export interface UpdateUserProfileCommand {
     lastName: string;
     phoneNumber: string | undefined;
     email: string;
-
-    [key: string]: any;
-}
-
-export interface UpgradeSubscriptionCommand {
-    tenantId: number;
-    newPlan: SubscriptionPlan;
-    newBillingCycle: BillingCycle;
 
     [key: string]: any;
 }

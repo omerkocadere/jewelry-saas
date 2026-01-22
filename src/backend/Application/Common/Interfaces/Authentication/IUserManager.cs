@@ -21,19 +21,13 @@ public interface IUserManager
     /// Email is used as both email and username (Identity API default behavior).
     /// Returns the new user's ID on success.
     /// </summary>
-    Task<Result<int>> CreateUserAsync(string email, string password, string firstName = "", string lastName = "");
-
-    /// <summary>
-    /// Create a new user with email, password, and tenant association.
-    /// Used during registration to create a user belonging to a specific tenant.
-    /// Returns the new user's ID on success.
-    /// </summary>
-    Task<Result<int>> CreateUserWithTenantAsync(
+    Task<Result<int>> CreateUserAsync(
         string email,
         string password,
-        int tenantId,
         string firstName = "",
-        string lastName = ""
+        string lastName = "",
+        string? phoneNumber = null,
+        int? tenantId = null
     );
 
     /// <summary>
@@ -41,6 +35,12 @@ public interface IUserManager
     /// Used for rollback scenarios (e.g., registration failure after user creation).
     /// </summary>
     Task<Result> DeleteUserAsync(int userId);
+
+    /// <summary>
+    /// Delete a user using an already loaded user instance.
+    /// Avoids redundant database lookup when user is already fetched.
+    /// </summary>
+    Task<Result> DeleteUserAsync(IUser user);
 
     /// <summary>
     /// Add user to a role.
@@ -53,6 +53,13 @@ public interface IUserManager
     Task<IList<string>> GetRolesAsync(int userId);
 
     /// <summary>
+    /// Get roles for multiple users in a single batch query.
+    /// Avoids N+1 query problem when loading roles for many users.
+    /// Returns dictionary mapping userId to list of role names.
+    /// </summary>
+    Task<Dictionary<int, IList<string>>> GetRolesForUsersBatchAsync(List<int> userIds);
+
+    /// <summary>
     /// Check if a role exists.
     /// </summary>
     Task<bool> RoleExistsAsync(string role);
@@ -63,10 +70,50 @@ public interface IUserManager
     Task<Result> EnsureRoleExistsAsync(string role);
 
     /// <summary>
-    /// Update user's tenant association.
-    /// Used by SuperAdmin to move users between tenants.
+    /// Update user profile information.
+    /// Returns updated user on success.
     /// </summary>
-    Task<Result> UpdateUserTenantAsync(int userId, int? tenantId);
+    Task<Result<IUser>> UpdateUserProfileAsync(
+        int userId,
+        string firstName,
+        string lastName,
+        string? phoneNumber,
+        string email
+    );
+
+    /// <summary>
+    /// Update user profile information using an already loaded user instance.
+    /// Avoids redundant database lookup when user is already fetched.
+    /// Returns updated user on success.
+    /// </summary>
+    Task<Result<IUser>> UpdateUserProfileAsync(
+        IUser user,
+        string firstName,
+        string lastName,
+        string? phoneNumber,
+        string email
+    );
+
+    /// <summary>
+    /// Change user password.
+    /// Validates old password and updates to new password.
+    /// Automatically updates SecurityStamp to invalidate all refresh tokens.
+    /// </summary>
+    Task<Result> ChangeUserPasswordAsync(int userId, string oldPassword, string newPassword);
+
+    /// <summary>
+    /// Admin resets user password using an already loaded user instance.
+    /// Avoids redundant database lookup when user is already fetched.
+    /// Updates SecurityStamp to logout user from all devices.
+    /// </summary>
+    Task<Result> AdminResetPasswordAsync(IUser user, string newPassword);
+
+    /// <summary>
+    /// Update user's role using an already loaded user instance.
+    /// Avoids redundant database lookup when user is already fetched.
+    /// Removes all current roles and assigns new role.
+    /// </summary>
+    Task<Result> UpdateUserRoleAsync(IUser user, string newRole);
 
     /// <summary>
     /// Count users belonging to a specific tenant.

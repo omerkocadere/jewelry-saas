@@ -18,7 +18,7 @@ import {
   PaymentMethod,
   RecordPaymentCommand,
   SubscriptionPlan,
-  UpgradeSubscriptionCommand,
+  UpdateSubscriptionCommand,
 } from '@core/api/api-client';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
@@ -406,7 +406,7 @@ export class SubscriptionView {
 
     if (!this.validateTenantId()) return;
 
-    const command: UpgradeSubscriptionCommand = {
+    const command: UpdateSubscriptionCommand = {
       tenantId: this.tenantId() ?? 0,
       newPlan: this.upgradeForm.value.newPlan!,
       newBillingCycle: this.upgradeForm.value.newBillingCycle!,
@@ -414,7 +414,7 @@ export class SubscriptionView {
 
     this.isSubmitting.set(true);
     this.client
-      .upgradeSubscription(command)
+      .updateSubscription(command)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {

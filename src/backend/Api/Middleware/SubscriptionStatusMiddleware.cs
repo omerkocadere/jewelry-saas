@@ -203,20 +203,17 @@ public sealed partial class SubscriptionStatusMiddleware(
         ReadOnlyPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
 
     [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Suspended user attempted write operation. TenantId: {TenantId}, Path: {Path}, Method: {Method}"
+        LogLevel.Warning,
+        "Suspended user attempted write operation. TenantId: {TenantId}, Path: {Path}, Method: {Method}"
     )]
     private static partial void LogSuspendedWriteAttempt(ILogger logger, int tenantId, string path, string method);
 
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Inactive subscription access attempt. TenantId: {TenantId}, Path: {Path}"
-    )]
+    [LoggerMessage(LogLevel.Warning, "Inactive subscription access attempt. TenantId: {TenantId}, Path: {Path}")]
     private static partial void LogInactiveAccessAttempt(ILogger logger, int tenantId, string path);
 
     [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "Unhandled AccessLevel encountered. TenantId: {TenantId}, AccessLevel: {AccessLevel}, Path: {Path}"
+        LogLevel.Error,
+        "Unhandled AccessLevel encountered. TenantId: {TenantId}, AccessLevel: {AccessLevel}, Path: {Path}"
     )]
     private static partial void LogUnhandledAccessLevel(
         ILogger logger,

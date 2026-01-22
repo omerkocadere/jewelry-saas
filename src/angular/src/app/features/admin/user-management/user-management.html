@@ -14,6 +14,9 @@
       />
     </ng-template>
     <ng-container *ngTemplateOutlet="productContent" />
+    <ng-template pTemplate="footer">
+      <p-button label="Kapat" severity="secondary" (onClick)="visible.set(false)"></p-button>
+    </ng-template>
   </p-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
@@ -41,7 +44,7 @@
   <p-table [value]="enrichedUsers()" [loading]="loading()" [rowHover]="true">
     <ng-template #header>
       <tr>
-        <th pSortableColumn="firstName" scope="col">İsim <p-sortIcon field="firstName" /></th>
+        <th pSortableColumn="firstName" scope="col">Ad <p-sortIcon field="firstName" /></th>
         <th pSortableColumn="lastName" scope="col">Soyad <p-sortIcon field="lastName" /></th>
         <th scope="col">E-posta</th>
         <th scope="col">Telefon</th>

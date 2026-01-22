@@ -1,6 +1,8 @@
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.SubscriptionPeriods;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -18,6 +20,17 @@ public interface IApplicationDbContext
     DbSet<TenantCategorySetting> TenantCategorySettings { get; }
     DbSet<ProductImage> ProductImages { get; }
     DbSet<OrphanedS3Image> OrphanedS3Images { get; }
+
+    // Subscription entities
+    DbSet<Subscription> Subscriptions { get; }
+    DbSet<SubscriptionPeriod> SubscriptionPeriods { get; }
+    DbSet<Payment> Payments { get; }
+
+    /// <summary>
+    /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).
+    /// Cast to ApplicationUser in Infrastructure layer when needed.
+    /// </summary>
+    IQueryable<IUser> Users { get; }
 
     /// <summary>
     /// Provides access to database-related information and operations (for execution strategy).
