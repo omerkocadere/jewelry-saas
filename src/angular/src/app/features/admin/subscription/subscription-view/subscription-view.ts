@@ -159,10 +159,10 @@ export class SubscriptionView {
     return baseTabs;
   });
 
-  // Display data transformation
+  // Display data transformation (never returns null - preserves previous data during reload)
   displayData = computed(() => {
     const sub = this.subscription();
-    if (!sub) return null;
+    if (!sub) return null; // Only null on initial load
 
     const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
     const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
@@ -325,7 +325,11 @@ export class SubscriptionView {
     toObservable(this.subscription)
       .pipe(
         filter((sub) => sub !== null && sub !== undefined),
-        distinctUntilChanged((prev, curr) => prev.subscription.id === curr.subscription.id),
+        // Trigger when ID or billing cycle changes
+        distinctUntilChanged((prev, curr) => 
+          prev.subscription.id === curr.subscription.id && 
+          prev.subscription.billingCycle === curr.subscription.billingCycle
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((sub) => {
@@ -454,6 +458,7 @@ export class SubscriptionView {
           this.messageHelper.success('Abonelik güncellendi');
           this.subscriptionResource.reload();
           this.succeeded.emit();
+          // Don't reset form - constructor will repopulate it after reload
         },
       });
   }

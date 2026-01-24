@@ -32,12 +32,17 @@ public sealed class GetUsageQueryHandler(
         {
             tenantId = currentUser.TenantId!.Value;
         }
+        else
+        {
+            // Unauthorized: User is neither SuperAdmin nor TenantAdmin
+            return Result.Failure<UsageInfoDto>(SubscriptionErrors.GetByTenantUnauthorized);
+        }
 
         // Get ACTIVE subscription to determine current plan
         // CRITICAL: Every tenant MUST have an active subscription to query usage
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
-            .WhereActiveTenant(request.TenantId, PeriodIncludeStrategy.None)
+            .WhereActiveTenant(tenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -45,7 +50,7 @@ public sealed class GetUsageQueryHandler(
             return Result.Failure<UsageInfoDto>(SubscriptionErrors.NotFound);
         }
 
-        var usage = await limitService.GetCurrentUsageAsync(request.TenantId);
+        var usage = await limitService.GetCurrentUsageAsync(tenantId);
 
         var dto = new UsageInfoDto
         {

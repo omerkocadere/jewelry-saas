@@ -71,17 +71,13 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        // Current Period: Find the period containing TODAY (based on PeriodStart/PeriodEnd)
-        // If null, there's a data integrity issue - no defensive fallback
-
-        var currentPeriod = subscription
-            .Periods.Where(p => now >= p.PeriodStart && now <= p.PeriodEnd)
-            .OrderByDescending(p => p.PeriodStart)
-            .FirstOrDefault();
+        // Current Period: Find period containing TODAY (including grace/suspension buffer)
+        // Use domain method for consistent logic - includes grace and suspension periods
+        var currentPeriod = subscription.GetCurrentPeriod(_suspensionPeriodDays, now);
 
         if (currentPeriod == null)
         {
-            // Data integrity issue: No current period found for today
+            // Data integrity issue: No current period found for today (even with grace/suspension buffer)
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.CurrentPeriodNotFound);
         }
 
