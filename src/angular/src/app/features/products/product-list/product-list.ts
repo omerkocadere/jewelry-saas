@@ -101,7 +101,9 @@ export class ProductListComponent implements OnInit {
   });
 
   // Computed usage values
-  readonly productUsage = computed(() => this.usageResource.value());
+  readonly productUsage = computed(() =>
+    this.usageResource.hasValue() ? this.usageResource.value() : null,
+  );
 
   ngOnInit() {
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {

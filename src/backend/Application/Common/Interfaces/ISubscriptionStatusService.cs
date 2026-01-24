@@ -23,15 +23,13 @@ public interface ISubscriptionStatusService
 /// </summary>
 /// <param name="Status">Current subscription status</param>
 /// <param name="AccessLevel">Current access level</param>
-/// <param name="Plan">Current subscription plan (null if inactive)</param>
-/// <param name="DaysUntilPeriodEnd">Days until subscription period ends (negative if already ended, null if no period)</param>
-/// <param name="DaysUntilGraceEnd">Days until grace period ends (negative if already ended, null if no period)</param>
+/// <param name="Plan">Current subscription plan</param>
+/// <param name="DaysRemaining">Days remaining until status changes (meaning depends on Status: Active=period end, Overdue=grace end, Suspended=suspension end, Inactive=null). Always >= 0 when present.</param>
 /// <param name="IsTrial">Indicates if current period is a trial (for trial-specific messages)</param>
 public sealed record SubscriptionStatusInfo(
     SubscriptionStatus Status,
     AccessLevel AccessLevel,
     SubscriptionPlan Plan,
-    int? DaysUntilPeriodEnd,
-    int? DaysUntilGraceEnd,
+    int? DaysRemaining,
     bool IsTrial
 );

@@ -24,10 +24,14 @@ public sealed record SubscriptionStatusDto
     public required SubscriptionPlan Plan { get; init; }
 
     /// <summary>
-    /// Days until grace period ends (null if inactive or no active period)
-    /// Negative = expired, 0 = expires today, Positive = days remaining
+    /// Days remaining until status changes (meaning depends on Status: Active=period end, Overdue=grace end, Suspended=suspension end, Inactive=null). Always >= 0 when present.
     /// </summary>
-    public int? DaysUntilExpiry { get; init; }
+    public int? DaysRemaining { get; init; }
+
+    /// <summary>
+    /// Indicates if current period is a trial (for trial-specific messages)
+    /// </summary>
+    public bool IsTrial { get; init; }
 
     /// <summary>
     /// Standard price for current plan (monthly rate)

@@ -24,7 +24,7 @@ public static class CorsExtensions
                         .WithExposedHeaders(
                             "X-Subscription-Status",
                             "X-Access-Level",
-                            "X-Days-Until-Expiry",
+                            "X-Days-Remaining",
                             "X-Is-Trial"
                         );
                 }

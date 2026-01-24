@@ -32,7 +32,7 @@ public sealed partial class SubscriptionStatusMiddleware(
 {
     private const string HeaderSubscriptionStatus = "X-Subscription-Status";
     private const string HeaderAccessLevel = "X-Access-Level";
-    private const string HeaderDaysUntilExpiry = "X-Days-Until-Expiry";
+    private const string HeaderDaysRemaining = "X-Days-Remaining";
     private const string HeaderIsTrial = "X-Is-Trial";
 
     // Whitelist: Endpoints that are always accessible regardless of subscription status
@@ -47,7 +47,15 @@ public sealed partial class SubscriptionStatusMiddleware(
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
-    private static readonly string[] ReadOnlyPaths = ["/api/products", "/api/stores", "/api/users/profile"];
+    // Suspended users can view these resources but cannot modify them
+    private static readonly string[] ReadOnlyPaths =
+    [
+        "/api/products",
+        "/api/stores",
+        "/api/users", // View user list and profile
+        "/api/subscriptions", // View subscription status, usage, etc.
+        "/api/tenantcategorysettings", // View category settings
+    ];
 
     public async Task InvokeAsync(
         HttpContext context,
@@ -109,19 +117,9 @@ public sealed partial class SubscriptionStatusMiddleware(
         response.Headers.Append(HeaderAccessLevel, status.AccessLevel.ToString());
         response.Headers.Append(HeaderIsTrial, status.IsTrial.ToString().ToLowerInvariant());
 
-        // Send the appropriate days value based on status
-        // Active users care about PeriodEnd, Overdue/Suspended care about GraceEnd
-        var relevantDays = status.Status switch
-        {
-            SubscriptionStatus.Active => status.DaysUntilPeriodEnd,
-            SubscriptionStatus.Overdue or SubscriptionStatus.Suspended => status.DaysUntilGraceEnd,
-            _ => null,
-        };
-
-        if (relevantDays.HasValue)
-        {
-            response.Headers.Append(HeaderDaysUntilExpiry, relevantDays.Value.ToString());
-        }
+        // Append days remaining (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
+        if (status.DaysRemaining.HasValue)
+            response.Headers.Append(HeaderDaysRemaining, status.DaysRemaining.Value.ToString());
     }
 
     private async Task EnforceAccessPolicyAsync(HttpContext context, AccessLevel accessLevel, int tenantId)

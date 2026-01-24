@@ -21,7 +21,8 @@ export class SubscriptionStore {
   // status instead of assuming 'Active'.
   readonly #status = signal<SubscriptionStatus>('Active');
   readonly #accessLevel = signal<AccessLevel>('Full');
-  readonly #daysUntilExpiry = signal<number | null>(null);
+  // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
+  readonly #daysRemaining = signal<number | null>(null);
   readonly #isTrial = signal<boolean>(false);
 
   // Computed signals (derived state)
@@ -41,10 +42,10 @@ export class SubscriptionStore {
 
   readonly showNotification = computed(() => {
     const status = this.#status();
-    const days = this.#daysUntilExpiry();
+    const days = this.#daysRemaining();
 
     // Show banner if:
-    // 1. Active + ≤5 days until expiry (pre-expiry warning)
+    // 1. Active + ≤5 days remaining (pre-expiry warning)
     // 2. Overdue (grace period)
     // 3. Suspended (read-only mode)
     return (
@@ -88,7 +89,7 @@ export class SubscriptionStore {
    */
   readonly subsMessage = computed<{ title: string; message: string }>(() => {
     const status = this.#status();
-    const days = this.#daysUntilExpiry();
+    const days = this.#daysRemaining();
     const isTrial = this.#isTrial();
 
     // Generate Turkish messages based on status + days + trial
@@ -148,8 +149,8 @@ export class SubscriptionStore {
     this.#accessLevel.set(level);
   }
 
-  setDaysUntilExpiry(days: number | null): void {
-    this.#daysUntilExpiry.set(days);
+  setDaysRemaining(days: number | null): void {
+    this.#daysRemaining.set(days);
   }
 
   setIsTrial(isTrial: boolean): void {
@@ -160,12 +161,12 @@ export class SubscriptionStore {
   updateSubscriptionState(
     status: SubscriptionStatus,
     accessLevel: AccessLevel,
-    daysUntilExpiry: number | null,
-    isTrial: boolean = false
+    daysRemaining: number | null,
+    isTrial: boolean = false,
   ): void {
     this.#status.set(status);
     this.#accessLevel.set(accessLevel);
-    this.#daysUntilExpiry.set(daysUntilExpiry);
+    this.#daysRemaining.set(daysRemaining);
     this.#isTrial.set(isTrial);
   }
 
@@ -173,7 +174,7 @@ export class SubscriptionStore {
   reset(): void {
     this.#status.set('Active');
     this.#accessLevel.set('Full');
-    this.#daysUntilExpiry.set(null);
+    this.#daysRemaining.set(null);
     this.#isTrial.set(false);
   }
 }
