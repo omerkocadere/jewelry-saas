@@ -326,9 +326,10 @@ export class SubscriptionView {
       .pipe(
         filter((sub) => sub !== null && sub !== undefined),
         // Trigger when ID or billing cycle changes
-        distinctUntilChanged((prev, curr) => 
-          prev.subscription.id === curr.subscription.id && 
-          prev.subscription.billingCycle === curr.subscription.billingCycle
+        distinctUntilChanged(
+          (prev, curr) =>
+            prev.subscription.id === curr.subscription.id &&
+            prev.subscription.billingCycle === curr.subscription.billingCycle,
         ),
         takeUntilDestroyed(this.destroyRef),
       )
