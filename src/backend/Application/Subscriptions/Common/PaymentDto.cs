@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Domain.Payments;
 
 namespace KuyumSmart.Application.Subscriptions.Common;
 

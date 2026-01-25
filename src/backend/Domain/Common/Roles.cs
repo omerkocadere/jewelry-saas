@@ -15,12 +15,12 @@ public static class Roles
     /// Tenant administrator with full access within their tenant.
     /// Can manage all tenant-specific data and users.
     /// </summary>
-    public const string Admin = "Admin";
+    public const string TenantAdmin = "TenantAdmin";
 
     /// <summary>
     /// Default role for registered users within a tenant.
     /// </summary>
-    public const string User = "User";
+    public const string TenantStaff = "TenantStaff";
 
     // ============================================================
     // Phase 2: Tenant-Scoped Roles (Future Implementation)
@@ -35,5 +35,5 @@ public static class Roles
     /// <summary>
     /// All available system roles.
     /// </summary>
-    public static readonly string[] AllRoles = [SuperAdmin, Admin, User];
+    public static readonly string[] AllRoles = [SuperAdmin, TenantAdmin, TenantStaff];
 }

@@ -14,4 +14,9 @@ public interface IUser
     int Id { get; set; }
     string? UserName { get; set; }
     string? Email { get; set; }
+    string FirstName { get; set; }
+    string LastName { get; set; }
+    string? PhoneNumber { get; set; }
+    int? TenantId { get; set; }
+    DateTimeOffset? LastLoginAt { get; set; }
 }

@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Subscriptions.Events;
+using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;
 

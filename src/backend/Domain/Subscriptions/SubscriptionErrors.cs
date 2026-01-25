@@ -6,6 +6,11 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 public static class SubscriptionErrors
 {
+    public static readonly Error CurrentPeriodNotFound = Error.Problem(
+        "Subscription.CurrentPeriod.NotFound",
+        "Aboneliğin bugünkü tarihi kapsayan aktif bir dönemi bulunamadı. Veri bütünlüğü hatası."
+    );
+
     // Creation errors
     public static readonly Error InvalidStartDate = Error.Validation(
         "Subscription.Create.InvalidStartDate",
@@ -59,7 +64,18 @@ public static class SubscriptionErrors
         "Bu tarih aralığı için zaten bir fatura dönemi mevcut."
     );
 
+    public static Error BillingCycleAlreadySet(BillingCycle billingCycle) =>
+        Error.Validation(
+            "Subscription.BillingCycle.AlreadySet",
+            $"Subscription zaten {billingCycle} faturalama döngüsünde."
+        );
+
     // Cancellation errors
+    public static readonly Error AlreadyCancelled = Error.Conflict(
+        "Subscription.Cancel.AlreadyCancelled",
+        "Abonelik zaten iptal edilmiş. Tekrar iptal edilemez."
+    );
+
     public static readonly Error SubscriptionAlreadyCancelled = Error.Conflict(
         "Subscription.Cancel.AlreadyCancelled",
         "Abonelik zaten iptal edilmiş."
@@ -123,6 +139,18 @@ public static class SubscriptionErrors
     public static readonly Error InvalidPlanChange = Error.Validation(
         "Subscription.InvalidPlanChange",
         "Geçersiz paket değişikliği. Yükseltme için üst paketi, düşürme için alt paketi seçin."
+    );
+
+    // Update errors
+    public static readonly Error UpdateNoChange = Error.Validation(
+        "Subscription.Update.NoChange",
+        "En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü)."
+    );
+
+    // Authorization errors
+    public static readonly Error GetByTenantUnauthorized = Error.Unauthorized(
+        "Subscription.GetByTenant.Unauthorized",
+        "You are not authorized to view subscription details."
     );
 
     // Feature gating errors

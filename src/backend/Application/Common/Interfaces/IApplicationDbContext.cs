@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
