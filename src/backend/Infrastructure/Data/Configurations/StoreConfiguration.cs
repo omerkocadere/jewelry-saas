@@ -15,7 +15,6 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
         builder.Property(s => s.Description).HasMaxLength(1000);
 
-        // NOTE:
         // NOTE: TenantId and IsDeleted indexes are added dynamically in ApplicationDbContext
 
         // Configure Products relationship
