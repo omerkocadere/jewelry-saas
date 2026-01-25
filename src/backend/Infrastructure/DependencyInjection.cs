@@ -26,11 +26,17 @@ public static class DependencyInjection
         // Register common infrastructure services
         services.AddMemoryCache();
 
+        // Distributed cache for subscription status (Redis-ready)
+        services.AddDistributedMemoryCache();
+
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ICacheService, MemoryCacheService>();
 
         // Multi-tenancy services
         services.AddScoped<ITenantService, TenantService>();
+
+        // Subscription services (SubscriptionLimitService is in Application layer)
+        services.AddScoped<ISubscriptionStatusService, CachedSubscriptionStatusService>();
 
         // Exchange rate service (V_Rates business logic in C#)
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
@@ -51,10 +57,17 @@ public static class DependencyInjection
         // Configuration options
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
         services
+            .AddOptions<SubscriptionOptions>()
+            .Bind(configuration.GetSection(SubscriptionOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
             .AddOptions<ExchangeRateOptions>()
             .Bind(configuration.GetSection(ExchangeRateOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
         services
             .AddOptions<ShortCodeOptions>()
             .Bind(configuration.GetSection(ShortCodeOptions.SectionName))
@@ -72,6 +85,7 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(ImageOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
         services.Configure<AwsOptions>(configuration.GetSection("AWS"));
 
         services.AddDatabase(configuration, env);

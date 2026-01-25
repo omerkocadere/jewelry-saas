@@ -93,6 +93,11 @@ public static class UserErrors
         "Şifre sıfırlama başarısız oldu. Lütfen tekrar deneyin."
     );
 
+    public static readonly Error AdminPasswordResetFailed = Error.Problem(
+        "User.AdminPasswordReset.Failed",
+        "Yönetici tarafından şifre sıfırlama başarısız oldu."
+    );
+
     public static readonly Error PasswordChangeFailed = Error.Problem(
         "User.Password.ChangeFailed",
         "Şifre değiştirme başarısız oldu. Lütfen mevcut şifrenizin doğru olduğundan emin olun."
@@ -130,6 +135,16 @@ public static class UserErrors
     public static readonly Error RoleRemovalFailed = Error.Problem(
         "User.Role.RemovalFailed",
         "Kullanıcıdan rol kaldırılamadı."
+    );
+
+    public static readonly Error UpdateRoleRemovalFailed = Error.Problem(
+        "User.UpdateRole.RemovalFailed",
+        "Kullanıcı rolü güncellenirken mevcut roller kaldırılamadı."
+    );
+
+    public static readonly Error UpdateRoleAdditionFailed = Error.Problem(
+        "User.UpdateRole.AdditionFailed",
+        "Kullanıcıya yeni rol atanırken hata oluştu."
     );
 
     // Email confirmation errors

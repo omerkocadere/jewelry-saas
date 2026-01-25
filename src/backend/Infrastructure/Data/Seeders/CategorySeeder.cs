@@ -29,7 +29,6 @@ public static class CategorySeeder
                 Name = "Yüzük",
                 Code = "YZK",
                 Description = "Altın yüzük çeşitleri - Kadın ve erkek yüzükleri",
-                DefaultProfitMargin = 22.0m,
                 DisplayOrder = 1,
             },
             new()
@@ -37,7 +36,6 @@ public static class CategorySeeder
                 Name = "Kolye",
                 Code = "KLY",
                 Description = "Altın kolye ve zincir modelleri",
-                DefaultProfitMargin = 20.0m,
                 DisplayOrder = 2,
             },
             new()
@@ -45,7 +43,6 @@ public static class CategorySeeder
                 Name = "Bilezik",
                 Code = "BLZ",
                 Description = "Altın bilezik çeşitleri - İnce ve kalın bilezikler",
-                DefaultProfitMargin = 18.0m,
                 DisplayOrder = 3,
             },
             new()
@@ -53,7 +50,6 @@ public static class CategorySeeder
                 Name = "Küpe",
                 Code = "KPE",
                 Description = "Altın küpe modelleri - Sallantılı, halka ve taşlı küpeler",
-                DefaultProfitMargin = 22.0m,
                 DisplayOrder = 4,
             },
             new()
@@ -61,7 +57,6 @@ public static class CategorySeeder
                 Name = "Set",
                 Code = "SET",
                 Description = "Takım setler - Kolye, küpe ve bilezik kombinasyonları",
-                DefaultProfitMargin = 19.0m,
                 DisplayOrder = 5,
             },
         };

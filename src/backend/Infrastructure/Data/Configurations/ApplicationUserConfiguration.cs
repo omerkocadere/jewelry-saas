@@ -16,7 +16,10 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     {
         // String properties
         builder.Property(u => u.FirstName).HasMaxLength(100);
-
         builder.Property(u => u.LastName).HasMaxLength(100);
+
+        // Identity properties - make non-nullable
+        builder.Property(u => u.NormalizedEmail).IsRequired();
+        builder.Property(u => u.NormalizedUserName).IsRequired();
     }
 }

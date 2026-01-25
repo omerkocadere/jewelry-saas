@@ -56,7 +56,7 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     /// <summary>
     /// Parent subscription.
     /// </summary>
-    public Subscription Subscription { get; set; } = null!;
+    public Subscription? Subscription { get; set; } 
 
     /// <summary>
     /// Payment that covers this period (null if unpaid).

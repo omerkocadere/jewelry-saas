@@ -32,6 +32,5 @@ public sealed record SubscriptionStatusDto
     /// <summary>
     /// Indicates if current period is a trial (for trial-specific messages)
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? IsTrial { get; init; }
+    public bool IsTrial { get; init; }
 }

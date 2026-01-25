@@ -2,8 +2,11 @@ using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.SubscriptionPeriods;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Identity;
@@ -43,6 +46,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantCategorySetting> TenantCategorySettings => Set<TenantCategorySetting>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
+
+    // Subscription entities
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<SubscriptionPeriod> SubscriptionPeriods => Set<SubscriptionPeriod>();
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    /// <summary>
+    /// Access to Identity Users as IQueryable<IUser>.
+    /// </summary>
+    IQueryable<IUser> IApplicationDbContext.Users => Set<ApplicationUser>();
 
     /// <summary>
     /// Current tenant ID from the tenant service.

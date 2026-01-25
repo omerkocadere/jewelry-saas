@@ -34,16 +34,15 @@ public class ApplicationUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(ClaimTypes.Surname, user.LastName));
         }
 
+        if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+        {
+            identity.AddClaim(new Claim(ClaimTypes.MobilePhone, user.PhoneNumber));
+        }
+
         // Add tenant ID claim (null for SuperAdmin users)
         if (user.TenantId.HasValue)
         {
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
-
-            // Add tenant name if tenant is loaded
-            if (user.Tenant is not null)
-            {
-                identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantNameClaimType, user.Tenant.Name));
-            }
         }
 
         return identity;

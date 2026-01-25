@@ -66,6 +66,7 @@ public static class IdentityServiceExtensions
             })
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddErrorDescriber<TurkishIdentityErrorDescriber>() // Turkish error messages
             .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
 
         // Configure Bearer Token options
