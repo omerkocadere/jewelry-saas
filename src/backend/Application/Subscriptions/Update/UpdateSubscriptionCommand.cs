@@ -54,10 +54,13 @@ public sealed class UpdateSubscriptionCommandHandler(IApplicationDbContext dbCon
             // Downgrade: mevcut veri korunur, yeni ekleme bloklanır eğer over-limit
             subscription.Plan = request.NewPlan;
 
-            // Update current period's plan snapshot for immediate effect
-            if (subscription.Periods.FirstOrDefault() is { } currentPeriod)
+            // Update ALL existing periods' plan snapshot
+            // Reason: When upgrading mid-period with advance payments, store owner collects price difference for all future periods
+            // Example: Jan-Mar paid (Basic 299₺ each), upgrade to Pro in Jan → Owner collects 700₺ for Feb + 700₺ for Mar
+            // All periods must reflect Pro plan since full Pro price has been collected
+            foreach (var period in subscription.Periods)
             {
-                currentPeriod.PlanSnapshot = request.NewPlan;
+                period.PlanSnapshot = request.NewPlan;
             }
         }
 

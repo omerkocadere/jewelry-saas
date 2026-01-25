@@ -1,12 +1,10 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Tenants.Common;
-using KuyumSmart.Application.Tenants.Create;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;
 using KuyumSmart.Application.Tenants.GetById;
 using KuyumSmart.Application.Tenants.Update;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints.Admin;
@@ -35,13 +33,6 @@ public class Tenants : EndpointGroupBase
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
 
         groupBuilder
-            .MapPost(CreateTenant)
-            .WithSummary("Create a new tenant")
-            .WithDescription("Creates a new tenant in the system. SuperAdmin only.")
-            .Produces<int>(StatusCodes.Status201Created)
-            .Produces<ProblemDetails>(StatusCodes.Status409Conflict);
-
-        groupBuilder
             .MapPut(UpdateTenant, "{id:int}")
             .WithSummary("Update tenant")
             .WithDescription("Updates an existing tenant. SuperAdmin only.")
@@ -66,12 +57,6 @@ public class Tenants : EndpointGroupBase
     {
         var result = await sender.Send(new GetTenantByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    private static async Task<IResult> CreateTenant(ISender sender, CreateTenantCommand command)
-    {
-        var result = await sender.Send(command);
-        return result.Match(id => Results.Created($"/api/platform/tenants/{id}", id), CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateTenant(ISender sender, int id, UpdateTenantCommand command)
