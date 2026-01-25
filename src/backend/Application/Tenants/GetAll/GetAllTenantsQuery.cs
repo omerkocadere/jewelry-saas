@@ -1,69 +1,211 @@
+using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Tenants.Common;
+using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Domain.Tenants;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Tenants.GetAll;
 
 public record GetAllTenantsQuery : QueryParamsBase, IQuery<PaginatedList<TenantDto>>
 {
-    public bool? IsActive { get; init; }
+    public SubscriptionPlan? SubscriptionPlan { get; init; }
+    public SubscriptionStatus? SubscriptionStatus { get; init; }
 }
 
-public class GetAllTenantsQueryHandler(IApplicationDbContext dbContext, IUserManager userManager)
-    : IQueryHandler<GetAllTenantsQuery, PaginatedList<TenantDto>>
+public class GetAllTenantsQueryHandler(
+    IApplicationDbContext dbContext,
+    IUserManager userManager,
+    TimeProvider timeProvider,
+    IOptions<SubscriptionOptions> subscriptionOptions
+) : IQueryHandler<GetAllTenantsQuery, PaginatedList<TenantDto>>
 {
+    private readonly SubscriptionOptions _subscriptionOptions = subscriptionOptions.Value;
+
     public async Task<Result<PaginatedList<TenantDto>>> Handle(
         GetAllTenantsQuery request,
         CancellationToken cancellationToken
     )
     {
-        // Base query: SuperAdmin sees all tenants (exclude soft-deleted only)
-        var query = dbContext.Tenants.IgnoreQueryFilters().Where(t => !t.IsDeleted);
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().Date);
+        var suspensionPeriodDays = _subscriptionOptions.SuspensionPeriodDays;
 
-        // Apply filters
-        query = query
-            .WhereIf(request.IsActive, t => t.IsActive == request.IsActive!.Value)
+        // Build query with filtered eager loading
+        // Load ALL periods - filtering happens in memory with GetCurrentStatus
+        var query = dbContext
+            .Tenants.Include(t => t.Subscriptions.Where(s => s.EndedAt == null))
+                .ThenInclude(s => s.Periods) // ✅ Load ALL periods, not just latest
             .WhereIf(
                 request.SearchTerm,
                 t =>
                     t.Name.Contains(request.SearchTerm!)
                     || (t.ContactEmail != null && t.ContactEmail.Contains(request.SearchTerm!))
-            )
-            .OrderBy(request.OrderBy ?? "Created desc");
+            );
 
-        // Project to DTO with StoreCount
-        var projectedQuery = query.Select(t => new TenantDto
+        // ==================== DB-LEVEL SUBSCRIPTION FILTERS ====================
+        // Filter by subscription plan
+        if (request.SubscriptionPlan.HasValue)
         {
-            Id = t.Id,
-            Name = t.Name,
-            IsActive = t.IsActive,
-            Description = t.Description,
-            ContactEmail = t.ContactEmail,
-            ContactPhone = t.ContactPhone,
-            Created = t.Created,
-            LastModified = t.LastModified,
-            StoreCount = t.Stores.Count(s => !s.IsDeleted),
-            UserCount = 0, // Will be populated below
-        });
+            query = query.Where(t =>
+                t.Subscriptions.Any(s => s.EndedAt == null && s.Plan == request.SubscriptionPlan.Value)
+            );
+        }
 
-        // Paginate
-        var paginatedResult = await projectedQuery.PageByAsync(request);
+        // Filter by subscription status
+        if (request.SubscriptionStatus.HasValue)
+        {
+            query = ApplyStatusFilter(query, request.SubscriptionStatus.Value, today, suspensionPeriodDays);
+        }
 
-        // Get user counts for the current page only (efficient)
-        var tenantIds = paginatedResult.Items.Select(t => t.Id).ToList();
-        var userCounts = await userManager.GetUserCountsByTenantsAsync(tenantIds);
+        // Apply ordering
+        query = query.OrderBy(request.OrderBy ?? "Created desc");
 
-        // Update UserCount in DTOs (create new collection with updated items)
-        var updatedItems = paginatedResult
-            .Items.Select(dto => dto with { UserCount = userCounts.GetValueOrDefault(dto.Id, 0) })
+        // Paginate at DB level (AFTER filtering)
+        var paginatedTenants = await query.PageByAsync(request);
+
+        // Map to DTOs
+        var tenantDtos = paginatedTenants
+            .Items.Select(t => new TenantDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Description = t.Description,
+                ContactEmail = t.ContactEmail,
+                ContactPhone = t.ContactPhone,
+                Created = t.Created,
+                Subscription = MapSubscriptionStatus(
+                    t.Subscriptions.FirstOrDefault(), // No sorting needed - unique constraint ensures max 1 active subscription
+                    today
+                ),
+            })
             .ToList();
 
-        // Create new PaginatedList with updated items
-        var result = new PaginatedList<TenantDto>(
-            updatedItems,
-            paginatedResult.TotalCount,
-            paginatedResult.PageNumber,
-            paginatedResult.PageSize
-        );
+        // Enrich with user and store counts (only for current page)
+        var enrichedDtos = await EnrichWithCounts(tenantDtos, cancellationToken);
 
-        return result;
+        // Return paginated result (filtering already applied at DB level)
+        return new PaginatedList<TenantDto>(
+            enrichedDtos,
+            paginatedTenants.TotalCount,
+            paginatedTenants.PageNumber,
+            paginatedTenants.PageSize
+        );
+    }
+
+    private SubscriptionStatusDto? MapSubscriptionStatus(Subscription? subscription, DateOnly today)
+    {
+        if (subscription is null)
+            return null;
+
+        var snapshot = subscription.GetStatusSnapshot(_subscriptionOptions.SuspensionPeriodDays, today);
+
+        return new SubscriptionStatusDto
+        {
+            Status = snapshot.Status,
+            AccessLevel = snapshot.AccessLevel,
+            Plan = subscription.Plan,
+            DaysRemaining = snapshot.DaysRemaining,
+            IsTrial = snapshot.IsTrial ? snapshot.IsTrial : null,
+        };
+    }
+
+    // ==================== DB-LEVEL STATUS FILTERING ====================
+
+    /// <summary>
+    /// Filters tenants by subscription status. Mirrors domain logic from Subscription.GetStatusSnapshot().
+    /// </summary>
+    private static IQueryable<Tenant> ApplyStatusFilter(
+        IQueryable<Tenant> query,
+        SubscriptionStatus status,
+        DateOnly today,
+        int suspensionPeriodDays
+    )
+    {
+        return status switch
+        {
+            SubscriptionStatus.Active => query.Where(t =>
+                t.Subscriptions.Any(s =>
+                    s.EndedAt == null
+                    && s.Periods.Any(p =>
+                        p.PeriodStart <= today && today <= p.PeriodEnd && (p.PaymentId != null || p.IsTrial)
+                    )
+                )
+            ),
+
+            SubscriptionStatus.Overdue => query.Where(t =>
+                t.Subscriptions.Any(s =>
+                    s.EndedAt == null
+                    && s.Periods.Any(p =>
+                        p.PeriodEnd < today && today <= p.GracePeriodEnd && p.PaymentId != null && !p.IsTrial
+                    )
+                )
+            ),
+
+            SubscriptionStatus.Suspended => query.Where(t =>
+                t.Subscriptions.Any(s =>
+                    s.EndedAt == null
+                    && s.Periods.Any(p =>
+                        p.GracePeriodEnd < today
+                        && today <= p.GracePeriodEnd.AddDays(suspensionPeriodDays)
+                        && p.PaymentId != null
+                        && !p.IsTrial
+                    )
+                )
+            ),
+
+            SubscriptionStatus.Inactive => query.Where(t =>
+                // No active subscription
+                !t.Subscriptions.Any(s => s.EndedAt == null)
+                // OR manually ended
+                || t.Subscriptions.Any(s => s.EndedAt != null && today >= s.EndedAt)
+                // OR active subscription exists but no valid period coverage
+                || (
+                    t.Subscriptions.Any(s => s.EndedAt == null)
+                    && !t.Subscriptions.Any(s =>
+                        s.EndedAt == null
+                        && s.Periods.Any(p =>
+                            p.PeriodStart <= today
+                            && today <= p.GracePeriodEnd.AddDays(suspensionPeriodDays)
+                            && (p.PaymentId != null || p.IsTrial)
+                        )
+                    )
+                )
+            ),
+
+            _ => query,
+        };
+    }
+
+    // ==================== ENRICHMENT (Separate Query from Modifier) ====================
+
+    /// <summary>
+    /// Enriches tenant DTOs with user and store counts.
+    /// Efficient: Separate queries for counts avoid loading full Store/User entities.
+    /// Pattern: Martin Fowler's "Separate Query" - fetch only what you need (count vs full entities).
+    /// NOTE: Queries are sequential (not parallel) because DbContext is not thread-safe.
+    /// </summary>
+    private async Task<List<TenantDto>> EnrichWithCounts(List<TenantDto> items, CancellationToken cancellationToken)
+    {
+        var tenantIds = items.Select(t => t.Id).ToList();
+
+        // Sequential queries (DbContext is not thread-safe)
+        var userCounts = await userManager.GetUserCountsByTenantsAsync(tenantIds);
+
+        var storeCounts = await dbContext
+            .Stores.Where(s => tenantIds.Contains(s.TenantId))
+            .GroupBy(s => s.TenantId)
+            .Select(g => new { TenantId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
+
+        return
+        [
+            .. items.Select(tenant =>
+                tenant with
+                {
+                    UserCount = userCounts.GetValueOrDefault(tenant.Id, 0),
+                    StoreCount = storeCounts.GetValueOrDefault(tenant.Id, 0),
+                }
+            ),
+        ];
     }
 }

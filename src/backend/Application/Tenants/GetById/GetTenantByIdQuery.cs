@@ -14,18 +14,15 @@ public class GetTenantByIdQueryHandler(IApplicationDbContext dbContext, IUserMan
     public async Task<Result<TenantDto>> Handle(GetTenantByIdQuery request, CancellationToken cancellationToken)
     {
         var tenant = await dbContext
-            .Tenants.IgnoreQueryFilters()
-            .Where(t => t.Id == request.Id && !t.IsDeleted)
+            .Tenants.Where(t => t.Id == request.Id)
             .Select(t => new
             {
                 t.Id,
                 t.Name,
-                t.IsActive,
                 t.Description,
                 t.ContactEmail,
                 t.ContactPhone,
                 t.Created,
-                t.LastModified,
                 StoreCount = t.Stores.Count(s => !s.IsDeleted),
             })
             .FirstOrDefaultAsync(cancellationToken);
@@ -42,12 +39,10 @@ public class GetTenantByIdQueryHandler(IApplicationDbContext dbContext, IUserMan
             {
                 Id = tenant.Id,
                 Name = tenant.Name,
-                IsActive = tenant.IsActive,
                 Description = tenant.Description,
                 ContactEmail = tenant.ContactEmail,
                 ContactPhone = tenant.ContactPhone,
                 Created = tenant.Created,
-                LastModified = tenant.LastModified,
                 StoreCount = tenant.StoreCount,
                 UserCount = userCount,
             }

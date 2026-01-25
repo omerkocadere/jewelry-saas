@@ -34,9 +34,4 @@ public sealed record SubscriptionStatusDto
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? IsTrial { get; init; }
-
-    /// <summary>
-    /// Standard price for current plan (monthly rate)
-    /// </summary>
-    public decimal? StandardPrice { get; init; }
 }
