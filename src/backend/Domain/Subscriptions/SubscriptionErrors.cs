@@ -145,7 +145,7 @@ public static class SubscriptionErrors
     // Authorization errors
     public static readonly Error GetByTenantUnauthorized = Error.Unauthorized(
         "Subscription.GetByTenant.Unauthorized",
-        "You are not authorized to view subscription details."
+        "Abonelik detaylarını görüntüleme yetkiniz yok."
     );
 
     // Feature gating errors
