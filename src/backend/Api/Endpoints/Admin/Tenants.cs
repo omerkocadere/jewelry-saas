@@ -3,7 +3,6 @@ using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;
-using KuyumSmart.Application.Tenants.GetById;
 using KuyumSmart.Application.Tenants.Update;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,13 +25,6 @@ public class Tenants : EndpointGroupBase
             .Produces<PaginatedList<TenantDto>>(StatusCodes.Status200OK);
 
         groupBuilder
-            .MapGet(GetTenantById, "{id:int}")
-            .WithSummary("Get tenant by ID")
-            .WithDescription("Retrieves a specific tenant by ID. SuperAdmin only.")
-            .Produces<TenantDto>(StatusCodes.Status200OK)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
-
-        groupBuilder
             .MapPut(UpdateTenant, "{id:int}")
             .WithSummary("Update tenant")
             .WithDescription("Updates an existing tenant. SuperAdmin only.")
@@ -50,12 +42,6 @@ public class Tenants : EndpointGroupBase
     private static async Task<IResult> GetAllTenants(ISender sender, [AsParameters] GetAllTenantsQuery query)
     {
         var result = await sender.Send(query);
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    private static async Task<IResult> GetTenantById(ISender sender, int id)
-    {
-        var result = await sender.Send(new GetTenantByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

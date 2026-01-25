@@ -28,7 +28,7 @@ public sealed class GetUsersByTenantQueryHandler(
             if (!tenantExists)
                 return Result.Failure<List<UserProfileDto>>(TenantErrors.NotFound);
         }
-        else if (currentUser.IsAdmin)
+        else if (currentUser.IsTenantAdmin)
         {
             tenantId = currentUser.TenantId!.Value;
         }
@@ -53,6 +53,7 @@ public sealed class GetUsersByTenantQueryHandler(
                     FirstName = user.FirstName,
                     LastName = user.LastName,
                     FullName = $"{user.FirstName} {user.LastName}".Trim(),
+                    PhoneNumber = user.PhoneNumber,
                     Roles = [.. roles],
                 };
             })

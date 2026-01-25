@@ -3,36 +3,41 @@ using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetProfile;
 
-/// <summary>
-/// Query to get the current user's profile information.
-/// Requires authenticated user context.
-/// </summary>
 public sealed record GetUserProfileQuery : IQuery<UserProfileDto>;
 
-public sealed class GetUserProfileQueryHandler(ICurrentUser currentUser)
-    : IQueryHandler<GetUserProfileQuery, UserProfileDto>
+public sealed class GetUserProfileQueryHandler(
+    ICurrentUser currentUser,
+    IApplicationDbContext dbContext,
+    IUserManager userManager
+) : IQueryHandler<GetUserProfileQuery, UserProfileDto>
 {
-    public Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
+    public async Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
     {
-        // Check if user is authenticated
-        if (!currentUser.IsAuthenticated || currentUser.UserId is null)
+        var userId = currentUser.UserId!.Value;
+
+        // Fetch user from database to get latest values (not from JWT token)
+        var user = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+        if (user is null)
         {
-            return Task.FromResult(Result.Failure<UserProfileDto>(UserErrors.InvalidToken));
+            return Result.Failure<UserProfileDto>(UserErrors.NotFoundWithId(userId));
         }
+
+        // Get roles from UserManager (roles can change without re-login)
+        var roles = await userManager.GetRolesAsync(userId);
 
         var profile = new UserProfileDto
         {
-            Id = currentUser.UserId.Value,
-            Email = currentUser.Email ?? string.Empty,
-            FirstName = currentUser.FirstName ?? string.Empty,
-            LastName = currentUser.LastName ?? string.Empty,
-            FullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim(),
-            TenantName = currentUser.TenantName ?? string.Empty,
-            IsEmailConfirmed = true,
-            Roles = [.. currentUser.Roles],
-            LastLoginAt = null,
+            Id = user.Id,
+            Email = user.Email ?? string.Empty,
+            FirstName = user.FirstName ?? string.Empty,
+            LastName = user.LastName ?? string.Empty,
+            FullName = $"{user.FirstName} {user.LastName}".Trim(),
+            PhoneNumber = user.PhoneNumber,
+            Roles = [.. roles],
+            LastLoginAt = user.LastLoginAt,
         };
 
-        return Task.FromResult(Result.Success(profile));
+        return Result.Success(profile);
     }
 }

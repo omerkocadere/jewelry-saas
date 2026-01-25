@@ -95,13 +95,6 @@ public interface IUserManager
     );
 
     /// <summary>
-    /// Change user password.
-    /// Validates old password and updates to new password.
-    /// Automatically updates SecurityStamp to invalidate all refresh tokens.
-    /// </summary>
-    Task<Result> ChangeUserPasswordAsync(int userId, string oldPassword, string newPassword);
-
-    /// <summary>
     /// Admin resets user password using an already loaded user instance.
     /// Avoids redundant database lookup when user is already fetched.
     /// Updates SecurityStamp to logout user from all devices.

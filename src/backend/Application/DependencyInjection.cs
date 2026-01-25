@@ -1,7 +1,8 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
-using Mapster;
+using KuyumSmart.Application.Common.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application;
 
@@ -13,9 +14,6 @@ public static class DependencyInjection
 
         // Mapster - Register all IRegister implementations
         TypeAdapterConfig.GlobalSettings.Scan(assembly);
-
-        // MediatR
-        services.AddMediatR(config => config.RegisterServicesFromAssembly(assembly));
 
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
@@ -29,6 +27,9 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
         });
+
+        // Options validation - Will fail at startup if configuration is invalid
+        services.AddSingleton<IValidateOptions<SubscriptionOptions>, SubscriptionOptionsValidator>();
 
         return services;
     }

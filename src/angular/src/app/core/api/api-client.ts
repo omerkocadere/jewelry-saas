@@ -3011,15 +3011,11 @@ export class Client {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getAllTenants(subscriptionPlan?: SubscriptionPlan | undefined, subscriptionStatus?: SubscriptionStatus | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfTenantDto> {
+    getAllTenants(subscriptionPlan?: SubscriptionPlan | null | undefined, subscriptionStatus?: SubscriptionStatus | null | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfTenantDto> {
         let url_ = this.baseUrl + "/api/Tenants?";
-        if (subscriptionPlan === null)
-            throw new globalThis.Error("The parameter 'subscriptionPlan' cannot be null.");
-        else if (subscriptionPlan !== undefined)
+        if (subscriptionPlan !== undefined && subscriptionPlan !== null)
             url_ += "SubscriptionPlan=" + encodeURIComponent("" + subscriptionPlan) + "&";
-        if (subscriptionStatus === null)
-            throw new globalThis.Error("The parameter 'subscriptionStatus' cannot be null.");
-        else if (subscriptionStatus !== undefined)
+        if (subscriptionStatus !== undefined && subscriptionStatus !== null)
             url_ += "SubscriptionStatus=" + encodeURIComponent("" + subscriptionStatus) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
@@ -3080,141 +3076,6 @@ export class Client {
             let result400: any = null;
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
-     * Create a new tenant
-     * @return Created
-     */
-    createTenant(body: CreateTenantCommand, httpContext?: HttpContext): Observable<number> {
-        let url_ = this.baseUrl + "/api/Tenants";
-        url_ = url_.replace(/[?&]$/, "");
-
-        const content_ = JSON.stringify(body);
-
-        let options_ : any = {
-            body: content_,
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Content-Type": "application/json",
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processCreateTenant(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processCreateTenant(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<number>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<number>;
-        }));
-    }
-
-    protected processCreateTenant(response: HttpResponseBase): Observable<number> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 201) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result201: any = null;
-            result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as number;
-            return _observableOf(result201);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status === 409) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result409: any = null;
-            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Conflict", status, _responseText, _headers, result409);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
-     * Get tenant by ID
-     * @return OK
-     */
-    getTenantById(id: number, httpContext?: HttpContext): Observable<TenantDto> {
-        let url_ = this.baseUrl + "/api/Tenants/{id}";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetTenantById(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetTenantById(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<TenantDto>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<TenantDto>;
-        }));
-    }
-
-    protected processGetTenantById(response: HttpResponseBase): Observable<TenantDto> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantDto;
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status === 404) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result404: any = null;
-            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Not Found", status, _responseText, _headers, result404);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -3405,19 +3266,9 @@ export interface CreateProductCommand {
 
 export interface CreateSubscriptionCommand {
     tenantId: number;
-    plan: SubscriptionPlan;
+    plan: SubscriptionPlan | undefined;
     billingCycle: BillingCycle;
     isTrial: boolean;
-
-    [key: string]: any;
-}
-
-export interface CreateTenantCommand {
-    name: string;
-    description: string | undefined;
-    contactEmail: string | undefined;
-    contactPhone: string | undefined;
-    createWithTrial: boolean;
 
     [key: string]: any;
 }
@@ -3776,7 +3627,7 @@ export interface SubscriptionDetailDto {
     subscription: SubscriptionDto;
     periods: SubscriptionPeriodDto[];
     payments: PaymentDto[];
-    currentStatus: SubscriptionStatus;
+    currentStatus: SubscriptionStatus | undefined;
     accessLevel: AccessLevel;
     daysUntilExpiry: number | undefined;
     paidUntilDate: Date | undefined;
@@ -3789,7 +3640,7 @@ export interface SubscriptionDetailDto {
 
 export interface SubscriptionDto {
     id: number;
-    plan: SubscriptionPlan;
+    plan: SubscriptionPlan | undefined;
     billingCycle: BillingCycle;
 
     [key: string]: any;
@@ -3799,7 +3650,7 @@ export interface SubscriptionPeriodDto {
     periodStart: Date;
     periodEnd: Date;
     amount: number;
-    planSnapshot: SubscriptionPlan;
+    planSnapshot: SubscriptionPlan | undefined;
     isTrial: boolean;
 
     [key: string]: any;
@@ -3810,11 +3661,11 @@ export type SubscriptionPlan = "Basic" | "Pro" | "Enterprise";
 export type SubscriptionStatus = "Active" | "Overdue" | "Suspended" | "Inactive";
 
 export interface SubscriptionStatusDto {
-    status: SubscriptionStatus;
+    status: SubscriptionStatus | undefined;
     accessLevel: AccessLevel;
-    plan: SubscriptionPlan;
-    daysUntilExpiry: number | undefined;
-    standardPrice: number | undefined;
+    plan: SubscriptionPlan | undefined;
+    daysRemaining: number | undefined;
+    isTrial: boolean | undefined;
 
     [key: string]: any;
 }
@@ -3833,7 +3684,6 @@ export interface TenantDto {
     contactEmail: string | undefined;
     contactPhone: string | undefined;
     created: Date;
-    lastModified: Date | undefined;
     storeCount: number;
     userCount: number;
     subscription: SubscriptionStatusDto | undefined;
@@ -3881,7 +3731,7 @@ export interface UpdateProductCommand {
 
 export interface UpdateSubscriptionCommand {
     tenantId: number;
-    newPlan: SubscriptionPlan;
+    newPlan: SubscriptionPlan | undefined;
     newBillingCycle: BillingCycle;
 
     [key: string]: any;
@@ -3936,7 +3786,7 @@ export interface UsageInfoDto {
     userCount: number;
     productCount: number;
     storeCount: number;
-    plan: SubscriptionPlan;
+    plan: SubscriptionPlan | undefined;
     limits: PlanLimitsDto;
 
     [key: string]: any;
