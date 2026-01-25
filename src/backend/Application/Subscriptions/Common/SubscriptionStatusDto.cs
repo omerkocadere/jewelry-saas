@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Subscriptions.Common;
@@ -31,7 +32,8 @@ public sealed record SubscriptionStatusDto
     /// <summary>
     /// Indicates if current period is a trial (for trial-specific messages)
     /// </summary>
-    public bool IsTrial { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsTrial { get; init; }
 
     /// <summary>
     /// Standard price for current plan (monthly rate)

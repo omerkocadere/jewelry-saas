@@ -13,7 +13,6 @@ public record TenantDto
     public string? ContactEmail { get; init; }
     public string? ContactPhone { get; init; }
     public DateTimeOffset Created { get; init; }
-    public DateTimeOffset? LastModified { get; init; }
     public int StoreCount { get; init; }
     public int UserCount { get; init; }
 

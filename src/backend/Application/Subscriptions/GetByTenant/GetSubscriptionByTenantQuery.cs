@@ -66,23 +66,19 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);
 
-        // Compute status and access level in single call (eliminates temporal coupling)
-        var (currentStatus, accessLevel) = subscription.GetCurrentStatus(_suspensionPeriodDays);
-
         var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        // Current Period: Find period containing TODAY (including grace/suspension buffer)
-        // Use domain method for consistent logic - includes grace and suspension periods
-        var currentPeriod = subscription.GetCurrentPeriod(_suspensionPeriodDays, now);
+        // Compute status snapshot in single call - contains everything we need
+        var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, now);
 
-        if (currentPeriod == null)
+        if (snapshot.CurrentPeriod is null)
         {
             // Data integrity issue: No current period found for today (even with grace/suspension buffer)
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.CurrentPeriodNotFound);
         }
 
         // Mapster for current period
-        var currentPeriodDto = currentPeriod?.Adapt<SubscriptionPeriodDto>();
+        var currentPeriodDto = snapshot.CurrentPeriod.Adapt<SubscriptionPeriodDto>();
 
         // Security: Only SuperAdmin can see full period history
         // TenantAdmin only needs current period (already in currentPeriodDto)
@@ -91,7 +87,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Days until expiry & Paid until date (based on LATEST PAID OR TRIAL period's PeriodEnd)
         int? daysUntilExpiry = null;
         DateOnly? paidUntilDate = null;
-        if (currentStatus is SubscriptionStatus.Active or SubscriptionStatus.Overdue)
+        if (snapshot.Status is SubscriptionStatus.Active or SubscriptionStatus.Overdue)
         {
             // Use domain method for consistent logic across queries
             var latestValidPeriod = subscription.GetLatestValidPeriod();
@@ -115,8 +111,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 Subscription = subscriptionDto,
                 Periods = periodsDto,
                 Payments = paymentsDto,
-                CurrentStatus = currentStatus,
-                AccessLevel = accessLevel,
+                CurrentStatus = snapshot.Status,
+                AccessLevel = snapshot.AccessLevel,
                 DaysUntilExpiry = daysUntilExpiry,
                 PaidUntilDate = paidUntilDate,
                 CurrentPeriod = currentPeriodDto,

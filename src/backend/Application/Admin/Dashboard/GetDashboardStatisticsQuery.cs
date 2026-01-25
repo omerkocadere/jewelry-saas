@@ -94,10 +94,8 @@ public class GetDashboardStatisticsQueryHandler(
             }
 
             // Use domain method for status calculation (DRY - single source of truth)
-            var (status, _) = subscription.GetCurrentStatus(
-                suspensionBufferDays: _suspensionPeriodDays,
-                referenceDate: today
-            );
+            var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, today);
+            var status = snapshot.Status;
 
             // Count by status
             switch (status)

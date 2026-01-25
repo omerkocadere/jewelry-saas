@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Api.Middleware;
@@ -111,7 +112,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         return false;
     }
 
-    private static void AppendCustomHeaders(HttpResponse response, SubscriptionStatusInfo status)
+    private static void AppendCustomHeaders(HttpResponse response, SubscriptionStatusDto status)
     {
         response.Headers.Append(HeaderSubscriptionStatus, status.Status.ToString());
         response.Headers.Append(HeaderAccessLevel, status.AccessLevel.ToString());
