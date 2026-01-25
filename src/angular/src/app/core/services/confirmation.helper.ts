@@ -183,7 +183,7 @@ export class ConfirmationHelper {
         error: (err: unknown) => {
           console.error('Operation error:', err);
           // Dialog stays open for retry
-          this.messageHelper.error('İşlem başarısız oldu. Lütfen tekrar deneyin.');
+          //this.messageHelper.error('İşlem başarısız oldu. Lütfen tekrar deneyin.');
         },
       });
   }

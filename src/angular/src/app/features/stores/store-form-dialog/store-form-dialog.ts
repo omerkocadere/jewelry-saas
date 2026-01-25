@@ -20,6 +20,7 @@ import {
 } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -44,6 +45,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     CheckboxModule,
     UsageIndicator,
     Message,
+    FieldErrors,
   ],
   templateUrl: './store-form-dialog.html',
 })

@@ -3,6 +3,7 @@ import { Component, computed, inject, OnInit, signal, viewChild } from '@angular
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { EMPTY } from 'rxjs';
 import { Client, ProductDto, ProductState, UsageInfoDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
@@ -97,7 +98,13 @@ export class ProductListComponent implements OnInit {
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({
-    stream: () => this.api.getUsage(0),
+    stream: () => {
+      // Only fetch usage if user is NOT a TenantAdmin
+      if (this.sessionStore.isSuperAdmin()) {
+        return EMPTY;
+      }
+      return this.api.getUsage(0);
+    },
   });
 
   // Computed usage values
