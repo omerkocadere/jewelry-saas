@@ -13,6 +13,11 @@ export const adminRoutes: Routes = [
     canActivate: [adminGuard],
     children: [
       {
+        path: 'stores',
+        loadChildren: () => import('@features/stores/store.routes').then((m) => m.storeRoutes),
+        title: 'Mağazalar',
+      },
+      {
         path: 'tenant-category-settings',
         loadComponent: () =>
           import('./tenant-category-settings/tenant-category-settings').then(

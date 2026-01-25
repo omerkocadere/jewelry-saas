@@ -45,7 +45,7 @@ internal sealed class UserManagerService(
             FirstName = firstName,
             LastName = lastName,
             PhoneNumber = phoneNumber,
-            TenantId = tenantId ?? default,
+            TenantId = tenantId ?? default, // Use default tenant (e.g. SuperAdmin/global) when tenantId is null
         };
 
         var existingUser = await userManager

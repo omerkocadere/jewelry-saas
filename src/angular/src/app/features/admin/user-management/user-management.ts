@@ -106,7 +106,9 @@ export class UserManagement {
     },
   });
 
-  readonly usage = computed(() => this.usageResource.value());
+  readonly usage = computed(() => {
+    return this.usageResource.hasValue() ? this.usageResource.value() : undefined;
+  });
 
   openCreateDialog() {
     this.selectedUser.set(null);

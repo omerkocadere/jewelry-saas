@@ -21,7 +21,7 @@ export interface NavMenuItem {
  */
 export function getMenuItems(
   session: SessionStore,
-  subscription: SubscriptionStore
+  subscription: SubscriptionStore,
 ): NavMenuItem[] {
   // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
   if (subscription.isPaymentOnly()) {
@@ -39,11 +39,6 @@ export function getMenuItems(
       icon: 'pi pi-box',
       routerLink: '/products',
     },
-    {
-      label: 'Profil',
-      icon: 'pi pi-user',
-      routerLink: '/profile',
-    },
   ];
 
   // Tenant Management menu for Admin role (with nested children)
@@ -53,6 +48,11 @@ export function getMenuItems(
       icon: 'pi pi-cog',
       expanded: false,
       children: [
+        {
+          label: 'Mağazalar',
+          icon: 'pi pi-building',
+          routerLink: '/admin/stores',
+        },
         {
           label: 'Kategori Kar Marjları',
           icon: 'pi pi-percentage',

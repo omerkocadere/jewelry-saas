@@ -32,7 +32,7 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
             .HasOne(pi => pi.Product)
             .WithMany(p => p.Images)
             .HasForeignKey(pi => pi.ProductId)
-            .IsRequired(false) // <--- CRITICAL FIX: Prevents soft delete conflict.
+            .IsRequired(false) // When a Product is soft-deleted and excluded by the global filter, this optional relationship allows ProductImage.Product to become null instead of exposing the soft-deleted Product through the navigation property.
             .OnDelete(DeleteBehavior.Cascade);
 
         // NOTE: Query filter not needed - global soft delete filter on Product handles this automatically

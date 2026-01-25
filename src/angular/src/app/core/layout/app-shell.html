@@ -9,10 +9,10 @@
   >
     <!-- Logo (hidden when collapsed on desktop) -->
     @if (!sidebarCollapsed()) {
-    <div class="flex items-center gap-2.5">
-      <i class="pi pi-diamond text-2xl text-amber-500"></i>
-      <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
-    </div>
+      <div class="flex items-center gap-2.5">
+        <i class="pi pi-diamond text-2xl text-amber-500"></i>
+        <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
+      </div>
     }
 
     <!-- Toggle Button - Professional Placement -->
@@ -32,12 +32,14 @@
     <div class="flex items-center gap-2">
       <!-- Subscription Notifications (TenantAdmin ONLY) -->
       @if (sessionStore.isTenantAdmin()) {
-      <app-subscription-notifications />
+        <app-subscription-notifications />
       }
 
       <!-- User Profile Dropdown -->
-      <div
-        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200"
+      <button
+        type="button"
+        (click)="userMenu.toggle($event)"
+        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
       >
         <!-- User Info: Tenant Name (top) + User Name (bottom) -->
         <div class="text-right hidden sm:block">
@@ -48,177 +50,193 @@
 
         <!-- Avatar: User Initials or Icon -->
         @if (userInitials(); as initials) {
-        <div
-          class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
-        >
-          {{ initials }}
-        </div>
+          <div
+            class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
+          >
+            {{ initials }}
+          </div>
         } @else {
-        <div
-          class="w-9 h-9 rounded-full bg-surface-200 flex items-center justify-center text-surface-600"
-        >
-          <i class="pi pi-user"></i>
-        </div>
+          <div
+            class="w-9 h-9 rounded-full bg-surface-200 flex items-center justify-center text-surface-600"
+          >
+            <i class="pi pi-user"></i>
+          </div>
         }
-      </div>
+
+        <!-- Dropdown indicator -->
+        <i class="pi pi-chevron-down text-xs text-surface-500"></i>
+      </button>
+
+      <!-- User Menu (Profile, Logout) -->
+      <p-menu #userMenu [model]="userMenuItems" [popup]="true" />
     </div>
   </div>
 </div>
 
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
-<!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
-<p-drawer [(visible)]="drawerVisible" position="left">
-  <!-- Custom Header -->
-  <ng-template #header>
-    <div class="flex items-center gap-2.5 px-2">
-      <i class="pi pi-diamond text-2xl text-amber-500"></i>
-      <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
-    </div>
-  </ng-template>
-
-  <!-- Navigation Menu -->
-  <nav class="flex flex-col gap-1 py-2" aria-label="Ana navigasyon">
-    @for (item of menuItems(); track item.label) { @if (item.children && item.children.length > 0) {
-    <!-- Parent Menu Item (with children) -->
-    <div class="flex flex-col gap-1">
-      <button
-        type="button"
-        (click)="toggleMenuItem(item)"
-        class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left"
-      >
-        <div class="flex items-center gap-3">
-          <i [class]="item.icon + ' text-lg'"></i>
-          <span class="font-medium text-sm">{{ item.label }}</span>
-        </div>
-        <i
-          class="pi pi-chevron-down text-xs transition-transform duration-200"
-          [class.rotate-180]="isExpanded(item)"
-        ></i>
-      </button>
-
-      <!-- Child Menu Items -->
-      @if (isExpanded(item)) {
-      <div class="flex flex-col gap-1 pl-4 mt-1">
-        @for (child of item.children; track child.label) {
-        <a
-          [routerLink]="child.routerLink"
-          routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-          class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50"
-          (click)="navigate(child.routerLink!)"
-        >
-          <i [class]="child.icon + ' text-base shrink-0'" routerLinkActive="text-primary"></i>
-          <span class="font-medium text-sm">{{ child.label }}</span>
-        </a>
-        }
+  <!-- Mobile: PrimeNG Drawer with Enterprise Styling -->
+  <p-drawer [(visible)]="drawerVisible" position="left">
+    <!-- Custom Header -->
+    <ng-template #header>
+      <div class="flex items-center gap-2.5 px-2">
+        <i class="pi pi-diamond text-2xl text-amber-500"></i>
+        <span class="text-xl font-semibold text-surface-900">KuyumSmart</span>
       </div>
-      }
-    </div>
-    } @else {
-    <!-- Simple Menu Item (no children) -->
-    <a
-      [routerLink]="item.routerLink"
-      routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
-      (click)="navigate(item.routerLink!)"
-    >
-      <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
-      <span class="font-medium text-sm">{{ item.label }}</span>
-    </a>
-    } }
-  </nav>
+    </ng-template>
 
-  <!-- Footer: Logout -->
-  <ng-template #footer>
-    <div class="border-t border-surface-200 pt-3 px-2">
+    <!-- Navigation Menu -->
+    <nav class="flex flex-col gap-1 py-2" aria-label="Ana navigasyon">
+      @for (item of menuItems(); track item.label) {
+        @if (item.children && item.children.length > 0) {
+          <!-- Parent Menu Item (with children) -->
+          <div class="flex flex-col gap-1">
+            <button
+              type="button"
+              (click)="toggleMenuItem(item)"
+              class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left"
+            >
+              <div class="flex items-center gap-3">
+                <i [class]="item.icon + ' text-lg'"></i>
+                <span class="font-medium text-sm">{{ item.label }}</span>
+              </div>
+              <i
+                class="pi pi-chevron-down text-xs transition-transform duration-200"
+                [class.rotate-180]="isExpanded(item)"
+              ></i>
+            </button>
+
+            <!-- Child Menu Items -->
+            @if (isExpanded(item)) {
+              <div class="flex flex-col gap-1 pl-4 mt-1">
+                @for (child of item.children; track child.label) {
+                  <a
+                    [routerLink]="child.routerLink"
+                    routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50"
+                    (click)="navigate(child.routerLink!)"
+                  >
+                    <i
+                      [class]="child.icon + ' text-base shrink-0'"
+                      routerLinkActive="text-primary"
+                    ></i>
+                    <span class="font-medium text-sm">{{ child.label }}</span>
+                  </a>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <!-- Simple Menu Item (no children) -->
+          <a
+            [routerLink]="item.routerLink"
+            routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
+            (click)="navigate(item.routerLink!)"
+          >
+            <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
+            <span class="font-medium text-sm">{{ item.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <!-- Footer: Logout -->
+    <ng-template #footer>
+      <div class="border-t border-surface-200 pt-3 px-2">
+        <p-button
+          label="Çıkış Yap"
+          icon="pi pi-sign-out"
+          severity="secondary"
+          styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
+          variant="text"
+          (onClick)="logout()"
+        />
+      </div>
+    </ng-template>
+  </p-drawer>
+} @else {
+  <!-- Desktop: Custom Sidebar with Enterprise Design -->
+  <aside
+    class="fixed top-16 left-0 h-[calc(100dvh-4rem)] bg-surface-0 border-r border-surface-200 flex flex-col transition-all duration-300"
+    [class.w-16]="sidebarCollapsed()"
+    [class.w-64]="!sidebarCollapsed()"
+  >
+    <!-- Navigation Menu -->
+    <nav class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto" aria-label="Ana navigasyon">
+      @for (item of menuItems(); track item.label) {
+        @if (item.children && item.children.length > 0) {
+          <!-- Parent Menu Item (with children) -->
+          <div class="flex flex-col gap-1">
+            <button
+              type="button"
+              (click)="toggleMenuItem(item)"
+              class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left cursor-pointer"
+              [title]="sidebarCollapsed() ? item.label : ''"
+            >
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <i [class]="item.icon + ' text-lg shrink-0'"></i>
+                @if (!sidebarCollapsed()) {
+                  <span class="font-medium truncate">{{ item.label }}</span>
+                }
+              </div>
+              @if (!sidebarCollapsed()) {
+                <i
+                  class="pi pi-chevron-down text-xs transition-transform duration-200 shrink-0"
+                  [class.rotate-180]="isExpanded(item)"
+                ></i>
+              }
+            </button>
+
+            <!-- Child Menu Items (only show when expanded and sidebar not collapsed) -->
+            @if (isExpanded(item) && !sidebarCollapsed()) {
+              <div class="flex flex-col gap-1 pl-4 mt-1">
+                @for (child of item.children; track child.label) {
+                  <a
+                    [routerLink]="child.routerLink"
+                    routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
+                  >
+                    <i
+                      [class]="child.icon + ' text-base shrink-0'"
+                      routerLinkActive="text-primary"
+                    ></i>
+                    <span class="text-sm truncate">{{ child.label }}</span>
+                  </a>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <!-- Simple Menu Item (no children) -->
+          <a
+            [routerLink]="item.routerLink"
+            routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
+            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
+            [title]="sidebarCollapsed() ? item.label : ''"
+          >
+            <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
+            @if (!sidebarCollapsed()) {
+              <span class="font-medium truncate">{{ item.label }}</span>
+            }
+          </a>
+        }
+      }
+    </nav>
+
+    <!-- Footer: Logout Button -->
+    <div class="p-3 border-t border-surface-200">
       <p-button
-        label="Çıkış Yap"
-        icon="pi pi-sign-out"
+        [icon]="'pi pi-sign-out'"
+        [label]="sidebarCollapsed() ? '' : 'Çıkış Yap'"
+        [title]="sidebarCollapsed() ? 'Çıkış Yap' : ''"
         severity="secondary"
-        styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
         variant="text"
+        styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
         (onClick)="logout()"
       />
     </div>
-  </ng-template>
-</p-drawer>
-} @else {
-<!-- Desktop: Custom Sidebar with Enterprise Design -->
-<aside
-  class="fixed top-16 left-0 h-[calc(100dvh-4rem)] bg-surface-0 border-r border-surface-200 flex flex-col transition-all duration-300"
-  [class.w-16]="sidebarCollapsed()"
-  [class.w-64]="!sidebarCollapsed()"
->
-  <!-- Navigation Menu -->
-  <nav class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto" aria-label="Ana navigasyon">
-    @for (item of menuItems(); track item.label) { @if (item.children && item.children.length > 0) {
-    <!-- Parent Menu Item (with children) -->
-    <div class="flex flex-col gap-1">
-      <button
-        type="button"
-        (click)="toggleMenuItem(item)"
-        class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left cursor-pointer"
-        [title]="sidebarCollapsed() ? item.label : ''"
-      >
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-          <i [class]="item.icon + ' text-lg shrink-0'"></i>
-          @if (!sidebarCollapsed()) {
-          <span class="font-medium truncate">{{ item.label }}</span>
-          }
-        </div>
-        @if (!sidebarCollapsed()) {
-        <i
-          class="pi pi-chevron-down text-xs transition-transform duration-200 shrink-0"
-          [class.rotate-180]="isExpanded(item)"
-        ></i>
-        }
-      </button>
-
-      <!-- Child Menu Items (only show when expanded and sidebar not collapsed) -->
-      @if (isExpanded(item) && !sidebarCollapsed()) {
-      <div class="flex flex-col gap-1 pl-4 mt-1">
-        @for (child of item.children; track child.label) {
-        <a
-          [routerLink]="child.routerLink"
-          routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-          class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
-        >
-          <i [class]="child.icon + ' text-base shrink-0'" routerLinkActive="text-primary"></i>
-          <span class="text-sm truncate">{{ child.label }}</span>
-        </a>
-        }
-      </div>
-      }
-    </div>
-    } @else {
-    <!-- Simple Menu Item (no children) -->
-    <a
-      [routerLink]="item.routerLink"
-      routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-      class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
-      [title]="sidebarCollapsed() ? item.label : ''"
-    >
-      <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
-      @if (!sidebarCollapsed()) {
-      <span class="font-medium truncate">{{ item.label }}</span>
-      }
-    </a>
-    } }
-  </nav>
-
-  <!-- Footer: Logout Button -->
-  <div class="p-3 border-t border-surface-200">
-    <p-button
-      [icon]="'pi pi-sign-out'"
-      [label]="sidebarCollapsed() ? '' : 'Çıkış Yap'"
-      [title]="sidebarCollapsed() ? 'Çıkış Yap' : ''"
-      severity="secondary"
-      variant="text"
-      styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
-      (onClick)="logout()"
-    />
-  </div>
-</aside>
+  </aside>
 }
 
 <!-- Main Content Area (Below Menubar) -->
