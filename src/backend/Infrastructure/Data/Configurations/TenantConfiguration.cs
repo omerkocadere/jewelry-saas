@@ -56,10 +56,6 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
-        // Primary key
-        builder.HasKey(t => t.Id);
-        builder.Property(t => t.Id).ValueGeneratedOnAdd();
-
         // String properties
         builder.Property(t => t.Name).HasMaxLength(20).IsRequired();
         builder.Property(t => t.Description).HasMaxLength(1000);
@@ -73,9 +69,13 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.LogoImageKey).HasMaxLength(500);
 
         // Indexes for filtering and search
-        builder.HasIndex(t => t.IsActive);
         builder.HasIndex(t => t.Name).IsUnique(); // UNIQUE: Tenant name must be unique across system
         builder.HasIndex(t => t.ContactEmail);
+
+        // Created index for dashboard queries (monthly registration stats, recent tenants)
+        // Supports: WHERE Created >= twelveMonthsAgo, ORDER BY Created DESC
+        // NOTE: Single-column indexes support both ASC and DESC scans efficiently (reverse scan)
+        builder.HasIndex(t => t.Created);
 
         // Configure Users relationship (IUser → ApplicationUser)
         builder
@@ -90,5 +90,14 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .WithOne(s => s.Tenant)
             .HasForeignKey(s => s.TenantId)
             .OnDelete(DeleteBehavior.Restrict); // Soft delete handles cascade
+
+        // Configure Subscriptions relationship
+        // CRITICAL: One tenant can have MULTIPLE subscriptions over time (reactivation)
+        // But only ONE ACTIVE subscription (EndedAt=null) at a time - enforced by partial unique index
+        builder
+            .HasMany(t => t.Subscriptions)
+            .WithOne()
+            .HasForeignKey(s => s.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

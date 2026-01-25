@@ -11,22 +11,14 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
 {
     public void Configure(EntityTypeBuilder<Store> builder)
     {
-        // Primary key
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.Id).ValueGeneratedOnAdd();
-
         // String properties
         builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
-
         builder.Property(s => s.Description).HasMaxLength(1000);
-
         builder.Property(s => s.Address).HasMaxLength(500);
-
         builder.Property(s => s.Phone).HasMaxLength(50);
 
-        // Index on IsActive for filtering
-        // Note: TenantId and IsDeleted indexes are added dynamically in ApplicationDbContext
-        builder.HasIndex(s => s.IsActive);
+        // NOTE: IsActive index removed - boolean has low cardinality, not useful for index scan
+        // NOTE: TenantId and IsDeleted indexes are added dynamically in ApplicationDbContext
 
         // Configure Products relationship
         builder

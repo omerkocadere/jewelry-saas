@@ -1,4 +1,3 @@
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Tenants;
 using Microsoft.AspNetCore.Identity;
 
@@ -26,11 +25,17 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     /// Null for SuperAdmin users who have access to all tenants.
     /// </summary>
     public int? TenantId { get; set; }
+    public virtual Tenant? Tenant { get; set; }
+
+    // ============================================================
+    // Navigation properties for roles (to avoid N+1 queries)
+    // ============================================================
 
     /// <summary>
-    /// Navigation property to the tenant.
+    /// Navigation property for user roles.
+    /// Use with Include(u => u.UserRoles).ThenInclude(ur => ur.Role) to avoid N+1 queries.
     /// </summary>
-    public virtual Tenant? Tenant { get; set; }
+    public virtual ICollection<IdentityUserRole<int>> UserRoles { get; set; } = [];
 
     // ============================================================
     // Audit properties

@@ -1,6 +1,7 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,9 @@ public static class DependencyInjection
 
         // Options validation - Will fail at startup if configuration is invalid
         services.AddSingleton<IValidateOptions<SubscriptionOptions>, SubscriptionOptionsValidator>();
+
+        // Application services (business logic only, no infrastructure dependencies)
+        services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
 
         return services;
     }

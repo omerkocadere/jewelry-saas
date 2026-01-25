@@ -1,10 +1,10 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.Users;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace KuyumSmart.Infrastructure.Authentication;
 
@@ -15,6 +15,7 @@ namespace KuyumSmart.Infrastructure.Authentication;
 internal sealed class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
+    ApplicationDbContext dbContext,
     ILogger<UserManagerService> logger
 ) : IUserManager
 {
@@ -32,7 +33,9 @@ internal sealed class UserManagerService(
         string email,
         string password,
         string firstName = "",
-        string lastName = ""
+        string lastName = "",
+        string? phoneNumber = null,
+        int? tenantId = null
     )
     {
         var user = new ApplicationUser
@@ -41,35 +44,17 @@ internal sealed class UserManagerService(
             Email = email,
             FirstName = firstName,
             LastName = lastName,
+            PhoneNumber = phoneNumber,
+            TenantId = tenantId ?? default,
         };
 
-        var result = await userManager.CreateAsync(user, password);
-
-        if (!result.Succeeded)
+        var existingUser = await userManager
+            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .FirstOrDefaultAsync(u => u.UserName == email);
+        if (existingUser is not null)
         {
-            logger.LogError("Failed to create user {Email}: {Errors}", email, FormatErrors(result.Errors));
-            return Result.Failure<int>(ConvertIdentityErrors(result.Errors));
+            return Result.Failure<int>(UserErrors.EmailAlreadyInUse);
         }
-
-        return Result.Success(user.Id);
-    }
-
-    public async Task<Result<int>> CreateUserWithTenantAsync(
-        string email,
-        string password,
-        int tenantId,
-        string firstName = "",
-        string lastName = ""
-    )
-    {
-        var user = new ApplicationUser
-        {
-            UserName = email,
-            Email = email,
-            FirstName = firstName,
-            LastName = lastName,
-            TenantId = tenantId,
-        };
 
         var result = await userManager.CreateAsync(user, password);
 
@@ -81,6 +66,7 @@ internal sealed class UserManagerService(
                 tenantId,
                 FormatErrors(result.Errors)
             );
+
             return Result.Failure<int>(ConvertIdentityErrors(result.Errors));
         }
 
@@ -95,10 +81,21 @@ internal sealed class UserManagerService(
             return Result.Failure(UserErrors.NotFoundById);
         }
 
-        var result = await userManager.DeleteAsync(user);
+        return await DeleteUserAsync(user);
+    }
+
+    public async Task<Result> DeleteUserAsync(IUser user)
+    {
+        if (user is not ApplicationUser appUser)
+        {
+            return Result.Failure(UserErrors.InvalidUserType);
+        }
+
+        var result = await userManager.DeleteAsync(appUser);
+
         if (!result.Succeeded)
         {
-            logger.LogError("Failed to delete user {UserId}: {Errors}", userId, FormatErrors(result.Errors));
+            logger.LogError("Failed to delete user {UserId}: {Errors}", appUser.Id, FormatErrors(result.Errors));
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -145,6 +142,28 @@ internal sealed class UserManagerService(
         return await userManager.GetRolesAsync(user);
     }
 
+    public async Task<Dictionary<int, IList<string>>> GetRolesForUsersBatchAsync(List<int> userIds)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        // Batch query using DbContext to access UserRoles and Roles tables
+        // Generates efficient JOIN query avoiding N+1 problem
+        var userRolesList = await dbContext
+            .UserRoles.Where(ur => userIds.Contains(ur.UserId))
+            .Join(dbContext.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, RoleName = r.Name })
+            .ToListAsync();
+
+        // Group by UserId and convert to dictionary
+        var result = userRolesList
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => (IList<string>)[.. g.Select(x => x.RoleName ?? string.Empty)]);
+
+        return result;
+    }
+
     public async Task<bool> RoleExistsAsync(string role)
     {
         return await roleManager.RoleExistsAsync(role);
@@ -167,29 +186,177 @@ internal sealed class UserManagerService(
         return Result.Success();
     }
 
-    public async Task<Result> UpdateUserTenantAsync(int userId, int? tenantId)
+    public async Task<Result<IUser>> UpdateUserProfileAsync(
+        int userId,
+        string firstName,
+        string lastName,
+        string? phoneNumber,
+        string email
+    )
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure(UserErrors.NotFoundById);
+            return Result.Failure<IUser>(UserErrors.NotFoundById);
         }
 
-        user.TenantId = tenantId;
-        var result = await userManager.UpdateAsync(user);
+        return await UpdateUserProfileAsync(user, firstName, lastName, phoneNumber, email);
+    }
+
+    public async Task<Result<IUser>> UpdateUserProfileAsync(
+        IUser user,
+        string firstName,
+        string lastName,
+        string? phoneNumber,
+        string email
+    )
+    {
+        if (user is not ApplicationUser appUser)
+        {
+            return Result.Failure<IUser>(UserErrors.InvalidUserType);
+        }
+
+        // Track if email changed (requires SecurityStamp update)
+        var emailChanged = !string.Equals(appUser.Email, email, StringComparison.OrdinalIgnoreCase);
+
+        // Check if email is already in use by another user
+        if (emailChanged)
+        {
+            var existingUser = await userManager
+                .Users.IgnoreQueryFilters(["TenantFilter"])
+                .FirstOrDefaultAsync(u => u.UserName == email && u.Id != appUser.Id);
+            if (existingUser is not null)
+            {
+                return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
+            }
+
+            // Update email if changed using UserManager methods
+            // SetEmailAsync automatically:
+            // - Sets Email and NormalizedEmail
+            // - Updates SecurityStamp (invalidates tokens)
+            var emailResult = await userManager.SetEmailAsync(appUser, email);
+            if (!emailResult.Succeeded)
+            {
+                logger.LogError(
+                    "Failed to set email for user {UserId}: {Errors}",
+                    appUser.Id,
+                    FormatErrors(emailResult.Errors)
+                );
+                return Result.Failure<IUser>(ConvertIdentityErrors(emailResult.Errors));
+            }
+
+            // SetUserNameAsync automatically sets UserName and NormalizedUserName
+            var usernameResult = await userManager.SetUserNameAsync(appUser, email);
+            if (!usernameResult.Succeeded)
+            {
+                logger.LogError(
+                    "Failed to set username for user {UserId}: {Errors}",
+                    appUser.Id,
+                    FormatErrors(usernameResult.Errors)
+                );
+                return Result.Failure<IUser>(ConvertIdentityErrors(usernameResult.Errors));
+            }
+        }
+
+        // Update profile fields
+        appUser.FirstName = firstName;
+        appUser.LastName = lastName;
+        appUser.PhoneNumber = phoneNumber;
+
+        // Update other fields (FirstName, LastName, PhoneNumber)
+        var result = await userManager.UpdateAsync(appUser);
 
         if (!result.Succeeded)
         {
-            logger.LogError("Failed to update tenant for user {UserId}: {Errors}", userId, FormatErrors(result.Errors));
-            return Result.Failure(ConvertIdentityErrors(result.Errors));
+            logger.LogError(
+                "Failed to update profile for user {UserId}: {Errors}",
+                appUser.Id,
+                FormatErrors(result.Errors)
+            );
+            return Result.Failure<IUser>(ConvertIdentityErrors(result.Errors));
+        }
+
+        return appUser;
+    }
+
+    public async Task<Result> AdminResetPasswordAsync(IUser user, string newPassword)
+    {
+        if (user is not ApplicationUser appUser)
+        {
+            return Result.Failure(UserErrors.InvalidUserType);
+        }
+
+        // Generate password reset token (same as forgot password flow)
+        var resetToken = await userManager.GeneratePasswordResetTokenAsync(appUser);
+
+        // Reset password using the token
+        var resetResult = await userManager.ResetPasswordAsync(appUser, resetToken, newPassword);
+
+        if (!resetResult.Succeeded)
+        {
+            logger.LogError(
+                "Failed to reset password for user {UserId}: {Errors}",
+                appUser.Id,
+                FormatErrors(resetResult.Errors)
+            );
+
+            return Result.Failure(UserErrors.AdminPasswordResetFailed);
         }
 
         return Result.Success();
     }
 
+    public async Task<Result> UpdateUserRoleAsync(IUser user, string newRole)
+    {
+        if (user is not ApplicationUser appUser)
+        {
+            return Result.Failure(UserErrors.InvalidUserType);
+        }
+
+        // Get current roles
+        var currentRoles = await userManager.GetRolesAsync(appUser);
+
+        if (currentRoles.Contains(newRole))
+        {
+            // Already has the role, no change needed
+            return Result.Success();
+        }
+
+        // Remove all current roles
+        if (currentRoles.Count > 0)
+        {
+            var removeResult = await userManager.RemoveFromRolesAsync(appUser, currentRoles);
+            if (!removeResult.Succeeded)
+            {
+                logger.LogError(
+                    "Failed to remove roles from user {UserId}: {Errors}",
+                    appUser.Id,
+                    FormatErrors(removeResult.Errors)
+                );
+                return Result.Failure(UserErrors.UpdateRoleRemovalFailed);
+            }
+        }
+
+        // Add new role
+        var addResult = await userManager.AddToRoleAsync(appUser, newRole);
+        if (!addResult.Succeeded)
+        {
+            logger.LogError(
+                "Failed to add role to user {UserId}: {Errors}",
+                appUser.Id,
+                FormatErrors(addResult.Errors)
+            );
+            return Result.Failure(UserErrors.UpdateRoleAdditionFailed);
+        }
+
+        return Result.Success();
+    }
+
+    #region User Statistics Methods
+
     public async Task<int> CountUsersByTenantAsync(int tenantId)
     {
-        return await userManager.Users.Where(u => u.TenantId == tenantId && !u.IsDeleted).CountAsync();
+        return await userManager.Users.Where(u => u.TenantId == tenantId).CountAsync();
     }
 
     public async Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(IEnumerable<int> tenantIds)
@@ -201,7 +368,7 @@ internal sealed class UserManagerService(
         }
 
         return await userManager
-            .Users.Where(u => u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value) && !u.IsDeleted)
+            .Users.Where(u => u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value))
             .GroupBy(u => u.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count);
@@ -209,12 +376,12 @@ internal sealed class UserManagerService(
 
     public async Task<int> CountAllUsersAsync()
     {
-        return await userManager.Users.CountAsync(u => !u.IsDeleted);
+        return await userManager.Users.CountAsync();
     }
 
     public async Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date)
     {
-        return await userManager.Users.CountAsync(u => !u.IsDeleted && u.Created >= date);
+        return await userManager.Users.CountAsync(u => u.Created >= date);
     }
 
     public async Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(DateTimeOffset since)
@@ -233,6 +400,10 @@ internal sealed class UserManagerService(
         return data.ToDictionary(x => (x.Year, x.Month), x => x.Count);
     }
 
+    #endregion
+
+    #region Identity Error Helpers
+
     private static ValidationError ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
     {
         var errors = identityErrors.Select(e => Error.Validation($"Identity.{e.Code}", e.Description)).ToArray();
@@ -241,4 +412,6 @@ internal sealed class UserManagerService(
 
     private static string FormatErrors(IEnumerable<IdentityError> errors) =>
         string.Join("; ", errors.Select(e => $"{e.Code}: {e.Description}"));
+
+    #endregion
 }

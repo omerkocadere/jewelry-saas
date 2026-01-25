@@ -12,16 +12,7 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
     /// <param name="builder">Entity type builder for fluent API configuration.</param>
     public void Configure(EntityTypeBuilder<ProductImage> builder)
     {
-        // Table name (default: ProductImages)
-        builder.ToTable("ProductImages");
-
-        // Primary key (inherited from FullAuditableEntity<int>)
-        builder.HasKey(pi => pi.Id);
-
-        // ImageKey: Required, max 500 chars, unique index
-        // Stored WITHOUT extension: "123/products/456/abc123-def456-ghi789"
         builder.Property(pi => pi.ImageKey).IsRequired().HasMaxLength(500);
-
         builder.HasIndex(pi => pi.ImageKey).IsUnique();
 
         // OriginalFileName: Required, max 255 chars, Unicode support (nvarchar)
@@ -35,12 +26,14 @@ public class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
         builder.HasIndex(pi => new { pi.ProductId, pi.DisplayOrder });
 
         // Relationship: ProductImage -> Product (N:1)
+        // FK is on this side, so relationship is configured here
         // DeleteBehavior.Cascade: Remove images when product deleted
-        builder.HasOne(pi => pi.Product).WithMany(p => p.Images).HasForeignKey(pi => pi.ProductId);
+        builder
+            .HasOne(pi => pi.Product)
+            .WithMany(p => p.Images)
+            .HasForeignKey(pi => pi.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
 
-        // Audit fields (inherited from FullAuditableEntity<int>)
-        // Created, CreatedBy, LastModified, LastModifiedBy, IsDeleted, DeletedAt, DeletedBy configured automatically
-
-        builder.HasQueryFilter(pi => !pi.Product.IsDeleted);
+        // NOTE: Query filter not needed - global soft delete filter on Product handles this automatically
     }
 }
