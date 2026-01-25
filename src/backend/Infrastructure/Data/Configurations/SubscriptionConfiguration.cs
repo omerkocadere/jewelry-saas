@@ -49,6 +49,7 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
             .HasMany(s => s.Periods)
             .WithOne(sp => sp.Subscription)
             .HasForeignKey(sp => sp.SubscriptionId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

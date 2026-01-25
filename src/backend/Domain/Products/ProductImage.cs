@@ -6,5 +6,7 @@ public class ProductImage : BaseAuditableEntity<int>
     public string ImageKey { get; set; } = string.Empty;
     public int DisplayOrder { get; set; }
     public string OriginalFileName { get; set; } = string.Empty;
-    public Product Product { get; set; } = null!;
+
+    // Parent (Product) may be null if soft-deleted.
+    public Product? Product { get; set; } // <--- changed from null! to ?
 }

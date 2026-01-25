@@ -105,7 +105,7 @@ public class GetAllTenantsQueryHandler(
             AccessLevel = snapshot.AccessLevel,
             Plan = subscription.Plan,
             DaysRemaining = snapshot.DaysRemaining,
-            IsTrial = snapshot.IsTrial ? snapshot.IsTrial : null,
+            IsTrial = snapshot.IsTrial,
         };
     }
 
