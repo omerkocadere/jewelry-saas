@@ -19,21 +19,6 @@ public class Store : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// Store address.
-    /// </summary>
-    public string? Address { get; set; }
-
-    /// <summary>
-    /// Store phone number.
-    /// </summary>
-    public string? Phone { get; set; }
-
-    /// <summary>
-    /// Whether the store is currently active.
-    /// </summary>
-    public bool IsActive { get; set; } = true;
-
     // ============================================================
     // Tenant Relationship
     // ============================================================

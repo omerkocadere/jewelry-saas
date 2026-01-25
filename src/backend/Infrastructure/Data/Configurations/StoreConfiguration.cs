@@ -14,10 +14,8 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
         // String properties
         builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
         builder.Property(s => s.Description).HasMaxLength(1000);
-        builder.Property(s => s.Address).HasMaxLength(500);
-        builder.Property(s => s.Phone).HasMaxLength(50);
 
-        // NOTE: IsActive index removed - boolean has low cardinality, not useful for index scan
+        // NOTE:
         // NOTE: TenantId and IsDeleted indexes are added dynamically in ApplicationDbContext
 
         // Configure Products relationship

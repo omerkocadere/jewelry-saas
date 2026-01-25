@@ -58,12 +58,14 @@ export class TenantFormDialog {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((tenantData) => {
-        this.tenantForm.patchValue({
-          name: tenantData.name,
-          description: tenantData.description,
-          contactEmail: tenantData.contactEmail,
-          contactPhone: tenantData.contactPhone,
-        });
+        if (tenantData) {
+          this.tenantForm.patchValue({
+            name: tenantData.name,
+            description: tenantData.description,
+            contactEmail: tenantData.contactEmail,
+            contactPhone: tenantData.contactPhone,
+          });
+        }
       });
   }
 

@@ -74,12 +74,7 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
                 }
 
                 // 4. Create Store with TenantId
-                var store = new Store
-                {
-                    Name = request.StoreName,
-                    TenantId = tenant.Id,
-                    IsActive = true,
-                };
+                var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
 
                 dbContext.Stores.Add(store);
                 await dbContext.SaveChangesAsync(cancellationToken);

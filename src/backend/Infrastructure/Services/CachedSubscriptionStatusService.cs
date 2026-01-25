@@ -68,7 +68,7 @@ public sealed class CachedSubscriptionStatusService(
         }
         catch (Exception ex)
         {
-            // Cache'e yazamamak kritik bir hata değildir.
+            // Cache write failures are not considered critical.
             logger.LogWarning(ex, "Failed to update cache for tenant {TenantId}", tenantId);
         }
 
