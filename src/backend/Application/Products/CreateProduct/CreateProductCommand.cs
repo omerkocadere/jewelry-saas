@@ -1,35 +1,9 @@
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Subscriptions;
 using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.CreateProduct;
 
-/// <summary>
-/// Command to create a new product with optional image uploads.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>Image Handling:</b>
-/// - Supports up to 5 images per product (validated in CreateProductCommandValidator)
-/// - Images uploaded via multipart/form-data in same request (atomic operation)
-/// - Accepted formats: JPEG, PNG, WebP (validated via magic bytes, not extension)
-/// - Max file size: 3MB per image
-/// - DisplayOrder is assigned based on array order: first image = DisplayOrder 1 (main image)
-/// - Images processed and uploaded to S3 with 4 sizes: small (100x100), medium (400x400), large (800x800), original
-/// </para>
-///
-/// <para>
-/// <b>Business Rules:</b>
-/// <list type="bullet">
-///   <item><description>Code must be unique per tenant</description></item>
-///   <item><description>WeightInGrams > 0 (positive weight required)</description></item>
-///   <item><description>ProfitMargin 0-100 (percentage)</description></item>
-///   <item><description>CategoryId must exist</description></item>
-///   <item><description>StoreId must belong to the current tenant</description></item>
-///   <item><description>State defaults to Draft</description></item>
-///   <item><description>Images are optional - product can be created without images</description></item>
-/// </list>
-/// </para>
-/// </remarks>
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped
 {
     /// <summary>
@@ -57,11 +31,21 @@ internal sealed class CreateProductCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IS3ImageService s3ImageService,
-    IShortCodeService shortCodeService
-) : ICommandHandler<CreateProductCommand, int>
+    IShortCodeService shortCodeService,
+    ISubscriptionLimitService limitService
+) : ICommandHandler<CreateProductCommand, int>, ITenantScoped
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
+        var limitCheck = await limitService.CanAddProductAsync(currentUser.TenantId!.Value);
+
+        if (!limitCheck.IsAllowed)
+        {
+            return Result.Failure<int>(
+                SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit)
+            );
+        }
+
         // Validate code uniqueness within tenant (code is guaranteed by validator to be non-empty)
         var codeExists = await context.Products.AnyAsync(p => p.Code == request.Code, cancellationToken);
 

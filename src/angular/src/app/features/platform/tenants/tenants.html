@@ -1,9 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="Tenant Yönetimi" subtitle="Platform kiracılarını görüntüleyin ve yönetin">
-    <ng-template #actions>
-      <p-button label="Yeni Tenant" icon="pi pi-plus" (onClick)="openCreateDialog()" />
-    </ng-template>
-  </app-page-header>
+  <app-page-header
+    title="Tenant Yönetimi"
+    subtitle="Platform kiracılarını görüntüleyin ve yönetin"
+  />
 
   <!-- Filters -->
   <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
@@ -235,10 +234,10 @@
   </p-card>
 </div>
 
-<!-- Form Dialog -->
+<!-- Edit Dialog -->
 <app-tenant-form-dialog
-  [(visible)]="createDialogVisible"
-  [tenant]="selectedTenant()"
+  [(visible)]="editDialogVisible"
+  [tenant]="selectedTenant()!"
   (saved)="onTenantSaved()"
 />
 

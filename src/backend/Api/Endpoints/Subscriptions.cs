@@ -1,13 +1,11 @@
 using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Subscriptions.Cancel;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Subscriptions.Create;
 using KuyumSmart.Application.Subscriptions.GetByTenant;
 using KuyumSmart.Application.Subscriptions.GetUsage;
 using KuyumSmart.Application.Subscriptions.RecordPayment;
-using KuyumSmart.Application.Subscriptions.Upgrade;
-using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Application.Subscriptions.Update;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -55,8 +53,8 @@ public sealed class Subscriptions : EndpointGroupBase
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         platformGroup
-            .MapPost(UpgradeSubscription, "upgrade")
-            .WithSummary("Upgrade/downgrade subscription plan (SuperAdmin only)")
+            .MapPost(UpdateSubscription, "update")
+            .WithSummary("Update subscription plan and/or billing cycle (SuperAdmin only)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
@@ -67,7 +65,7 @@ public sealed class Subscriptions : EndpointGroupBase
             .WithSummary("Cancel subscription auto-renewal (stops auto-renewal after current period)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
     }
 
     // ===== ADMIN ENDPOINT HANDLERS =====
@@ -104,7 +102,7 @@ public sealed class Subscriptions : EndpointGroupBase
         );
     }
 
-    private static async Task<IResult> UpgradeSubscription(UpgradeSubscriptionCommand command, IMediator mediator)
+    private static async Task<IResult> UpdateSubscription(UpdateSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

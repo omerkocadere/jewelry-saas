@@ -96,7 +96,7 @@ export class ProductFormDialog {
   imageUpload = viewChild<ProductImageUploadComponent>('imageUpload');
   visible = model.required<boolean>();
   productId = input<number | null>(null);
-  productUsage = input<UsageInfoDto | undefined>();
+  productUsage = input<UsageInfoDto | undefined>(undefined);
   saved = output<void>();
 
   private readonly fb = inject(FormBuilder);

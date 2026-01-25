@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Subscriptions;
+
 namespace KuyumSmart.Application.Users.Create;
 
 public sealed record CreateUserCommand(
@@ -9,11 +11,27 @@ public sealed record CreateUserCommand(
     string Role
 ) : ICommand<int>;
 
-public sealed class CreateUserCommandHandler(IUserManager userManager, ICurrentUser currentUser)
-    : ICommandHandler<CreateUserCommand, int>
+public sealed class CreateUserCommandHandler(
+    IUserManager userManager,
+    ICurrentUser currentUser,
+    ISubscriptionLimitService limitService
+) : ICommandHandler<CreateUserCommand, int>
 {
     public async Task<Result<int>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
+        // Check subscription limits before creating user (skip for SuperAdmin)
+        if (currentUser.TenantId.HasValue)
+        {
+            var limitCheck = await limitService.CanAddUserAsync(currentUser.TenantId.Value);
+
+            if (!limitCheck.IsAllowed)
+            {
+                return Result.Failure<int>(
+                    SubscriptionErrors.UserLimitReached(limitCheck.CurrentCount, limitCheck.Limit)
+                );
+            }
+        }
+
         // Create user using UserManager
         var createResult = await userManager.CreateUserAsync(
             request.Email,

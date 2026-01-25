@@ -18,7 +18,7 @@ import {
   PaymentMethod,
   RecordPaymentCommand,
   SubscriptionPlan,
-  UpgradeSubscriptionCommand,
+  UpdateSubscriptionCommand,
 } from '@core/api/api-client';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
@@ -41,6 +41,7 @@ import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
 import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
 import {
+  getAccessLevelDisplay,
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
   getPaymentMethodLabel,
@@ -126,9 +127,6 @@ export class SubscriptionView {
 
   // Tab configuration based on role
   tabs = computed(() => {
-    const sub = this.subscription();
-    const hasSubscription = !!sub?.subscription;
-
     const baseTabs = [
       { label: 'Genel Bakış', value: 0, icon: 'pi-home', disabled: false },
       { label: 'Ödeme Geçmişi', value: 1, icon: 'pi-credit-card', disabled: false },
@@ -143,34 +141,28 @@ export class SubscriptionView {
           disabled: false,
         },
         {
-          label: 'Abonelik Oluştur',
-          value: 3,
-          icon: 'pi-plus',
-          disabled: hasSubscription,
-        },
-        {
           label: 'Ödeme Kaydet',
-          value: 4,
+          value: 3,
           icon: 'pi-money-bill',
           disabled: false,
         },
         {
           label: 'Plan Değiştir',
-          value: 5,
+          value: 4,
           icon: 'pi-arrow-up',
           disabled: false,
         },
-        { label: 'İşlemler', value: 6, icon: 'pi-cog', disabled: false },
+        { label: 'İşlemler', value: 5, icon: 'pi-cog', disabled: false },
       );
     }
 
     return baseTabs;
   });
 
-  // Display data transformation
+  // Display data transformation (never returns null - preserves previous data during reload)
   displayData = computed(() => {
     const sub = this.subscription();
-    if (!sub) return null;
+    if (!sub) return null; // Only null on initial load
 
     const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
     const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
@@ -194,7 +186,9 @@ export class SubscriptionView {
       isTrial: sub.currentPeriod?.isTrial ?? false,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
-      accessLevel: sub.accessLevel,
+      accessLevel: {
+        ...getAccessLevelDisplay(sub.accessLevel),
+      },
       usage: sub.usage,
       periods:
         sub.periods?.map((p) => {
@@ -216,7 +210,7 @@ export class SubscriptionView {
   createForm = this.fb.group({
     plan: ['Basic' as SubscriptionPlan, Validators.required],
     billingCycle: ['Monthly' as BillingCycle, Validators.required],
-    isTrial: [false],
+    isTrial: [true],
   });
 
   paymentForm = this.fb.group({
@@ -282,49 +276,96 @@ export class SubscriptionView {
     const isMonthly = billingCycle === 'Monthly';
     const cycleMonths = isMonthly ? 1 : 12;
 
-    // ✅ Start from paidUntilDate (end of all paid periods)
-    // If paidUntilDate is not available, use currentPeriod.periodEnd as fallback
-    // If neither is available, return null (no reliable base date for calculation)
-    const baseDateString = sub.paidUntilDate ?? sub.currentPeriod?.periodEnd ?? null;
-    if (!baseDateString) {
-      // No reliable base date available for payment preview
-      return null;
+    // ✅ Fair Billing v2.0 Logic (matches backend RecordPaymentCommand)
+    // Determine period start date based on subscription status
+    let startDate: Date;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Normalize to midnight
+
+    // Status determines billing logic:
+    // - Active/Overdue (within grace): Continuity → start from paidUntilDate + 1
+    // - Suspended/Inactive (grace expired): Fresh start → start from TODAY (forgiveness)
+    const status = sub.currentStatus;
+    if (status === 'Active' || status === 'Overdue') {
+      // Within grace period → Continuity (charge for grace days)
+      const baseDateString = sub.paidUntilDate ?? sub.currentPeriod?.periodEnd ?? null;
+      if (baseDateString) {
+        // Start from day after last paid period
+        startDate = new Date(baseDateString);
+        startDate.setDate(startDate.getDate() + 1);
+      } else {
+        // Edge case: No paid periods yet → First payment starts from today
+        startDate = today;
+      }
+    } else {
+      // Suspended or Inactive → Grace expired → Fresh start (forgiveness)
+      startDate = today;
     }
-    const startDate = new Date(baseDateString);
 
     const newEndDate = new Date(startDate);
     newEndDate.setMonth(newEndDate.getMonth() + periodCount * cycleMonths);
+    // Subtract 1 day to get period end (period is inclusive)
+    newEndDate.setDate(newEndDate.getDate() - 1);
 
     const monthlyEquivalent = isMonthly ? amount / periodCount : amount / (periodCount * 12);
 
     return {
-      billingCycleLabel: getBillingCycleLabel(billingCycle), // ✅ Use util function
+      billingCycleLabel: getBillingCycleLabel(billingCycle),
       periodCount,
+      startDate: startDate, // ✅ Show start date for transparency
       newEndDate: newEndDate,
-      perMonth: monthlyEquivalent,
+      perMonth: Number(monthlyEquivalent.toFixed(2)), // Round to 2 decimals
       isYearly: !isMonthly,
+      isFreshStart: status === 'Suspended' || status === 'Inactive', // ✅ Indicate forgiveness
     };
   });
 
   constructor() {
-    //subscription data to forms (signal → form)
+    // Update upgrade form when subscription changes
     toObservable(this.subscription)
       .pipe(
         filter((sub) => sub !== null && sub !== undefined),
-        distinctUntilChanged((prev, curr) => prev.subscription.id === curr.subscription.id),
+        // Trigger when ID or billing cycle changes
+        distinctUntilChanged(
+          (prev, curr) =>
+            prev.subscription.id === curr.subscription.id &&
+            prev.subscription.billingCycle === curr.subscription.billingCycle,
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((sub) => {
-        if (sub.standardPrice) {
-          this.paymentForm.patchValue({ amount: sub.standardPrice });
-        }
         if (sub.subscription) {
           this.upgradeForm.patchValue({
             newPlan: sub.subscription.plan,
             newBillingCycle: sub.subscription.billingCycle,
           });
         }
+        // Initial amount calculation with default periodCount (1)
+        this.updatePaymentAmount(1);
       });
+
+    // Recalculate amount when periodCount changes (direct Observable subscription)
+    this.paymentForm.controls.periodCount.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((newPeriodCount) => {
+        this.updatePaymentAmount(newPeriodCount ?? 1);
+      });
+  }
+
+  private updatePaymentAmount(periodCount: number) {
+    const sub = this.subscription();
+    if (!sub?.standardPrice) return;
+
+    const billingCycle = sub.subscription.billingCycle;
+
+    // standardPrice is MONTHLY price (even for yearly plans)
+    // For yearly: standardPrice * 12 * periodCount
+    // For monthly: standardPrice * periodCount
+    const multiplier = billingCycle === 'Yearly' ? 12 : 1;
+    const amount = sub.standardPrice * multiplier * periodCount;
+
+    // emitEvent: true to update paymentFormChanges signal
+    this.paymentForm.patchValue({ amount });
   }
 
   // Helper: Validate tenant ID for modal mode actions
@@ -403,7 +444,7 @@ export class SubscriptionView {
 
     if (!this.validateTenantId()) return;
 
-    const command: UpgradeSubscriptionCommand = {
+    const command: UpdateSubscriptionCommand = {
       tenantId: this.tenantId() ?? 0,
       newPlan: this.upgradeForm.value.newPlan!,
       newBillingCycle: this.upgradeForm.value.newBillingCycle!,
@@ -411,14 +452,14 @@ export class SubscriptionView {
 
     this.isSubmitting.set(true);
     this.client
-      .upgradeSubscription(command)
+      .updateSubscription(command)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
           this.messageHelper.success('Abonelik güncellendi');
-          this.upgradeForm.reset();
           this.subscriptionResource.reload();
           this.succeeded.emit();
+          // Don't reset form - constructor will repopulate it after reload
         },
       });
   }

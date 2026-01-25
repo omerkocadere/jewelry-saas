@@ -99,7 +99,7 @@ public class Users : EndpointGroupBase
             .WithSummary("Reset user password (logs user out from all devices)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
     }
 
     /// <summary>

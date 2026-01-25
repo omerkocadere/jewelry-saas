@@ -1,0 +1,20 @@
+namespace KuyumSmart.Application.Subscriptions.Events;
+
+/// <summary>
+/// Handler that invalidates subscription cache when status changes
+/// </summary>
+public sealed partial class InvalidateSubscriptionCacheHandler(
+    ISubscriptionStatusService statusService,
+    ILogger<InvalidateSubscriptionCacheHandler> logger
+) : INotificationHandler<SubscriptionStatusChangedEvent>
+{
+    public async Task Handle(SubscriptionStatusChangedEvent notification, CancellationToken cancellationToken)
+    {
+        LogInvalidatingSubscriptionCache(logger, notification.TenantId);
+
+        await statusService.InvalidateCacheAsync(notification.TenantId);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invalidating subscription cache for tenant {TenantId}")]
+    private static partial void LogInvalidatingSubscriptionCache(ILogger logger, int tenantId);
+}

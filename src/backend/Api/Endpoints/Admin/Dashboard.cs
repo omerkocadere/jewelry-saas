@@ -1,5 +1,6 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Admin.Dashboard;
+using KuyumSmart.Application.Platform.Dashboard;
 
 namespace KuyumSmart.Api.Endpoints.Admin;
 

@@ -42,23 +42,19 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
             try
             {
                 // 1. Create Tenant first
-                var tenant = new Tenant
-                {
-                    Name = tenantName,
-                    IsActive = true,
-                    ContactEmail = request.Email,
-                };
+                var tenant = new Tenant { Name = tenantName, ContactEmail = request.Email };
 
                 dbContext.Tenants.Add(tenant);
                 await dbContext.SaveChangesAsync(cancellationToken);
 
                 // 2. Create User with TenantId
-                var createResult = await userManager.CreateUserWithTenantAsync(
+                var createResult = await userManager.CreateUserAsync(
                     request.Email,
                     request.Password,
-                    tenant.Id,
                     request.FirstName ?? string.Empty,
-                    request.LastName ?? string.Empty
+                    request.LastName ?? string.Empty,
+                    null,
+                    tenant.Id
                 );
 
                 if (createResult.IsFailure)
@@ -70,7 +66,7 @@ public sealed class RegisterUserCommandHandler(IUserManager userManager, IApplic
                 var userId = createResult.Value;
 
                 // 3. Assign Admin role (first user of tenant is admin)
-                var roleResult = await userManager.AddToRoleAsync(userId, Roles.Admin);
+                var roleResult = await userManager.AddToRoleAsync(userId, Roles.TenantAdmin);
                 if (roleResult.IsFailure)
                 {
                     await transaction.RollbackAsync(cancellationToken);

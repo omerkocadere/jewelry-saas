@@ -1,4 +1,9 @@
-import { BillingCycle, SubscriptionPlan, SubscriptionStatus } from '@core/api/api-client';
+import {
+  AccessLevel,
+  BillingCycle,
+  SubscriptionPlan,
+  SubscriptionStatus,
+} from '@core/api/api-client';
 import { PrimeNGTagSeverity } from '@core/types/primeng.types';
 
 /**
@@ -55,6 +60,25 @@ export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan): Subscriptio
       return { label: 'Kurumsal', severity: 'success' };
     default:
       return { label: 'Belirtilmemiş', severity: 'secondary' };
+  }
+}
+
+// ==================== ACCESS LEVEL HELPERS (Modern Pattern) ====================
+
+/**
+ * Get complete access level display info (label + severity) in ONE call
+ * MODERN: Single source of truth for access level UI display
+ */
+export function getAccessLevelDisplay(accessLevel?: AccessLevel): SubscriptionDisplay {
+  switch (accessLevel) {
+    case 'Full':
+      return { label: 'Tam Erişim', severity: 'success' };
+    case 'ReadOnly':
+      return { label: 'Salt Okunur', severity: 'warn' };
+    case 'PaymentOnly':
+      return { label: 'Sadece Ödeme', severity: 'danger' };
+    default:
+      return { label: 'Bilinmeyen', severity: 'secondary' };
   }
 }
 

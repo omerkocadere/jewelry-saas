@@ -12,11 +12,11 @@ public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCom
 
         RuleFor(x => x.LastName).NotEmpty().MaximumLength(50);
 
-        RuleFor(x => x.PhoneNumber).MaximumLength(50).When(x => !string.IsNullOrEmpty(x.PhoneNumber));
+        RuleFor(x => x.PhoneNumber).MaximumLength(15).When(x => !string.IsNullOrEmpty(x.PhoneNumber));
 
         RuleFor(x => x.Role)
             .NotEmpty()
             .Must(role => role == Roles.TenantAdmin || role == Roles.TenantStaff)
-            .WithMessage($"Role must be '{Roles.TenantAdmin}' or '{Roles.TenantStaff}'.");
+            .WithMessage($"Rol '{Roles.TenantAdmin}' veya '{Roles.TenantStaff}' olmalıdır.");
     }
 }

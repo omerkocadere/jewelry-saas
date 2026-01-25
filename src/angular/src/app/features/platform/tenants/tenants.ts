@@ -77,7 +77,7 @@ export class Tenants implements OnInit {
   }));
 
   // Dialog state
-  createDialogVisible = signal(false);
+  editDialogVisible = signal(false);
   tenantUsersDialogVisible = signal(false);
   subscriptionDialogVisible = signal(false);
   selectedTenant = signal<TenantDto | null>(null);
@@ -90,7 +90,7 @@ export class Tenants implements OnInit {
       ...tenant,
       planDisplay: getSubscriptionPlanDisplay(tenant.subscription?.plan),
       statusDisplay: getSubscriptionStatusDisplay(tenant.subscription?.status),
-      daysDisplay: getDaysUntilExpiryDisplay(tenant.subscription?.daysUntilExpiry),
+      daysDisplay: getDaysUntilExpiryDisplay(tenant.subscription?.daysRemaining),
     })),
   );
 
@@ -100,14 +100,9 @@ export class Tenants implements OnInit {
     });
   }
 
-  openCreateDialog(): void {
-    this.selectedTenant.set(null);
-    this.createDialogVisible.set(true);
-  }
-
   openEditDialog(tenant: TenantDto): void {
     this.selectedTenant.set(tenant);
-    this.createDialogVisible.set(true);
+    this.editDialogVisible.set(true);
   }
 
   openTenantUsersDialog(tenant: TenantDto): void {
@@ -121,7 +116,7 @@ export class Tenants implements OnInit {
   }
 
   onTenantSaved(): void {
-    this.createDialogVisible.set(false);
+    this.editDialogVisible.set(false);
     this.tenantsTable.reload();
   }
 

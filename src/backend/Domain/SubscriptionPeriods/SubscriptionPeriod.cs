@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Domain.SubscriptionPeriods;
@@ -62,9 +63,16 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     /// </summary>
     public Payment? Payment { get; set; }
 
-    public bool IncludesDate(DateOnly date, int suspensionBufferDays)
+    /// <summary>
+    /// Calculates the number of days until the period expires (based on PeriodEnd, not GracePeriodEnd).
+    /// Returns positive number if period is active, negative if already expired.
+    /// </summary>
+    /// <param name="referenceDate">The date to calculate from (usually today).</param>
+    /// <returns>
+    /// Days until <see cref="PeriodEnd"/> (positive = future, negative = past).
+    /// </returns>
+    public int GetDaysUntilExpiry(DateOnly referenceDate)
     {
-        // Range from period start to grace period end plus buffer
-        return date >= PeriodStart && date <= GracePeriodEnd.AddDays(suspensionBufferDays);
+        return PeriodEnd.DayNumber - referenceDate.DayNumber;
     }
 }

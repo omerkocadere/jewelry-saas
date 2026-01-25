@@ -4,6 +4,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
 import {
+  getAccessLevelDisplay,
   getSubscriptionPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
@@ -165,28 +166,28 @@ export class Dashboard {
       {
         title: `${getSubscriptionStatusDisplay('Active').label}`,
         value: stats.activeSubscriptions,
-        subtitle: 'Tam erişim',
+        subtitle: getAccessLevelDisplay('Full').label,
         icon: 'pi-check-circle',
         iconColor: 'emerald',
       },
       {
         title: `${getSubscriptionStatusDisplay('Overdue').label}`,
         value: stats.overdueSubscriptions,
-        subtitle: 'Grace period',
+        subtitle: getAccessLevelDisplay('Full').label,
         icon: 'pi-exclamation-triangle',
         iconColor: 'amber',
       },
       {
         title: `${getSubscriptionStatusDisplay('Suspended').label}`,
         value: stats.suspendedSubscriptions,
-        subtitle: 'Read-only',
+        subtitle: getAccessLevelDisplay('ReadOnly').label,
         icon: 'pi-pause-circle',
         iconColor: 'amber',
       },
       {
         title: `${getSubscriptionStatusDisplay('Inactive').label}`,
         value: stats.inactiveSubscriptions,
-        subtitle: 'Payment-only',
+        subtitle: getAccessLevelDisplay('PaymentOnly').label,
         icon: 'pi-times-circle',
         iconColor: 'red',
       },

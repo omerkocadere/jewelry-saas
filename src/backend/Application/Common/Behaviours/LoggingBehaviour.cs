@@ -1,9 +1,9 @@
 namespace KuyumSmart.Application.Common.Behaviours;
 
-public class LoggingBehaviour<TRequest, TResponse>(ILogger<TRequest> logger, ICurrentUser user)
+public partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TRequest> logger, ICurrentUser user)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
-    where TResponse : IOperationResult
+    where TRequest : IRequest<TResponse>
+    where TResponse : Result
 {
     public async Task<TResponse> Handle(
         TRequest request,
@@ -14,19 +14,33 @@ public class LoggingBehaviour<TRequest, TResponse>(ILogger<TRequest> logger, ICu
         var requestName = typeof(TRequest).Name;
         var userId = user.UserId;
 
-        logger.LogInformation("Processing request: {Name} {@UserId} {@Request}", requestName, userId, request);
+        LogProcessingRequest(logger, requestName, userId);
 
         var result = await next(cancellationToken);
 
         if (result.IsSuccess)
         {
-            logger.LogInformation("Completed request {RequestName}", requestName);
+            LogCompletedRequest(logger, requestName);
         }
         else
         {
-            logger.LogError("Completed request {RequestName} with error {@Error}", requestName, result.Error);
+            LogCompletedRequestWithError(logger, requestName, result.Error.Code, result.Error.Description);
         }
 
         return result;
     }
+
+    [LoggerMessage(LogLevel.Information, "Processing request: {RequestName} (UserId: {UserId})")]
+    private static partial void LogProcessingRequest(ILogger logger, string requestName, int? userId);
+
+    [LoggerMessage(LogLevel.Information, "Completed request {RequestName}")]
+    private static partial void LogCompletedRequest(ILogger logger, string requestName);
+
+    [LoggerMessage(LogLevel.Error, "Completed request {RequestName} with error {ErrorCode}: {ErrorDescription}")]
+    private static partial void LogCompletedRequestWithError(
+        ILogger logger,
+        string requestName,
+        string errorCode,
+        string errorDescription
+    );
 }

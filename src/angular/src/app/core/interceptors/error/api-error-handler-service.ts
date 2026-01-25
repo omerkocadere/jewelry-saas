@@ -49,15 +49,19 @@ export class ApiErrorHandlerService {
       case HttpStatusCode.PaymentRequired: // 402
         // Subscription inactive - redirect only (banner shows message)
         // Single source of truth: SubscriptionStore generates all subscription messages
-        this.router.navigate(['/subscription/payment']);
+        this.router.navigate(['/payment']);
         break;
 
       case HttpStatusCode.Forbidden: // 403
         // Check if it's a subscription-related error
         if (title === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
-          // Subscription error - redirect only (banner shows message)
-          // Single source of truth: SubscriptionStore generates all subscription messages
-          this.router.navigate(['/subscription/payment']);
+          // Suspended user tried to write (POST/PUT/DELETE)
+          // DON'T redirect - user can still view data (GET requests allowed)
+          // Show toast message explaining write operations are disabled
+          showToast(
+            'Aboneliğiniz askıda olduğu için sadece görüntüleme yapabilirsiniz. Düzenleme, ekleme ve silme işlemleri için lütfen ödeme yapın.',
+            'Kısıtlı Erişim',
+          );
         } else {
           // Generic 403 - access denied (not subscription-related)
           showToast('Bu işlem için yetkiniz yok.', title);

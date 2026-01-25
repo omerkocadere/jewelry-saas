@@ -10,7 +10,7 @@ public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCom
 
         RuleFor(x => x.LastName).NotEmpty().MaximumLength(50);
 
-        RuleFor(x => x.PhoneNumber).MaximumLength(50).When(x => !string.IsNullOrEmpty(x.PhoneNumber));
+        RuleFor(x => x.PhoneNumber).MaximumLength(15).When(x => !string.IsNullOrEmpty(x.PhoneNumber));
 
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(50);
 
