@@ -39,11 +39,6 @@ export function getMenuItems(
       icon: 'pi pi-box',
       routerLink: '/products',
     },
-    {
-      label: 'Profil',
-      icon: 'pi pi-user',
-      routerLink: '/profile',
-    },
   ];
 
   // Tenant Management menu for Admin role (with nested children)

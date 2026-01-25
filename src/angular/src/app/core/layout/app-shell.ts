@@ -8,6 +8,8 @@ import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
+import { MenuModule } from 'primeng/menu';
+import { MenuItem } from 'primeng/api';
 import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from './menu-items';
 
@@ -26,6 +28,7 @@ import { getMenuItems, NavMenuItem } from './menu-items';
     RouterOutlet,
     DrawerModule,
     ButtonModule,
+    MenuModule,
     RouterLink,
     RouterLinkActive,
     SubscriptionNotificationsComponent,
@@ -61,6 +64,25 @@ export class AppShellComponent {
 
   // Track expanded state for parent items
   readonly expandedItems = signal<Set<string>>(new Set());
+
+  // User menu items for topbar dropdown
+  readonly userMenuItems: MenuItem[] = [
+    {
+      label: 'Profil',
+      icon: 'pi pi-user',
+      command: () => {
+        void this.router.navigate(['/profile']);
+      },
+    },
+    {
+      separator: true,
+    },
+    {
+      label: 'Çıkış Yap',
+      icon: 'pi pi-sign-out',
+      command: () => this.logout(),
+    },
+  ];
 
   constructor() {
     // Auto-expand parent menu when navigating to child route
