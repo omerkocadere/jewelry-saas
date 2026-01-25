@@ -15,13 +15,15 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 
     public string? LastName => httpContextAccessor.HttpContext?.User.GetLastName();
 
+    public string? PhoneNumber => httpContextAccessor.HttpContext?.User.GetPhoneNumber();
+
     public IEnumerable<string> Roles => httpContextAccessor.HttpContext?.User.GetRoles() ?? [];
 
     public bool IsAuthenticated => httpContextAccessor.HttpContext?.User.IsAuthenticated() ?? false;
 
     public int? TenantId => httpContextAccessor.HttpContext?.User.GetTenantId();
 
-    public string? TenantName => httpContextAccessor.HttpContext?.User.GetTenantName();
+    public bool IsTenantAdmin => httpContextAccessor.HttpContext?.User.IsTenantAdmin() ?? false;
 
     public bool IsSuperAdmin => httpContextAccessor.HttpContext?.User.IsSuperAdmin() ?? false;
 }

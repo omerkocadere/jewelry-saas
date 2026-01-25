@@ -76,11 +76,6 @@ public static class SubscriptionErrors
         "Abonelik zaten iptal edilmiş. Tekrar iptal edilemez."
     );
 
-    public static readonly Error SubscriptionAlreadyCancelled = Error.Conflict(
-        "Subscription.Cancel.AlreadyCancelled",
-        "Abonelik zaten iptal edilmiş."
-    );
-
     public static readonly Error CannotCancelInactiveSubscription = Error.Validation(
         "Subscription.Cancel.Inactive",
         "Pasif bir abonelik iptal edilemez."

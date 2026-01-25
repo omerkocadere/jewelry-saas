@@ -102,7 +102,7 @@ export class ProductListComponent implements OnInit {
 
   // Computed usage values
   readonly productUsage = computed(() =>
-    this.usageResource.hasValue() ? this.usageResource.value() : null,
+    this.usageResource.hasValue() ? this.usageResource.value() : undefined,
   );
 
   ngOnInit() {

@@ -7,9 +7,6 @@ public static class ClaimsPrincipalExtensions
     // Custom claim type for tenant ID.
     public const string TenantIdClaimType = "tenant_id";
 
-    // Custom claim type for tenant name.
-    public const string TenantNameClaimType = "tenant_name";
-
     public static int? GetUserId(this ClaimsPrincipal user)
     {
         var userIdClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -36,6 +33,11 @@ public static class ClaimsPrincipalExtensions
         return user.FindFirstValue(ClaimTypes.Surname);
     }
 
+    public static string? GetPhoneNumber(this ClaimsPrincipal user)
+    {
+        return user.FindFirstValue(ClaimTypes.MobilePhone);
+    }
+
     public static IEnumerable<string> GetRoles(this ClaimsPrincipal user)
     {
         return user.FindAll(ClaimTypes.Role).Select(c => c.Value);
@@ -56,20 +58,13 @@ public static class ClaimsPrincipalExtensions
         return tenantIdClaim != null && int.TryParse(tenantIdClaim, out var tenantId) ? tenantId : null;
     }
 
-    /// <summary>
-    /// Gets the tenant name from the user's claims.
-    /// Returns null for SuperAdmin users who don't belong to a specific tenant.
-    /// </summary>
-    public static string? GetTenantName(this ClaimsPrincipal user)
-    {
-        return user.FindFirstValue(TenantNameClaimType);
-    }
-
-    /// <summary>
-    /// Checks if the user has the SuperAdmin role.
-    /// </summary>
     public static bool IsSuperAdmin(this ClaimsPrincipal user)
     {
         return user.IsInRole(Roles.SuperAdmin);
+    }
+
+    public static bool IsTenantAdmin(this ClaimsPrincipal user)
+    {
+        return user.IsInRole(Roles.TenantAdmin);
     }
 }

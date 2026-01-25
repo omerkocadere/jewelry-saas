@@ -133,10 +133,12 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive (default: 30).</param>
     /// <param name="referenceDate">The date to check (defaults to today).</param>
     /// <returns>The current active period, or null if no period matches the criteria.</returns>
-    private SubscriptionPeriod? GetCurrentPeriod(int suspensionBufferDays, DateOnly date)
+    private SubscriptionPeriod? GetCurrentPeriod(int suspensionBufferDays, DateOnly referenceDate)
     {
         return _periods
-            .Where(p => date >= p.PeriodStart && date <= p.GracePeriodEnd.AddDays(suspensionBufferDays))
+            .Where(p =>
+                referenceDate >= p.PeriodStart && referenceDate <= p.GracePeriodEnd.AddDays(suspensionBufferDays)
+            )
             .OrderByDescending(p => p.PeriodStart)
             .FirstOrDefault();
     }
