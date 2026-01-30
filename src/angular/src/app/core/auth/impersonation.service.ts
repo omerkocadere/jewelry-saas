@@ -103,7 +103,10 @@ export class ImpersonationService {
           },
           error: (err) => {
             // If fetching the profile fails, clear impersonation state to avoid inconsistent session
-            console.error('Failed to fetch user profile after impersonation. Clearing impersonation state.', err);
+            console.error(
+              'Failed to fetch user profile after impersonation. Clearing impersonation state.',
+              err,
+            );
             this.#impersonationSession.set(null);
             sessionStorage.removeItem(this.IMPERSONATION_KEY);
             // Redirect to login for clean state
