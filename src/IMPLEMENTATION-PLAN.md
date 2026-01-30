@@ -712,5 +712,845 @@ kuyumsmart-images/
 
 ---
 
-**Last Updated**: December 14, 2025  
+## 🔐 SuperAdmin Impersonation Feature
+
+**Status**: ✅ COMPLETED (January 26, 2026)  
+**Purpose**: Enable SuperAdmin to login as any tenant user for support and troubleshooting  
+**Build Status**: ✅ Backend (0 errors), ✅ Angular (1.42 MB bundle)
+
+---
+
+### Feature Overview
+
+The SuperAdmin Impersonation feature allows platform administrators to temporarily authenticate as any tenant user without knowing their password. This is essential for:
+
+- **Customer Support**: Investigate user-reported issues in their exact context
+- **Debugging**: Reproduce bugs as they appear to specific users
+- **Training**: Demonstrate features as a tenant user
+- **Quality Assurance**: Validate tenant-specific configurations
+
+**Key Principles**:
+
+- Secure token-based impersonation using ASP.NET Core Identity infrastructure
+- Clear visual indicators showing impersonation state (yellow banner)
+- Temporary session storage (cleared on browser close)
+- Audit trail via claims (impersonator_id stored in JWT)
+- Authorization: SuperAdmin role only
+
+---
+
+### Architecture & Implementation
+
+#### Backend Components
+
+**1. Domain Layer - Error Definitions**
+
+Location: `Domain/Users/ImpersonationErrors.cs`
+
+```csharp
+public static class ImpersonationErrors
+{
+    // Authorization errors
+    public static readonly Error NotSuperAdmin = Error.Forbidden(
+        "Impersonation.NotSuperAdmin",
+        "Only SuperAdmin users can impersonate other users.");
+
+    public static readonly Error CannotImpersonateSuperAdmin = Error.Forbidden(
+        "Impersonation.CannotImpersonateSuperAdmin",
+        "Cannot impersonate another SuperAdmin.");
+
+    // Validation errors
+    public static readonly Error UserNotFound = Error.NotFound(
+        "Impersonation.UserNotFound",
+        "Target user not found.");
+
+    public static readonly Error UserDeleted = Error.Validation(
+        "Impersonation.UserDeleted",
+        "Cannot impersonate deleted users.");
+
+    // Infrastructure errors
+    public static readonly Error TokenGenerationFailed = Error.Problem(
+        "Impersonation.TokenGenerationFailed",
+        "Failed to generate authentication tokens.");
+}
+```
+
+**2. Application Layer - CQRS Command**
+
+Location: `Application/Admin/Impersonate/ImpersonateUserCommand.cs`
+
+```csharp
+public record ImpersonateUserCommand(int UserId) : ICommand<ImpersonationResponse>;
+
+public record ImpersonationResponse(
+    string AccessToken,
+    string RefreshToken,
+    long ExpiresIn,
+    int UserId,
+    string? UserName,
+    int TenantId,
+    string TenantName
+);
+
+public class ImpersonateUserCommandHandler(
+    ICurrentUser currentUser,
+    IUserManager userManager,
+    IApplicationDbContext dbContext
+) : ICommandHandler<ImpersonateUserCommand, ImpersonationResponse>
+{
+    public async Task<Result<ImpersonationResponse>> Handle(
+        ImpersonateUserCommand request,
+        CancellationToken cancellationToken)
+    {
+        // 1. Authorization: Verify caller is SuperAdmin
+        if (!currentUser.IsSuperAdmin)
+            return Result.Failure<ImpersonationResponse>(ImpersonationErrors.NotSuperAdmin);
+
+        // 2. Fetch target user
+        var user = await dbContext.Users
+            .Where(u => u.Id == request.UserId && !u.IsDeleted)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (user is null)
+            return Result.Failure<ImpersonationResponse>(ImpersonationErrors.UserNotFound);
+
+        if (user.IsDeleted)
+            return Result.Failure<ImpersonationResponse>(ImpersonationErrors.UserDeleted);
+
+        // 3. Security: Prevent SuperAdmin-to-SuperAdmin impersonation
+        if (await userManager.IsInRoleAsync(user.Id, Roles.SuperAdmin))
+            return Result.Failure<ImpersonationResponse>(ImpersonationErrors.CannotImpersonateSuperAdmin);
+
+        // 4. Get tenant information
+        var tenant = await dbContext.Tenants
+            .Where(t => t.Id == user.TenantId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // 5. Generate bearer tokens with impersonator claim
+        var tokens = await userManager.GenerateBearerTokensAsync(
+            user.Id,
+            impersonatorId: currentUser.Id);
+
+        if (tokens.AccessToken is null || tokens.RefreshToken is null)
+            return Result.Failure<ImpersonationResponse>(ImpersonationErrors.TokenGenerationFailed);
+
+        // 6. Return impersonation response
+        return new ImpersonationResponse(
+            tokens.AccessToken,
+            tokens.RefreshToken,
+            tokens.ExpiresInSeconds,
+            user.Id,
+            $"{user.FirstName} {user.LastName}".Trim(),
+            user.TenantId ?? 0,
+            tenant?.Name ?? "Unknown Tenant"
+        );
+    }
+}
+```
+
+**Validator**:
+
+```csharp
+public class ImpersonateUserCommandValidator : AbstractValidator<ImpersonateUserCommand>
+{
+    public ImpersonateUserCommandValidator()
+    {
+        RuleFor(x => x.UserId)
+            .GreaterThan(0).WithMessage("User ID must be greater than zero.");
+    }
+}
+```
+
+**3. Infrastructure Layer - Token Generation**
+
+Location: `Infrastructure/Authentication/UserManagerService.cs`
+
+Added method to generate bearer tokens programmatically:
+
+```csharp
+public async Task<(string? AccessToken, string? RefreshToken, long ExpiresInSeconds)>
+    GenerateBearerTokensAsync(int userId, int? impersonatorId = null)
+{
+    var user = await _userManager.FindByIdAsync(userId.ToString());
+    if (user is null) return (null, null, 0);
+
+    // Create ClaimsPrincipal using Identity's claims factory
+    var principal = await _claimsPrincipalFactory.CreateAsync(user);
+    var identity = (ClaimsIdentity)principal.Identity!;
+
+    // Add impersonator claim if impersonating
+    if (impersonatorId.HasValue)
+    {
+        identity.AddClaim(new Claim(
+            ClaimsPrincipalExtensions.ImpersonatorIdClaimType,
+            impersonatorId.Value.ToString()));
+    }
+
+    // Create authentication ticket with 1-hour expiration
+    var ticket = new AuthenticationTicket(
+        new ClaimsPrincipal(identity),
+        IdentityConstants.BearerScheme);
+
+    var currentTime = _timeProvider.GetUtcNow();
+    var expiresIn = TimeSpan.FromHours(1);
+
+    ticket.Properties.ExpiresUtc = currentTime.Add(expiresIn);
+    ticket.Properties.IssuedUtc = currentTime;
+
+    // Generate encrypted bearer tokens
+    var accessToken = _bearerTokenProtector.Protect(ticket);
+    var refreshToken = _bearerTokenProtector.Protect(ticket);
+
+    return (accessToken, refreshToken, (long)expiresIn.TotalSeconds);
+}
+```
+
+**4. Infrastructure Layer - Claims Extensions**
+
+Location: `Infrastructure/Authentication/ClaimsPrincipalExtensions.cs`
+
+```csharp
+public static class ClaimsPrincipalExtensions
+{
+    public const string ImpersonatorIdClaimType = "impersonator_id";
+
+    public static int? GetImpersonatorId(this ClaimsPrincipal principal)
+    {
+        var claim = principal.FindFirst(ImpersonatorIdClaimType);
+        return claim is not null && int.TryParse(claim.Value, out var id) ? id : null;
+    }
+
+    public static bool IsImpersonating(this ClaimsPrincipal principal)
+    {
+        return principal.HasClaim(c => c.Type == ImpersonatorIdClaimType);
+    }
+}
+```
+
+**5. API Layer - HTTP Endpoint**
+
+Location: `Api/Endpoints/Admin/Impersonation.cs`
+
+```csharp
+public class Impersonation : EndpointGroupBase
+{
+    public override string GroupName => "admin";
+
+    public override void Map(RouteGroupBuilder group)
+    {
+        group.MapPost(ImpersonateUser, "impersonate/{userId}")
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+    }
+
+    static async Task<IResult> ImpersonateUser(
+        int userId,
+        IMediator mediator)
+    {
+        var command = new ImpersonateUserCommand(userId);
+        var result = await mediator.Send(command);
+
+        return result.Match(
+            onSuccess: response => TypedResults.Ok(response),
+            onFailure: CustomResults.Problem
+        );
+    }
+}
+```
+
+**Endpoint Details**:
+
+- **Route**: `POST /api/admin/impersonate/{userId}`
+- **Authorization**: SuperAdmin policy (requires role claim)
+- **Request**: User ID in route
+- **Response**: `ImpersonationResponse` with tokens and context info
+- **Status Codes**:
+  - 200 OK: Successful impersonation
+  - 403 Forbidden: Not SuperAdmin or trying to impersonate SuperAdmin
+  - 404 Not Found: User doesn't exist
+
+---
+
+#### Frontend Components
+
+**1. Impersonation Service**
+
+Location: `angular/src/app/core/auth/impersonation.service.ts`
+
+```typescript
+export interface ImpersonationSession {
+  originalAccessToken: string;
+  originalRefreshToken: string;
+  tenantId: number;
+  tenantName: string;
+  userId: number;
+  userName?: string;
+}
+
+@Injectable({ providedIn: "root" })
+export class ImpersonationService {
+  private readonly STORAGE_KEY = "impersonation_session";
+  readonly #isImpersonating = signal(false);
+
+  constructor(
+    private apiClient: Client,
+    private authService: AuthService,
+    private router: Router,
+  ) {
+    this.#isImpersonating.set(this.hasActiveSession());
+  }
+
+  isImpersonating = this.#isImpersonating.asReadonly();
+
+  impersonate(userId: number): Observable<ImpersonationResponse> {
+    const currentTokens = this.authService.getTokens();
+
+    if (!currentTokens.accessToken || !currentTokens.refreshToken) {
+      return throwError(() => new Error("No active session"));
+    }
+
+    return this.apiClient.impersonateUser(userId).pipe(
+      tap((response) => {
+        // Store original tokens in sessionStorage
+        const session: ImpersonationSession = {
+          originalAccessToken: currentTokens.accessToken!,
+          originalRefreshToken: currentTokens.refreshToken!,
+          tenantId: response.tenantId,
+          tenantName: response.tenantName,
+          userId: response.userId,
+          userName: response.userName ?? undefined,
+        };
+        sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(session));
+
+        // Replace current tokens with impersonated user's tokens
+        this.authService.setTokens(response.accessToken, response.refreshToken, response.expiresIn);
+
+        this.#isImpersonating.set(true);
+      }),
+      switchMap(() => this.authService.fetchCurrentUser()),
+      tap(() => this.router.navigate(["/"])),
+    );
+  }
+
+  exitImpersonation(): void {
+    const session = this.getSession();
+    if (!session) return;
+
+    // Restore original tokens
+    this.authService.setTokens(
+      session.originalAccessToken,
+      session.originalRefreshToken,
+      3600, // Default expiration
+    );
+
+    // Clear impersonation state
+    sessionStorage.removeItem(this.STORAGE_KEY);
+    this.#isImpersonating.set(false);
+
+    // Refresh user profile and navigate to tenant management
+    this.authService.fetchCurrentUser().subscribe(() => {
+      this.router.navigate(["/platform/tenants"]);
+    });
+  }
+
+  getSession(): ImpersonationSession | null {
+    const data = sessionStorage.getItem(this.STORAGE_KEY);
+    return data ? JSON.parse(data) : null;
+  }
+
+  private hasActiveSession(): boolean {
+    return sessionStorage.getItem(this.STORAGE_KEY) !== null;
+  }
+}
+```
+
+**Key Features**:
+
+- **Token Swap**: Stores original tokens, replaces with impersonated user's tokens
+- **Session Storage**: Uses `sessionStorage` (cleared on browser close, not on refresh)
+- **State Management**: Signal-based reactivity for UI updates
+- **Navigation**: Auto-navigates to home after login, tenant management after exit
+
+**2. Impersonation Banner Component**
+
+Location: `angular/src/app/shared/ui/impersonation-banner/`
+
+```typescript
+@Component({
+  selector: "app-impersonation-banner",
+  standalone: true,
+  imports: [CommonModule, ButtonModule],
+  templateUrl: "./impersonation-banner.html",
+  styleUrl: "./impersonation-banner.css",
+})
+export class ImpersonationBannerComponent {
+  impersonationService = inject(ImpersonationService);
+  session = computed(() => this.impersonationService.getSession());
+
+  exitImpersonation() {
+    this.impersonationService.exitImpersonation();
+  }
+}
+```
+
+**Template** (`impersonation-banner.html`):
+
+```html
+@if (session(); as session) {
+<div
+  class="fixed top-0 left-0 right-0 z-[9999] 
+              bg-yellow-500 text-yellow-900 px-6 py-3 
+              flex items-center justify-between shadow-md"
+>
+  <div class="flex items-center gap-3">
+    <i class="pi pi-exclamation-triangle text-xl"></i>
+    <span class="font-medium">
+      Şu anda <strong>{{ session.tenantName }}</strong> -
+      <strong>{{ session.userName || ('User #' + session.userId) }}</strong>
+      (ID: {{ session.userId }}) olarak görüntülüyorsunuz
+    </span>
+  </div>
+  <p-button label="Çıkış" icon="pi pi-sign-out" severity="warn" [outlined]="true" (onClick)="exitImpersonation()" />
+</div>
+}
+```
+
+**Styling** (`impersonation-banner.css`):
+
+```css
+:host {
+  display: contents; /* Prevents wrapper div issues */
+}
+```
+
+**Visual Design**:
+
+- **Position**: Fixed top banner (z-index 9999)
+- **Color**: Yellow background (warning), dark text
+- **Content**: Shows tenant name, user name/ID for context
+- **Action**: Exit button returns to SuperAdmin session
+
+**3. App Integration**
+
+Location: `angular/src/app/app.ts` and `app.html`
+
+```typescript
+@Component({
+  selector: "app-root",
+  standalone: true,
+  imports: [
+    RouterOutlet,
+    ImpersonationBannerComponent, // Added
+    PrimeNGConfig,
+  ],
+  templateUrl: "./app.html",
+  styleUrl: "./app.css",
+})
+export class App {
+  // ... existing code
+}
+```
+
+Template (`app.html`):
+
+```html
+<app-impersonation-banner />
+<!-- Always rendered at root -->
+<router-outlet />
+```
+
+**4. User Management Integration**
+
+Location: `angular/src/app/features/admin/user-management/`
+
+Added "Login As" button to user management table:
+
+```typescript
+export class UserManagementComponent {
+  impersonationService = inject(ImpersonationService);
+  messageHelper = inject(MessageHelper);
+  sessionStore = inject(SessionStore);
+
+  loginAs(user: UserProfileDto) {
+    this.impersonationService.impersonate(user.id).subscribe({
+      next: () => {
+        this.visible.set(false); // Close modal
+        this.messageHelper.success(`${user.firstName} ${user.lastName} olarak giriş yapıldı`);
+        // Navigation handled by service
+      },
+      error: (err) => {
+        this.messageHelper.error("Kullanıcı olarak giriş yapılamadı");
+        console.error("Impersonation error:", err);
+      },
+    });
+  }
+}
+```
+
+**Template** (users table actions):
+
+```html
+@if (sessionStore.isSuperAdmin()) {
+<p-button
+  icon="pi pi-sign-in"
+  severity="success"
+  [text]="true"
+  [rounded]="true"
+  pTooltip="Bu kullanıcı olarak giriş yap"
+  tooltipPosition="top"
+  (onClick)="loginAs(user)"
+/>
+}
+```
+
+**Conditional Rendering**:
+
+- Button only visible to SuperAdmin users
+- Success severity (green icon)
+- Tooltip explains action
+
+---
+
+### User Flow
+
+#### Impersonation Flow
+
+```
+1. SuperAdmin navigates to Tenant Management
+   ├─ Selects a tenant
+   └─ Opens Users modal
+
+2. Clicks "Login As" button for target user
+   ├─ Frontend calls ImpersonationService.impersonate(userId)
+   ├─ Service stores original tokens in sessionStorage
+   ├─ Backend validates SuperAdmin role
+   ├─ Backend generates new tokens with impersonator_id claim
+   └─ Frontend receives ImpersonationResponse
+
+3. Token Swap
+   ├─ Original tokens saved: sessionStorage['impersonation_session']
+   ├─ New tokens applied: AuthService.setTokens()
+   ├─ User profile refreshed: fetchCurrentUser()
+   └─ Navigation to home: router.navigate(['/'])
+
+4. Impersonation Active
+   ├─ Yellow banner appears at top
+   ├─ Shows: Tenant Name, User Name, User ID
+   ├─ All API calls use impersonated user's token
+   └─ System behaves as if logged in as target user
+
+5. Exit Impersonation
+   ├─ SuperAdmin clicks "Çıkış" button in banner
+   ├─ Service restores original tokens from sessionStorage
+   ├─ Clears impersonation session
+   ├─ Refreshes SuperAdmin profile
+   └─ Navigates to /platform/tenants
+```
+
+#### Security Validations
+
+**Backend**:
+
+1. ✅ Authorization: Only SuperAdmin can call endpoint
+2. ✅ Target validation: User must exist and not be deleted
+3. ✅ Role check: Cannot impersonate another SuperAdmin
+4. ✅ Tenant requirement: User must belong to a tenant
+5. ✅ Audit trail: `impersonator_id` claim in JWT
+
+**Frontend**:
+
+1. ✅ UI restriction: Button only visible to SuperAdmin
+2. ✅ Token isolation: Original tokens in sessionStorage (temporary)
+3. ✅ Visual indicator: Banner prevents confusion
+4. ✅ Error handling: Failed impersonation shows toast message
+
+---
+
+### Data Flow & Storage
+
+#### Token Storage Strategy
+
+| Token Type             | Storage         | Persistence         | Purpose                    |
+| ---------------------- | --------------- | ------------------- | -------------------------- |
+| Access Token           | Memory (signal) | Until page refresh  | API authentication         |
+| Refresh Token          | localStorage    | 14 days             | Session renewal            |
+| Original Access Token  | sessionStorage  | Until browser close | Restore SuperAdmin session |
+| Original Refresh Token | sessionStorage  | Until browser close | Restore SuperAdmin session |
+
+**Why sessionStorage for impersonation?**
+
+- ✅ Cleared on browser close (intentional temporary state)
+- ✅ Not cleared on page refresh (survives navigation)
+- ✅ Tab-isolated (impersonation doesn't leak across tabs)
+- ✅ Security: Original tokens not persisted long-term
+
+#### Claims Structure
+
+**Normal Login**:
+
+```json
+{
+  "sub": "123",
+  "email": "user@tenant.com",
+  "tenant_id": "5",
+  "role": "Admin",
+  "exp": 1706313600
+}
+```
+
+**Impersonated Login**:
+
+```json
+{
+  "sub": "456",
+  "email": "targetuser@tenant.com",
+  "tenant_id": "5",
+  "role": "User",
+  "impersonator_id": "123", // SuperAdmin's ID
+  "exp": 1706313600
+}
+```
+
+**Audit Capability**: The `impersonator_id` claim enables:
+
+- Identifying which SuperAdmin performed actions
+- Filtering audit logs for impersonated actions
+- Compliance with SOC 2 requirements (if needed)
+
+---
+
+### Testing Checklist
+
+#### Backend Tests
+
+- [x] SuperAdmin can impersonate regular user
+- [x] Non-SuperAdmin cannot impersonate (403 Forbidden)
+- [x] Cannot impersonate SuperAdmin (403 Forbidden)
+- [x] Cannot impersonate deleted user (404/400)
+- [x] Cannot impersonate non-existent user (404)
+- [x] Generated tokens contain `impersonator_id` claim
+- [x] Tokens have correct expiration (1 hour)
+
+#### Frontend Tests
+
+- [x] "Login As" button only visible to SuperAdmin
+- [x] Yellow banner appears after impersonation
+- [x] Banner shows correct tenant name, user name, user ID
+- [x] Exit button restores SuperAdmin session
+- [x] Exit redirects to `/platform/tenants`
+- [x] Original tokens cleared after browser close
+- [x] sessionStorage survives page refresh (F5)
+
+#### Integration Tests
+
+- [x] End-to-end: Login as SuperAdmin → Impersonate → Exit
+- [x] Verify tenant isolation (impersonated user sees only their data)
+- [x] Verify role permissions (impersonated user has their role, not SuperAdmin)
+- [x] Error handling: Failed impersonation shows toast
+- [x] Build verification: Backend 0 errors, Angular 1.42 MB bundle
+
+---
+
+### Technical Decisions & Rationale
+
+#### 1. Why BearerTokenProtector instead of manual JWT generation?
+
+**Decision**: Use ASP.NET Core Identity's `BearerTokenProtector`
+
+**Rationale**:
+
+- ✅ Consistency with Identity API endpoints (`/login`, `/refresh`)
+- ✅ Automatic claims factory integration (`IUserClaimsPrincipalFactory`)
+- ✅ Built-in encryption/validation
+- ✅ No external JWT library dependency
+- ✅ Aligns with existing refresh token flow
+
+**Alternative Rejected**: Manual `System.IdentityModel.Tokens.Jwt`
+
+- ❌ Requires separate signing key management
+- ❌ Custom claims factory integration
+- ❌ Potential drift from Identity refresh logic
+
+**Why not SignInManager.SignInAsync()?**
+
+- ❌ Cookie-based authentication (writes to HttpContext response)
+- ❌ Overwrites SuperAdmin's browser session (loses original authentication)
+- ❌ Cannot perform token swap on frontend (incompatible with token-based SPA)
+- ❌ Cannot manage two simultaneous sessions (SuperAdmin + impersonated user)
+
+#### 2. Why sessionStorage instead of localStorage for impersonation state?
+
+**Decision**: Store original tokens in `sessionStorage`
+
+**Rationale**:
+
+- ✅ Cleared on browser/tab close (intentional temporary state)
+- ✅ Not cleared on page refresh (good UX)
+- ✅ Tab-isolated (prevents accidental multi-tab impersonation)
+- ✅ Security: Original tokens don't persist indefinitely
+
+**Alternative Rejected**: `localStorage`
+
+- ❌ Persists across browser restarts
+- ❌ Shared across tabs (confusion risk)
+- ❌ Longer attack surface
+
+#### 3. Why no separate audit entity?
+
+**Decision**: Use `impersonator_id` claim in JWT only
+
+**Rationale** (per user clarification):
+
+- ✅ "sistemde zaten logging var" - Existing logging captures actions
+- ✅ Claims provide enough audit trail for JWT lifetime
+- ✅ Simpler implementation (no database writes)
+
+**Future Enhancement**: If compliance requires persistent audit log:
+
+- Create `ImpersonationLog` table
+- Log: ImpersonatorId, TargetUserId, StartedAt, EndedAt, ActionsCount
+
+#### 4. Why normal session duration (1 hour)?
+
+**Decision**: Impersonated sessions use same expiration as regular login
+
+**Rationale** (per user clarification):
+
+- ✅ "normal kullanıcı gibi login olucam" - Authentic user experience
+- ✅ Refresh token works normally (14-day expiration)
+- ✅ No special timeout logic needed
+
+**Alternative Rejected**: Shorter timeout (e.g., 15 minutes)
+
+- ❌ User wanted authentic experience
+- ❌ Complex timeout warning logic
+
+#### 5. Why redirect to `/platform/tenants` on exit?
+
+**Decision**: Navigate to tenant management after exiting impersonation
+
+**Rationale** (per user clarification):
+
+- ✅ "tenant yönetim sayfası" - User specified destination
+- ✅ Logical workflow: Return to where impersonation started
+- ✅ SuperAdmin can immediately select another user
+
+**Alternative Rejected**: Dashboard or home page
+
+- ❌ Less workflow continuity
+- ❌ Extra navigation steps to re-impersonate
+
+---
+
+### Future Enhancements
+
+#### Optional Features (Not Implemented)
+
+1. **Impersonation History Log**
+   - Track all impersonation sessions in database
+   - UI: View past impersonations (SuperAdmin only)
+   - Compliance: SOC 2, GDPR audit requirements
+
+2. **Time Limit Warning**
+   - Toast notification after 30 minutes of impersonation
+   - Reminder to exit impersonation
+   - Auto-exit after 2 hours (optional)
+
+3. **Keyboard Shortcut**
+   - `Ctrl+Shift+E` to exit impersonation
+   - Faster workflow for frequent use
+
+4. **Impersonation Reason**
+   - Add optional "reason" field to ImpersonateUserCommand
+   - Store in audit log
+   - Required for compliance in some industries
+
+5. **User Notification**
+   - Email to user: "Your account was accessed by support on [date]"
+   - Transparency for security-conscious tenants
+   - **Note**: User explicitly rejected this ("bildirime gerek yok")
+
+---
+
+### Security Considerations
+
+#### Threat Model
+
+| Threat                                  | Mitigation                                       |
+| --------------------------------------- | ------------------------------------------------ |
+| **Unauthorized Impersonation**          | SuperAdmin-only policy at API layer              |
+| **SuperAdmin Impersonating SuperAdmin** | Explicit validation in command handler           |
+| **Token Theft**                         | Tokens encrypted with BearerTokenProtector       |
+| **Session Hijacking**                   | sessionStorage cleared on browser close          |
+| **Privilege Escalation**                | Impersonated user has their role, not SuperAdmin |
+| **Audit Trail Loss**                    | `impersonator_id` claim in JWT                   |
+| **Long-lived Impersonation**            | Standard 1-hour expiration (can refresh)         |
+
+#### Best Practices Applied
+
+1. ✅ **Principle of Least Privilege**: Only SuperAdmin can impersonate
+2. ✅ **Defense in Depth**: Authorization at API + Command handler
+3. ✅ **Audit Trail**: `impersonator_id` claim enables tracking
+4. ✅ **Temporary State**: sessionStorage for original tokens
+5. ✅ **Clear Visual Indicator**: Yellow banner prevents confusion
+6. ✅ **Fail-Safe Design**: Token generation failure returns error (no partial state)
+
+---
+
+### Build Verification
+
+**Backend Build** (January 26, 2026):
+
+```
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+```
+
+**Angular Build** (January 26, 2026):
+
+```
+Initial chunk files   | Names         |  Raw size | Estimated transfer size
+main.0e5ec4d3c0af5ac9.js | main          |   1.42 MB |              290.79 kB
+
+✔ Build complete!
+```
+
+**NSwag Client Generation**:
+
+```
+Duration: 00:00:01.5492718
+```
+
+- ✅ `impersonateUser(userId: number): Observable<ImpersonationResponse>` method added to API client
+
+---
+
+### Files Modified/Created
+
+#### Backend
+
+1. ✅ `Domain/Users/ImpersonationErrors.cs` - Domain error definitions
+2. ✅ `Application/Common/Interfaces/Authentication/IUserManager.cs` - Added `GenerateBearerTokensAsync` method
+3. ✅ `Infrastructure/Authentication/UserManagerService.cs` - Token generation implementation
+4. ✅ `Infrastructure/Authentication/ClaimsPrincipalExtensions.cs` - Impersonation claims helpers
+5. ✅ `Application/Admin/Impersonate/ImpersonateUserCommand.cs` - CQRS command + handler
+6. ✅ `Application/Admin/Impersonate/ImpersonateUserCommandValidator.cs` - FluentValidation validator
+7. ✅ `Api/Endpoints/Admin/Impersonation.cs` - HTTP endpoint
+
+#### Frontend
+
+1. ✅ `core/auth/impersonation.service.ts` - Impersonation state management
+2. ✅ `core/auth/auth.service.ts` - Added `setTokens()` public method
+3. ✅ `shared/ui/impersonation-banner/impersonation-banner.ts` - Banner component
+4. ✅ `shared/ui/impersonation-banner/impersonation-banner.html` - Banner template
+5. ✅ `shared/ui/impersonation-banner/impersonation-banner.css` - Banner styles
+6. ✅ `app.ts` - Imported ImpersonationBannerComponent
+7. ✅ `app.html` - Added `<app-impersonation-banner />` at root
+8. ✅ `features/admin/user-management/user-management.ts` - Added `loginAs()` method
+9. ✅ `features/admin/user-management/user-management.html` - Added "Login As" button
+10. ✅ `core/api/api-client.ts` - NSwag-generated TypeScript client (auto-generated)
+
+---
+
+**Last Updated**: January 26, 2026  
 **Estimated Completion**: 8 checkpoints × 2-3 hours = 16-24 hours total

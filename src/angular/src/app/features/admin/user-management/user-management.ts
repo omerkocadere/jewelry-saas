@@ -2,7 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Client, UserProfileDto } from '@core/api/api-client';
-import { ConfirmationHelper } from '@core/services';
+import { ImpersonationService } from '@core/auth';
+import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { PrimeNGTagSeverity } from '@core/types/primeng.types';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
@@ -12,6 +13,7 @@ import { Card } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
 import { of } from 'rxjs';
 import { ResetPasswordDialog } from './reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from './user-form-dialog/user-form-dialog';
@@ -34,6 +36,7 @@ import { UserFormDialog } from './user-form-dialog/user-form-dialog';
     ButtonModule,
     TagModule,
     DialogModule,
+    TooltipModule,
     NgxMaskPipe,
     PageHeaderComponent,
     UserFormDialog,
@@ -47,6 +50,8 @@ import { UserFormDialog } from './user-form-dialog/user-form-dialog';
 export class UserManagement {
   private readonly apiClient = inject(Client);
   private readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly messageHelper = inject(MessageHelper);
+  private readonly impersonationService = inject(ImpersonationService);
   readonly sessionStore = inject(SessionStore);
 
   // Inputs
@@ -145,5 +150,23 @@ export class UserManagement {
     if (roles.includes('TenantAdmin')) return 'Yönetici';
     if (roles.includes('TenantStaff')) return 'Kullanıcı';
     return 'Bilinmeyen';
+  }
+
+  /**
+   * Login as the specified user (SuperAdmin only)
+   * Closes the modal and navigates to home as the impersonated user
+   */
+  loginAs(user: UserProfileDto) {
+    this.impersonationService.impersonate(user.id).subscribe({
+      next: () => {
+        // Close the dialog if in modal mode
+        this.visible.set(false);
+        this.messageHelper.success(`${user.firstName} ${user.lastName} olarak giriş yapıldı`);
+      },
+      error: (err) => {
+        console.error('Impersonation failed:', err);
+        this.messageHelper.error('Kullanıcı olarak giriş yapılamadı');
+      },
+    });
   }
 }

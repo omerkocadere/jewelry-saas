@@ -40,7 +40,7 @@ export class App {
       .pipe(
         // Only capture navigation START events
         filter((event) => event instanceof NavigationStart),
-        takeUntilDestroyed()
+        takeUntilDestroyed(),
       )
       .subscribe((event) => {
         this.errorStore.clearErrors();

@@ -32,9 +32,6 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ICacheService, MemoryCacheService>();
 
-        // Multi-tenancy services
-        services.AddScoped<ITenantService, TenantService>();
-
         // Subscription services (SubscriptionLimitService is in Application layer)
         services.AddScoped<ISubscriptionStatusService, CachedSubscriptionStatusService>();
 
