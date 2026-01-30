@@ -27,7 +27,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { distinctUntilChanged, finalize } from 'rxjs';
 
@@ -44,7 +43,6 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     TextareaModule,
     CheckboxModule,
     UsageIndicator,
-    Message,
     FieldErrors,
   ],
   templateUrl: './store-form-dialog.html',

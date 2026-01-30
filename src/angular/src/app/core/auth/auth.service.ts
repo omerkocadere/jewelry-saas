@@ -165,6 +165,22 @@ export class AuthService {
     return !!this.getStoredRefreshToken();
   }
 
+  /**
+   * Manually set tokens (used by ImpersonationService)
+   * @param accessToken New access token
+   * @param refreshToken New refresh token
+   * @param expiresIn Expiration time in seconds
+   */
+  setTokens(accessToken: string, refreshToken: string, expiresIn: number): void {
+    this.#accessToken.set(accessToken);
+
+    const expiryDate = new Date(Date.now() + expiresIn * 1000);
+    this.#tokenExpiry.set(expiryDate);
+
+    this.storeRefreshToken(refreshToken);
+    localStorage.setItem(this.TOKEN_EXPIRY_KEY, expiryDate.toISOString());
+  }
+
   // Private Methods
 
   /**

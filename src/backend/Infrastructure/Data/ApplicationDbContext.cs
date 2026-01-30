@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
@@ -26,7 +27,7 @@ namespace KuyumSmart.Infrastructure.Data;
 /// improved performance, and easier migration from legacy systems that use integer keys.
 /// </para>
 /// <para>
-/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="ITenantService"/> provides the current
+/// <b>Multi-Tenancy:</b> This context uses global query filters to isolate tenant data. The <see cref="ICurrentUser"/> provides the current
 /// tenant context from JWT claims or SuperAdmin impersonation. When TenantId is null (SuperAdmin bypass mode), tenant filters are disabled.
 /// </para>
 /// <para>
@@ -34,7 +35,7 @@ namespace KuyumSmart.Infrastructure.Data;
 /// the application's data model to ASP.NET Core Identity. All migrations and schema changes will include Identity tables.
 /// </para>
 /// </summary>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ITenantService tenantService)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser currentUser)
     : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>(options),
         IApplicationDbContext
 {
@@ -58,10 +59,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     IQueryable<IUser> IApplicationDbContext.Users => Set<ApplicationUser>();
 
     /// <summary>
-    /// Current tenant ID from the tenant service.
+    /// Current tenant ID from the current user.
     /// Used in query filters - null means SuperAdmin bypass mode (no filtering).
     /// </summary>
-    private int? CurrentTenantId => tenantService?.TenantId;
+    private int? CurrentTenantId => currentUser?.TenantId;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -63,6 +63,17 @@
         </td>
         <td>
           <div class="flex gap-2">
+            <!-- Login As button (SuperAdmin only) -->
+            @if (sessionStore.isSuperAdmin()) {
+              <p-button
+                icon="pi pi-sign-in"
+                [rounded]="true"
+                [text]="true"
+                severity="success"
+                (onClick)="loginAs(user)"
+                pTooltip="Bu kullanıcı olarak giriş yap"
+              />
+            }
             <p-button
               icon="pi pi-pencil"
               [rounded]="true"

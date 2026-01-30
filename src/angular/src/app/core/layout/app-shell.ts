@@ -1,15 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '@core/auth';
+import { AuthService, ImpersonationService } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { SubscriptionNotificationsComponent } from '@core/components/subscription-notifications/subscription-notifications';
 import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
+import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
-import { MenuItem } from 'primeng/api';
+import { TooltipModule } from 'primeng/tooltip';
 import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from './menu-items';
 
@@ -33,12 +34,14 @@ import { getMenuItems, NavMenuItem } from './menu-items';
     RouterLinkActive,
     SubscriptionNotificationsComponent,
     SubscriptionBanner,
+    TooltipModule,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
 })
 export class AppShellComponent {
   readonly sessionStore = inject(SessionStore); // Public for template access
+  readonly impersonationService = inject(ImpersonationService); // Impersonation state
   private readonly subscriptionStore = inject(SubscriptionStore);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -83,6 +86,13 @@ export class AppShellComponent {
       command: () => this.logout(),
     },
   ];
+
+  /**
+   * Exit impersonation and return to SuperAdmin session
+   */
+  exitImpersonation(): void {
+    this.impersonationService.exitImpersonation();
+  }
 
   constructor() {
     // Auto-expand parent menu when navigating to child route

@@ -27,8 +27,42 @@
     </button>
   </div>
 
+  <!-- CENTER SECTION: Impersonation Banner (when active) -->
+  @if (impersonationService.isImpersonating()) {
+    @let session = impersonationService.impersonationSession();
+    <div class="flex-1 flex items-center justify-center ms-5">
+      <div
+        class="bg-amber-100 border border-amber-300 rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
+      >
+        <i class="pi pi-exclamation-triangle text-amber-600 text-sm sm:text-base shrink-0"></i>
+        <!-- Mobile: Short version -->
+        <span class="text-amber-800 text-xs md:hidden font-medium truncate">
+          {{ session?.tenantName }}
+        </span>
+        <!-- Desktop: Full version -->
+        <span class="text-amber-800 text-xs md:text-sm font-medium hidden md:inline truncate">
+          <strong>{{ session?.tenantName }}</strong> - {{ session?.userName || 'Kullanıcı' }} (ID:
+          {{ session?.userId }})
+        </span>
+        <p-button
+          icon="pi pi-sign-out"
+          size="small"
+          severity="warn"
+          [text]="true"
+          [rounded]="true"
+          pTooltip="Impersonation'dan çık"
+          tooltipPosition="bottom"
+          (onClick)="exitImpersonation()"
+        />
+      </div>
+    </div>
+  }
+
   <!-- RIGHT SECTION: User Profile (Far Right) -->
-  <div class="flex-1 flex items-center justify-end px-6">
+  <div
+    class="flex items-center justify-end"
+    [class.flex-1]="!impersonationService.isImpersonating()"
+  >
     <div class="flex items-center gap-2">
       <!-- Subscription Notifications (TenantAdmin ONLY) -->
       @if (sessionStore.isTenantAdmin()) {
@@ -39,7 +73,7 @@
       <button
         type="button"
         (click)="userMenu.toggle($event)"
-        class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
+        class="flex items-center gap-3 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
       >
         <!-- User Info: Tenant Name (top) + User Name (bottom) -->
         <div class="text-right hidden sm:block">

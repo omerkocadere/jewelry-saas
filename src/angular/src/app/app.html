@@ -19,17 +19,23 @@
       <div
         class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
       >
-        @switch (dialog.severity()) { @case ('error') {
-        <i class="pi pi-times-circle text-4xl text-red-500"></i>
-        } @case ('warn') {
-        <i class="pi pi-exclamation-triangle text-4xl text-yellow-500"></i>
-        } @case ('info') {
-        <i class="pi pi-info-circle text-4xl text-blue-500"></i>
-        } @case ('success') {
-        <i class="pi pi-check-circle text-4xl text-green-500"></i>
-        } @case ('help') {
-        <i class="pi pi-question-circle text-4xl text-purple-500"></i>
-        } }
+        @switch (dialog.severity()) {
+          @case ('error') {
+            <i class="pi pi-times-circle text-4xl text-red-500"></i>
+          }
+          @case ('warn') {
+            <i class="pi pi-exclamation-triangle text-4xl text-yellow-500"></i>
+          }
+          @case ('info') {
+            <i class="pi pi-info-circle text-4xl text-blue-500"></i>
+          }
+          @case ('success') {
+            <i class="pi pi-check-circle text-4xl text-green-500"></i>
+          }
+          @case ('help') {
+            <i class="pi pi-question-circle text-4xl text-purple-500"></i>
+          }
+        }
       </div>
 
       <!-- Header -->
@@ -58,7 +64,7 @@
     '640px': {
       width: '70%',
     },
-    bottom: '0px' 
+    bottom: '0px',
   }"
 />
 
@@ -84,17 +90,23 @@
       <div
         class="w-16 h-16 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
       >
-        @switch (confirmationHelper.config()?.severity) { @case ('error') {
-        <i class="pi pi-exclamation-triangle text-3xl text-red-500"></i>
-        } @case ('warn') {
-        <i class="pi pi-exclamation-triangle text-3xl text-yellow-500"></i>
-        } @case ('info') {
-        <i class="pi pi-info-circle text-3xl text-blue-500"></i>
-        } @case ('success') {
-        <i class="pi pi-check-circle text-3xl text-green-500"></i>
-        } @case ('help') {
-        <i class="pi pi-question-circle text-3xl text-purple-500"></i>
-        } }
+        @switch (confirmationHelper.config()?.severity) {
+          @case ('error') {
+            <i class="pi pi-exclamation-triangle text-3xl text-red-500"></i>
+          }
+          @case ('warn') {
+            <i class="pi pi-exclamation-triangle text-3xl text-yellow-500"></i>
+          }
+          @case ('info') {
+            <i class="pi pi-info-circle text-3xl text-blue-500"></i>
+          }
+          @case ('success') {
+            <i class="pi pi-check-circle text-3xl text-green-500"></i>
+          }
+          @case ('help') {
+            <i class="pi pi-question-circle text-3xl text-purple-500"></i>
+          }
+        }
       </div>
 
       <!-- Header -->

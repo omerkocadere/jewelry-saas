@@ -7,6 +7,9 @@ public static class ClaimsPrincipalExtensions
     // Custom claim type for tenant ID.
     public const string TenantIdClaimType = "tenant_id";
 
+    // Custom claim type for impersonator ID (SuperAdmin impersonating a user).
+    public const string ImpersonatorIdClaimType = "impersonator_id";
+
     public static int? GetUserId(this ClaimsPrincipal user)
     {
         var userIdClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -66,5 +69,25 @@ public static class ClaimsPrincipalExtensions
     public static bool IsTenantAdmin(this ClaimsPrincipal user)
     {
         return user.IsInRole(Roles.TenantAdmin);
+    }
+
+    /// <summary>
+    /// Gets the impersonator ID if this session is an impersonation.
+    /// Returns null for regular (non-impersonated) sessions.
+    /// </summary>
+    public static int? GetImpersonatorId(this ClaimsPrincipal user)
+    {
+        var impersonatorIdClaim = user.FindFirstValue(ImpersonatorIdClaimType);
+        return impersonatorIdClaim != null && int.TryParse(impersonatorIdClaim, out var impersonatorId)
+            ? impersonatorId
+            : null;
+    }
+
+    /// <summary>
+    /// Checks if the current session is an impersonation session.
+    /// </summary>
+    public static bool IsImpersonating(this ClaimsPrincipal user)
+    {
+        return user.GetImpersonatorId().HasValue;
     }
 }

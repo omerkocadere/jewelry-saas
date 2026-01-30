@@ -7,14 +7,12 @@ public sealed record RemoveTenantCategorySettingCommand : ICommand, ITenantScope
     public required int CategoryId { get; init; }
 }
 
-internal sealed class RemoveTenantCategorySettingCommandHandler(
-    IApplicationDbContext context,
-    ITenantService tenantService
-) : ICommandHandler<RemoveTenantCategorySettingCommand>
+internal sealed class RemoveTenantCategorySettingCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+    : ICommandHandler<RemoveTenantCategorySettingCommand>
 {
     public async Task<Result> Handle(RemoveTenantCategorySettingCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = tenantService.TenantId;
+        var tenantId = currentUser.TenantId;
 
         if (!tenantId.HasValue)
         {
