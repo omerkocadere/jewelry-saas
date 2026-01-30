@@ -21,7 +21,7 @@ public static class ImpersonationErrors
         "Taklit edilecek kullanıcı bulunamadı."
     );
 
-    public static readonly Error UserDeleted = Error.Conflict(
+    public static readonly Error UserDeleted = Error.Forbidden(
         "Impersonation.Target.Deleted",
         "Silinmiş kullanıcılar olarak giriş yapılamaz."
     );
