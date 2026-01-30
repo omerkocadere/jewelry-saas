@@ -101,6 +101,14 @@ export class ImpersonationService {
             // Navigate to home after successful impersonation
             this.router.navigate(['/']);
           },
+          error: (err) => {
+            // If fetching the profile fails, clear impersonation state to avoid inconsistent session
+            console.error('Failed to fetch user profile after impersonation. Clearing impersonation state.', err);
+            this.#impersonationSession.set(null);
+            sessionStorage.removeItem(this.IMPERSONATION_KEY);
+            // Redirect to login for clean state
+            this.router.navigate(['/login']);
+          },
         });
       }),
     );
@@ -135,6 +143,11 @@ export class ImpersonationService {
       next: () => {
         // Navigate to tenant management page
         this.router.navigate(['/platform/tenants']);
+      },
+      error: (err) => {
+        // If fetching the SuperAdmin profile fails, redirect to login for clean state
+        console.error('Failed to fetch SuperAdmin profile after exiting impersonation', err);
+        this.authService.logout();
       },
     });
   }
