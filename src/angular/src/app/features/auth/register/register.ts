@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Client, LoginRequest, RegisterUserCommand } from '@core/api/api-client';
+import { ApiException, Client, LoginRequest, RegisterUserCommand } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { SessionStore } from '@core/state';
 import { ErrorStore } from '@core/ui';
@@ -106,6 +106,9 @@ export class Register {
           } else {
             this.router.navigate(['/home']);
           }
+        },
+        error: (error: ApiException) => {
+          this.errorStore.setFromParsed(error.result);
         },
       });
   }

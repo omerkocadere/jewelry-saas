@@ -37,6 +37,14 @@ public sealed class RegisterUserCommandHandler(
         // Generate tenant name - use store name if not provided
         var tenantName = string.IsNullOrWhiteSpace(request.TenantName) ? request.StoreName : request.TenantName;
 
+        // Check if tenant name already exists
+        var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Name == tenantName, cancellationToken);
+
+        if (tenantExists)
+        {
+            return Result.Failure<int>(TenantErrors.NameAlreadyExists);
+        }
+
         // Use execution strategy to wrap transaction (required with EnableRetryOnFailure)
         var strategy = dbContext.Database.CreateExecutionStrategy();
 

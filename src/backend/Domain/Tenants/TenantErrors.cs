@@ -10,14 +10,11 @@ public static class TenantErrors
     // Query/Read Errors
     // ============================================================
 
-    public static readonly Error NotFound = Error.NotFound(
-        "Tenant.Query.NotFound",
-        "The specified tenant was not found."
-    );
+    public static readonly Error NotFound = Error.NotFound("Tenant.Query.NotFound", "Belirtilen kiracı bulunamadı.");
 
     public static readonly Error Inactive = Error.Problem(
         "Tenant.Query.Inactive",
-        "The tenant is currently inactive and cannot be accessed."
+        "Kiracı şu anda pasif ve erişilemez."
     );
 
     // ============================================================
@@ -26,12 +23,12 @@ public static class TenantErrors
 
     public static readonly Error NameRequired = Error.Validation(
         "Tenant.Create.NameRequired",
-        "Tenant name is required."
+        "Kiracı adı zorunludur."
     );
 
     public static readonly Error NameAlreadyExists = Error.Conflict(
         "Tenant.Create.NameAlreadyExists",
-        "A tenant with this name already exists."
+        "Bu isme sahip bir kiracı zaten mevcut."
     );
 
     // ============================================================
@@ -40,7 +37,7 @@ public static class TenantErrors
 
     public static readonly Error CannotDeactivateWithActiveUsers = Error.Problem(
         "Tenant.Update.CannotDeactivateWithActiveUsers",
-        "Cannot deactivate a tenant with active users. Please deactivate or remove all users first."
+        "Aktif kullanıcıları olan bir kiracı pasif hale getirilemez. Lütfen önce tüm kullanıcıları pasifleştirin veya kaldırın."
     );
 
     // ============================================================
@@ -49,7 +46,7 @@ public static class TenantErrors
 
     public static readonly Error CannotDeleteWithActiveStores = Error.Problem(
         "Tenant.Delete.CannotDeleteWithActiveStores",
-        "Cannot delete a tenant with active stores. Please delete all stores first."
+        "Aktif mağazaları olan bir kiracı silinemez. Lütfen önce tüm mağazaları silin."
     );
 
     // ============================================================
@@ -58,11 +55,11 @@ public static class TenantErrors
 
     public static readonly Error AccessDenied = Error.Forbidden(
         "Tenant.Auth.AccessDenied",
-        "You do not have permission to access this tenant's resources."
+        "Bu kiracının kaynaklarına erişim izniniz yok."
     );
 
     public static readonly Error TenantContextRequired = Error.Unauthorized(
         "Tenant.Auth.ContextRequired",
-        "Tenant context is required for this operation."
+        "Bu işlem için kiracı bağlamı gereklidir."
     );
 }
