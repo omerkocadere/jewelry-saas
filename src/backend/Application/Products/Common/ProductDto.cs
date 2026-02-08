@@ -107,10 +107,10 @@ public class ProductDto
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Retrieved from ProductImage with IsMainImage = true:
+    /// Retrieved from ProductImage with DisplayOrder == 1 (first/main image):
     /// <code>
-    /// var mainImageKey = product.Images.First(i => i.IsMainImage).ImageKey;
-    /// MainImageUrl = s3ImageService.GetImageUrls(mainImageKey).Small;
+    /// var mainImageKey = product.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault();
+    /// MainImageUrl = mainImageKey != null ? s3ImageService.GetImageUrls(mainImageKey).Small : null;
     /// </code>
     /// </para>
     ///

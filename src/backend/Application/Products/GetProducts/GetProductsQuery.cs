@@ -23,7 +23,6 @@ internal sealed class GetProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Get current gold exchange rate
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
         var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
 
@@ -43,17 +42,11 @@ internal sealed class GetProductsQueryHandler(
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
-        // Enrich DTOs with calculated fields and S3 URLs (in-memory, no DB calls)
-
+        // Enrich DTOs with calculated prices and S3 thumbnail URLs (in-memory, no DB calls)
         foreach (var dto in paginatedProducts.Items)
         {
-            // Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
-            dto.Price = exchangeRate.HasValue
-                ? dto.Cost * dto.WeightInGrams * exchangeRate.Value * (1 + dto.ProfitMargin / 100)
-                : 0;
+            dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
 
-            // MainImageUrl is already set by Mapster mapping from Product.Images[0].ImageKey
-            // Just need to convert ImageKey to S3 URL if exists
             if (!string.IsNullOrEmpty(dto.MainImageKey))
             {
                 dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageKey).Small;

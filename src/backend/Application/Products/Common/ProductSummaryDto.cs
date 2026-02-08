@@ -30,7 +30,6 @@ public class ProductSummaryDto
     [JsonIgnore]
     public string? MainImageKey { get; set; }
     public string? MainImageUrl { get; set; }
-    public int ImageCount { get; set; }
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }

@@ -58,7 +58,7 @@
 ```
 Products/
   ├── Product.cs              (MODIFY: Add CategoryId, ProductState, IsPublic, ProfitMargin, Images[])
-  ├── ProductImage.cs         (NEW: ImageKey, DisplayOrder, IsMainImage)
+  ├── ProductImage.cs         (NEW: ImageKey, DisplayOrder - main image is DisplayOrder == 1)
   ├── Category.cs             (NEW: Name, DefaultProfitMargin, DisplayOrder)
   ├── TenantCategorySettings  (NEW: Tenant profit margin overrides)
   └── ProductState.cs         (NEW: Draft, Active, Archived)
@@ -135,7 +135,7 @@ features/settings/
 - [x] Configure AWS in `appsettings.json`: S3 bucket, CloudFront URL, region, credentials
 - [x] Create `Category.cs` entity (BaseAuditableEntity<int>)
 - [x] Create `TenantCategorySettings.cs` entity (unique constraint: TenantId + CategoryId)
-- [x] Create `ProductImage.cs` entity (ImageKey, DisplayOrder, IsMainImage unique per product)
+- [x] Create `ProductImage.cs` entity (ImageKey, DisplayOrder - main image determined by DisplayOrder == 1)
 - [x] Create `ProductState.cs` enum (Draft, Active, Archived)
 - [x] Update `Product.cs`: Add CategoryId FK, ProductState, IsPublic, ProfitMargin, Images navigation, remove Image byte[]
 - [x] Update `Tenant.cs`: Add AllowPublicProducts, LogoImageKey, BaseUrl
@@ -196,7 +196,7 @@ features/settings/
 **Backend Tasks**:
 
 - [x] Update `ProductDto`: Remove ImageBase64, add ImageUrls[] (small, medium, original), MainImageUrl
-- [x] Create `ProductImageDto`: ImageKey, Urls, DisplayOrder, IsMainImage
+- [x] Create `ProductImageDto`: ImageKey, Urls, DisplayOrder (main image is DisplayOrder == 1)
 - [x] Update `GetProductByShortCodeQuery`:
   - Decode shortCode using IShortCodeService
   - Check visibility: (IsPublic && Tenant.AllowPublicProducts) OR user.TenantId match
