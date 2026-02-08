@@ -11,7 +11,8 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+/// Price = Cost × WeightInGrams × GoldPrice × (1 + ProfitMargin/100)
+/// where ProfitMargin is percentage (e.g., 15 for 15%)
 /// </para>
 ///
 /// <para>
@@ -101,8 +102,8 @@ public class ProductDto
     public string? Description { get; set; }
 
     /// <summary>
-    /// Direct S3 URL for the main product image (small size, 100x100px).
-    /// Used in product listings, search results, and catalog thumbnails.
+    /// Direct S3 URL for the main product image (large size, 800x800px).
+    /// Used in product detail views and galleries.
     /// null if product has no images.
     /// </summary>
     /// <remarks>
@@ -110,7 +111,7 @@ public class ProductDto
     /// Retrieved from ProductImage with DisplayOrder == 1 (first/main image):
     /// <code>
     /// var mainImageKey = product.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault();
-    /// MainImageUrl = mainImageKey != null ? s3ImageService.GetImageUrls(mainImageKey).Small : null;
+    /// MainImageUrl = mainImageKey != null ? s3ImageService.GetImageUrls(mainImageKey).Large : null;
     /// </code>
     /// </para>
     ///

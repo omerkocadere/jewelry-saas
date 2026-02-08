@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Client } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
+import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -81,10 +82,12 @@ export class ProductDetail {
 
     if (!p) return [];
 
+    const karatLabel = KARAT_OPTIONS.find((k) => k.value === p.purity)?.label ?? `${p.purity}`;
+
     const details = [
       { label: 'Kategori', value: p.categoryName },
       { label: 'Ürün Kodu', value: p.code },
-      { label: 'Ayar', value: `${p.purity}` },
+      { label: 'Ayar', value: karatLabel },
       { label: 'Kur', value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺` },
       { label: 'Ağırlık', value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr` },
     ];
@@ -92,7 +95,7 @@ export class ProductDetail {
     // Sadece ürün sahibi admin görsün (müşteri maliyet bilgisi görmemeli)
     if (this.showAdminFeatures() && p.cost) {
       details.push({
-        label: 'Maliyet',
+        label: 'Maliyet (gr)',
         value: `${this.decimalPipe.transform(p.cost * p.weightInGrams, '1.3-3')}`,
       });
     }

@@ -36,7 +36,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.ProfitMargin).GreaterThan(0).WithMessage("Kâr marjı sıfırdan büyük olmalıdır.");
 
-        RuleFor(x => x.Description).MaximumLength(1000);
+        RuleFor(x => x.Description).MaximumLength(500);
 
         RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
 
