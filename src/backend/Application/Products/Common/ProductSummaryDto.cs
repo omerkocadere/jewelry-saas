@@ -7,14 +7,23 @@ public class ProductSummaryDto
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public string? Purity { get; set; } = string.Empty;
+    public Karat Purity { get; set; }
     public decimal WeightInGrams { get; set; }
-    public decimal? PureWeight { get; set; }
+
+    /// <summary>
+    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// </summary>
+    public decimal Cost { get; set; }
+
+    /// <summary>
+    /// Profit margin percentage (e.g., 15.00 for 15% markup).
+    /// </summary>
+    public decimal ProfitMargin { get; set; }
+
     public int CategoryId { get; set; }
     public string CategoryName { get; set; } = string.Empty;
     public ProductState State { get; set; }
     public bool IsPublic { get; set; }
-    public decimal SellingWeight { get; set; }
     public decimal Price { get; set; }
     public string ShortCode { get; set; } = string.Empty;
 

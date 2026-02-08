@@ -49,7 +49,8 @@ internal sealed class GetDemoProductByShortCodeQueryHandler(
 
         // Set calculated properties
         product.ExchangeRate = exchangeRate;
-        product.Price = product.SellingWeight * exchangeRate;
+        // Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+        product.Price = product.Cost * product.WeightInGrams * exchangeRate * (1 + product.ProfitMargin / 100);
 
         return product;
     }

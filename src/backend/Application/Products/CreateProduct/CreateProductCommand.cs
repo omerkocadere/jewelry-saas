@@ -11,10 +11,21 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped
     /// If provided, must be unique within tenant.
     /// </summary>
     public string Code { get; init; } = string.Empty;
-    public string? Purity { get; init; }
+    public Karat Purity { get; init; }
     public decimal WeightInGrams { get; init; }
-    public decimal? PureWeight { get; init; }
-    public decimal SellingWeight { get; init; }
+
+    /// <summary>
+    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Must be >= karat's minimum fineness (e.g., for 14K, Cost >= 0.585).
+    /// </summary>
+    public decimal Cost { get; init; }
+
+    /// <summary>
+    /// Profit margin percentage (must be > 0).
+    /// Example: 15.00 means 15% markup.
+    /// </summary>
+    public decimal ProfitMargin { get; init; }
+
     public string? Description { get; init; }
     public int CategoryId { get; init; }
     public int StoreId { get; init; }

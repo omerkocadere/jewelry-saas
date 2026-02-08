@@ -13,10 +13,21 @@ public sealed class UpdateProductCommand : ICommand, ITenantScoped
     public int Id { get; set; }
 
     public string Code { get; init; } = string.Empty;
-    public string? Purity { get; init; }
+    public Karat Purity { get; init; }
     public decimal WeightInGrams { get; init; }
-    public decimal? PureWeight { get; init; }
-    public decimal SellingWeight { get; init; }
+
+    /// <summary>
+    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Must be >= karat's minimum fineness (e.g., for 14K, Cost >= 0.585).
+    /// </summary>
+    public decimal Cost { get; init; }
+
+    /// <summary>
+    /// Profit margin percentage (must be > 0).
+    /// Example: 15.00 means 15% markup.
+    /// </summary>
+    public decimal ProfitMargin { get; init; }
+
     public string? Description { get; init; }
     public int CategoryId { get; init; }
     public int StoreId { get; init; }
@@ -85,9 +96,9 @@ internal sealed class UpdateProductCommandHandler(
 
         product.Purity = request.Purity;
         product.WeightInGrams = request.WeightInGrams;
-        product.PureWeight = request.PureWeight;
+        product.Cost = request.Cost;
+        product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
-        product.SellingWeight = request.SellingWeight;
         product.Description = request.Description;
         product.State = request.State;
         product.IsPublic = request.IsPublic;

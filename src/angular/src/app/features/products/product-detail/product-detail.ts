@@ -84,14 +84,18 @@ export class ProductDetail {
     const details = [
       { label: 'Kategori', value: p.categoryName },
       { label: 'Ürün Kodu', value: p.code },
-      { label: 'Ayar', value: p.purity },
+      { label: 'Ayar', value: `${p.purity}` },
       { label: 'Kur', value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺` },
       { label: 'Ağırlık', value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr` },
-      {
-        label: 'Has',
-        value: p.pureWeight ? `${this.decimalPipe.transform(p.pureWeight, '1.3-3')} gr` : '',
-      },
     ];
+
+    // Sadece ürün sahibi admin görsün (müşteri maliyet bilgisi görmemeli)
+    if (this.showAdminFeatures() && p.cost) {
+      details.push({
+        label: 'Maliyet',
+        value: `${this.decimalPipe.transform(p.cost * p.weightInGrams, '1.3-3')}`,
+      });
+    }
 
     return details;
   });

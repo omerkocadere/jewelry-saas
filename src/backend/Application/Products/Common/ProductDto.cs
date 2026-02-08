@@ -11,8 +11,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = UnitPrice * ExchangeRate
-/// (UnitPrice already includes profit margin from product creation)
+/// Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
 /// </para>
 ///
 /// <para>
@@ -34,9 +33,9 @@ public class ProductDto
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gold purity/karat designation (e.g., \"14K\", \"18K\", \"22K\").
+    /// Gold karat value (8K, 10K, 14K, 18K, 22K, 24K).
     /// </summary>
-    public string? Purity { get; set; } = string.Empty;
+    public Karat Purity { get; set; }
 
     /// <summary>
     /// Total weight of the jewelry piece in grams (including alloys and stones).
@@ -44,10 +43,11 @@ public class ProductDto
     public decimal WeightInGrams { get; set; }
 
     /// <summary>
-    /// Pure gold weight in grams (WeightInGrams * purity percentage).
-    /// Used for price calculation based on gold exchange rates.
+    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Example: 0.585 for 585 milyem (58.5% pure gold).
+    /// Used for price calculation: Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100).
     /// </summary>
-    public decimal? PureWeight { get; set; }
+    public decimal Cost { get; set; }
 
     /// <summary>
     /// Category identifier (foreign key to Category entity).
@@ -71,14 +71,14 @@ public class ProductDto
     public bool IsPublic { get; set; }
 
     /// <summary>
-    /// Selling weight (Satışa Esas Ağırlık).
-    /// Used for price calculation: Price = SellingWeight * ExchangeRate.
+    /// Profit margin percentage applied to the product.
+    /// Example: 15.00 means 15% markup.
     /// </summary>
-    public decimal SellingWeight { get; set; }
+    public decimal ProfitMargin { get; set; }
 
     /// <summary>
     /// Final calculated selling price.
-    /// Calculated at runtime: SellingWeight * ExchangeRate.
+    /// Calculated at runtime: Cost * WeightInGrams * GoldPrice * ProfitMargin.
     /// Set manually in CQRS query handlers after fetching current gold rates.
     /// </summary>
     /// <remarks>

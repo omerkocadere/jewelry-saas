@@ -33,7 +33,9 @@ internal sealed class GetProductByIdQueryHandler(
         if (exchangeRate.HasValue)
         {
             product.ExchangeRate = exchangeRate.Value;
-            product.Price = product.SellingWeight * exchangeRate.Value;
+            // Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+            product.Price =
+                product.Cost * product.WeightInGrams * exchangeRate.Value * (1 + product.ProfitMargin / 100);
         }
         else
         {

@@ -261,15 +261,16 @@ public class ThermalLabelService(IQRCodeService qrCodeService, ILogger<ThermalLa
                                 column.Item().Text(product.Code).FontSize(ProductCodeFontSize).Bold();
 
                                 // Purity
-                                column.Item().Text($"Ayar: {product.Purity}").FontSize(DetailsFontSize);
+                                column.Item().Text($"Ayar: {(int)product.Purity}K").FontSize(DetailsFontSize);
 
                                 // Weight
                                 column.Item().Text($"Ağırlık: {product.WeightInGrams:F2}g").FontSize(DetailsFontSize);
 
-                                // Price (optional) -> Changed to Selling Weight
+                                // Pure gold weight (Cost * Weight)
                                 if (includePrice)
                                 {
-                                    column.Item().Text($"Satış: {product.SellingWeight:F2}g").FontSize(DetailsFontSize);
+                                    var pureGoldWeight = product.Cost * product.WeightInGrams;
+                                    column.Item().Text($"Has: {pureGoldWeight:F3}g").FontSize(DetailsFontSize);
                                 }
                             });
                     });
@@ -294,7 +295,7 @@ public class ThermalLabelService(IQRCodeService qrCodeService, ILogger<ThermalLa
             return Result.Failure(LabelErrors.ProductCodeMissing);
         }
 
-        if (string.IsNullOrWhiteSpace(product.Purity))
+        if (!Enum.IsDefined(typeof(Karat), product.Purity))
         {
             return Result.Failure(LabelErrors.PurityMissing);
         }

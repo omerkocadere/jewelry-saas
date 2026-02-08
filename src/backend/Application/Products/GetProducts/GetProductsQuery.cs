@@ -47,7 +47,10 @@ internal sealed class GetProductsQueryHandler(
 
         foreach (var dto in paginatedProducts.Items)
         {
-            dto.Price = exchangeRate.HasValue ? dto.SellingWeight * exchangeRate.Value : 0;
+            // Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+            dto.Price = exchangeRate.HasValue
+                ? dto.Cost * dto.WeightInGrams * exchangeRate.Value * (1 + dto.ProfitMargin / 100)
+                : 0;
 
             // MainImageUrl is already set by Mapster mapping from Product.Images[0].ImageKey
             // Just need to convert ImageKey to S3 URL if exists

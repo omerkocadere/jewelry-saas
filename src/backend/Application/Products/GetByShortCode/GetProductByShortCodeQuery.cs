@@ -23,8 +23,10 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 ///
 /// <para>
 /// <b>Price Calculation:</b>
-/// - Price = UnitPrice * ExchangeRate
-/// - UnitPrice already includes profit margin (set during creation)
+/// - Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+/// - Cost: milyem as decimal (e.g., 0.585 for 14K)
+/// - GoldPrice: current exchange rate from IExchangeRateService
+/// - ProfitMargin: percentage (e.g., 15.00 for 15% markup)
 /// </para>
 ///
 /// <para>
@@ -123,10 +125,11 @@ internal sealed class GetProductByShortCodeQueryHandler(
         var dto = product.Adapt<ProductDto>();
 
         // Domain Logic: Price Calculation
+        // Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
         if (rateResult.IsSuccess)
         {
             dto.ExchangeRate = rateResult.Value;
-            dto.Price = product.SellingWeight * dto.ExchangeRate;
+            dto.Price = product.Cost * product.WeightInGrams * dto.ExchangeRate * (1 + product.ProfitMargin / 100);
         }
 
         // Security: never expose tenant name in public API responses
