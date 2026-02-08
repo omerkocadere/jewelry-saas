@@ -13,7 +13,6 @@ internal sealed class GetProductByIdQueryHandler(
 {
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
-        // Get current gold exchange rate
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
         var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
 
@@ -29,36 +28,17 @@ internal sealed class GetProductByIdQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
         }
 
-        // Set calculated properties
-        if (exchangeRate.HasValue)
-        {
-            product.ExchangeRate = exchangeRate.Value;
-            product.Price = product.SellingWeight * exchangeRate.Value;
-        }
-        else
-        {
-            product.ExchangeRate = 0;
-            product.Price = 0;
-        }
+        // Price calculation
+        product.ExchangeRate = exchangeRate ?? 0;
+        product.Price = ProductEnrichment.CalculatePrice(
+            product.Cost,
+            product.WeightInGrams,
+            exchangeRate,
+            product.ProfitMargin
+        );
 
         // Enrich with S3 image URLs
-        if (product.Images != null && product.Images.Count != 0)
-        {
-            // Set MainImageUrl to Large for detail view
-            var mainImage = product.Images.FirstOrDefault(i => i.DisplayOrder == 1);
-            if (mainImage != null)
-            {
-                product.MainImageUrl = s3ImageService.GetImageUrls(mainImage.ImageKey).Large;
-            }
-            // Populate full Image objects if they exist (fix for empty URLs in Images array)
-            foreach (var img in product.Images)
-            {
-                var urls = s3ImageService.GetImageUrls(img.ImageKey);
-                img.SmallUrl = urls.Small;
-                img.MediumUrl = urls.Medium;
-                // Large and Original are not needed for list view, kept null to reduce payload
-            }
-        }
+        ProductEnrichment.EnrichDetailImages(product, s3ImageService);
 
         return Result.Success(product);
     }

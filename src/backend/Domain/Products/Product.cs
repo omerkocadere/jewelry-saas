@@ -15,9 +15,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gold purity/karat (e.g., "14K", "18K", "22K").
+    /// Gold karat value (8K, 10K, 14K, 18K, 22K, 24K).
     /// </summary>
-    public string? Purity { get; set; } = string.Empty;
+    public Karat Purity { get; set; }
 
     /// <summary>
     /// Total weight in grams.
@@ -25,10 +25,20 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal WeightInGrams { get; set; }
 
     /// <summary>
-    /// Pure gold weight in grams (fine weight). HAS
+    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Must be greater than or equal to the karat's minimum fineness.
+    /// Example: For 14K product, Cost must be >= 0.585
     /// </summary>
-    public decimal? PureWeight { get; set; }
-    public decimal SellingWeight { get; set; }
+    public decimal Cost { get; set; }
+
+    /// <summary>
+    /// Profit margin percentage applied to the product.
+    /// Must be greater than 0.
+    /// Example: 15.00 means 15% markup.
+    /// Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+    /// </summary>
+    public decimal ProfitMargin { get; set; }
+
     public ProductState State { get; set; } = ProductState.Draft;
     public DateTimeOffset? TrashedAt { get; set; }
     public bool IsPublic { get; set; } = true;

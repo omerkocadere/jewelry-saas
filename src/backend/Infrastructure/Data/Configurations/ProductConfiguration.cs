@@ -9,10 +9,18 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     public void Configure(EntityTypeBuilder<Product> builder)
     {
         builder.Property(p => p.Code).HasMaxLength(20).IsRequired();
-        builder.Property(p => p.Purity).HasMaxLength(50);
+
+        // Purity is Karat enum, stored as int (8, 10, 14, 18, 22, 24)
+        builder.Property(p => p.Purity).HasConversion<int>().IsRequired();
+
         builder.Property(p => p.WeightInGrams).HasPrecision(18, 3);
-        builder.Property(p => p.PureWeight).HasPrecision(18, 3);
-        builder.Property(p => p.SellingWeight).HasPrecision(18, 3);
+
+        // Cost: milyem as decimal (0.000-1.000), 3 decimal precision
+        builder.Property(p => p.Cost).HasPrecision(18, 3).IsRequired();
+
+        // ProfitMargin: percentage (e.g., 15.00 for 15%), 2 decimal precision
+        builder.Property(p => p.ProfitMargin).HasPrecision(18, 2).IsRequired();
+
         builder.Property(p => p.ShortCode).HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);
 

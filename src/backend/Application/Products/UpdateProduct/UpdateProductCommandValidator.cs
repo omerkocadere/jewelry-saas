@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Domain.Products;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
@@ -17,18 +18,25 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .MaximumLength(20)
             .WithMessage("Ürün kodu en fazla 20 karakter olabilir.");
 
-        RuleFor(x => x.Purity).MaximumLength(50).When(x => x.PureWeight.HasValue);
+        RuleFor(x => x.Purity).IsInEnum().WithMessage("Geçerli bir karat değeri seçmelisiniz.");
 
         RuleFor(x => x.WeightInGrams).GreaterThan(0).WithMessage("Ağırlık sıfırdan büyük olmalıdır.");
 
-        RuleFor(x => x.PureWeight)
-            .GreaterThan(0)
-            .WithMessage("Saf ağırlık sıfırdan büyük olmalıdır.")
-            .When(x => x.PureWeight.HasValue);
+        RuleFor(x => x.Cost)
+            .InclusiveBetween(0m, 1m)
+            .WithMessage("Maliyet 0 ile 1 arasında olmalıdır.")
+            .PrecisionScale(18, 3, false)
+            .WithMessage("Maliyet en fazla 3 ondalık basamak içerebilir.")
+            .Must((command, cost) => cost >= KaratPurity.GetMultiplier(command.Purity))
+            .When(command => Enum.IsDefined(typeof(Karat), command.Purity))
+            .WithMessage(
+                (command, cost) =>
+                    $"Maliyet en az {KaratPurity.GetMultiplier(command.Purity):F3} olmalıdır ({KaratPurity.GetDisplayString(command.Purity)} için minimum ayar)."
+            );
 
-        RuleFor(x => x.SellingWeight).GreaterThan(0).WithMessage("Satış ağırlığı sıfırdan büyük olmalıdır.");
+        RuleFor(x => x.ProfitMargin).GreaterThan(0).WithMessage("Kâr marjı sıfırdan büyük olmalıdır.");
 
-        RuleFor(x => x.Description).MaximumLength(1000);
+        RuleFor(x => x.Description).MaximumLength(500);
 
         RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori gereklidir.");
 

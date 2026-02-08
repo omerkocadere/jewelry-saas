@@ -17,14 +17,16 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// <b>Image Handling:</b>
 /// - Returns S3 direct URLs for all product images (via IS3ImageService.GetImageUrls())
 /// - Uses large size (800x800px) for product detail view
-/// - MainImageUrl is set from ProductImage with IsMainImage = true
+/// - MainImageUrl is set from ProductImage with DisplayOrder == 1 (first image)
 /// - Images ordered by DisplayOrder for consistent gallery display
 /// </para>
 ///
 /// <para>
 /// <b>Price Calculation:</b>
-/// - Price = UnitPrice * ExchangeRate
-/// - UnitPrice already includes profit margin (set during creation)
+/// - Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+/// - Cost: milyem as decimal (e.g., 0.585 for 14K)
+/// - GoldPrice: current exchange rate from IExchangeRateService
+/// - ProfitMargin: percentage (e.g., 15.00 for 15% markup)
 /// </para>
 ///
 /// <para>
@@ -107,34 +109,32 @@ internal sealed class GetProductByShortCodeQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
         }
 
-        // 5. Get Exchange Rate (moved here - less likely to fail)
+        // 5. Mapping & Enrichment
+        var dto = product.Adapt<ProductDto>();
+
+        // Get exchange rate
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        if (rateResult.IsFailure)
+        var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
+
+        if (exchangeRate is null)
         {
             logger.LogError(
-                "Failed to retrieve exchange rate for product {ProductId} access via ShortCode: {ShortCode}. Error: {Error}",
+                "Failed to retrieve exchange rate for product {ProductId} access via ShortCode: {ShortCode}",
                 product.Id,
-                request.ShortCode,
-                rateResult.Error
+                request.ShortCode
             );
         }
 
-        // 6. Mapping & Enrichment
-        var dto = product.Adapt<ProductDto>();
+        // Price calculation
+        dto.ExchangeRate = exchangeRate ?? 0;
+        dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
 
-        // Domain Logic: Price Calculation
-        if (rateResult.IsSuccess)
-        {
-            dto.ExchangeRate = rateResult.Value;
-            dto.Price = product.SellingWeight * dto.ExchangeRate;
-        }
+        // Image URL enrichment
+        ProductEnrichment.EnrichDetailImages(dto, s3ImageService);
 
         // Security: never expose tenant name in public API responses
         dto.TenantName = null;
         dto.IsOwner = isOwner;
-
-        // Enrichment: Images and Warnings
-        EnrichImages(dto);
 
         if (isOwner)
         {
@@ -167,26 +167,6 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // More readable logic with pattern matching
         return product is { State: ProductState.Active, IsPublic: true, Tenant.AllowPublicProducts: true };
-    }
-
-    private void EnrichImages(ProductDto dto)
-    {
-        if (dto.Images is null || dto.Images.Count == 0)
-            return;
-
-        // Main Image URL (Optimized lookup)
-        if (dto.Images.Find(i => i.DisplayOrder == 1)?.ImageKey is { } mainKey)
-        {
-            dto.MainImageUrl = s3ImageService.GetImageUrls(mainKey).Large;
-        }
-
-        // All Images URL Generation
-        foreach (var img in dto.Images)
-        {
-            var urls = s3ImageService.GetImageUrls(img.ImageKey);
-            img.MediumUrl = urls.Medium;
-            img.LargeUrl = urls.Large;
-        }
     }
 
     private static List<string> GetOwnerWarnings(Product product)
