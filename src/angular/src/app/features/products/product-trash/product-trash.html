@@ -3,7 +3,10 @@
 
   <!-- Compact Filter Bar with Grid -->
   <form [formGroup]="filterForm">
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+    <div
+      class="grid grid-cols-1 gap-2"
+      [class]="gridCount() === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'"
+    >
       <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
@@ -28,7 +31,7 @@
 
       <!-- Tenant Filter (SuperAdmin only) - Simple InputText -->
       @if (sessionStore.isSuperAdmin()) {
-      <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
+        <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
       }
 
       <!-- Actions - right-aligned on all screens -->
@@ -70,7 +73,7 @@
 
           <th scope="col">Kategori</th>
           @if (sessionStore.isTenantAdmin()) {
-          <th scope="col">Mağaza</th>
+            <th scope="col">Mağaza</th>
           }
           <th pSortableColumn="trashedAt" scope="col">
             Silinme Tarihi <p-sortIcon field="trashedAt"></p-sortIcon>
@@ -86,15 +89,15 @@
         <tr>
           <td>
             @if (product.mainImageUrl) {
-            <img
-              [src]="product.mainImageUrl"
-              [alt]="product.code"
-              class="w-12 h-12 object-cover rounded"
-            />
+              <img
+                [src]="product.mainImageUrl"
+                [alt]="product.code"
+                class="w-12 h-12 object-cover rounded"
+              />
             } @else {
-            <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
-              <i class="pi pi-image text-gray-400"></i>
-            </div>
+              <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
+                <i class="pi pi-image text-gray-400"></i>
+              </div>
             }
           </td>
           <td>
@@ -103,7 +106,7 @@
           <td>{{ product.categoryName }}</td>
           <td>{{ product.storeName }}</td>
           <td>
-            {{ product.trashedAt | date : 'dd.MM.yyyy HH:mm' }}
+            {{ product.trashedAt | date: 'dd.MM.yyyy HH:mm' }}
           </td>
           <td>
             <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity">
@@ -112,16 +115,16 @@
           <td class="text-center">
             <div class="flex justify-center gap-2">
               @if (product.canRestore) {
-              <p-button
-                icon="pi pi-replay"
-                severity="success"
-                size="small"
-                [text]="true"
-                [raised]="true"
-                (onClick)="restoreProduct(product)"
-                pTooltip="Geri Yükle"
-                tooltipPosition="top"
-              />
+                <p-button
+                  icon="pi pi-replay"
+                  severity="success"
+                  size="small"
+                  [text]="true"
+                  [raised]="true"
+                  (onClick)="restoreProduct(product)"
+                  pTooltip="Geri Yükle"
+                  tooltipPosition="top"
+                />
               }
               <p-button
                 icon="pi pi-trash"

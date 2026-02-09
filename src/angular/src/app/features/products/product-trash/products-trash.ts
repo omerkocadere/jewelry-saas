@@ -64,7 +64,13 @@ export class ProductTrashComponent implements OnInit {
       ...p,
       remainingDaysText: `${p.remainingDays} gün`,
       remainingDaysSeverity: this.getRemainingDaysSeverity(p.remainingDays),
-    }))
+    })),
+  );
+
+  readonly gridCount = computed(() =>
+    this.sessionStore.isSuperAdmin()
+      ? Object.keys(this.filterForm.controls).length + 1
+      : Object.keys(this.filterForm.controls).length,
   );
 
   ngOnInit(): void {
@@ -96,7 +102,7 @@ export class ProductTrashComponent implements OnInit {
       onSuccess: () => {
         this.messageHelper.success(
           `${product.code} başarıyla silindi.`,
-          'Ürün kalıcı olarak silindi'
+          'Ürün kalıcı olarak silindi',
         );
         this.trashTable.reload();
       },
