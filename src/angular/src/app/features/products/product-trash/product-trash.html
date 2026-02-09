@@ -1,5 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="Çöp Kutusu" subtitle="Silinen ürünler 30 gün boyunca geri yüklenebilir" />
+  <app-page-header title="Çöp Kutusu" subtitle="Silinen ürünler 30 gün boyunca geri yüklenebilir">
+    <ng-template #actions>
+      <p-button label="Geri" icon="pi pi-arrow-left" (onClick)="backToProducts()" />
+    </ng-template>
+  </app-page-header>
 
   <!-- Compact Filter Bar with Grid -->
   <form [formGroup]="filterForm">

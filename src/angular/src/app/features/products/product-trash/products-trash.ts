@@ -1,13 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Client, DeletedProductDto } from '@core/api/api-client';
+import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
 import { SessionStore } from '@core/state';
-import { TableState } from '@core/ui';
-import { PageHeaderComponent } from '@shared/ui';
 import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { TableState } from '@core/ui';
+import { TableStateDirective } from '@core/ui/table-state.directive';
+import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -19,8 +22,6 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { LookupDataService } from '@core/data/lookup-data.service';
-import { TableStateDirective } from '@core/ui/table-state.directive';
 
 @Component({
   selector: 'app-products-trash',
@@ -49,6 +50,7 @@ export class ProductTrashComponent implements OnInit {
   private readonly api = inject(Client);
   private readonly messageHelper = inject(MessageHelper);
   private readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly router = inject(Router);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly trashTable = inject(TableState<DeletedProductDto>);
@@ -77,6 +79,10 @@ export class ProductTrashComponent implements OnInit {
     this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
       return this.api.getDeletedProducts(f.storeId, f.tenantName, ...args);
     });
+  }
+
+  backToProducts(): void {
+    void this.router.navigate(['/products']);
   }
 
   restoreProduct(product: DeletedProductDto): void {
