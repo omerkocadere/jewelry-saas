@@ -6,7 +6,7 @@ import { SessionStore } from '@core/state/session.store';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { PageHeaderComponent } from '@shared/ui';
-import { passwordMatchValidator } from '@shared/validators/password-match.validator';
+import { matchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -77,7 +77,7 @@ export class UserProfile {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required, Validators.minLength(6)]],
     },
-    { validators: passwordMatchValidator },
+    { validators: matchValidator('password', 'confirmPassword', 'passwordMismatch') },
   );
 
   onProfileSubmit(): void {

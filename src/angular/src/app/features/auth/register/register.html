@@ -59,18 +59,22 @@
         />
         <label for="confirmPassword">Şifreyi Onayla</label>
       </p-floatlabel>
-      <app-field-errors for="confirmPassword" label="Şifreyi onayla" />
+      <app-field-errors
+        for="confirmPassword"
+        label="Şifreyi onayla"
+        [formErrorKeys]="['passwordMismatch']"
+      />
     </div>
 
     <!-- API Validation Errors -->
     @if (errorStore.hasErrors()) {
-    <div>
-      @for (error of errorStore.validationErrors(); track error) {
-      <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-        {{ error }}
-      </p-message>
-      }
-    </div>
+      <div>
+        @for (error of errorStore.validationErrors(); track error) {
+          <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
+            {{ error }}
+          </p-message>
+        }
+      </div>
     }
 
     <!-- Submit Button -->

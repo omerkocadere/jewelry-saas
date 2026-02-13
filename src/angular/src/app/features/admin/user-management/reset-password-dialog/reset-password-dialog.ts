@@ -3,7 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Client, ResetUserPasswordCommand, UserProfileDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { passwordMatchValidator } from '@shared/validators';
+import { matchValidator } from '@shared/validators';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -20,7 +20,7 @@ import { finalize } from 'rxjs';
     InputTextModule,
     FloatLabelModule,
     FieldErrors,
-    Password
+    Password,
   ],
   templateUrl: './reset-password-dialog.html',
 })
@@ -44,7 +44,7 @@ export class ResetPasswordDialog {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', Validators.required],
     },
-    { validators: passwordMatchValidator }
+    { validators: matchValidator('password', 'confirmPassword', 'passwordMismatch') },
   );
 
   onSubmit(): void {
@@ -68,6 +68,7 @@ export class ResetPasswordDialog {
       .subscribe({
         next: () => {
           this.messageHelper.success('Şifre başarıyla sıfırlandı.');
+          this.saved.emit(); // Emit event to parent to refresh user list
           this.visible.set(false);
         },
       });

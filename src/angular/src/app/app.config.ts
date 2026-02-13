@@ -8,17 +8,17 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withRouterConfig } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withRouterConfig, withViewTransitions } from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
+import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL, Client } from './core/api/api-client';
-import { AuthService } from './core/auth/auth.service';
 import { authInterceptor } from './core/auth/auth.interceptor';
+import { AuthService } from './core/auth/auth.service';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
@@ -55,6 +55,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({
         paramsInheritanceStrategy: 'always',
       }),
+      withViewTransitions()
     ),
     provideHttpClient(
       withInterceptors([

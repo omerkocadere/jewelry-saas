@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { AbstractControl } from '@angular/forms';
+import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 // ============ TYPES & INTERFACES ============
 
@@ -34,7 +34,9 @@ export class ValidationHelper {
     pattern: 'Geçersiz format.',
     min: 'Minimum değer {min} olmalıdır.',
     max: 'Maksimum değer {max} olmalıdır.',
+    mismatch: '{label} eşleşmiyor.', // Generic mismatch
     passwordMismatch: 'Şifreler eşleşmiyor.',
+    emailMismatch: 'Email adresleri eşleşmiyor.',
   };
 
   // ============ PUBLIC METHODS ============
@@ -56,7 +58,22 @@ export class ValidationHelper {
     }
 
     const label = config?.label || this.formatLabel(fieldName);
-    const errors = control.errors;
+    return this.getErrorFromErrors(control.errors, label, config);
+  }
+
+  /**
+   * Returns error message from a specific error object.
+   * Useful for getting messages from filtered/specific errors.
+   */
+  getErrorFromErrors(
+    errors: ValidationErrors | null | undefined,
+    label: string,
+    config?: FieldConfig,
+  ): string {
+    // Guard: Return empty string if no errors
+    if (!errors) {
+      return '';
+    }
 
     // Iterate over validation errors (returns only the first error)
     for (const key of Object.keys(errors)) {
@@ -74,7 +91,7 @@ export class ValidationHelper {
 
   private findMessageTemplate(
     errorKey: string,
-    customMessages?: ValidationErrorConfig
+    customMessages?: ValidationErrorConfig,
   ): string | undefined {
     // 1. First, check for a custom message from the component
     if (customMessages?.[errorKey]) {

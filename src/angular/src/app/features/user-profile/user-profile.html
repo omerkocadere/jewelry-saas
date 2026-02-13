@@ -121,7 +121,11 @@
               />
               <label for="confirmPassword">Yeni Şifre Tekrar</label>
             </p-floatlabel>
-            <app-field-errors for="confirmPassword" label="Yeni şifre tekrar" />
+            <app-field-errors
+              for="confirmPassword"
+              label="Yeni şifre tekrar"
+              [formErrorKeys]="['passwordMismatch']"
+            />
           </div>
 
           <!-- API Validation Errors -->

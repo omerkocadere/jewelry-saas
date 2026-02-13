@@ -6,7 +6,7 @@ import { AuthService } from '@core/auth';
 import { SessionStore } from '@core/state';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { passwordMatchValidator } from '@shared/validators';
+import { matchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -50,7 +50,7 @@ export class Register {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required]],
     },
-    { validators: passwordMatchValidator },
+    { validators: matchValidator('password', 'confirmPassword', 'passwordMismatch') },
   );
 
   /**
