@@ -1,19 +1,3 @@
-# ⚠️ CRITICAL TERMINAL SEPARATION WARNING
-
-**ALWAYS run backend and NSwag in SEPARATE terminals:**
-
-```powershell
-# Terminal 1 - Backend (keep running)
-cd backend/Api
-dotnet run
-
-# Terminal 2 - NSwag (while backend is running)
-cd angular
-npm run nswag
-```
-
-**NEVER run `npm run nswag` in the same terminal as `dotnet run` - it will terminate the backend process!**
-
 # STRICT SYNTAX REQUIREMENT
 
 **You MUST use C# 14 syntax for all backend code and Angular 21 syntax for all frontend code. This is an ABSOLUTE and NON-NEGOTIABLE rule. Any code not strictly following C# 14 or Angular 21 syntax will be rejected.**
@@ -22,9 +6,16 @@ npm run nswag
 
 ## Project Overview
 
-**Multi-tenant SaaS** jewelry store management system - B2B SaaS platform where multiple stores use the same instance with isolated data.
+**Multi-tenant SaaS** jewelry store management system. Production-grade platform enabling jewelry stores to:
+
+- Upload product images (rings, necklaces, etc.)
+- Generate AI-enhanced visuals (background replacement, alternate angles)
+- Create marketing content
+- Publish to social media (Facebook, Instagram, X)
 
 **Tech Stack**: .NET 10 (Minimal API, EF Core, MediatR, Mapster) + Angular 21 (standalone, PrimeNG, Tailwind v4) + NSwag (type-safe API client)
+
+**B2B Model**: Multiple stores use the same instance with strict data isolation.
 
 ## ⚠️ CRITICAL: Auto-Generated Files
 
@@ -47,6 +38,33 @@ Api/            → Minimal API endpoints, extensions, global exception handling
 ```
 
 **Critical**: Dependencies flow inward (Api → Application → Domain). Infrastructure implements Application interfaces
+
+## Code Quality & Design Principles
+
+Apply the following principles **pragmatically**, not dogmatically:
+
+- **SOLID principles** where they reduce coupling and improve testability
+- **Prefer composition over inheritance**
+- **Avoid premature abstraction**
+- **Keep business logic out of controllers and UI components**
+
+**Critical**: If a principle conflicts with simplicity, explain the trade-off before applying it.
+
+## AI Agent Behavioral Requirements
+
+**Before finalizing any solution:**
+
+- ✅ Ensure both backend and frontend **compile successfully**
+- ✅ Avoid speculative or unverified APIs
+- ✅ Prefer official SDKs and documented endpoints
+- ❌ Never finish with "This should work" or "You may need to adjust"
+- ❌ If something is uncertain, explain it explicitly
+
+**Discussion & Review Mode:**
+
+- User suggestions may be incorrect
+- For each major decision: discuss pros and cons, explain chosen approach, suggest alternatives
+- **Do not blindly agree with user proposals**
 
 ## Domain Layer Patterns
 
@@ -327,9 +345,9 @@ import { Client } from "@core/api/api-client";
   selector: "app-user-profile",
   template: `
     @if (loading()) {
-    <p-progress-spinner />
+      <p-progress-spinner />
     } @else if (user()) {
-    <h1>{{ user()?.name }}</h1>
+      <h1>{{ user()?.name }}</h1>
     }
   `,
 })
@@ -345,7 +363,7 @@ export class UserProfileComponent {
         catchError((error) => {
           console.error("Load error:", error);
           return of(null);
-        })
+        }),
       ),
   });
 
@@ -482,4 +500,4 @@ deleteProduct(id: number) {
 
 ---
 
-**Last Updated**: December 2025 | **Target Framework**: .NET 10.0
+**Last Updated**: February 2026 | **Target Framework**: .NET 10.0
