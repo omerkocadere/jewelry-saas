@@ -34,6 +34,7 @@
     "@primeuix/themes": "^2.0.3",
     "angularx-qrcode": "^21.0.4",
     "chart.js": "^4.5.1",
+    "chartjs-plugin-datalabels": "^2.2.0",
     "ngx-mask": "^20.0.3",
     "primeicons": "^7.0.0",
     "primeng": "^21.0.4",

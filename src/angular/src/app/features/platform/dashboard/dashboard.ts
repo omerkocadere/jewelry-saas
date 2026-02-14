@@ -8,7 +8,13 @@ import {
   getSubscriptionPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
-import { PageHeaderComponent } from '@shared/ui';
+import {
+  ChartCard,
+  ChartCardConfig,
+  PageHeaderComponent,
+  SummaryCard,
+  SummaryCardData,
+} from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -16,13 +22,11 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { interval, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { ChartCard, ChartCardConfig } from './chart-card/chart-card';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
   ProviderCurrencyCardComponent,
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
-import { SummaryCard, SummaryCardData } from './summary-card/summary-card';
 
 /**
  * Type-safe health status display configuration
@@ -294,7 +298,7 @@ export class Dashboard {
     return {
       title: 'Aylık Kiracı Kayıtları',
       subtitle: 'Son 12 ay',
-      data: stats.monthlyTenantRegistrations,
+      data: stats.monthlyTenantRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'emerald',
     };
   });
@@ -306,7 +310,7 @@ export class Dashboard {
     return {
       title: 'Aylık Kullanıcı Kayıtları',
       subtitle: 'Son 12 ay',
-      data: stats.monthlyUserRegistrations,
+      data: stats.monthlyUserRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'sky',
     };
   });

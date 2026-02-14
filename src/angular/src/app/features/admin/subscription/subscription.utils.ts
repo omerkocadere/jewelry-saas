@@ -4,7 +4,7 @@ import {
   SubscriptionPlan,
   SubscriptionStatus,
 } from '@core/api/api-client';
-import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 /**
  * Subscription Utilities - Central helper functions for subscription-related UI

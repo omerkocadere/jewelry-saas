@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { PrimeNGDecorativeLineSeverity } from '@core/types/primeng.types';
+import { PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 
 @Injectable({
   providedIn: 'root',

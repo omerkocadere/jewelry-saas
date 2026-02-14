@@ -1,5 +1,5 @@
 import { Karat, ProductState } from '@core/api/api-client';
-import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 // Karat purity options for jewelry products
 export const KARAT_OPTIONS = [
