@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Client, StoreDto, TenantReportDto } from '@core/api/api-client';
@@ -50,7 +50,7 @@ export class Reports {
   // State
   // ============================================================
 
-  selectedStoreId = signal<number | undefined>(undefined);
+  selectedStoreId = model<number | undefined>(undefined);
   stores = this.lookupData.stores;
 
   // Store options for dropdown (all stores + individual stores)
