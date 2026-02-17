@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
-import { TailwindColor } from '../../types/tailwind-color.types';
+import { TailwindColor } from '@shared/types';
 
 export interface SummaryCardData {
   title: string;
