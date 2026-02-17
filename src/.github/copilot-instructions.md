@@ -4,8 +4,8 @@
 
 **YOU MUST NOT FINISH OR RETURN TO THE USER UNTIL:**
 
-1. ✅ **Backend compiles successfully** (`dotnet build` passes)
-2. ✅ **Frontend compiles successfully** (TypeScript compilation passes)
+1. ✅ **Backend compiles successfully** (`dotnet build` from `backend/Api`)
+2. ✅ **Frontend compiles successfully** (`npm run build` from `angular`)
 3. ✅ **All requested items are addressed**
 
 **NEVER say "this should work" or "you may need to adjust" - VERIFY IT WORKS!**
@@ -238,7 +238,8 @@ public class Products : EndpointGroupBase
 **⚠️ VERIFICATION REQUIRED**: After any code changes, you MUST verify compilation before finishing:
 
 - Backend: `dotnet build` from `backend/Api`
-- Frontend: Check TypeScript compilation (will auto-compile if dev server is running)
+- Frontend: `npm run build` from `angular`
+  Check TypeScript compilation (will auto-compile if dev server is running)
 
 ```powershell
 # Full stack
@@ -410,7 +411,7 @@ npm run nswag
 **Before you finish and return to the user:**
 
 1. Did you run `dotnet build` and verify it passes?
-2. Did you verify TypeScript compilation passes?
+2. Did you run `npm run build` and verify TypeScript compilation passes?
 3. Did you address ALL items in the user's request?
 
 **If the answer to ANY of these is "No", DO NOT FINISH. Complete those tasks first.**
