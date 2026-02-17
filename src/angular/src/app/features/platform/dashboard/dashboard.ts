@@ -142,21 +142,21 @@ export class Dashboard {
         value: stats.totalUsers,
         badge: { value: stats.newUsersLast7Days, label: 'son 7 gün' },
         icon: 'pi-users',
-        iconColor: 'sky',
+        iconColor: 'blue',
       },
       {
         title: 'Toplam Mağaza',
         value: stats.totalStores,
         subtitle: 'Tüm kiracılar',
         icon: 'pi-shop',
-        iconColor: 'amber',
+        iconColor: 'purple',
       },
       {
         title: 'Toplam Ürün',
         value: stats.totalProducts,
         subtitle: 'Tüm mağazalar',
         icon: 'pi-box',
-        iconColor: 'violet',
+        iconColor: 'orange',
       },
     ];
   });
@@ -172,13 +172,13 @@ export class Dashboard {
         value: stats.activeSubscriptions,
         subtitle: getAccessLevelDisplay('Full').label,
         icon: 'pi-check-circle',
-        iconColor: 'emerald',
+        iconColor: 'teal',
       },
       {
         title: `${getSubscriptionStatusDisplay('Overdue').label}`,
         value: stats.overdueSubscriptions,
         subtitle: getAccessLevelDisplay('Full').label,
-        icon: 'pi-exclamation-triangle',
+        icon: 'pi-clock',
         iconColor: 'amber',
       },
       {
@@ -186,13 +186,13 @@ export class Dashboard {
         value: stats.suspendedSubscriptions,
         subtitle: getAccessLevelDisplay('ReadOnly').label,
         icon: 'pi-pause-circle',
-        iconColor: 'amber',
+        iconColor: 'sky',
       },
       {
         title: `${getSubscriptionStatusDisplay('Inactive').label}`,
         value: stats.inactiveSubscriptions,
         subtitle: getAccessLevelDisplay('PaymentOnly').label,
-        icon: 'pi-times-circle',
+        icon: 'pi-ban',
         iconColor: 'red',
       },
     ];
@@ -211,7 +211,7 @@ export class Dashboard {
         title: `${getSubscriptionPlanDisplay('Basic').label}`,
         value: stats.basicPlanCount,
         subtitle: `${total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0}% dağılım`,
-        icon: 'pi-circle',
+        icon: 'pi-shield',
         iconColor: 'slate',
       },
       {
@@ -219,7 +219,7 @@ export class Dashboard {
         value: stats.proPlanCount,
         subtitle: `${total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0}% dağılım`,
         icon: 'pi-star',
-        iconColor: 'cyan',
+        iconColor: 'pink',
       },
       {
         title: `${getSubscriptionPlanDisplay('Enterprise').label}`,
@@ -228,7 +228,7 @@ export class Dashboard {
           total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0
         }% dağılım`,
         icon: 'pi-crown',
-        iconColor: 'blue',
+        iconColor: 'indigo',
       },
     ];
   });

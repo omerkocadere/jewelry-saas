@@ -15,12 +15,7 @@
         <p class="text-xs sm:text-sm mt-2 text-slate-400">{{ data().subtitle }}</p>
       }
     </div>
-    <div
-      [class]="
-        'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ml-3 ' +
-        iconClasses()
-      "
-    >
+    <div [class]="iconContainerClasses()">
       <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
     </div>
   </div>

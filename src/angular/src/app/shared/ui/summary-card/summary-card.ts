@@ -1,6 +1,5 @@
-import { CommonModule } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
-import { TailwindColor } from '@shared/types';
+import { TAILWIND_COLOR_CLASSES, TailwindColor } from '@shared/types';
 
 export interface SummaryCardData {
   title: string;
@@ -21,7 +20,7 @@ export interface SummaryCardData {
 @Component({
   selector: 'app-summary-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './summary-card.html',
 })
 export class SummaryCard {
@@ -31,8 +30,12 @@ export class SummaryCard {
    * Computed icon classes based on color
    * Cached via computed signal - only recalculates when data() changes
    */
-  readonly iconClasses = computed(() => {
+  readonly iconContainerClasses = computed(() => {
+    const base =
+      'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ml-3 ';
     const color = this.data().iconColor;
-    return `bg-${color}-100 text-${color}-600`;
+    const colorClasses = TAILWIND_COLOR_CLASSES[color];
+
+    return `${base}${colorClasses}`;
   });
 }

@@ -325,9 +325,7 @@ npm run nswag
 
 ### PrimeNG Component Reference
 
-**CRITICAL**: Before implementing ANY PrimeNG component, fetch `https://primeng.org/{component}.md` first!
-
-⚠️ **ALWAYS USE `.md` EXTENSION** - `https://primeng.org/table.md` NOT `/table`
+**CRITICAL**: Before implementing ANY PrimeNG component, use **PrimeNG MCP server** (`mcp_primeng_*` tools) to get official documentation, examples, and API references!
 
 **Use PrimeNG for**: ALL interactive components (buttons, tables, forms, dialogs, menus, inputs)
 **Use Tailwind for**: Layout, spacing, colors
