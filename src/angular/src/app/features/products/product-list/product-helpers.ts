@@ -3,12 +3,12 @@ import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 // Karat purity options for jewelry products
 export const KARAT_OPTIONS = [
-  { label: '8K (333)', value: 'K8', multiplier: 0.333 },
-  { label: '10K (417)', value: 'K10', multiplier: 0.417 },
-  { label: '14K (585)', value: 'K14', multiplier: 0.585 },
-  { label: '18K (750)', value: 'K18', multiplier: 0.75 },
-  { label: '22K (916)', value: 'K22', multiplier: 0.916 },
-  { label: '24K (999)', value: 'K24', multiplier: 0.999 },
+  { label: '8K (333)', value: 'Karat8', multiplier: 0.333 },
+  { label: '10K (417)', value: 'Karat10', multiplier: 0.417 },
+  { label: '14K (585)', value: 'Karat14', multiplier: 0.585 },
+  { label: '18K (750)', value: 'Karat18', multiplier: 0.75 },
+  { label: '22K (916)', value: 'Karat22', multiplier: 0.916 },
+  { label: '24K (999)', value: 'Karat24', multiplier: 0.999 },
 ] as const satisfies readonly {
   label: string;
   value: Karat;

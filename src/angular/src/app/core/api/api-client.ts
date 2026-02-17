@@ -3828,7 +3828,7 @@ export interface InfoResponse {
     [key: string]: any;
 }
 
-export type Karat = "K8" | "K10" | "K14" | "K18" | "K22" | "K24";
+export type Karat = "Karat8" | "Karat10" | "Karat14" | "Karat18" | "Karat22" | "Karat24";
 
 export interface LoginRequest {
     email: string;

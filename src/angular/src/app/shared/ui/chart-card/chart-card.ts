@@ -75,13 +75,22 @@ export class ChartCard {
       indexAxis: cfg.horizontal ? 'y' : 'x',
       scales: {
         x: {
-          ticks: { color: doc.getPropertyValue('--p-text-muted-color') },
+          ticks: {
+            color: doc.getPropertyValue('--p-text-muted-color'),
+            // Horizontal bar'da X ekseni değer ekseni, tam sayı göster
+            ...(cfg.horizontal ? { precision: 0, stepSize: 1 } : {}),
+          },
           grid: { color: doc.getPropertyValue('--p-content-border-color') },
+          ...(cfg.horizontal ? { beginAtZero: true } : {}),
         },
         y: {
-          ticks: { color: doc.getPropertyValue('--p-text-muted-color'), stepSize: 1 },
+          ticks: {
+            color: doc.getPropertyValue('--p-text-muted-color'),
+            // Normal bar veya line'da Y ekseni değer ekseni, tam sayı göster
+            ...(cfg.horizontal ? {} : { precision: 0, stepSize: 1 }),
+          },
           grid: { color: doc.getPropertyValue('--p-content-border-color') },
-          beginAtZero: true,
+          ...(cfg.horizontal ? {} : { beginAtZero: true }),
         },
       },
     };

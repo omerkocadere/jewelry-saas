@@ -7,22 +7,22 @@ namespace KuyumSmart.Domain.Products;
 public enum Karat
 {
     /// <summary>8 Karat - 333 milyem (33.3% pure gold)</summary>
-    K8 = 8,
+    Karat8 = 8,
 
     /// <summary>10 Karat - 417 milyem (41.7% pure gold)</summary>
-    K10 = 10,
+    Karat10 = 10,
 
     /// <summary>14 Karat - 585 milyem (58.5% pure gold)</summary>
-    K14 = 14,
+    Karat14 = 14,
 
     /// <summary>18 Karat - 750 milyem (75.0% pure gold)</summary>
-    K18 = 18,
+    Karat18 = 18,
 
     /// <summary>22 Karat - 916 milyem (91.6% pure gold)</summary>
-    K22 = 22,
+    Karat22 = 22,
 
     /// <summary>24 Karat - 999 milyem (99.9% pure gold)</summary>
-    K24 = 24,
+    Karat24 = 24,
 }
 
 /// <summary>
@@ -37,12 +37,12 @@ public static class KaratPurity
     /// </summary>
     private static readonly Dictionary<Karat, decimal> Multipliers = new()
     {
-        { Karat.K8, 0.333m }, // 333 milyem
-        { Karat.K10, 0.417m }, // 417 milyem
-        { Karat.K14, 0.585m }, // 585 milyem
-        { Karat.K18, 0.750m }, // 750 milyem
-        { Karat.K22, 0.916m }, // 916 milyem
-        { Karat.K24, 0.999m }, // 999 milyem (pure gold)
+        { Karat.Karat8, 0.333m }, // 333 milyem
+        { Karat.Karat10, 0.417m }, // 417 milyem
+        { Karat.Karat14, 0.585m }, // 585 milyem
+        { Karat.Karat18, 0.750m }, // 750 milyem
+        { Karat.Karat22, 0.916m }, // 916 milyem
+        { Karat.Karat24, 0.999m }, // 999 milyem (pure gold)
     };
 
     /// <summary>
