@@ -1,20 +1,10 @@
 import { Component, computed, input } from '@angular/core';
 import { ChartModule } from 'primeng/chart';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
-import { TailwindColor } from '@shared/types';
 
 export interface ChartDataPoint {
   label: string;
   value: number;
-}
-
-export interface ChartCardConfig {
-  title: string;
-  subtitle: string;
-  data: ChartDataPoint[];
-  color?: TailwindColor;
-  type?: 'line' | 'bar' | 'doughnut' | 'pie';
-  horizontal?: boolean;
 }
 
 // Static color definitions for charts
@@ -35,6 +25,25 @@ const CHART_COLORS = {
   purple: { border: 'rgb(168, 85, 247)', fill: 'rgba(168, 85, 247, 0.2)' },
 } as const;
 
+type ColorScheme = { border: string; fill: string };
+type SupportedColor = Exclude<keyof typeof CHART_COLORS, 'multiColor'>;
+
+function getColorScheme(color: string = 'cyan'): ColorScheme {
+  if (color in CHART_COLORS && color !== 'multiColor') {
+    return CHART_COLORS[color as SupportedColor];
+  }
+  return CHART_COLORS.cyan;
+}
+
+export interface ChartCardConfig {
+  title: string;
+  subtitle: string;
+  data: ChartDataPoint[];
+  color?: SupportedColor;
+  type?: 'line' | 'bar' | 'doughnut' | 'pie';
+  horizontal?: boolean;
+}
+
 /**
  * Reusable chart card component
  * Supports line, bar, doughnut, and pie charts with optional horizontal orientation
@@ -53,24 +62,24 @@ export class ChartCard {
     const chartType = cfg.type ?? 'line';
     const isDoughnutOrPie = chartType === 'doughnut' || chartType === 'pie';
 
-    const options: any = {
+    const baseOptions = {
       maintainAspectRatio: false,
       plugins: {
         legend: {
           display: isDoughnutOrPie,
-          position: 'bottom',
+          position: 'bottom' as const,
           labels: {
-            color: 'rgb(100, 116, 139)', // slate-500
+            color: 'rgb(100, 116, 139)',
             usePointStyle: true,
             padding: 15,
           },
         },
         tooltip: {
           callbacks: {
-            label: (context: any) =>
+            label: (context: { label?: string; parsed?: number; formattedValue?: string }) =>
               isDoughnutOrPie
                 ? `${context.label || ''}: ${context.parsed || 0} adet`
-                : context.formattedValue,
+                : context.formattedValue || '',
           },
         },
         datalabels: {
@@ -82,9 +91,14 @@ export class ChartCard {
       },
     };
 
-    if (chartType === 'line' || chartType === 'bar') {
-      options.indexAxis = cfg.horizontal ? 'y' : 'x';
-      options.scales = {
+    if (chartType === 'doughnut' || chartType === 'pie') {
+      return baseOptions;
+    }
+
+    return {
+      ...baseOptions,
+      indexAxis: cfg.horizontal ? 'y' : 'x',
+      scales: {
         x: {
           ticks: { color: 'rgb(100, 116, 139)' },
           grid: { color: 'rgb(226, 232, 240)' },
@@ -94,10 +108,8 @@ export class ChartCard {
           grid: { color: 'rgb(226, 232, 240)' },
           beginAtZero: true,
         },
-      };
-    }
-
-    return options;
+      },
+    };
   });
 
   readonly chartData = computed(() => {
@@ -113,8 +125,7 @@ export class ChartCard {
       };
     }
 
-    const colorKey = (cfg.color ?? 'cyan') as keyof typeof CHART_COLORS;
-    const colorScheme = CHART_COLORS[colorKey] as { border: string; fill: string };
+    const colorScheme = getColorScheme(cfg.color);
 
     return {
       labels,
