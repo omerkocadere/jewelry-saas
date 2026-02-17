@@ -926,7 +926,7 @@ export class Client {
      * @return OK
      */
     getTenantReport(storeId?: number | undefined, httpContext?: HttpContext): Observable<TenantReportDto> {
-        let url_ = this.baseUrl + "/api/reports?";
+        let url_ = this.baseUrl + "/api/Reports?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
@@ -3828,7 +3828,7 @@ export interface InfoResponse {
     [key: string]: any;
 }
 
-export type Karat = "Karat8" | "Karat10" | "Karat14" | "Karat18" | "Karat22" | "Karat24";
+export type Karat = "K8" | "K10" | "K14" | "K18" | "K22" | "K24";
 
 export interface LoginRequest {
     email: string;
@@ -4130,7 +4130,6 @@ export interface TenantReportDto {
     totalProducts: number;
     totalPureGoldGrams: number;
     totalStores: number;
-    activeCategoryCount: number;
     purityDistribution: PurityDistributionDto[];
     categoryDistribution: CategoryDistributionDto[];
     storeDistribution: StoreDistributionDto[];
