@@ -1,5 +1,5 @@
 import { Karat, ProductState } from '@core/api/api-client';
-import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 // Karat purity options for jewelry products
 export const KARAT_OPTIONS = [
@@ -17,7 +17,7 @@ export const KARAT_OPTIONS = [
 
 /**
  * Gets the minimum cost (milyem) for a given karat value.
- * @param karat - Karat type value (e.g., 'Karat14')
+ * @param karat - Karat type value (e.g., 'K14')
  * @returns Minimum cost as decimal (e.g., 0.585 for 14K)
  */
 export function getKaratMultiplier(karat: Karat): number {

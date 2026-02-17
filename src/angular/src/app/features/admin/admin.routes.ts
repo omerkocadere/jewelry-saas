@@ -18,6 +18,11 @@ export const adminRoutes: Routes = [
         title: 'Mağazalar',
       },
       {
+        path: 'reports',
+        loadComponent: () => import('@features/admin/reports/reports').then((m) => m.Reports),
+        title: 'Raporlar',
+      },
+      {
         path: 'tenant-category-settings',
         loadComponent: () =>
           import('./tenant-category-settings/tenant-category-settings').then(

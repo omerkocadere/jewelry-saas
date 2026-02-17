@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@core/types/primeng.types';
 import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
+import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@shared/types/primeng.types';
 
 /**
  * Subscription Store - Centralized state management for subscription status

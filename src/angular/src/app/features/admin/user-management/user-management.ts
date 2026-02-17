@@ -5,7 +5,7 @@ import { Client, UserProfileDto } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
-import { PrimeNGTagSeverity } from '@core/types/primeng.types';
+import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';

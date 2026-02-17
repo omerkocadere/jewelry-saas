@@ -4,6 +4,12 @@
     <p class="text-slate-500 text-xs sm:text-sm mt-1">{{ config().subtitle }}</p>
   </div>
   <div class="h-64 sm:h-80 p-3 sm:p-4">
-    <p-chart type="line" [data]="chartData()" [options]="chartOptions()" height="100%" />
+    <p-chart
+      [type]="config().type ?? 'line'"
+      [data]="chartData()"
+      [options]="chartOptions()"
+      [plugins]="chartPlugins"
+      height="100%"
+    />
   </div>
 </div>

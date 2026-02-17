@@ -6,21 +6,16 @@
       <p class="text-slate-500 text-xs sm:text-sm font-medium mb-1">{{ data().title }}</p>
       <p class="text-2xl sm:text-3xl font-bold text-slate-800">{{ data().value }}</p>
       @if (data().badge) {
-      <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-        <i class="pi pi-arrow-up text-emerald-600 text-xs"></i>
-        <span class="text-emerald-600 font-semibold">{{ data().badge!.value }}</span>
-        <span class="text-slate-400">{{ data().badge!.label }}</span>
-      </p>
+        <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
+          <i class="pi pi-arrow-up text-emerald-600 text-xs"></i>
+          <span class="text-emerald-600 font-semibold">{{ data().badge!.value }}</span>
+          <span class="text-slate-400">{{ data().badge!.label }}</span>
+        </p>
       } @else if (data().subtitle) {
-      <p class="text-xs sm:text-sm mt-2 text-slate-400">{{ data().subtitle }}</p>
+        <p class="text-xs sm:text-sm mt-2 text-slate-400">{{ data().subtitle }}</p>
       }
     </div>
-    <div
-      [class]="
-        'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ml-3 ' +
-        getIconClasses()
-      "
-    >
+    <div [class]="iconContainerClasses()">
       <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
     </div>
   </div>

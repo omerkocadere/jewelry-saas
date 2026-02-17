@@ -26,73 +26,6 @@ export class Client {
     }
 
     /**
-     * Get demo product by ShortCode (public, no auth required)
-     * @return OK
-     */
-    getDemoProductByShortCode(shortCode: string, httpContext?: HttpContext): Observable<ProductDto> {
-        let url_ = this.baseUrl + "/api/Demo/products/{shortCode}";
-        if (shortCode === undefined || shortCode === null)
-            throw new globalThis.Error("The parameter 'shortCode' must be defined.");
-        url_ = url_.replace("{shortCode}", encodeURIComponent("" + shortCode));
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetDemoProductByShortCode(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetDemoProductByShortCode(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<ProductDto>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<ProductDto>;
-        }));
-    }
-
-    protected processGetDemoProductByShortCode(response: HttpResponseBase): Observable<ProductDto> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProductDto;
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status === 404) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result404: any = null;
-            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Not Found", status, _responseText, _headers, result404);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-
-    /**
      * Get product by short code (Public Access)
      * @return OK
      */
@@ -978,6 +911,81 @@ export class Client {
             let result400: any = null;
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Get tenant report dashboard statistics
+     * @param storeId (optional) 
+     * @return OK
+     */
+    getTenantReport(storeId?: number | undefined, httpContext?: HttpContext): Observable<TenantReportDto> {
+        let url_ = this.baseUrl + "/api/Reports?";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetTenantReport(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetTenantReport(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<TenantReportDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<TenantReportDto>;
+        }));
+    }
+
+    protected processGetTenantReport(response: HttpResponseBase): Observable<TenantReportDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantReportDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -3616,6 +3624,15 @@ export interface CancelSubscriptionCommand {
     [key: string]: any;
 }
 
+export interface CategoryDistributionDto {
+    categoryId: number;
+    categoryName: string;
+    productCount: number;
+    pureGoldGrams: number;
+
+    [key: string]: any;
+}
+
 export interface CategoryDto {
     id: number;
     name: string;
@@ -3949,6 +3966,15 @@ export type Provider = "None" | "Harem" | "Altinkaynak";
 
 export type ProviderStatus = "Valid" | "Stale" | "Anomalous" | "Missing";
 
+export interface PurityDistributionDto {
+    purity: number;
+    purityLabel: string;
+    productCount: number;
+    pureGoldGrams: number;
+
+    [key: string]: any;
+}
+
 export interface RecentTenantDto {
     id: number;
     name: string;
@@ -4011,6 +4037,15 @@ export interface ResetPasswordRequest {
 export interface ResetUserPasswordCommand {
     userId: string;
     newPassword: string;
+
+    [key: string]: any;
+}
+
+export interface StoreDistributionDto {
+    storeId: number;
+    storeName: string;
+    productCount: number;
+    pureGoldGrams: number;
 
     [key: string]: any;
 }
@@ -4087,6 +4122,17 @@ export interface TenantDto {
     storeCount: number;
     userCount: number;
     subscription: SubscriptionStatusDto | undefined;
+
+    [key: string]: any;
+}
+
+export interface TenantReportDto {
+    totalProducts: number;
+    totalPureGoldGrams: number;
+    totalStores: number;
+    purityDistribution: PurityDistributionDto[];
+    categoryDistribution: CategoryDistributionDto[];
+    storeDistribution: StoreDistributionDto[];
 
     [key: string]: any;
 }

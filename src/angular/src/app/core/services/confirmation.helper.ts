@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@core/types/primeng.types';
+import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
 import { MessageHelper } from './message.helper';
 

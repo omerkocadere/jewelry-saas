@@ -534,8 +534,6 @@ export class ProductFormDialog {
   }
 
   onDialogHide() {
-    if (!this.isEditMode()) {
-      this.resetForm();
-    }
+    this.resetForm();
   }
 }

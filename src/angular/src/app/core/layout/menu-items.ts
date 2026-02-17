@@ -54,6 +54,11 @@ export function getMenuItems(
           routerLink: '/admin/stores',
         },
         {
+          label: 'Raporlar',
+          icon: 'pi pi-chart-bar',
+          routerLink: '/admin/reports',
+        },
+        {
           label: 'Kategori Kar Marjları',
           icon: 'pi pi-percentage',
           routerLink: '/admin/tenant-category-settings',

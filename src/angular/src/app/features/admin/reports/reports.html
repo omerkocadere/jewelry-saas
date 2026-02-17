@@ -1,0 +1,217 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header title="Raporlar" subtitle="Ürün istatistikleri ve dağılımları">
+    <ng-template #actions>
+      <!-- Store Filter Dropdown -->
+      <p-select
+        [options]="storeOptions()"
+        [(ngModel)]="selectedStoreId"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Mağaza Seçin"
+        [style]="{ minWidth: '200px' }"
+      />
+    </ng-template>
+  </app-page-header>
+
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+      <p-skeleton height="120px" />
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <p-skeleton height="400px" />
+      <p-skeleton height="400px" />
+    </div>
+  }
+
+  <!-- Error State -->
+  @else if (hasError()) {
+    <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+      <i class="pi pi-exclamation-circle text-red-500 text-4xl mb-3"></i>
+      <p class="text-red-800 font-semibold mb-2">Rapor verileri yüklenemedi</p>
+      <p class="text-red-600 text-sm">Lütfen daha sonra tekrar deneyin.</p>
+    </div>
+  }
+
+  <!-- Empty State -->
+  @else if (report() && report()!.totalProducts === 0) {
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-12 text-center">
+      <i class="pi pi-inbox text-slate-400 text-5xl mb-4"></i>
+      <p class="text-slate-600 font-semibold text-lg mb-2">Henüz ürün bulunmuyor</p>
+      <p class="text-slate-500 text-sm">Raporları görmek için önce ürün ekleyin.</p>
+    </div>
+  }
+
+  <!-- Report Content -->
+  @else if (report()) {
+    <!-- Summary Cards Row -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      @for (card of summaryCards(); track card.title) {
+        <app-summary-card [data]="card" />
+      }
+    </div>
+
+    <!-- Charts (2 Column Grid on Large Screens) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <!-- Purity Distribution Chart -->
+      @if (purityChartConfig(); as config) {
+        <app-chart-card [config]="config" />
+      }
+
+      <!-- Category Distribution Chart -->
+      @if (categoryChartConfig(); as config) {
+        <app-chart-card [config]="config" />
+      }
+
+      <!-- Store Distribution Chart (Only visible when viewing all stores) -->
+      @if (storeChartConfig(); as config) {
+        <app-chart-card [config]="config" />
+      }
+    </div>
+
+    <!-- Detail Tables -->
+    <div class="space-y-6">
+      <!-- Header -->
+      <div>
+        <h3 class="text-lg font-semibold text-slate-800 mb-1">Detaylı İstatistikler</h3>
+        <p class="text-slate-500 text-sm">
+          Tablo bazında veri görünümleri (kolonlara tıklayarak sıralayabilirsiniz)
+        </p>
+      </div>
+
+      <!-- All Tables (Side by Side on Large Screens) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Purity Table -->
+        <p-card>
+          <ng-template #header>
+            <div class="p-4 pb-0">
+              <h4 class="text-base font-semibold text-slate-700 m-0">Ayar Bazında</h4>
+            </div>
+          </ng-template>
+          <p-table [value]="purityTableData()" sortField="purity" [sortOrder]="1">
+            <ng-template #header>
+              <tr>
+                <th scope="col" pSortableColumn="purity">Ayar <p-sortIcon field="purity" /></th>
+                <th scope="col" class="text-right" pSortableColumn="productCount">
+                  Ürün Adedi <p-sortIcon field="productCount" />
+                </th>
+                <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
+                  Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                </th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr>
+                <td>{{ item.purityLabel }}</td>
+                <td class="text-right">{{ item.productCount }}</td>
+                <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #footer>
+              <tr class="font-bold bg-slate-50">
+                <td>Toplam</td>
+                <td class="text-right">{{ purityTotalProductCount() }}</td>
+                <td class="text-right">{{ purityTotalPureGoldGrams() | number: '1.2-2' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-card>
+
+        <!-- Category Table -->
+        <p-card>
+          <ng-template #header>
+            <div class="p-4 pb-0">
+              <h4 class="text-base font-semibold text-slate-700 m-0">Kategori Bazında</h4>
+            </div>
+          </ng-template>
+          <p-table [value]="categoryTableData()" sortField="categoryName" [sortOrder]="1">
+            <ng-template #header>
+              <tr>
+                <th scope="col" pSortableColumn="categoryName">
+                  Kategori <p-sortIcon field="categoryName" />
+                </th>
+                <th scope="col" class="text-right" pSortableColumn="productCount">
+                  Ürün Adedi <p-sortIcon field="productCount" />
+                </th>
+                <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
+                  Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                </th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-item>
+              <tr>
+                <td>{{ item.categoryName }}</td>
+                <td class="text-right">{{ item.productCount }}</td>
+                <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #footer>
+              <tr class="font-bold bg-slate-50">
+                <td>Toplam</td>
+                <td class="text-right">{{ categoryTotalProductCount() }}</td>
+                <td class="text-right">{{ categoryTotalPureGoldGrams() | number: '1.2-2' }}</td>
+              </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+              <tr>
+                <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-card>
+
+        <!-- Store Table (Only visible when viewing all stores) -->
+        @if (showStoreTab()) {
+          <p-card>
+            <ng-template #header>
+              <div class="p-4 pb-0">
+                <h4 class="text-base font-semibold text-slate-700 m-0">Mağaza Bazında</h4>
+              </div>
+            </ng-template>
+            <p-table [value]="storeTableData()" sortField="storeName" [sortOrder]="1">
+              <ng-template #header>
+                <tr>
+                  <th scope="col" pSortableColumn="storeName">
+                    Mağaza <p-sortIcon field="storeName" />
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="productCount">
+                    Ürün Adedi <p-sortIcon field="productCount" />
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
+                    Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                  </th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-item>
+                <tr>
+                  <td>{{ item.storeName }}</td>
+                  <td class="text-right">{{ item.productCount }}</td>
+                  <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #footer>
+                <tr class="font-bold bg-slate-50">
+                  <td>Toplam</td>
+                  <td class="text-right">{{ storeTotalProductCount() }}</td>
+                  <td class="text-right">{{ storeTotalPureGoldGrams() | number: '1.2-2' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </p-card>
+        }
+      </div>
+    </div>
+  }
+</div>

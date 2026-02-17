@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { PrimeNGMessageSeverity } from '@core/types/primeng.types';
+import { PrimeNGMessageSeverity } from '@shared/types/primeng.types';
 import { MessageService } from 'primeng/api';
 
 @Injectable({
