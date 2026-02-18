@@ -52,7 +52,7 @@ export class NavigationStore implements OnDestroy {
       .pipe(
         distinctUntilChanged(),
         filter((isMobile) => !isMobile),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => {
         this.drawerVisible.set(false);
