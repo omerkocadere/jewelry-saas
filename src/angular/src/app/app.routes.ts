@@ -1,14 +1,19 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
 import { AppShellComponent } from '@core/layout/app-shell';
+import { SessionStore } from '@core/state';
+import { authGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
-  // Public routes (no layout)
+  // Root: redirect based on auth state
+  // Authenticated → /home, Unauthenticated → /login
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
-    title: 'KuyumSmart',
+    redirectTo: () => {
+      const session = inject(SessionStore);
+      return session.isAuthenticated() ? '/home' : '/login';
+    },
   },
   {
     path: 'login',
