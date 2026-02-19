@@ -73,15 +73,8 @@
       <button
         type="button"
         (click)="userMenu.toggle($event)"
-        class="flex items-center gap-3 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
+        class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
       >
-        <!-- User Info: Tenant Name (top) + User Name (bottom) -->
-        <div class="text-right hidden sm:block">
-          <div class="text-sm font-semibold text-surface-900">
-            {{ user()?.firstName }} {{ user()?.lastName }}
-          </div>
-        </div>
-
         <!-- Avatar: User Initials or Icon -->
         @if (userInitials(); as initials) {
           <div
@@ -96,6 +89,13 @@
             <i class="pi pi-user"></i>
           </div>
         }
+
+        <!-- User Name -->
+        <div class="text-left hidden sm:block">
+          <div class="text-sm font-semibold text-surface-900">
+            {{ user()?.firstName }} {{ user()?.lastName }}
+          </div>
+        </div>
 
         <!-- Dropdown indicator -->
         <i class="pi pi-chevron-down text-xs text-surface-500"></i>

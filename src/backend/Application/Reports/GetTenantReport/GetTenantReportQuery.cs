@@ -54,7 +54,7 @@ public class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
                     Purity = (int)g.Purity,
                     PurityLabel = $"{(int)g.Purity} Ayar",
                     ProductCount = g.ProductCount,
-                    PureGoldGrams = g.TotalWeight * multiplier,
+                    PureGoldGrams = Math.Round(g.TotalWeight * multiplier, 3),
                 };
             })
             .OrderBy(p => p.Purity)
@@ -85,7 +85,10 @@ public class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
                 CategoryId = g.CategoryId,
                 CategoryName = g.Name,
                 ProductCount = g.ProductCount,
-                PureGoldGrams = g.Products.Sum(p => p.WeightInGrams * KaratPurity.GetMultiplier(p.Purity)),
+                PureGoldGrams = Math.Round(
+                    g.Products.Sum(p => p.WeightInGrams * KaratPurity.GetMultiplier(p.Purity)),
+                    3
+                ),
             })
             .OrderByDescending(c => c.ProductCount)
             .ToList();
@@ -115,7 +118,10 @@ public class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
                     StoreId = g.StoreId,
                     StoreName = g.Name,
                     ProductCount = g.ProductCount,
-                    PureGoldGrams = g.Products.Sum(p => p.WeightInGrams * KaratPurity.GetMultiplier(p.Purity)),
+                    PureGoldGrams = Math.Round(
+                        g.Products.Sum(p => p.WeightInGrams * KaratPurity.GetMultiplier(p.Purity)),
+                        3
+                    ),
                 })
                 .OrderByDescending(s => s.ProductCount)
                 .ToList();

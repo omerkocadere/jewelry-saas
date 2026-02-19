@@ -97,7 +97,7 @@ export class Reports {
       },
       {
         title: 'Toplam Has Altın',
-        value: Number.parseFloat(r.totalPureGoldGrams.toFixed(2)),
+        value: Number.parseFloat(r.totalPureGoldGrams.toFixed(3)),
         subtitle: 'Gram cinsinden',
         icon: 'pi-chart-bar',
         iconColor: 'emerald',
@@ -176,34 +176,6 @@ export class Reports {
     [...(this.report()?.storeDistribution ?? [])].sort((a, b) =>
       a.storeName.localeCompare(b.storeName),
     ),
-  );
-
-  // ============================================================
-  // Table Totals
-  // ============================================================
-
-  purityTotalProductCount = computed(() =>
-    this.purityTableData().reduce((sum, item) => sum + item.productCount, 0),
-  );
-
-  purityTotalPureGoldGrams = computed(() =>
-    this.purityTableData().reduce((sum, item) => sum + item.pureGoldGrams, 0),
-  );
-
-  categoryTotalProductCount = computed(() =>
-    this.categoryTableData().reduce((sum, item) => sum + item.productCount, 0),
-  );
-
-  categoryTotalPureGoldGrams = computed(() =>
-    this.categoryTableData().reduce((sum, item) => sum + item.pureGoldGrams, 0),
-  );
-
-  storeTotalProductCount = computed(() =>
-    this.storeTableData().reduce((sum, item) => sum + item.productCount, 0),
-  );
-
-  storeTotalPureGoldGrams = computed(() =>
-    this.storeTableData().reduce((sum, item) => sum + item.pureGoldGrams, 0),
   );
 
   // Show store tab only when viewing all stores
