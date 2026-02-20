@@ -5,7 +5,7 @@
     [modal]="true"
     [draggable]="false"
     [resizable]="false"
-    [style]="{ width: '90vw', maxWidth: '1400px', height: '95vh' }"
+    [style]="{ width: '90vw', maxWidth: '1400px', height: '95dvh' }"
   >
     <ng-template pTemplate="header">
       <app-dialog-header title="Ürün Detayı" icon="pi-box" />
@@ -30,9 +30,9 @@
             <!-- Image Skeleton - Match active state -->
             <div
               class="rounded-xl overflow-hidden shadow-2xl w-full"
-              [class.h-[calc(95vh-16rem)]]="isModal()"
-              [class.h-[40vh]]="!isModal()"
-              [class.xl:h-[60vh]]="!isModal()"
+              [class.h-[calc(95dvh-16rem)]]="isModal()"
+              [class.h-[70dvh]]="!isModal()"
+              [class.xl:h-[72dvh]]="!isModal()"
             >
               <p-skeleton width="100%" height="100%" borderRadius="" />
             </div>
@@ -146,55 +146,70 @@
       @if (product(); as p) {
         <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
           <!-- Main Container Card -->
-          <p-card class="bg-slate-100 shadow-2xl">
+          <ng-template #mainGrid>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
               <!-- Image Gallery Section (height constrained to 500px) -->
-              <p-card class="shadow-lg">
-                @if (images().length > 0) {
-                  <p-galleria
-                    [value]="images()"
-                    [numVisible]="Math.min(5, images().length - 1)"
-                    [circular]="true"
-                    [showItemNavigators]="true"
-                    [showThumbnails]="true"
-                    [responsiveOptions]="[
-                      { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
-                      { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) },
-                    ]"
-                  >
-                    <ng-template #item let-image>
-                      <div
-                        class="w-full flex items-center justify-center bg-slate-500"
-                        [class.h-[calc(95vh-21rem)]]="isModal()"
-                        [class.h-[40vh]]="!isModal()"
-                        [class.xl:h-[65vh]]="!isModal()"
-                      >
-                        <img
-                          [src]="image.largeUrl"
-                          [alt]="p.code"
-                          class="max-w-full max-h-full object-contain object-center"
-                        />
-                      </div>
-                    </ng-template>
-                    <ng-template #thumbnail let-image>
+
+              @if (images().length > 0) {
+                <p-galleria
+                  [value]="images()"
+                  [numVisible]="Math.min(5, images().length - 1)"
+                  [circular]="true"
+                  [showItemNavigators]="true"
+                  [showThumbnails]="true"
+                  [responsiveOptions]="[
+                    { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
+                    { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) },
+                  ]"
+                  class="shadow-lg"
+                  [pt]="{
+                    host: { class: 'rounded-2xl overflow-hidden' },
+                    root: { class: 'rounded-2xl overflow-hidden' },
+                    thumbnailItems: {
+                      class: images().length < 5 ? 'flex justify-center w-full' : '',
+                    },
+                    prevButton: {
+                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
+                    },
+                    nextButton: {
+                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
+                    },
+                  }"
+                >
+                  <ng-template #item let-image>
+                    <div
+                      class="w-full flex items-center justify-center bg-slate-100 min-h-120"
+                      [class.h-[calc(95dvh-16rem)]]="isModal()"
+                      [class.h-[70dvh]]="!isModal()"
+                      [class.xl:h-[72dvh]]="!isModal()"
+                    >
+                      <img
+                        [src]="image.largeUrl"
+                        [alt]="p.code"
+                        class="max-w-full max-h-full object-contain object-center"
+                      />
+                    </div>
+                  </ng-template>
+                  <ng-template #thumbnail let-image>
+                    <div class="rounded-xl overflow-hidden mx-auto">
                       <img
                         [src]="image.mediumUrl || image.largeUrl"
                         [alt]="p.code"
                         class="w-full h-16 object-cover object-center"
                       />
-                    </ng-template>
-                  </p-galleria>
-                } @else {
-                  <div
-                    class="w-full flex items-center justify-center bg-slate-100"
-                    [class.h-[calc(95vh-16rem)]]="isModal()"
-                    [class.h-[40vh]]="!isModal()"
-                    [class.xl:h-[60vh]]="!isModal()"
-                  >
-                    <i class="pi pi-image text-6xl text-slate-300"></i>
-                  </div>
-                }
-              </p-card>
+                    </div>
+                  </ng-template>
+                </p-galleria>
+              } @else {
+                <div
+                  class="w-full flex items-center justify-center bg-slate-100"
+                  [class.h-[calc(95dvh-16rem)]]="isModal()"
+                  [class.h-[70dvh]]="!isModal()"
+                  [class.xl:h-[72dvh]]="!isModal()"
+                >
+                  <i class="pi pi-image text-6xl text-slate-300"></i>
+                </div>
+              }
 
               <!-- Right Side: Details Card -->
               <div class="flex flex-col gap-2 lg:gap-4">
@@ -249,7 +264,14 @@
                 </p-card>
               </div>
             </div>
-          </p-card>
+          </ng-template>
+          @if (isModal()) {
+            <ng-container *ngTemplateOutlet="mainGrid" />
+          } @else {
+            <p-card class="bg-slate-100 shadow-2xl">
+              <ng-container *ngTemplateOutlet="mainGrid" />
+            </p-card>
+          }
         </div>
       }
     }
