@@ -1,0 +1,28 @@
+<div class="p-6 max-w-5xl mx-auto">
+  <!-- Welcome header -->
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold text-surface-900">Hoş Geldiniz, {{ greeting() }}!</h1>
+    <p class="text-surface-500 mt-1">KuyumSmart yönetim paneline giriş yaptınız.</p>
+  </div>
+
+  <!-- Quick actions grid -->
+  <h2 class="font-semibold text-surface-600 mb-3 tracking-wide">Hızlı Erişim</h2>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    @for (action of quickActions(); track action.route) {
+      <a [routerLink]="action.route" class="group">
+        <div
+          class="bg-surface-0 border border-surface-200 rounded-xl p-5 group-hover:shadow-md group-hover:border-primary-300 transition-all cursor-pointer h-full flex flex-col gap-3"
+        >
+          <div class="w-11 h-11 rounded-lg bg-primary-50 flex items-center justify-center shrink-0">
+            <i [class]="action.icon + ' text-primary text-xl'"></i>
+          </div>
+          <div>
+            <h3 class="text-surface-900 font-semibold text-base m-0">{{ action.label }}</h3>
+            <p class="text-surface-500 text-sm mt-1 m-0">{{ action.description }}</p>
+          </div>
+        </div>
+      </a>
+    }
+  </div>
+</div>

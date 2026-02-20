@@ -1,14 +1,13 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
 import { AppShellComponent } from '@core/layout/app-shell';
+import { authGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
-  // Public routes (no layout)
+  // Root: redirect to home; authGuard on the shell route handles unauthenticated users
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
-    title: 'KuyumSmart',
+    redirectTo: 'home',
   },
   {
     path: 'login',

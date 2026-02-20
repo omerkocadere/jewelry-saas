@@ -106,14 +106,14 @@
               <tr>
                 <td>{{ item.purityLabel }}</td>
                 <td class="text-right">{{ item.productCount }}</td>
-                <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+                <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #footer>
               <tr class="font-bold bg-slate-50">
                 <td>Toplam</td>
-                <td class="text-right">{{ purityTotalProductCount() }}</td>
-                <td class="text-right">{{ purityTotalPureGoldGrams() | number: '1.2-2' }}</td>
+                <td class="text-right">{{ report()!.totalProducts }}</td>
+                <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
@@ -149,14 +149,14 @@
               <tr>
                 <td>{{ item.categoryName }}</td>
                 <td class="text-right">{{ item.productCount }}</td>
-                <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+                <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #footer>
               <tr class="font-bold bg-slate-50">
                 <td>Toplam</td>
-                <td class="text-right">{{ categoryTotalProductCount() }}</td>
-                <td class="text-right">{{ categoryTotalPureGoldGrams() | number: '1.2-2' }}</td>
+                <td class="text-right">{{ report()!.totalProducts }}</td>
+                <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
@@ -193,14 +193,14 @@
                 <tr>
                   <td>{{ item.storeName }}</td>
                   <td class="text-right">{{ item.productCount }}</td>
-                  <td class="text-right">{{ item.pureGoldGrams | number: '1.2-2' }}</td>
+                  <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3'  }}</td>
                 </tr>
               </ng-template>
               <ng-template #footer>
                 <tr class="font-bold bg-slate-50">
                   <td>Toplam</td>
-                  <td class="text-right">{{ storeTotalProductCount() }}</td>
-                  <td class="text-right">{{ storeTotalPureGoldGrams() | number: '1.2-2' }}</td>
+                  <td class="text-right">{{ report()!.totalProducts }}</td>
+                  <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>

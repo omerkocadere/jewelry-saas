@@ -1,253 +1,281 @@
 <!-- Modal Wrapper -->
 @if (isModal()) {
-<p-dialog
-  [(visible)]="visible"
-  [modal]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: '90vw', maxWidth: '1400px' }"
->
-  <ng-template pTemplate="header">
-    <app-dialog-header title="Ürün Detayı" icon="pi-box" />
-  </ng-template>
-  <ng-container *ngTemplateOutlet="productContent" />
-</p-dialog>
+  <p-dialog
+    [(visible)]="visible"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: '90vw', maxWidth: '1400px', height: '95dvh' }"
+  >
+    <ng-template pTemplate="header">
+      <app-dialog-header title="Ürün Detayı" icon="pi-box" />
+    </ng-template>
+    <ng-container *ngTemplateOutlet="productContent" />
+  </p-dialog>
 } @else {
-<div class="min-h-dvh overflow-auto p-4 xl:p-8 flex justify-center">
-  <ng-container *ngTemplateOutlet="productContent" />
-</div>
+  <div class="min-h-dvh overflow-auto p-4 xl:p-8 flex justify-center">
+    <ng-container *ngTemplateOutlet="productContent" />
+  </div>
 }
 
 <!-- Product Content Template -->
 <ng-template #productContent>
   <!-- State Machine: @switch instead of nested @if blocks -->
   @switch (viewState()) {
-  <!-- LOADING STATE -->
-  @case ('loading') {
-  <div class="max-w-7xl xl:max-w-9xl m-auto w-full">
-    <p-card class="bg-gray-100">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
-        <!-- Image Skeleton - Match active state: h-[400px] xl:h-[700px] -->
-        <div
-          class="rounded-xl overflow-hidden shadow-2xl h-[500px] xl:h-[800px]"
-          [class.max-h-[470px]]="isModal()"
-          [class.xl:max-h-[640px]]="isModal()"
-          [class.max-h-[500px]]="!isModal()"
-          [class.xl:max-h-[800px]]="!isModal()"
-        >
-          <p-skeleton width="100%" height="100%" borderRadius="" />
-        </div>
+    <!-- LOADING STATE -->
+    @case ('loading') {
+      <div class="max-w-7xl xl:max-w-9xl m-auto w-full">
+        <p-card class="bg-gray-100">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
+            <!-- Image Skeleton - Match active state -->
+            <div
+              class="rounded-xl overflow-hidden shadow-2xl w-full"
+              [class.h-[calc(95dvh-16rem)]]="isModal()"
+              [class.h-[70dvh]]="!isModal()"
+              [class.xl:h-[72dvh]]="!isModal()"
+            >
+              <p-skeleton width="100%" height="100%" borderRadius="" />
+            </div>
 
-        <!-- Details Skeleton -->
-        <div class="flex flex-col gap-2 lg:gap-4">
-          <!-- Header Skeleton - Removed fixed height for natural flow -->
-          <div
-            class="bg-white h-18 lg:h-36 rounded-xl overflow-hidden shadow-lg p-4 flex items-center justify-center"
-          >
-            <p-skeleton width="100%" height="90%" />
-          </div>
-
-          <!-- Details Card Skeleton -->
-          <div class="bg-white rounded-xl overflow-hidden shadow-lg p-4">
-            <div class="flex flex-col gap-4">
-              <!-- Specs Grid Skeleton -->
-              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
-                @for (item of [1,2,3,4,5,6]; track item) {
-                <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
-                  <p-skeleton width="50%" height="0.75rem" class="mb-2" />
-                  <p-skeleton width="80%" height="1rem" />
-                </div>
-                }
-              </div>
-
-              <div class="bg-slate-100 rounded-xl p-3 lg:p-4">
-                <p-skeleton width="50%" height="0.75rem" class="mb-2" />
-                <p-skeleton width="80%" height="1rem" />
-              </div>
-
-              <!-- Price Skeleton -->
+            <!-- Details Skeleton -->
+            <div class="flex flex-col gap-2 lg:gap-4">
+              <!-- Header Skeleton - Removed fixed height for natural flow -->
               <div
-                class="bg-slate-100 rounded-xl lg:rounded-2xl p-4 flex items-center justify-center"
+                class="bg-white h-18 lg:h-36 rounded-xl overflow-hidden shadow-lg p-4 flex items-center justify-center"
               >
-                <p-skeleton width="50%" height="2.5rem" />
+                <p-skeleton width="100%" height="90%" />
+              </div>
+
+              <!-- Details Card Skeleton -->
+              <div class="bg-white rounded-xl overflow-hidden shadow-lg p-4">
+                <div class="flex flex-col gap-4">
+                  <!-- Specs Grid Skeleton -->
+                  <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
+                    @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+                      <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
+                        <p-skeleton width="50%" height="0.75rem" class="mb-2" />
+                        <p-skeleton width="80%" height="1rem" />
+                      </div>
+                    }
+                  </div>
+
+                  <div class="bg-slate-100 rounded-xl p-3 lg:p-4">
+                    <p-skeleton width="50%" height="0.75rem" class="mb-2" />
+                    <p-skeleton width="80%" height="1rem" />
+                  </div>
+
+                  <!-- Price Skeleton -->
+                  <div
+                    class="bg-slate-100 rounded-xl lg:rounded-2xl p-4 flex items-center justify-center"
+                  >
+                    <p-skeleton width="50%" height="2.5rem" />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </p-card>
-  </div>
-  }
-
-  <!-- ERROR STATE -->
-  @case ('error') {
-  <p-card class="max-w-md w-full m-auto">
-    <div class="flex flex-col items-center gap-4">
-      <i class="pi pi-info-circle text-6xl text-primary"></i>
-      <h2 class="text-2xl font-bold text-slate-800">Ürün Bulunamadı</h2>
-      <p class="text-slate-600">Aradığınız ürün sistemde mevcut değil.</p>
-      @if (!isModal()) {
-      <p-button
-        label="Ana Sayfaya Dön"
-        icon="pi pi-home"
-        variant="outlined"
-        severity="secondary"
-        routerLink="/"
-      />
-      }
-    </div>
-  </p-card>
-  }
-
-  <!-- DRAFT - EDITABLE (Admin/Owner) -->
-  @case ('draft-editable') {
-  <div class="flex justify-center m-auto h-full p-4">
-    <p-card class="max-w-2xl w-full text-center shadow-2xl">
-      <div class="flex flex-col items-center gap-4">
-        <i class="pi pi-file-edit text-6xl text-amber-500"></i>
-        <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
-        <p class="text-slate-600">
-          Bu ürün henüz yayınlanmamış. Düzenlemek için aşağıdaki butona tıklayın.
-        </p>
-        <p-button
-          label="Ürünü Düzenle"
-          icon="pi pi-pencil"
-          (onClick)="openEditDialog()"
-          size="large"
-        />
-      </div>
-    </p-card>
-  </div>
-  }
-
-  <!-- DRAFT - READONLY (Guest/Non-owner) -->
-  @case ('draft-readonly') {
-  <div class="flex items-center justify-center h-full p-4">
-    <p-card class="max-w-2xl w-full text-center">
-      <div class="flex flex-col items-center gap-4">
-        <i class="pi pi-file-edit text-6xl text-amber-500"></i>
-        <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
-        <p class="text-slate-600">Bu ürün henüz yayınlanmamış.</p>
-        @if (!isModal()) {
-        <p-button
-          label="Ana Sayfaya Dön"
-          icon="pi pi-home"
-          variant="outlined"
-          severity="secondary"
-          routerLink="/"
-        />
-        }
-      </div>
-    </p-card>
-  </div>
-  }
-
-  <!-- ACTIVE STATE -->
-  @case ('active') { @if (product(); as p) {
-  <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
-    <!-- Main Container Card -->
-    <p-card class="bg-slate-100 shadow-2xl">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
-        <!-- Image Gallery Section (height constrained to 500px) -->
-        <p-card class="shadow-lg">
-          @if (images().length > 0) {
-          <p-galleria
-            [value]="images()"
-            [numVisible]="Math.min(5, images().length - 1)"
-            [circular]="true"
-            [showItemNavigators]="true"
-            [showThumbnails]="true"
-            [responsiveOptions]="[
-              { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
-              { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) }
-            ]"
-          >
-            <ng-template #item let-image>
-              <img
-                [src]="image.largeUrl"
-                [alt]="p.code"
-                class="w-full object-cover object-center"
-                [class.max-h-[350px]]="isModal()"
-                [class.xl:max-h-[520px]]="isModal()"
-                [class.max-h-[380px]]="!isModal()"
-                [class.xl:max-h-[680px]]="!isModal()"
-              />
-            </ng-template>
-            <ng-template #thumbnail let-image>
-              <img
-                [src]="image.mediumUrl || image.largeUrl"
-                [alt]="p.code"
-                class="w-full h-16 object-cover object-center"
-              />
-            </ng-template>
-          </p-galleria>
-          } @else {
-          <div
-            class="w-full flex items-center justify-center bg-slate-100"
-            [class.max-[450px]]="isModal()"
-            [class.xl:h-[620px]]="isModal()"
-            [class.max-h-[480px]]="!isModal()"
-            [class.xl:max-h-[780px]]="!isModal()"
-          >
-            <i class="pi pi-image text-6xl text-slate-300"></i>
-          </div>
-          }
         </p-card>
-
-        <!-- Right Side: Details Card -->
-        <div class="flex flex-col gap-2 lg:gap-4">
-          <!-- Store Header -->
-          <div class="relative rounded-xl overflow-hidden shadow-lg">
-            <img
-              src="https://kuyumsmart.s3.eu-north-1.amazonaws.com/store-background.webp"
-              alt="store-background"
-              class="w-full h-18 lg:h-36 object-cover"
-            />
-            <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center px-4">
-              <span
-                class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
-              >
-                {{ p.storeName }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Details Card -->
-          <p-card class="shadow-lg">
-            <div class="flex flex-col gap-4">
-              <!-- Specifications Grid -->
-              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
-                @for (item of productDetails(); track item.label) {
-                <div class="bg-slate-50 rounded-xl p-3 shadow-md border border-slate-100">
-                  <div class="text-xs text-slate-500 font-medium mb-1">{{ item.label }}</div>
-                  <div class="text-sm text-slate-800 font-semibold">{{ item.value }}</div>
-                </div>
-                }
-              </div>
-
-              <!-- Açıklama -->
-              <div class="bg-slate-100 rounded-xl p-3 lg:p-4 shadow-md">
-                <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
-                <div class="text-sm text-slate-900">{{ p.description }}</div>
-              </div>
-
-              <!-- Price Card -->
-              <div
-                class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2 shadow-md"
-              >
-                <div
-                  class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
-                >
-                  {{ p.price | number : '1.2-2' }} ₺
-                </div>
-              </div>
-            </div>
-          </p-card>
-        </div>
       </div>
-    </p-card>
-  </div>
-  } } }
+    }
+
+    <!-- ERROR STATE -->
+    @case ('error') {
+      <p-card class="max-w-md w-full m-auto">
+        <div class="flex flex-col items-center gap-4">
+          <i class="pi pi-info-circle text-6xl text-primary"></i>
+          <h2 class="text-2xl font-bold text-slate-800">Ürün Bulunamadı</h2>
+          <p class="text-slate-600">Aradığınız ürün sistemde mevcut değil.</p>
+          @if (!isModal()) {
+            <p-button
+              label="Ana Sayfaya Dön"
+              icon="pi pi-home"
+              variant="outlined"
+              severity="secondary"
+              routerLink="/"
+            />
+          }
+        </div>
+      </p-card>
+    }
+
+    <!-- DRAFT - EDITABLE (Admin/Owner) -->
+    @case ('draft-editable') {
+      <div class="flex justify-center m-auto h-full p-4">
+        <p-card class="max-w-2xl w-full text-center shadow-2xl">
+          <div class="flex flex-col items-center gap-4">
+            <i class="pi pi-file-edit text-6xl text-amber-500"></i>
+            <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
+            <p class="text-slate-600">
+              Bu ürün henüz yayınlanmamış. Düzenlemek için aşağıdaki butona tıklayın.
+            </p>
+            <p-button
+              label="Ürünü Düzenle"
+              icon="pi pi-pencil"
+              (onClick)="openEditDialog()"
+              size="large"
+            />
+          </div>
+        </p-card>
+      </div>
+    }
+
+    <!-- DRAFT - READONLY (Guest/Non-owner) -->
+    @case ('draft-readonly') {
+      <div class="flex items-center justify-center h-full p-4">
+        <p-card class="max-w-2xl w-full text-center">
+          <div class="flex flex-col items-center gap-4">
+            <i class="pi pi-file-edit text-6xl text-amber-500"></i>
+            <h2 class="text-2xl font-bold text-slate-800">Ürün Taslak Durumunda</h2>
+            <p class="text-slate-600">Bu ürün henüz yayınlanmamış.</p>
+            @if (!isModal()) {
+              <p-button
+                label="Ana Sayfaya Dön"
+                icon="pi pi-home"
+                variant="outlined"
+                severity="secondary"
+                routerLink="/"
+              />
+            }
+          </div>
+        </p-card>
+      </div>
+    }
+
+    <!-- ACTIVE STATE -->
+    @case ('active') {
+      @if (product(); as p) {
+        <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
+          <!-- Main Container Card -->
+          <ng-template #mainGrid>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
+              <!-- Image Gallery Section (height constrained to 500px) -->
+
+              @if (images().length > 0) {
+                <p-galleria
+                  [value]="images()"
+                  [numVisible]="Math.min(5, images().length - 1)"
+                  [circular]="true"
+                  [showItemNavigators]="true"
+                  [showThumbnails]="true"
+                  [responsiveOptions]="[
+                    { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
+                    { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) },
+                  ]"
+                  class="shadow-lg"
+                  [pt]="{
+                    host: { class: 'rounded-2xl overflow-hidden' },
+                    root: { class: 'rounded-2xl overflow-hidden' },
+                    thumbnailItems: {
+                      class: images().length < 5 ? 'flex justify-center w-full' : '',
+                    },
+                    prevButton: {
+                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
+                    },
+                    nextButton: {
+                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
+                    },
+                  }"
+                >
+                  <ng-template #item let-image>
+                    <div
+                      class="w-full flex items-center justify-center bg-slate-100 min-h-120"
+                      [class.h-[calc(95dvh-16rem)]]="isModal()"
+                      [class.h-[70dvh]]="!isModal()"
+                      [class.xl:h-[72dvh]]="!isModal()"
+                    >
+                      <img
+                        [src]="image.largeUrl"
+                        [alt]="p.code"
+                        class="max-w-full max-h-full object-contain object-center"
+                      />
+                    </div>
+                  </ng-template>
+                  <ng-template #thumbnail let-image>
+                    <div class="rounded-xl overflow-hidden mx-auto">
+                      <img
+                        [src]="image.mediumUrl || image.largeUrl"
+                        [alt]="p.code"
+                        class="w-full h-16 object-cover object-center"
+                      />
+                    </div>
+                  </ng-template>
+                </p-galleria>
+              } @else {
+                <div
+                  class="w-full flex items-center justify-center bg-slate-100"
+                  [class.h-[calc(95dvh-16rem)]]="isModal()"
+                  [class.h-[70dvh]]="!isModal()"
+                  [class.xl:h-[72dvh]]="!isModal()"
+                >
+                  <i class="pi pi-image text-6xl text-slate-300"></i>
+                </div>
+              }
+
+              <!-- Right Side: Details Card -->
+              <div class="flex flex-col gap-2 lg:gap-4">
+                <!-- Store Header -->
+                <div class="relative rounded-xl overflow-hidden shadow-lg">
+                  <img
+                    src="https://kuyumsmart.s3.eu-north-1.amazonaws.com/store-background.webp"
+                    alt="store-background"
+                    class="w-full h-18 lg:h-36 object-cover"
+                  />
+                  <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center px-4">
+                    <span
+                      class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
+                    >
+                      {{ p.storeName }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Details Card -->
+                <p-card class="shadow-lg">
+                  <div class="flex flex-col gap-4">
+                    <!-- Specifications Grid -->
+                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
+                      @for (item of productDetails(); track item.label) {
+                        <div class="bg-slate-50 rounded-xl p-3 shadow-md border border-slate-100">
+                          <div class="text-xs text-slate-500 font-medium mb-1">
+                            {{ item.label }}
+                          </div>
+                          <div class="text-sm text-slate-800 font-semibold">{{ item.value }}</div>
+                        </div>
+                      }
+                    </div>
+
+                    <!-- Açıklama -->
+                    <div class="bg-slate-100 rounded-xl p-3 lg:p-4 shadow-md">
+                      <div class="text-xs text-slate-600 font-medium mb-1">Açıklama</div>
+                      <div class="text-sm text-slate-900">{{ p.description }}</div>
+                    </div>
+
+                    <!-- Price Card -->
+                    <div
+                      class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2 shadow-md"
+                    >
+                      <div
+                        class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
+                      >
+                        {{ p.price | number: '1.2-2' }} ₺
+                      </div>
+                    </div>
+                  </div>
+                </p-card>
+              </div>
+            </div>
+          </ng-template>
+          @if (isModal()) {
+            <ng-container *ngTemplateOutlet="mainGrid" />
+          } @else {
+            <p-card class="bg-slate-100 shadow-2xl">
+              <ng-container *ngTemplateOutlet="mainGrid" />
+            </p-card>
+          }
+        </div>
+      }
+    }
+  }
 
   <!-- Product Form Dialog (for editing) -->
   <app-product-form-dialog
