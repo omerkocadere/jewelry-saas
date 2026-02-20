@@ -126,7 +126,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         }
 
         // Price calculation
-        dto.ExchangeRate = exchangeRate ?? 0;
+        dto.ExchangeRate = exchangeRate.HasValue ? Math.Round(exchangeRate.Value, 2) : 0;
         dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
 
         // Image URL enrichment

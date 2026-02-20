@@ -19,7 +19,9 @@ public static class ProductEnrichment
         decimal profitMargin
     )
     {
-        return exchangeRate.HasValue ? cost * weightInGrams * exchangeRate.Value * (1 + profitMargin / 100) : 0;
+        return exchangeRate.HasValue
+            ? Math.Round(cost * weightInGrams * exchangeRate.Value * (1 + profitMargin / 100), 2)
+            : 0;
     }
 
     /// <summary>
@@ -45,6 +47,7 @@ public static class ProductEnrichment
             var urls = s3ImageService.GetImageUrls(img.ImageKey);
             img.SmallUrl = urls.Small;
             img.MediumUrl = urls.Medium;
+            img.LargeUrl = urls.Large;
         }
     }
 }
