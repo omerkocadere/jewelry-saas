@@ -1,19 +1,13 @@
-import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AppShellComponent } from '@core/layout/app-shell';
-import { SessionStore } from '@core/state';
 import { authGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
-  // Root: redirect based on auth state
-  // Authenticated → /home, Unauthenticated → /login
+  // Root: redirect to home; authGuard on the shell route handles unauthenticated users
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: () => {
-      const session = inject(SessionStore);
-      return session.isAuthenticated() ? '/home' : '/login';
-    },
+    redirectTo: 'home',
   },
   {
     path: 'login',

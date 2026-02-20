@@ -19,9 +19,13 @@ public static class ProductEnrichment
         decimal profitMargin
     )
     {
-        return exchangeRate.HasValue
-            ? Math.Round(cost * weightInGrams * exchangeRate.Value * (1 + profitMargin / 100), 2)
-            : 0;
+        if (!exchangeRate.HasValue)
+            return 0m;
+
+        // All intermediate calculations remain in full decimal precision;
+        // rounding to 2 decimal places is intentional for the final currency representation.
+        var price = cost * weightInGrams * exchangeRate.Value * (1 + profitMargin / 100m);
+        return Math.Round(price, 2);
     }
 
     /// <summary>
