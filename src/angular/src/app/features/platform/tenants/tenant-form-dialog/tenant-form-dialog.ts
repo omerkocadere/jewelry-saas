@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, input, model, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Client, TenantDto } from '@core/api/api-client';
+import { TenantsClient, TenantDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
@@ -31,7 +31,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 })
 export class TenantFormDialog {
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(TenantsClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly errorStore = inject(ErrorStore);
@@ -83,9 +83,9 @@ export class TenantFormDialog {
       .updateTenant(this.tenant().id, {
         id: this.tenant().id,
         name: formValue.name!,
-        description: formValue.description || undefined,
-        contactEmail: formValue.contactEmail || undefined,
-        contactPhone: formValue.contactPhone || undefined,
+        description: formValue.description || null,
+        contactEmail: formValue.contactEmail || null,
+        contactPhone: formValue.contactPhone || null,
       })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({

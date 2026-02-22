@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  Client,
+  StoresClient,
   CreateStoreCommand,
   StoreDto,
   UpdateStoreCommand,
@@ -49,7 +49,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 })
 export class StoreFormDialog {
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(StoresClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -132,7 +132,7 @@ export class StoreFormDialog {
       const command: UpdateStoreCommand = {
         id: storeId,
         name: formValue.name,
-        description: formValue.description || undefined,
+        description: formValue.description || null,
       };
 
       this.api
@@ -142,7 +142,7 @@ export class StoreFormDialog {
     } else {
       const command: CreateStoreCommand = {
         name: formValue.name,
-        description: formValue.description || undefined,
+        description: formValue.description || null,
       };
 
       this.api

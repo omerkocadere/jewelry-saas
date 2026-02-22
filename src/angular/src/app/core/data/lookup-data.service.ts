@@ -1,6 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { CategoryDto, Client, StoreDto } from '@core/api/api-client';
+import {
+  CategoryDto,
+  ProductsClient,
+  StoresClient,
+  TenantCategorySettingsClient,
+  StoreDto,
+} from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { of } from 'rxjs';
 
@@ -14,7 +20,9 @@ import { of } from 'rxjs';
  */
 @Injectable({ providedIn: 'root' })
 export class LookupDataService {
-  private readonly api = inject(Client);
+  private readonly productsClient = inject(ProductsClient);
+  private readonly storesClient = inject(StoresClient);
+  private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
   private readonly sessionStore = inject(SessionStore);
 
   // Refresh trigger for manual reloads
@@ -30,7 +38,7 @@ export class LookupDataService {
       if (!params.isAuth) {
         return of([]);
       }
-      return this.api.getCategories();
+      return this.productsClient.getCategories();
     },
   });
 
@@ -44,7 +52,7 @@ export class LookupDataService {
       if (!params.isAuth) {
         return of([]);
       }
-      return this.api.getStores();
+      return this.storesClient.getStores();
     },
   });
 
@@ -58,7 +66,7 @@ export class LookupDataService {
       if (!params.isAuth) {
         return of([]);
       }
-      return this.api.getTenantCategorySettings();
+      return this.tenantCategorySettingsClient.getTenantCategorySettings();
     },
   });
 

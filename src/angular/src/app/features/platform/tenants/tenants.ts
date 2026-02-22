@@ -1,7 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { Client, SubscriptionPlan, SubscriptionStatus, TenantDto } from '@core/api/api-client';
+import {
+  TenantsClient,
+  SubscriptionPlan,
+  SubscriptionStatus,
+  TenantDto,
+} from '@core/api/api-client';
 import { ConfirmationHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
@@ -51,7 +56,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 })
 export class Tenants implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(TenantsClient);
   private readonly confirmation = inject(ConfirmationHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
 

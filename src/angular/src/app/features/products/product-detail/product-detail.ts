@@ -2,7 +2,7 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Client } from '@core/api/api-client';
+import { ProductsClient } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
@@ -49,7 +49,7 @@ export class ProductDetail {
   isModal = input<boolean>(false);
   visible = model<boolean>(false); // Two-way binding for modal visibility
 
-  private readonly client = inject(Client);
+  private readonly client = inject(ProductsClient);
   readonly session = inject(SessionStore);
   readonly Math = Math;
   private readonly decimalPipe = new DecimalPipe('tr-TR');

@@ -14,8 +14,102 @@ import { HttpClient, HttpHeaders, HttpResponse, HttpResponseBase, HttpContext } 
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
-@Injectable()
-export class Client {
+export interface IProductsClient {
+    /**
+     * Get product by short code (Public Access)
+     * @return OK
+     */
+    getProductByShortCode(shortCode: string): Observable<ProductDto>;
+    /**
+     * Get product list (paginated)
+     * @param categoryId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param storeId (optional) 
+     * @param tenantName (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto>;
+    /**
+     * Create a new product
+     * @param code (optional) 
+     * @param purity (optional) 
+     * @param weightInGrams (optional) 
+     * @param cost (optional) 
+     * @param profitMargin (optional) 
+     * @param description (optional) 
+     * @param categoryId (optional) 
+     * @param storeId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param images (optional) 
+     * @return Created
+     */
+    createProduct(code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
+    /**
+     * Get product details by ID
+     * @return OK
+     */
+    getProductById(id: number): Observable<ProductDto>;
+    /**
+     * Update an existing product (including images)
+     * @param code (optional) 
+     * @param purity (optional) 
+     * @param weightInGrams (optional) 
+     * @param cost (optional) 
+     * @param profitMargin (optional) 
+     * @param description (optional) 
+     * @param categoryId (optional) 
+     * @param storeId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param newImages (optional) 
+     * @param imageOrder (optional) 
+     * @param deleteAllImages (optional) 
+     * @return No Content
+     */
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    /**
+     * Move product to trash (soft delete)
+     * @return No Content
+     */
+    deleteProduct(id: number): Observable<void>;
+    /**
+     * Get products in trash
+     * @param storeId (optional) 
+     * @param tenantName (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
+    /**
+     * Restore product from trash
+     * @return No Content
+     */
+    restoreProduct(id: number): Observable<void>;
+    /**
+     * Permanently delete product (soft delete)
+     * @return No Content
+     */
+    permanentDeleteProduct(id: number): Observable<void>;
+    /**
+     * Get all categories
+     * @return OK
+     */
+    getCategories(): Observable<CategoryDto[]>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ProductsClient implements IProductsClient {
     private http: HttpClient;
     private baseUrl: string;
     protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
@@ -919,6 +1013,29 @@ export class Client {
         }
         return _observableOf(null as any);
     }
+}
+
+export interface IReportsClient {
+    /**
+     * Get tenant report dashboard statistics
+     * @param storeId (optional) 
+     * @return OK
+     */
+    getTenantReport(storeId?: number | undefined): Observable<TenantReportDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ReportsClient implements IReportsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
 
     /**
      * Get tenant report dashboard statistics
@@ -993,6 +1110,48 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface IStoresClient {
+    /**
+     * Get stores for current tenant
+     * @return OK
+     */
+    getStores(): Observable<StoreDto[]>;
+    /**
+     * Create a new store
+     * @return Created
+     */
+    createStore(body: CreateStoreCommand): Observable<number>;
+    /**
+     * Get store details by ID
+     * @return OK
+     */
+    getStoreById(id: number): Observable<StoreDto>;
+    /**
+     * Update an existing store
+     * @return No Content
+     */
+    updateStore(id: number, body: UpdateStoreCommand): Observable<void>;
+    /**
+     * Delete a store (soft delete)
+     * @return No Content
+     */
+    deleteStore(id: number): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class StoresClient implements IStoresClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -1348,6 +1507,53 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface ISubscriptionsClient {
+    /**
+     * Get subscription details for tenant (SuperAdmin: any tenant, Admin: own tenant)
+     * @return OK
+     */
+    getSubscriptionByTenant(tenantId: number): Observable<SubscriptionDetailDto>;
+    /**
+     * Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)
+     * @return OK
+     */
+    getUsage(tenantId: number): Observable<UsageInfoDto>;
+    /**
+     * Create new subscription with first period (SuperAdmin only)
+     * @return Created
+     */
+    createSubscription(body: CreateSubscriptionCommand): Observable<number>;
+    /**
+     * Record manual payment (SuperAdmin only)
+     * @return Created
+     */
+    recordPayment(body: RecordPaymentCommand): Observable<number>;
+    /**
+     * Update subscription plan and/or billing cycle (SuperAdmin only)
+     * @return No Content
+     */
+    updateSubscription(body: UpdateSubscriptionCommand): Observable<void>;
+    /**
+     * Cancel subscription auto-renewal (stops auto-renewal after current period)
+     * @return No Content
+     */
+    cancelSubscription(body: CancelSubscriptionCommand): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class SubscriptionsClient implements ISubscriptionsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -1725,6 +1931,38 @@ export class Client {
         }
         return _observableOf(null as any);
     }
+}
+
+export interface ITenantCategorySettingsClient {
+    /**
+     * Get tenant-specific category profit margin overrides
+     * @return OK
+     */
+    getTenantCategorySettings(): Observable<TenantCategorySettingDto[]>;
+    /**
+     * Update tenant-specific profit margin for a category
+     * @return No Content
+     */
+    updateTenantCategorySetting(body: UpdateTenantCategorySettingCommand): Observable<void>;
+    /**
+     * Remove tenant-specific profit margin override
+     * @return No Content
+     */
+    removeTenantCategorySetting(categoryId: number): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class TenantCategorySettingsClient implements ITenantCategorySettingsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
 
     /**
      * Get tenant-specific category profit margin overrides
@@ -1911,6 +2149,102 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface IUsersClient {
+    /**
+     * @return OK
+     */
+    register(body: RegisterRequest): Observable<void>;
+    /**
+     * @param useCookies (optional) 
+     * @param useSessionCookies (optional) 
+     * @return OK
+     */
+    login(body: LoginRequest, useCookies?: boolean | undefined, useSessionCookies?: boolean | undefined): Observable<AccessTokenResponse>;
+    /**
+     * @return OK
+     */
+    refresh(body: RefreshRequest): Observable<AccessTokenResponse>;
+    mapIdentityApi_api_Users_identity_confirmEmail(userId: string, code: string, changedEmail?: string | undefined): Observable<void>;
+    /**
+     * @return OK
+     */
+    resendConfirmationEmail(body: ResendConfirmationEmailRequest): Observable<void>;
+    /**
+     * @return OK
+     */
+    forgotPassword(body: ForgotPasswordRequest): Observable<void>;
+    /**
+     * @return OK
+     */
+    resetPassword(body: ResetPasswordRequest): Observable<void>;
+    /**
+     * @return OK
+     */
+    _2fa(body: TwoFactorRequest): Observable<TwoFactorResponse>;
+    /**
+     * @return OK
+     */
+    infoGET(): Observable<InfoResponse>;
+    /**
+     * @return OK
+     */
+    infoPOST(body: InfoRequest): Observable<InfoResponse>;
+    /**
+     * Register a new user with store
+     * @return Created
+     */
+    registerUser(body: RegisterUserCommand): Observable<void>;
+    /**
+     * Get current user profile
+     * @return OK
+     */
+    getProfile(): Observable<UserProfileDto>;
+    /**
+     * Update current user profile
+     * @return No Content
+     */
+    updateProfile(body: UpdateUserProfileCommand): Observable<void>;
+    /**
+     * Get users for specific tenant (SuperAdmin)
+     * @return OK
+     */
+    getUsersByTenant(tenantId: number): Observable<UserProfileDto[]>;
+    /**
+     * Create new user (SuperAdmin: any tenant, Admin: own tenant)
+     * @return Created
+     */
+    createUser(body: CreateUserCommand): Observable<string>;
+    /**
+     * Update user details
+     * @return No Content
+     */
+    updateUser(id: string, body: UpdateUserCommand): Observable<void>;
+    /**
+     * Delete user (prevents deleting last admin)
+     * @return No Content
+     */
+    deleteUser(id: string): Observable<void>;
+    /**
+     * Reset user password (logs user out from all devices)
+     * @return No Content
+     */
+    resetUserPassword(id: string, body: ResetUserPasswordCommand): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class UsersClient implements IUsersClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -3031,6 +3365,28 @@ export class Client {
         }
         return _observableOf(null as any);
     }
+}
+
+export interface IDashboardClient {
+    /**
+     * Get dashboard statistics
+     * @return OK
+     */
+    getDashboardStatistics(): Observable<DashboardStatisticsDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class DashboardClient implements IDashboardClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
 
     /**
      * Get dashboard statistics
@@ -3088,6 +3444,28 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface IHealthClient {
+    /**
+     * Get system health status
+     * @return OK
+     */
+    getHealth(): Observable<HealthDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class HealthClient implements IHealthClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -3165,6 +3543,28 @@ export class Client {
         }
         return _observableOf(null as any);
     }
+}
+
+export interface IImpersonationClient {
+    /**
+     * Login as another user
+     * @return OK
+     */
+    impersonateUser(userId: number): Observable<ImpersonationResponse>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ImpersonationClient implements IImpersonationClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
 
     /**
      * Login as another user
@@ -3237,6 +3637,33 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface IShortCodesClient {
+    /**
+     * Encode TenantId + ProductId into ShortCode (SuperAdmin only)
+     * @return OK
+     */
+    encodeShortCode(body: EncodeShortCodeCommand): Observable<string>;
+    /**
+     * Decode ShortCode into TenantId + ProductId (SuperAdmin only)
+     * @return OK
+     */
+    decodeShortCode(body: DecodeShortCodeCommand): Observable<DecodedShortCodeDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ShortCodesClient implements IShortCodesClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -3385,6 +3812,44 @@ export class Client {
             }));
         }
         return _observableOf(null as any);
+    }
+}
+
+export interface ITenantsClient {
+    /**
+     * Get all tenants with pagination and filtering
+     * @param subscriptionPlan (optional) 
+     * @param subscriptionStatus (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getAllTenants(subscriptionPlan?: SubscriptionPlan | null | undefined, subscriptionStatus?: SubscriptionStatus | null | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto>;
+    /**
+     * Update tenant
+     * @return No Content
+     */
+    updateTenant(id: number, body: UpdateTenantCommand): Observable<void>;
+    /**
+     * Delete tenant
+     * @return No Content
+     */
+    deleteTenant(id: number): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class TenantsClient implements ITenantsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
     }
 
     /**
@@ -3607,7 +4072,7 @@ export class Client {
 export type AccessLevel = "Full" | "ReadOnly" | "PaymentOnly";
 
 export interface AccessTokenResponse {
-    tokenType: string | undefined;
+    tokenType: string | null;
     accessToken: string;
     expiresIn: number;
     refreshToken: string;
@@ -3619,7 +4084,7 @@ export type BillingCycle = "Monthly" | "Yearly";
 
 export interface CancelSubscriptionCommand {
     tenantId: number;
-    reason: string | undefined;
+    reason?: string | null;
 
     [key: string]: any;
 }
@@ -3637,7 +4102,7 @@ export interface CategoryDto {
     id: number;
     name: string;
     code: string;
-    description: string | undefined;
+    description?: string | null;
     displayOrder: number;
 
     [key: string]: any;
@@ -3649,26 +4114,26 @@ export interface CreateProductCommand {
     weightInGrams: number;
     cost: number;
     profitMargin: number;
-    description: string | undefined;
+    description?: string | null;
     categoryId: number;
     storeId: number;
     state: ProductState;
     isPublic: boolean;
-    images: string[] | undefined;
+    images?: string[] | null;
 
     [key: string]: any;
 }
 
 export interface CreateStoreCommand {
     name: string;
-    description: string | undefined;
+    description: string | null;
 
     [key: string]: any;
 }
 
 export interface CreateSubscriptionCommand {
     tenantId: number;
-    plan: SubscriptionPlan | undefined;
+    plan: SubscriptionPlan | null;
     billingCycle: BillingCycle;
     isTrial: boolean;
 
@@ -3680,7 +4145,7 @@ export interface CreateUserCommand {
     password: string;
     firstName: string;
     lastName: string;
-    phoneNumber: string | undefined;
+    phoneNumber: string | null;
     role: string;
 
     [key: string]: any;
@@ -3689,17 +4154,17 @@ export interface CreateUserCommand {
 export type CurrencyCode = "XAU_TRY" | "XAU_USD" | "XAG_TRY" | "XAG_USD" | "USD_TRY" | "EUR_TRY";
 
 export interface CurrencyValidationResult {
-    haremRate: ExchangeRate | undefined;
-    altinkaynakRate: ExchangeRate | undefined;
+    haremRate?: ExchangeRate | null;
+    altinkaynakRate?: ExchangeRate | null;
     haremStatus: ProviderStatus;
     altinkaynakStatus: ProviderStatus;
     isValidForOperations: boolean;
-    bestPrice: number | undefined;
+    bestPrice?: number | null;
     preferredProvider: Provider;
     providersAgree: boolean;
-    priceDifference: number | undefined;
+    priceDifference?: number | null;
     fallbackModeEnabled: boolean;
-    rejectionReason: string | undefined;
+    rejectionReason?: string | null;
 
     [key: string]: any;
 }
@@ -3746,9 +4211,9 @@ export interface DeletedProductDto {
     canRestore: boolean;
     code: string;
     categoryName: string;
-    mainImageUrl: string | undefined;
+    mainImageUrl?: string | null;
     storeName: string;
-    trashedAt: Date;
+    trashedAt: string;
 
     [key: string]: any;
 }
@@ -3765,8 +4230,8 @@ export interface ExchangeRate {
     currencyCode: CurrencyCode;
     buyingPrice: number;
     sellingPrice: number;
-    rateDate: Date;
-    queryDate: Date;
+    rateDate: string;
+    queryDate: string;
     id: number;
 
     [key: string]: any;
@@ -3780,9 +4245,9 @@ export interface ForgotPasswordRequest {
 
 export interface HealthDto {
     status: HealthStatus;
-    timestamp: Date;
+    timestamp: string;
     gold: CurrencyValidationResult;
-    usd: CurrencyValidationResult | undefined;
+    usd?: CurrencyValidationResult | null;
 
     [key: string]: any;
 }
@@ -3790,11 +4255,11 @@ export interface HealthDto {
 export type HealthStatus = "Healthy" | "Degraded" | "Unhealthy";
 
 export interface HttpValidationProblemDetails {
-    type: string | undefined;
-    title: string | undefined;
-    status: number | undefined;
-    detail: string | undefined;
-    instance: string | undefined;
+    type?: string | null;
+    title?: string | null;
+    status?: number | null;
+    detail?: string | null;
+    instance?: string | null;
     errors: { [key: string]: string[]; };
 
     [key: string]: any;
@@ -3814,9 +4279,9 @@ export interface ImpersonationResponse {
 }
 
 export interface InfoRequest {
-    newEmail: string | undefined;
-    newPassword: string | undefined;
-    oldPassword: string | undefined;
+    newEmail?: string | null;
+    newPassword?: string | null;
+    oldPassword?: string | null;
 
     [key: string]: any;
 }
@@ -3833,8 +4298,8 @@ export type Karat = "Karat8" | "Karat10" | "Karat14" | "Karat18" | "Karat22" | "
 export interface LoginRequest {
     email: string;
     password: string;
-    twoFactorCode: string | undefined;
-    twoFactorRecoveryCode: string | undefined;
+    twoFactorCode?: string | null;
+    twoFactorRecoveryCode?: string | null;
 
     [key: string]: any;
 }
@@ -3884,10 +4349,10 @@ export interface PaginatedListOfTenantDto {
 
 export interface PaymentDto {
     amount: number;
-    paidAt: Date;
+    paidAt: string;
     paymentMethod: PaymentMethod;
-    transactionReference: string | undefined;
-    notes: string | undefined;
+    transactionReference?: string | null;
+    notes?: string | null;
 
     [key: string]: any;
 }
@@ -3913,11 +4378,11 @@ export interface PlanLimitsDto {
 }
 
 export interface ProblemDetails {
-    type: string | undefined;
-    title: string | undefined;
-    status: number | undefined;
-    detail: string | undefined;
-    instance: string | undefined;
+    type?: string | null;
+    title?: string | null;
+    status?: number | null;
+    detail?: string | null;
+    instance?: string | null;
 
     [key: string]: any;
 }
@@ -3935,11 +4400,11 @@ export interface ProductDto {
     profitMargin: number;
     price: number;
     exchangeRate: number;
-    description: string | undefined;
-    mainImageUrl: string | undefined;
+    description?: string | null;
+    mainImageUrl?: string | null;
     images: ProductImageDto[];
     shortCode: string;
-    tenantName: string | undefined;
+    tenantName?: string | null;
     isOwner: boolean;
     accessWarnings: string[];
     storeId: number;
@@ -3951,10 +4416,10 @@ export interface ProductDto {
 export interface ProductImageDto {
     id: number;
     originalFileName: string;
-    smallUrl: string | undefined;
-    mediumUrl: string | undefined;
-    largeUrl: string | undefined;
-    originalUrl: string | undefined;
+    smallUrl?: string | null;
+    mediumUrl?: string | null;
+    largeUrl?: string | null;
+    originalUrl?: string | null;
     displayOrder: number;
 
     [key: string]: any;
@@ -3978,7 +4443,7 @@ export interface PurityDistributionDto {
 export interface RecentTenantDto {
     id: number;
     name: string;
-    created: Date;
+    created: string;
     userCount: number;
     storeCount: number;
 
@@ -3990,8 +4455,8 @@ export interface RecordPaymentCommand {
     amount: number;
     periodCount: number;
     paymentMethod: PaymentMethod;
-    transactionReference: string | undefined;
-    notes: string | undefined;
+    transactionReference?: string | null;
+    notes?: string | null;
 
     [key: string]: any;
 }
@@ -4013,9 +4478,9 @@ export interface RegisterUserCommand {
     storeName: string;
     email: string;
     password: string;
-    firstName: string | undefined;
-    lastName: string | undefined;
-    tenantName: string | undefined;
+    firstName?: string | null;
+    lastName?: string | null;
+    tenantName?: string | null;
 
     [key: string]: any;
 }
@@ -4053,7 +4518,7 @@ export interface StoreDistributionDto {
 export interface StoreDto {
     id: number;
     name: string;
-    description: string | undefined;
+    description?: string | null;
 
     [key: string]: any;
 }
@@ -4062,30 +4527,30 @@ export interface SubscriptionDetailDto {
     subscription: SubscriptionDto;
     periods: SubscriptionPeriodDto[];
     payments: PaymentDto[];
-    currentStatus: SubscriptionStatus | undefined;
+    currentStatus: SubscriptionStatus | null;
     accessLevel: AccessLevel;
-    daysUntilExpiry: number | undefined;
-    paidUntilDate: Date | undefined;
-    currentPeriod: SubscriptionPeriodDto | undefined;
+    daysUntilExpiry?: number | null;
+    paidUntilDate?: string | null;
+    currentPeriod?: SubscriptionPeriodDto | null;
     usage: UsageInfo;
-    standardPrice: number | undefined;
+    standardPrice?: number | null;
 
     [key: string]: any;
 }
 
 export interface SubscriptionDto {
     id: number;
-    plan: SubscriptionPlan | undefined;
+    plan: SubscriptionPlan | null;
     billingCycle: BillingCycle;
 
     [key: string]: any;
 }
 
 export interface SubscriptionPeriodDto {
-    periodStart: Date;
-    periodEnd: Date;
+    periodStart: string;
+    periodEnd: string;
     amount: number;
-    planSnapshot: SubscriptionPlan | undefined;
+    planSnapshot: SubscriptionPlan | null;
     isTrial: boolean;
 
     [key: string]: any;
@@ -4096,10 +4561,10 @@ export type SubscriptionPlan = "Basic" | "Pro" | "Enterprise";
 export type SubscriptionStatus = "Active" | "Overdue" | "Suspended" | "Inactive";
 
 export interface SubscriptionStatusDto {
-    status: SubscriptionStatus | undefined;
+    status: SubscriptionStatus | null;
     accessLevel: AccessLevel;
-    plan: SubscriptionPlan | undefined;
-    daysRemaining: number | undefined;
+    plan: SubscriptionPlan | null;
+    daysRemaining?: number | null;
     isTrial: boolean;
 
     [key: string]: any;
@@ -4107,7 +4572,7 @@ export interface SubscriptionStatusDto {
 
 export interface TenantCategorySettingDto {
     categoryId: number;
-    profitMargin: number | undefined;
+    profitMargin?: number | null;
 
     [key: string]: any;
 }
@@ -4115,13 +4580,13 @@ export interface TenantCategorySettingDto {
 export interface TenantDto {
     id: number;
     name: string;
-    description: string | undefined;
-    contactEmail: string | undefined;
-    contactPhone: string | undefined;
-    created: Date;
+    description?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    created: string;
     storeCount: number;
     userCount: number;
-    subscription: SubscriptionStatusDto | undefined;
+    subscription?: SubscriptionStatusDto | null;
 
     [key: string]: any;
 }
@@ -4138,8 +4603,8 @@ export interface TenantReportDto {
 }
 
 export interface TwoFactorRequest {
-    enable: boolean | undefined;
-    twoFactorCode: string | undefined;
+    enable?: boolean | null;
+    twoFactorCode?: string | null;
     resetSharedKey: boolean;
     resetRecoveryCodes: boolean;
     forgetMachine: boolean;
@@ -4150,7 +4615,7 @@ export interface TwoFactorRequest {
 export interface TwoFactorResponse {
     sharedKey: string;
     recoveryCodesLeft: number;
-    recoveryCodes: string[] | undefined;
+    recoveryCodes?: string[] | null;
     isTwoFactorEnabled: boolean;
     isMachineRemembered: boolean;
 
@@ -4163,13 +4628,13 @@ export interface UpdateProductCommand {
     weightInGrams: number;
     cost: number;
     profitMargin: number;
-    description: string | undefined;
+    description?: string | null;
     categoryId: number;
     storeId: number;
     state: ProductState;
     isPublic: boolean;
-    newImages: string[] | undefined;
-    imageOrder: string[] | undefined;
+    newImages?: string[] | null;
+    imageOrder?: string[] | null;
     deleteAllImages: boolean;
 
     [key: string]: any;
@@ -4178,14 +4643,14 @@ export interface UpdateProductCommand {
 export interface UpdateStoreCommand {
     id: number;
     name: string;
-    description: string | undefined;
+    description: string | null;
 
     [key: string]: any;
 }
 
 export interface UpdateSubscriptionCommand {
     tenantId: number;
-    newPlan: SubscriptionPlan | undefined;
+    newPlan: SubscriptionPlan | null;
     newBillingCycle: BillingCycle;
 
     [key: string]: any;
@@ -4200,9 +4665,9 @@ export interface UpdateTenantCategorySettingCommand {
 
 export interface UpdateTenantCommand {
     name: string;
-    description: string | undefined;
-    contactEmail: string | undefined;
-    contactPhone: string | undefined;
+    description: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
 
     [key: string]: any;
 }
@@ -4211,7 +4676,7 @@ export interface UpdateUserCommand {
     userId: string;
     firstName: string;
     lastName: string;
-    phoneNumber: string | undefined;
+    phoneNumber: string | null;
     email: string;
     role: string;
 
@@ -4221,7 +4686,7 @@ export interface UpdateUserCommand {
 export interface UpdateUserProfileCommand {
     firstName: string;
     lastName: string;
-    phoneNumber: string | undefined;
+    phoneNumber: string | null;
     email: string;
 
     [key: string]: any;
@@ -4240,7 +4705,7 @@ export interface UsageInfoDto {
     userCount: number;
     productCount: number;
     storeCount: number;
-    plan: SubscriptionPlan | undefined;
+    plan: SubscriptionPlan | null;
     limits: PlanLimitsDto;
 
     [key: string]: any;
@@ -4252,9 +4717,9 @@ export interface UserProfileDto {
     firstName: string;
     lastName: string;
     fullName: string;
-    phoneNumber: string | undefined;
+    phoneNumber?: string | null;
     roles: string[];
-    lastLoginAt: Date | undefined;
+    lastLoginAt?: string | null;
 
     [key: string]: any;
 }

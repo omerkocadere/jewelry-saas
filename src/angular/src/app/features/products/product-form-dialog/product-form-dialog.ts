@@ -15,7 +15,7 @@ import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   API_BASE_URL,
-  Client,
+  ProductsClient,
   Karat,
   ProductImageDto,
   ProductState,
@@ -101,7 +101,7 @@ export class ProductFormDialog {
   saved = output<void>();
 
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(ProductsClient);
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly messageHelper = inject(MessageHelper);

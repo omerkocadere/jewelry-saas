@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Client, UserProfileDto } from '@core/api/api-client';
+import { UsersClient, SubscriptionsClient, UserProfileDto } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
 import { ConfirmationHelper, MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
@@ -48,7 +48,8 @@ import { UserFormDialog } from './user-form-dialog/user-form-dialog';
   styleUrls: ['./user-management.css'],
 })
 export class UserManagement {
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(UsersClient);
+  private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmationHelper);
   private readonly messageHelper = inject(MessageHelper);
   private readonly impersonationService = inject(ImpersonationService);
@@ -107,7 +108,7 @@ export class UserManagement {
       }
 
       // Use tenantId (or 0 for current user's tenant)
-      return this.apiClient.getUsage(tenantId ?? 0);
+      return this.subscriptionsClient.getUsage(tenantId ?? 0);
     },
   });
 

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Client, StoreDto } from '@core/api/api-client';
+import { StoresClient, SubscriptionsClient, StoreDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
@@ -30,8 +30,9 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
   templateUrl: './store-list.html',
 })
 export class StoreList {
-  private readonly api = inject(Client);
+  private readonly api = inject(StoresClient);
   readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly lookupService = inject(LookupDataService);
   readonly sessionStore = inject(SessionStore);
 
@@ -45,7 +46,7 @@ export class StoreList {
 
   // Usage resource
   protected readonly usageResource = rxResource({
-    stream: () => this.api.getUsage(0),
+    stream: () => this.subscriptionsClient.getUsage(0),
   });
 
   readonly usage = computed(() =>

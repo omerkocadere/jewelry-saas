@@ -15,19 +15,20 @@ namespace KuyumSmart.Api.Endpoints;
 /// </summary>
 public sealed class Subscriptions : EndpointGroupBase
 {
+    // GroupName drives the OpenAPI tag → generates SubscriptionsClient
+    public override string? GroupName => "Subscriptions";
+
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         // ===== ADMIN ENDPOINTS (Tenant-scoped) =====
-        var adminGroup = groupBuilder.WithTags("Subscriptions - Admin");
-
-        adminGroup
+        groupBuilder
             .MapGet(GetSubscriptionByTenant, "tenant/{tenantId}")
             .WithSummary("Get subscription details for tenant (SuperAdmin: any tenant, Admin: own tenant)")
             .Produces<SubscriptionDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
-        adminGroup
+        groupBuilder
             .MapGet(GetUsage, "usage/{tenantId}")
             .WithSummary(
                 "Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)"
@@ -36,31 +37,28 @@ public sealed class Subscriptions : EndpointGroupBase
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // ===== PLATFORM ENDPOINTS (SuperAdmin-only) =====
-        var platformGroup = groupBuilder.WithTags("Subscriptions - Platform");
-
-        platformGroup
+        groupBuilder
             .MapPost(CreateSubscription, string.Empty)
             .WithSummary("Create new subscription with first period (SuperAdmin only)")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        platformGroup
+        groupBuilder
             .MapPost(RecordPayment, "record-payment")
             .WithSummary("Record manual payment (SuperAdmin only)")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        platformGroup
+        groupBuilder
             .MapPost(UpdateSubscription, "update")
             .WithSummary("Update subscription plan and/or billing cycle (SuperAdmin only)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        // Tenant can also cancel their own subscription
-        adminGroup
+        groupBuilder
             .MapPost(CancelSubscription, "cancel")
             .WithSummary("Cancel subscription auto-renewal (stops auto-renewal after current period)")
             .Produces(StatusCodes.Status204NoContent)

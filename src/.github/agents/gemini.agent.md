@@ -1,5 +1,5 @@
 ---
-name: Designer
+name: gemini
 model: Gemini 3.1 Pro (Preview) (copilot)
 ---
 

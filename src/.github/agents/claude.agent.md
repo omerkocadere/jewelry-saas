@@ -1,5 +1,5 @@
 ---
-name: planner
+name: claude
 model: Claude Sonnet 4.6 (copilot)
 ---
 

@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Client, ResetUserPasswordCommand, UserProfileDto } from '@core/api/api-client';
+import { UsersClient, ResetUserPasswordCommand, UserProfileDto } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { matchValidator } from '@shared/validators';
@@ -26,7 +26,7 @@ import { finalize } from 'rxjs';
 })
 export class ResetPasswordDialog {
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(UsersClient);
   private readonly messageHelper = inject(MessageHelper);
 
   visible = model.required<boolean>();

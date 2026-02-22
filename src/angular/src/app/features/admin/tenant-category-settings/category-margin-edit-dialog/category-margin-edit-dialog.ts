@@ -1,7 +1,11 @@
 import { Component, DestroyRef, inject, input, model, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CategoryDto, Client, UpdateTenantCategorySettingCommand } from '@core/api/api-client';
+import {
+  CategoryDto,
+  TenantCategorySettingsClient,
+  UpdateTenantCategorySettingCommand,
+} from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -24,7 +28,7 @@ import { combineLatest, finalize } from 'rxjs';
 })
 export class CategoryMarginEditDialog {
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(TenantCategorySettingsClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly destroyRef = inject(DestroyRef);
 

@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiException, Client, LoginRequest, RegisterUserCommand } from '@core/api/api-client';
+import { ApiException, UsersClient, LoginRequest, RegisterUserCommand } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { SessionStore } from '@core/state';
 import { ErrorStore } from '@core/ui';
@@ -34,7 +34,7 @@ import { AuthCard } from '../auth-card/auth-card';
 export class Register {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);

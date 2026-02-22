@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiException,
-  Client,
+  ShortCodesClient,
   DecodeShortCodeCommand,
   EncodeShortCodeCommand,
   ProblemDetails,
@@ -34,7 +34,7 @@ import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, star
 })
 export class ShortCodeUtility {
   private readonly fb = inject(FormBuilder);
-  private readonly client = inject(Client);
+  private readonly client = inject(ShortCodesClient);
   private readonly messageHelper = inject(MessageHelper);
 
   // Decode Section
@@ -66,9 +66,9 @@ export class ShortCodeUtility {
   readonly canEncode = toSignal(
     this.encodeForm.statusChanges.pipe(
       map(() => this.encodeForm.valid),
-      startWith(this.encodeForm.valid)
+      startWith(this.encodeForm.valid),
     ),
-    { initialValue: false }
+    { initialValue: false },
   );
 
   constructor() {
@@ -112,7 +112,7 @@ export class ShortCodeUtility {
           this.decodeError.set('ShortCode çözümlenemedi');
           this.decodedResult.set(null);
           return of();
-        })
+        }),
       )
       .subscribe((result) => {
         this.decodedResult.set(result);
@@ -139,7 +139,7 @@ export class ShortCodeUtility {
           this.encodeError.set(error.message || 'ShortCode oluşturulamadı');
           this.encodedResult.set(null);
           return of();
-        })
+        }),
       )
       .subscribe((result) => {
         this.encodedResult.set(result);
@@ -150,7 +150,7 @@ export class ShortCodeUtility {
   copyToClipboard(text: string): void {
     navigator.clipboard.writeText(text).then(
       () => this.messageHelper.success('Panoya kopyalandı'),
-      () => this.messageHelper.error('Kopyalama başarısız')
+      () => this.messageHelper.error('Kopyalama başarısız'),
     );
   }
 }

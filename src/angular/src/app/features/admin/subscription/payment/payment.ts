@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Client } from '@core/api/api-client';
+import { SubscriptionsClient } from '@core/api/api-client';
 import { MessageHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -33,7 +33,7 @@ import {
   styleUrl: './payment.css',
 })
 export class SubscriptionPayment {
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(SubscriptionsClient);
   private readonly messageHelper = inject(MessageHelper);
   readonly sessionStore = inject(SessionStore);
 

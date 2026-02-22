@@ -8,7 +8,12 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withRouterConfig, withViewTransitions } from '@angular/router';
+import {
+  provideRouter,
+  withComponentInputBinding,
+  withRouterConfig,
+  withViewTransitions,
+} from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import { provideEnvironmentNgxMask } from 'ngx-mask';
@@ -16,7 +21,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
-import { API_BASE_URL, Client } from './core/api/api-client';
+import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
@@ -55,7 +60,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({
         paramsInheritanceStrategy: 'always',
       }),
-      withViewTransitions()
+      withViewTransitions(),
     ),
     provideHttpClient(
       withInterceptors([
@@ -82,9 +87,8 @@ export const appConfig: ApplicationConfig = {
     // Formats numbers as: 1.234,56 (dot=thousands, comma=decimal)
     // Formats currency as: 1.234,56 TL
     { provide: LOCALE_ID, useValue: 'tr-TR' },
-    // API Client
+    // API Base URL (clients are providedIn: 'root' via NSwag useSingletonProvider)
     { provide: API_BASE_URL, useValue: environment.apiUrl },
-    Client,
 
     // App Initialization (runs before app renders)
     provideAppInitializer(() => {

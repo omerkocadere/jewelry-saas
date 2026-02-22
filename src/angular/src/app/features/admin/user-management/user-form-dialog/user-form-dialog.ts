@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  Client,
+  UsersClient,
   CreateUserCommand,
   UpdateUserCommand,
   UsageInfoDto,
@@ -49,7 +49,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 })
 export class UserFormDialog {
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(UsersClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -100,7 +100,7 @@ export class UserFormDialog {
             email: userData.email,
             firstName: userData.firstName,
             lastName: userData.lastName,
-            phoneNumber: userData.phoneNumber,
+            phoneNumber: userData.phoneNumber ?? undefined,
             role: userData.roles[0] ?? 'TenantStaff',
           });
         } else {

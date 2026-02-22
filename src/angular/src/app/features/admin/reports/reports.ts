@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Client, StoreDto, TenantReportDto } from '@core/api/api-client';
+import { ReportsClient, StoreDto, TenantReportDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import {
   ChartCard,
@@ -43,7 +43,7 @@ import { catchError } from 'rxjs';
   templateUrl: './reports.html',
 })
 export class Reports {
-  private readonly api = inject(Client);
+  private readonly api = inject(ReportsClient);
   private readonly lookupData = inject(LookupDataService);
 
   // ============================================================

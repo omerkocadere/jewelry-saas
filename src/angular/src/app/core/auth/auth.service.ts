@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   AccessTokenResponse,
-  Client,
+  UsersClient,
   LoginRequest,
   RefreshRequest,
   RegisterUserCommand,
@@ -41,7 +41,7 @@ import { Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
   providedIn: 'root',
 })
 export class AuthService {
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
 

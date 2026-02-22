@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { CategoryDto, Client } from '@core/api/api-client';
+import { CategoryDto, TenantCategorySettingsClient } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
@@ -34,7 +34,7 @@ interface CategorySettingRow {
   templateUrl: './tenant-category-settings.html',
 })
 export class TenantCategorySettingsComponent {
-  private readonly api = inject(Client);
+  private readonly api = inject(TenantCategorySettingsClient);
   private readonly lookup = inject(LookupDataService);
   private readonly confirmationHelper = inject(ConfirmationHelper);
 

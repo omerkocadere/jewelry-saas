@@ -1,5 +1,5 @@
 ---
-name: Coder
+name: codex
 model: GPT-5.3-Codex (copilot)
 ---
 

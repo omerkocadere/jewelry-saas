@@ -29,7 +29,9 @@ export interface SubscriptionDisplay {
  * Get complete status display info (label + severity) in ONE call
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
-export function getSubscriptionStatusDisplay(status?: SubscriptionStatus): SubscriptionDisplay {
+export function getSubscriptionStatusDisplay(
+  status?: SubscriptionStatus | null,
+): SubscriptionDisplay {
   switch (status) {
     case 'Active':
       return { label: 'Aktif', severity: 'success' };
@@ -50,7 +52,7 @@ export function getSubscriptionStatusDisplay(status?: SubscriptionStatus): Subsc
  * Get complete plan display info (label + severity) in ONE call
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
-export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan): SubscriptionDisplay {
+export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan | null): SubscriptionDisplay {
   switch (plan) {
     case 'Basic':
       return { label: 'Temel', severity: 'secondary' };
@@ -69,7 +71,7 @@ export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan): Subscriptio
  * Get complete access level display info (label + severity) in ONE call
  * MODERN: Single source of truth for access level UI display
  */
-export function getAccessLevelDisplay(accessLevel?: AccessLevel): SubscriptionDisplay {
+export function getAccessLevelDisplay(accessLevel?: AccessLevel | null): SubscriptionDisplay {
   switch (accessLevel) {
     case 'Full':
       return { label: 'Tam Erişim', severity: 'success' };
@@ -87,7 +89,7 @@ export function getAccessLevelDisplay(accessLevel?: AccessLevel): SubscriptionDi
 /**
  * Get localized Turkish label for billing cycle
  */
-export function getBillingCycleLabel(cycle: BillingCycle): string {
+export function getBillingCycleLabel(cycle?: BillingCycle | null): string {
   switch (cycle) {
     case 'Monthly':
       return 'Aylık';
@@ -127,7 +129,7 @@ export interface DaysUntilExpiryDisplay {
  * Get complete days until expiry display info (label + severity) in ONE call
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
-export function getDaysUntilExpiryDisplay(days?: number): DaysUntilExpiryDisplay {
+export function getDaysUntilExpiryDisplay(days?: number | null): DaysUntilExpiryDisplay {
   if (days === undefined || days === null) {
     return { label: '', severity: 'success' };
   }

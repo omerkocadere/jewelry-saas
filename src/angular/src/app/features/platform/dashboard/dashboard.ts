@@ -2,7 +2,13 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Client, DashboardStatisticsDto, HealthDto, HealthStatus } from '@core/api/api-client';
+import {
+  DashboardClient,
+  HealthClient,
+  DashboardStatisticsDto,
+  HealthDto,
+  HealthStatus,
+} from '@core/api/api-client';
 import {
   getAccessLevelDisplay,
   getSubscriptionPlanDisplay,
@@ -62,7 +68,8 @@ interface HealthStatusDisplay {
   templateUrl: './dashboard.html',
 })
 export class Dashboard {
-  private readonly apiClient = inject(Client);
+  private readonly dashboardClient = inject(DashboardClient);
+  private readonly healthClient = inject(HealthClient);
   private readonly destroyRef = inject(DestroyRef);
 
   // Configuration
@@ -75,14 +82,14 @@ export class Dashboard {
   // Dashboard statistics - rxResource for consistency
   private readonly statsResource = rxResource<DashboardStatisticsDto, number>({
     params: () => this.refreshStatsTrigger(),
-    stream: () => this.apiClient.getDashboardStatistics(),
+    stream: () => this.dashboardClient.getDashboardStatistics(),
   });
 
   // Health monitoring - rxResource (simplified, no unnecessary params wrapper)
   private readonly healthResource = rxResource<HealthDto | null, number>({
     params: () => this.refreshHealthTrigger(),
     stream: () =>
-      this.apiClient.getHealth().pipe(
+      this.healthClient.getHealth().pipe(
         catchError((err) => {
           // Backend may return 503 with valid HealthDto (Degraded status)
           if (
@@ -241,18 +248,18 @@ export class Dashboard {
       {
         name: 'Altın',
         code: 'XAU/TRY',
-        rate: health.gold.haremRate,
+        rate: health.gold.haremRate ?? undefined,
         status: health.gold.haremStatus,
         isActive: health.gold.preferredProvider === 'Harem',
-        rejectionReason: health.gold.rejectionReason,
+        rejectionReason: health.gold.rejectionReason ?? undefined,
       },
       {
         name: 'Dolar',
         code: 'USD/TRY',
-        rate: health.usd?.haremRate,
+        rate: health.usd?.haremRate ?? undefined,
         status: health.usd?.haremStatus ?? 'Missing',
         isActive: health.usd?.preferredProvider === 'Harem',
-        rejectionReason: health.usd?.rejectionReason,
+        rejectionReason: health.usd?.rejectionReason ?? undefined,
       },
     ];
   });
@@ -266,10 +273,10 @@ export class Dashboard {
       {
         name: 'Altın',
         code: 'XAU/TRY',
-        rate: health.gold.altinkaynakRate,
+        rate: health.gold.altinkaynakRate ?? undefined,
         status: health.gold.altinkaynakStatus,
         isActive: health.gold.preferredProvider === 'Altinkaynak',
-        rejectionReason: health.gold.rejectionReason,
+        rejectionReason: health.gold.rejectionReason ?? undefined,
       },
     ];
   });

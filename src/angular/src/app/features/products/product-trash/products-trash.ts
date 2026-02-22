@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Client, DeletedProductDto } from '@core/api/api-client';
+import { ProductsClient, DeletedProductDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { MessageHelper } from '@core/services/message.helper';
@@ -47,7 +47,7 @@ import { ToastModule } from 'primeng/toast';
 })
 export class ProductTrashComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(ProductsClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly confirmationHelper = inject(ConfirmationHelper);
   private readonly router = inject(Router);

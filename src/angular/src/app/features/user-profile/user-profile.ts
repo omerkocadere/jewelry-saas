@@ -15,7 +15,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { finalize } from 'rxjs';
-import { Client, InfoRequest, UpdateUserProfileCommand } from '../../core/api/api-client';
+import { UsersClient, InfoRequest, UpdateUserProfileCommand } from '../../core/api/api-client';
 
 @Component({
   selector: 'app-user-profile',
@@ -36,7 +36,7 @@ import { Client, InfoRequest, UpdateUserProfileCommand } from '../../core/api/ap
 })
 export class UserProfile {
   private readonly fb = inject(FormBuilder);
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(UsersClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
@@ -92,7 +92,7 @@ export class UserProfile {
     const command: UpdateUserProfileCommand = {
       firstName: form.value.firstName!,
       lastName: form.value.lastName!,
-      phoneNumber: form.value.phoneNumber || undefined,
+      phoneNumber: form.value.phoneNumber || null,
       email: form.value.email!,
     };
 

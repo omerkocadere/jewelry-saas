@@ -4,7 +4,13 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { EMPTY } from 'rxjs';
-import { Client, ProductDto, ProductState, UsageInfoDto } from '@core/api/api-client';
+import {
+  ProductsClient,
+  SubscriptionsClient,
+  ProductDto,
+  ProductState,
+  UsageInfoDto,
+} from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmationHelper } from '@core/services/confirmation.helper';
 import { SessionStore } from '@core/state';
@@ -54,7 +60,8 @@ import {
 })
 export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly api = inject(Client);
+  private readonly api = inject(ProductsClient);
+  private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmationHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
@@ -103,7 +110,7 @@ export class ProductListComponent implements OnInit {
       if (this.sessionStore.isSuperAdmin()) {
         return EMPTY;
       }
-      return this.api.getUsage(0);
+      return this.subscriptionsClient.getUsage(0);
     },
   });
 

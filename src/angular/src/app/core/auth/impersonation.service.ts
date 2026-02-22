@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Client, ImpersonationResponse } from '@core/api/api-client';
+import { ImpersonationClient, ImpersonationResponse } from '@core/api/api-client';
 import { Observable, tap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
@@ -41,7 +41,7 @@ export interface ImpersonationSession {
   providedIn: 'root',
 })
 export class ImpersonationService {
-  private readonly apiClient = inject(Client);
+  private readonly apiClient = inject(ImpersonationClient);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 

@@ -13,7 +13,7 @@ import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   BillingCycle,
-  Client,
+  SubscriptionsClient,
   CreateSubscriptionCommand,
   PaymentMethod,
   RecordPaymentCommand,
@@ -88,7 +88,7 @@ import {
   styleUrl: './subscription-view.css',
 })
 export class SubscriptionView {
-  private readonly client = inject(Client);
+  private readonly client = inject(SubscriptionsClient);
   private readonly messageHelper = inject(MessageHelper);
   private readonly confirmation = inject(ConfirmationHelper);
   private readonly fb = inject(NonNullableFormBuilder);
