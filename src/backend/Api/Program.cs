@@ -22,7 +22,7 @@ builder.Services.AddApplication().AddInfrastructure(builder.Configuration, build
 builder.Services.AddExceptionHandling();
 builder.Services.AddSecurity();
 builder.Services.AddOpenApiWithSecurity();
-builder.Services.AddCorsPolicy();
+builder.Services.AddCorsPolicy(builder.Configuration);
 
 var app = builder.Build();
 
