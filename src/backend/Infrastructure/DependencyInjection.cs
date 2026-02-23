@@ -83,8 +83,6 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.Configure<AwsOptions>(configuration.GetSection("AWS"));
-
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();
         services.AddIdentityServices();
