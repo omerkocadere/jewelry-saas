@@ -1,15 +1,34 @@
+using Microsoft.AspNetCore.HttpOverrides;
+
 namespace KuyumSmart.Api.Extensions;
 
 public static class CorsExtensions
 {
-    public static IServiceCollection AddCorsPolicy(this IServiceCollection services)
+    private const string DevelopmentPolicy = "DevelopmentPolicy";
+    private const string ProductionPolicy = "ProductionPolicy";
+
+    private static readonly string[] ExposedHeaders =
+    [
+        "X-Subscription-Status",
+        "X-Access-Level",
+        "X-Days-Remaining",
+        "X-Is-Trial",
+    ];
+
+    public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)
     {
+        // Production origins are sourced from configuration (never hardcoded).
+        // Dev: no value needed — SetIsOriginAllowed(_ => true) is used instead.
+        var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+
         return services.AddCors(options =>
         {
+            // ── Development ──────────────────────────────────────────────────────────
+            // Allows any origin so localhost, ngrok tunnels, and emulators all work
+            // without touching config. Never applied in non-Development environments.
             options.AddPolicy(
-                "DevelopmentPolicy",
+                DevelopmentPolicy,
                 policy =>
-                {
                     policy
                         .SetIsOriginAllowed(_ => true) // Allow any origin for development/ngrok
                         .AllowAnyMethod()
@@ -21,20 +40,48 @@ public static class CorsExtensions
                         // CRITICAL: Expose custom headers to JavaScript
                         // Without this, Angular cannot read custom headers from responses
                         // Browser security restricts custom headers unless explicitly exposed via CORS
-                        .WithExposedHeaders(
-                            "X-Subscription-Status",
-                            "X-Access-Level",
-                            "X-Days-Remaining",
-                            "X-Is-Trial"
-                        );
-                }
+                        .WithExposedHeaders(ExposedHeaders)
+            );
+
+            // ── Production ───────────────────────────────────────────────────────────
+            // Strict allow-list from appsettings.Production.json → "AllowedOrigins".
+            // AllowCredentials() is required for HttpOnly cookie auth to flow correctly.
+            options.AddPolicy(
+                ProductionPolicy,
+                policy =>
+                    policy
+                        .WithOrigins(allowedOrigins)
+                        .AllowAnyMethod()
+                        .AllowAnyHeader()
+                        .AllowCredentials()
+                        .WithExposedHeaders(ExposedHeaders)
             );
         });
     }
 
     public static WebApplication UseCorsPolicy(this WebApplication app)
     {
-        app.UseCors("DevelopmentPolicy");
+        // Fail fast at startup if AllowedOrigins is missing/empty in non-Development.
+        // WithOrigins([]) would silently reject every cross-origin request otherwise.
+        if (!app.Environment.IsDevelopment())
+        {
+            var configuredOrigins = app.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+            if (configuredOrigins.Length == 0)
+                throw new InvalidOperationException(
+                    "'AllowedOrigins' configuration is required in non-Development environments. "
+                        + "Add at least one allowed origin to appsettings.Production.json or environment variables."
+                );
+        }
+
+        // ForwardedHeaders must be applied BEFORE CORS so that X-Forwarded-For /
+        // X-Forwarded-Proto values are trusted when the API runs behind a reverse
+        // proxy (nginx, Azure App Service, load balancer, etc.).
+        app.UseForwardedHeaders(
+            new() { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto }
+        );
+
+        var policy = app.Environment.IsDevelopment() ? DevelopmentPolicy : ProductionPolicy;
+        app.UseCors(policy);
 
         return app;
     }
