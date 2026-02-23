@@ -80,7 +80,6 @@ namespace KuyumSmart.Infrastructure.Services;
 ///
 /// <para><strong>Security:</strong></para>
 /// <list type="bullet">
-///   <item><description>Public read ACL (ACL.PublicRead) - images accessible without authentication</description></item>
 ///   <item><description>Tenant isolation via key prefix - prevents cross-tenant access</description></item>
 ///   <item><description>File validation prevents malicious uploads (magic bytes check)</description></item>
 ///   <item><description>EXIF stripping prevents metadata leakage (GPS, device info)</description></item>
@@ -145,13 +144,13 @@ public class S3ImageService(
             var keyPrefix = $"{tenantId}/products/{productId}/{imageId}";
 
             // 6. Create thumbnails and upload in parallel
-            var uploadTasks = new List<Task<Result>>
-            {
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "small", SmallSize),
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "medium", MediumSize),
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "large", LargeSize),
+            List<Task<Result>> uploadTasks =
+            [
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "small", SmallSize),
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "medium", MediumSize),
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "large", LargeSize),
                 UploadOriginalAsync(image, keyPrefix),
-            };
+            ];
 
             var results = await Task.WhenAll(uploadTasks);
 
@@ -199,17 +198,17 @@ public class S3ImageService(
         try
         {
             // Generate keys for all 4 sizes
-            var keys = new[]
-            {
+            string[] keys =
+            [
                 $"{imageKey}_small.jpg",
                 $"{imageKey}_medium.jpg",
                 $"{imageKey}_large.jpg",
                 $"{imageKey}_original.jpg",
-            };
+            ];
 
             // Delete all objects in parallel
             var deleteTasks = keys.Select(key =>
-                s3Client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = awsOptions.S3.BucketName, Key = key })
+                s3Client.DeleteObjectAsync(new() { BucketName = awsOptions.S3.BucketName, Key = key })
             );
 
             await Task.WhenAll(deleteTasks);
@@ -245,7 +244,7 @@ public class S3ImageService(
             var deleteRequest = new DeleteObjectsRequest
             {
                 BucketName = awsOptions.S3.BucketName,
-                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })],
+                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })], // KeyVersion lacks parameterless ctor; explicit type required
                 Quiet = false, // Return both deleted and error objects
             };
 
@@ -326,27 +325,26 @@ public class S3ImageService(
     /// <returns>Result indicating success or failure.</returns>
     private async Task<Result> UploadThumbnailAsync(Image image, string keyPrefix, string sizeName, int targetSize)
     {
-        using (image)
-        {
-            // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
-            image.Mutate(x =>
-                x.Resize(
-                    new ResizeOptions
-                    {
-                        Size = new Size(targetSize, targetSize),
-                        Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
-                    }
-                )
-            );
+        using var _ = image;
 
-            // Convert to JPEG and upload
-            using var ms = new MemoryStream();
-            await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
-            ms.Position = 0;
+        // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
+        image.Mutate(x =>
+            x.Resize(
+                new ResizeOptions
+                {
+                    Size = new(targetSize, targetSize),
+                    Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
+                }
+            )
+        );
 
-            var key = $"{keyPrefix}_{sizeName}.jpg";
-            return await UploadToS3Async(key, ms);
-        }
+        // Convert to JPEG and upload
+        using var ms = new MemoryStream();
+        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
+        ms.Position = 0;
+
+        var key = $"{keyPrefix}_{sizeName}.jpg";
+        return await UploadToS3Async(key, ms);
     }
 
     /// <summary>
@@ -368,7 +366,7 @@ public class S3ImageService(
     }
 
     /// <summary>
-    /// Uploads a stream to S3 with public read ACL.
+    /// Uploads a stream to S3.
     /// </summary>
     /// <param name="key">S3 object key.</param>
     /// <param name="stream">Stream to upload.</param>
@@ -378,7 +376,7 @@ public class S3ImageService(
     {
         try
         {
-            var request = new PutObjectRequest
+            PutObjectRequest request = new()
             {
                 BucketName = awsOptions.S3.BucketName,
                 Key = key,
