@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, ImpersonationService } from '@core/auth';
@@ -25,7 +24,6 @@ import { getMenuItems, NavMenuItem } from './menu-items';
 @Component({
   selector: 'app-shell',
   imports: [
-    CommonModule,
     RouterOutlet,
     DrawerModule,
     ButtonModule,
