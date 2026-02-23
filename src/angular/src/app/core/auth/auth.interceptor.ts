@@ -7,15 +7,8 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { environment } from '@environments/environment';
-import { BehaviorSubject, EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
+import { EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
 import { AuthService } from './auth.service';
-
-/**
- * Token refresh state management
- * Used to queue requests while token is being refreshed
- */
-let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
 /**
  * Auth endpoints that don't require authorization header.
@@ -107,13 +100,13 @@ function handle401Error(
   next: HttpHandlerFn,
   authService: AuthService,
 ): Observable<HttpEvent<unknown>> {
-  if (!isRefreshing) {
-    isRefreshing = true;
-    refreshTokenSubject.next(null);
+  if (!authService.isRefreshing) {
+    authService.isRefreshing = true;
+    authService.refreshTokenSubject.next(null);
 
     // No refresh token available - logout silently
     if (!authService.hasRefreshToken()) {
-      isRefreshing = false;
+      authService.isRefreshing = false;
       authService.logout();
       return EMPTY;
     }
@@ -121,10 +114,10 @@ function handle401Error(
     // Attempt to refresh the token
     return authService.refreshToken().pipe(
       switchMap((response) => {
-        isRefreshing = false;
+        authService.isRefreshing = false;
 
         if (response?.accessToken) {
-          refreshTokenSubject.next(response.accessToken);
+          authService.refreshTokenSubject.next(response.accessToken);
           return next(addTokenToRequest(req, response.accessToken));
         }
 
@@ -132,9 +125,9 @@ function handle401Error(
         authService.logout();
         return EMPTY;
       }),
-      catchError((error) => {
+      catchError(() => {
         // Cleanup and logout on refresh failure
-        isRefreshing = false;
+        authService.isRefreshing = false;
         authService.logout();
         return EMPTY;
       }),
@@ -142,7 +135,7 @@ function handle401Error(
   }
 
   // Already refreshing - wait for new token then retry
-  return refreshTokenSubject.pipe(
+  return authService.refreshTokenSubject.pipe(
     filter((token): token is string => token !== null),
     take(1),
     switchMap((token) => next(addTokenToRequest(req, token))),
