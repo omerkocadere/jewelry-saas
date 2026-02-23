@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Configuration;
 
@@ -23,6 +24,7 @@ public class AwsOptions
     /// S3-specific configuration options.
     /// </summary>
     [Required]
+    [ValidateObjectMembers]
     public required S3Options S3 { get; init; }
 }
 

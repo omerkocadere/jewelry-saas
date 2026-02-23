@@ -55,31 +55,31 @@ public static class DependencyInjection
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
         services
             .AddOptions<SubscriptionOptions>()
-            .Bind(configuration.GetSection(SubscriptionOptions.SectionName))
+            .BindConfiguration(SubscriptionOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services
             .AddOptions<ExchangeRateOptions>()
-            .Bind(configuration.GetSection(ExchangeRateOptions.SectionName))
+            .BindConfiguration(ExchangeRateOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services
             .AddOptions<ShortCodeOptions>()
-            .Bind(configuration.GetSection(ShortCodeOptions.SectionName))
+            .BindConfiguration(ShortCodeOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services
             .AddOptions<AwsOptions>()
-            .Bind(configuration.GetSection(AwsOptions.SectionName))
+            .BindConfiguration(AwsOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services
             .AddOptions<ImageOptions>()
-            .Bind(configuration.GetSection(ImageOptions.SectionName))
+            .BindConfiguration(ImageOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
