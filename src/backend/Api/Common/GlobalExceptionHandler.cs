@@ -1,9 +1,10 @@
+using KuyumSmart.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Common;
 
-public class GlobalExceptionHandler(
+public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger,
     IWebHostEnvironment env
@@ -15,7 +16,6 @@ public class GlobalExceptionHandler(
         CancellationToken cancellationToken
     )
     {
-        var exceptionType = exception.GetType();
         var path = httpContext.Request.Path;
         var traceId = httpContext.TraceIdentifier;
         var innerException = exception.InnerException?.ToString();
@@ -23,7 +23,7 @@ public class GlobalExceptionHandler(
         logger.LogError(
             exception,
             "KuyumSmart unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceIdentifier: {TraceId}, InnerException: {InnerException}",
-            exceptionType.Name,
+            exception.GetType().Name,
             path,
             traceId,
             innerException
@@ -34,9 +34,16 @@ public class GlobalExceptionHandler(
         // Determine status code based on exception type
         var statusCode = exception switch
         {
+            ForbiddenAccessException => StatusCodes.Status403Forbidden,
             UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
             _ => StatusCodes.Status500InternalServerError,
         };
+
+        // Never leak internal exception messages in production.
+        // Use the full exception string only in Development; return a generic safe message otherwise.
+        var detail = showStackTrace ? exception.ToString() : "An unexpected error occurred.";
+
+        httpContext.Response.Headers["X-Trace-Id"] = traceId;
 
         return await problemDetailsService.TryWriteAsync(
             new ProblemDetailsContext
@@ -46,7 +53,8 @@ public class GlobalExceptionHandler(
                 ProblemDetails = new ProblemDetails
                 {
                     Status = statusCode,
-                    Detail = showStackTrace ? exception.ToString() : exception.Message,
+                    Detail = detail,
+                    Extensions = { ["traceId"] = traceId },
                 },
             }
         );
