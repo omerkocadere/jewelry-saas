@@ -72,10 +72,20 @@ function isApiRequest(url: string): boolean {
 }
 
 /**
- * Check if the URL is an auth endpoint (login, register, refresh)
+ * Check if the URL is an auth endpoint (login, register, refresh).
+ * Uses URL path segment matching to prevent false positives such as
+ * "/api/products/register-items" incorrectly matching "/register".
+ * Passes `location.origin` as a base so that both relative and absolute
+ * URLs are handled without a TypeError.
  */
 function isAuthEndpoint(url: string): boolean {
-  return SKIP_AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+  try {
+    const path = new URL(url, location.origin).pathname;
+    return SKIP_AUTH_ENDPOINTS.some((endpoint) => path.endsWith(endpoint));
+  } catch {
+    // Malformed URL — treat as non-auth to avoid leaking tokens
+    return false;
+  }
 }
 
 /**

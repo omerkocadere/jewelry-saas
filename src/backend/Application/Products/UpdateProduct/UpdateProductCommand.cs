@@ -4,13 +4,13 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-public sealed class UpdateProductCommand : ICommand, ITenantScoped
+public sealed record UpdateProductCommand : ICommand, ITenantScoped
 {
     /// <summary>
     /// Product ID from route parameter. Set by endpoint, not from form data.
     /// </summary>
     [JsonIgnore]
-    public int Id { get; set; }
+    public int Id { get; init; }
 
     public string Code { get; init; } = string.Empty;
     public Karat Purity { get; init; }

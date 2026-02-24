@@ -133,10 +133,13 @@ public class Products : EndpointGroupBase
 
     private static async Task<IResult> UpdateProduct(ISender sender, int id, [FromForm] UpdateProductCommand command)
     {
-        // Set Id from route parameter
-        command.Id = id;
+        // Produce a new immutable command with the route Id applied (record `with` expression)
+        var commandWithId = command with
+        {
+            Id = id,
+        };
 
-        var result = await sender.Send(command);
+        var result = await sender.Send(commandWithId);
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
