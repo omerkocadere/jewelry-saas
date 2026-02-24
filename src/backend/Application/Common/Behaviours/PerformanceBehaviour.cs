@@ -1,6 +1,6 @@
 namespace KuyumSmart.Application.Common.Behaviours;
 
-public class PerformanceBehaviour<TRequest, TResponse>(
+public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
     ILogger<TRequest> logger,
     TimeProvider timeProvider,
     ICurrentUser user
@@ -24,18 +24,21 @@ public class PerformanceBehaviour<TRequest, TResponse>(
 
         if (elapsedMilliseconds > LongRunningThresholdMs)
         {
-            var requestName = typeof(TRequest).Name;
-            var userId = user.UserId;
-
-            logger.LogWarning(
-                "Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds) {@UserId} {@Request}",
-                requestName,
-                elapsedMilliseconds,
-                userId,
-                request
-            );
+            LogLongRunningRequest(logger, typeof(TRequest).Name, elapsedMilliseconds, user.UserId, request);
         }
 
         return response;
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Long Running Request: {Name} ({ElapsedMilliseconds} ms) UserId: {UserId} Request: {@Request}"
+    )]
+    private static partial void LogLongRunningRequest(
+        ILogger logger,
+        string name,
+        double elapsedMilliseconds,
+        int? userId,
+        TRequest request
+    );
 }
