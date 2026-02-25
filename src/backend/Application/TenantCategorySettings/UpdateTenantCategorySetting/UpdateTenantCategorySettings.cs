@@ -2,11 +2,12 @@ using KuyumSmart.Domain.TenantCategorySettings;
 
 namespace KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySetting;
 
-public sealed record UpdateTenantCategorySettingCommand : ICommand, ITenantScoped
+public sealed record UpdateTenantCategorySettingCommand(int CategoryId, decimal ProfitMargin)
+    : ICommand,
+        ITenantScoped,
+        ICacheInvalidating
 {
-    public required int CategoryId { get; init; }
-
-    public required decimal ProfitMargin { get; init; }
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantCategorySettings];
 }
 
 internal sealed class UpdateTenantCategorySettingCommandHandler(IApplicationDbContext context)
@@ -28,7 +29,7 @@ internal sealed class UpdateTenantCategorySettingCommandHandler(IApplicationDbCo
             cancellationToken
         );
 
-        if (existing == null)
+        if (existing is null)
         {
             // Create new setting
             var newSetting = new TenantCategorySetting

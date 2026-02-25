@@ -1,4 +1,5 @@
 global using FluentValidation;
+global using KuyumSmart.Application.Common;
 global using KuyumSmart.Application.Common.Extensions;
 global using KuyumSmart.Application.Common.Interfaces;
 global using KuyumSmart.Application.Common.Interfaces.Authentication;

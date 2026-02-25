@@ -1,0 +1,94 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace KuyumSmart.Application.Common;
+
+/// <summary>
+/// Central registry of cache tag constants used by <c>ICacheableQuery</c> and
+/// <c>ICacheInvalidating</c> implementations for tag-based cache invalidation.
+/// </summary>
+/// <remarks>
+/// <para><b>Naming convention</b>: lowercase, hyphen-separated (e.g., <c>"tenant-report"</c>).</para>
+/// <para><b>Tenant isolation</b>: For tenant-scoped queries/commands (<c>ITenantScoped</c>),
+/// <c>CachingBehaviour</c> and <c>CacheInvalidationBehaviour</c> auto-prefix tags
+/// with <c>"t:{tenantId}:"</c>.</para>
+/// </remarks>
+public static class CacheTags
+{
+    /// <summary>Global tag applied to every cached entry. Use to clear the entire cache.</summary>
+    public const string All = "all";
+
+    /// <summary>Category list cache (global — not tenant-scoped).</summary>
+    public const string Categories = "categories";
+
+    /// <summary>Store list cache (tenant-scoped).</summary>
+    public const string Stores = "stores";
+
+    /// <summary>Tenant category settings cache (tenant-scoped).</summary>
+    public const string TenantCategorySettings = "tenant-category-settings";
+
+    /// <summary>Tenant report/dashboard cache (tenant-scoped).</summary>
+    public const string TenantReport = "tenant-report";
+
+    /// <summary>SuperAdmin dashboard statistics cache (global).</summary>
+    public const string Dashboard = "dashboard";
+
+    /// <summary>
+    /// Builds a tenant-scoped tag: <c>"t:{tenantId}:{tag}"</c>.
+    /// Used internally by <c>CachingBehaviour</c> and <c>CacheInvalidationBehaviour</c>.
+    /// </summary>
+    public static string ForTenant(int tenantId, string tag) => $"t:{tenantId}:{tag}";
+
+    /// <summary>
+    /// Returns all registered cache tags with metadata, for SuperAdmin cache management UI.
+    /// Auto-discovered from <c>public const string</c> fields in this class.
+    /// <c>IsTenantScoped</c> is determined by scanning <see cref="ICacheableQuery"/> implementations
+    /// that also implement <see cref="ITenantScoped"/>.
+    /// </summary>
+    public static IReadOnlyList<CacheTagInfo> GetRegisteredTags() => RegisteredTagsLazy.Value;
+
+    private static readonly Lazy<IReadOnlyList<CacheTagInfo>> RegisteredTagsLazy = new(DiscoverRegisteredTags);
+
+    private static IReadOnlyList<CacheTagInfo> DiscoverRegisteredTags()
+    {
+        // 1. Collect all public const string fields from CacheTags → these are the tag values.
+        var tagValues = typeof(CacheTags)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // 2. Scan ICacheableQuery implementations that also implement ITenantScoped
+        //    to determine which tags are tenant-scoped.
+        var tenantScopedTags = new HashSet<string>(StringComparer.Ordinal);
+        var cacheableQueryTypes = typeof(ICacheableQuery)
+            .Assembly.GetTypes()
+            .Where(t =>
+                t is { IsAbstract: false, IsInterface: false }
+                && typeof(ICacheableQuery).IsAssignableFrom(t)
+                && typeof(ITenantScoped).IsAssignableFrom(t)
+            );
+
+        foreach (var type in cacheableQueryTypes)
+        {
+            // Create uninitialized instance — safe because Tags only references static constants.
+            var instance = (ICacheableQuery)RuntimeHelpers.GetUninitializedObject(type);
+            if (instance.Tags is { } tags)
+            {
+                foreach (var tag in tags)
+                    tenantScopedTags.Add(tag);
+            }
+        }
+
+        return tagValues.Select(tag => new CacheTagInfo(tag, tenantScopedTags.Contains(tag))).ToList();
+    }
+}
+
+/// <summary>
+/// Describes a registered cache tag for the SuperAdmin cache management UI.
+/// </summary>
+/// <param name="Tag">The cache tag value (e.g., <c>"stores"</c>).</param>
+/// <param name="IsTenantScoped">
+/// When <c>true</c>, the tag must be prefixed with <c>"t:{tenantId}:"</c> to target a specific tenant's cache.
+/// </param>
+public sealed record CacheTagInfo(string Tag, bool IsTenantScoped);

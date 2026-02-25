@@ -8,10 +8,15 @@ namespace KuyumSmart.Application.Admin.Dashboard;
 
 /// <summary>
 /// Query to retrieve dashboard statistics for SuperAdmin.
+/// Cached with 5-minute TTL (no explicit invalidation — TTL-based refresh).
 /// </summary>
-public record GetDashboardStatisticsQuery : IQuery<DashboardStatisticsDto>;
+public sealed record GetDashboardStatisticsQuery : IQuery<DashboardStatisticsDto>, ICacheableQuery
+{
+    TimeSpan? ICacheableQuery.Expiration => TimeSpan.FromMinutes(5);
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.Dashboard];
+}
 
-public class GetDashboardStatisticsQueryHandler(
+internal sealed class GetDashboardStatisticsQueryHandler(
     IApplicationDbContext dbContext,
     IUserManager userManager,
     TimeProvider timeProvider,
@@ -207,7 +212,7 @@ public class GetDashboardStatisticsQueryHandler(
     )
     {
         var turkishCulture = new CultureInfo("tr-TR");
-        var result = new List<MonthlyStatDto>();
+        List<MonthlyStatDto> result = [];
 
         for (int i = 11; i >= 0; i--)
         {

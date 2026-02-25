@@ -48,7 +48,7 @@ public class TenantCategorySettings : EndpointGroupBase
 
     private static async Task<IResult> RemoveTenantCategorySetting(ISender sender, int categoryId)
     {
-        var result = await sender.Send(new RemoveTenantCategorySettingCommand { CategoryId = categoryId });
+        var result = await sender.Send(new RemoveTenantCategorySettingCommand(categoryId));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

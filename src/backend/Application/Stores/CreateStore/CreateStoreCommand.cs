@@ -19,7 +19,13 @@ namespace KuyumSmart.Application.Stores.CreateStore;
 /// Store names must be unique within a tenant.
 /// </para>
 /// </remarks>
-public sealed record CreateStoreCommand(string Name, string? Description) : ICommand<int>, ITenantScoped;
+public sealed record CreateStoreCommand(string Name, string? Description)
+    : ICommand<int>,
+        ITenantScoped,
+        ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+}
 
 internal sealed class CreateStoreCommandHandler(
     IApplicationDbContext context,

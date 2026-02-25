@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-public sealed record UpdateProductCommand : ICommand, ITenantScoped
+public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInvalidating
 {
     /// <summary>
     /// Product ID from route parameter. Set by endpoint, not from form data.
@@ -53,6 +53,8 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped
     /// Explicit flag to delete all product images. When true, ImageOrder is ignored.
     /// </summary>
     public bool DeleteAllImages { get; init; }
+
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
 internal sealed class UpdateProductCommandHandler(
@@ -204,7 +206,7 @@ internal sealed class UpdateProductCommandHandler(
         var results = await Task.WhenAll(uploadTasks);
         var failure = results.FirstOrDefault(r => r.IsFailure);
 
-        return failure != null
+        return failure is not null
             ? Result.Failure<List<string>>(failure.Error)
             : Result.Success(results.Select(r => r.Value).ToList());
     }

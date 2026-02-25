@@ -21,8 +21,8 @@ public sealed class TenantValidationBehaviour<TRequest, TResponse>(
         CancellationToken cancellationToken
     )
     {
-        // Only validate if request implements ITenantScoped
-        if (request is not ITenantScoped)
+        // Only validate tenant-scoped requests; SuperAdmin operates across all tenants.
+        if (request is not ITenantScoped || currentUser.IsSuperAdmin)
         {
             return await next(cancellationToken);
         }

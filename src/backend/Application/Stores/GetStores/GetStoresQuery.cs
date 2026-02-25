@@ -2,7 +2,10 @@ using KuyumSmart.Application.Stores.Common;
 
 namespace KuyumSmart.Application.Stores.GetStores;
 
-public sealed record GetStoresQuery : IQuery<List<StoreDto>>;
+public sealed record GetStoresQuery : IQuery<List<StoreDto>>, ICacheableQuery, ITenantScoped
+{
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.Stores];
+}
 
 internal sealed class GetStoresQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetStoresQuery, List<StoreDto>>
