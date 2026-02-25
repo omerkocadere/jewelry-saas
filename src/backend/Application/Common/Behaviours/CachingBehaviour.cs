@@ -1,8 +1,14 @@
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Messaging;
-
 namespace KuyumSmart.Application.Common.Behaviours;
 
+/// <summary>
+/// MediatR pipeline behaviour that caches query responses marked with <see cref="ICacheableQuery"/>.
+/// </summary>
+/// <remarks>
+/// <para>Uses <see cref="ICacheService.GetOrCreateAsync{T}"/> for stampede-safe caching:
+/// concurrent identical queries share a single factory execution.</para>
+/// <para>Failed results (<see cref="IOperationResult.IsSuccess"/> == false) are removed
+/// immediately to prevent caching error responses.</para>
+/// </remarks>
 public sealed class CachingBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
     ILogger<CachingBehaviour<TRequest, TResponse>> logger
@@ -16,64 +22,34 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
         CancellationToken cancellationToken
     )
     {
-        // Only cache queries that implement ICacheableQuery
         if (request is not ICacheableQuery cacheableQuery)
         {
             return await next(cancellationToken);
         }
 
-        // Build versioned cache key for cluster-safe invalidation
-        var baseCacheKey = cacheableQuery.CacheKey;
-        var prefix = ExtractPrefix(baseCacheKey);
-        var key = ExtractKey(baseCacheKey, prefix);
-        var versionedCacheKey = await cacheService.BuildVersionedKeyAsync(prefix, key, cancellationToken);
+        var cacheKey = cacheableQuery.CacheKey;
 
-        var cachedResponse = await cacheService.GetAsync<TResponse>(versionedCacheKey, cancellationToken);
-        if (cachedResponse is not null)
-        {
-            return cachedResponse;
-        }
+        var response = await cacheService.GetOrCreateAsync(
+            cacheKey,
+            ct => new ValueTask<TResponse>(next(ct)),
+            cacheableQuery.Tags,
+            cacheableQuery.Expiration,
+            cancellationToken
+        );
 
-        // Execute the actual handler
-        var response = await next(cancellationToken);
-
-        // Cache the response if it's successful
-        if (ShouldCacheResponse(response))
+        // Don't cache failed results — remove immediately so the next request hits the source.
+        if (response is IOperationResult { IsSuccess: false })
         {
             try
             {
-                await cacheService.SetAsync(versionedCacheKey, response, cacheableQuery.Expiration, cancellationToken);
+                await cacheService.RemoveAsync(cacheKey, cancellationToken);
             }
             catch (Exception ex)
             {
-                // Cache write failure shouldn't break the request - response is still valid
-                logger.LogWarning(ex, "Failed to cache response for key {CacheKey}", versionedCacheKey);
+                logger.LogWarning(ex, "Failed to remove non-cacheable response for key {CacheKey}", cacheKey);
             }
         }
 
         return response;
-    }
-
-    private static string ExtractPrefix(string cacheKey)
-    {
-        var colonIndex = cacheKey.IndexOf(':');
-        return colonIndex > 0 ? cacheKey[..colonIndex] : cacheKey;
-    }
-
-    private static string ExtractKey(string cacheKey, string prefix)
-    {
-        return cacheKey.StartsWith($"{prefix}:") ? cacheKey[(prefix.Length + 1)..] : cacheKey;
-    }
-
-    private static bool ShouldCacheResponse(TResponse response)
-    {
-        // Don't cache failed results
-        if (response is IOperationResult result)
-        {
-            return result.IsSuccess;
-        }
-
-        // Cache non-null responses
-        return response is not null;
     }
 }

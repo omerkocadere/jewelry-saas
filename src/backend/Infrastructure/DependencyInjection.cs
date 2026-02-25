@@ -10,6 +10,7 @@ using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Infrastructure.Services.Caching;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,14 +24,27 @@ public static class DependencyInjection
         IWebHostEnvironment env
     )
     {
-        // Register common infrastructure services
-        services.AddMemoryCache();
-
-        // Distributed cache for subscription status (Redis-ready)
+        // Distributed cache: in-memory for development, swap for Redis in production.
+        // AddStackExchangeRedisCache() before AddHybridCache() activates the L2 Redis tier
+        // without any code changes in the application layer.
         services.AddDistributedMemoryCache();
 
+        // HybridCache: L1 (in-process MemoryCache, managed internally) + L2 (IDistributedCache)
+        // with built-in stampede protection and tag-based invalidation.
+        // No separate AddMemoryCache() is needed — HybridCache manages its own L1 tier.
+        // DefaultEntryOptions MUST be set explicitly: if left null, HybridCache sends no TTL
+        // to the distributed cache (Redis), causing entries to accumulate indefinitely.
+        services.AddHybridCache(options =>
+        {
+            options.DefaultEntryOptions = new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(30), // L2 (distributed) TTL
+                LocalCacheExpiration = TimeSpan.FromMinutes(10), // L1 (in-process) TTL — must be ≤ L2
+            };
+        });
+
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<ICacheService, MemoryCacheService>();
+        services.AddSingleton<ICacheService, HybridCacheService>();
 
         // Subscription services (SubscriptionLimitService is in Application layer)
         services.AddScoped<ISubscriptionStatusService, CachedSubscriptionStatusService>();
