@@ -11,7 +11,13 @@ namespace KuyumSmart.Application.Stores.UpdateStore;
 /// Store names must be unique within a tenant. Excludes current store from uniqueness check.
 /// </para>
 /// </remarks>
-public sealed record UpdateStoreCommand(int Id, string Name, string? Description) : ICommand, ITenantScoped;
+public sealed record UpdateStoreCommand(int Id, string Name, string? Description)
+    : ICommand,
+        ITenantScoped,
+        ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+}
 
 internal sealed class UpdateStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<UpdateStoreCommand>

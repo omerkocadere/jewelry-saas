@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.CreateProduct;
 
-public sealed record CreateProductCommand : ICommand<int>, ITenantScoped
+public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     /// <summary>
     /// Optional product code. If not provided, will be auto-generated as {CategoryCode}-{RandomNumber}.
@@ -36,6 +36,8 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped
     /// Images to upload. Array order determines DisplayOrder (first = main image with DisplayOrder 1).
     /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
+
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
 internal sealed class CreateProductCommandHandler(
@@ -91,7 +93,7 @@ internal sealed class CreateProductCommandHandler(
             var uploadTasks = request.Images.Select(
                 async (imageFile, index) =>
                 {
-                    using var imageStream = imageFile.OpenReadStream();
+                    await using var imageStream = imageFile.OpenReadStream();
                     var uploadResult = await s3ImageService.UploadProductImageAsync(
                         currentUser.TenantId!.Value,
                         product.Id,
@@ -109,7 +111,7 @@ internal sealed class CreateProductCommandHandler(
 
             // Check if ANY upload failed
             var failure = results.FirstOrDefault(r => r.Result.IsFailure);
-            if (failure != null)
+            if (failure is not null)
             {
                 // If any image fails, we must rollback the entire transaction (including the product creation)
                 // Explicit rollback is not strictly required if we don't commit, but it's safer to be explicit.
@@ -142,6 +144,7 @@ internal sealed class CreateProductCommandHandler(
         await context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
         return Result.Success(product.Id);
     }
 }

@@ -11,12 +11,10 @@ public static class SecurityExtensions
     public static IServiceCollection AddSecurity(this IServiceCollection services)
     {
         // Configure authorization policies
-        services.AddAuthorizationBuilder().AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin));
         services
             .AddAuthorizationBuilder()
-            .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin));
-        services
-            .AddAuthorizationBuilder()
+            .AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin))
+            .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin))
             .AddPolicy(
                 TenantAdminOrSuperAdminPolicy,
                 policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin)

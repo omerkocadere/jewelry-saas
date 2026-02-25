@@ -23,6 +23,7 @@ builder.Services.AddExceptionHandling();
 builder.Services.AddSecurity();
 builder.Services.AddOpenApiWithSecurity();
 builder.Services.AddCorsPolicy(builder.Configuration);
+builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();
 
@@ -59,6 +60,7 @@ app.UseCorsPolicy();
 app.UseSecurity();
 
 app.MapEndpoints();
+app.MapHealthCheckEndpoints();
 
 // SPA fallback routing - for Angular client-side routes
 // Creates the lowest priority (int.MaxValue) endpoint with the pattern {*path:nonfile}

@@ -6,11 +6,17 @@ namespace KuyumSmart.Application.Reports.GetTenantReport;
 /// <summary>
 /// Query to retrieve tenant report dashboard statistics.
 /// Aggregates product data by purity, category, and store.
+/// Cached per tenant with tag-based invalidation on product mutations.
 /// </summary>
 /// <param name="StoreId">Optional store filter. Null = all stores.</param>
-public sealed record GetTenantReportQuery(int? StoreId = null) : IQuery<TenantReportDto>;
+public sealed record GetTenantReportQuery(int? StoreId = null) : IQuery<TenantReportDto>, ICacheableQuery, ITenantScoped
+{
+    string ICacheableQuery.CacheKey =>
+        StoreId.HasValue ? $"{nameof(GetTenantReportQuery)}:store:{StoreId}" : GetType().Name;
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.TenantReport];
+}
 
-public class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
+internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<GetTenantReportQuery, TenantReportDto>
 {
     public async Task<Result<TenantReportDto>> Handle(GetTenantReportQuery request, CancellationToken cancellationToken)
@@ -97,7 +103,7 @@ public class GetTenantReportQueryHandler(IApplicationDbContext dbContext)
         // Store Distribution (only if querying all stores)
         // ============================================================
 
-        var storeDistribution = new List<StoreDistributionDto>();
+        List<StoreDistributionDto> storeDistribution = [];
 
         if (!request.StoreId.HasValue)
         {

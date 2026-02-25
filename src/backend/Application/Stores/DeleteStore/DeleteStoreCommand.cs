@@ -16,7 +16,10 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 /// Sets IsDeleted = true. Store data is preserved for audit purposes.
 /// </para>
 /// </remarks>
-public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped;
+public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+}
 
 internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<DeleteStoreCommand>

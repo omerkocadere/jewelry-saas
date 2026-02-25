@@ -2,7 +2,13 @@ using KuyumSmart.Application.TenantCategorySettings.Common;
 
 namespace KuyumSmart.Application.TenantCategorySettings.GetTenantCategorySettings;
 
-public sealed record GetTenantCategorySettingsQuery : IQuery<List<TenantCategorySettingDto>>;
+public sealed record GetTenantCategorySettingsQuery
+    : IQuery<List<TenantCategorySettingDto>>,
+        ICacheableQuery,
+        ITenantScoped
+{
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.TenantCategorySettings];
+}
 
 internal sealed class GetTenantCategorySettingsQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetTenantCategorySettingsQuery, List<TenantCategorySettingDto>>

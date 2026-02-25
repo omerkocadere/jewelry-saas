@@ -1,5 +1,5 @@
 ---
-name: claude
+name: sonnet
 model: Claude Sonnet 4.6 (copilot)
 ---
 

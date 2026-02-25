@@ -5,6 +5,31 @@ import { SubscriptionStore } from '@core/state';
 import { tap } from 'rxjs';
 
 /**
+ * Valid SubscriptionStatus values — derived from the generated type alias.
+ * `satisfies` ensures compile-time alignment with the api-client type.
+ */
+const SUBSCRIPTION_STATUS_VALUES = [
+  'Active',
+  'Overdue',
+  'Suspended',
+  'Inactive',
+] as const satisfies SubscriptionStatus[];
+
+/**
+ * Valid AccessLevel values — derived from the generated type alias.
+ * `satisfies` ensures compile-time alignment with the api-client type.
+ */
+const ACCESS_LEVEL_VALUES = ['Full', 'ReadOnly', 'PaymentOnly'] as const satisfies AccessLevel[];
+
+/**
+ * Type-safe header value parser. Returns `null` for unknown/invalid values
+ * instead of silently casting an arbitrary string to a union type.
+ */
+function parseHeaderValue<T extends string>(value: string, validValues: readonly T[]): T | null {
+  return (validValues as readonly string[]).includes(value) ? (value as T) : null;
+}
+
+/**
  * Subscription Status Interceptor
  *
  * Intercepts HTTP responses to:
@@ -32,8 +57,11 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
     const isTrialHeader = headers.get('X-Is-Trial');
 
     if (statusHeader && accessLevelHeader) {
-      const status = statusHeader as SubscriptionStatus;
-      const accessLevel = accessLevelHeader as AccessLevel;
+      const status = parseHeaderValue<SubscriptionStatus>(statusHeader, SUBSCRIPTION_STATUS_VALUES);
+      const accessLevel = parseHeaderValue<AccessLevel>(accessLevelHeader, ACCESS_LEVEL_VALUES);
+
+      // Do not update store if either header contains an unrecognised value.
+      if (!status || !accessLevel) return;
 
       // Parse days remaining (may be null)
       // Meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end

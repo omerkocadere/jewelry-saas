@@ -1,24 +1,15 @@
-using KuyumSmart.Domain.TenantCategorySettings;
-
 namespace KuyumSmart.Application.TenantCategorySettings.RemoveTenantCategorySetting;
 
-public sealed record RemoveTenantCategorySettingCommand : ICommand, ITenantScoped
+public sealed record RemoveTenantCategorySettingCommand(int CategoryId) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    public required int CategoryId { get; init; }
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantCategorySettings];
 }
 
-internal sealed class RemoveTenantCategorySettingCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class RemoveTenantCategorySettingCommandHandler(IApplicationDbContext context)
     : ICommandHandler<RemoveTenantCategorySettingCommand>
 {
     public async Task<Result> Handle(RemoveTenantCategorySettingCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId;
-
-        if (!tenantId.HasValue)
-        {
-            return Result.Failure(TenantCategorySettingErrors.NoTenantContext);
-        }
-
         // Find existing setting
         var existing = await context.TenantCategorySettings.FirstOrDefaultAsync(
             tcs => tcs.CategoryId == request.CategoryId,
@@ -26,7 +17,7 @@ internal sealed class RemoveTenantCategorySettingCommandHandler(IApplicationDbCo
         );
 
         // If no override exists, nothing to do (success)
-        if (existing == null)
+        if (existing is null)
         {
             return Result.Success();
         }

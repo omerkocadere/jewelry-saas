@@ -6,89 +6,17 @@ using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 
 namespace KuyumSmart.Infrastructure.Services;
 
 /// <summary>
-/// Service for uploading, managing, and retrieving product images stored in AWS S3 with thumbnail generation.
-/// Implements a multi-size thumbnail strategy (100x100, 400x400, 800x800, original) for optimized web delivery.
+/// Manages product images in AWS S3: validates, resizes to 4 sizes (100–800px + original),
+/// strips EXIF, converts to JPEG, uploads in parallel, and returns the key prefix.
+/// Key pattern: <c>{tenantId}/products/{productId}/{imageId}_{size}.jpg</c>
 /// </summary>
-/// <remarks>
-/// <para><strong>Architecture:</strong></para>
-/// <list type="bullet">
-///   <item><description>Uses AWS SDK for .NET (AWSSDK.S3) for S3 operations</description></item>
-///   <item><description>Uses SixLabors.ImageSharp for image processing (resize, format conversion, EXIF stripping)</description></item>
-///   <item><description>Generates 4 thumbnail sizes: small (100x100), medium (400x400), large (800x800), original</description></item>
-///   <item><description>Stores images with tenant isolation via key prefix: {tenantId}/products/{productId}/{imageId}_{size}.jpg</description></item>
-///   <item><description>Returns direct S3 URLs (no CloudFront for MVP)</description></item>
-/// </list>
-///
-/// <para><strong>Image Processing Pipeline:</strong></para>
-/// <list type="number">
-///   <item><description>Validate file size (max 5MB) and format (JPEG, PNG, WebP)</description></item>
-///   <item><description>Generate unique image ID (Guid.NewGuid())</description></item>
-///   <item><description>Load image with ImageSharp, validate resolution (200x200 min, 8000x8000 max)</description></item>
-///   <item><description>Strip EXIF metadata (privacy, smaller file size)</description></item>
-///   <item><description>Convert to JPEG format (92% quality) for consistency</description></item>
-///   <item><description>Resize to 4 sizes: 100x100, 400x400, 800x800, original</description></item>
-///   <item><description>Upload all 4 sizes to S3 in parallel (reduce latency by ~75%)</description></item>
-///   <item><description>Return S3 key prefix: {tenantId}/products/{productId}/{imageId}</description></item>
-/// </list>
-///
-/// <para><strong>S3 Key Structure:</strong></para>
-/// <code>
-/// {tenantId}/products/{productId}/{imageId}_small.jpg   → 100x100px
-/// {tenantId}/products/{productId}/{imageId}_medium.jpg  → 400x400px
-/// {tenantId}/products/{productId}/{imageId}_large.jpg   → 800x800px
-/// {tenantId}/products/{productId}/{imageId}_original.jpg → Original dimensions
-/// </code>
-///
-/// <para><strong>URL Format (Direct S3):</strong></para>
-/// <code>
-/// https://s3.{region}.amazonaws.com/{bucket}/{key}
-/// Example: https://s3.eu-central-1.amazonaws.com/kuyumsmart-images/1/products/42/abc123_medium.jpg
-/// </code>
-///
-/// <para><strong>Configuration:</strong></para>
-/// <code>
-/// {
-///   "AWS": {
-///     "Region": "eu-central-1",
-///     "S3": {
-///       "BucketName": "kuyumsmart-images"
-///     }
-///   }
-/// }
-/// </code>
-///
-/// <para><strong>Performance:</strong></para>
-/// <list type="bullet">
-///   <item><description>Typical upload time: 200-500ms for 4 sizes (parallel uploads)</description></item>
-///   <item><description>Image processing: 50-150ms depending on resolution</description></item>
-///   <item><description>S3 upload: 100-300ms depending on network latency</description></item>
-///   <item><description>Parallel uploads reduce total time by ~75% vs sequential</description></item>
-/// </list>
-///
-/// <para><strong>Error Handling:</strong></para>
-/// <list type="bullet">
-///   <item><description>Invalid format → Error.Validation("Image.InvalidFormat")</description></item>
-///   <item><description>File too large → Error.Validation("Image.FileTooLarge")</description></item>
-///   <item><description>S3 upload failure → Error.Problem("Image.UploadFailed") + rollback (delete uploaded files)</description></item>
-///   <item><description>Image processing error → Error.Problem("Image.ProcessingFailed")</description></item>
-/// </list>
-///
-/// <para><strong>Security:</strong></para>
-/// <list type="bullet">
-///   <item><description>Public read ACL (ACL.PublicRead) - images accessible without authentication</description></item>
-///   <item><description>Tenant isolation via key prefix - prevents cross-tenant access</description></item>
-///   <item><description>File validation prevents malicious uploads (magic bytes check)</description></item>
-///   <item><description>EXIF stripping prevents metadata leakage (GPS, device info)</description></item>
-/// </list>
-/// </remarks>
-/// <remarks>
-/// Initializes a new instance of the <see cref="S3ImageService"/> class.
-/// </remarks>
 public class S3ImageService(
     IAmazonS3 s3Client,
     IOptions<AwsOptions> awsOptions,
@@ -122,6 +50,15 @@ public class S3ImageService(
                 return Result.Failure<string>(ImageErrors.FileTooLarge(imageOptions.MaxFileSizeBytes / 1024 / 1024));
             }
 
+            // 1a. Fast-fail format check via stream header signatures.
+            // DetectFormatAsync reads only the first few bytes to identify the image format,
+            // rejecting non-image files cheaply before the expensive full LoadAsync decoding.
+            // Note: This does NOT protect against polyglot files with valid magic bytes.
+            var format = await Image.DetectFormatAsync(imageStream);
+            imageStream.Position = 0; // DetectFormatAsync advances the stream; reset for LoadAsync
+            if (format is not (JpegFormat or PngFormat or WebpFormat))
+                return Result.Failure<string>(ImageErrors.InvalidFormat);
+
             // 2. Generate unique image ID
             var imageId = Guid.NewGuid().ToString("N");
 
@@ -145,13 +82,13 @@ public class S3ImageService(
             var keyPrefix = $"{tenantId}/products/{productId}/{imageId}";
 
             // 6. Create thumbnails and upload in parallel
-            var uploadTasks = new List<Task<Result>>
-            {
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "small", SmallSize),
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "medium", MediumSize),
-                UploadThumbnailAsync(image.Clone(ctx => { }), keyPrefix, "large", LargeSize),
+            List<Task<Result>> uploadTasks =
+            [
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "small", SmallSize),
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "medium", MediumSize),
+                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "large", LargeSize),
                 UploadOriginalAsync(image, keyPrefix),
-            };
+            ];
 
             var results = await Task.WhenAll(uploadTasks);
 
@@ -199,17 +136,17 @@ public class S3ImageService(
         try
         {
             // Generate keys for all 4 sizes
-            var keys = new[]
-            {
+            string[] keys =
+            [
                 $"{imageKey}_small.jpg",
                 $"{imageKey}_medium.jpg",
                 $"{imageKey}_large.jpg",
                 $"{imageKey}_original.jpg",
-            };
+            ];
 
             // Delete all objects in parallel
             var deleteTasks = keys.Select(key =>
-                s3Client.DeleteObjectAsync(new DeleteObjectRequest { BucketName = awsOptions.S3.BucketName, Key = key })
+                s3Client.DeleteObjectAsync(new() { BucketName = awsOptions.S3.BucketName, Key = key })
             );
 
             await Task.WhenAll(deleteTasks);
@@ -245,7 +182,7 @@ public class S3ImageService(
             var deleteRequest = new DeleteObjectsRequest
             {
                 BucketName = awsOptions.S3.BucketName,
-                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })],
+                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })], // KeyVersion lacks parameterless ctor; explicit type required
                 Quiet = false, // Return both deleted and error objects
             };
 
@@ -315,47 +252,32 @@ public class S3ImageService(
         };
     }
 
-    /// <summary>
-    /// Uploads a resized thumbnail to S3.
-    /// </summary>
-    /// <param name="image">Image to resize and upload (will be disposed).</param>
-    /// <param name="keyPrefix">S3 key prefix (without size suffix).</param>
-    /// <param name="sizeName">Size name (e.g., "small", "medium", "large").</param>
-    /// <param name="targetSize">Target size in pixels (square).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Result indicating success or failure.</returns>
+    /// <summary>Resizes <paramref name="image"/> to <paramref name="targetSize"/>px square (aspect-fit Max) and uploads as JPEG to S3.</summary>
     private async Task<Result> UploadThumbnailAsync(Image image, string keyPrefix, string sizeName, int targetSize)
     {
-        using (image)
-        {
-            // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
-            image.Mutate(x =>
-                x.Resize(
-                    new ResizeOptions
-                    {
-                        Size = new Size(targetSize, targetSize),
-                        Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
-                    }
-                )
-            );
+        using var _ = image;
 
-            // Convert to JPEG and upload
-            using var ms = new MemoryStream();
-            await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
-            ms.Position = 0;
+        // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
+        image.Mutate(x =>
+            x.Resize(
+                new ResizeOptions
+                {
+                    Size = new(targetSize, targetSize),
+                    Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
+                }
+            )
+        );
 
-            var key = $"{keyPrefix}_{sizeName}.jpg";
-            return await UploadToS3Async(key, ms);
-        }
+        // Convert to JPEG and upload
+        using var ms = new MemoryStream();
+        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
+        ms.Position = 0;
+
+        var key = $"{keyPrefix}_{sizeName}.jpg";
+        return await UploadToS3Async(key, ms);
     }
 
-    /// <summary>
-    /// Uploads the original image to S3 (converted to JPEG, EXIF stripped).
-    /// </summary>
-    /// <param name="image">Original image.</param>
-    /// <param name="keyPrefix">S3 key prefix (without size suffix).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Result indicating success or failure.</returns>
+    /// <summary>Converts <paramref name="image"/> to JPEG at original resolution and uploads to S3.</summary>
     private async Task<Result> UploadOriginalAsync(Image image, string keyPrefix)
     {
         // Convert to JPEG (original resolution)
@@ -367,18 +289,12 @@ public class S3ImageService(
         return await UploadToS3Async(key, ms);
     }
 
-    /// <summary>
-    /// Uploads a stream to S3 with public read ACL.
-    /// </summary>
-    /// <param name="key">S3 object key.</param>
-    /// <param name="stream">Stream to upload.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Result indicating success or failure.</returns>
+    /// <summary>PutObject to S3 for <paramref name="key"/>; returns Failure on exception.</summary>
     private async Task<Result> UploadToS3Async(string key, Stream stream)
     {
         try
         {
-            var request = new PutObjectRequest
+            PutObjectRequest request = new()
             {
                 BucketName = awsOptions.S3.BucketName,
                 Key = key,
@@ -398,10 +314,7 @@ public class S3ImageService(
     }
 }
 
-/// <summary>
-/// Static class containing domain errors for image operations.
-/// Follows the domain errors pattern - all errors defined as static readonly.
-/// </summary>
+/// <summary>Domain errors for image operations. All errors are <c>static readonly</c> per project conventions.</summary>
 public static class ImageErrors
 {
     public static readonly Error InvalidFormat = Error.Validation(

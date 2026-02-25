@@ -1,10 +1,23 @@
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Messaging;
-
 namespace KuyumSmart.Application.Common.Behaviours;
 
+/// <summary>
+/// MediatR pipeline behaviour that caches query responses marked with <see cref="ICacheableQuery"/>.
+/// </summary>
+/// <remarks>
+/// <para>Uses <see cref="ICacheService.GetOrCreateAsync{T}"/> for stampede-safe caching:
+/// concurrent identical queries share a single factory execution.</para>
+/// <para>Failed results (<see cref="IOperationResult.IsSuccess"/> == false) are never cached —
+/// the factory throws a sentinel exception to bypass cache storage entirely.</para>
+/// <para><b>Tenant isolation</b>: When the query also implements <see cref="ITenantScoped"/>,
+/// CacheKey and Tags are auto-prefixed with <c>"t:{tenantId}:"</c> using the current user's
+/// tenant context. The symmetric <see cref="CacheInvalidationBehaviour{TRequest, TResponse}"/>
+/// applies the same prefix when invalidating tenant-scoped caches.</para>
+/// <para><b>Global tag</b>: Every cached entry receives the <see cref="CacheTags.All"/> tag,
+/// enabling SuperAdmin to clear the entire cache via <c>RemoveByTagAsync("all")</c>.</para>
+/// </remarks>
 public sealed class CachingBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
+    ICurrentUser currentUser,
     ILogger<CachingBehaviour<TRequest, TResponse>> logger
 ) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
@@ -16,64 +29,71 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
         CancellationToken cancellationToken
     )
     {
-        // Only cache queries that implement ICacheableQuery
         if (request is not ICacheableQuery cacheableQuery)
         {
             return await next(cancellationToken);
         }
 
-        // Build versioned cache key for cluster-safe invalidation
-        var baseCacheKey = cacheableQuery.CacheKey;
-        var prefix = ExtractPrefix(baseCacheKey);
-        var key = ExtractKey(baseCacheKey, prefix);
-        var versionedCacheKey = await cacheService.BuildVersionedKeyAsync(prefix, key, cancellationToken);
+        var isTenantScoped = request is ITenantScoped;
+        var tenantId = currentUser.TenantId;
 
-        var cachedResponse = await cacheService.GetAsync<TResponse>(versionedCacheKey, cancellationToken);
-        if (cachedResponse is not null)
+        // Defense-in-depth: tenant-scoped query without TenantId → skip caching entirely.
+        // TenantValidationBehaviour should have caught this earlier, but we guard anyway.
+        if (isTenantScoped && !tenantId.HasValue)
         {
-            return cachedResponse;
+            logger.LogError(
+                "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.",
+                typeof(TRequest).Name
+            );
+            return await next(cancellationToken);
         }
 
-        // Execute the actual handler
-        var response = await next(cancellationToken);
+        // Prefix key and tags with tenant context when the query is tenant-scoped.
+        string PrefixTag(string tag) => isTenantScoped ? CacheTags.ForTenant(tenantId!.Value, tag) : tag;
 
-        // Cache the response if it's successful
-        if (ShouldCacheResponse(response))
+        var cacheKey = PrefixTag(cacheableQuery.CacheKey);
+
+        // Build effective tags: tenant-prefixed query tags + always include "all" for global clear.
+        List<string> effectiveTags = [CacheTags.All];
+
+        if (cacheableQuery.Tags is { Count: > 0 } queryTags)
         {
-            try
-            {
-                await cacheService.SetAsync(versionedCacheKey, response, cacheableQuery.Expiration, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                // Cache write failure shouldn't break the request - response is still valid
-                logger.LogWarning(ex, "Failed to cache response for key {CacheKey}", versionedCacheKey);
-            }
+            effectiveTags.AddRange(queryTags.Select(PrefixTag));
         }
 
-        return response;
-    }
-
-    private static string ExtractPrefix(string cacheKey)
-    {
-        var colonIndex = cacheKey.IndexOf(':');
-        return colonIndex > 0 ? cacheKey[..colonIndex] : cacheKey;
-    }
-
-    private static string ExtractKey(string cacheKey, string prefix)
-    {
-        return cacheKey.StartsWith($"{prefix}:") ? cacheKey[(prefix.Length + 1)..] : cacheKey;
-    }
-
-    private static bool ShouldCacheResponse(TResponse response)
-    {
-        // Don't cache failed results
-        if (response is IOperationResult result)
+        try
         {
-            return result.IsSuccess;
-        }
+            return await cacheService.GetOrCreateAsync(
+                cacheKey,
+                async ct =>
+                {
+                    var result = await next(ct);
 
-        // Cache non-null responses
-        return response is not null;
+                    // Never cache failed results — throw sentinel to bypass cache storage.
+                    if (result is IOperationResult { IsSuccess: false })
+                        throw new CacheSkipException(result);
+
+                    return result;
+                },
+                effectiveTags,
+                cacheableQuery.Expiration,
+                cancellationToken
+            );
+        }
+        catch (CacheSkipException ex)
+        {
+            return ex.Response;
+        }
+    }
+
+    /// <summary>
+    /// Sentinel exception thrown inside the cache factory to prevent HybridCache
+    /// from storing failed results. Caught immediately after <see cref="ICacheService.GetOrCreateAsync{T}"/>.
+    /// </summary>
+#pragma warning disable S3871 // Exception types should be "public" — intentionally private sentinel, never crosses boundaries
+    private sealed class CacheSkipException(TResponse response) : Exception
+#pragma warning restore S3871
+    {
+        public TResponse Response { get; } = response;
     }
 }

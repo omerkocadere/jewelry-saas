@@ -3367,6 +3367,233 @@ export class UsersClient implements IUsersClient {
     }
 }
 
+export interface ICacheManagementClient {
+    /**
+     * List registered cache tags
+     * @return OK
+     */
+    getTags(): Observable<CacheTagInfo[]>;
+    /**
+     * Clear entire cache
+     * @return No Content
+     */
+    clearAll(): Observable<void>;
+    /**
+     * Clear cache by tag
+     * @return No Content
+     */
+    clearByTag(tag: string): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class CacheManagementClient implements ICacheManagementClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * List registered cache tags
+     * @return OK
+     */
+    getTags(httpContext?: HttpContext): Observable<CacheTagInfo[]> {
+        let url_ = this.baseUrl + "/api/CacheManagement/tags";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetTags(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetTags(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<CacheTagInfo[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<CacheTagInfo[]>;
+        }));
+    }
+
+    protected processGetTags(response: HttpResponseBase): Observable<CacheTagInfo[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as CacheTagInfo[];
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Clear entire cache
+     * @return No Content
+     */
+    clearAll(httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/CacheManagement";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processClearAll(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processClearAll(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processClearAll(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Clear cache by tag
+     * @return No Content
+     */
+    clearByTag(tag: string, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/CacheManagement/tags/{tag}";
+        if (tag === undefined || tag === null)
+            throw new globalThis.Error("The parameter 'tag' must be defined.");
+        url_ = url_.replace("{tag}", encodeURIComponent("" + tag));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processClearByTag(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processClearByTag(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processClearByTag(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result401: any = null;
+            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface IDashboardClient {
     /**
      * Get dashboard statistics
@@ -3826,7 +4053,7 @@ export interface ITenantsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getAllTenants(subscriptionPlan?: SubscriptionPlan | null | undefined, subscriptionStatus?: SubscriptionStatus | null | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto>;
+    getAllTenants(subscriptionPlan?: SubscriptionPlan | undefined, subscriptionStatus?: SubscriptionStatus | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto>;
     /**
      * Update tenant
      * @return No Content
@@ -3862,11 +4089,15 @@ export class TenantsClient implements ITenantsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getAllTenants(subscriptionPlan?: SubscriptionPlan | null | undefined, subscriptionStatus?: SubscriptionStatus | null | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfTenantDto> {
+    getAllTenants(subscriptionPlan?: SubscriptionPlan | undefined, subscriptionStatus?: SubscriptionStatus | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfTenantDto> {
         let url_ = this.baseUrl + "/api/Tenants?";
-        if (subscriptionPlan !== undefined && subscriptionPlan !== null)
+        if (subscriptionPlan === null)
+            throw new globalThis.Error("The parameter 'subscriptionPlan' cannot be null.");
+        else if (subscriptionPlan !== undefined)
             url_ += "SubscriptionPlan=" + encodeURIComponent("" + subscriptionPlan) + "&";
-        if (subscriptionStatus !== undefined && subscriptionStatus !== null)
+        if (subscriptionStatus === null)
+            throw new globalThis.Error("The parameter 'subscriptionStatus' cannot be null.");
+        else if (subscriptionStatus !== undefined)
             url_ += "SubscriptionStatus=" + encodeURIComponent("" + subscriptionStatus) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
@@ -4082,6 +4313,13 @@ export interface AccessTokenResponse {
 
 export type BillingCycle = "Monthly" | "Yearly";
 
+export interface CacheTagInfo {
+    tag: string;
+    isTenantScoped: boolean;
+
+    [key: string]: any;
+}
+
 export interface CancelSubscriptionCommand {
     tenantId: number;
     reason?: string | null;
@@ -4133,7 +4371,7 @@ export interface CreateStoreCommand {
 
 export interface CreateSubscriptionCommand {
     tenantId: number;
-    plan: SubscriptionPlan | null;
+    plan: SubscriptionPlan;
     billingCycle: BillingCycle;
     isTrial: boolean;
 
@@ -4527,7 +4765,7 @@ export interface SubscriptionDetailDto {
     subscription: SubscriptionDto;
     periods: SubscriptionPeriodDto[];
     payments: PaymentDto[];
-    currentStatus: SubscriptionStatus | null;
+    currentStatus: SubscriptionStatus;
     accessLevel: AccessLevel;
     daysUntilExpiry?: number | null;
     paidUntilDate?: string | null;
@@ -4540,7 +4778,7 @@ export interface SubscriptionDetailDto {
 
 export interface SubscriptionDto {
     id: number;
-    plan: SubscriptionPlan | null;
+    plan: SubscriptionPlan;
     billingCycle: BillingCycle;
 
     [key: string]: any;
@@ -4550,7 +4788,7 @@ export interface SubscriptionPeriodDto {
     periodStart: string;
     periodEnd: string;
     amount: number;
-    planSnapshot: SubscriptionPlan | null;
+    planSnapshot: SubscriptionPlan;
     isTrial: boolean;
 
     [key: string]: any;
@@ -4561,9 +4799,9 @@ export type SubscriptionPlan = "Basic" | "Pro" | "Enterprise";
 export type SubscriptionStatus = "Active" | "Overdue" | "Suspended" | "Inactive";
 
 export interface SubscriptionStatusDto {
-    status: SubscriptionStatus | null;
+    status: SubscriptionStatus;
     accessLevel: AccessLevel;
-    plan: SubscriptionPlan | null;
+    plan: SubscriptionPlan;
     daysRemaining?: number | null;
     isTrial: boolean;
 
@@ -4650,7 +4888,7 @@ export interface UpdateStoreCommand {
 
 export interface UpdateSubscriptionCommand {
     tenantId: number;
-    newPlan: SubscriptionPlan | null;
+    newPlan: SubscriptionPlan;
     newBillingCycle: BillingCycle;
 
     [key: string]: any;
@@ -4705,7 +4943,7 @@ export interface UsageInfoDto {
     userCount: number;
     productCount: number;
     storeCount: number;
-    plan: SubscriptionPlan | null;
+    plan: SubscriptionPlan;
     limits: PlanLimitsDto;
 
     [key: string]: any;

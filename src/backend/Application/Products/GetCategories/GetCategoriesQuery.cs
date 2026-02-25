@@ -2,7 +2,10 @@ using KuyumSmart.Application.Products.Common;
 
 namespace KuyumSmart.Application.Products.GetCategories;
 
-public sealed record GetCategoriesQuery : IQuery<List<CategoryDto>>;
+public sealed record GetCategoriesQuery : IQuery<List<CategoryDto>>, ICacheableQuery
+{
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.Categories];
+}
 
 internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context)
     : IQueryHandler<GetCategoriesQuery, List<CategoryDto>>

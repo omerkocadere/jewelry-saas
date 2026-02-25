@@ -9,7 +9,7 @@ import {
   UserProfileDto,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
-import { Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, Observable, firstValueFrom, of, switchMap, tap } from 'rxjs';
 
 /**
  * Authentication Service
@@ -47,6 +47,14 @@ export class AuthService {
 
   private readonly REFRESH_TOKEN_KEY = 'kuyumsmart_refresh_token';
   private readonly TOKEN_EXPIRY_KEY = 'kuyumsmart_token_expiry';
+
+  /**
+   * Token refresh coordination state.
+   * Kept here (not in the interceptor module) so that SSR, lazy routes,
+   * and parallel-request scenarios all share a single, stable instance.
+   */
+  isRefreshing = false;
+  readonly refreshTokenSubject = new BehaviorSubject<string | null>(null);
 
   // In-memory token storage (signal-based)
   // Access token lives only in memory - cleared on page refresh
