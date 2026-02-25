@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, linkedSignal, signal } from '@angular/core';
 import { UserProfileDto } from '@core/api/api-client';
 
 /**
@@ -13,6 +13,15 @@ import { UserProfileDto } from '@core/api/api-client';
  * - Email must exist (required field from Identity API)
  *
  * UserProfileDto contains: id, email, firstName, lastName, fullName, tenantName, roles, isEmailConfirmed
+ *
+ * linkedSignal usage:
+ * - #roles and #permissions are linkedSignals derived from #user.
+ *   They automatically reset to [] whenever #user changes (login/logout/impersonation),
+ *   preventing stale role/permission state. They remain independently writable via
+ *   setRoles() / setPermissions() after setUser() is called.
+ * - isTenantAdmin and isSuperAdmin are linkedSignals derived from #roles.
+ *   They auto-recompute when roles change and are usable as reactive signals in templates,
+ *   unlike plain method calls. They stay writable for temporary override use-cases.
  */
 @Injectable({
   providedIn: 'root',
@@ -20,8 +29,23 @@ import { UserProfileDto } from '@core/api/api-client';
 export class SessionStore {
   // Private state
   readonly #user = signal<UserProfileDto | null>(null);
-  readonly #roles = signal<string[]>([]);
-  readonly #permissions = signal<string[]>([]);
+
+  /**
+   * linkedSignal: automatically resets to [] whenever #user changes.
+   * This prevents stale role/permission state after logout or impersonation switches.
+   * setRoles() / setPermissions() can still write new values after setUser() is called.
+   *
+   * Uses source/computation form to make the reactive dependency on #user explicit
+   * (avoids the non-idiomatic comma-expression pattern and ESLint no-sequences violations).
+   */
+  readonly #roles = linkedSignal<UserProfileDto | null, string[]>({
+    source: this.#user,
+    computation: () => [],
+  });
+  readonly #permissions = linkedSignal<UserProfileDto | null, string[]>({
+    source: this.#user,
+    computation: () => [],
+  });
 
   // Public readonly signals
   readonly user = this.#user.asReadonly();
@@ -33,6 +57,16 @@ export class SessionStore {
     const user = this.#user();
     return user !== null && !!user.email;
   });
+
+  /**
+   * Role-based computed state using linkedSignal.
+   * Auto-recomputes from #roles whenever roles change (e.g. after login or impersonation).
+   * Unlike computed(), these remain writable via .set() for temporary override scenarios.
+   * Call syntax is identical to the former methods: isTenantAdmin() / isSuperAdmin().
+   * These are also reactive in templates — Angular CD tracks them as true signal reads.
+   */
+  readonly isTenantAdmin = linkedSignal<boolean>(() => this.#roles().includes('TenantAdmin'));
+  readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes('SuperAdmin'));
 
   /**
    * Get user initials for avatar badge
@@ -57,6 +91,8 @@ export class SessionStore {
   // State mutations
   setUser(user: UserProfileDto): void {
     this.#user.set(user);
+    // #roles and #permissions automatically reset to [] via linkedSignal dependency on #user.
+    // Call setRoles() and setPermissions() after this to populate the new session values.
   }
 
   setRoles(roles: string[]): void {
@@ -68,9 +104,9 @@ export class SessionStore {
   }
 
   clearSession(): void {
+    // Setting #user to null cascades through linkedSignals:
+    // #roles → [], #permissions → [], isTenantAdmin → false, isSuperAdmin → false
     this.#user.set(null);
-    this.#roles.set([]);
-    this.#permissions.set([]);
   }
 
   // Role checks
@@ -101,15 +137,5 @@ export class SessionStore {
   hasAllPermissions(permissions: string[]): boolean {
     const userPermissions = this.#permissions();
     return permissions.every((p) => userPermissions.includes(p));
-  }
-
-  // Admin shorthand
-  isTenantAdmin(): boolean {
-    return this.hasRole('TenantAdmin');
-  }
-
-  // SuperAdmin shorthand
-  isSuperAdmin(): boolean {
-    return this.hasRole('SuperAdmin');
   }
 }

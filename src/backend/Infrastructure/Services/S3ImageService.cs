@@ -50,10 +50,10 @@ public class S3ImageService(
                 return Result.Failure<string>(ImageErrors.FileTooLarge(imageOptions.MaxFileSizeBytes / 1024 / 1024));
             }
 
-            // 1a. Detect format via magic bytes before ImageSharp decoding.
-            // Image.DetectFormatAsync reads the stream header using the same byte-signature
-            // detectors that ImageSharp uses internally, but runs BEFORE full decoding —
-            // ensuring polyglot files (valid magic bytes, hidden payload) are rejected early.
+            // 1a. Fast-fail format check via stream header signatures.
+            // DetectFormatAsync reads only the first few bytes to identify the image format,
+            // rejecting non-image files cheaply before the expensive full LoadAsync decoding.
+            // Note: This does NOT protect against polyglot files with valid magic bytes.
             var format = await Image.DetectFormatAsync(imageStream);
             imageStream.Position = 0; // DetectFormatAsync advances the stream; reset for LoadAsync
             if (format is not (JpegFormat or PngFormat or WebpFormat))

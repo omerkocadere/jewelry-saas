@@ -15,7 +15,7 @@ public interface ICacheableQuery
     /// <summary>Unique cache key for this query.</summary>
     string CacheKey { get; }
 
-    /// <summary>Optional TTL override. When null, the global default is used (L2: 30 min, L1: 10 min).</summary>
+    /// <summary>Optional TTL override. When null, the global default configured in the caching infrastructure is used.</summary>
     TimeSpan? Expiration => null;
 
     /// <summary>
