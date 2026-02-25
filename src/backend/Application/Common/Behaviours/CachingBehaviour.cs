@@ -90,7 +90,11 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
     /// Sentinel exception thrown inside the cache factory to prevent HybridCache
     /// from storing failed results. Caught immediately after <see cref="ICacheService.GetOrCreateAsync{T}"/>.
     /// </summary>
-#pragma warning disable S3871 // Exception types should be "public" — intentionally private sentinel, never crosses boundaries
+    /// <remarks>
+    /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
+    /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
+    /// </remarks>
+#pragma warning disable S3871 // Intentionally private sentinel — never escapes this class
     private sealed class CacheSkipException(TResponse response) : Exception
 #pragma warning restore S3871
     {
