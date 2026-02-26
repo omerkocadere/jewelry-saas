@@ -99,7 +99,7 @@ public static class DependencyInjection
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();
-        services.AddIdentityServices();
+        services.AddIdentityServices(env);
 
         return services;
     }
