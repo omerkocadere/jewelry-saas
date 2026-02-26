@@ -28,6 +28,12 @@ export const platformRoutes: Routes = [
           import('./shortcode-utility/shortcode-utility').then((m) => m.ShortCodeUtility),
         title: 'ShortCode Utility',
       },
+      {
+        path: 'cache',
+        loadComponent: () =>
+          import('./cache-management/cache-management').then((m) => m.CacheManagement),
+        title: 'Önbellek Yönetimi',
+      },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],

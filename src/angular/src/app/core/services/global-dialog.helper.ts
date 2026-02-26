@@ -4,7 +4,7 @@ import { PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 @Injectable({
   providedIn: 'root',
 })
-export class DialogStore {
+export class GlobalDialogHelper {
   // ============ STATE ============
   // Private signals to protect state integrity
   readonly #visible = signal(false);
@@ -47,5 +47,6 @@ export class DialogStore {
     // Clear data after closing to prevent flickering on next open
     this.#header.set('');
     this.#message.set('');
+    this.#severity.set('error');
   }
 }

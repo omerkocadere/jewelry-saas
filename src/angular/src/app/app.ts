@@ -1,33 +1,64 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { ToastModule } from 'primeng/toast';
-import { ConfirmationHelper } from './core/services/confirmation.helper';
-import { SessionStore } from './core/state';
-import { DialogStore } from './core/ui/dialog.store';
-import { DecorativeLine } from './shared/components/decorative-line/decorative-line';
 import { ErrorStore } from '@core/ui';
+import { Button } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { Toast } from 'primeng/toast';
 import { filter } from 'rxjs';
+import { ConfirmDialogHelper } from './core/services/confirm-dialog.helper';
+import { GlobalDialogHelper } from './core/services/global-dialog.helper';
+import { SessionStore } from './core/state';
+import { DecorativeLine } from './shared/components/decorative-line/decorative-line';
+
+const SEVERITY_COLOR_MAP: Record<string, string> = {
+  error: 'text-red-500',
+  warn: 'text-yellow-500',
+  info: 'text-blue-500',
+  success: 'text-green-500',
+  help: 'text-purple-500',
+};
+
+const SEVERITY_ICON_MAP: Record<string, string> = {
+  error: 'pi pi-times-circle',
+  warn: 'pi pi-exclamation-circle',
+  info: 'pi pi-info-circle',
+  success: 'pi pi-check-circle',
+  help: 'pi pi-question-circle',
+};
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, RouterOutlet, ButtonModule, ToastModule, DialogModule, DecorativeLine],
+  imports: [RouterOutlet, Button, Toast, Dialog, DecorativeLine],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly title = signal('angular');
   // Authentication check for layout
   readonly session = inject(SessionStore);
 
   // Global Dialog State
-  readonly dialog = inject(DialogStore);
+  readonly globalDialogHelper = inject(GlobalDialogHelper);
 
   // Global BlockUI State (for confirmation operations)
-  readonly confirmationHelper = inject(ConfirmationHelper);
+  readonly confirmDialogHelper = inject(ConfirmDialogHelper);
+
+  readonly confirmationSeverityColor = computed(
+    () => SEVERITY_COLOR_MAP[this.confirmDialogHelper.config()?.severity ?? ''] ?? 'text-slate-500',
+  );
+
+  readonly confirmationIcon = computed(() => {
+    const cfg = this.confirmDialogHelper.config();
+    return cfg?.icon ?? SEVERITY_ICON_MAP[cfg?.severity ?? ''] ?? 'pi pi-circle';
+  });
+
+  readonly globalDialogIcon = computed(
+    () => SEVERITY_ICON_MAP[this.globalDialogHelper.severity() ?? ''] ?? 'pi pi-circle',
+  );
+
+  readonly globalDialogSeverityColor = computed(
+    () => SEVERITY_COLOR_MAP[this.globalDialogHelper.severity() ?? ''] ?? 'text-slate-400',
+  );
 
   // Private Injections
   private readonly router = inject(Router);
@@ -45,7 +76,7 @@ export class App {
       .subscribe((event) => {
         this.errorStore.clearErrors();
         // Optionally, you can also close the dialog:
-        this.dialog.close();
+        this.globalDialogHelper.close();
       });
   }
 }

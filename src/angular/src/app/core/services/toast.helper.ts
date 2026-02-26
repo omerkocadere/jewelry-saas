@@ -5,8 +5,8 @@ import { MessageService } from 'primeng/api';
 @Injectable({
   providedIn: 'root',
 })
-export class MessageHelper {
-  private readonly messageService = inject(MessageService);
+export class ToastHelper {
+  readonly #messageService = inject(MessageService);
 
   success(detail: string, summary?: string, life?: number): void {
     this.show('success', summary ?? 'Başarılı', detail, life);
@@ -24,12 +24,16 @@ export class MessageHelper {
     this.show('warn', summary ?? 'Uyarı', detail, life);
   }
 
-  custom(severity: PrimeNGMessageSeverity, summary: string, detail: string, life?: number): void {
-    this.show(severity, summary, detail, life);
+  /**
+   * Convenience method when a custom severity or non-default summary is needed.
+   * Param order matches all other helpers: detail first (the required value), summary second (optional override).
+   */
+  custom(severity: PrimeNGMessageSeverity, detail: string, summary?: string, life?: number): void {
+    this.show(severity, summary ?? detail, detail, life);
   }
 
   clear(): void {
-    this.messageService.clear();
+    this.#messageService.clear();
   }
 
   private show(
@@ -38,11 +42,6 @@ export class MessageHelper {
     detail: string,
     life: number = 5000,
   ): void {
-    // Prevent ExpressionChangedAfterItHasBeenCheckedError by deferring to next tick
-    // To avoid ExpressionChangedAfterItHasBeenCheckedError,
-    // we queue it in the microtask queue (0ms is sufficient).
-    setTimeout(() => {
-      this.messageService.add({ severity, summary, detail, life });
-    }, 0);
+    this.#messageService.add({ severity, summary, detail, life });
   }
 }

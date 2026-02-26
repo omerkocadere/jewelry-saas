@@ -20,7 +20,7 @@ import {
   SubscriptionPlan,
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
-import { ConfirmationHelper, MessageHelper } from '@core/services';
+import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
@@ -89,8 +89,8 @@ import {
 })
 export class SubscriptionView {
   private readonly client = inject(SubscriptionsClient);
-  private readonly messageHelper = inject(MessageHelper);
-  private readonly confirmation = inject(ConfirmationHelper);
+  private readonly messageHelper = inject(ToastHelper);
+  private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
@@ -470,7 +470,7 @@ export class SubscriptionView {
 
     if (!this.validateTenantId()) return;
 
-    this.confirmation.confirm(
+    this.confirmation.confirmAction(
       () =>
         this.client.cancelSubscription({
           tenantId: this.tenantId() ?? 0,

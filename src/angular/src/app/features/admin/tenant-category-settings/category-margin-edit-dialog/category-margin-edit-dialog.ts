@@ -6,7 +6,7 @@ import {
   TenantCategorySettingsClient,
   UpdateTenantCategorySettingCommand,
 } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -29,7 +29,7 @@ import { combineLatest, finalize } from 'rxjs';
 export class CategoryMarginEditDialog {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(TenantCategorySettingsClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
 
   visible = model.required<boolean>();

@@ -18,7 +18,7 @@ import {
   UpdateStoreCommand,
   UsageInfoDto,
 } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -50,7 +50,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 export class StoreFormDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(StoresClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
 
   // Inputs/Outputs

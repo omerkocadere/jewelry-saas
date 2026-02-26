@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { StoresClient, SubscriptionsClient, StoreDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
-import { ConfirmationHelper } from '@core/services/confirmation.helper';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -31,7 +31,7 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
 })
 export class StoreList {
   private readonly api = inject(StoresClient);
-  readonly confirmationHelper = inject(ConfirmationHelper);
+  readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly lookupService = inject(LookupDataService);
   readonly sessionStore = inject(SessionStore);

@@ -22,7 +22,7 @@ import {
   UsageInfoDto,
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -104,7 +104,7 @@ export class ProductFormDialog {
   private readonly api = inject(ProductsClient);
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly lookup = inject(LookupDataService);
 

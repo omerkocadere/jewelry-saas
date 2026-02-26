@@ -4,8 +4,8 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ProductsClient, DeletedProductDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
-import { ConfirmationHelper } from '@core/services/confirmation.helper';
-import { MessageHelper } from '@core/services/message.helper';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
+import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
@@ -48,8 +48,8 @@ import { ToastModule } from 'primeng/toast';
 export class ProductTrashComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProductsClient);
-  private readonly messageHelper = inject(MessageHelper);
-  private readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly messageHelper = inject(ToastHelper);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
@@ -91,7 +91,7 @@ export class ProductTrashComponent implements OnInit {
       return;
     }
 
-    this.confirmationHelper.confirm(() => this.api.restoreProduct(product.id), {
+    this.confirmationHelper.confirmAction(() => this.api.restoreProduct(product.id), {
       message: `${product.code} kodlu ürünü geri yüklemek istediğinize emin misiniz? Ürün aktif duruma getirilecektir.`,
       header: 'Ürün Geri Yükleme',
       severity: 'help',

@@ -12,7 +12,7 @@ import {
   UsageInfoDto,
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
-import { ConfirmationHelper } from '@core/services/confirmation.helper';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -62,7 +62,7 @@ export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProductsClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
-  private readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductDto>);

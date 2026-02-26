@@ -4,5 +4,5 @@
  * Singleton services and helpers used throughout the application
  */
 
-export * from './confirmation.helper';
-export * from './message.helper';
+export * from './confirm-dialog.helper';
+export * from './toast.helper';

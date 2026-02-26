@@ -17,7 +17,7 @@ import {
   UsageInfoDto,
   UserProfileDto,
 } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -50,7 +50,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 export class UserFormDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(UsersClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
 
   visible = model.required<boolean>();
