@@ -35,7 +35,7 @@ import { finalize } from 'rxjs';
 export class CacheManagement {
   private readonly api = inject(CacheManagementClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
-  private readonly message = inject(ToastHelper);
+  private readonly toastHelper = inject(ToastHelper);
 
   /** Cache tags loaded via rxResource — signal-based with loading/error states. */
   readonly tagsResource = rxResource({
@@ -86,10 +86,10 @@ export class CacheManagement {
       .subscribe({
         next: () => {
           this.closeTenantTagDialog();
-          this.message.success(`"${fullTag}" önbelleği başarıyla temizlendi`, 'Önbellek');
+          this.toastHelper.success(`"${fullTag}" önbelleği başarıyla temizlendi`, 'Önbellek');
         },
         error: () => {
-          this.message.error('Önbellek temizlenirken hata oluştu. Lütfen tekrar deneyin.');
+          this.toastHelper.error(`"${fullTag}" temizlenirken hata oluştu. Lütfen tekrar deneyin.`);
         },
       });
   }
