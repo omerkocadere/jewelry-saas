@@ -9,6 +9,8 @@ using KuyumSmart.Application.Users.ResetPassword;
 using KuyumSmart.Application.Users.Update;
 using KuyumSmart.Application.Users.UpdateProfile;
 using KuyumSmart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -22,14 +24,17 @@ public class Users : EndpointGroupBase
 
         // MapIdentityApi provides the following endpoints under the '/identity' subgroup:
         // POST /identity/register - Register a new user
-        // POST /identity/login - Login with email/password, returns bearer token
-        // POST /identity/refresh - Refresh the bearer token
-        // GET /identity/confirmEmail - Confirm email address
+        // POST /identity/login - Login with email/password
+        //   → Default (no params):    returns bearer token
+        //   → ?useCookies=true:       sets HttpOnly auth cookie  ← browser client uses this
+        //   → ?useSessionCookies=true sets non-persistent cookie (clears on browser close)
+        // POST /identity/refresh - Refresh the bearer token (not needed with cookie sliding expiration)
+        // GET  /identity/confirmEmail - Confirm email address
         // POST /identity/resendConfirmationEmail - Resend confirmation email
         // POST /identity/forgotPassword - Send password reset email
         // POST /identity/resetPassword - Reset password with token
         // POST /identity/manage/2fa - Enable/disable 2FA
-        // GET /identity/manage/info - Get user info (email only)
+        // GET  /identity/manage/info - Get user info (email only)
         // POST /identity/manage/info - Update user info
         var identityGroup = groupBuilder.MapGroup("identity");
         identityGroup.MapIdentityApi<ApplicationUser>();
@@ -49,6 +54,15 @@ public class Users : EndpointGroupBase
             .MapGet(GetProfile, "profile")
             .WithSummary("Get current user profile")
             .Produces<UserProfileDto>(StatusCodes.Status200OK)
+            .RequireAuthorization();
+
+        // Logout — clears the auth cookie server-side.
+        // MapIdentityApi does not provide a logout endpoint, so this is custom.
+        // Fire-and-forget pattern: frontend clears local state first, then calls this.
+        // Even if this fails, the cookie will expire via sliding expiration (7 days).
+        groupBuilder
+            .MapPost(Logout, "logout")
+            .WithSummary("Logout current user — clears auth cookie")
             .RequireAuthorization();
 
         // Update profile endpoint
@@ -104,7 +118,7 @@ public class Users : EndpointGroupBase
 
     /// <summary>
     /// Register a new user with their first store.
-    /// After registration, client should call /login to obtain tokens.
+    /// After registration, client should call /identity/login?useCookies=true to establish a session.
     /// </summary>
     private static async Task<IResult> Register(RegisterUserCommand command, ISender sender)
     {
@@ -169,5 +183,16 @@ public class Users : EndpointGroupBase
         };
         var result = await sender.Send(updatedCommand);
         return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>
+    /// Sign out the current user and clear the auth cookie.
+    /// Uses SignInManager.SignOutAsync() which calls HttpContext.SignOutAsync(ApplicationScheme)
+    /// internally, removing the .KuyumSmart.Auth cookie from the response.
+    /// </summary>
+    private static async Task<Ok> Logout(SignInManager<ApplicationUser> signInManager)
+    {
+        await signInManager.SignOutAsync();
+        return TypedResults.Ok();
     }
 }

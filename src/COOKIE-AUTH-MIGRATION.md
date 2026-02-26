@@ -41,23 +41,25 @@ routeGroup.MapPost("/login", async (...
 });
 ```
 
-| Query Param | Auth Scheme | Cookie Persistent | Açıklama |
-|---|---|---|---|
-| `useCookies=true` | `ApplicationScheme` | ✅ Evet | Browser kapansa bile kalır (14 gün) |
-| `useSessionCookies=true` | `ApplicationScheme` | ❌ Hayır | Browser kapanınca silinir |
-| Hiçbiri / `false` | `BearerScheme` | N/A | Mevcut Bearer token davranışı |
+| Query Param              | Auth Scheme         | Cookie Persistent | Açıklama                            |
+| ------------------------ | ------------------- | ----------------- | ----------------------------------- |
+| `useCookies=true`        | `ApplicationScheme` | ✅ Evet           | Browser kapansa bile kalır (14 gün) |
+| `useSessionCookies=true` | `ApplicationScheme` | ❌ Hayır          | Browser kapanınca silinir           |
+| Hiçbiri / `false`        | `BearerScheme`      | N/A               | Mevcut Bearer token davranışı       |
 
 ---
 
 ## Mevcut Durum (Bearer Token)
 
 ### Backend
+
 - `AddIdentityApiEndpoints<ApplicationUser>()` → Bearer token varsayılı
 - `TokenService.cs` → `BearerTokenProtector.Protect()` ile Data Protection token üretir
 - `ImpersonateUserCommand.cs` → `TokenService` ile impersonated user token'ları üretir, response body'de gönderir
 - `Users.cs` → `identityGroup.MapIdentityApi<ApplicationUser>()` → `/identity/login`, `/identity/refresh` vb.
 
 ### Frontend
+
 - `auth.service.ts` → Access token memory'de (signal), refresh token localStorage'da
 - `auth.interceptor.ts` → `Authorization: Bearer <token>` header ekler, 401'de refresh dener
 - `impersonation.service.ts` → SuperAdmin token'larını sessionStorage'a yedekler, impersonated token'ları AuthService'e set eder
@@ -68,6 +70,7 @@ routeGroup.MapPost("/login", async (...
 ## Hedef Durum (Cookie)
 
 ### Backend
+
 - `MapIdentityApi` → Frontend `?useCookies=true` ile çağırır, **custom login endpointi YOK**
 - Cookie options → `ConfigureApplicationCookie()` ile HttpOnly, Secure, SameSite=Lax, 14 gün sliding
 - **XSRF/Antiforgery YOK** → `SameSite=Lax` + JSON-only API = CSRF koruması yeterli
@@ -76,6 +79,7 @@ routeGroup.MapPost("/login", async (...
 - Data Protection → Key persistence (yeniden deploy sonrası cookie'ler geçerli kalsın)
 
 ### Frontend
+
 - `credentialsInterceptor` → Aktif (tüm request'lere `withCredentials: true`)
 - `authInterceptor` → Sadeleştirilmiş (sadece 401 → logout, init sırasında skip)
 - `auth.service.ts` → Token management tamamen kaldırılır, `isInitializing` flag eklenir
@@ -96,12 +100,12 @@ routeGroup.MapPost("/login", async (...
 
 **CSRF Koruması Katmanları:**
 
-| Katman | Koruma | KuyumSmart'ta Durum |
-|---|---|---|
-| `SameSite=Lax` | Cross-site POST engeller | ✅ Aktif |
-| `Content-Type: application/json` | Simple request değil → preflight gerektirir | ✅ Otomatik |
-| CORS `AllowCredentials()` + explicit origins | Sadece izinli origin'ler | ✅ Aktif |
-| `HttpOnly` cookie | XSS ile cookie çalınamaz | ✅ Aktif |
+| Katman                                       | Koruma                                      | KuyumSmart'ta Durum |
+| -------------------------------------------- | ------------------------------------------- | ------------------- |
+| `SameSite=Lax`                               | Cross-site POST engeller                    | ✅ Aktif            |
+| `Content-Type: application/json`             | Simple request değil → preflight gerektirir | ✅ Otomatik         |
+| CORS `AllowCredentials()` + explicit origins | Sadece izinli origin'ler                    | ✅ Aktif            |
+| `HttpOnly` cookie                            | XSS ile cookie çalınamaz                    | ✅ Aktif            |
 
 > **Microsoft Learn**: "For web APIs that are called by a browser, the most common defense is the cookie SameSite attribute."
 
@@ -166,6 +170,7 @@ services.Configure<SecurityStampValidatorOptions>(options =>
 ```
 
 **Neden sliding expiration?**
+
 - Mevcut sistemde refresh token 14 gün geçerliydi
 - Sliding expiration aynı davranışı sağlar: aktif kullanıcı hiç logout olmaz
 - Her API isteği cookie süresini otomatik yeniler
@@ -184,7 +189,7 @@ options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
 
 ---
 
-### Adım 2: Backend — Data Protection Key Persistence
+### Adım 2: Backend — Data Protection Key Persistence ⏸ ERTELENDİ
 
 **Dosyalar**: `backend/Infrastructure/DependencyInjection.cs` veya yeni `DataProtectionExtensions.cs`
 
@@ -202,6 +207,7 @@ services.AddDataProtection()
 ```
 
 **Production önerileri**:
+
 - **Docker/Linux**: `PersistKeysToFileSystem` + volume mount
 - **Azure App Service**: `PersistKeysToAzureBlobStorage` + `ProtectKeysWithAzureKeyVault`
 - **Minimum**: `PersistKeysToFileSystem` ile başla, production'a göre değiştir
@@ -233,6 +239,7 @@ private static async Task<IResult> Logout(SignInManager<ApplicationUser> signInM
 ```
 
 **Bu adımda yapılmayacak**:
+
 - ❌ Custom login endpoint oluşturma → MapIdentityApi zaten sağlıyor
 - ❌ Custom register endpoint → Zaten custom `RegisterUser` var, olduğu gibi kalacak
 - ❌ Custom refresh endpoint → Sliding expiration ile gereksiz hale geliyor
@@ -243,6 +250,7 @@ private static async Task<IResult> Logout(SignInManager<ApplicationUser> signInM
 ### Adım 4: Backend — Impersonation'ı Cookie + Claim Tabanlı Yapma
 
 **Dosyalar**:
+
 - `backend/Api/Endpoints/Admin/Impersonation.cs`
 - `backend/Application/Admin/Impersonate/ImpersonateUserCommand.cs`
 - `backend/Application/Admin/Impersonate/ImpersonationResponse.cs`
@@ -252,12 +260,14 @@ private static async Task<IResult> Logout(SignInManager<ApplicationUser> signInM
 Mevcut akış: TokenService ile bearer token üret → response body'de gönder → frontend token swap yapsın.
 
 Yeni akış:
+
 1. `ImpersonateUserCommand` → `ClaimsPrincipal` hazırlar (ImpersonatorUserId claim ile)
 2. Endpoint handler → `HttpContext.SignInAsync()` ile cookie set eder
 3. Exit → `impersonator_id` claim'den admin ID oku → `UserManager.FindByIdAsync()` → `SignInManager.SignInAsync(admin)`
 4. **Backup cookie YOK** — sadece claim-based exit
 
 **Neden backup cookie değil?**
+
 - Cookie size riski (SuperAdmin ticket ~2-4KB + impersonated cookie ~2KB → >4KB limit)
 - Serialization karmaşıklığı (`TicketSerializer` + `IDataProtector`)
 - Race condition: network failure sonrası orphaned backup cookie
@@ -418,11 +428,13 @@ public record ImpersonationMetadataResponse(
 ```
 
 **Impersonation cookie neden session cookie?**
+
 - `IsPersistent = false` → Browser kapanınca impersonation sona erer
 - Güvenlik: Yanlışlıkla impersonation'da kalma riski sıfıra iner
 - SuperAdmin'in orijinal oturumu persistent (14 gün) olarak geri gelir (exit'te)
 
 **Exit endpoint neden `SuperAdminPolicy` gerektirmiyor?**
+
 - Impersonation sırasında kullanıcı artık impersonated user olarak gözükür (SuperAdmin role'ü yok)
 - Authorization `impersonator_id` claim kontrolü ile yapılır (handler içinde)
 - `RequireAuthorization()` sadece authenticated olmasını gerektirir
@@ -432,21 +444,25 @@ public record ImpersonationMetadataResponse(
 ### Adım 5: Backend — TokenService Kaldırma
 
 **Dosyalar**:
+
 - `backend/Infrastructure/Authentication/TokenService.cs` → **SİL**
 - `backend/Application/Common/Interfaces/Authentication/ITokenService.cs` → **SİL**
 - `backend/Infrastructure/Authentication/AuthenticationServiceExtensions.cs` → `ITokenService` kaydını kaldır (varsa)
 
 **Neden?**
+
 - TokenService'in tek kullanıcısı `ImpersonateUserCommandHandler`'dı → Adım 4 ile bu bağımlılık kalktı
 - `MapIdentityApi` zaten `/login` ve `/refresh` endpoint'lerini sağlıyor
 - Bearer scheme **aktif kalıyor** (MapIdentityApi tarafından register ediliyor) → Postman, .http dosyaları, gelecekte mobile app hala Bearer kullanabilir
 
 **Kaldırılmayacak**:
+
 - ❌ Bearer scheme → `AddIdentityApiEndpoints` otomatik register ediyor
 - ❌ `/identity/login` (Bearer mode) → useCookies param olmadan çağırılınca hala bearer token döner
 - ❌ `/identity/refresh` → MapIdentityApi otomatik register ediyor
 
 **Güncellenecek**:
+
 - `IdentityServiceExtensions.cs` → Bearer token comment'lerini güncelle → Cookie auth referansı ekle
 
 ---
@@ -473,10 +489,12 @@ provideHttpClient(
 ```
 
 **Neden credentialsInterceptor ilk sırada?**
+
 - Tüm request'lere `withCredentials: true` eklemeli
 - Diğer interceptor'lardan önce çalışmalı ki cookie'ler gönderilsin
 
 **Neden `withXsrfConfiguration()` YOK?**
+
 - `UseAntiforgery()` Minimal API'larda JSON endpoint'lerini doğrulamadığı için backend'de antiforgery YOK
 - Angular'ın XSRF interceptor'ını aktifleştirmenin anlamı yok
 - `SameSite=Lax` zaten CSRF koruması sağlıyor
@@ -488,6 +506,7 @@ provideHttpClient(
 **Dosya**: `angular/src/app/core/auth/auth.service.ts`
 
 #### Kaldırılacaklar (tamamı):
+
 - `#accessToken` signal → Cookie'de, JavaScript erişimi yok
 - `#tokenExpiry` signal → Sliding expiration, frontend takibi gereksiz
 - `REFRESH_TOKEN_KEY`, `TOKEN_EXPIRY_KEY` → localStorage kullanımı bitti
@@ -503,7 +522,7 @@ provideHttpClient(
 #### Yeni AuthService:
 
 ```typescript
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class AuthService {
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
@@ -514,7 +533,9 @@ export class AuthService {
    * true iken interceptor 401'leri ignore eder (logout tetiklemez).
    */
   #initializing = false;
-  get isInitializing(): boolean { return this.#initializing; }
+  get isInitializing(): boolean {
+    return this.#initializing;
+  }
 
   /**
    * App başlangıcında session restore.
@@ -539,7 +560,8 @@ export class AuthService {
    * Sonra profile fetch ederiz.
    */
   login(email: string, password: string): Observable<UserProfileDto> {
-    return this.apiClient.login({ email, password }, true).pipe(  // useCookies=true
+    return this.apiClient.login({ email, password }, true).pipe(
+      // useCookies=true
       switchMap(() => this.fetchCurrentUserProfile()),
     );
   }
@@ -552,7 +574,7 @@ export class AuthService {
   logout(): void {
     // 1. Önce local state temizle — user hemen login sayfasını görsün
     this.sessionStore.clearSession();
-    this.router.navigate(['/login']);
+    this.router.navigate(["/login"]);
 
     // 2. Fire-and-forget: Backend'den cookie'yi de temizle
     this.apiClient.logout().subscribe();
@@ -582,6 +604,7 @@ export class AuthService {
 **Dosya**: `angular/src/app/core/auth/auth.interceptor.ts`
 
 #### Kaldırılacaklar:
+
 - `addTokenToRequest()` → Authorization header ekleme yok
 - `handle401Error()` → Refresh mekanizması yok
 - `SKIP_AUTH_ENDPOINTS` → Tüm endpoint'lere cookie gidiyor, skip gereksiz
@@ -603,7 +626,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // APP_INITIALIZER sırasında 401'leri ignore et — session restore başarısız oldu
         // Guard'lar zaten login'e yönlendirecek, interceptor burada logout tetiklemeli değil
         if (authService.isInitializing) {
-          throw error;  // Interceptor'dan geç, initialize()'daki catch yakalar
+          throw error; // Interceptor'dan geç, initialize()'daki catch yakalar
         }
 
         // Logout endpoint'ine giden 401'lerde sonsuz döngü riski var:
@@ -611,7 +634,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // Bu yüzden logout URL'si için skip ediyoruz
         try {
           const path = new URL(req.url, location.origin).pathname;
-          if (path.endsWith('/logout')) {
+          if (path.endsWith("/logout")) {
             throw error;
           }
         } catch {
@@ -640,6 +663,7 @@ function isApiRequest(url: string): boolean {
 ```
 
 **Neden bu kadar basit?**
+
 - Cookie browser tarafından otomatik gönderilir → Header eklemeye gerek yok
 - Sliding expiration → Refresh mekanizmasına gerek yok
 - 401 = cookie expired veya SecurityStamp değişti → Tek yapılacak şey logout
@@ -652,6 +676,7 @@ function isApiRequest(url: string): boolean {
 **Dosya**: `angular/src/app/core/auth/impersonation.service.ts`
 
 #### Kaldırılacaklar:
+
 - `ImpersonationSession` interface → Token alanları gereksiz (sadece metadata kalır)
 - `sessionStorage` token backup → Backend claim-based yönetiyor
 - `authService.setTokens()` çağrıları → Method zaten kaldırılacak
@@ -669,13 +694,13 @@ export interface ImpersonationMetadata {
   tenantName: string;
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class ImpersonationService {
   private readonly apiClient = inject(ImpersonationClient);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  private readonly IMPERSONATION_KEY = 'kuyumsmart_impersonation';
+  private readonly IMPERSONATION_KEY = "kuyumsmart_impersonation";
 
   /** Impersonation state — sessionStorage'dan restore edilir */
   readonly #isImpersonating = signal<boolean>(false);
@@ -718,10 +743,10 @@ export class ImpersonationService {
       }),
       // switchMap ile profile fetch — nested subscribe YOK
       switchMap(() => this.authService.fetchCurrentUserProfile()),
-      tap(() => this.router.navigate(['/'])),
+      tap(() => this.router.navigate(["/"])),
       catchError(() => {
         this.clearImpersonationState();
-        this.router.navigate(['/login']);
+        this.router.navigate(["/login"]);
         return EMPTY;
       }),
     );
@@ -732,16 +757,19 @@ export class ImpersonationService {
    * switchMap chain ile nested subscribe anti-pattern düzeltildi.
    */
   exitImpersonation(): void {
-    this.apiClient.exitImpersonation().pipe(
-      tap(() => this.clearImpersonationState()),
-      switchMap(() => this.authService.fetchCurrentUserProfile()),
-      tap(() => this.router.navigate(['/platform/tenants'])),
-      catchError(() => {
-        this.clearImpersonationState();
-        this.authService.logout();
-        return EMPTY;
-      }),
-    ).subscribe();
+    this.apiClient
+      .exitImpersonation()
+      .pipe(
+        tap(() => this.clearImpersonationState()),
+        switchMap(() => this.authService.fetchCurrentUserProfile()),
+        tap(() => this.router.navigate(["/platform/tenants"])),
+        catchError(() => {
+          this.clearImpersonationState();
+          this.authService.logout();
+          return EMPTY;
+        }),
+      )
+      .subscribe();
   }
 
   private clearImpersonationState(): void {
@@ -757,16 +785,19 @@ export class ImpersonationService {
 ### Adım 10: Backend — TokenService ve Bearer İlgili Kodu Temizleme
 
 **Silinecek dosyalar**:
+
 - `backend/Infrastructure/Authentication/TokenService.cs`
 - `backend/Application/Common/Interfaces/Authentication/ITokenService.cs`
 
 **Güncellenecek dosyalar**:
+
 - `backend/Infrastructure/DependencyInjection.cs` veya `AuthenticationServiceExtensions.cs` → `ITokenService` kaydını kaldır
 - `backend/Infrastructure/Identity/IdentityServiceExtensions.cs` → Bearer token comment'lerini güncelle, cookie referansı ekle
 - `backend/Application/Admin/Impersonate/ImpersonateUserCommand.cs` → `ITokenService` bağımlılığını kaldır (Adım 4'te zaten yapıldı)
 - `ImpersonationResponse.cs` → Token alanlarını kaldır veya `ImpersonationMetadataResponse` ile değiştir
 
 **Bearer scheme kalıyor** (kaldırılmayacak):
+
 - `AddIdentityApiEndpoints<ApplicationUser>()` hem Bearer hem Cookie scheme'ini register eder
 - `/identity/login` (useCookies param olmadan) hala Bearer token döner
 - Postman, .http dosyaları, API testing araçları Bearer kullanmaya devam edebilir
@@ -795,6 +826,7 @@ npm run build
 ```
 
 **NSwag sonrası kontrol edilecekler**:
+
 - `UsersClient.login()` methodu `useCookies?: boolean` parametresi almalı
 - `UsersClient.logout()` methodu eklenmeli
 - `ImpersonationClient.impersonateUser()` → dönüş tipi `ImpersonationMetadataResponse` olmalı (token alanları yok)
@@ -803,6 +835,7 @@ npm run build
 
 **NSwag response type sorunu**:
 `POST /login?useCookies=true` boş response döner. NSwag `AccessTokenResponse` dönüş tipi generate edebilir. Bu durumda:
+
 - `nswag.json`'da response type mapping kontrol et
 - Gerekirse NSwag config'te `operationResponseProcessors` ayarla
 - Veya Angular tarafında response'u ignore et (`switchMap(() => ...)`)
@@ -814,6 +847,7 @@ npm run build
 #### Backend Testleri:
 
 1. **Login cookie testi**:
+
    ```http
    POST /api/users/identity/login?useCookies=true
    Content-Type: application/json
@@ -823,6 +857,7 @@ npm run build
    ```
 
 2. **Cookie ile authenticated request**:
+
    ```http
    GET /api/users/profile
    Cookie: .KuyumSmart.Auth=<cookie_value>
@@ -830,6 +865,7 @@ npm run build
    ```
 
 3. **.NET 10 401/403 davranışı** (redirect YOK):
+
    ```http
    GET /api/users/profile
    # (Cookie yok)
@@ -837,6 +873,7 @@ npm run build
    ```
 
 4. **Logout testi**:
+
    ```http
    POST /api/users/logout
    Cookie: .KuyumSmart.Auth=<cookie_value>
@@ -844,6 +881,7 @@ npm run build
    ```
 
 5. **Impersonation testi**:
+
    ```http
    POST /api/admin/impersonation/5
    Cookie: .KuyumSmart.Auth=<superadmin_cookie>
@@ -862,12 +900,14 @@ npm run build
    ```
 
 6. **Cookie boyutu kontrolü**:
+
    ```
    DevTools → Application → Cookies → .KuyumSmart.Auth
    # Boyut < 3.5 KB olmalı (4KB limit)
    ```
 
 7. **SecurityStamp invalidation testi**:
+
    ```
    1. Login → cookie al
    2. Şifre değiştir (farklı client/endpoint)
@@ -883,6 +923,7 @@ npm run build
    ```
 
 #### Frontend Testleri:
+
 1. Login → Cookie set ediliyor mu? (DevTools → Application → Cookies)
 2. Page refresh → Session korunuyor mu? (profile yükleniyor mu?)
 3. 14 gün inaktivite → Cookie expire oluyor mu?
@@ -893,6 +934,7 @@ npm run build
 8. Concurrent tabs → Bir tab'da logout → diğer tab'da 401 → login'e yönleniyor mu?
 
 #### Güvenlik Kontrolü:
+
 - [ ] Cookie HttpOnly=true (JavaScript ile DOM'dan erişilemez)
 - [ ] Cookie Secure=true (sadece HTTPS) — dev'de SameAsRequest
 - [ ] Cookie SameSite=Lax (cross-site POST CSRF koruması)
@@ -909,55 +951,60 @@ npm run build
 ## Etkilenen Dosyalar Özeti
 
 ### Backend (Değişecek)
-| Dosya | İşlem |
-|---|---|
-| `Infrastructure/Identity/IdentityServiceExtensions.cs` | Cookie options + SecurityStampValidation |
-| `Infrastructure/DependencyInjection.cs` | Data Protection key persistence |
-| `Api/Endpoints/Users.cs` | Logout endpoint ekleme |
-| `Api/Endpoints/Admin/Impersonation.cs` | Cookie swap + claim-based exit endpoint |
-| `Application/Admin/Impersonate/ImpersonateUserCommand.cs` | TokenService → ClaimsPrincipal |
-| `Application/Admin/Impersonate/ImpersonationResponse.cs` | Token alanları → Metadata only |
+
+| Dosya                                                     | İşlem                                    |
+| --------------------------------------------------------- | ---------------------------------------- |
+| `Infrastructure/Identity/IdentityServiceExtensions.cs`    | Cookie options + SecurityStampValidation |
+| `Infrastructure/DependencyInjection.cs`                   | Data Protection key persistence          |
+| `Api/Endpoints/Users.cs`                                  | Logout endpoint ekleme                   |
+| `Api/Endpoints/Admin/Impersonation.cs`                    | Cookie swap + claim-based exit endpoint  |
+| `Application/Admin/Impersonate/ImpersonateUserCommand.cs` | TokenService → ClaimsPrincipal           |
+| `Application/Admin/Impersonate/ImpersonationResponse.cs`  | Token alanları → Metadata only           |
 
 ### Backend (Silinecek)
-| Dosya | Neden |
-|---|---|
-| `Infrastructure/Authentication/TokenService.cs` | Cookie auth'da gereksiz, tek kullanıcı impersonation'dı |
-| `Application/Common/Interfaces/Authentication/ITokenService.cs` | Implementasyonu silindi |
+
+| Dosya                                                           | Neden                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------- |
+| `Infrastructure/Authentication/TokenService.cs`                 | Cookie auth'da gereksiz, tek kullanıcı impersonation'dı |
+| `Application/Common/Interfaces/Authentication/ITokenService.cs` | Implementasyonu silindi                                 |
 
 ### Backend (DEĞİŞMEYECEK — Zaten Uygun)
-| Dosya | Neden |
-|---|---|
-| `Api/Extensions/CorsExtensions.cs` | `AllowCredentials()` + `ForwardedHeaders` zaten konfigüre |
-| `Api/Extensions/SecurityExtensions.cs` | Antiforgery eklenmeyecek, mevcut hali yeterli |
-| `Infrastructure/Authentication/ClaimsPrincipalExtensions.cs` | `ImpersonatorIdClaimType` zaten tanımlı |
-| `Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` | `TenantId` claim zaten ekleniyor |
+
+| Dosya                                                              | Neden                                                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------- |
+| `Api/Extensions/CorsExtensions.cs`                                 | `AllowCredentials()` + `ForwardedHeaders` zaten konfigüre |
+| `Api/Extensions/SecurityExtensions.cs`                             | Antiforgery eklenmeyecek, mevcut hali yeterli             |
+| `Infrastructure/Authentication/ClaimsPrincipalExtensions.cs`       | `ImpersonatorIdClaimType` zaten tanımlı                   |
+| `Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` | `TenantId` claim zaten ekleniyor                          |
 
 ### Frontend (Değişecek)
-| Dosya | İşlem |
-|---|---|
-| `app.config.ts` | credentialsInterceptor ekleme (withXsrf YOK) |
-| `auth.service.ts` | ~280 satır → ~60 satır (token management kaldır, isInitializing ekle) |
-| `auth.interceptor.ts` | ~154 satır → ~40 satır (refresh logic kaldır, init + logout skip ekle) |
-| `impersonation.service.ts` | ~180 satır → ~80 satır (token backup kaldır, switchMap chain) |
+
+| Dosya                      | İşlem                                                                  |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `app.config.ts`            | credentialsInterceptor ekleme (withXsrf YOK)                           |
+| `auth.service.ts`          | ~280 satır → ~60 satır (token management kaldır, isInitializing ekle)  |
+| `auth.interceptor.ts`      | ~154 satır → ~40 satır (refresh logic kaldır, init + logout skip ekle) |
+| `impersonation.service.ts` | ~180 satır → ~80 satır (token backup kaldır, switchMap chain)          |
 
 ### Otomatik Güncellenen
-| Dosya | İşlem |
-|---|---|
+
+| Dosya                    | İşlem            |
+| ------------------------ | ---------------- |
 | `core/api/api-client.ts` | NSwag regenerate |
 
 ---
 
 ## Risk Analizi
 
-| Risk | Etki | Olasılık | Mitigation |
-|---|---|---|---|
-| Cookie boyutu >4KB | Claims sığmaz, cookie rejected | Düşük | Claims minimal tut (UserId, TenantId, Roles, ImpersonatorId), test sırasında boyut ölç |
-| Cookie SameSite localhost sorunu | Dev ortamda cookie gitmez | Düşük | `SecurePolicy.SameAsRequest` kullan |
-| NSwag type mismatch | Frontend derlenmez | Orta | Backend çalışırken regenerate, sonra frontend |
-| Data Protection key kaybı | Deploy sonrası tüm kullanıcılar logout | Yüksek (eğer Adım 2 atlanırsa) | `PersistKeysToFileSystem` veya DB → Adım 2 |
-| Impersonation exit sırasında DB lookup başarısız | SuperAdmin session kaybı | Çok düşük | Error handling → forced logout → tekrar login |
-| `.NET 10 redirect davranışı` değişikliği sonraki versiyonlarda geri alınırsa | 302 redirect olur | Çok düşük | Breaking change olarak document edildi, geri alınması beklenmez |
-| Browser cookie kapasitesi | Farklı browser'larda cookie limit farklılığı | Çok düşük | Standard 4KB tüm modern browser'larda destekleniyor |
+| Risk                                                                         | Etki                                         | Olasılık                       | Mitigation                                                                             |
+| ---------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------- |
+| Cookie boyutu >4KB                                                           | Claims sığmaz, cookie rejected               | Düşük                          | Claims minimal tut (UserId, TenantId, Roles, ImpersonatorId), test sırasında boyut ölç |
+| Cookie SameSite localhost sorunu                                             | Dev ortamda cookie gitmez                    | Düşük                          | `SecurePolicy.SameAsRequest` kullan                                                    |
+| NSwag type mismatch                                                          | Frontend derlenmez                           | Orta                           | Backend çalışırken regenerate, sonra frontend                                          |
+| Data Protection key kaybı                                                    | Deploy sonrası tüm kullanıcılar logout       | Yüksek (eğer Adım 2 atlanırsa) | `PersistKeysToFileSystem` veya DB → Adım 2                                             |
+| Impersonation exit sırasında DB lookup başarısız                             | SuperAdmin session kaybı                     | Çok düşük                      | Error handling → forced logout → tekrar login                                          |
+| `.NET 10 redirect davranışı` değişikliği sonraki versiyonlarda geri alınırsa | 302 redirect olur                            | Çok düşük                      | Breaking change olarak document edildi, geri alınması beklenmez                        |
+| Browser cookie kapasitesi                                                    | Farklı browser'larda cookie limit farklılığı | Çok düşük                      | Standard 4KB tüm modern browser'larda destekleniyor                                    |
 
 ### Rollback Stratejisi
 
@@ -994,18 +1041,18 @@ Cookie auth'a geçiş **atomik değil** — hem backend hem frontend değişikli
 
 ## v1 → v2 Değişiklik Özeti
 
-| v1 | v2 | Neden |
-|---|---|---|
-| XSRF/Antiforgery var (Adım 2) | **Tamamen kaldırıldı** | UseAntiforgery() JSON API'larda hiçbir şey yapmaz |
-| `withXsrfConfiguration()` var | **Kaldırıldı** | Backend'de antiforgery yok, frontend XSRF header gereksiz |
-| `OnRedirectToLogin` override var | **Kaldırıldı** | .NET 10 otomatik 401/403 döndürür |
-| Backup cookie impersonation | **ImpersonatorUserId claim** | Cookie size riski yok, basit, ABP pattern |
-| Data Protection yok | **Adım 2 olarak eklendi** | Deploy sonrası cookie geçerliliği için zorunlu |
-| SecurityStampValidation yok | **5 dakika olarak eklendi** | SaaS için responsive session revocation |
-| APP_INITIALIZER sorunsuz | **isInitializing flag eklendi** | 401 → logout yarış durumu önlendi |
-| Nested subscribe var | **switchMap chain ile düzeltildi** | Angular best practice, hata yönetimi iyileştirildi |
-| Logout backend-first | **Local state first** | Responsive UX, backend fire-and-forget |
-| TokenService kararı belirsiz | **SİL (YAGNI)** | Bearer scheme MapIdentityApi tarafından zaten sağlanıyor |
+| v1                               | v2                                 | Neden                                                     |
+| -------------------------------- | ---------------------------------- | --------------------------------------------------------- |
+| XSRF/Antiforgery var (Adım 2)    | **Tamamen kaldırıldı**             | UseAntiforgery() JSON API'larda hiçbir şey yapmaz         |
+| `withXsrfConfiguration()` var    | **Kaldırıldı**                     | Backend'de antiforgery yok, frontend XSRF header gereksiz |
+| `OnRedirectToLogin` override var | **Kaldırıldı**                     | .NET 10 otomatik 401/403 döndürür                         |
+| Backup cookie impersonation      | **ImpersonatorUserId claim**       | Cookie size riski yok, basit, ABP pattern                 |
+| Data Protection yok              | **Adım 2 olarak eklendi**          | Deploy sonrası cookie geçerliliği için zorunlu            |
+| SecurityStampValidation yok      | **5 dakika olarak eklendi**        | SaaS için responsive session revocation                   |
+| APP_INITIALIZER sorunsuz         | **isInitializing flag eklendi**    | 401 → logout yarış durumu önlendi                         |
+| Nested subscribe var             | **switchMap chain ile düzeltildi** | Angular best practice, hata yönetimi iyileştirildi        |
+| Logout backend-first             | **Local state first**              | Responsive UX, backend fire-and-forget                    |
+| TokenService kararı belirsiz     | **SİL (YAGNI)**                    | Bearer scheme MapIdentityApi tarafından zaten sağlanıyor  |
 
 ---
 

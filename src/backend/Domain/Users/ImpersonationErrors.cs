@@ -40,4 +40,14 @@ public static class ImpersonationErrors
         "Impersonation.Token.GenerationFailed",
         "Kimlik doğrulama tokeni oluşturulamadı."
     );
+
+    public static readonly Error PrincipalCreationFailed = Error.Problem(
+        "Impersonation.Principal.CreationFailed",
+        "Kullanıcı kimlik principal'ı oluşturulamadı."
+    );
+
+    public static readonly Error NotImpersonating = Error.Validation(
+        "Impersonation.Exit.NotImpersonating",
+        "Bu oturum bir impersonation oturumu değil."
+    );
 }

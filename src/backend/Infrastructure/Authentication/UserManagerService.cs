@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +18,9 @@ internal sealed class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
     ApplicationDbContext dbContext,
-    ILogger<UserManagerService> logger
+    ILogger<UserManagerService> logger,
+    IUserClaimsPrincipalFactory<ApplicationUser> claimsPrincipalFactory,
+    SignInManager<ApplicationUser> signInManager
 ) : IUserManager
 {
     public async Task<IUser?> FindByEmailAsync(string email)
@@ -398,6 +402,53 @@ internal sealed class UserManagerService(
             .ToListAsync();
 
         return data.ToDictionary(x => (x.Year, x.Month), x => x.Count);
+    }
+
+    #endregion
+
+    #region Impersonation
+
+    public async Task<Result> SignInAsImpersonatedUserAsync(
+        int userId,
+        int impersonatorId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return Result.Failure(ImpersonationErrors.UserNotFound);
+
+        // Build full ClaimsPrincipal via Identity's factory (includes roles, security stamp, etc.)
+        var principal = await claimsPrincipalFactory.CreateAsync(user);
+
+        // Embed impersonator_id claim so ExitImpersonationCommand can restore the SuperAdmin session
+        if (principal.Identity is not ClaimsIdentity identity)
+            return Result.Failure(ImpersonationErrors.PrincipalCreationFailed);
+
+        identity.AddClaim(new Claim(ClaimsPrincipalExtensions.ImpersonatorIdClaimType, impersonatorId.ToString()));
+
+        // Session cookie (IsPersistent = false) — impersonation ends on browser close
+        await signInManager.Context.SignInAsync(
+            IdentityConstants.ApplicationScheme,
+            principal,
+            new AuthenticationProperties { IsPersistent = false }
+        );
+
+        return Result.Success();
+    }
+
+    public async Task<Result> SignInWithIdAsync(
+        int userId,
+        bool isPersistent,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return Result.Failure(ImpersonationErrors.UserNotFound);
+
+        await signInManager.SignInAsync(user, isPersistent);
+        return Result.Success();
     }
 
     #endregion

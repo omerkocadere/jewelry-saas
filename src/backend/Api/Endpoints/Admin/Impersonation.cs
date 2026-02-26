@@ -6,30 +6,40 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 
 /// <summary>
 /// Admin endpoints for user impersonation (SuperAdmin only).
-/// Allows SuperAdmin to login as any tenant user for support and debugging.
+/// Delegates all session management (cookie swap, exit) to Application layer commands.
 /// </summary>
 public class Impersonation : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
     {
-        // Apply SuperAdmin authorization to all endpoints in this group
-        groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
-
         groupBuilder
             .MapPost(ImpersonateUser, "{userId:int}")
-            .WithSummary("Login as another user")
-            .WithDescription(
-                "Generates bearer tokens for the specified user, allowing SuperAdmin to login as that user. "
-                    + "The generated tokens include an impersonator_id claim for audit purposes."
-            )
-            .Produces<ImpersonationResponse>(StatusCodes.Status200OK)
+            .WithSummary("Login as another user — sets impersonated cookie with impersonator_id claim")
+            .Produces<ImpersonationMetadataResponse>(StatusCodes.Status200OK)
             .Produces<ProblemDetails>(StatusCodes.Status403Forbidden)
-            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+
+        // Exit does NOT use SuperAdminPolicy — during impersonation the current identity
+        // is the impersonated user (no SuperAdmin role). Authorization is claim-based:
+        // ExitImpersonationCommandHandler checks ICurrentUser.ImpersonatorId.
+        groupBuilder
+            .MapPost(ExitImpersonation, "exit")
+            .WithSummary("Exit impersonation — restore SuperAdmin session via impersonator_id claim")
+            .Produces(StatusCodes.Status200OK)
+            .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
+            .RequireAuthorization();
     }
 
     private static async Task<IResult> ImpersonateUser(ISender sender, int userId)
     {
         var result = await sender.Send(new ImpersonateUserCommand(userId));
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> ExitImpersonation(ISender sender)
+    {
+        var result = await sender.Send(new ExitImpersonationCommand());
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }
