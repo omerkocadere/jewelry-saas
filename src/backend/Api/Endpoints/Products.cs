@@ -49,7 +49,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(CreateProduct, string.Empty)
             .WithSummary("Create a new product")
-            .DisableAntiforgery()
             .Produces<int>(201)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -58,7 +57,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
             .WithSummary("Update an existing product (including images)")
-            .DisableAntiforgery()
             .Produces(204)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
