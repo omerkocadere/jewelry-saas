@@ -1,7 +1,7 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '@core/auth';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state/session.store';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
@@ -37,7 +37,7 @@ import { UsersClient, InfoRequest, UpdateUserProfileCommand } from '../../core/a
 export class UserProfile {
   private readonly fb = inject(FormBuilder);
   private readonly apiClient = inject(UsersClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);

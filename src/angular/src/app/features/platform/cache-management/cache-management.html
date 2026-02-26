@@ -1,0 +1,211 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    title="Önbellek Yönetimi"
+    subtitle="Kayıtlı cache tag'lerini görüntüleyin ve önbelleği yönetin"
+  >
+    <ng-template #actions>
+      <p-button
+        label="Tümünü Temizle"
+        icon="pi pi-trash"
+        severity="danger"
+        (onClick)="clearAll()"
+        pTooltip="Tüm önbelleği temizler — veritabanı yükünde geçici artışa neden olabilir"
+        tooltipPosition="bottom"
+      />
+    </ng-template>
+  </app-page-header>
+
+  <!-- Info Banner -->
+  <p-message severity="info" icon="pi pi-info-circle">
+    Tenant-scoped tag'ler, her tenant için ayrı önbellek girdileri tutar.
+  </p-message>
+
+  <!-- Loading skeleton -->
+  @if (tagsResource.isLoading() && !tagsResource.value()) {
+    <p-card>
+      <div class="flex flex-col gap-3">
+        @for (_ of [1, 2, 3, 4, 5]; track $index) {
+          <p-skeleton height="2.5rem" />
+        }
+      </div>
+    </p-card>
+  }
+
+  <!-- Error state -->
+  @if (tagsResource.error(); as error) {
+    <p-message severity="error" icon="pi pi-exclamation-triangle">
+      Tag listesi yüklenirken hata oluştu. Lütfen tekrar deneyin.
+    </p-message>
+  }
+
+  <!-- Tags Table -->
+  @if (tagsResource.value(); as tags) {
+    <p-card>
+      <p-table
+        [value]="tags"
+        [tableStyle]="{ 'min-width': '40rem' }"
+        [rowHover]="true"
+        size="small"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" style="width: 3rem" class="text-center">#</th>
+            <th scope="col">Tag Adı</th>
+            <th scope="col" style="width: 12rem" class="text-center">Kapsam</th>
+            <th scope="col" style="width: 10rem" class="text-center">İşlem</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-tagInfo let-rowIndex="rowIndex">
+          <tr>
+            <!-- Row number -->
+            <td class="text-center text-muted-color">
+              {{ rowIndex + 1 }}
+            </td>
+
+            <!-- Tag name -->
+            <td>
+              <div class="flex items-center gap-2">
+                <i class="pi pi-tag text-primary"></i>
+                <span class="font-mono font-semibold">{{ tagInfo.tag }}</span>
+              </div>
+            </td>
+
+            <!-- Scope -->
+            <td class="text-center">
+              @if (tagInfo.isTenantScoped) {
+                <p-tag value="Tenant-Scoped" severity="warn" icon="pi pi-building" />
+              } @else {
+                <p-tag value="Global" severity="info" icon="pi pi-globe" />
+              }
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center">
+              @if (tagInfo.isTenantScoped) {
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  variant="text"
+                  size="small"
+                  pTooltip="Tenant ID girerek bu tag'in önbelleğini temizle"
+                  tooltipPosition="left"
+                  (onClick)="openTenantTagDialog(tagInfo)"
+                />
+              } @else {
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  variant="text"
+                  size="small"
+                  pTooltip="Bu tag'in önbelleğini temizle"
+                  tooltipPosition="left"
+                  (onClick)="clearGlobalTag(tagInfo)"
+                />
+              }
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="4" class="text-center py-8">
+              <div class="flex flex-col items-center gap-2 text-muted-color">
+                <i class="pi pi-inbox text-4xl"></i>
+                <span>Kayıtlı cache tag'i bulunamadı</span>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+
+    <!-- Summary -->
+    <div class="flex gap-4 text-sm text-muted-color">
+      <span>
+        <i class="pi pi-hashtag mr-1"></i>
+        Toplam: <strong>{{ tags.length }}</strong> tag
+      </span>
+      <span>
+        <i class="pi pi-building mr-1"></i>
+        Tenant-Scoped: <strong>{{ tenantScopedCount() }}</strong>
+      </span>
+      <span>
+        <i class="pi pi-globe mr-1"></i>
+        Global: <strong>{{ globalCount() }}</strong>
+      </span>
+    </div>
+  }
+</div>
+
+<!-- Tenant-Scoped Tag Clear Dialog -->
+<p-dialog
+  [visible]="!!selectedTenantTag()"
+  (visibleChange)="!$event && closeTenantTagDialog()"
+  [modal]="true"
+  [closable]="true"
+  [draggable]="false"
+  [resizable]="false"
+  styleClass="w-full max-w-lg"
+  header="Tenant Önbelleğini Temizle"
+>
+  @if (selectedTenantTag(); as tag) {
+    <div class="flex flex-col gap-4">
+      <!-- Info -->
+      <p-message severity="warn" icon="pi pi-exclamation-triangle">
+        Tenant-scoped tag'ler her tenant için ayrı cache entries tutar. Hangi tenant'a ait önbelleği
+        temizleyeceğinizi belirtin.
+      </p-message>
+
+      <!-- Tag preview -->
+      <div class="bg-surface-100 rounded-lg p-3 flex flex-col gap-1">
+        <span class="text-xs text-muted-color">Temizlenecek Tag</span>
+        <span class="font-mono font-semibold">
+          <i class="pi pi-tag mr-1 text-warning-color"></i>{{ tag.tag }}
+        </span>
+      </div>
+
+      <!-- Tenant ID input -->
+      <div class="flex flex-col gap-2">
+        <label for="tenantId" class="font-semibold">
+          Tenant ID <span class="text-red-500">*</span>
+        </label>
+        <p-inputnumber
+          inputId="tenantId"
+          [(ngModel)]="tenantIdInput"
+          [min]="1"
+          placeholder="örn: 5"
+          [showButtons]="false"
+          styleClass="w-full"
+        />
+        <small class="text-muted-color">Yalnızca belirtilen tenant'a ait önbellek silinir.</small>
+      </div>
+
+      <!-- Resolved tag preview -->
+      @if (resolvedTag(); as full) {
+        <div class="bg-red-50 border border-red-200 rounded-lg p-3 flex flex-col gap-1">
+          <span class="text-xs text-red-600 font-medium">Şunun önbelleği temizlenecek:</span>
+          <code class="font-mono text-sm text-red-700">{{ full }}</code>
+        </div>
+      }
+    </div>
+  }
+
+  <ng-template #footer>
+    <p-button
+      label="Vazgeç"
+      severity="secondary"
+      variant="outlined"
+      [disabled]="tenantTagClearing()"
+      (onClick)="closeTenantTagDialog()"
+    />
+    <p-button
+      label="Temizle"
+      icon="pi pi-trash"
+      severity="danger"
+      [loading]="tenantTagClearing()"
+      [disabled]="!resolvedTag()"
+      (onClick)="submitTenantTagClear()"
+    />
+  </ng-template>
+</p-dialog>

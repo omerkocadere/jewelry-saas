@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ProductImageDto } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
@@ -54,7 +54,7 @@ export class ProductImageUploadComponent {
   readonly loading = input<boolean>(false);
   readonly imagesChange = output<ImageChangeEvent>();
 
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
 
   // Single source of truth - all images (existing + new) in display order

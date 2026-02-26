@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { SessionStore } from '../state';
 import { PERMISSIONS } from '../constants/permissions';
-import { ConfirmationHelper, MessageHelper } from '../services';
+import { ConfirmDialogHelper, ToastHelper } from '../services';
 import { BusyStore, ErrorStore } from '../ui';
 @Injectable({
   providedIn: 'root', // Singleton: Same instance everywhere
@@ -12,9 +12,9 @@ export class CoreContext {
   // Services are public so components can access them
   readonly session = inject(SessionStore);
   readonly busy = inject(BusyStore);
-  readonly msg = inject(MessageHelper);
+  readonly msg = inject(ToastHelper);
   readonly error = inject(ErrorStore);
-  readonly confirm = inject(ConfirmationHelper);
+  readonly confirm = inject(ConfirmDialogHelper);
 
   // ============ CONSTANTS ============
   readonly PERMISSIONS = PERMISSIONS;

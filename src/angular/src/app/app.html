@@ -3,7 +3,7 @@
 
 <!-- 1. Custom Global Dialog (Managed by DialogStore) -->
 <p-dialog
-  [visible]="dialog.visible()"
+  [visible]="globalDialogHelper.visible()"
   [modal]="true"
   [resizable]="false"
   [draggable]="false"
@@ -12,49 +12,36 @@
   [showHeader]="false"
 >
   <div class="relative">
-    <app-decorative-line [color]="dialog.severity()" />
+    <app-decorative-line [color]="globalDialogHelper.severity()" />
 
     <div class="p-4">
       <!-- Icon Container -->
       <div
         class="w-20 h-20 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
       >
-        @switch (dialog.severity()) {
-          @case ('error') {
-            <i class="pi pi-times-circle text-4xl text-red-500"></i>
-          }
-          @case ('warn') {
-            <i class="pi pi-exclamation-triangle text-4xl text-yellow-500"></i>
-          }
-          @case ('info') {
-            <i class="pi pi-info-circle text-4xl text-blue-500"></i>
-          }
-          @case ('success') {
-            <i class="pi pi-check-circle text-4xl text-green-500"></i>
-          }
-          @case ('help') {
-            <i class="pi pi-question-circle text-4xl text-purple-500"></i>
-          }
-        }
+        <i class="text-4xl" [class]="globalDialogIcon() + ' ' + globalDialogSeverityColor()"></i>
       </div>
 
       <!-- Header -->
-      <h2 class="text-2xl font-bold text-slate-800 mb-3">{{ dialog.header() }}</h2>
+      <h2 class="text-2xl font-bold text-slate-800 mb-3">{{ globalDialogHelper.header() }}</h2>
 
       <!-- Message -->
-      <p class="text-slate-500 mb-8 font-light leading-relaxed">{{ dialog.message() }}</p>
-
-      <!-- Footer Button -->
-      <p-button
-        label="Tamam"
-        icon="pi pi-check"
-        (onClick)="dialog.close()"
-        [autofocus]="true"
-        fluid
-        styleClass="justify-center"
-      />
+      <p class="text-slate-500 font-light leading-relaxed">
+        {{ globalDialogHelper.message() }}
+      </p>
     </div>
   </div>
+
+  <ng-template #footer>
+    <p-button
+      label="Tamam"
+      icon="pi pi-check"
+      (onClick)="globalDialogHelper.close()"
+      [autofocus]="true"
+      fluid
+      class="justify-center"
+    />
+  </ng-template>
 </p-dialog>
 
 <!-- 2. Toast Messages (Managed by MessageHelper) -->
@@ -68,9 +55,9 @@
   }"
 />
 
-<!-- 3. Confirm Dialog (Managed by ConfirmationHelper) -->
+<!-- 3. Confirm Dialog (Managed by confirmDialogHelper) -->
 <p-dialog
-  [visible]="confirmationHelper.visible()"
+  [visible]="confirmDialogHelper.visible()"
   [modal]="true"
   [closable]="false"
   [closeOnEscape]="false"
@@ -80,63 +67,46 @@
   styleClass="max-w-md overflow-hidden"
   contentStyleClass="p-0"
   [showHeader]="false"
-  (visibleChange)="!confirmationHelper.loading() && confirmationHelper.onReject()"
 >
+  @let config = confirmDialogHelper.config();
   <div class="relative">
-    <app-decorative-line [color]="confirmationHelper.config()?.severity || 'info'" />
+    <app-decorative-line [color]="config?.severity || 'info'" />
 
     <div class="flex flex-col items-center p-8 bg-white rounded-b-lg">
       <!-- Icon Container -->
       <div
         class="w-16 h-16 bg-slate-50 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-sm"
       >
-        @switch (confirmationHelper.config()?.severity) {
-          @case ('error') {
-            <i class="pi pi-exclamation-triangle text-3xl text-red-500"></i>
-          }
-          @case ('warn') {
-            <i class="pi pi-exclamation-triangle text-3xl text-yellow-500"></i>
-          }
-          @case ('info') {
-            <i class="pi pi-info-circle text-3xl text-blue-500"></i>
-          }
-          @case ('success') {
-            <i class="pi pi-check-circle text-3xl text-green-500"></i>
-          }
-          @case ('help') {
-            <i class="pi pi-question-circle text-3xl text-purple-500"></i>
-          }
-        }
+        <i class="text-3xl" [class]="confirmationIcon() + ' ' + confirmationSeverityColor()"></i>
       </div>
 
       <!-- Header -->
       <h2 class="text-2xl font-bold text-slate-800 mb-3">
-        {{ confirmationHelper.config()?.header }}
+        {{ config?.header }}
       </h2>
 
       <!-- Message -->
-      <p class="text-slate-500 mb-6">
-        {{ confirmationHelper.config()?.message }}
+      <p class="text-slate-500">
+        {{ config?.message }}
       </p>
-
-      <!-- Buttons - Sağa Hizalı -->
-      <div class="flex items-center gap-3 justify-end w-full">
-        <p-button
-          label="Vazgeç"
-          icon="pi pi-times"
-          [outlined]="true"
-          severity="secondary"
-          [disabled]="confirmationHelper.loading()"
-          (onClick)="confirmationHelper.onReject()"
-        />
-        <p-button
-          [label]="confirmationHelper.config()?.acceptLabel || 'Onayla'"
-          [icon]="confirmationHelper.config()?.acceptIcon || 'pi pi-check'"
-          [severity]="confirmationHelper.config()?.acceptSeverity || 'primary'"
-          [loading]="confirmationHelper.loading()"
-          (onClick)="confirmationHelper.onAccept()"
-        />
-      </div>
     </div>
   </div>
+
+  <ng-template #footer>
+    <p-button
+      label="Vazgeç"
+      icon="pi pi-times"
+      [outlined]="true"
+      severity="secondary"
+      [disabled]="confirmDialogHelper.loading()"
+      (onClick)="confirmDialogHelper.onReject()"
+    />
+    <p-button
+      [label]="config?.acceptLabel || 'Onayla'"
+      [icon]="config?.acceptIcon || 'pi pi-check'"
+      [severity]="config?.acceptSeverity || 'primary'"
+      [loading]="confirmDialogHelper.loading()"
+      (onClick)="confirmDialogHelper.onAccept()"
+    />
+  </ng-template>
 </p-dialog>

@@ -3,14 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { ProblemDetails } from '@core/api/api-client';
 import { ErrorCodes } from '@core/constants';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
-import { DialogStore, ErrorStore } from '@core/ui';
+import { GlobalDialogHelper, ErrorStore } from '@core/ui';
 
 @Injectable({ providedIn: 'root' })
 export class ApiErrorHandlerService {
-  private readonly msg = inject(MessageHelper);
-  private readonly dialog = inject(DialogStore);
+  private readonly msg = inject(ToastHelper);
+  private readonly dialog = inject(GlobalDialogHelper);
   private readonly errorStore = inject(ErrorStore);
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);

@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, input, model, output, signal } from '@an
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TenantsClient, TenantDto } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -32,7 +32,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
 export class TenantFormDialog {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(TenantsClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly errorStore = inject(ErrorStore);
 

@@ -10,7 +10,7 @@ import {
   ProblemDetails,
 } from '@core/api/api-client';
 import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
-import { MessageHelper } from '@core/services/message.helper';
+import { ToastHelper } from '@core/services/toast.helper';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -35,7 +35,7 @@ import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, star
 export class ShortCodeUtility {
   private readonly fb = inject(FormBuilder);
   private readonly client = inject(ShortCodesClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
 
   // Decode Section
   readonly decodeForm = this.fb.group({

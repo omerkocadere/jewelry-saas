@@ -5,7 +5,7 @@
  */
 
 export * from './busy.store';
-export * from './dialog.store';
+export * from '../services/global-dialog.helper';
 export * from './error.store';
 export * from './table.state';
 export * from './table-state.directive';

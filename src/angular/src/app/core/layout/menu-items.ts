@@ -109,6 +109,12 @@ export function getMenuItems(
           description: 'Kısa kodları çöz ve yönet',
           routerLink: '/platform/shortcode-utility',
         },
+        {
+          label: 'Önbellek Yönetimi',
+          icon: 'pi pi-server',
+          description: "Cache tag'lerini görüntüle ve temizle",
+          routerLink: '/platform/cache',
+        },
       ],
     });
   }

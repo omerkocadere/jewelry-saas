@@ -3,7 +3,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { UsersClient, SubscriptionsClient, UserProfileDto } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
-import { ConfirmationHelper, MessageHelper } from '@core/services';
+import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
@@ -50,8 +50,8 @@ import { UserFormDialog } from './user-form-dialog/user-form-dialog';
 export class UserManagement {
   private readonly apiClient = inject(UsersClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
-  private readonly confirmationHelper = inject(ConfirmationHelper);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  private readonly messageHelper = inject(ToastHelper);
   private readonly impersonationService = inject(ImpersonationService);
   readonly sessionStore = inject(SessionStore);
 

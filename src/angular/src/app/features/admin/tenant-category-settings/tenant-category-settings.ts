@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CategoryDto, TenantCategorySettingsClient } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
-import { ConfirmationHelper } from '@core/services/confirmation.helper';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -36,7 +36,7 @@ interface CategorySettingRow {
 export class TenantCategorySettingsComponent {
   private readonly api = inject(TenantCategorySettingsClient);
   private readonly lookup = inject(LookupDataService);
-  private readonly confirmationHelper = inject(ConfirmationHelper);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
 
   showDialog = signal(false);
   editingCategory = signal<CategoryDto | null>(null);

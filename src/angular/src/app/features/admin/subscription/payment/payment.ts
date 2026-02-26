@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SubscriptionsClient } from '@core/api/api-client';
-import { MessageHelper } from '@core/services';
+import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { PageHeaderComponent } from '@shared/ui';
@@ -34,7 +34,7 @@ import {
 })
 export class SubscriptionPayment {
   private readonly apiClient = inject(SubscriptionsClient);
-  private readonly messageHelper = inject(MessageHelper);
+  private readonly messageHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
 
   // Bank details for manual payment (manual transfer to company account)

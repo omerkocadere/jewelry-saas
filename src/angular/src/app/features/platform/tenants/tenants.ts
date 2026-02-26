@@ -7,7 +7,7 @@ import {
   SubscriptionStatus,
   TenantDto,
 } from '@core/api/api-client';
-import { ConfirmationHelper } from '@core/services';
+import { ConfirmDialogHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { UserManagement } from '@features/admin/user-management/user-management';
@@ -57,7 +57,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 export class Tenants implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(TenantsClient);
-  private readonly confirmation = inject(ConfirmationHelper);
+  private readonly confirmation = inject(ConfirmDialogHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
 
   readonly filterForm = this.fb.group({
