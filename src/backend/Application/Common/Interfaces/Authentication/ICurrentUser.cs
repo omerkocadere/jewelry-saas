@@ -22,4 +22,10 @@ public interface ICurrentUser
     /// Null for SuperAdmin users who don't belong to a specific tenant.
     /// </summary>
     int? TenantId { get; }
+
+    /// <summary>
+    /// The impersonator's user ID if this is an impersonated session; otherwise null.
+    /// Set via impersonator_id claim embedded during impersonation cookie swap.
+    /// </summary>
+    int? ImpersonatorId { get; }
 }
