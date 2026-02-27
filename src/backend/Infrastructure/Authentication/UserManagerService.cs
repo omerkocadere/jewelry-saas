@@ -195,7 +195,8 @@ internal sealed class UserManagerService(
         string firstName,
         string lastName,
         string? phoneNumber,
-        string email
+        string email,
+        string? preferredLanguage = null
     )
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
@@ -204,7 +205,7 @@ internal sealed class UserManagerService(
             return Result.Failure<IUser>(UserErrors.NotFoundById);
         }
 
-        return await UpdateUserProfileAsync(user, firstName, lastName, phoneNumber, email);
+        return await UpdateUserProfileAsync(user, firstName, lastName, phoneNumber, email, preferredLanguage);
     }
 
     public async Task<Result<IUser>> UpdateUserProfileAsync(
@@ -212,7 +213,8 @@ internal sealed class UserManagerService(
         string firstName,
         string lastName,
         string? phoneNumber,
-        string email
+        string email,
+        string? preferredLanguage = null
     )
     {
         if (user is not ApplicationUser appUser)
@@ -266,6 +268,10 @@ internal sealed class UserManagerService(
         appUser.FirstName = firstName;
         appUser.LastName = lastName;
         appUser.PhoneNumber = phoneNumber;
+        if (preferredLanguage is not null)
+        {
+            appUser.PreferredLanguage = preferredLanguage;
+        }
 
         // Update other fields (FirstName, LastName, PhoneNumber)
         var result = await userManager.UpdateAsync(appUser);

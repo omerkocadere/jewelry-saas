@@ -3,7 +3,13 @@ namespace KuyumSmart.Application.Users.UpdateProfile;
 /// <summary>
 /// Command to update authenticated user's profile information.
 /// </summary>
-public record UpdateUserProfileCommand(string FirstName, string LastName, string? PhoneNumber, string Email) : ICommand;
+public record UpdateUserProfileCommand(
+    string FirstName,
+    string LastName,
+    string? PhoneNumber,
+    string Email,
+    string? PreferredLanguage
+) : ICommand;
 
 /// <summary>
 /// Handler for UpdateUserProfileCommand.
@@ -19,7 +25,8 @@ public class UpdateUserProfileCommandHandler(IUserManager userManager, ICurrentU
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
-            request.Email
+            request.Email,
+            request.PreferredLanguage
         );
 
         return result.IsSuccess ? Result.Success() : Result.Failure(result.Error);

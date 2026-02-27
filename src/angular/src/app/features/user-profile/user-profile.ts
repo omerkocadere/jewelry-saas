@@ -94,6 +94,7 @@ export class UserProfile {
       lastName: form.value.lastName!,
       phoneNumber: form.value.phoneNumber || null,
       email: form.value.email!,
+      preferredLanguage: this.userProfile()?.preferredLanguage ?? null,
     };
 
     const emailChanged = form.value.email !== this.userProfile()?.email;
