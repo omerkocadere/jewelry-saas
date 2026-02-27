@@ -13,7 +13,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Http.Features" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
-    <PackageReference Include="My.Extensions.Localization.Json" />
     <PackageReference Include="System.Linq.Dynamic.Core" />
   </ItemGroup>
 </Project>

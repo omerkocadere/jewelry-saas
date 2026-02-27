@@ -2,21 +2,21 @@ namespace KuyumSmart.Domain.Products;
 
 public static class ProductErrors
 {
-    public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Ürün bulunamadı.");
+    public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Product not found.");
 
     public static readonly Error GetByShortCodeNotFound = Error.NotFound(
         "Product.GetByShortCode.NotFound",
-        "Belirtilen kısa kod için ürün bulunamadı."
+        "No product found for the specified short code."
     );
 
     public static readonly Error GetByShortCodeDemoNotFound = Error.NotFound(
         "Product.GetByShortCodeDemo.NotFound",
-        "Belirtilen kısa kod için ürün bulunamadı."
+        "No product found for the specified short code."
     );
 
     public static readonly Error NotPublic = Error.Forbidden(
         "Product.GetByShortCode.NotPublic",
-        "Bu ürün herkese açık değil. Lütfen mağaza sahibiyle iletişime geçin."
+        "This product is not publicly accessible. Please contact the store owner."
     );
 
     /// <summary>
@@ -26,83 +26,98 @@ public static class ProductErrors
     /// </summary>
     public static readonly Error QrCodeProductNotFound = Error.NotFound(
         "Product.GetByShortCode.QrCodeNotFound",
-        "Ürün bulunamadı."
+        "Product not found."
     );
 
-    public static Error NotFound(int id) => Error.NotFound("Product.NotFound", $"{id} numaralı ürün bulunamadı.");
+    public static Error NotFound(int id) =>
+        Error.NotFound("Product.NotFound", "Product with ID {0} was not found.", id);
 
     public static Error CreateCodeAlreadyExists(string code) =>
-        Error.Conflict("Product.Create.CodeAlreadyExists", $"'{code}' kodlu ürün zaten mevcut.");
+        Error.Conflict("Product.Create.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
 
     public static Error UpdateCodeAlreadyExists(string code) =>
-        Error.Conflict("Product.Update.CodeAlreadyExists", $"'{code}' kodlu ürün zaten mevcut.");
+        Error.Conflict("Product.Update.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
 
     public static readonly Error SuperAdminCannotCreateProduct = Error.Forbidden(
         "Product.Create.SuperAdminCannotCreate",
-        "SuperAdmin ürün oluşturamaz. Sadece mağaza yöneticileri kendi mağazaları için ürün ekleyebilir."
+        "SuperAdmin cannot create products. Only store managers can add products for their own stores."
     );
 
     public static readonly Error SuperAdminCannotUpdateProduct = Error.Forbidden(
         "Product.Update.SuperAdminCannotUpdate",
-        "SuperAdmin ürün güncelleyemez. Sadece mağaza yöneticileri kendi ürünlerini yönetebilir."
+        "SuperAdmin cannot update products. Only store managers can manage their own products."
     );
 
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",
-        "Kategori bulunamadı."
+        "Category not found."
     );
 
     public static readonly Error CreateCategoryNotFound = Error.NotFound(
         "Product.Create.CategoryNotFound",
-        "Kategori bulunamadı."
+        "Category not found."
     );
 
     public static readonly Error CreateStoreNotFound = Error.NotFound(
         "Product.Create.StoreNotFound",
-        "Mağaza bulunamadı."
+        "Store not found."
     );
 
     public static Error ImageNotFoundInRemaining(int imageId) =>
         Error.Validation(
             "Product.Update.ImageNotFound",
-            $"{imageId} numaralı resim kalan resimler arasında bulunamadı."
+            "Image with ID {0} was not found in remaining images.",
+            imageId
         );
 
     public static readonly Error InvalidImageOrderFormat = Error.Validation(
         "Product.Update.InvalidImageOrderFormat",
-        "Geçersiz resim sıralama formatı. Format: 'existing:X' veya 'new:X' olmalıdır."
+        "Invalid image order format. Format must be 'existing:X' or 'new:X'."
     );
 
     // Restore errors
     public static Error RestoreAlreadyPermanentlyDeleted(int id) =>
         Error.Validation(
             "Product.Restore.AlreadyPermanentlyDeleted",
-            $"{id} numaralı ürün kalıcı olarak silinmiş, geri getirilemez."
+            "Product with ID {0} has been permanently deleted and cannot be restored.",
+            id
         );
 
     public static Error RestoreNotInTrash(int id) =>
-        Error.Validation("Product.Restore.NotInTrash", $"{id} numaralı ürün çöp kutusunda değil, geri getirilemez.");
+        Error.Validation(
+            "Product.Restore.NotInTrash",
+            "Product with ID {0} is not in the trash and cannot be restored.",
+            id
+        );
 
     public static Error RestorePeriodExpired(int id) =>
         Error.Validation(
             "Product.Restore.PeriodExpired",
-            $"{id} numaralı ürün için geri getirme süresi (30 gün) dolmuş."
+            "The restore period (30 days) for product with ID {0} has expired.",
+            id
         );
 
     // Permanent delete errors
     public static Error PermanentDeleteAlreadyDeleted(int id) =>
-        Error.Validation("Product.PermanentDelete.AlreadyDeleted", $"{id} numaralı ürün zaten kalıcı olarak silinmiş.");
+        Error.Validation(
+            "Product.PermanentDelete.AlreadyDeleted",
+            "Product with ID {0} has already been permanently deleted.",
+            id
+        );
 
     public static Error PermanentDeleteNotInTrash(int id) =>
         Error.Validation(
             "Product.PermanentDelete.NotInTrash",
-            $"{id} numaralı ürün çöp kutusunda değil, kalıcı olarak silinemez."
+            "Product with ID {0} is not in the trash and cannot be permanently deleted.",
+            id
         );
 
     // Image deletion errors
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
         Error.Problem(
             "Product.Update.ImageDeletionPartialFailure",
-            $"Resim silme başarısız: {failedCount}/{totalCount} resim silinemedi. İşlem iptal edildi. Lütfen tekrar deneyin."
+            "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
+            failedCount,
+            totalCount
         );
 }

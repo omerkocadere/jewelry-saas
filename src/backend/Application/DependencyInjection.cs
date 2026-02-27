@@ -4,7 +4,6 @@ using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using My.Extensions.Localization.Json;
 
 namespace KuyumSmart.Application;
 
@@ -13,10 +12,6 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         var assembly = Assembly.GetExecutingAssembly();
-
-        // JSON localization — replaces .resx with flat JSON key-value files
-        // Files: Application/Resources/Common/Localization/SharedErrors.{culture}.json
-        services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
 
         // Mapster - Register all IRegister implementations
         TypeAdapterConfig.GlobalSettings.Scan(assembly);

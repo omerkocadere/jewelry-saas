@@ -1,4 +1,5 @@
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using Serilog;
 
@@ -36,6 +37,10 @@ builder.Services.AddCorsPolicy(builder.Configuration);
 builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();
+
+// Configure CustomResults with the singleton IErrorLocalizer so all endpoint handlers
+// get localized error responses without needing IErrorLocalizer injected per-handler.
+CustomResults.Configure(app.Services.GetRequiredService<IErrorLocalizer>());
 
 // Seed database (roles and SuperAdmin)
 await DatabaseSeeder.SeedAsync(app.Services);

@@ -1,32 +1,60 @@
 namespace KuyumSmart.Domain.Common;
 
-public record Error
+public record Error(string Code, string Description, ErrorType Type)
 {
     public static readonly Error None = new(string.Empty, string.Empty, ErrorType.Failure);
     public static readonly Error NullValue = new("General.Null", "Null value was provided", ErrorType.Failure);
 
-    public Error(string code, string description, ErrorType type)
+    /// <summary>
+    /// Optional parameters for string.Format interpolation in localized messages.
+    /// Use indices {0}, {1}, … in JSON resource values.
+    /// </summary>
+    public object[]? Parameters { get; init; }
+
+    /// <summary>
+    /// Formats <paramref name="template"/> by substituting <see cref="Parameters"/> at indices {0}, {1}, …
+    /// Falls back to the raw template on <see cref="FormatException"/> (malformed translation strings).
+    /// </summary>
+    public string FormatMessage(string template) =>
+        Parameters is { Length: > 0 } ? SafeFormat(template, Parameters) : template;
+
+    private static string SafeFormat(string template, object[] parameters)
     {
-        Code = code;
-        Description = description;
-        Type = type;
+        try
+        {
+            return string.Format(template, parameters);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
     }
 
-    public string Code { get; }
-    public string Description { get; }
-    public ErrorType Type { get; }
+    private static Error Create(
+        string code,
+        string description,
+        ErrorType type,
+        params ReadOnlySpan<object> parameters
+    ) => new(code, description, type) { Parameters = parameters.Length > 0 ? parameters.ToArray() : null };
 
-    public static Error Failure(string code, string description) => new(code, description, ErrorType.Failure);
+    public static Error Failure(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Failure, parameters);
 
-    public static Error NotFound(string code, string description) => new(code, description, ErrorType.NotFound);
+    public static Error NotFound(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.NotFound, parameters);
 
-    public static Error Problem(string code, string description) => new(code, description, ErrorType.Problem);
+    public static Error Problem(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Problem, parameters);
 
-    public static Error Validation(string code, string description) => new(code, description, ErrorType.Validation);
+    public static Error Validation(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Validation, parameters);
 
-    public static Error Conflict(string code, string description) => new(code, description, ErrorType.Conflict);
+    public static Error Conflict(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Conflict, parameters);
 
-    public static Error Unauthorized(string code, string description) => new(code, description, ErrorType.Unauthorized);
+    public static Error Unauthorized(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Unauthorized, parameters);
 
-    public static Error Forbidden(string code, string description) => new(code, description, ErrorType.Forbidden);
+    public static Error Forbidden(string code, string description, params ReadOnlySpan<object> parameters) =>
+        Create(code, description, ErrorType.Forbidden, parameters);
 }

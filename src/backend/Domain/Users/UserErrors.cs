@@ -75,7 +75,7 @@ public static class UserErrors
     public static readonly Error NotFound = Error.NotFound("User.Get.NotFound", "Kullanıcı bulunamadı.");
 
     public static Error NotFoundWithId(int userId) =>
-        Error.NotFound("User.Get.NotFoundById", $"ID {userId} ile kullanıcı bulunamadı.");
+        Error.NotFound("User.Get.NotFoundById", "User with ID {0} was not found.", userId);
 
     public static readonly Error NotFoundById = Error.NotFound(
         "User.Get.NotFoundById",

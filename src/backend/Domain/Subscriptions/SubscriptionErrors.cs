@@ -67,7 +67,8 @@ public static class SubscriptionErrors
     public static Error BillingCycleAlreadySet(BillingCycle billingCycle) =>
         Error.Validation(
             "Subscription.BillingCycle.AlreadySet",
-            $"Subscription zaten {billingCycle} faturalama döngüsünde."
+            "Subscription is already set to {0} billing cycle.",
+            billingCycle
         );
 
     // Cancellation errors
@@ -152,24 +153,32 @@ public static class SubscriptionErrors
     public static Error UserLimitReached(int current, int max) =>
         Error.Forbidden(
             "Subscription.Limit.UsersReached",
-            $"Kullanıcı limiti aşıldı ({current}/{max}). Daha fazla kullanıcı eklemek için paketinizi yükseltin."
+            "User limit reached ({0}/{1}). Upgrade your plan to add more users.",
+            current,
+            max
         );
 
     public static Error StoreLimitReached(int current, int max) =>
         Error.Forbidden(
             "Subscription.Limit.StoresReached",
-            $"Mağaza limiti aşıldı ({current}/{max}). Daha fazla mağaza eklemek için paketinizi yükseltin."
+            "Store limit reached ({0}/{1}). Upgrade your plan to add more stores.",
+            current,
+            max
         );
 
     public static Error ProductLimitReached(int current, int max) =>
         Error.Forbidden(
             "Subscription.Limit.ProductsReached",
-            $"Ürün limiti aşıldı ({current}/{max}). Daha fazla ürün eklemek için paketinizi yükseltin."
+            "Product limit reached ({0}/{1}). Upgrade your plan to add more products.",
+            current,
+            max
         );
 
     public static Error FeatureNotAvailable(string featureName, SubscriptionPlan requiredPlan) =>
         Error.Forbidden(
             "Subscription.Limit.FeatureNotAvailable",
-            $"'{featureName}' özelliği mevcut pakette kullanılamaz. {requiredPlan} veya üzeri bir pakete geçin."
+            "Feature '{0}' is not available on your current plan. Upgrade to {1} or higher.",
+            featureName,
+            requiredPlan
         );
 }
