@@ -1,5 +1,4 @@
 using KuyumSmart.Infrastructure.Data;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,9 +25,7 @@ public static class IdentityServiceExtensions
     /// "We recommend using cookies for browser-based apps instead of tokens
     /// because the browser handles cookies without exposing them to JavaScript."
     /// </summary>
-    public static IServiceCollection AddIdentityServices(
-        this IServiceCollection services,
-        IHostEnvironment environment)
+    public static IServiceCollection AddIdentityServices(this IServiceCollection services, IHostEnvironment environment)
     {
         services
             .AddIdentityApiEndpoints<ApplicationUser>(options =>
@@ -91,21 +88,15 @@ public static class IdentityServiceExtensions
             // HttpOnly: Default: true — JavaScript cannot access this cookie (XSS protection).
             // Not set explicitly — the default is correct and sufficient.
 
-            // Default: CookieSecurePolicy.SameAsRequest
-            // Production: Always → cookie only sent over HTTPS
-            // Development: SameAsRequest → HTTP also works (no HTTPS required locally)
-            options.Cookie.SecurePolicy = environment.IsDevelopment()
-                ? CookieSecurePolicy.SameAsRequest
-                : CookieSecurePolicy.Always;
-
-            // Default: SameSiteMode.Lax
-            // Lax blocks cross-site POST — this IS our CSRF protection strategy.
-            // We intentionally do NOT use antiforgery tokens because:
-            //   1. UseAntiforgery() does not validate [FromBody] JSON endpoints in Minimal API
-            //   2. SameSite=Lax + JSON Content-Type already prevents CSRF attacks
-            //   3. Angular's withXsrfConfiguration() doesn't work cross-origin (different port)
-            // Strict would break external link navigation (user loses auth context).
-            options.Cookie.SameSite = SameSiteMode.Lax;
+            // Production: SameSite=Lax — frontend and API are same-origin, cross-origin Fetch doesn't occur.
+            // Development: SameSite=None — frontend (localhost:4201) and API (api.kuyumsmart.com) are
+            //   different origins. Lax blocks cross-origin Fetch → every request returns 401.
+            //   SameSite=None requires Secure=true — browsers silently reject it without the Secure flag.
+            // SecurePolicy.Always: API is always behind HTTPS (Cloudflare in dev, infra in prod).
+            //   Cloudflare may terminate TLS and forward HTTP internally — SameAsRequest would see
+            //   HTTP and skip the Secure flag, breaking SameSite=None silently in dev.
+            options.Cookie.SameSite = environment.IsDevelopment() ? SameSiteMode.None : SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 
             // ─── Session lifetime ──────────────────────────────────────────────
 

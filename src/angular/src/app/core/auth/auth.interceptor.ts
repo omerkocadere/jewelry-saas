@@ -4,29 +4,17 @@ import {
   HttpHandlerFn,
   HttpInterceptorFn,
   HttpRequest,
+  HttpStatusCode,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { environment } from '@environments/environment';
-import { EMPTY, Observable, catchError, filter, switchMap, take } from 'rxjs';
+import { EMPTY, Observable, catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
 /**
- * Auth endpoints that don't require authorization header.
- */
-const SKIP_AUTH_ENDPOINTS = ['/login', '/register', '/refresh'] as const;
-
-/**
- * Authentication Interceptor
+ * Authentication Interceptor — Cookie-based, simplified
  *
- * Responsibilities:
- * 1. Adds Authorization: Bearer <token> header to API requests
- * 2. Handles 401 responses by attempting token refresh
- * 3. Queues requests while refresh is in progress
- * 4. Calls logout() if refresh fails (redirects to login)
- *
- * Skips:
- * - Login/register/refresh endpoints (they don't need auth)
- * - Non-API requests (external URLs)
+ * In cookie auth, the only responsibility: logout on 401 response.
  */
 export const authInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
@@ -34,34 +22,32 @@ export const authInterceptor: HttpInterceptorFn = (
 ): Observable<HttpEvent<unknown>> => {
   const authService = inject(AuthService);
 
-  // Only intercept requests to our API
   if (!isApiRequest(req.url)) {
     return next(req);
   }
 
-  // Skip auth for login, register, and refresh endpoints
-  if (isAuthEndpoint(req.url)) {
-    return next(req);
-  }
-
-  // Add token if available
-  const token = authService.getAccessToken();
-  const authReq = token ? addTokenToRequest(req, token) : req;
-
-  return next(authReq).pipe(
+  return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401) {
-        return handle401Error(req, next, authService);
+      if (
+        error.status === HttpStatusCode.Unauthorized &&
+        !authService.isInitializing() &&
+        !isIdentityEndpoint(req.url)
+      ) {
+        // Cookie expired or SecurityStamp changed — logout
+        authService.logout();
+        return EMPTY;
       }
-      throw error;
+      // For identity endpoints (login, register, etc.), propagate the error so callers
+      // (e.g. the login form) can handle 401 as "invalid credentials" themselves.
+      return throwError(() => error);
     }),
   );
 };
 
 /**
- * Check if the URL is an API request (matches environment.apiUrl)
- * Security: Only our API domain to prevent sending tokens to external URLs
- * Supports both production and local development URLs
+ * Checks if the given URL belongs to our own API.
+ * Security: Interceptor only runs for our own API domain.
+ * Supports both production and local development URLs.
  */
 function isApiRequest(url: string): boolean {
   const matchesApiUrl = url.startsWith(environment.apiUrl);
@@ -72,82 +58,17 @@ function isApiRequest(url: string): boolean {
 }
 
 /**
- * Check if the URL is an auth endpoint (login, register, refresh).
- * Uses URL path segment matching to prevent false positives such as
- * "/api/products/register-items" incorrectly matching "/register".
- * Passes `location.origin` as a base so that both relative and absolute
- * URLs are handled without a TypeError.
+ * Checks if the URL targets an unauthenticated identity endpoint (login, register, etc.).
+ * These endpoints return 401 for bad credentials — that is NOT a session expiry and must
+ * not trigger logout. The error must propagate to callers (e.g. the login form).
+ *
+ * Uses URL constructor + try/catch to handle both absolute and relative URLs safely.
  */
-function isAuthEndpoint(url: string): boolean {
+function isIdentityEndpoint(url: string): boolean {
   try {
     const path = new URL(url, location.origin).pathname;
-    return SKIP_AUTH_ENDPOINTS.some((endpoint) => path.endsWith(endpoint));
+    return path.startsWith('/api/Users/identity/');
   } catch {
-    // Malformed URL — treat as non-auth to avoid leaking tokens
     return false;
   }
-}
-
-/**
- * Clone request with Authorization header
- */
-function addTokenToRequest<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
-  return req.clone({
-    setHeaders: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
-
-/**
- * Handle 401 error by attempting token refresh.
- * Queues subsequent requests while refresh is in progress.
- *
- * Angular best practice: Centralized error recovery with proper cleanup
- */
-function handle401Error(
-  req: HttpRequest<unknown>,
-  next: HttpHandlerFn,
-  authService: AuthService,
-): Observable<HttpEvent<unknown>> {
-  if (!authService.isRefreshing) {
-    authService.isRefreshing = true;
-    authService.refreshTokenSubject.next(null);
-
-    // No refresh token available - logout silently
-    if (!authService.hasRefreshToken()) {
-      authService.isRefreshing = false;
-      authService.logout();
-      return EMPTY;
-    }
-
-    // Attempt to refresh the token
-    return authService.refreshToken().pipe(
-      switchMap((response) => {
-        authService.isRefreshing = false;
-
-        if (response?.accessToken) {
-          authService.refreshTokenSubject.next(response.accessToken);
-          return next(addTokenToRequest(req, response.accessToken));
-        }
-
-        // No valid token received, logout
-        authService.logout();
-        return EMPTY;
-      }),
-      catchError(() => {
-        // Cleanup and logout on refresh failure
-        authService.isRefreshing = false;
-        authService.logout();
-        return EMPTY;
-      }),
-    );
-  }
-
-  // Already refreshing - wait for new token then retry
-  return authService.refreshTokenSubject.pipe(
-    filter((token): token is string => token !== null),
-    take(1),
-    switchMap((token) => next(addTokenToRequest(req, token))),
-  );
 }

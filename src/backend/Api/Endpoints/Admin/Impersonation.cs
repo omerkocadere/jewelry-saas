@@ -15,7 +15,7 @@ public class Impersonation : EndpointGroupBase
         groupBuilder
             .MapPost(ImpersonateUser, "{userId:int}")
             .WithSummary("Login as another user — sets impersonated cookie with impersonator_id claim")
-            .Produces<ImpersonationMetadataResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status204NoContent)
             .Produces<ProblemDetails>(StatusCodes.Status403Forbidden)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
@@ -34,7 +34,7 @@ public class Impersonation : EndpointGroupBase
     private static async Task<IResult> ImpersonateUser(ISender sender, int userId)
     {
         var result = await sender.Send(new ImpersonateUserCommand(userId));
-        return result.Match(Results.Ok, CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     private static async Task<IResult> ExitImpersonation(ISender sender)

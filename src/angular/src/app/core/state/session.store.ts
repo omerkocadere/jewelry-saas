@@ -69,6 +69,12 @@ export class SessionStore {
   readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes('SuperAdmin'));
 
   /**
+   * True when the current session is an impersonation (SuperAdmin acting as this user).
+   * Derived directly from the backend profile — no client-side state management needed.
+   */
+  readonly isImpersonating = computed(() => this.#user()?.isImpersonating ?? false);
+
+  /**
    * Get user initials for avatar badge
    * Returns first letter of firstName + first letter of lastName
    * Returns null if both names are empty

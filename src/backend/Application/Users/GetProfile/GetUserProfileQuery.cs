@@ -15,29 +15,29 @@ public sealed class GetUserProfileQueryHandler(
     {
         var userId = currentUser.UserId!.Value;
 
-        // Fetch user from database to get latest values (not from JWT token)
-        var user = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        // ProjectToType generates a single LEFT JOIN SQL query via Tenant navigation property.
+        // FullName, Roles and IsImpersonating are runtime-only — set via `with` after the query.
+        var user = await dbContext
+            .Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .ProjectToType<UserProfileDto>()
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (user is null)
         {
             return Result.Failure<UserProfileDto>(UserErrors.NotFoundWithId(userId));
         }
 
-        // Get roles from UserManager (roles can change without re-login)
+        // Roles come from UserManager — can change without re-login (not in DB projection)
         var roles = await userManager.GetRolesAsync(userId);
 
-        var profile = new UserProfileDto
-        {
-            Id = user.Id,
-            Email = user.Email ?? string.Empty,
-            FirstName = user.FirstName ?? string.Empty,
-            LastName = user.LastName ?? string.Empty,
-            FullName = $"{user.FirstName} {user.LastName}".Trim(),
-            PhoneNumber = user.PhoneNumber,
-            Roles = [.. roles],
-            LastLoginAt = user.LastLoginAt,
-        };
-
-        return Result.Success(profile);
+        return Result.Success(
+            user with
+            {
+                FullName = $"{user.FirstName} {user.LastName}".Trim(),
+                Roles = [.. roles],
+                IsImpersonating = currentUser.ImpersonatorId is not null,
+            }
+        );
     }
 }

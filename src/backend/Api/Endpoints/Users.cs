@@ -60,10 +60,12 @@ public class Users : EndpointGroupBase
         // MapIdentityApi does not provide a logout endpoint, so this is custom.
         // Fire-and-forget pattern: frontend clears local state first, then calls this.
         // Even if this fails, the cookie will expire via sliding expiration (7 days).
+        // AllowAnonymous: cookie does not need to be valid — SignOutAsync works even with an invalid cookie.
+        // Adding RequireAuthorization would return 401 → interceptor calls logout() → infinite loop.
         groupBuilder
             .MapPost(Logout, "logout")
             .WithSummary("Logout current user — clears auth cookie")
-            .RequireAuthorization();
+            .AllowAnonymous();
 
         // Update profile endpoint
         groupBuilder

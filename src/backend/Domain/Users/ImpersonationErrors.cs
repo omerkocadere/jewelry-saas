@@ -31,11 +31,6 @@ public static class ImpersonationErrors
         "Kullanıcı bir kiracıya ait değil."
     );
 
-    public static readonly Error TenantNotFound = Error.NotFound(
-        "Impersonation.Tenant.NotFound",
-        "Kullanıcının kiracısı bulunamadı."
-    );
-
     public static readonly Error TokenGenerationFailed = Error.Problem(
         "Impersonation.Token.GenerationFailed",
         "Kimlik doğrulama tokeni oluşturulamadı."

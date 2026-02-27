@@ -1,5 +1,10 @@
 import { registerLocaleData } from '@angular/common';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withFetch,
+  withInterceptors,
+  withNoXsrfProtection,
+} from '@angular/common/http';
 import localeTr from '@angular/common/locales/tr';
 import {
   ApplicationConfig,
@@ -24,6 +29,7 @@ import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { credentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
@@ -63,12 +69,15 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
     ),
     provideHttpClient(
+      withFetch(), // Fetch API (Angular 18+) — XHR yerine native fetch, zoneless uyumlu
       withInterceptors([
-        authInterceptor, // 1. Add Bearer token + handle 401
-        loadingInterceptor, // 2. Start loading
-        subscriptionStatusInterceptor, // 3. Handle subscription status
-        errorInterceptor, // 4. Catch errors (and stop loading)
+        credentialsInterceptor, // 1. withCredentials: true (cookie gönderimi)
+        authInterceptor, // 2. 401 → logout (init sırasında skip)
+        loadingInterceptor, // 3. Loading spinner
+        subscriptionStatusInterceptor, // 4. Subscription kontrolü
+        errorInterceptor, // 5. Error handling
       ]),
+      withNoXsrfProtection(), // XSRF disabled: SameSite=Lax + JSON-only = yeterli CSRF koruması
     ),
     providePrimeNG({
       theme: {
@@ -94,7 +103,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       const authService = inject(AuthService);
 
-      // Return Promise directly (not a function that returns Promise)
+      // Return Observable directly — provideAppInitializer subscribes and waits for completion.
       // Only restore auth session - lookup data will be loaded reactively via effect()
       return authService.initialize();
     }),
