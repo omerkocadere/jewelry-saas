@@ -103,7 +103,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       const authService = inject(AuthService);
 
-      // Return Promise directly (not a function that returns Promise)
+      // Return Observable directly — provideAppInitializer subscribes and waits for completion.
       // Only restore auth session - lookup data will be loaded reactively via effect()
       return authService.initialize();
     }),

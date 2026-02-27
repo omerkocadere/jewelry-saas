@@ -2208,6 +2208,11 @@ export interface IUsersClient {
      */
     updateProfile(body: UpdateUserProfileCommand): Observable<void>;
     /**
+     * Logout current user — clears auth cookie
+     * @return OK
+     */
+    logout(): Observable<void>;
+    /**
      * Get users for specific tenant (SuperAdmin)
      * @return OK
      */
@@ -3044,6 +3049,61 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
+     * Logout current user — clears auth cookie
+     * @return OK
+     */
+    logout(httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Users/logout";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processLogout(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processLogout(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processLogout(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
      * Get users for specific tenant (SuperAdmin)
      * @return OK
      */
@@ -3774,10 +3834,15 @@ export class HealthClient implements IHealthClient {
 
 export interface IImpersonationClient {
     /**
-     * Login as another user
+     * Login as another user — sets impersonated cookie with impersonator_id claim
+     * @return No Content
+     */
+    impersonateUser(userId: number): Observable<void>;
+    /**
+     * Exit impersonation — restore SuperAdmin session via impersonator_id claim
      * @return OK
      */
-    impersonateUser(userId: number): Observable<ImpersonationResponse>;
+    exitImpersonation(): Observable<void>;
 }
 
 @Injectable({
@@ -3794,10 +3859,10 @@ export class ImpersonationClient implements IImpersonationClient {
     }
 
     /**
-     * Login as another user
-     * @return OK
+     * Login as another user — sets impersonated cookie with impersonator_id claim
+     * @return No Content
      */
-    impersonateUser(userId: number, httpContext?: HttpContext): Observable<ImpersonationResponse> {
+    impersonateUser(userId: number, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Impersonation/{userId}";
         if (userId === undefined || userId === null)
             throw new globalThis.Error("The parameter 'userId' must be defined.");
@@ -3809,7 +3874,6 @@ export class ImpersonationClient implements IImpersonationClient {
             responseType: "blob",
             context: httpContext,
             headers: new HttpHeaders({
-                "Accept": "application/json"
             })
         };
 
@@ -3820,25 +3884,23 @@ export class ImpersonationClient implements IImpersonationClient {
                 try {
                     return this.processImpersonateUser(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<ImpersonationResponse>;
+                    return _observableThrow(e) as any as Observable<void>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<ImpersonationResponse>;
+                return _observableThrow(response_) as any as Observable<void>;
         }));
     }
 
-    protected processImpersonateUser(response: HttpResponseBase): Observable<ImpersonationResponse> {
+    protected processImpersonateUser(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
+        if (status === 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ImpersonationResponse;
-            return _observableOf(result200);
+            return _observableOf(null as any);
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -3857,6 +3919,61 @@ export class ImpersonationClient implements IImpersonationClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Exit impersonation — restore SuperAdmin session via impersonator_id claim
+     * @return OK
+     */
+    exitImpersonation(httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Impersonation/exit";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processExitImpersonation(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processExitImpersonation(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processExitImpersonation(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -4503,19 +4620,6 @@ export interface HttpValidationProblemDetails {
     [key: string]: any;
 }
 
-export interface ImpersonationResponse {
-    accessToken: string;
-    refreshToken: string;
-    expiresIn: number;
-    impersonatedUserId: number;
-    impersonatedUserName: string;
-    impersonatedUserEmail: string;
-    tenantId: number;
-    tenantName: string;
-
-    [key: string]: any;
-}
-
 export interface InfoRequest {
     newEmail?: string | null;
     newPassword?: string | null;
@@ -4958,6 +5062,9 @@ export interface UserProfileDto {
     phoneNumber?: string | null;
     roles: string[];
     lastLoginAt?: string | null;
+    tenantId?: number | null;
+    tenantName?: string | null;
+    isImpersonating: boolean;
 
     [key: string]: any;
 }

@@ -28,7 +28,7 @@
 
   <!-- CENTER SECTION: Impersonation Banner (when active) -->
   @if (impersonationService.isImpersonating()) {
-    @let session = impersonationService.impersonationSession();
+    @let currentUser = user();
     <div class="flex-1 flex items-center justify-center ms-5">
       <div
         class="bg-amber-100 border border-amber-300 rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
@@ -36,12 +36,12 @@
         <i class="pi pi-exclamation-triangle text-amber-600 text-sm sm:text-base shrink-0"></i>
         <!-- Mobile: Short version -->
         <span class="text-amber-800 text-xs md:hidden font-medium truncate">
-          {{ session?.tenantName }}
+          {{ currentUser?.tenantName }}
         </span>
         <!-- Desktop: Full version -->
         <span class="text-amber-800 text-xs md:text-sm font-medium hidden md:inline truncate">
-          <strong>{{ session?.tenantName }}</strong> - {{ session?.userName || 'Kullanıcı' }} (ID:
-          {{ session?.userId }})
+          <strong>{{ currentUser?.tenantName }}</strong> -
+          {{ currentUser?.fullName || 'Kullanıcı' }} (Id: {{ currentUser?.id }})
         </span>
         <p-button
           icon="pi pi-sign-out"

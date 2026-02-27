@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Tenants;
+
 namespace KuyumSmart.Domain.Common;
 
 /// <summary>
@@ -19,4 +21,9 @@ public interface IUser
     string? PhoneNumber { get; set; }
     int? TenantId { get; set; }
     DateTimeOffset? LastLoginAt { get; set; }
+
+    /// <summary>
+    /// The tenant this user belongs to. Null for SuperAdmin users.
+    /// </summary>
+    Tenant? Tenant { get; }
 }
