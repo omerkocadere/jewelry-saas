@@ -33,7 +33,7 @@ public static class CustomResults
             title: GetTitle(result.Error),
             detail: localizedDetail ?? GetDetail(result.Error),
             statusCode: GetStatusCode(result.Error.Type),
-            extensions: GetErrors(result)
+            extensions: BuildExtensions(result)
         );
     }
 
@@ -62,24 +62,19 @@ public static class CustomResults
             _ => StatusCodes.Status500InternalServerError,
         };
 
-    private static Dictionary<string, object?>? GetErrors(Result result)
+    private static Dictionary<string, object?>? BuildExtensions(Result result)
     {
         if (result.Error is not ValidationError validationError)
-        {
             return null;
-        }
 
         return new Dictionary<string, object?>
         {
+            ["errors"] = validationError.Errors.Select(e => new
             {
-                "errors",
-                validationError.Errors.Select(e => new
-                {
-                    e.Code,
-                    e.Description,
-                    Type = e.Type.ToString(),
-                })
-            },
+                e.Code,
+                e.Description,
+                Type = e.Type.ToString(),
+            }),
         };
     }
 }
