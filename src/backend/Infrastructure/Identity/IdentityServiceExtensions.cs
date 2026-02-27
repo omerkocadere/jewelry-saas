@@ -1,5 +1,4 @@
 using KuyumSmart.Infrastructure.Data;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,9 +25,7 @@ public static class IdentityServiceExtensions
     /// "We recommend using cookies for browser-based apps instead of tokens
     /// because the browser handles cookies without exposing them to JavaScript."
     /// </summary>
-    public static IServiceCollection AddIdentityServices(
-        this IServiceCollection services,
-        IHostEnvironment environment)
+    public static IServiceCollection AddIdentityServices(this IServiceCollection services, IHostEnvironment environment)
     {
         services
             .AddIdentityApiEndpoints<ApplicationUser>(options =>
@@ -98,14 +95,19 @@ public static class IdentityServiceExtensions
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
 
-            // Default: SameSiteMode.Lax
-            // Lax blocks cross-site POST — this IS our CSRF protection strategy.
+            // Production: SameSite=Lax — blocks cross-site POST (our CSRF protection strategy).
             // We intentionally do NOT use antiforgery tokens because:
             //   1. UseAntiforgery() does not validate [FromBody] JSON endpoints in Minimal API
             //   2. SameSite=Lax + JSON Content-Type already prevents CSRF attacks
             //   3. Angular's withXsrfConfiguration() doesn't work cross-origin (different port)
             // Strict would break external link navigation (user loses auth context).
-            options.Cookie.SameSite = SameSiteMode.Lax;
+            //
+            // Development: SameSite=None — required when frontend (localhost:4201) and API
+            // (api.kuyumsmart.com via Cloudflare) are on different origins. SameSite=Lax
+            // would silently block cookie sending on cross-origin Fetch requests.
+            // Security: CORS AllowCredentials() + SetIsOriginAllowed() still enforces
+            // allowed origins in dev. Production is unaffected — Lax is used there.
+            options.Cookie.SameSite = environment.IsDevelopment() ? SameSiteMode.None : SameSiteMode.Lax;
 
             // ─── Session lifetime ──────────────────────────────────────────────
 

@@ -443,7 +443,17 @@ internal sealed class UserManagerService(
         CancellationToken cancellationToken = default
     )
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // IgnoreQueryFilters(["TenantFilter"]) is intentional here:
+        // During an active impersonation session, ApplicationDbContext.CurrentTenantId equals
+        // the impersonated tenant's ID. ApplicationUser implements IMayBelongToTenant, so the
+        // global TenantFilter (CurrentTenantId == null || e.TenantId == CurrentTenantId) would
+        // exclude the SuperAdmin (TenantId = null) from standard queries.
+        // userManager.FindByIdAsync() goes through EF Core and is therefore affected.
+        // We bypass only the TenantFilter — the SoftDelete filter remains active.
+        var user = await userManager
+            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
