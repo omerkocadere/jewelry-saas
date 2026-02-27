@@ -1,0 +1,27 @@
+{
+  "Product.GetById.NotFound": "Ürün bulunamadı.",
+  "Product.Update.NotFound": "Ürün bulunamadı.",
+  "Product.Delete.NotFound": "Ürün bulunamadı.",
+  "Product.Create.CategoryNotFound": "Seçilen kategori bulunamadı.",
+
+  "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle kayıtlı bir kullanıcı zaten mevcut.",
+  "User.Update.NotFound": "Kullanıcı bulunamadı.",
+  "User.Delete.NotFound": "Kullanıcı bulunamadı.",
+  "User.GetById.NotFound": "Kullanıcı bulunamadı.",
+  "User.ChangePassword.IncorrectCurrentPassword": "Mevcut şifre yanlış.",
+
+  "Store.GetById.NotFound": "Mağaza bulunamadı.",
+  "Store.Update.NotFound": "Mağaza bulunamadı.",
+  "Store.Delete.NotFound": "Mağaza bulunamadı.",
+  "Store.Create.NameAlreadyExists": "Bu isimde bir mağaza zaten mevcut.",
+
+  "Tenant.GetById.NotFound": "Kiracı bulunamadı.",
+  "Tenant.Create.NameAlreadyExists": "Bu isimde bir kiracı zaten mevcut.",
+
+  "Subscription.GetById.NotFound": "Abonelik bulunamadı.",
+  "Subscription.Create.PlanNotFound": "Seçilen abonelik planı bulunamadı.",
+
+  "Impersonation.Start.TenantNotFound": "Taklit için kiracı bulunamadı.",
+  "Impersonation.Start.AlreadyImpersonating": "Zaten bir kiracıyı taklit ediyorsunuz.",
+  "Impersonation.Stop.NotImpersonating": "Şu anda herhangi bir kiracıyı taklit etmiyorsunuz."
+}

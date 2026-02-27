@@ -1,7 +1,7 @@
 # Multi-Language (i18n) Implementation Plan — TR / EN / DE
 
 > **Date**: 2026-02-27  
-> **Revised**: 2026-02-28 (post-review fixes)  
+> **Revised**: 2026-02-28 (JSON migration, post-review fixes)  
 > **Status**: Draft (Revised)  
 > **Branch**: `feat/i18n`  
 > **Languages**: Turkish (tr), English (en), German (de)
@@ -36,7 +36,7 @@
 
 KuyumSmart is currently **100% hardcoded Turkish** — zero i18n infrastructure exists on either backend or frontend. This plan adds full Turkish, English, and German language support using a **hybrid localization** approach where:
 
-- **Backend** localizes error messages, validation messages, and identity errors server-side using `.resx` resource files + `IStringLocalizer` + `Accept-Language` header
+- **Backend** localizes error messages, validation messages, and identity errors server-side using JSON resource files + `IStringLocalizer` + `Accept-Language` header (via [`My.Extensions.Localization.Json`](https://github.com/hishamco/My.Extensions.Localization.Json) — [officially referenced by Microsoft Learn](https://learn.microsoft.com/aspnet/core/fundamentals/localization-extensibility?view=aspnetcore-10.0#localization-resources))
 - **Frontend** localizes UI text (labels, buttons, menus, placeholders, tooltips) client-side using `@jsverse/transloco`
 
 This ensures that **any future client** (Android, iOS, 3rd-party integration) automatically receives localized API responses without duplicating translation work.
@@ -57,7 +57,7 @@ This ensures that **any future client** (Android, iOS, 3rd-party integration) au
 | Android app (future)   | ❌ Must duplicate ~100+ error translations | ✅ Gets localized errors from API     |
 | iOS app (future)       | ❌ Must duplicate ~100+ error translations | ✅ Gets localized errors from API     |
 | 3rd-party API consumer | ❌ Gets raw English codes only             | ✅ Gets localized via Accept-Language |
-| New error added        | ❌ Must update ALL clients                 | ✅ Update backend .resx only          |
+| New error added        | ❌ Must update ALL clients                 | ✅ Update backend JSON only           |
 
 ### How Major SaaS Platforms Handle This
 
@@ -74,9 +74,9 @@ This ensures that **any future client** (Android, iOS, 3rd-party integration) au
 
 | What                            | Who Translates | Mechanism                                                          |
 | ------------------------------- | -------------- | ------------------------------------------------------------------ |
-| Domain error descriptions       | **Backend**    | `.resx` + `IStringLocalizer`                                       |
+| Domain error descriptions       | **Backend**    | JSON + `IStringLocalizer`                                          |
 | FluentValidation messages       | **Backend**    | FluentValidation `LanguageManager` + `IStringLocalizer` for custom |
-| ASP.NET Identity errors         | **Backend**    | `LocalizedIdentityErrorDescriber` + `.resx`                        |
+| ASP.NET Identity errors         | **Backend**    | `LocalizedIdentityErrorDescriber` + JSON                           |
 | UI labels, buttons, menu items  | **Frontend**   | `@jsverse/transloco` + JSON files                                  |
 | PrimeNG component labels        | **Frontend**   | PrimeNG `translation` API                                          |
 | Date/number/currency formatting | **Frontend**   | Angular `LOCALE_ID` + `registerLocaleData`                         |
@@ -116,10 +116,10 @@ This ensures that **any future client** (Android, iOS, 3rd-party integration) au
 | --------------------------------------- | ---------------------- |
 | `@angular/localize`                     | ❌                     |
 | `ngx-translate` or `@jsverse/transloco` | ❌                     |
-| Backend `AddLocalization()`             | ❌                     |
-| Backend `UseRequestLocalization()`      | ❌                     |
-| Backend `.resx` resource files          | ❌                     |
-| `ApplicationUser.PreferredLanguage`     | ❌                     |
+| Backend `AddJsonLocalization()`         | ✅ (Phase 2 done)      |
+| Backend `UseRequestLocalization()`      | ✅ (Phase 2 done)      |
+| Backend JSON resource files             | ✅ (Phase 2 done)      |
+| `ApplicationUser.PreferredLanguage`     | ✅ (Phase 1 done)      |
 | PrimeNG locale/translation config       | ❌                     |
 | Angular dynamic `LOCALE_ID`             | ❌ (hardcoded `tr-TR`) |
 
@@ -209,7 +209,7 @@ Set up .NET localization middleware so that every request's `Accept-Language` he
 
 #### 2.1 — Resource Files Structure
 
-Create marker class and resource files in `Application/`:
+Create marker class and JSON resource files in `Application/`:
 
 ```
 Application/
@@ -219,19 +219,21 @@ Application/
 ├── Resources/
 │   └── Common/
 │       └── Localization/
-│           ├── SharedErrors.resx        ← English (invariant/fallback)
-│           ├── SharedErrors.tr.resx     ← Turkish
-│           └── SharedErrors.de.resx     ← German
+│           ├── SharedErrors.en.json     ← English (fallback)
+│           ├── SharedErrors.tr.json     ← Turkish
+│           └── SharedErrors.de.json     ← German
 ```
 
-> **⚠️ .resx Convention**: The suffix-less `.resx` file is the **invariant/fallback** resource. Since English is our fallback language (`SetDefaultCulture("en")`), the suffix-less file MUST contain English content. Turkish goes in `.tr.resx`. This ensures that any unsupported culture (e.g., `fr`) that somehow bypasses middleware will still fall back to English, not Turkish.
+> **⚠️ JSON Convention**: Each language gets a `{Marker}.{culture}.json` file. The `en` file is the fallback — if a user requests an unsupported culture (e.g., `fr`), the middleware falls back to `en` (via `SetDefaultCulture("en")`).
 >
-> **NuGet Package Required**: Add `Microsoft.Extensions.Localization` to `Application.csproj`:
+> **NuGet Package Required**: Add `My.Extensions.Localization.Json` to `Application.csproj`:
 >
 > ```bash
 > cd backend
-> dotnet add Application/Application.csproj package Microsoft.Extensions.Localization
+> dotnet add Application/Application.csproj package My.Extensions.Localization.Json
 > ```
+>
+> This package is [officially referenced by Microsoft Learn](https://learn.microsoft.com/aspnet/core/fundamentals/localization-extensibility?view=aspnetcore-10.0#localization-resources) as the JSON alternative to `.resx`. It implements `IStringLocalizer` with flat JSON key-value files instead of XML.
 
 **Why Application layer?** Domain can't have `IStringLocalizer` dependency. Application already defines DTOs and business logic. Infrastructure registers the services.
 
@@ -240,55 +242,43 @@ Application/
 ```csharp
 namespace KuyumSmart.Application.Common.Localization;
 
-/// <summary>
-/// Marker class for IStringLocalizer&lt;SharedErrors&gt;.
-/// Resource files are in Application/Resources/Common/Localization/
-/// </summary>
+// Marker class — IStringLocalizer<SharedErrors> uses this type to locate
+// Application/Resources/Common/Localization/SharedErrors.{culture}.json
+#pragma warning disable S2094
 public class SharedErrors;
+#pragma warning restore S2094
 ```
 
 #### 2.3 — Resource File Content Pattern
 
-**`SharedErrors.resx`** (English — invariant/fallback):
+**`SharedErrors.en.json`** (English — fallback):
 
-```xml
-<data name="Product.GetById.NotFound" xml:space="preserve">
-  <value>Product not found.</value>
-</data>
-<data name="Product.NotFound" xml:space="preserve">
-  <value>Product with ID {0} was not found.</value>
-</data>
-<data name="User.Register.EmailAlreadyExists" xml:space="preserve">
-  <value>A user with this email address already exists.</value>
-</data>
+```json
+{
+  "Product.GetById.NotFound": "Product not found.",
+  "Product.NotFound": "Product with ID {0} was not found.",
+  "User.Register.EmailAlreadyExists": "A user with this email address already exists."
+}
 ```
 
-**`SharedErrors.tr.resx`** (Turkish):
+**`SharedErrors.tr.json`** (Turkish):
 
-```xml
-<data name="Product.GetById.NotFound" xml:space="preserve">
-  <value>Ürün bulunamadı.</value>
-</data>
-<data name="Product.NotFound" xml:space="preserve">
-  <value>{0} numaralı ürün bulunamadı.</value>
-</data>
-<data name="User.Register.EmailAlreadyExists" xml:space="preserve">
-  <value>Bu e-posta adresiyle zaten bir kullanıcı mevcut.</value>
-</data>
+```json
+{
+  "Product.GetById.NotFound": "Ürün bulunamadı.",
+  "Product.NotFound": "{0} numaralı ürün bulunamadı.",
+  "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut."
+}
 ```
 
-**`SharedErrors.de.resx`** (German):
+**`SharedErrors.de.json`** (German):
 
-```xml
-<data name="Product.GetById.NotFound" xml:space="preserve">
-  <value>Produkt nicht gefunden.</value>
-</data>
-<data name="Product.NotFound" xml:space="preserve">
-  <value>Produkt mit ID {0} wurde nicht gefunden.</value>
-</data>
-<data name="User.Register.EmailAlreadyExists" xml:space="preserve">
-  <value>Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.</value>
-</data>
+```json
+{
+  "Product.GetById.NotFound": "Produkt nicht gefunden.",
+  "Product.NotFound": "Produkt mit ID {0} wurde nicht gefunden.",
+  "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits."
+}
 ```
 
 > **Parametrized errors**: Use `string.Format` placeholders `{0}`, `{1}` instead of C# string interpolation. (Details in Phase 3.)
@@ -296,10 +286,13 @@ public class SharedErrors;
 #### 2.4 — Application DI: `DependencyInjection.cs`
 
 ```csharp
-services.AddLocalization(options => options.ResourcesPath = "Resources");
+using My.Extensions.Localization.Json;
+
+// JSON localization — replaces .resx with flat JSON key-value files
+services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
 ```
 
-> **⚠️ CRITICAL**: `ResourcesPath = "Resources"` is REQUIRED. Without it, .NET looks for `.resx` files next to the marker class (`Common/Localization/`), not in the `Resources/` subfolder. Since our file structure places `.resx` files at `Application/Resources/Common/Localization/`, this option MUST be set.
+> **⚠️ CRITICAL**: `ResourcesPath = ["Resources"]` is REQUIRED. Note that `My.Extensions.Localization.Json` uses `string[]` (not `string` like the built-in `AddLocalization`). Without it, the localizer looks for JSON files next to the marker class (`Common/Localization/`), not in the `Resources/` subfolder. Since our file structure places JSON files at `Application/Resources/Common/Localization/`, this option MUST be set.
 
 #### 2.5 — `Program.cs` Middleware Configuration
 
@@ -328,7 +321,7 @@ app.UseRequestLocalization();
 ```
 Client sends: Accept-Language: de
 → RequestLocalizationMiddleware sets CultureInfo.CurrentUICulture = "de"
-→ IStringLocalizer<SharedErrors>["Product.NotFound"] → SharedErrors.de.resx → German value
+→ IStringLocalizer<SharedErrors>["Product.NotFound"] → SharedErrors.de.json → German value
 → API response ProblemDetails.Detail = "Produkt nicht gefunden."
 ```
 
@@ -395,7 +388,7 @@ public static Error NotFound(int id) =>
     Error.NotFound("Product.NotFound", "Product with ID {0} was not found.", id);
 ```
 
-> **Note**: `Description` becomes an **English developer-facing fallback**. The localized version comes from `.resx` at the API boundary. All error descriptions (including static readonly ones) should be in English to match the invariant `.resx` convention. This ensures that if localization lookup fails, the user still sees a meaningful English message.
+> **Note**: `Description` becomes an **English developer-facing fallback**. The localized version comes from JSON resource files at the API boundary. All error descriptions (including static readonly ones) should be in English to match the English fallback JSON convention. This ensures that if localization lookup fails, the user still sees a meaningful English message.
 
 #### 3.3 — Complete Parameterized Error Inventory
 
@@ -541,7 +534,7 @@ static async Task<IResult> GetProduct(int id, IMediator mediator, HttpContext ht
 
 ### Resource File Content — Complete Error Inventory
 
-All ~107 error codes from 9 domain error files must be added to the 3 `.resx` files (`tr`, `en`, `de`).
+All ~107 error codes from 9 domain error files must be added to the 3 JSON files (`tr`, `en`, `de`).
 
 See [Phase 3 Appendix: Error Code Directory](#phase-3-appendix-error-code-directory) for the complete list.
 
@@ -644,12 +637,14 @@ RuleFor(x => x.FirstName)
 
 **Add property name resources**:
 
-```xml
-<!-- SharedErrors.tr.resx -->
-<data name="PropertyName.FirstName"><value>Ad</value></data>
-<data name="PropertyName.LastName"><value>Soyad</value></data>
-<data name="PropertyName.Email"><value>E-posta</value></data>
-<data name="PropertyName.Price"><value>Fiyat</value></data>
+```json
+// SharedErrors.tr.json
+{
+  "PropertyName.FirstName": "Ad",
+  "PropertyName.LastName": "Soyad",
+  "PropertyName.Email": "E-posta",
+  "PropertyName.Price": "Fiyat"
+}
 ```
 
 ### Validation
@@ -659,7 +654,7 @@ RuleFor(x => x.FirstName)
 - `Accept-Language: tr` → Turkish validation messages
 - `Accept-Language: de` → German validation messages
 - Built-in validators auto-translate
-- Custom business messages come from `.resx`
+- Custom business messages come from JSON resource files
 
 ---
 
@@ -675,12 +670,12 @@ Replace `TurkishIdentityErrorDescriber` with a localized describer that works fo
 
 ```
 Application/Resources/Common/Localization/
-├── IdentityErrors.resx          ← English (invariant/fallback)
-├── IdentityErrors.tr.resx       ← Turkish
-└── IdentityErrors.de.resx       ← German
+├── IdentityErrors.en.json       ← English (fallback)
+├── IdentityErrors.tr.json       ← Turkish
+└── IdentityErrors.de.json       ← German
 ```
 
-> **Same convention as SharedErrors**: suffix-less = English fallback. Turkish content goes in `.tr.resx`.
+> **Same convention as SharedErrors**: each language gets `{Marker}.{culture}.json`. English is the fallback.
 
 **Marker class**: `Application/Common/Localization/IdentityErrors.cs`
 
@@ -711,25 +706,31 @@ public class LocalizedIdentityErrorDescriber(
 
 #### 5.3 — Resource Content (20 Identity errors, 3 languages)
 
-**English (`IdentityErrors.resx` — invariant/fallback)**:
+**English (`IdentityErrors.en.json` — fallback)**:
 
-```xml
-<data name="Identity.DuplicateEmail"><value>Email '{0}' is already taken.</value></data>
-<data name="Identity.PasswordTooShort"><value>Password must be at least {0} characters.</value></data>
+```json
+{
+  "Identity.DuplicateEmail": "Email '{0}' is already taken.",
+  "Identity.PasswordTooShort": "Password must be at least {0} characters."
+}
 ```
 
-**Turkish (`IdentityErrors.tr.resx`)**:
+**Turkish (`IdentityErrors.tr.json`)**:
 
-```xml
-<data name="Identity.DuplicateEmail"><value>'{0}' e-posta adresi zaten kullanılıyor.</value></data>
-<data name="Identity.PasswordTooShort"><value>Şifre en az {0} karakter olmalıdır.</value></data>
+```json
+{
+  "Identity.DuplicateEmail": "'{0}' e-posta adresi zaten kullanılıyor.",
+  "Identity.PasswordTooShort": "Şifre en az {0} karakter olmalıdır."
+}
 ```
 
-**German (`IdentityErrors.de.resx`)**:
+**German (`IdentityErrors.de.json`)**:
 
-```xml
-<data name="Identity.DuplicateEmail"><value>Die E-Mail-Adresse '{0}' wird bereits verwendet.</value></data>
-<data name="Identity.PasswordTooShort"><value>Das Passwort muss mindestens {0} Zeichen lang sein.</value></data>
+```json
+{
+  "Identity.DuplicateEmail": "Die E-Mail-Adresse '{0}' wird bereits verwendet.",
+  "Identity.PasswordTooShort": "Das Passwort muss mindestens {0} Zeichen lang sein."
+}
 ```
 
 #### 5.4 — DI Registration Update
@@ -1755,18 +1756,18 @@ provideTranslocoMessageformat(),
 
 ### D. Translation Management Workflow
 
-| Question                              | Answer                                                                                                                                        |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Who writes Turkish translations?**  | Developer (native speaker) + product owner review                                                                                             |
-| **Who writes English translations?**  | Developer + AI assistance + native speaker review                                                                                             |
-| **Who writes German translations?**   | AI-generated draft + native German speaker review                                                                                             |
-| **Where are translations stored?**    | Backend: `.resx` files in `Application/Resources/`. Frontend: JSON files in `angular/src/assets/i18n/`                                        |
-| **How to add a new language?**        | 1) Add `.{lang}.resx` files, 2) Add `{lang}.json`, 3) Add to `SUPPORTED_LANGS` array, 4) Add PrimeNG translations, 5) Add Angular locale data |
-| **How to find missing translations?** | Transloco's `missingHandler` logs warnings in dev mode. `.resx` fallback to invariant (English) file.                                         |
+| Question                              | Answer                                                                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Who writes Turkish translations?**  | Developer (native speaker) + product owner review                                                                                                     |
+| **Who writes English translations?**  | Developer + AI assistance + native speaker review                                                                                                     |
+| **Who writes German translations?**   | AI-generated draft + native German speaker review                                                                                                     |
+| **Where are translations stored?**    | Backend: JSON files in `Application/Resources/`. Frontend: JSON files in `angular/src/assets/i18n/`                                                   |
+| **How to add a new language?**        | 1) Add `{Marker}.{lang}.json` files, 2) Add `{lang}.json`, 3) Add to `SUPPORTED_LANGS` array, 4) Add PrimeNG translations, 5) Add Angular locale data |
+| **How to find missing translations?** | Transloco's `missingHandler` logs warnings in dev mode. JSON localizer falls back to English file.                                                    |
 
 **Translation file format conventions**:
 
-- Backend `.resx`: Use `Error.Code` as key, message as value. Parameters use `{0}`, `{1}` placeholders.
+- Backend JSON: Use `Error.Code` as key, message as value. Parameters use `{0}`, `{1}` placeholders.
 - Frontend JSON: Nested by feature (`products.title`, `confirm.deleteHeader`). Parameters use named placeholders (`{label}`, `{count}`).
 
 ---
@@ -1831,36 +1832,36 @@ provideTranslocoMessageformat(),
 
 ### New Files to Create
 
-| Path                                                               | Purpose                                      |
-| ------------------------------------------------------------------ | -------------------------------------------- |
-| **Backend**                                                        |                                              |
-| `Application/Common/Localization/SharedErrors.cs`                  | Marker class for IStringLocalizer            |
-| `Application/Common/Localization/IdentityErrors.cs`                | Marker class for Identity errors             |
-| `Application/Resources/Common/Localization/SharedErrors.resx`      | English translations (invariant/fallback)    |
-| `Application/Resources/Common/Localization/SharedErrors.tr.resx`   | Turkish translations                         |
-| `Application/Resources/Common/Localization/SharedErrors.de.resx`   | German translations                          |
-| `Application/Resources/Common/Localization/IdentityErrors.resx`    | English Identity errors (invariant/fallback) |
-| `Application/Resources/Common/Localization/IdentityErrors.tr.resx` | Turkish Identity errors                      |
-| `Application/Resources/Common/Localization/IdentityErrors.de.resx` | German Identity errors                       |
-| `Application/Common/Interfaces/IErrorLocalizer.cs`                 | Interface for error localization             |
-| `Infrastructure/Localization/ErrorLocalizer.cs`                    | IStringLocalizer-based implementation        |
-| `Infrastructure/Identity/LocalizedIdentityErrorDescriber.cs`       | Replaces TurkishIdentityErrorDescriber       |
-| **Frontend**                                                       |                                              |
-| `angular/src/assets/i18n/tr.json`                                  | Turkish UI translations                      |
-| `angular/src/assets/i18n/en.json`                                  | English UI translations                      |
-| `angular/src/assets/i18n/de.json`                                  | German UI translations                       |
-| `angular/src/app/core/i18n/language.service.ts`                    | Language detection & switching               |
-| `angular/src/app/core/i18n/language.interceptor.ts`                | Accept-Language HTTP interceptor             |
-| `angular/src/app/core/i18n/transloco-http.loader.ts`               | Transloco file loader                        |
-| `angular/src/app/core/i18n/primeng-locale.ts`                      | PrimeNG translation data (3 languages)       |
-| `angular/src/app/core/i18n/transloco-title.strategy.ts`            | Route title translation strategy             |
+| Path                                                               | Purpose                                |
+| ------------------------------------------------------------------ | -------------------------------------- |
+| **Backend**                                                        |                                        |
+| `Application/Common/Localization/SharedErrors.cs`                  | Marker class for IStringLocalizer      |
+| `Application/Common/Localization/IdentityErrors.cs`                | Marker class for Identity errors       |
+| `Application/Resources/Common/Localization/SharedErrors.en.json`   | English translations (fallback)        |
+| `Application/Resources/Common/Localization/SharedErrors.tr.json`   | Turkish translations                   |
+| `Application/Resources/Common/Localization/SharedErrors.de.json`   | German translations                    |
+| `Application/Resources/Common/Localization/IdentityErrors.en.json` | English Identity errors (fallback)     |
+| `Application/Resources/Common/Localization/IdentityErrors.tr.json` | Turkish Identity errors                |
+| `Application/Resources/Common/Localization/IdentityErrors.de.json` | German Identity errors                 |
+| `Application/Common/Interfaces/IErrorLocalizer.cs`                 | Interface for error localization       |
+| `Infrastructure/Localization/ErrorLocalizer.cs`                    | IStringLocalizer-based implementation  |
+| `Infrastructure/Identity/LocalizedIdentityErrorDescriber.cs`       | Replaces TurkishIdentityErrorDescriber |
+| **Frontend**                                                       |                                        |
+| `angular/src/assets/i18n/tr.json`                                  | Turkish UI translations                |
+| `angular/src/assets/i18n/en.json`                                  | English UI translations                |
+| `angular/src/assets/i18n/de.json`                                  | German UI translations                 |
+| `angular/src/app/core/i18n/language.service.ts`                    | Language detection & switching         |
+| `angular/src/app/core/i18n/language.interceptor.ts`                | Accept-Language HTTP interceptor       |
+| `angular/src/app/core/i18n/transloco-http.loader.ts`               | Transloco file loader                  |
+| `angular/src/app/core/i18n/primeng-locale.ts`                      | PrimeNG translation data (3 languages) |
+| `angular/src/app/core/i18n/transloco-title.strategy.ts`            | Route title translation strategy       |
 
 ### Files to Modify
 
 | Path                                                                   | Change                                                               |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | **Backend**                                                            |                                                                      |
-| `Application/Application.csproj`                                       | Add `Microsoft.Extensions.Localization` NuGet package                |
+| `Application/Application.csproj`                                       | Add `My.Extensions.Localization.Json` NuGet package                  |
 | `Domain/Common/Error.cs`                                               | Add `Parameters` property + factory overloads                        |
 | `Domain/Products/ProductErrors.cs`                                     | Refactor parameterized errors                                        |
 | `Domain/Users/UserErrors.cs`                                           | Refactor parameterized errors                                        |
@@ -1875,7 +1876,7 @@ provideTranslocoMessageformat(),
 | `Application/Users/UpdateProfile/UpdateUserProfileCommand.cs`          | Add `PreferredLanguage` parameter                                    |
 | `Application/Users/UpdateProfile/UpdateUserProfileCommandValidator.cs` | Add language validation                                              |
 | `Application/Common/Interfaces/IUserManager.cs`                        | Update `UpdateUserProfileAsync` signature                            |
-| `Application/DependencyInjection.cs`                                   | Add `AddLocalization()`                                              |
+| `Application/DependencyInjection.cs`                                   | Add `AddJsonLocalization()`                                          |
 | `Api/Program.cs`                                                       | Add `UseRequestLocalization()` middleware                            |
 | `Api/Common/CustomResults.cs`                                          | Add localized `Problem()` overload                                   |
 | `Api/Endpoints/*.cs`                                                   | Pass `HttpContext` to `CustomResults.Problem()`                      |
@@ -1999,7 +2000,7 @@ Identity.DuplicateEmail         → "Email '{0}' is already taken."
 | Phase     | Effort           | Description                                                                                                   |
 | --------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
 | Phase 1   | 1-2 hours        | Backend: PreferredLanguage field + migration                                                                  |
-| Phase 2   | 3-4 hours        | Backend: Localization infrastructure + NuGet + .resx setup + 107 error keys × 3 languages                     |
+| Phase 2   | 3-4 hours        | Backend: Localization infrastructure + NuGet + JSON setup + 107 error keys × 3 languages                      |
 | Phase 3   | 5-7 hours        | Backend: Error record extension + ErrorLocalizer + CustomResults refactor + endpoint migration (~42 handlers) |
 | Phase 4   | 3-4 hours        | Backend: 25 validator files audit, remove duplicate WithMessage, add IStringLocalizer for custom messages     |
 | Phase 5   | 2-3 hours        | Backend: LocalizedIdentityErrorDescriber + 20 Identity errors × 3 languages                                   |
@@ -2011,7 +2012,7 @@ Identity.DuplicateEmail         → "Email '{0}' is already taken."
 | Phase 11  | 2-3 hours        | NSwag regeneration + integration testing + bug fixes                                                          |
 | **Total** | **~34-50 hours** | **Realistic estimate including testing and debugging**                                                        |
 
-> **Note**: The original estimate (24-36h) was optimistic. This revised estimate accounts for: writing 107+ error keys × 3 languages in `.resx` files, migrating 42 endpoint handlers, auditing 25 validator files, creating 3 complete JSON translation files (~400 keys each), and the inevitable debugging of edge cases (locale fallback, PrimeNG integration, auth flow timing).
+> **Note**: The original estimate (24-36h) was optimistic. This revised estimate accounts for: writing 107+ error keys × 3 languages in JSON files, migrating 42 endpoint handlers, auditing 25 validator files, creating 3 complete JSON translation files (~400 keys each), and the inevitable debugging of edge cases (locale fallback, PrimeNG integration, auth flow timing).
 
 ---
 

@@ -1,0 +1,27 @@
+{
+  "Product.GetById.NotFound": "Produkt nicht gefunden.",
+  "Product.Update.NotFound": "Produkt nicht gefunden.",
+  "Product.Delete.NotFound": "Produkt nicht gefunden.",
+  "Product.Create.CategoryNotFound": "Die ausgewählte Kategorie existiert nicht.",
+
+  "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
+  "User.Update.NotFound": "Benutzer nicht gefunden.",
+  "User.Delete.NotFound": "Benutzer nicht gefunden.",
+  "User.GetById.NotFound": "Benutzer nicht gefunden.",
+  "User.ChangePassword.IncorrectCurrentPassword": "Das aktuelle Passwort ist falsch.",
+
+  "Store.GetById.NotFound": "Geschäft nicht gefunden.",
+  "Store.Update.NotFound": "Geschäft nicht gefunden.",
+  "Store.Delete.NotFound": "Geschäft nicht gefunden.",
+  "Store.Create.NameAlreadyExists": "Ein Geschäft mit diesem Namen existiert bereits.",
+
+  "Tenant.GetById.NotFound": "Mandant nicht gefunden.",
+  "Tenant.Create.NameAlreadyExists": "Ein Mandant mit diesem Namen existiert bereits.",
+
+  "Subscription.GetById.NotFound": "Abonnement nicht gefunden.",
+  "Subscription.Create.PlanNotFound": "Der ausgewählte Abonnementplan existiert nicht.",
+
+  "Impersonation.Start.TenantNotFound": "Mandant für Identitätswechsel nicht gefunden.",
+  "Impersonation.Start.AlreadyImpersonating": "Sie nehmen bereits die Identität eines Mandanten an.",
+  "Impersonation.Stop.NotImpersonating": "Sie nehmen derzeit keine Mandantenidentität an."
+}

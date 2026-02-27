@@ -18,6 +18,16 @@ Log.Information("Starting KuyumSmart Application");
 // Add services to the container
 builder.Services.AddApplication().AddInfrastructure(builder.Configuration, builder.Environment);
 
+// Request localization — Accept-Language header sets CultureInfo.CurrentUICulture
+// for IStringLocalizer<T> to serve responses in the requesting client's language.
+// Default: English. Supported: tr, en, de (see LanguageCodes).
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    string[] supported = [LanguageCodes.Turkish, LanguageCodes.English, LanguageCodes.German];
+    options.SetDefaultCulture(LanguageCodes.Default).AddSupportedCultures(supported).AddSupportedUICultures(supported);
+    options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+});
+
 // Add custom extensions
 builder.Services.AddExceptionHandling();
 builder.Services.AddSecurity();
@@ -56,7 +66,11 @@ app.UseStaticFiles();
 // https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0#cors-with-named-policy-and-middleware
 app.UseCorsPolicy();
 
-// 8. Authentication & Authorization - in this specific order
+// 8. Request localization — sets CultureInfo from Accept-Language header
+// MUST be before authentication so that error messages in auth pipeline are localized.
+app.UseRequestLocalization();
+
+// 9. Authentication & Authorization - in this specific order
 app.UseSecurity();
 
 app.MapEndpoints();
