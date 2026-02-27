@@ -5,14 +5,13 @@ using Microsoft.Extensions.Options;
 
 public class DecodeShortCodeCommandValidator : AbstractValidator<DecodeShortCodeCommand>
 {
-    public DecodeShortCodeCommandValidator(IOptions<ShortCodeOptions> options)
+    public DecodeShortCodeCommandValidator(IOptions<ShortCodeOptions> options, IValidationLocalizer localizer)
     {
         var minLength = options?.Value?.MinLength ?? 6;
 
         RuleFor(x => x.ShortCode)
             .NotEmpty()
-            .WithMessage("ShortCode boş olamaz.")
             .MinimumLength(minLength)
-            .WithMessage($"ShortCode en az {minLength} karakter olmalıdır.");
+            .WithName(_ => localizer["PropertyName.ShortCode"]);
     }
 }

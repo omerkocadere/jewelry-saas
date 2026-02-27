@@ -2,16 +2,15 @@ namespace KuyumSmart.Application.Stores.UpdateStore;
 
 public class UpdateStoreCommandValidator : AbstractValidator<UpdateStoreCommand>
 {
-    public UpdateStoreCommandValidator()
+    public UpdateStoreCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Geçersiz mağaza ID'si.");
+        RuleFor(x => x.Id)
+            .GreaterThan(0)
+            .WithMessage(_ => localizer["Validation.Store.Id.Invalid"])
+            .WithName(_ => localizer["PropertyName.Id"]);
 
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage("Mağaza adı gereklidir.")
-            .MaximumLength(200)
-            .WithMessage("Mağaza adı en fazla 200 karakter olabilir.");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(_ => localizer["PropertyName.Name"]);
 
-        RuleFor(x => x.Description).MaximumLength(1000).WithMessage("Açıklama en fazla 1000 karakter olabilir.");
+        RuleFor(x => x.Description).MaximumLength(1000).WithName(_ => localizer["PropertyName.Description"]);
     }
 }

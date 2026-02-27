@@ -110,6 +110,9 @@ public static class DependencyInjection
         // Error localization — resolves Error.Code to a language-specific string from JSON resources
         services.AddSingleton<IErrorLocalizer, ErrorLocalizer>();
 
+        // Validation localization — provides localized WithMessage / WithName strings to FluentValidation validators
+        services.AddSingleton<IValidationLocalizer, ValidationLocalizer>();
+
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();
         services.AddIdentityServices(env);

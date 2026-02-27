@@ -2,8 +2,11 @@ namespace KuyumSmart.Application.Admin.Impersonate;
 
 public sealed class ImpersonateUserCommandValidator : AbstractValidator<ImpersonateUserCommand>
 {
-    public ImpersonateUserCommandValidator()
+    public ImpersonateUserCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.UserId).GreaterThan(0).WithMessage("Geçerli bir kullanıcı ID'si girilmelidir.");
+        RuleFor(x => x.UserId)
+            .GreaterThan(0)
+            .WithMessage(_ => localizer["Validation.User.Id.Invalid"])
+            .WithName(_ => localizer["PropertyName.UserId"]);
     }
 }

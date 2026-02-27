@@ -2,12 +2,12 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 
 public class GetDeletedProductsQueryValidator : AbstractValidator<GetDeletedProductsQuery>
 {
-    public GetDeletedProductsQueryValidator()
+    public GetDeletedProductsQueryValidator(IValidationLocalizer localizer)
     {
         // SearchTerm minimum length validation
         RuleFor(x => x.SearchTerm)
             .MinimumLength(2)
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithMessage("Arama terimi en az 2 karakter olmalıdır");
+            .WithName(_ => localizer["PropertyName.SearchTerm"]);
     }
 }

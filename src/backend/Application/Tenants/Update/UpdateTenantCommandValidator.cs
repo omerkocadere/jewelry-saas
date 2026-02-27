@@ -5,25 +5,23 @@ namespace KuyumSmart.Application.Tenants.Update;
 /// </summary>
 public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantCommand>
 {
-    public UpdateTenantCommandValidator()
+    public UpdateTenantCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Valid tenant ID is required.");
+        RuleFor(x => x.Id)
+            .GreaterThan(0)
+            .WithMessage(_ => localizer["Validation.Tenant.Id.Invalid"])
+            .WithName(_ => localizer["PropertyName.Id"]);
 
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage("Tenant name is required.")
-            .MaximumLength(200)
-            .WithMessage("Tenant name cannot exceed 200 characters.");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(_ => localizer["PropertyName.Name"]);
 
-        RuleFor(x => x.Description).MaximumLength(1000).WithMessage("Description cannot exceed 1000 characters.");
+        RuleFor(x => x.Description).MaximumLength(1000).WithName(_ => localizer["PropertyName.Description"]);
 
         RuleFor(x => x.ContactEmail)
             .MaximumLength(255)
-            .WithMessage("Email cannot exceed 255 characters.")
             .EmailAddress()
             .When(x => !string.IsNullOrEmpty(x.ContactEmail))
-            .WithMessage("Invalid email format.");
+            .WithName(_ => localizer["PropertyName.ContactEmail"]);
 
-        RuleFor(x => x.ContactPhone).MaximumLength(50).WithMessage("Phone cannot exceed 50 characters.");
+        RuleFor(x => x.ContactPhone).MaximumLength(50).WithName(_ => localizer["PropertyName.ContactPhone"]);
     }
 }
