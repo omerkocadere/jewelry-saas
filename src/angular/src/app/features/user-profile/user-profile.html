@@ -34,9 +34,6 @@
               <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
             <app-field-errors for="email" [label]="t('profilePage.email')" />
-            <small class="block mt-1 text-color-secondary">{{
-              t('profilePage.emailChangeHint')
-            }}</small>
           </div>
 
           <!-- Phone Number -->
@@ -68,12 +65,9 @@
     </p-card>
 
     <p-card [header]="t('profilePage.passwordSection')" class="h-full">
-      <p-message
-        severity="warn"
-        [text]="t('profilePage.passwordWarning')"
-        [closable]="false"
-        styleClass="mb-4"
-      />
+      <p-message severity="warn" size="small" styleClass="mb-4"
+        >{{ t('profilePage.passwordWarning') }}
+      </p-message>
 
       <form
         [formGroup]="passwordResetForm"
@@ -169,7 +163,14 @@
             styleClass="rounded-xl font-medium transition-all"
           >
             <div class="flex items-center gap-2">
-              <span>{{ option.flag }}</span>
+              <img
+                [src]="'https://flagcdn.com/20x15/' + option.iso + '.png'"
+                [srcset]="'https://flagcdn.com/40x30/' + option.iso + '.png 2x'"
+                width="20"
+                height="15"
+                [alt]="option.iso"
+                class="rounded-sm"
+              />
               <span>{{ option.label }}</span>
             </div>
           </p-button>

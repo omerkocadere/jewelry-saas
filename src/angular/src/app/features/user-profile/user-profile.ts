@@ -52,10 +52,10 @@ export class UserProfile {
   readonly currentLang = this.languageService.currentLang;
 
   /** Language options — labels always in native language, never translated. */
-  readonly languageOptions: { label: string; value: SupportedLang; flag: string }[] = [
-    { label: 'Türkçe', value: 'tr', flag: '🇹🇷' },
-    { label: 'English', value: 'en', flag: '🇺🇸' },
-    { label: 'Deutsch', value: 'de', flag: '🇩🇪' },
+  readonly languageOptions: { label: string; value: SupportedLang; iso: string }[] = [
+    { label: 'Türkçe', value: 'tr', iso: 'tr' },
+    { label: 'English', value: 'en', iso: 'us' },
+    { label: 'Deutsch', value: 'de', iso: 'de' },
   ];
 
   // Single source of truth: SessionStore's user signal (no API call on init!)
@@ -110,22 +110,14 @@ export class UserProfile {
       preferredLanguage: this.userProfile()?.preferredLanguage ?? null,
     };
 
-    const emailChanged = form.value.email !== this.userProfile()?.email;
-
     this.apiClient
       .updateProfile(command)
       .pipe(finalize(() => this.profileLoading.set(false)))
       .subscribe({
         next: () => {
-          if (emailChanged) {
-            this.messageHelper.info(this.t('profilePage.emailChanged'));
-            // Logout user (email change invalidates tokens)
-            // this.authService.logout();
-          } else {
-            this.messageHelper.success(this.t('profilePage.updateSuccess'));
-            // Single API call: Updates SessionStore, which auto-updates userProfile signal & form
-            this.authService.fetchCurrentUserProfile().subscribe();
-          }
+          this.messageHelper.success(this.t('profilePage.updateSuccess'));
+          // Single API call: Updates SessionStore, which auto-updates userProfile signal & form
+          this.authService.fetchCurrentUserProfile().subscribe();
         },
       });
   }
@@ -173,9 +165,9 @@ export class UserProfile {
       .pipe(finalize(() => this.passwordResetLoading.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.info(this.t('profilePage.passwordChanged'));
+          this.messageHelper.success(this.t('profilePage.passwordChanged'));
           // Logout user (SecurityStamp invalidated all tokens)
-          // this.authService.logout();
+          this.authService.logout();
         },
       });
   }

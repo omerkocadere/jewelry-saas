@@ -466,7 +466,6 @@
     "lastName": "Last Name",
     "email": "Email",
     "phone": "Phone",
-    "emailChangeHint": "You will be signed out if you change your email",
     "save": "Save",
     "passwordSection": "Change Password",
     "passwordWarning": "You will need to sign in again after changing your password. You can sign in with your new password.",
