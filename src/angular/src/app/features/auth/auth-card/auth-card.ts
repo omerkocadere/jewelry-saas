@@ -1,5 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { LanguageService, SupportedLang } from '@core/i18n';
+import { Button } from 'primeng/button';
 import { DecorativeLine } from '../../../shared/components/decorative-line/decorative-line';
 
 /**
@@ -8,7 +9,7 @@ import { DecorativeLine } from '../../../shared/components/decorative-line/decor
  */
 @Component({
   selector: 'app-auth-card',
-  imports: [DecorativeLine],
+  imports: [Button, DecorativeLine],
   templateUrl: './auth-card.html',
 })
 export class AuthCard {

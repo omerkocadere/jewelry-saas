@@ -27,18 +27,18 @@
         <!-- Mini Language Selector -->
         <div class="flex justify-center gap-2 mt-6 pt-4 border-t border-slate-100">
           @for (lang of languageOptions; track lang.value) {
-            <button
-              type="button"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
-              [class.bg-amber-100]="currentLang() === lang.value"
-              [class.text-amber-700]="currentLang() === lang.value"
-              [class.bg-slate-100]="currentLang() !== lang.value"
-              [class.text-slate-500]="currentLang() !== lang.value"
-              (click)="switchLanguage(lang.value)"
+            <p-button
+              [severity]="currentLang() === lang.value ? 'warn' : 'secondary'"
+              [variant]="currentLang() === lang.value ? undefined : 'text'"
+              [rounded]="true"
+              size="small"
+              (onClick)="switchLanguage(lang.value)"
             >
-              <span>{{ lang.flag }}</span>
-              <span>{{ lang.label }}</span>
-            </button>
+              <div class="flex items-center gap-1.5 text-xs font-medium">
+                <span>{{ lang.flag }}</span>
+                <span>{{ lang.label }}</span>
+              </div>
+            </p-button>
           }
         </div>
       </div>

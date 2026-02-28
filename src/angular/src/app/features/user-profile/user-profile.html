@@ -158,24 +158,22 @@
   <!-- Language Settings Card -->
   <p-card [header]="t('profilePage.languageSection')">
     <div class="flex flex-col gap-4">
-      <p-message severity="info" [text]="t('profilePage.languageHint')" [closable]="false" />
+      <p-message severity="info" size="small" variant="simple" severity="secondary">{{
+        t('profilePage.languageHint')
+      }}</p-message>
       <div class="flex flex-wrap gap-3">
         @for (option of languageOptions; track option.value) {
-          <button
-            type="button"
-            class="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 font-medium transition-all cursor-pointer"
-            [class.border-amber-400]="currentLang() === option.value"
-            [class.bg-amber-50]="currentLang() === option.value"
-            [class.text-amber-700]="currentLang() === option.value"
-            [class.border-slate-200]="currentLang() !== option.value"
-            [class.bg-white]="currentLang() !== option.value"
-            [class.text-slate-600]="currentLang() !== option.value"
-            [class.hover:border-amber-300]="currentLang() !== option.value"
-            (click)="onLanguageChange(option.value)"
+          <p-button
+            [severity]="currentLang() === option.value ? 'warn' : 'secondary'"
+            [variant]="currentLang() === option.value ? undefined : 'outlined'"
+            (onClick)="onLanguageChange(option.value)"
+            styleClass="rounded-xl font-medium transition-all"
           >
-            <span class="text-xl">{{ option.flag }}</span>
-            <span>{{ option.label }}</span>
-          </button>
+            <div class="flex items-center gap-2">
+              <span>{{ option.flag }}</span>
+              <span>{{ option.label }}</span>
+            </div>
+          </p-button>
         }
       </div>
     </div>
