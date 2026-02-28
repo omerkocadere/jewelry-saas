@@ -155,7 +155,7 @@ public class ThermalLabelService(IQRCodeService qrCodeService, ILogger<ThermalLa
                 if (validationResult.IsFailure)
                 {
                     return Result.Failure<byte[]>(
-                        LabelErrors.InvalidProductInArray(i, validationResult.Error.Description)
+                        LabelErrors.InvalidProductInArray(i, validationResult.Error.DeveloperMessage)
                     );
                 }
 

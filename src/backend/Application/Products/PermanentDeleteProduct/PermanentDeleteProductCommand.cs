@@ -99,7 +99,7 @@ internal sealed class PermanentDeleteProductCommandHandler(
                 logger.LogError(
                     "Batch delete failed for product {ProductId}: {Error}. Adding all {Count} images to retry queue.",
                     request.Id,
-                    batchResult.Error.Description,
+                    batchResult.Error.DeveloperMessage,
                     imageKeys.Count
                 );
 
@@ -107,7 +107,7 @@ internal sealed class PermanentDeleteProductCommandHandler(
                     imageKeys,
                     request.Id,
                     "BatchOperationFailed",
-                    batchResult.Error.Description,
+                    batchResult.Error.DeveloperMessage,
                     cancellationToken
                 );
             }

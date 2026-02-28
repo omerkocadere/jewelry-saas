@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.Common;
 
-public record Error(string Code, string Description, ErrorType Type)
+public record Error(string Code, string DeveloperMessage, ErrorType Type)
 {
     public static readonly Error None = new(string.Empty, string.Empty, ErrorType.Failure);
     public static readonly Error NullValue = new("General.Null", "Null value was provided", ErrorType.Failure);
@@ -32,29 +32,29 @@ public record Error(string Code, string Description, ErrorType Type)
 
     private static Error Create(
         string code,
-        string description,
+        string developerMessage,
         ErrorType type,
         params ReadOnlySpan<object> parameters
-    ) => new(code, description, type) { Parameters = parameters.Length > 0 ? parameters.ToArray() : null };
+    ) => new(code, developerMessage, type) { Parameters = parameters.Length > 0 ? parameters.ToArray() : null };
 
-    public static Error Failure(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Failure, parameters);
+    public static Error Failure(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Failure, parameters);
 
-    public static Error NotFound(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.NotFound, parameters);
+    public static Error NotFound(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.NotFound, parameters);
 
-    public static Error Problem(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Problem, parameters);
+    public static Error Problem(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Problem, parameters);
 
-    public static Error Validation(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Validation, parameters);
+    public static Error Validation(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Validation, parameters);
 
-    public static Error Conflict(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Conflict, parameters);
+    public static Error Conflict(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Conflict, parameters);
 
-    public static Error Unauthorized(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Unauthorized, parameters);
+    public static Error Unauthorized(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Unauthorized, parameters);
 
-    public static Error Forbidden(string code, string description, params ReadOnlySpan<object> parameters) =>
-        Create(code, description, ErrorType.Forbidden, parameters);
+    public static Error Forbidden(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
+        Create(code, developerMessage, ErrorType.Forbidden, parameters);
 }

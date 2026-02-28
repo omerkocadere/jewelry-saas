@@ -49,7 +49,7 @@ public static class CustomResults
             _ => "Server failure",
         };
 
-    private static string GetDetail(Error error) => error.FormatMessage(error.Description);
+    private static string GetDetail(Error error) => error.FormatMessage(error.DeveloperMessage);
 
     private static int GetStatusCode(ErrorType errorType) =>
         errorType switch
@@ -72,7 +72,7 @@ public static class CustomResults
             ["errors"] = validationError.Errors.Select(e => new
             {
                 e.Code,
-                e.Description,
+                e.DeveloperMessage,
                 Type = e.Type.ToString(),
             }),
         };

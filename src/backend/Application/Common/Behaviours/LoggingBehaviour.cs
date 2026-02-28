@@ -24,7 +24,7 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
         }
         else
         {
-            LogCompletedRequestWithError(logger, requestName, result.Error.Code, result.Error.Description);
+            LogCompletedRequestWithError(logger, requestName, result.Error.Code, result.Error.DeveloperMessage);
         }
 
         return result;
