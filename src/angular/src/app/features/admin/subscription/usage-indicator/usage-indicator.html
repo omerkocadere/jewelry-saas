@@ -10,7 +10,7 @@
     <p-progressBar [value]="percentage()" [showValue]="false" class="h-2" [color]="color()">
     </p-progressBar>
   } @else {
-    <div class="text-xs text-gray-500 italic">Sınırsız kullanım</div>
+    <div class="text-xs text-gray-500 italic">{{ t('usage.unlimitedHint') }}</div>
   }
   @if (statusMessage()) {
     <p-message [severity]="severity()" class="mt-2 w-full text-sm"

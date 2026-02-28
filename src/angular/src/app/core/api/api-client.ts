@@ -5030,6 +5030,7 @@ export interface UpdateUserProfileCommand {
     lastName: string;
     phoneNumber: string | null;
     email: string;
+    preferredLanguage: string | null;
 
     [key: string]: any;
 }
@@ -5065,6 +5066,7 @@ export interface UserProfileDto {
     tenantId?: number | null;
     tenantName?: string | null;
     isImpersonating: boolean;
+    preferredLanguage?: string | null;
 
     [key: string]: any;
 }

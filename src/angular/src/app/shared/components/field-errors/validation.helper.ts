@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { injectT } from '@core/i18n';
 
 // ============ TYPES & INTERFACES ============
 
@@ -25,18 +26,20 @@ export interface FieldConfig {
   providedIn: 'root',
 })
 export class ValidationHelper {
-  // ============ DEFAULT MESSAGES ============
-  private readonly defaultMessages: ValidationErrorConfig = {
-    required: '{label} zorunludur.',
-    email: 'Lütfen geçerli bir e-posta adresi girin.',
-    minlength: 'En az {requiredLength} karakter olmalıdır.',
-    maxlength: '{requiredLength} karakterden fazla olamaz.',
-    pattern: 'Geçersiz format.',
-    min: 'Minimum değer {min} olmalıdır.',
-    max: 'Maksimum değer {max} olmalıdır.',
-    mismatch: '{label} eşleşmiyor.', // Generic mismatch
-    passwordMismatch: 'Şifreler eşleşmiyor.',
-    emailMismatch: 'Email adresleri eşleşmiyor.',
+  // ============ INJECTIONS ============
+  readonly #t = injectT();
+
+  // Maps Angular validation error keys to Transloco translation keys
+  private readonly translationKeyMap: Record<string, string> = {
+    required: 'validation.required',
+    email: 'validation.email',
+    minlength: 'validation.minLength',
+    maxlength: 'validation.maxLength',
+    pattern: 'validation.pattern',
+    min: 'validation.min',
+    max: 'validation.max',
+    passwordMismatch: 'validation.passwordMismatch',
+    emailMismatch: 'validation.email',
   };
 
   // ============ PUBLIC METHODS ============
@@ -70,57 +73,68 @@ export class ValidationHelper {
     label: string,
     config?: FieldConfig,
   ): string {
-    // Guard: Return empty string if no errors
     if (!errors) {
       return '';
     }
 
-    // Iterate over validation errors (returns only the first error)
     for (const key of Object.keys(errors)) {
-      const messageTemplate = this.findMessageTemplate(key, config?.messages);
+      // 1. Check for a custom message from the component
+      const customMessage = config?.messages?.[key];
+      if (customMessage) {
+        return this.formatMessage(customMessage, errors[key], label);
+      }
 
-      if (messageTemplate) {
-        return this.formatMessage(messageTemplate, errors[key], label);
+      // 2. Use Transloco for standard validation keys
+      const translationKey = this.translationKeyMap[key];
+      if (translationKey) {
+        return this.#t(translationKey, this.buildTranslocoParams(errors[key], label));
       }
     }
 
-    return `${label} geçersiz.`;
+    return this.#t('validation.invalidValue');
   }
 
   // ============ PRIVATE LOGIC ============
 
-  private findMessageTemplate(
-    errorKey: string,
-    customMessages?: ValidationErrorConfig,
-  ): string | undefined {
-    // 1. First, check for a custom message from the component
-    if (customMessages?.[errorKey]) {
-      return customMessages[errorKey];
+  /**
+   * Builds Transloco interpolation params from Angular validation error data + field label.
+   * Maps Angular error object structure to JSON template params ({{field}}, {{min}}, {{max}}).
+   */
+  private buildTranslocoParams(errorData: unknown, label: string): Record<string, unknown> {
+    const params: Record<string, unknown> = { field: label };
+    if (typeof errorData === 'object' && errorData !== null) {
+      const data = errorData as Record<string, unknown>;
+      // minlength/maxlength: { requiredLength, actualLength }
+      if (data['requiredLength'] !== undefined) {
+        params['min'] = data['requiredLength'];
+        params['max'] = data['requiredLength'];
+      }
+      // min/max: { min, actual } / { max, actual }
+      if (data['min'] !== undefined) params['min'] = data['min'];
+      if (data['max'] !== undefined) params['max'] = data['max'];
     }
-    // 2. If not, check the global default message
-    return this.defaultMessages[errorKey];
+    return params;
   }
 
-  private formatMessage(template: string, errorData: any, label: string): string {
+  /**
+   * Formats a custom template string (used for component-provided custom messages).
+   * Supports legacy {label}, {requiredLength}, {min}, {max}, {actual} placeholders.
+   */
+  private formatMessage(template: string, errorData: unknown, label: string): string {
     let msg = template.replace('{label}', label);
 
-    // Angular's standard validation error objects:
-    // minlength: { requiredLength: 5, actualLength: 3 }
-    // min: { min: 10, actual: 5 }
-
-    if (typeof errorData === 'object') {
-      if (errorData.requiredLength) {
-        msg = msg.replace('{requiredLength}', errorData.requiredLength);
-      }
-      if (errorData.min) {
-        msg = msg.replace('{min}', errorData.min);
-      }
-      if (errorData.max) {
-        msg = msg.replace('{max}', errorData.max);
-      }
-      if (errorData.actual) {
-        msg = msg.replace('{actual}', errorData.actual);
-      }
+    if (typeof errorData === 'object' && errorData !== null) {
+      const data = errorData as Record<string, unknown>;
+      const toPrimitive = (v: unknown): string | null =>
+        typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : null;
+      const requiredLength = toPrimitive(data['requiredLength']);
+      const min = toPrimitive(data['min']);
+      const max = toPrimitive(data['max']);
+      const actual = toPrimitive(data['actual']);
+      if (requiredLength !== null) msg = msg.replace('{requiredLength}', requiredLength);
+      if (min !== null) msg = msg.replace('{min}', min);
+      if (max !== null) msg = msg.replace('{max}', max);
+      if (actual !== null) msg = msg.replace('{actual}', actual);
     }
 
     return msg;
@@ -129,8 +143,8 @@ export class ValidationHelper {
   private formatLabel(fieldName: string): string {
     // camelCase -> Title Case (userId -> User Id)
     return fieldName
-      .replaceAll(/([A-Z])/g, ' $1') // Space before capital letter
-      .replace(/^./, (str) => str.toUpperCase()) // Capitalize first letter
+      .replaceAll(/([A-Z])/g, ' $1')
+      .replace(/^./, (str) => str.toUpperCase())
       .trim();
   }
 }

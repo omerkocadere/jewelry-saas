@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    title="Tenant Yönetimi"
-    subtitle="Platform kiracılarını görüntüleyin ve yönetin"
-  />
+  <app-page-header [title]="t('tenantList.title')" [subtitle]="t('tenantList.subtitle')" />
 
   <!-- Filters -->
   <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
@@ -11,7 +8,7 @@
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <input pInputText id="searchTerm" formControlName="searchTerm" class="w-full" />
-          <label for="searchTerm">Ara (İsim, Email)</label>
+          <label for="searchTerm">{{ t('tenantList.searchPlaceholder') }}</label>
         </p-floatlabel>
       </div>
 
@@ -21,13 +18,13 @@
           <p-select
             id="subscriptionPlan"
             formControlName="subscriptionPlan"
-            [options]="planOptions"
+            [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
             [showClear]="true"
           />
-          <label for="subscriptionPlan">Üyelik Planı</label>
+          <label for="subscriptionPlan">{{ t('tenantList.planFilter') }}</label>
         </p-floatlabel>
       </div>
 
@@ -37,20 +34,20 @@
           <p-select
             id="subscriptionStatus"
             formControlName="subscriptionStatus"
-            [options]="statusOptions"
+            [options]="statusOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
             [showClear]="true"
           />
-          <label for="subscriptionStatus">Üyelik Durumu</label>
+          <label for="subscriptionStatus">{{ t('tenantList.statusFilter') }}</label>
         </p-floatlabel>
       </div>
 
       <!-- Reset Button -->
       <div class="flex md:justify-end">
         <p-button
-          label="Temizle"
+          [label]="t('tenantList.clearFilters')"
           icon="pi pi-filter-slash"
           severity="secondary"
           variant="outlined"
@@ -74,21 +71,31 @@
       [loading]="tenantsTable.status() === 'loading'"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
-      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      [currentPageReportTemplate]="t('tenantList.pageReport')"
       (onLazyLoad)="tenantsTable.onLazyLoad($event)"
       [tableStyle]="{ 'min-width': '60rem' }"
     >
       <ng-template #header>
         <tr>
-          <th pSortableColumn="Name" scope="col">İsim <p-sortIcon field="Name" /></th>
-          <th scope="col">İletişim</th>
-          <th style="width: 6rem" class="text-center" scope="col">Mağazalar</th>
-          <th style="width: 8rem" class="text-center" scope="col">Kullanıcılar</th>
-          <th style="width: 10rem" class="text-center" scope="col">Üyelik</th>
-          <th pSortableColumn="Created" style="width: 9rem" scope="col">
-            <span class="whitespace-nowrap"> Oluşturulma <p-sortIcon field="Created" /></span>
+          <th pSortableColumn="Name" scope="col">
+            {{ t('tenantList.columnName') }} <p-sortIcon field="Name" />
           </th>
-          <th style="width: 12rem" class="text-center" scope="col">İşlemler</th>
+          <th scope="col">{{ t('tenantList.columnContact') }}</th>
+          <th style="width: 6rem" class="text-center" scope="col">
+            {{ t('tenantList.columnStores') }}
+          </th>
+          <th style="width: 8rem" class="text-center" scope="col">
+            {{ t('tenantList.columnUsers') }}
+          </th>
+          <th style="width: 10rem" class="text-center" scope="col">
+            {{ t('tenantList.columnSubscription') }}
+          </th>
+          <th pSortableColumn="Created" style="width: 9rem" scope="col">
+            <span class="whitespace-nowrap">
+              {{ t('tenantList.columnCreated') }} <p-sortIcon field="Created"
+            /></span>
+          </th>
+          <th style="width: 12rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -160,7 +167,7 @@
                 }
               </div>
             } @else {
-              <span class="text-sm text-muted-color">Üyelik yok</span>
+              <span class="text-sm text-muted-color">{{ t('tenantList.noSubscription') }}</span>
             }
           </td>
 
@@ -180,7 +187,7 @@
                 size="small"
                 severity="help"
                 (onClick)="openSubscriptionDialog(tenant)"
-                [pTooltip]="'Subscription Yönetimi'"
+                [pTooltip]="t('tenantList.subscriptionAction')"
               />
 
               <!-- Users Button -->
@@ -191,7 +198,7 @@
                 size="small"
                 severity="info"
                 (onClick)="openTenantUsersDialog(tenant)"
-                [pTooltip]="'Kullanıcılar'"
+                [pTooltip]="t('tenantList.usersAction')"
               />
 
               <!-- Edit Button -->
@@ -202,7 +209,7 @@
                 size="small"
                 severity="secondary"
                 (onClick)="openEditDialog(tenant)"
-                [pTooltip]="'Düzenle'"
+                [pTooltip]="t('tenantList.editAction')"
               />
 
               <!-- Delete Button -->
@@ -213,7 +220,7 @@
                 size="small"
                 severity="danger"
                 (onClick)="deleteTenant(tenant)"
-                [pTooltip]="'Sil'"
+                [pTooltip]="t('tenantList.deleteAction')"
               />
             </div>
           </td>
@@ -225,7 +232,7 @@
           <td colspan="7" class="text-center py-8">
             <div class="flex flex-col items-center gap-3">
               <i class="pi pi-inbox text-4xl text-surface-400"></i>
-              <p class="text-surface-600">Kayıt bulunamadı</p>
+              <p class="text-surface-600">{{ t('tenantList.emptyMessage') }}</p>
             </div>
           </td>
         </tr>

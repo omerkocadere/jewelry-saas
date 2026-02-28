@@ -8,7 +8,7 @@
   [style]="{ width: '500px' }"
 >
   <ng-template pTemplate="header">
-    <app-dialog-header [editMode]="true" [title]="dialogTitle" />
+    <app-dialog-header [editMode]="true" [title]="dialogTitle()" />
   </ng-template>
 
   <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
@@ -16,9 +16,9 @@
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
         <input pInputText id="name" formControlName="name" class="w-full" />
-        <label for="name">Kiracı Adı</label>
+        <label for="name">{{ t('tenantList.formName') }}</label>
       </p-floatlabel>
-      <app-field-errors for="name" label="Kiracı adı" />
+      <app-field-errors for="name" [label]="t('tenantList.formName')" />
     </div>
 
     <!-- Contact Email -->
@@ -31,9 +31,9 @@
           formControlName="contactEmail"
           class="w-full"
         />
-        <label for="contactEmail">E-posta</label>
+        <label for="contactEmail">{{ t('tenantList.formEmail') }}</label>
       </p-floatlabel>
-      <app-field-errors for="contactEmail" label="E-posta" />
+      <app-field-errors for="contactEmail" [label]="t('tenantList.formEmail')" />
     </div>
 
     <!-- Contact Phone -->
@@ -47,9 +47,9 @@
           [autoClear]="true"
           fluid
         />
-        <label for="contactPhone">Telefon</label>
+        <label for="contactPhone">{{ t('tenantList.formPhone') }}</label>
       </p-floatlabel>
-      <app-field-errors for="contactPhone" label="Telefon" />
+      <app-field-errors for="contactPhone" [label]="t('tenantList.formPhone')" />
     </div>
 
     <!-- Description -->
@@ -62,22 +62,27 @@
           rows="3"
           class="w-full"
         ></textarea>
-        <label for="description">Açıklama</label>
+        <label for="description">{{ t('tenantList.formDescription') }}</label>
       </p-floatlabel>
-      <app-field-errors for="description" label="Açıklama" />
+      <app-field-errors for="description" [label]="t('tenantList.formDescription')" />
     </div>
   </form>
 
   <ng-template #footer>
     <div class="flex gap-2 justify-end">
       <p-button
-        label="İptal"
+        [label]="t('common.cancel')"
         severity="secondary"
         (onClick)="onCancel()"
         [outlined]="true"
         [disabled]="loading()"
       />
-      <p-button type="submit" label="Güncelle" [loading]="loading()" (onClick)="onSubmit()" />
+      <p-button
+        type="submit"
+        [label]="t('tenantList.formUpdate')"
+        [loading]="loading()"
+        (onClick)="onSubmit()"
+      />
     </div>
   </ng-template>
 </p-dialog>

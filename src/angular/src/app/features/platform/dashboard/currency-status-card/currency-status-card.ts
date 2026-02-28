@@ -1,6 +1,7 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { TagModule } from 'primeng/tag';
 
 export interface CurrencyCardData {
@@ -24,6 +25,7 @@ export interface CurrencyCardData {
 })
 export class CurrencyStatusCard {
   data = input.required<CurrencyCardData>();
+  protected readonly t = injectT();
 
   /**
    * Status info based on ProviderStatus and rejection reason
@@ -35,25 +37,28 @@ export class CurrencyStatusCard {
 
     if (status === 'Valid') {
       if (rejectionReason) {
-        return { label: 'Uyarı', severity: 'warn' };
+        return { label: this.t('dashboard.statusWarning'), severity: 'warn' };
       } else {
-        return { label: isActive ? 'Aktif' : 'Yedek', severity: 'success' };
+        return {
+          label: isActive ? this.t('dashboard.statusValid') : this.t('dashboard.statusBackup'),
+          severity: 'success',
+        };
       }
     }
 
     let label: string;
     switch (status) {
       case 'Stale':
-        label = 'Eski Veri';
+        label = this.t('dashboard.statusStale');
         break;
       case 'Anomalous':
-        label = 'Anomali';
+        label = this.t('dashboard.statusAnomalous');
         break;
       case 'Missing':
-        label = 'Veri Yok';
+        label = this.t('dashboard.statusMissing');
         break;
       default:
-        label = 'Bekleniyor';
+        label = this.t('dashboard.statusWaiting');
     }
     return { label, severity: 'danger' };
   });

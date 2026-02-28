@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { StoresClient, SubscriptionsClient, StoreDto } from '@core/api/api-client';
+import { StoreDto, StoresClient, SubscriptionsClient } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { PageHeaderComponent } from '@shared/ui';
@@ -35,6 +36,7 @@ export class StoreList {
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly lookupService = inject(LookupDataService);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   // Dialog state
   readonly dialogVisible = signal(false);
@@ -65,7 +67,7 @@ export class StoreList {
 
   confirmDelete(store: StoreDto): void {
     this.confirmationHelper.confirmDelete(() => this.api.deleteStore(store.id), {
-      message: `"${store.name}" mağazasını silmek istediğinize emin misiniz?`,
+      message: this.t('storeList.confirmDelete', { name: store.name }),
       onSuccess: () => {
         this.usageResource.reload();
         this.lookupService.refresh();

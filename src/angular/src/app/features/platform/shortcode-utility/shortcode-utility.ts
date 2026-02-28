@@ -10,6 +10,7 @@ import {
   ProblemDetails,
 } from '@core/api/api-client';
 import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services/toast.helper';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -17,6 +18,7 @@ import { CardModule } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { TooltipModule } from 'primeng/tooltip';
 import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, startWith } from 'rxjs';
 
 @Component({
@@ -30,12 +32,14 @@ import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, star
     ButtonModule,
     FloatLabelModule,
     MessageModule,
+    TooltipModule,
   ],
 })
 export class ShortCodeUtility {
   private readonly fb = inject(FormBuilder);
   private readonly client = inject(ShortCodesClient);
   private readonly messageHelper = inject(ToastHelper);
+  protected readonly t = injectT();
 
   // Decode Section
   readonly decodeForm = this.fb.group({
@@ -109,7 +113,7 @@ export class ShortCodeUtility {
       .pipe(
         finalize(() => this.decodeLoading.set(false)),
         catchError(({ result }: ApiException & { result: ProblemDetails }) => {
-          this.decodeError.set('ShortCode çözümlenemedi');
+          this.decodeError.set(this.t('shortcode.decodeError'));
           this.decodedResult.set(null);
           return of();
         }),
@@ -136,7 +140,7 @@ export class ShortCodeUtility {
       .pipe(
         finalize(() => this.encodeLoading.set(false)),
         catchError((error: ApiException) => {
-          this.encodeError.set(error.message || 'ShortCode oluşturulamadı');
+          this.encodeError.set(error.message || this.t('shortcode.encodeError'));
           this.encodedResult.set(null);
           return of();
         }),
@@ -149,8 +153,8 @@ export class ShortCodeUtility {
 
   copyToClipboard(text: string): void {
     navigator.clipboard.writeText(text).then(
-      () => this.messageHelper.success('Panoya kopyalandı'),
-      () => this.messageHelper.error('Kopyalama başarısız'),
+      () => this.messageHelper.success(this.t('shortcode.copied')),
+      () => this.messageHelper.error(this.t('shortcode.copyFailed')),
     );
   }
 }

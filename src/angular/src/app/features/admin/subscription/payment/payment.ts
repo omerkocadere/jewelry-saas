@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SubscriptionsClient } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -36,6 +37,7 @@ export class SubscriptionPayment {
   private readonly apiClient = inject(SubscriptionsClient);
   private readonly messageHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   // Bank details for manual payment (manual transfer to company account)
   readonly bankDetails = {
@@ -45,17 +47,17 @@ export class SubscriptionPayment {
     recipientDescription: () => {
       const user = this.sessionStore.user();
       const tenantId = user?.id ?? 0; // User.Id is the tenant identifier
-      return `Kiracı numarası: ${tenantId} - Abonelik Ödemesi`;
+      return this.t('paymentPage.recipientDesc', { id: tenantId });
     },
   };
 
-  // Payment instructions (Turkish)
-  readonly paymentInstructions = [
-    'Yukarıdaki banka hesabına ödeme yapın',
-    'Açıklama kısmına Kiracı Numaranızı yazın',
-    'Dekont/makbuzu saklayın',
-    'Ödemeniz 24 saat içinde aktif edilecektir',
-  ];
+  // Payment instructions (localized)
+  readonly paymentInstructions = computed(() => [
+    this.t('paymentPage.instruction1'),
+    this.t('paymentPage.instruction2'),
+    this.t('paymentPage.instruction3'),
+    this.t('paymentPage.instruction4'),
+  ]);
 
   // Contact information for support
   readonly supportContact = 'destek@kuyumsmart.com';
@@ -80,9 +82,9 @@ export class SubscriptionPayment {
     const sub = this.subscription();
     if (!sub) return null;
 
-    const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
-    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(sub.daysUntilExpiry);
+    const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
+    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
 
     return {
       status: {
@@ -97,7 +99,7 @@ export class SubscriptionPayment {
       },
       billingCycle: {
         value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(sub.subscription?.billingCycle),
+        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
@@ -114,10 +116,10 @@ export class SubscriptionPayment {
   copyIban(): void {
     navigator.clipboard.writeText(this.bankDetails.iban).then(
       () => {
-        this.messageHelper.success('IBAN kopyalandı');
+        this.messageHelper.success(this.t('paymentPage.ibanCopied'));
       },
       () => {
-        this.messageHelper.error('IBAN kopyalanamadı');
+        this.messageHelper.error(this.t('paymentPage.ibanCopyFailed'));
       },
     );
   }

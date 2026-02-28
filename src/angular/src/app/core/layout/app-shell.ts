@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { injectT } from '@core/i18n';
 import { AuthService, ImpersonationService } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { SubscriptionNotificationsComponent } from '@core/components/subscription-notifications/subscription-notifications';
@@ -40,6 +41,7 @@ import { getMenuItems, NavMenuItem } from './menu-items';
 export class AppShellComponent {
   readonly sessionStore = inject(SessionStore); // Public for template access
   readonly impersonationService = inject(ImpersonationService); // Impersonation state
+  protected readonly t = injectT();
   private readonly subscriptionStore = inject(SubscriptionStore);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -61,15 +63,17 @@ export class AppShellComponent {
   );
 
   // Menu items
-  readonly menuItems = computed(() => getMenuItems(this.sessionStore, this.subscriptionStore));
+  readonly menuItems = computed(() =>
+    getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
+  );
 
   // Track expanded state for parent items
   readonly expandedItems = signal<Set<string>>(new Set());
 
   // User menu items for topbar dropdown
-  readonly userMenuItems: MenuItem[] = [
+  readonly userMenuItems = computed<MenuItem[]>(() => [
     {
-      label: 'Profil',
+      label: this.t('nav.profile'),
       icon: 'pi pi-user',
       command: () => {
         void this.router.navigate(['/profile']);
@@ -79,11 +83,11 @@ export class AppShellComponent {
       separator: true,
     },
     {
-      label: 'Çıkış Yap',
+      label: this.t('auth.logout'),
       icon: 'pi pi-sign-out',
       command: () => this.logout(),
     },
-  ];
+  ]);
 
   /**
    * Exit impersonation and return to SuperAdmin session
@@ -120,7 +124,7 @@ export class AppShellComponent {
         if (hasActiveChild) {
           const expanded = this.expandedItems();
           const newExpanded = new Set(expanded);
-          newExpanded.add(item.label);
+          newExpanded.add(item.key!);
           this.expandedItems.set(newExpanded);
           break; // Only expand one parent
         }
@@ -142,10 +146,10 @@ export class AppShellComponent {
     const expanded = this.expandedItems();
     const newExpanded = new Set(expanded);
 
-    if (newExpanded.has(item.label)) {
-      newExpanded.delete(item.label);
+    if (newExpanded.has(item.key!)) {
+      newExpanded.delete(item.key!);
     } else {
-      newExpanded.add(item.label);
+      newExpanded.add(item.key!);
     }
 
     this.expandedItems.set(newExpanded);
@@ -155,7 +159,7 @@ export class AppShellComponent {
    * Check if menu item is expanded
    */
   isExpanded(item: NavMenuItem): boolean {
-    return this.expandedItems().has(item.label);
+    return this.expandedItems().has(item.key!);
   }
 
   /**

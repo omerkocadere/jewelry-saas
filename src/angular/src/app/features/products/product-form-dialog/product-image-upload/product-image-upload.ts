@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ProductImageDto } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
@@ -56,6 +57,7 @@ export class ProductImageUploadComponent {
 
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly t = injectT();
 
   // Single source of truth - all images (existing + new) in display order
   readonly images = signal<(ProductImageDto | File)[]>([]);
@@ -109,12 +111,12 @@ export class ProductImageUploadComponent {
 
     for (const file of upload.files) {
       if (file.size > IMAGE_VALIDATION.MAX_FILE_SIZE) {
-        errors.push(`${file.name}: Dosya boyutu 5MB'dan büyük olamaz`);
+        errors.push(this.t('productImages.fileTooLarge', { name: file.name }));
         continue;
       }
 
       if (!IMAGE_VALIDATION.VALID_TYPES.has(file.type)) {
-        errors.push(`${file.name}: Sadece JPEG, PNG veya WebP formatında resim yükleyebilirsiniz`);
+        errors.push(this.t('productImages.invalidFormat', { name: file.name }));
         continue;
       }
 
@@ -122,7 +124,7 @@ export class ProductImageUploadComponent {
     }
 
     if (errors.length > 0) {
-      this.messageHelper.error(errors.join('\n'), 'Geçersiz Dosyalar');
+      this.messageHelper.error(errors.join('\n'), this.t('productImages.invalidFiles'));
     }
 
     const totalCount = this.images().length + validFiles.length;
@@ -133,13 +135,13 @@ export class ProductImageUploadComponent {
       if (allowedCount > 0) {
         validFiles.splice(allowedCount);
         this.messageHelper.warn(
-          `Toplam ${IMAGE_VALIDATION.MAX_COUNT} resimden fazla yükleyemezsiniz. İlk ${allowedCount} resim seçildi.`,
-          'Dosya Sınırı',
+          this.t('productImages.maxCountExceeded', { max: IMAGE_VALIDATION.MAX_COUNT }),
+          this.t('productImages.fileLimit'),
         );
       } else {
         this.messageHelper.error(
-          `Zaten ${IMAGE_VALIDATION.MAX_COUNT} resim yüklenmiş. Yeni resim eklemek için önce mevcut resimleri silin.`,
-          'Dosya Sınırı',
+          this.t('productImages.maxAlready', { max: IMAGE_VALIDATION.MAX_COUNT }),
+          this.t('productImages.fileLimit'),
         );
         upload.files = [];
         return;

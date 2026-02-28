@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { AccessLevel, SubscriptionStatus } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@shared/types/primeng.types';
 
 /**
@@ -24,6 +25,7 @@ export class SubscriptionStore {
   // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
   readonly #daysRemaining = signal<number | null>(null);
   readonly #isTrial = signal<boolean>(false);
+  readonly #t = injectT();
 
   // Computed signals (derived state)
   readonly isReadOnly = computed(() => this.#accessLevel() === 'ReadOnly');
@@ -92,7 +94,7 @@ export class SubscriptionStore {
     const days = this.#daysRemaining();
     const isTrial = this.#isTrial();
 
-    // Generate Turkish messages based on status + days + trial
+    // Generate messages based on status + days + trial
     switch (status) {
       case 'Active':
         // Pre-expiry warning (≤5 days until subscription ends)
@@ -100,15 +102,15 @@ export class SubscriptionStore {
           // Trial-specific message
           if (isTrial) {
             return {
-              title: 'Deneme Süresi Uyarısı',
-              message: `Deneme süreniz ${days} gün içinde sona erecek. Kesintisiz hizmet almak için lütfen bir plan seçin ve ödeme yapın.`,
+              title: this.#t('subscription.banner.trialExpiringTitle'),
+              message: this.#t('subscription.banner.trialExpiringMessage', { days }),
             };
           }
 
           // Regular subscription message
           return {
-            title: 'Abonelik Uyarısı',
-            message: `Aboneliğinizin süresi ${days} gün içinde dolacak. Kesintisiz hizmet almak için lütfen aboneliğinizi yenileyin.`,
+            title: this.#t('subscription.banner.activeTitle'),
+            message: this.#t('subscription.banner.activeMessage', { days }),
           };
         }
         return { title: '', message: '' };
@@ -117,22 +119,20 @@ export class SubscriptionStore {
         // Grace period (subscription expired but still have access)
         if (days !== null && days >= 0) {
           return {
-            title: 'Ödeme Gerekli',
-            message: `Aboneliğiniz sona erdi. ${days} gün sonra erişiminiz askıya alınacak. Lütfen ödeme yapın.`,
+            title: this.#t('subscription.banner.overdueWithDaysTitle'),
+            message: this.#t('subscription.banner.overdueWithDaysMessage', { days }),
           };
         }
         return {
-          title: 'Ödeme Gerekli',
-          message:
-            'Aboneliğiniz sona erdi. Erişiminiz yakında askıya alınacak. Lütfen ödeme yapın.',
+          title: this.#t('subscription.banner.overdueTitle'),
+          message: this.#t('subscription.banner.overdueMessage'),
         };
 
       case 'Suspended':
         // Grace period expired (read-only access)
         return {
-          title: 'Abonelik Askıya Alındı',
-          message:
-            'Aboneliğiniz askıya alındı. Sadece görüntüleme yapabilirsiniz. Tam erişim için lütfen ödeme yapın.',
+          title: this.#t('subscription.banner.suspendedTitle'),
+          message: this.#t('subscription.banner.suspendedMessage'),
         };
 
       default:

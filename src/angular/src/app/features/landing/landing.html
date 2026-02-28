@@ -14,7 +14,7 @@
 
       <!-- Login Button -->
       <p-button
-        label="Giriş Yap"
+        [label]="t('landing.login')"
         icon="pi pi-sign-in"
         (onClick)="handleLoginClick()"
         severity="secondary"
@@ -30,11 +30,10 @@
       <h1
         class="text-4xl lg:text-5xl font-bold mb-4 leading-normal bg-linear-to-r from-yellow-600 via-yellow-500 to-yellow-600 bg-clip-text text-transparent"
       >
-        Kuyum Mağazası Yönetim Sistemi
+        {{ t('landing.heroTitle') }}
       </h1>
       <p class="text-lg text-slate-600 max-w-2xl mx-auto">
-        QR kod ile ürünlerinizi müşterilerinize kolayca tanıtın. Aşağıdaki QR kodları taratarak demo
-        ürünlerimizi inceleyebilirsiniz.
+        {{ t('landing.heroSubtitle') }}
       </p>
     </div>
   </section>
@@ -42,33 +41,35 @@
   <!-- QR Codes Grid -->
   <section class="pb-15 px-4">
     <div class="max-w-6xl mx-auto">
-      <h2 class="text-2xl font-bold text-slate-800 text-center mb-8">Demo Ürünler</h2>
+      <h2 class="text-2xl font-bold text-slate-800 text-center mb-8">
+        {{ t('landing.demoProducts') }}
+      </h2>
 
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-6">
         @for (product of demoProducts; track product.shortCode) {
-        <a
-          [href]="getProductUrl(product.shortCode)"
-          class="group bg-white rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col items-center"
-        >
-          <!-- QR Code -->
-          <div
-            class="bg-white p-2 rounded-xl mb-3 group-hover:scale-105 transition-transform duration-300"
+          <a
+            [href]="getProductUrl(product.shortCode)"
+            class="group bg-white rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all duration-300 flex flex-col items-center"
           >
-            <qrcode
-              [qrdata]="getProductUrl(product.shortCode)"
-              [width]="140"
-              [errorCorrectionLevel]="'M'"
-              [margin]="1"
-            />
-          </div>
+            <!-- QR Code -->
+            <div
+              class="bg-white p-2 rounded-xl mb-3 group-hover:scale-105 transition-transform duration-300"
+            >
+              <qrcode
+                [qrdata]="getProductUrl(product.shortCode)"
+                [width]="140"
+                [errorCorrectionLevel]="'M'"
+                [margin]="1"
+              />
+            </div>
 
-          <!-- Label -->
-          <span
-            class="text-sm font-semibold text-slate-700 group-hover:text-yellow-600 transition-colors"
-          >
-            {{ product.label }}
-          </span>
-        </a>
+            <!-- Label -->
+            <span
+              class="text-sm font-semibold text-slate-700 group-hover:text-yellow-600 transition-colors"
+            >
+              {{ product.label }}
+            </span>
+          </a>
         }
       </div>
     </div>
@@ -78,14 +79,14 @@
   <section class="py-16 px-4 bg-linear-to-r from-slate-800 to-slate-900">
     <div class="max-w-4xl mx-auto text-center">
       <h2 class="text-2xl lg:text-3xl font-bold text-white mb-4">
-        Kendi mağazanız için hemen başlayın
+        {{ t('landing.ctaTitle') }}
       </h2>
       <p class="text-slate-300 mb-8">
-        Ürünlerinizi QR kodlarla müşterilerinize sunun, satışlarınızı artırın.
+        {{ t('landing.ctaSubtitle') }}
       </p>
       <div class="flex flex-col sm:flex-row gap-4 justify-center">
         <p-button
-          label="Ücretsiz Deneyin"
+          [label]="t('landing.tryFree')"
           icon="pi pi-arrow-right"
           iconPos="right"
           routerLink="/register"
@@ -93,7 +94,7 @@
           styleClass="bg-yellow-500 border-yellow-500 text-slate-900 hover:bg-yellow-400"
         />
         <p-button
-          label="Giriş Yap"
+          [label]="t('landing.login')"
           icon="pi pi-sign-in"
           routerLink="/login"
           [outlined]="true"
@@ -107,7 +108,7 @@
   <!-- Footer -->
   <footer>
     <div class="max-w-7xl mx-auto my-8 text-center">
-      <p class="text-sm text-slate-600">© 2025 KuyumSmart. Tüm hakları saklıdır.</p>
+      <p class="text-sm text-slate-600">{{ t('landing.copyright') }}</p>
     </div>
   </footer>
 </div>

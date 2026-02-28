@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="Çöp Kutusu" subtitle="Silinen ürünler 30 gün boyunca geri yüklenebilir">
+  <app-page-header [title]="t('productTrash.title')" [subtitle]="t('productTrash.subtitle')">
     <ng-template #actions>
-      <p-button label="Geri" icon="pi pi-arrow-left" (onClick)="backToProducts()" />
+      <p-button [label]="t('common.back')" icon="pi pi-arrow-left" (onClick)="backToProducts()" />
     </ng-template>
   </app-page-header>
 
@@ -17,7 +17,7 @@
           pInputText
           type="text"
           formControlName="searchTerm"
-          placeholder="Ürün kodu girin"
+          [placeholder]="t('productTrash.searchPlaceholder')"
           class="w-full"
         />
       </p-iconfield>
@@ -28,21 +28,26 @@
         [options]="lookupService.stores()"
         optionLabel="name"
         optionValue="id"
-        placeholder="Bütün Mağazalar"
+        [placeholder]="t('productTrash.allStores')"
         [showClear]="true"
         class="w-full"
       />
 
       <!-- Tenant Filter (SuperAdmin only) - Simple InputText -->
       @if (sessionStore.isSuperAdmin()) {
-        <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
+        <input
+          pInputText
+          formControlName="tenantName"
+          [placeholder]="t('productTrash.tenantFilter')"
+          class="w-full"
+        />
       }
 
       <!-- Actions - right-aligned on all screens -->
       <div class="flex gap-2 justify-end">
         <p-button
           icon="pi pi-filter-slash"
-          label="Temizle"
+          [label]="t('productTrash.clearFilters')"
           severity="secondary"
           [text]="true"
           (onClick)="trashTable.reset()"
@@ -65,27 +70,27 @@
       (onLazyLoad)="trashTable.onLazyLoad($event)"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
-      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      [currentPageReportTemplate]="t('productTrash.pageReport')"
       [rowHover]="true"
     >
       <ng-template pTemplate="header">
         <tr>
-          <th scope="col" style="width: 60px">Resim</th>
+          <th scope="col" style="width: 60px">{{ t('productTrash.columnImage') }}</th>
           <th pSortableColumn="code" scope="col">
-            Ürün Kodu <p-sortIcon field="code"></p-sortIcon>
+            {{ t('productTrash.columnCode') }} <p-sortIcon field="code"></p-sortIcon>
           </th>
 
-          <th scope="col">Kategori</th>
+          <th scope="col">{{ t('productTrash.columnCategory') }}</th>
           @if (sessionStore.isTenantAdmin()) {
-            <th scope="col">Mağaza</th>
+            <th scope="col">{{ t('productTrash.columnStore') }}</th>
           }
           <th pSortableColumn="trashedAt" scope="col">
-            Silinme Tarihi <p-sortIcon field="trashedAt"></p-sortIcon>
+            {{ t('productTrash.columnDeletedAt') }} <p-sortIcon field="trashedAt"></p-sortIcon>
           </th>
           <th pSortableColumn="trashedAt" scope="col">
-            Kalan Süre <p-sortIcon field="trashedAt"></p-sortIcon>
+            {{ t('productTrash.columnRemaining') }} <p-sortIcon field="trashedAt"></p-sortIcon>
           </th>
-          <th class="text-center" scope="col">İşlemler</th>
+          <th class="text-center" scope="col">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -126,7 +131,7 @@
                   [text]="true"
                   [raised]="true"
                   (onClick)="restoreProduct(product)"
-                  pTooltip="Geri Yükle"
+                  [pTooltip]="t('productTrash.restoreTooltip')"
                   tooltipPosition="top"
                 />
               }
@@ -137,7 +142,7 @@
                 [text]="true"
                 [raised]="true"
                 (onClick)="permanentDeleteProduct(product)"
-                pTooltip="Kalıcı Sil"
+                [pTooltip]="t('productTrash.permanentDeleteTooltip')"
                 tooltipPosition="top"
               />
             </div>
@@ -150,8 +155,8 @@
           <td [attr.colspan]="sessionStore.isTenantAdmin() ? 8 : 7">
             <div class="flex flex-col items-center justify-center py-12">
               <i class="pi pi-trash mb-4 text-6xl text-surface-400"></i>
-              <p class="text-xl font-medium text-surface-600">Çöp kutusu boş</p>
-              <p class="mt-2 text-surface-500">Silinen ürünler burada görünecektir</p>
+              <p class="text-xl font-medium text-surface-600">{{ t('productTrash.emptyTitle') }}</p>
+              <p class="mt-2 text-surface-500">{{ t('productTrash.emptyMessage') }}</p>
             </div>
           </td>
         </tr>

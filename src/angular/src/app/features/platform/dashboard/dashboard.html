@@ -1,12 +1,12 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="SuperAdmin Dashboard" subtitle="Platform genel bakış ve istatistikler">
+  <app-page-header [title]="t('dashboard.title')" [subtitle]="t('dashboard.subtitle')">
     <ng-template #actions>
       <p-button
         (onClick)="refresh()"
         [disabled]="statsLoading() || healthLoading()"
         [loading]="statsLoading() || healthLoading()"
         icon="pi pi-refresh"
-        label="Yenile"
+        [label]="t('dashboard.refresh')"
       />
     </ng-template>
   </app-page-header>
@@ -91,7 +91,7 @@
   @if (!healthLoading() && health()) {
     <div class="mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-slate-800">Sistem Sağlığı</h2>
+        <h2 class="text-lg font-semibold text-slate-800">{{ t('dashboard.systemHealth') }}</h2>
         <div class="flex items-center gap-3">
           <i class="pi pi-clock text-slate-500"></i>
           <span class="text-sm text-slate-500">
@@ -166,7 +166,7 @@
   <!-- Summary Cards -->
   @if (summaryCards().length > 0) {
     <div>
-      <h3 class="text-lg font-semibold text-slate-800 mb-1">Özet</h3>
+      <h3 class="text-lg font-semibold text-slate-800 mb-1">{{ t('dashboard.summary') }}</h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         @for (card of summaryCards(); track card.title) {
           <app-summary-card [data]="card" />
@@ -177,7 +177,9 @@
     <!-- Subscription Health Cards -->
     @if (subscriptionCards().length > 0) {
       <div>
-        <h3 class="text-lg font-semibold text-slate-800 mb-1">Abonelik Durumu</h3>
+        <h3 class="text-lg font-semibold text-slate-800 mb-1">
+          {{ t('dashboard.subscriptionStatus') }}
+        </h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           @for (card of subscriptionCards(); track card.title) {
             <app-summary-card [data]="card" />
@@ -189,7 +191,9 @@
     <!-- Subscription Plan Distribution Cards -->
     @if (planCards().length > 0) {
       <div>
-        <h3 class="text-lg font-semibold text-slate-800 mb-1">Plan Dağılımı</h3>
+        <h3 class="text-lg font-semibold text-slate-800 mb-1">
+          {{ t('dashboard.planDistribution') }}
+        </h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           @for (card of planCards(); track card.title) {
             <app-summary-card [data]="card" />
@@ -212,9 +216,11 @@
     <div class="bg-white rounded-xl shadow-sm border border-slate-200">
       <div class="p-4 sm:p-5 pb-2">
         <h3 class="text-base sm:text-lg font-semibold text-slate-800 m-0">
-          Son Kaydolan Kiracılar
+          {{ t('dashboard.recentTenants') }}
         </h3>
-        <p class="text-slate-500 text-xs sm:text-sm mt-1">En son 5 kiracı</p>
+        <p class="text-slate-500 text-xs sm:text-sm mt-1">
+          {{ t('dashboard.recentTenantsSubtitle') }}
+        </p>
       </div>
 
       <!-- Desktop Table -->
@@ -228,10 +234,10 @@
         >
           <ng-template pTemplate="header">
             <tr>
-              <th scope="col">Kiracı Adı</th>
-              <th scope="col">Kayıt Tarihi</th>
-              <th scope="col" class="text-center">Kullanıcı</th>
-              <th scope="col" class="text-center">Mağaza</th>
+              <th scope="col">{{ t('dashboard.columnTenantName') }}</th>
+              <th scope="col">{{ t('dashboard.columnRegistrationDate') }}</th>
+              <th scope="col" class="text-center">{{ t('dashboard.columnUsers') }}</th>
+              <th scope="col" class="text-center">{{ t('dashboard.columnStores') }}</th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-tenant>
@@ -263,7 +269,7 @@
               <td colspan="5" class="text-center py-8">
                 <div class="flex flex-col items-center gap-2">
                   <i class="pi pi-inbox text-4xl text-slate-300"></i>
-                  <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
+                  <p class="text-slate-500">{{ t('dashboard.noTenants') }}</p>
                 </div>
               </td>
             </tr>
@@ -289,7 +295,7 @@
                 >
                   {{ tenant.userCount }}
                 </span>
-                <span class="text-xs text-slate-500">Kullanıcı</span>
+                <span class="text-xs text-slate-500">{{ t('dashboard.columnUsers') }}</span>
               </div>
               <div class="flex items-center gap-2">
                 <span
@@ -297,14 +303,14 @@
                 >
                   {{ tenant.storeCount }}
                 </span>
-                <span class="text-xs text-slate-500">Mağaza</span>
+                <span class="text-xs text-slate-500">{{ t('dashboard.columnStores') }}</span>
               </div>
             </div>
           </div>
         } @empty {
           <div class="flex flex-col items-center gap-2 py-8">
             <i class="pi pi-inbox text-4xl text-slate-300"></i>
-            <p class="text-slate-500">Henüz kiracı bulunmuyor.</p>
+            <p class="text-slate-500">{{ t('dashboard.noTenants') }}</p>
           </div>
         }
       </div>

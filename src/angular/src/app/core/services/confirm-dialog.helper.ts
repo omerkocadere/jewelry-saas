@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { injectT } from '@core/i18n';
 import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
@@ -40,6 +41,7 @@ type ConfirmBasicOptions = {
 export class ConfirmDialogHelper {
   // ============ INJECTIONS ============
   private readonly toastHelper = inject(ToastHelper);
+  readonly #t = injectT();
 
   // ============ PRIVATE STATE ============
   readonly #visible = signal(false);
@@ -56,14 +58,14 @@ export class ConfirmDialogHelper {
   /** Specialized confirmation for DELETE actions (Red/Danger UI). */
   confirmDelete(operation: () => Observable<unknown>, options?: ConfirmActionOptions): void {
     this.showDialog({
-      header: options?.header ?? 'Silme Onayı',
+      header: options?.header ?? this.#t('confirm.deleteTitle'),
       message:
-        options?.message ?? 'Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.',
+        options?.message ?? this.#t('confirm.deleteMessage'),
       severity: 'error',
-      acceptLabel: 'Sil',
+      acceptLabel: this.#t('confirm.deleteButton'),
       acceptIcon: 'pi pi-trash',
       acceptSeverity: 'danger',
-      successMessage: 'Kayıt başarıyla silindi',
+      successMessage: this.#t('confirm.deleteSuccess'),
       operation,
       onSuccess: options?.onSuccess,
     });
@@ -72,13 +74,13 @@ export class ConfirmDialogHelper {
   /** Specialized confirmation for REMOVE/UNLINK actions (Red/Danger UI). */
   confirmRemove(operation: () => Observable<unknown>, options?: ConfirmActionOptions): void {
     this.showDialog({
-      header: options?.header ?? 'Kaldırma Onayı',
-      message: options?.message ?? 'Bu kaydı kaldırmak istediğinize emin misiniz?',
+      header: options?.header ?? this.#t('confirm.removeTitle'),
+      message: options?.message ?? this.#t('confirm.removeMessage'),
       severity: 'error',
-      acceptLabel: 'Kaldır',
+      acceptLabel: this.#t('confirm.removeButton'),
       acceptIcon: 'pi pi-minus',
       acceptSeverity: 'danger',
-      successMessage: 'Kayıt başarıyla kaldırıldı',
+      successMessage: this.#t('confirm.removeSuccess'),
       operation,
       onSuccess: options?.onSuccess,
     });
@@ -87,13 +89,13 @@ export class ConfirmDialogHelper {
   /** Specialized confirmation for UPDATE/EDIT actions (Orange/Warning UI). */
   confirmUpdate(operation: () => Observable<unknown>, options?: ConfirmBasicOptions): void {
     this.showDialog({
-      header: options?.header ?? 'Güncelleme Onayı',
-      message: options?.message ?? 'Bu kaydı güncellemek istediğinize emin misiniz?',
+      header: options?.header ?? this.#t('confirm.updateTitle'),
+      message: options?.message ?? this.#t('confirm.updateMessage'),
       severity: 'warn',
-      acceptLabel: 'Güncelle',
+      acceptLabel: this.#t('confirm.updateButton'),
       acceptIcon: 'pi pi-check',
       acceptSeverity: 'warn',
-      successMessage: 'Kayıt başarıyla güncellendi',
+      successMessage: this.#t('confirm.updateSuccess'),
       operation,
     });
   }
@@ -101,13 +103,13 @@ export class ConfirmDialogHelper {
   /** Specialized confirmation for CREATE actions (Blue/Info UI). */
   confirmCreate(operation: () => Observable<unknown>, options?: ConfirmBasicOptions): void {
     this.showDialog({
-      header: options?.header ?? 'Oluşturma Onayı',
-      message: options?.message ?? 'Bu kaydı oluşturmak istediğinize emin misiniz?',
+      header: options?.header ?? this.#t('confirm.createTitle'),
+      message: options?.message ?? this.#t('confirm.createMessage'),
       severity: 'info',
-      acceptLabel: 'Oluştur',
+      acceptLabel: this.#t('confirm.createButton'),
       acceptIcon: 'pi pi-plus',
       acceptSeverity: 'success',
-      successMessage: 'Kayıt başarıyla oluşturuldu',
+      successMessage: this.#t('confirm.createSuccess'),
       operation,
     });
   }
@@ -129,13 +131,13 @@ export class ConfirmDialogHelper {
     },
   ): void {
     this.showDialog({
-      header: options?.header ?? 'Onay',
-      message: options?.message ?? 'İşleme devam etmek istediğinize emin misiniz?',
+      header: options?.header ?? this.#t('confirm.updateTitle'),
+      message: options?.message ?? this.#t('confirm.updateMessage'),
       severity: options?.severity ?? 'warn',
-      acceptLabel: options?.acceptLabel ?? 'Onayla',
+      acceptLabel: options?.acceptLabel ?? this.#t('common.confirm'),
       acceptIcon: options?.acceptIcon ?? 'pi pi-check',
       acceptSeverity: options?.acceptSeverity ?? 'primary',
-      successMessage: options?.successMessage ?? 'İşlem başarıyla tamamlandı',
+      successMessage: options?.successMessage ?? this.#t('confirm.createSuccess'),
       operation,
       icon: options?.icon,
       messageHeader: options?.messageHeader,
@@ -169,7 +171,7 @@ export class ConfirmDialogHelper {
         },
         error: () => {
           // Dialog stays open so the user can retry.
-          this.toastHelper.error('İşlem başarısız oldu. Lütfen tekrar deneyin.');
+          this.toastHelper.error(this.#t('errors.general'));
         },
       });
   }

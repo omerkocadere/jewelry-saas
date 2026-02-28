@@ -5,26 +5,16 @@ namespace KuyumSmart.Application.Users.Register;
 /// </summary>
 public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {
-    public RegisterUserCommandValidator()
+    public RegisterUserCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.StoreName)
-            .NotEmpty()
-            .WithMessage("Mağaza adı zorunludur.")
-            .MaximumLength(200)
-            .WithMessage("Mağaza adı 200 karakterden fazla olamaz.");
+        RuleFor(x => x.StoreName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.StoreName"]);
 
         RuleFor(x => x.Email)
             .NotEmpty()
-            .WithMessage("E-posta adresi zorunludur.")
             .EmailAddress()
-            .WithMessage("Lütfen geçerli bir e-posta adresi girin.")
             .MaximumLength(256)
-            .WithMessage("E-posta adresi 256 karakterden fazla olamaz.");
+            .WithName(localizer["PropertyName.Email"]);
 
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .WithMessage("Şifre zorunludur.")
-            .MinimumLength(6)
-            .WithMessage("Şifre en az 6 karakter olmalıdır.");
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
     }
 }

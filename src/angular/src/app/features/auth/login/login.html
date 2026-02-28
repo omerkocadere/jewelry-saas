@@ -1,4 +1,4 @@
-<app-auth-card icon="sign-in" title="Giriş Yap" subtitle="Hesabınıza giriş yapın">
+<app-auth-card icon="sign-in" [title]="t('authPage.loginTitle')" [subtitle]="t('authPage.loginSubtitle')">
   <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
     <!-- Email -->
     <div class="flex flex-col gap-2">
@@ -11,9 +11,9 @@
           class="w-full"
           autocomplete="email"
         />
-        <label for="email">Email Adresi</label>
+        <label for="email">{{ t('authPage.emailLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="email" label="Email adresi" />
+      <app-field-errors for="email" [label]="t('authPage.emailLabel')" />
     </div>
 
     <!-- Password -->
@@ -26,9 +26,9 @@
           [feedback]="false"
           fluid
         />
-        <label for="password">Şifre</label>
+        <label for="password">{{ t('authPage.passwordLabel') }}</label>
       </p-floatlabel>
-      <app-field-errors for="password" label="Şifre" />
+      <app-field-errors for="password" [label]="t('authPage.passwordLabel')" />
     </div>
 
     <!-- API Validation Errors -->
@@ -45,7 +45,7 @@
     <!-- Submit Button -->
     <p-button
       type="submit"
-      label="Giriş Yap"
+      [label]="t('authPage.loginTitle')"
       [loading]="loading()"
       styleClass="w-full"
       icon="pi pi-sign-in"
@@ -55,14 +55,14 @@
     <!-- Divider -->
     <div class="flex items-center gap-4">
       <div class="flex-1 h-px bg-slate-200"></div>
-      <span class="text-slate-400 text-sm">veya</span>
+      <span class="text-slate-400 text-sm">{{ t('authPage.or') }}</span>
       <div class="flex-1 h-px bg-slate-200"></div>
     </div>
 
     <!-- Register Link -->
     <div class="text-center">
-      <span class="text-slate-500">Hesabınız yok mu? </span>
-      <a routerLink="/register" class="text-amber-600 font-medium hover:underline">Hesap oluştur</a>
+      <span class="text-slate-500">{{ t('authPage.noAccount') }} </span>
+      <a routerLink="/register" class="text-amber-600 font-medium hover:underline">{{ t('authPage.createAccount') }}</a>
     </div>
   </form>
 </app-auth-card>

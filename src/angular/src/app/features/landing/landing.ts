@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { QRCodeComponent } from 'angularx-qrcode';
+import { injectT } from '@core/i18n';
 import { Button } from 'primeng/button';
 import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
 import { SessionStore } from '../../core/state';
@@ -15,6 +16,7 @@ import { SessionStore } from '../../core/state';
 export class Landing {
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   /** Base URL for demo product links */
   private readonly baseUrl = DEMO_BASE_URL;

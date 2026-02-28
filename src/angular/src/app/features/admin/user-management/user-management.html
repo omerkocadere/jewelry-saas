@@ -8,25 +8,26 @@
   >
     <ng-template pTemplate="header">
       <app-dialog-header
-        title="Kullanıcı Yönetimi"
-        subtitle="Platform kullanıcılarını görüntüleyin ve yönetin"
+        [title]="t('users.title')"
+        [subtitle]="t('users.subtitle')"
         icon="pi-user"
       />
     </ng-template>
     <ng-container *ngTemplateOutlet="productContent" />
     <ng-template pTemplate="footer">
-      <p-button label="Kapat" severity="secondary" (onClick)="visible.set(false)"></p-button>
+      <p-button
+        [label]="t('common.close')"
+        severity="secondary"
+        (onClick)="visible.set(false)"
+      ></p-button>
     </ng-template>
   </p-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
-    <app-page-header
-      title="Kullanıcı Yönetimi"
-      subtitle="Platform kullanıcılarını görüntüleyin ve yönetin"
-    >
+    <app-page-header [title]="t('users.title')" [subtitle]="t('users.subtitle')">
       <ng-template #actions>
         <p-button
-          label="Yeni Kullanıcı"
+          [label]="t('users.newUser')"
           icon="pi pi-plus"
           (onClick)="openCreateDialog()"
           tooltipPosition="bottom"
@@ -44,12 +45,16 @@
   <p-table [value]="enrichedUsers()" [loading]="loading()" [rowHover]="true">
     <ng-template #header>
       <tr>
-        <th pSortableColumn="firstName" scope="col">Ad <p-sortIcon field="firstName" /></th>
-        <th pSortableColumn="lastName" scope="col">Soyad <p-sortIcon field="lastName" /></th>
-        <th scope="col">E-posta</th>
-        <th scope="col">Telefon</th>
-        <th scope="col">Rol</th>
-        <th scope="col" style="width: 10rem" class="text-center">İşlemler</th>
+        <th pSortableColumn="firstName" scope="col">
+          {{ t('users.columnFirstName') }} <p-sortIcon field="firstName" />
+        </th>
+        <th pSortableColumn="lastName" scope="col">
+          {{ t('users.columnLastName') }} <p-sortIcon field="lastName" />
+        </th>
+        <th scope="col">{{ t('users.columnEmail') }}</th>
+        <th scope="col">{{ t('users.columnPhone') }}</th>
+        <th scope="col">{{ t('users.columnRole') }}</th>
+        <th scope="col" style="width: 10rem" class="text-center">{{ t('common.actions') }}</th>
       </tr>
     </ng-template>
     <ng-template #body let-user>
@@ -71,7 +76,7 @@
                 [text]="true"
                 severity="success"
                 (onClick)="loginAs(user)"
-                pTooltip="Bu kullanıcı olarak giriş yap"
+                pTooltip="{{ t('users.loginAs') }}"
               />
             }
             <p-button
@@ -80,7 +85,7 @@
               [text]="true"
               severity="info"
               (onClick)="openEditDialog(user)"
-              pTooltip="Düzenle"
+              pTooltip="{{ t('users.editTooltip') }}"
             />
             <p-button
               icon="pi pi-key"
@@ -88,7 +93,7 @@
               [text]="true"
               severity="warn"
               (onClick)="openResetPasswordDialog(user)"
-              pTooltip="Şifre Sıfırla"
+              pTooltip="{{ t('users.resetPasswordTooltip') }}"
             />
             <p-button
               icon="pi pi-trash"
@@ -96,7 +101,7 @@
               [text]="true"
               severity="danger"
               (onClick)="deleteUser(user)"
-              pTooltip="Sil"
+              pTooltip="{{ t('users.deleteTooltip') }}"
             />
           </div>
         </td>
@@ -104,7 +109,7 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="6" class="text-center py-8 text-gray-500">Kullanıcı bulunamadı</td>
+        <td colspan="6" class="text-center py-8 text-gray-500">{{ t('users.emptyMessage') }}</td>
       </tr>
     </ng-template>
   </p-table>

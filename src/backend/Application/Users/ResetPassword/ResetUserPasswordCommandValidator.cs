@@ -2,10 +2,15 @@ namespace KuyumSmart.Application.Users.ResetPassword;
 
 public sealed class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPasswordCommand>
 {
-    public ResetUserPasswordCommandValidator()
+    public ResetUserPasswordCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.UserId).NotEmpty().WithName(localizer["PropertyName.UserId"]);
 
-        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(6).WithMessage("Password must be at least 6 characters.");
+        RuleFor(x => x.NewPassword)
+            .NotEmpty()
+            .WithMessage(localizer["Validation.Password.Required"])
+            .MinimumLength(6)
+            .WithMessage(localizer.Format("Validation.Password.MinLength", 6))
+            .WithName(localizer["PropertyName.NewPassword"]);
     }
 }

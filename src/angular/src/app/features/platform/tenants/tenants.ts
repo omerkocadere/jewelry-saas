@@ -7,6 +7,7 @@ import {
   SubscriptionStatus,
   TenantDto,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
@@ -59,6 +60,7 @@ export class Tenants implements OnInit {
   private readonly api = inject(TenantsClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
+  protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
     searchTerm: [null],
@@ -67,19 +69,26 @@ export class Tenants implements OnInit {
   });
 
   // Filter options - Type-safe, local definitions
-  readonly planOptions = (
-    ['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]
-  ).map((plan) => ({
-    label: getSubscriptionPlanDisplay(plan).label,
-    value: plan,
-  }));
+  readonly planOptions = computed(() =>
+    (['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]).map((plan) => ({
+      label: getSubscriptionPlanDisplay(this.t, plan).label,
+      value: plan,
+    })),
+  );
 
-  readonly statusOptions = (
-    ['Active', 'Overdue', 'Suspended', 'Inactive'] as const satisfies readonly SubscriptionStatus[]
-  ).map((status) => ({
-    label: getSubscriptionStatusDisplay(status).label,
-    value: status,
-  }));
+  readonly statusOptions = computed(() =>
+    (
+      [
+        'Active',
+        'Overdue',
+        'Suspended',
+        'Inactive',
+      ] as const satisfies readonly SubscriptionStatus[]
+    ).map((status) => ({
+      label: getSubscriptionStatusDisplay(this.t, status).label,
+      value: status,
+    })),
+  );
 
   // Dialog state
   editDialogVisible = signal(false);
@@ -93,9 +102,9 @@ export class Tenants implements OnInit {
   readonly enrichedTenants = computed(() =>
     this.tenantsTable.items().map((tenant) => ({
       ...tenant,
-      planDisplay: getSubscriptionPlanDisplay(tenant.subscription?.plan),
-      statusDisplay: getSubscriptionStatusDisplay(tenant.subscription?.status),
-      daysDisplay: getDaysUntilExpiryDisplay(tenant.subscription?.daysRemaining),
+      planDisplay: getSubscriptionPlanDisplay(this.t, tenant.subscription?.plan),
+      statusDisplay: getSubscriptionStatusDisplay(this.t, tenant.subscription?.status),
+      daysDisplay: getDaysUntilExpiryDisplay(this.t, tenant.subscription?.daysRemaining),
     })),
   );
 
@@ -127,8 +136,8 @@ export class Tenants implements OnInit {
 
   deleteTenant(tenant: TenantDto): void {
     this.confirmation.confirmDelete(() => this.api.deleteTenant(tenant.id), {
-      header: 'Kiracıyı Sil',
-      message: `"${tenant.name}" kiracısını silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve tüm ilgili veriler (mağazalar, kullanıcılar, ürünler) silinecektir.`,
+      header: this.t('tenantList.deleteHeader'),
+      message: this.t('tenantList.deleteConfirm', { name: tenant.name }),
       onSuccess: () => this.tenantsTable.reload(),
     });
   }

@@ -6,33 +6,33 @@ namespace KuyumSmart.Domain.Stores;
 /// </summary>
 public static class StoreErrors
 {
-    public static Error NotFound(int id) => Error.NotFound("Store.NotFound", $"{id} numaralı mağaza bulunamadı.");
+    public static Error NotFound(int id) => Error.NotFound("Store.NotFound", "Store with ID {0} was not found.", id);
 
-    public static readonly Error GetByIdNotFound = Error.NotFound("Store.GetById.NotFound", "Mağaza bulunamadı.");
+    public static readonly Error GetByIdNotFound = Error.NotFound("Store.GetById.NotFound", "Store not found.");
 
     public static Error CreateNameAlreadyExists(string name) =>
-        Error.Conflict("Store.Create.NameAlreadyExists", $"'{name}' adında bir mağaza zaten mevcut.");
+        Error.Conflict("Store.Create.NameAlreadyExists", "A store with the name '{0}' already exists.", name);
 
     public static Error UpdateNameAlreadyExists(string name) =>
-        Error.Conflict("Store.Update.NameAlreadyExists", $"'{name}' adında bir mağaza zaten mevcut.");
+        Error.Conflict("Store.Update.NameAlreadyExists", "A store with the name '{0}' already exists.", name);
 
     public static readonly Error HasProducts = Error.Conflict(
         "Store.Delete.HasProducts",
-        "Bu mağazaya ait ürünler var. Önce ürünleri silmeniz veya başka bir mağazaya taşımanız gerekiyor."
+        "This store has associated products. Delete or move all products before deleting the store."
     );
 
     public static readonly Error SuperAdminCannotCreateStore = Error.Forbidden(
         "Store.Create.SuperAdminCannotCreate",
-        "SuperAdmin mağaza oluşturamaz. Sadece mağaza yöneticileri kendi hesapları için mağaza ekleyebilir."
+        "SuperAdmin cannot create stores. Only store managers can add stores for their own accounts."
     );
 
     public static readonly Error SuperAdminCannotUpdateStore = Error.Forbidden(
         "Store.Update.SuperAdminCannotUpdate",
-        "SuperAdmin mağaza güncelleyemez. Sadece mağaza yöneticileri kendi mağazalarını yönetebilir."
+        "SuperAdmin cannot update stores. Only store managers can manage their own stores."
     );
 
     public static readonly Error SuperAdminCannotDeleteStore = Error.Forbidden(
         "Store.Delete.SuperAdminCannotDelete",
-        "SuperAdmin mağaza silemez. Sadece mağaza yöneticileri kendi mağazalarını silebilir."
+        "SuperAdmin cannot delete stores. Only store managers can delete their own stores."
     );
 }

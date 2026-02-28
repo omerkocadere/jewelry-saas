@@ -78,7 +78,8 @@ public interface IUserManager
         string firstName,
         string lastName,
         string? phoneNumber,
-        string email
+        string email,
+        string? preferredLanguage = null
     );
 
     /// <summary>
@@ -91,7 +92,8 @@ public interface IUserManager
         string firstName,
         string lastName,
         string? phoneNumber,
-        string email
+        string email,
+        string? preferredLanguage = null
     );
 
     /// <summary>

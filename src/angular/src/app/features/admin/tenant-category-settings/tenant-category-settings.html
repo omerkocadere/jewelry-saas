@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
-    title="Kategori Kar Marjları"
-    subtitle="Kategorilere özel kar marjları belirleyin."
+    [title]="t('categorySettings.title')"
+    [subtitle]="t('categorySettings.subtitle')"
   />
 
   <p-card>
@@ -12,18 +12,18 @@
       [rows]="10"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
-      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      currentPageReportTemplate="{first} - {last} / {totalRecords}"
       [rowHover]="true"
     >
       <ng-template pTemplate="header">
         <tr>
           <th scope="col" pSortableColumn="category.name">
-            Kategori Adı <p-sortIcon field="category.name" />
+            {{ t('categorySettings.columnName') }} <p-sortIcon field="category.name" />
           </th>
           <th scope="col" pSortableColumn="effectiveMargin" class="text-center">
-            Geçerli Marj (%) <p-sortIcon field="effectiveMargin" />
+            {{ t('categorySettings.columnMargin') }} <p-sortIcon field="effectiveMargin" />
           </th>
-          <th scope="col" class="text-center">İşlemler</th>
+          <th scope="col" class="text-center">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -48,29 +48,31 @@
                 severity="secondary"
                 size="small"
                 (onClick)="openEditDialog(row)"
-                pTooltip="Kar Marjını Düzenle"
+                pTooltip="{{ t('categorySettings.editTooltip') }}"
                 tooltipPosition="top"
               />
               @if (row.hasOverride) {
-              <p-button
-                icon="pi pi-undo"
-                [text]="true"
-                [raised]="true"
-                severity="warn"
-                size="small"
-                (onClick)="removeOverride(row)"
-                pTooltip="Varsayılan Değere Dön (Özel Marjı Kaldır)"
-                tooltipPosition="top"
-              />
+                <p-button
+                  icon="pi pi-undo"
+                  [text]="true"
+                  [raised]="true"
+                  severity="warn"
+                  size="small"
+                  (onClick)="removeOverride(row)"
+                  pTooltip="{{ t('categorySettings.resetTooltip') }}"
+                  tooltipPosition="top"
+                />
               }
             </div>
           </td>
-        </tr></ng-template
-      >
+        </tr>
+      </ng-template>
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6" class="text-center py-8 text-surface-500">Kategori bulunamadı.</td>
+          <td colspan="6" class="text-center py-8 text-surface-500">
+            {{ t('categorySettings.emptyMessage') }}
+          </td>
         </tr>
       </ng-template>
     </p-table>

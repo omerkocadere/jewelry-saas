@@ -6,6 +6,7 @@ import {
   UserProfileDto,
   UsersClient,
 } from '@core/api/api-client';
+import { LanguageService } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
 
@@ -24,6 +25,7 @@ export class AuthService {
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
+  private readonly languageService = inject(LanguageService);
 
   /**
    * Prevents the interceptor from triggering on 401 responses during APP_INITIALIZER.
@@ -104,6 +106,7 @@ export class AuthService {
       tap((profile) => {
         this.sessionStore.setUser(profile);
         this.sessionStore.setRoles(profile.roles);
+        this.languageService.syncFromProfile(profile.preferredLanguage);
       }),
     );
   }

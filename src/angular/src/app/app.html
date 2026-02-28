@@ -34,7 +34,7 @@
 
   <ng-template #footer>
     <p-button
-      label="Tamam"
+      [label]="t('common.ok')"
       icon="pi pi-check"
       (onClick)="globalDialogHelper.close()"
       [autofocus]="true"
@@ -94,7 +94,7 @@
 
   <ng-template #footer>
     <p-button
-      label="Vazgeç"
+      [label]="t('common.cancel')"
       icon="pi pi-times"
       [outlined]="true"
       severity="secondary"
@@ -102,7 +102,7 @@
       (onClick)="confirmDialogHelper.onReject()"
     />
     <p-button
-      [label]="config?.acceptLabel || 'Onayla'"
+      [label]="config?.acceptLabel || t('common.confirm')"
       [icon]="config?.acceptIcon || 'pi pi-check'"
       [severity]="config?.acceptSeverity || 'primary'"
       [loading]="confirmDialogHelper.loading()"

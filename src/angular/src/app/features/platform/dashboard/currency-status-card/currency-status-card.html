@@ -13,42 +13,43 @@
   </div>
   <div class="space-y-1 text-sm">
     @if (data().rate) {
-    <div class="flex justify-between text-slate-700">
-      <span class="font-medium">Alış:</span>
-      <span class="font-semibold text-slate-800"
-        >{{ data().rate!.buyingPrice | number : '1.2-2' }} ₺</span
-      >
-    </div>
-    <div class="flex justify-between text-slate-700">
-      <span class="font-medium">Satış:</span>
-      <span class="font-semibold text-slate-800"
-        >{{ data().rate!.sellingPrice | number : '1.2-2' }} ₺</span
-      >
-    </div>
+      <div class="flex justify-between text-slate-700">
+        <span class="font-medium">{{ t('dashboard.buying') }}:</span>
+        <span class="font-semibold text-slate-800"
+          >{{ data().rate!.buyingPrice | number: '1.2-2' }} ₺</span
+        >
+      </div>
+      <div class="flex justify-between text-slate-700">
+        <span class="font-medium">{{ t('dashboard.selling') }}:</span>
+        <span class="font-semibold text-slate-800"
+          >{{ data().rate!.sellingPrice | number: '1.2-2' }} ₺</span
+        >
+      </div>
 
-    <!-- Rejection Reason Warning -->
-    @if (data().rejectionReason) {
-    <div class="flex items-center gap-2 text-amber-600">
-      <i class="pi pi-exclamation-circle text-sm"></i>
-      <span class="text-sm font-semibold">{{ data().rejectionReason }}</span>
-    </div>
-    }
+      <!-- Rejection Reason Warning -->
+      @if (data().rejectionReason) {
+        <div class="flex items-center gap-2 text-amber-600">
+          <i class="pi pi-exclamation-circle text-sm"></i>
+          <span class="text-sm font-semibold">{{ data().rejectionReason }}</span>
+        </div>
+      }
 
-    <!-- Last Query Time -->
-    <div
-      class="flex justify-between pt-1 border-t border-slate-200 text-slate-700"
-      [class.text-amber-600]="data().status === 'Stale'"
-      [class.font-semibold]="data().status === 'Stale'"
-    >
-      <span class="font-medium flex items-center gap-1">
-        @if (data().status === 'Stale') {
-        <i class="pi pi-exclamation-triangle text-xs"></i>
-        } Sorgulama:
-      </span>
-      <span>{{ data().rate!.queryDate | date : 'dd.MM.yyyy HH:mm:ss' }}</span>
-    </div>
+      <!-- Last Query Time -->
+      <div
+        class="flex justify-between pt-1 border-t border-slate-200 text-slate-700"
+        [class.text-amber-600]="data().status === 'Stale'"
+        [class.font-semibold]="data().status === 'Stale'"
+      >
+        <span class="font-medium flex items-center gap-1">
+          @if (data().status === 'Stale') {
+            <i class="pi pi-exclamation-triangle text-xs"></i>
+          }
+          {{ t('dashboard.queryTime') }}:
+        </span>
+        <span>{{ data().rate!.queryDate | date: 'dd.MM.yyyy HH:mm:ss' }}</span>
+      </div>
     } @else {
-    <p class="text-slate-500 font-medium italic">Veri bekleniyor...</p>
+      <p class="text-slate-500 font-medium italic">{{ t('dashboard.dataWaiting') }}</p>
     }
   </div>
 </div>

@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { injectT } from '@core/i18n';
 import { PrimeNGMessageSeverity } from '@shared/types/primeng.types';
 import { MessageService } from 'primeng/api';
 
@@ -7,21 +8,22 @@ import { MessageService } from 'primeng/api';
 })
 export class ToastHelper {
   readonly #messageService = inject(MessageService);
+  readonly #t = injectT();
 
   success(detail: string, summary?: string, life?: number): void {
-    this.show('success', summary ?? 'Başarılı', detail, life);
+    this.show('success', summary ?? this.#t('toast.success'), detail, life);
   }
 
   error(detail: string, summary?: string, life?: number): void {
-    this.show('error', summary ?? 'Hata', detail, life);
+    this.show('error', summary ?? this.#t('toast.error'), detail, life);
   }
 
   info(detail: string, summary?: string, life?: number): void {
-    this.show('info', summary ?? 'Bilgi', detail, life);
+    this.show('info', summary ?? this.#t('toast.info'), detail, life);
   }
 
   warn(detail: string, summary?: string, life?: number): void {
-    this.show('warn', summary ?? 'Uyarı', detail, life);
+    this.show('warn', summary ?? this.#t('toast.warning'), detail, life);
   }
 
   /**

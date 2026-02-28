@@ -7,6 +7,7 @@ import {
   UpdateTenantCategorySettingCommand,
 } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
+import { injectT } from '@core/i18n';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -31,6 +32,7 @@ export class CategoryMarginEditDialog {
   private readonly api = inject(TenantCategorySettingsClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly t = injectT();
 
   visible = model.required<boolean>();
   category = input<CategoryDto | null>(null);
@@ -79,8 +81,8 @@ export class CategoryMarginEditDialog {
       .subscribe({
         next: () => {
           this.messageHelper.success(
-            `${category.name} kategorisi için kar marjı güncellendi.`,
-            'Başarılı',
+            this.t('categorySettings.editSuccessMessage', { name: category.name }),
+            this.t('categorySettings.editSuccessTitle'),
           );
           this.visible.set(false);
           this.saved.emit();

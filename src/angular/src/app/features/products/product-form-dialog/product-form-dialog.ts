@@ -21,6 +21,7 @@ import {
   ProductState,
   UsageInfoDto,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ToastHelper } from '@core/services';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -45,8 +46,8 @@ import { filter, finalize, of } from 'rxjs';
 import {
   generateProductCode,
   getKaratMultiplier,
+  getProductStateOptions,
   KARAT_OPTIONS,
-  PRODUCT_STATE_OPTIONS,
 } from '../product-list/product-helpers';
 import { ProductImageUploadComponent } from './product-image-upload/product-image-upload';
 
@@ -107,9 +108,12 @@ export class ProductFormDialog {
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly lookup = inject(LookupDataService);
+  protected readonly t = injectT();
 
   readonly isEditMode = computed(() => !!this.productId());
-  readonly dialogTitle = computed(() => (this.isEditMode() ? 'Ürün Düzenle' : 'Yeni Ürün'));
+  readonly dialogTitle = computed(() =>
+    this.isEditMode() ? this.t('productForm.editTitle') : this.t('productForm.createTitle'),
+  );
 
   isSaving = signal(false);
   productCode = signal('');
@@ -140,8 +144,8 @@ export class ProductFormDialog {
   });
 
   readonly uploadPhaseText = computed(() => {
-    if (this.isProcessing()) return 'Resimler işleniyor...';
-    if (this.uploadProgress() > 0) return 'Yükleniyor...';
+    if (this.isProcessing()) return this.t('productForm.processingImages');
+    if (this.uploadProgress() > 0) return this.t('productForm.uploading');
     return '';
   });
 
@@ -188,7 +192,7 @@ export class ProductFormDialog {
 
   purityOptions = [...KARAT_OPTIONS]; // Convert readonly to mutable array for PrimeNG
 
-  stateOptions = PRODUCT_STATE_OPTIONS;
+  stateOptions = computed(() => getProductStateOptions(this.t));
 
   // Signal-based form control values (Modern Angular v21)
   private readonly purity = toSignal(this.productForm.controls.purity.valueChanges);
@@ -459,7 +463,9 @@ export class ProductFormDialog {
   }
 
   private handleSaveSuccess(isUpdate: boolean, result?: number) {
-    const message = isUpdate ? 'Ürün başarıyla güncellendi.' : 'Ürün başarıyla oluşturuldu';
+    const message = isUpdate
+      ? this.t('productForm.updateSuccess')
+      : this.t('productForm.createSuccess');
     this.messageHelper.success(message);
     this.isSaving.set(false);
     this.visible.set(false);

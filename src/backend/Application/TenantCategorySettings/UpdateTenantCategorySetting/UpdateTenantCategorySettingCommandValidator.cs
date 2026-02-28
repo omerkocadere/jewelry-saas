@@ -2,10 +2,16 @@ namespace KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySett
 
 public sealed class UpdateTenantCategorySettingCommandValidator : AbstractValidator<UpdateTenantCategorySettingCommand>
 {
-    public UpdateTenantCategorySettingCommandValidator()
+    public UpdateTenantCategorySettingCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.CategoryId).GreaterThan(0).WithMessage("Kategori Id 0'dan büyük olmalıdır.");
+        RuleFor(x => x.CategoryId)
+            .GreaterThan(0)
+            .WithMessage(localizer["Validation.CategoryId.Invalid"])
+            .WithName(localizer["PropertyName.CategoryId"]);
 
-        RuleFor(x => x.ProfitMargin).GreaterThanOrEqualTo(0).WithMessage("Kar marjı 0'dan büyük olmalıdır.");
+        RuleFor(x => x.ProfitMargin)
+            .GreaterThanOrEqualTo(0)
+            .WithMessage(localizer["Validation.ProfitMargin.Invalid"])
+            .WithName(localizer["PropertyName.ProfitMargin"]);
     }
 }

@@ -7,6 +7,7 @@ using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Identity;
+using KuyumSmart.Infrastructure.Localization;
 using KuyumSmart.Infrastructure.Services;
 using KuyumSmart.Infrastructure.Services.Caching;
 using Microsoft.AspNetCore.Hosting;
@@ -96,6 +97,21 @@ public static class DependencyInjection
             .BindConfiguration(ImageOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
+        // JSON localization — file I/O belongs in Infrastructure, not Application.
+        // PATH RESOLUTION: IStringLocalizer<SharedErrors> where SharedErrors is in KuyumSmart.Infrastructure.Localization
+        //   Full name  : KuyumSmart.Infrastructure.Localization.SharedErrors
+        //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.SharedErrors
+        //   Dots→slash : → Localization/SharedErrors
+        //   + option   : → Resources/Localization/SharedErrors
+        //   + culture  : → Resources/Localization/SharedErrors.tr.json
+        services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
+
+        // Error localization — resolves Error.Code to a language-specific string from JSON resources
+        services.AddSingleton<IErrorLocalizer, ErrorLocalizer>();
+
+        // Validation localization — provides localized WithMessage / WithName strings to FluentValidation validators
+        services.AddSingleton<IValidationLocalizer, ValidationLocalizer>();
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

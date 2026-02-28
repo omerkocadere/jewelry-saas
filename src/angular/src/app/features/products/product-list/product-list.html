@@ -1,9 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
-  <app-page-header title="Ürün Yönetimi" subtitle="Tüm ürünleri görüntüleyin ve yönetin">
+  <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
     @if (sessionStore.isTenantAdmin()) {
       <ng-template #actions>
-        <p-button label="Yeni Ürün" icon="pi pi-plus" (onClick)="openCreateDialog()" />
+        <p-button [label]="t('productList.newProduct')" icon="pi pi-plus" (onClick)="openCreateDialog()" />
       </ng-template>
     }
   </app-page-header>
@@ -24,7 +24,7 @@
           pInputText
           type="text"
           formControlName="searchTerm"
-          placeholder="Ürün kodu girin"
+          [placeholder]="t('productList.searchPlaceholder')"
           class="w-full"
         />
       </p-iconfield>
@@ -35,27 +35,27 @@
         [options]="lookupService.categories()"
         optionLabel="name"
         optionValue="id"
-        placeholder="Kategori"
+        [placeholder]="t('productList.categoryFilter')"
         [showClear]="true"
         class="w-full"
       />
 
       <p-select
         formControlName="state"
-        [options]="stateOptions"
+        [options]="stateOptions()"
         optionLabel="label"
         optionValue="value"
-        placeholder="Durum"
+        [placeholder]="t('productList.statusFilter')"
         [showClear]="true"
         class="w-full"
       />
 
       <p-select
         formControlName="isPublic"
-        [options]="publicOptions"
+        [options]="publicOptions()"
         optionLabel="label"
         optionValue="value"
-        placeholder="Görünürlük"
+        [placeholder]="t('productList.visibilityFilter')"
         [showClear]="true"
         class="w-full"
       />
@@ -65,14 +65,14 @@
         [options]="lookupService.stores()"
         optionLabel="name"
         optionValue="id"
-        placeholder="Mağaza"
+        [placeholder]="t('productList.storeFilter')"
         [showClear]="true"
         class="w-full"
       />
 
       <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
       @if (sessionStore.isSuperAdmin()) {
-        <input pInputText formControlName="tenantName" placeholder="Kiracı Adı" class="w-full" />
+        <input pInputText formControlName="tenantName" [placeholder]="t('productList.tenantFilter')" class="w-full" />
       }
 
       <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
@@ -86,7 +86,7 @@
       >
         <p-button
           icon="pi pi-trash"
-          label="Çöp Kutusu"
+          [label]="t('productList.trash')"
           severity="secondary"
           [text]="true"
           routerLink="/products/trash"
@@ -94,7 +94,7 @@
 
         <p-button
           icon="pi pi-filter-slash"
-          label="Temizle"
+          [label]="t('productList.clearFilters')"
           severity="secondary"
           [text]="true"
           (onClick)="productsTable.reset()"
@@ -117,71 +117,71 @@
       (onLazyLoad)="productsTable.onLazyLoad($event)"
       [rowsPerPageOptions]="[10, 25, 50]"
       [showCurrentPageReport]="true"
-      currentPageReportTemplate="{first} - {last} / {totalRecords} kayıt"
+      [currentPageReportTemplate]="t('productList.pageReport')"
       [rowHover]="true"
       dataKey="id"
     >
       <ng-template #header>
         <tr>
-          <th scope="col" style="width: 60px">Resim</th>
+          <th scope="col" style="width: 60px">{{ t('productList.columnImage') }}</th>
           <th pSortableColumn="code" scope="col">
             <div class="flex items-center gap-2">
-              Kod
+              {{ t('productList.columnCode') }}
               <p-sortIcon field="code" />
             </div>
           </th>
           <th pSortableColumn="purity" scope="col">
             <div class="flex items-center gap-2">
-              Saflık
+              {{ t('productList.columnPurity') }}
               <p-sortIcon field="purity" />
             </div>
           </th>
           <th pSortableColumn="state" scope="col">
             <div class="flex items-center gap-2">
-              Durum
+              {{ t('productList.columnStatus') }}
               <p-sortIcon field="state" />
             </div>
           </th>
           <th pSortableColumn="isPublic" scope="col">
             <div class="flex items-center gap-2 justify-center">
-              Görünüm
+              {{ t('productList.columnVisibility') }}
               <p-sortIcon field="isPublic" />
             </div>
           </th>
           <th pSortableColumn="weightInGrams" scope="col">
             <div class="flex items-center gap-2">
-              Ağırlık (g)
+              {{ t('productList.columnWeight') }}
               <p-sortIcon field="weightInGrams" />
             </div>
           </th>
           <th pSortableColumn="sellingWeight" scope="col">
             <div class="flex items-center gap-2">
-              Satış Ağırlığı
+              {{ t('productList.columnSalesWeight') }}
               <p-sortIcon field="sellingWeight" />
             </div>
           </th>
           <th pSortableColumn="price" scope="col">
             <div class="flex items-center gap-2">
-              Fiyat
+              {{ t('productList.columnPrice') }}
               <p-sortIcon field="price" />
             </div>
           </th>
           <th pSortableColumn="categoryName" scope="col">
             <div class="flex items-center gap-2">
-              Kategori
+              {{ t('productList.columnCategory') }}
               <p-sortIcon field="categoryName" />
             </div>
           </th>
-          <th scope="col">Mağaza</th>
+          <th scope="col">{{ t('productList.columnStore') }}</th>
           @if (sessionStore.isSuperAdmin()) {
             <th pSortableColumn="tenantName" scope="col">
               <div class="flex items-center gap-2">
-                Kiracı
+                {{ t('productList.columnTenant') }}
                 <p-sortIcon field="tenantName" />
               </div>
             </th>
           }
-          <th scope="col" style="width: 120px">İşlemler</th>
+          <th scope="col" style="width: 120px">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -222,7 +222,7 @@
           <td>{{ product.sellingWeight }}</td>
           <td>
             @if (product.price === 0) {
-              <span>Fiyat alınamadı</span>
+              <span>{{ t('productList.priceError') }}</span>
             } @else {
               <span class="whitespace-nowrap"> {{ product.price | number: '1.2-2' }} ₺ </span>
             }
@@ -262,7 +262,7 @@
           <td [attr.colspan]="sessionStore.isSuperAdmin() ? 12 : 11" class="text-center">
             <div class="p-4">
               <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
-              <p class="text-gray-600">Ürün bulunamadı</p>
+              <p class="text-gray-600">{{ t('productList.emptyMessage') }}</p>
             </div>
           </td>
         </tr>

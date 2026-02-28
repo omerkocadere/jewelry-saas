@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { LoginRequest } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
+import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
@@ -30,6 +31,7 @@ import { AuthCard } from '../auth-card/auth-card';
   templateUrl: './login.html',
 })
 export class Login {
+  protected readonly t = injectT();
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -79,14 +81,14 @@ export class Login {
         this.loading.set(false);
         if (error.status === HttpStatusCode.Unauthorized) {
           this.errorStore.setFromParsed({
-            title: 'Hata',
-            detail: 'Geçersiz e-posta veya şifre. Lütfen tekrar deneyin.',
+            title: this.t('authPage.errorTitle'),
+            detail: this.t('authPage.invalidCredentials'),
           });
         } else {
           // Profile fetch or other errors
           this.errorStore.setFromParsed({
-            title: 'Hata',
-            detail: 'Giriş yapılırken bir hata oluştu. Lütfen tekrar deneyin.',
+            title: this.t('authPage.errorTitle'),
+            detail: this.t('authPage.loginError'),
           });
         }
       },

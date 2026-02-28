@@ -20,6 +20,7 @@ import {
   SubscriptionPlan,
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -94,6 +95,7 @@ export class SubscriptionView {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   isModal = input<boolean>(false);
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
@@ -128,31 +130,36 @@ export class SubscriptionView {
   // Tab configuration based on role
   tabs = computed(() => {
     const baseTabs = [
-      { label: 'Genel Bakış', value: 0, icon: 'pi-home', disabled: false },
-      { label: 'Ödeme Geçmişi', value: 1, icon: 'pi-credit-card', disabled: false },
+      { label: this.t('subscriptionView.tabOverview'), value: 0, icon: 'pi-home', disabled: false },
+      {
+        label: this.t('subscriptionView.tabPaymentHistory'),
+        value: 1,
+        icon: 'pi-credit-card',
+        disabled: false,
+      },
     ];
 
     if (this.sessionStore.isSuperAdmin()) {
       baseTabs.push(
         {
-          label: 'Dönem Geçmişi',
+          label: this.t('subscriptionView.tabPeriodHistory'),
           value: 2,
           icon: 'pi-calendar',
           disabled: false,
         },
         {
-          label: 'Ödeme Kaydet',
+          label: this.t('subscriptionView.tabRecordPayment'),
           value: 3,
           icon: 'pi-money-bill',
           disabled: false,
         },
         {
-          label: 'Plan Değiştir',
+          label: this.t('subscriptionView.tabChangePlan'),
           value: 4,
           icon: 'pi-arrow-up',
           disabled: false,
         },
-        { label: 'İşlemler', value: 5, icon: 'pi-cog', disabled: false },
+        { label: this.t('subscriptionView.tabActions'), value: 5, icon: 'pi-cog', disabled: false },
       );
     }
 
@@ -164,9 +171,9 @@ export class SubscriptionView {
     const sub = this.subscription();
     if (!sub) return null; // Only null on initial load
 
-    const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
-    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(sub.daysUntilExpiry);
+    const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
+    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
 
     return {
       status: {
@@ -181,18 +188,18 @@ export class SubscriptionView {
       },
       billingCycle: {
         value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(sub.subscription?.billingCycle),
+        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
       accessLevel: {
-        ...getAccessLevelDisplay(sub.accessLevel),
+        ...getAccessLevelDisplay(this.t, sub.accessLevel),
       },
       usage: sub.usage,
       periods:
         sub.periods?.map((p) => {
-          const periodPlanDisplay = getSubscriptionPlanDisplay(p.planSnapshot);
+          const periodPlanDisplay = getSubscriptionPlanDisplay(this.t, p.planSnapshot);
           return {
             ...p,
             planLabel: periodPlanDisplay.label,
@@ -201,7 +208,7 @@ export class SubscriptionView {
       payments:
         sub.payments?.map((p) => ({
           ...p,
-          paymentMethodLabel: getPaymentMethodLabel(p.paymentMethod),
+          paymentMethodLabel: getPaymentMethodLabel(this.t, p.paymentMethod),
         })) ?? [],
     };
   });
@@ -227,32 +234,32 @@ export class SubscriptionView {
   });
 
   // Options - Labels from utils (single source of truth)
-  planOptions: { label: string; value: SubscriptionPlan; description: string }[] = [
+  planOptions = computed(() => [
     {
-      label: getSubscriptionPlanDisplay('Basic').label,
-      value: 'Basic',
-      description: '1 kullanıcı, 1 mağaza, 100 ürün',
+      label: getSubscriptionPlanDisplay(this.t, 'Basic').label,
+      value: 'Basic' as SubscriptionPlan,
+      description: this.t('subscriptionView.planDescBasic'),
     },
     {
-      label: getSubscriptionPlanDisplay('Pro').label,
-      value: 'Pro',
-      description: '5 kullanıcı, 3 mağaza, 1000 ürün',
+      label: getSubscriptionPlanDisplay(this.t, 'Pro').label,
+      value: 'Pro' as SubscriptionPlan,
+      description: this.t('subscriptionView.planDescPro'),
     },
     {
-      label: getSubscriptionPlanDisplay('Enterprise').label,
-      value: 'Enterprise',
-      description: 'Sınırsız kullanıcı, mağaza ve ürün',
+      label: getSubscriptionPlanDisplay(this.t, 'Enterprise').label,
+      value: 'Enterprise' as SubscriptionPlan,
+      description: this.t('subscriptionView.planDescEnterprise'),
     },
-  ];
+  ]);
 
-  billingCycleOptions: { label: string; value: BillingCycle }[] = [
-    { label: getBillingCycleLabel('Monthly'), value: 'Monthly' },
-    { label: getBillingCycleLabel('Yearly'), value: 'Yearly' },
-  ];
+  billingCycleOptions = computed(() => [
+    { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' as BillingCycle },
+    { label: getBillingCycleLabel(this.t, 'Yearly'), value: 'Yearly' as BillingCycle },
+  ]);
 
-  paymentMethods: { label: string; value: PaymentMethod }[] = [
-    { label: 'Manuel Giriş', value: 'Manual' },
-  ];
+  paymentMethods = computed(() => [
+    { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' as PaymentMethod },
+  ]);
 
   maxPeriodCount = computed(() => {
     const billingCycle = this.subscription()?.subscription.billingCycle;
@@ -310,7 +317,7 @@ export class SubscriptionView {
     const monthlyEquivalent = isMonthly ? amount / periodCount : amount / (periodCount * 12);
 
     return {
-      billingCycleLabel: getBillingCycleLabel(billingCycle),
+      billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
       periodCount,
       startDate: startDate, // ✅ Show start date for transparency
       newEndDate: newEndDate,
@@ -371,7 +378,7 @@ export class SubscriptionView {
   // Helper: Validate tenant ID for modal mode actions
   private validateTenantId(): boolean {
     if (this.isModal() && this.tenantId() == null) {
-      this.messageHelper.error('Geçersiz kiracı. Lütfen bir kiracı seçin ve tekrar deneyin.');
+      this.messageHelper.error(this.t('subscriptionView.invalidTenant'));
       return false;
     }
     return true;
@@ -396,7 +403,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Abonelik oluşturuldu');
+          this.messageHelper.success(this.t('subscriptionView.createSuccess'));
           this.createForm.reset();
           this.subscriptionResource.reload();
           this.succeeded.emit();
@@ -426,7 +433,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Ödeme kaydedildi');
+          this.messageHelper.success(this.t('subscriptionView.paymentRecorded'));
           this.paymentForm.reset({ paymentMethod: 'Manual' });
           this.subscriptionResource.reload();
           this.succeeded.emit();
@@ -436,7 +443,7 @@ export class SubscriptionView {
 
   upgradePlan() {
     if (!this.upgradeForm.value.newPlan && !this.upgradeForm.value.newBillingCycle) {
-      this.messageHelper.error('En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü)');
+      this.messageHelper.error(this.t('subscriptionView.upgradeError'));
       return;
     }
 
@@ -456,7 +463,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Abonelik güncellendi');
+          this.messageHelper.success(this.t('subscriptionView.updateSuccess'));
           this.subscriptionResource.reload();
           this.succeeded.emit();
           // Don't reset form - constructor will repopulate it after reload
@@ -474,14 +481,14 @@ export class SubscriptionView {
       () =>
         this.client.cancelSubscription({
           tenantId: this.tenantId() ?? 0,
-          reason: 'Admin tarafından iptal edildi',
+          reason: this.t('subscriptionView.cancelReason'),
         }),
       {
-        header: 'Abonelik İptal',
-        message: 'Abonelik dönem sonunda iptal edilecek. Devam edilsin mi?',
+        header: this.t('subscriptionView.cancelTitle'),
+        message: this.t('subscriptionView.cancelConfirm'),
         icon: 'pi pi-exclamation-triangle',
         acceptSeverity: 'danger',
-        successMessage: 'Abonelik iptal edildi',
+        successMessage: this.t('subscriptionView.cancelSuccess'),
         onSuccess: () => {
           this.subscriptionResource.reload();
           this.succeeded.emit();

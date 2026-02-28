@@ -4,6 +4,7 @@ import {
   SubscriptionPlan,
   SubscriptionStatus,
 } from '@core/api/api-client';
+import type { TranslateFn } from '@core/i18n';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 /**
@@ -30,19 +31,20 @@ export interface SubscriptionDisplay {
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
 export function getSubscriptionStatusDisplay(
+  t: TranslateFn,
   status?: SubscriptionStatus | null,
 ): SubscriptionDisplay {
   switch (status) {
     case 'Active':
-      return { label: 'Aktif', severity: 'success' };
+      return { label: t('subscription.status.active'), severity: 'success' };
     case 'Overdue':
-      return { label: 'Gecikmiş', severity: 'warn' };
+      return { label: t('subscription.status.overdue'), severity: 'warn' };
     case 'Suspended':
-      return { label: 'Askıya Alınmış', severity: 'danger' };
+      return { label: t('subscription.status.suspended'), severity: 'danger' };
     case 'Inactive':
-      return { label: 'Pasif', severity: 'danger' };
+      return { label: t('subscription.status.inactive'), severity: 'danger' };
     default:
-      return { label: 'Bilinmeyen', severity: 'secondary' };
+      return { label: t('subscription.status.unknown'), severity: 'secondary' };
   }
 }
 
@@ -52,16 +54,19 @@ export function getSubscriptionStatusDisplay(
  * Get complete plan display info (label + severity) in ONE call
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
-export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan | null): SubscriptionDisplay {
+export function getSubscriptionPlanDisplay(
+  t: TranslateFn,
+  plan?: SubscriptionPlan | null,
+): SubscriptionDisplay {
   switch (plan) {
     case 'Basic':
-      return { label: 'Temel', severity: 'secondary' };
+      return { label: t('subscription.plan.basic'), severity: 'secondary' };
     case 'Pro':
-      return { label: 'Profesyonel', severity: 'info' };
+      return { label: t('subscription.plan.pro'), severity: 'info' };
     case 'Enterprise':
-      return { label: 'Kurumsal', severity: 'success' };
+      return { label: t('subscription.plan.enterprise'), severity: 'success' };
     default:
-      return { label: 'Belirtilmemiş', severity: 'secondary' };
+      return { label: t('subscription.plan.unspecified'), severity: 'secondary' };
   }
 }
 
@@ -71,50 +76,53 @@ export function getSubscriptionPlanDisplay(plan?: SubscriptionPlan | null): Subs
  * Get complete access level display info (label + severity) in ONE call
  * MODERN: Single source of truth for access level UI display
  */
-export function getAccessLevelDisplay(accessLevel?: AccessLevel | null): SubscriptionDisplay {
+export function getAccessLevelDisplay(
+  t: TranslateFn,
+  accessLevel?: AccessLevel | null,
+): SubscriptionDisplay {
   switch (accessLevel) {
     case 'Full':
-      return { label: 'Tam Erişim', severity: 'success' };
+      return { label: t('subscription.access.full'), severity: 'success' };
     case 'ReadOnly':
-      return { label: 'Salt Okunur', severity: 'warn' };
+      return { label: t('subscription.access.readOnly'), severity: 'warn' };
     case 'PaymentOnly':
-      return { label: 'Sadece Ödeme', severity: 'danger' };
+      return { label: t('subscription.access.paymentOnly'), severity: 'danger' };
     default:
-      return { label: 'Bilinmeyen', severity: 'secondary' };
+      return { label: t('subscription.access.unknown'), severity: 'secondary' };
   }
 }
 
 // ==================== BILLING CYCLE HELPERS ====================
 
 /**
- * Get localized Turkish label for billing cycle
+ * Get localized label for billing cycle
  */
-export function getBillingCycleLabel(cycle?: BillingCycle | null): string {
+export function getBillingCycleLabel(t: TranslateFn, cycle?: BillingCycle | null): string {
   switch (cycle) {
     case 'Monthly':
-      return 'Aylık';
+      return t('subscription.billing.monthly');
     case 'Yearly':
-      return 'Yıllık';
+      return t('subscription.billing.yearly');
     default:
-      return 'Bilinmeyen';
+      return t('subscription.billing.unknown');
   }
 }
 
 // ==================== PAYMENT METHOD HELPERS ====================
 
 /**
- * Get localized Turkish label for payment method
+ * Get localized label for payment method
  */
-export function getPaymentMethodLabel(method?: string): string {
+export function getPaymentMethodLabel(t: TranslateFn, method?: string): string {
   switch (method) {
     case 'Manual':
-      return 'Manuel Giriş';
+      return t('subscription.paymentMethod.manual');
     case 'BankTransfer':
-      return 'Banka Havalesi';
+      return t('subscription.paymentMethod.bankTransfer');
     case 'CreditCard':
-      return 'Kredi Kartı';
+      return t('subscription.paymentMethod.creditCard');
     default:
-      return 'Bilinmeyen';
+      return t('subscription.paymentMethod.unknown');
   }
 }
 
@@ -129,18 +137,21 @@ export interface DaysUntilExpiryDisplay {
  * Get complete days until expiry display info (label + severity) in ONE call
  * MODERN: Replaces separate getLabel() + getSeverity() calls
  */
-export function getDaysUntilExpiryDisplay(days?: number | null): DaysUntilExpiryDisplay {
+export function getDaysUntilExpiryDisplay(
+  t: TranslateFn,
+  days?: number | null,
+): DaysUntilExpiryDisplay {
   if (days === undefined || days === null) {
     return { label: '', severity: 'success' };
   }
 
   let label: string;
   if (days > 0) {
-    label = `${days} gün kaldı`;
+    label = t('subscription.days.remaining', { days });
   } else if (days === 0) {
-    label = 'Bugün sona eriyor';
+    label = t('subscription.days.expiresToday');
   } else {
-    label = `${Math.abs(days)} gün önce sona erdi`;
+    label = t('subscription.days.expired', { days: Math.abs(days) });
   }
 
   // Severity logic from TenantSubscription.getDaysSeverity

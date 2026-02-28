@@ -12,19 +12,19 @@ export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
-    title: 'Giriş',
+    title: 'login',
   },
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
-    title: 'Kayıt',
+    title: 'register',
   },
   // Product detail - public route (QR code accessible)
   {
     path: 'product/:shortCode',
     loadComponent: () =>
       import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
-    title: 'Ürün Detayı',
+    title: 'productDetail',
   },
   // Demo product - public showcase (uses demo tenant, TenantId=1)
   {
@@ -32,7 +32,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     data: { demo: true },
-    title: 'Demo Ürün',
+    title: 'demo',
   },
 
   // Authenticated routes (with layout wrapper)
@@ -44,13 +44,13 @@ export const routes: Routes = [
       {
         path: 'home',
         loadComponent: () => import('./features/home/home').then((m) => m.Home),
-        title: 'Ana Sayfa',
+        title: 'home',
       },
       {
         path: 'profile',
         loadComponent: () =>
           import('./features/user-profile/user-profile').then((m) => m.UserProfile),
-        title: 'Profil',
+        title: 'profile',
       },
       {
         path: 'payment',
@@ -58,7 +58,7 @@ export const routes: Routes = [
           import('./features/admin/subscription/payment/payment').then(
             (m) => m.SubscriptionPayment,
           ),
-        title: 'Abonelik Ödemesi',
+        title: 'payment',
       },
       {
         path: 'products',

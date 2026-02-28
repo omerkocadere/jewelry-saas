@@ -20,4 +20,10 @@ public sealed record UserProfileDto
     /// Frontend uses this to show the impersonation banner without sessionStorage.
     /// </summary>
     public bool IsImpersonating { get; init; }
+
+    /// <summary>
+    /// User's explicitly chosen display language. <c>null</c> means no preference saved
+    /// — frontend falls back to browser language, then to English.
+    /// </summary>
+    public string? PreferredLanguage { get; init; }
 }

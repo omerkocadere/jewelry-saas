@@ -1,6 +1,7 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '@core/auth';
+import { LanguageService, SupportedLang, injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state/session.store';
 import { ErrorStore } from '@core/ui';
@@ -15,7 +16,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { finalize } from 'rxjs';
-import { UsersClient, InfoRequest, UpdateUserProfileCommand } from '../../core/api/api-client';
+import { InfoRequest, UpdateUserProfileCommand, UsersClient } from '../../core/api/api-client';
 
 @Component({
   selector: 'app-user-profile',
@@ -40,10 +41,22 @@ export class UserProfile {
   private readonly messageHelper = inject(ToastHelper);
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
+  private readonly languageService = inject(LanguageService);
   readonly errorStore = inject(ErrorStore);
+  protected readonly t = injectT();
 
   readonly profileLoading = signal(false);
   readonly passwordResetLoading = signal(false);
+
+  /** Active language signal exposed for the template. */
+  readonly currentLang = this.languageService.currentLang;
+
+  /** Language options — labels always in native language, never translated. */
+  readonly languageOptions: { label: string; value: SupportedLang; flag: string }[] = [
+    { label: 'Türkçe', value: 'tr', flag: '🇹🇷' },
+    { label: 'English', value: 'en', flag: '🇺🇸' },
+    { label: 'Deutsch', value: 'de', flag: '🇩🇪' },
+  ];
 
   // Single source of truth: SessionStore's user signal (no API call on init!)
   protected readonly userProfile = this.sessionStore.user;
@@ -94,6 +107,7 @@ export class UserProfile {
       lastName: form.value.lastName!,
       phoneNumber: form.value.phoneNumber || null,
       email: form.value.email!,
+      preferredLanguage: this.userProfile()?.preferredLanguage ?? null,
     };
 
     const emailChanged = form.value.email !== this.userProfile()?.email;
@@ -104,16 +118,38 @@ export class UserProfile {
       .subscribe({
         next: () => {
           if (emailChanged) {
-            this.messageHelper.info('Email değiştirildi. Lütfen yeniden giriş yapın.');
+            this.messageHelper.info(this.t('profilePage.emailChanged'));
             // Logout user (email change invalidates tokens)
             // this.authService.logout();
           } else {
-            this.messageHelper.success('Profil başarıyla güncellendi');
+            this.messageHelper.success(this.t('profilePage.updateSuccess'));
             // Single API call: Updates SessionStore, which auto-updates userProfile signal & form
             this.authService.fetchCurrentUserProfile().subscribe();
           }
         },
       });
+  }
+
+  /**
+   * Called when the user picks a language from the language selector.
+   * Persists to the backend first, then reloads the page via LanguageService.
+   * Saving first prevents syncFromProfile() from reverting the change after reload.
+   */
+  onLanguageChange(lang: SupportedLang): void {
+    const profile = this.userProfile();
+    // Build a minimal update command carrying only the language change.
+    const command: UpdateUserProfileCommand = {
+      firstName: profile?.firstName ?? '',
+      lastName: profile?.lastName ?? '',
+      phoneNumber: profile?.phoneNumber ?? null,
+      email: profile?.email ?? '',
+      preferredLanguage: lang,
+    };
+    // Save to backend; reload on both success and error so localStorage always wins.
+    this.apiClient.updateProfile(command).subscribe({
+      next: () => this.languageService.setLanguage(lang),
+      error: () => this.languageService.setLanguage(lang),
+    });
   }
 
   onPasswordResetSubmit(): void {
@@ -137,7 +173,7 @@ export class UserProfile {
       .pipe(finalize(() => this.passwordResetLoading.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.info('Şifre değiştirildi. Lütfen yeniden giriş yapın.');
+          this.messageHelper.info(this.t('profilePage.passwordChanged'));
           // Logout user (SecurityStamp invalidated all tokens)
           // this.authService.logout();
         },

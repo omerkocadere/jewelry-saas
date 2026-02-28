@@ -2,29 +2,33 @@ namespace KuyumSmart.Application.Products.GetProducts;
 
 public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
 {
-    public GetProductsQueryValidator()
+    public GetProductsQueryValidator(IValidationLocalizer localizer)
     {
         RuleFor(x => x.PageNumber)
             .GreaterThan(0)
             .When(x => x.PageNumber.HasValue)
-            .WithMessage("Sayfa numarası 0'dan büyük olmalıdır.");
+            .WithMessage(localizer["Validation.PageNumber.Invalid"])
+            .WithName(localizer["PropertyName.PageNumber"]);
 
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, 100)
             .When(x => x.PageSize.HasValue)
-            .WithMessage("Sayfa boyutu 1 ile 100 arasında olmalıdır.");
+            .WithMessage(localizer.Format("Validation.PageSize.Range", 1, 100))
+            .WithName(localizer["PropertyName.PageSize"]);
 
         RuleFor(x => x.SearchTerm)
             .MinimumLength(2)
+            .WithMessage(localizer.Format("Validation.SearchTerm.MinLength", 2))
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithMessage("Arama terimi en az 2 karakter olmalıdır.")
             .MaximumLength(100)
+            .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", 100))
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithMessage("Arama terimi 100 karakteri geçemez.");
+            .WithName(localizer["PropertyName.SearchTerm"]);
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)
             .When(x => x.CategoryId.HasValue)
-            .WithMessage("Kategori ID 0'dan büyük olmalıdır.");
+            .WithMessage(localizer["Validation.CategoryId.Invalid"])
+            .WithName(localizer["PropertyName.CategoryId"]);
     }
 }

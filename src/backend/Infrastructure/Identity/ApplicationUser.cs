@@ -16,6 +16,13 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     public string FullName => $"{FirstName} {LastName}".Trim();
     public DateTimeOffset? LastLoginAt { get; set; }
 
+    /// <summary>
+    /// User's explicitly chosen display language (ISO 639-1 code).
+    /// <c>null</c> means the user has not made a choice — Phase 7 falls back to browser
+    /// <c>Accept-Language</c> header, then to <see cref="LanguageCodes.Default"/> (English).
+    /// </summary>
+    public string? PreferredLanguage { get; set; }
+
     // ============================================================
     // Tenant Relationship
     // ============================================================

@@ -18,6 +18,7 @@ import {
   UserProfileDto,
 } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
+import { injectT } from '@core/i18n';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -52,6 +53,7 @@ export class UserFormDialog {
   private readonly api = inject(UsersClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly t = injectT();
 
   visible = model.required<boolean>();
   user = input<UserProfileDto | null>(null);
@@ -61,7 +63,7 @@ export class UserFormDialog {
   readonly loading = signal(false);
   readonly isEditMode = computed(() => !!this.user());
   readonly dialogTitle = computed(() =>
-    this.isEditMode() ? 'Kullanıcıyı Düzenle' : 'Yeni Kullanıcı Oluştur',
+    this.isEditMode() ? this.t('users.formEditTitle') : this.t('users.formCreateTitle'),
   );
 
   readonly submitEnabled = computed(() => {
@@ -74,10 +76,10 @@ export class UserFormDialog {
 
   readonly saveDisabled = computed(() => this.loading() || !this.submitEnabled());
 
-  readonly roleOptions = [
-    { label: 'Kullanıcı', value: 'TenantStaff' },
-    { label: 'Yönetici', value: 'TenantAdmin' },
-  ];
+  readonly roleOptions = computed(() => [
+    { label: this.t('users.roleStaff'), value: 'TenantStaff' },
+    { label: this.t('users.roleAdmin'), value: 'TenantAdmin' },
+  ]);
 
   readonly userForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -119,8 +121,8 @@ export class UserFormDialog {
     const formValue = this.userForm.getRawValue();
 
     const successMessage = this.isEditMode()
-      ? 'Kullanıcı başarıyla güncellendi'
-      : 'Kullanıcı başarıyla oluşturuldu. Geçici şifre: Temp123!';
+      ? this.t('users.formUpdateSuccess')
+      : this.t('users.formCreateSuccess');
 
     const handleSuccess = () => {
       this.messageHelper.success(successMessage);

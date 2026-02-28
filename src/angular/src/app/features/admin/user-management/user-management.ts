@@ -3,6 +3,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { UsersClient, SubscriptionsClient, UserProfileDto } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
@@ -54,6 +55,7 @@ export class UserManagement {
   private readonly messageHelper = inject(ToastHelper);
   private readonly impersonationService = inject(ImpersonationService);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   // Inputs
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
@@ -133,7 +135,7 @@ export class UserManagement {
 
   deleteUser(user: UserProfileDto) {
     this.confirmationHelper.confirmDelete(() => this.apiClient.deleteUser(user.id.toString()), {
-      message: `${user.firstName} ${user.lastName} kullanıcısını silmek istediğinize emin misiniz?`,
+      message: this.t('users.confirmDelete', { name: `${user.firstName} ${user.lastName}` }),
       onSuccess: () => {
         this.usersResource.reload();
         this.usageResource.reload();
@@ -148,9 +150,9 @@ export class UserManagement {
   }
 
   getRoleLabel(roles: string[]): string {
-    if (roles.includes('TenantAdmin')) return 'Yönetici';
-    if (roles.includes('TenantStaff')) return 'Kullanıcı';
-    return 'Bilinmeyen';
+    if (roles.includes('TenantAdmin')) return this.t('users.roleAdmin');
+    if (roles.includes('TenantStaff')) return this.t('users.roleStaff');
+    return this.t('users.roleUnknown');
   }
 
   /**
@@ -162,11 +164,13 @@ export class UserManagement {
       next: () => {
         // Close the dialog if in modal mode
         this.visible.set(false);
-        this.messageHelper.success(`${user.firstName} ${user.lastName} olarak giriş yapıldı`);
+        this.messageHelper.success(
+          this.t('users.loginAsSuccess', { name: `${user.firstName} ${user.lastName}` }),
+        );
       },
       error: (err) => {
         console.error('Impersonation failed:', err);
-        this.messageHelper.error('Kullanıcı olarak giriş yapılamadı');
+        this.messageHelper.error(this.t('users.loginAsFailed'));
       },
     });
   }

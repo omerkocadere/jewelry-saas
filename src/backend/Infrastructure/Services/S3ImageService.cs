@@ -100,7 +100,7 @@ public class S3ImageService(
                 await DeleteProductImageAsync(keyPrefix);
 
                 var firstError = failures[0].Error;
-                logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.Description);
+                logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.DeveloperMessage);
                 return Result.Failure<string>(firstError);
             }
 
