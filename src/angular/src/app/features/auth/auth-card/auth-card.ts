@@ -1,20 +1,10 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
+import { LanguageService, SupportedLang } from '@core/i18n';
 import { DecorativeLine } from '../../../shared/components/decorative-line/decorative-line';
 
 /**
  * Reusable authentication card component with decorative styling.
  * Used for login, register, and other auth-related pages.
- *
- * @example
- * ```html
- * <app-auth-card
- *   icon="pi-shop"
- *   title="Hesap Oluştur"
- *   subtitle="Kuyumcu mağazanızı kaydederek başlayın"
- * >
- *   <form>...</form>
- * </app-auth-card>
- * ```
  */
 @Component({
   selector: 'app-auth-card',
@@ -30,4 +20,19 @@ export class AuthCard {
 
   /** Subtitle/description text */
   readonly subtitle = input<string>();
+
+  private readonly languageService = inject(LanguageService);
+
+  readonly currentLang = this.languageService.currentLang;
+
+  /** Language options — labels always in native language, never translated. */
+  readonly languageOptions: { label: string; value: SupportedLang; flag: string }[] = [
+    { label: 'Türkçe', value: 'tr', flag: '🇹🇷' },
+    { label: 'English', value: 'en', flag: '🇺🇸' },
+    { label: 'Deutsch', value: 'de', flag: '🇩🇪' },
+  ];
+
+  switchLanguage(lang: SupportedLang): void {
+    this.languageService.setLanguage(lang);
+  }
 }

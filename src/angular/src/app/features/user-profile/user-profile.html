@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="t('profilePage.title')"
-    [subtitle]="t('profilePage.subtitle')"
-  />
+  <app-page-header [title]="t('profilePage.title')" [subtitle]="t('profilePage.subtitle')" />
 
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
     <p-card [header]="t('profilePage.personalInfo')" class="h-full">
@@ -37,7 +34,9 @@
               <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
             <app-field-errors for="email" [label]="t('profilePage.email')" />
-            <small class="block mt-1 text-color-secondary">{{ t('profilePage.emailChangeHint') }}</small>
+            <small class="block mt-1 text-color-secondary">{{
+              t('profilePage.emailChangeHint')
+            }}</small>
           </div>
 
           <!-- Phone Number -->
@@ -58,7 +57,12 @@
         </div>
 
         <div class="flex justify-end">
-          <p-button [label]="t('profilePage.save')" icon="pi pi-check" type="submit" [loading]="profileLoading()" />
+          <p-button
+            [label]="t('profilePage.save')"
+            icon="pi pi-check"
+            type="submit"
+            [loading]="profileLoading()"
+          />
         </div>
       </form>
     </p-card>
@@ -150,4 +154,30 @@
       </form>
     </p-card>
   </div>
+
+  <!-- Language Settings Card -->
+  <p-card [header]="t('profilePage.languageSection')">
+    <div class="flex flex-col gap-4">
+      <p-message severity="info" [text]="t('profilePage.languageHint')" [closable]="false" />
+      <div class="flex flex-wrap gap-3">
+        @for (option of languageOptions; track option.value) {
+          <button
+            type="button"
+            class="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 font-medium transition-all cursor-pointer"
+            [class.border-amber-400]="currentLang() === option.value"
+            [class.bg-amber-50]="currentLang() === option.value"
+            [class.text-amber-700]="currentLang() === option.value"
+            [class.border-slate-200]="currentLang() !== option.value"
+            [class.bg-white]="currentLang() !== option.value"
+            [class.text-slate-600]="currentLang() !== option.value"
+            [class.hover:border-amber-300]="currentLang() !== option.value"
+            (click)="onLanguageChange(option.value)"
+          >
+            <span class="text-xl">{{ option.flag }}</span>
+            <span>{{ option.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </p-card>
 </div>

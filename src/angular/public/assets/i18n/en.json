@@ -476,7 +476,10 @@
     "changePasswordButton": "Change Password",
     "emailChanged": "Email changed. Please sign in again.",
     "updateSuccess": "Profile updated successfully",
-    "passwordChanged": "Password changed. Please sign in again."
+    "passwordChanged": "Password changed. Please sign in again.",
+    "languageSection": "Language Settings",
+    "languageSaved": "Language preference saved",
+    "languageHint": "The selected language is applied to all pages and saved to your account"
   },
   "reports": {
     "title": "Reports",

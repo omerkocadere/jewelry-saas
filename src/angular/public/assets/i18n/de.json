@@ -475,7 +475,10 @@
     "changePasswordButton": "Passwort ändern",
     "emailChanged": "E-Mail geändert. Bitte melden Sie sich erneut an.",
     "updateSuccess": "Profil erfolgreich aktualisiert",
-    "passwordChanged": "Passwort geändert. Bitte melden Sie sich erneut an."
+    "passwordChanged": "Passwort geändert. Bitte melden Sie sich erneut an.",
+    "languageSection": "Spracheinstellungen",
+    "languageSaved": "Spracheinstellung gespeichert",
+    "languageHint": "Die gewählte Sprache wird auf allen Seiten angewendet und in Ihrem Konto gespeichert"
   },
   "reports": {
     "title": "Berichte",

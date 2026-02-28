@@ -476,7 +476,10 @@
     "changePasswordButton": "Şifreyi Değiştir",
     "emailChanged": "Email değiştirildi. Lütfen yeniden giriş yapın.",
     "updateSuccess": "Profil başarıyla güncellendi",
-    "passwordChanged": "Şifre değiştirildi. Lütfen yeniden giriş yapın."
+    "passwordChanged": "Şifre değiştirildi. Lütfen yeniden giriş yapın.",
+    "languageSection": "Dil Ayarları",
+    "languageSaved": "Dil tercihiniz kaydedildi",
+    "languageHint": "Seçilen dil tüm sayfalara uygulanır ve hesabınıza kaydedilir"
   },
   "reports": {
     "title": "Raporlar",

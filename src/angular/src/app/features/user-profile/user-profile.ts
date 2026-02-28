@@ -1,7 +1,7 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '@core/auth';
-import { injectT } from '@core/i18n';
+import { LanguageService, SupportedLang, injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state/session.store';
 import { ErrorStore } from '@core/ui';
@@ -16,7 +16,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { finalize } from 'rxjs';
-import { UsersClient, InfoRequest, UpdateUserProfileCommand } from '../../core/api/api-client';
+import { InfoRequest, UpdateUserProfileCommand, UsersClient } from '../../core/api/api-client';
 
 @Component({
   selector: 'app-user-profile',
@@ -41,11 +41,22 @@ export class UserProfile {
   private readonly messageHelper = inject(ToastHelper);
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
+  private readonly languageService = inject(LanguageService);
   readonly errorStore = inject(ErrorStore);
   protected readonly t = injectT();
 
   readonly profileLoading = signal(false);
   readonly passwordResetLoading = signal(false);
+
+  /** Active language signal exposed for the template. */
+  readonly currentLang = this.languageService.currentLang;
+
+  /** Language options — labels always in native language, never translated. */
+  readonly languageOptions: { label: string; value: SupportedLang; flag: string }[] = [
+    { label: 'Türkçe', value: 'tr', flag: '🇹🇷' },
+    { label: 'English', value: 'en', flag: '🇺🇸' },
+    { label: 'Deutsch', value: 'de', flag: '🇩🇪' },
+  ];
 
   // Single source of truth: SessionStore's user signal (no API call on init!)
   protected readonly userProfile = this.sessionStore.user;
@@ -117,6 +128,28 @@ export class UserProfile {
           }
         },
       });
+  }
+
+  /**
+   * Called when the user picks a language from the language selector.
+   * Persists to the backend first, then reloads the page via LanguageService.
+   * Saving first prevents syncFromProfile() from reverting the change after reload.
+   */
+  onLanguageChange(lang: SupportedLang): void {
+    const profile = this.userProfile();
+    // Build a minimal update command carrying only the language change.
+    const command: UpdateUserProfileCommand = {
+      firstName: profile?.firstName ?? '',
+      lastName: profile?.lastName ?? '',
+      phoneNumber: profile?.phoneNumber ?? null,
+      email: profile?.email ?? '',
+      preferredLanguage: lang,
+    };
+    // Save to backend; reload on both success and error so localStorage always wins.
+    this.apiClient.updateProfile(command).subscribe({
+      next: () => this.languageService.setLanguage(lang),
+      error: () => this.languageService.setLanguage(lang),
+    });
   }
 
   onPasswordResetSubmit(): void {

@@ -1,9 +1,7 @@
 <div class="min-h-dvh flex items-center justify-center p-2 sm:p-4">
   <div class="w-full max-w-[90%] sm:max-w-md">
     <!-- Main Card Container -->
-    <div
-      class="bg-white rounded-3xl shadow-2xl border border-white/60 relative overflow-hidden"
-    >
+    <div class="bg-white rounded-3xl shadow-2xl border border-white/60 relative overflow-hidden">
       <app-decorative-line />
 
       <!-- Content -->
@@ -19,12 +17,30 @@
 
           <h1 class="text-2xl font-bold text-slate-800 mb-2">{{ title() }}</h1>
           @if (subtitle()) {
-          <p class="text-slate-500 font-light">{{ subtitle() }}</p>
+            <p class="text-slate-500 font-light">{{ subtitle() }}</p>
           }
         </div>
 
         <!-- Form Content (ng-content) -->
         <ng-content />
+
+        <!-- Mini Language Selector -->
+        <div class="flex justify-center gap-2 mt-6 pt-4 border-t border-slate-100">
+          @for (lang of languageOptions; track lang.value) {
+            <button
+              type="button"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer"
+              [class.bg-amber-100]="currentLang() === lang.value"
+              [class.text-amber-700]="currentLang() === lang.value"
+              [class.bg-slate-100]="currentLang() !== lang.value"
+              [class.text-slate-500]="currentLang() !== lang.value"
+              (click)="switchLanguage(lang.value)"
+            >
+              <span>{{ lang.flag }}</span>
+              <span>{{ lang.label }}</span>
+            </button>
+          }
+        </div>
       </div>
     </div>
   </div>
