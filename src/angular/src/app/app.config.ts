@@ -34,7 +34,12 @@ import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
-import { languageInterceptor, LanguageService, TranslocoHttpLoader, TranslocoTitleStrategy } from './core/i18n';
+import {
+  languageInterceptor,
+  LanguageService,
+  TranslocoHttpLoader,
+  TranslocoTitleStrategy,
+} from './core/i18n';
 import { credentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
@@ -47,21 +52,133 @@ registerLocaleData(localeTr, 'tr-TR');
 registerLocaleData(localeEn, 'en-US');
 registerLocaleData(localeDe, 'de-DE');
 
-// Custom preset with amber/yellow as primary color (jewelry theme)
+// Custom premium preset with Muted Gold / Champagne as primary color (Luxury jewelry theme)
 const KuyumPreset = definePreset(Aura, {
+  primitive: {
+    // Info: Medium Blue — clear and professional
+    blue: {
+      50: '#eff5fb',
+      100: '#d9e8f5',
+      200: '#b3d1eb',
+      300: '#7fb3db',
+      400: '#5094c9',
+      500: '#3a7ab8',
+      600: '#2d619a',
+      700: '#264e7d',
+      800: '#214065',
+      900: '#1e3554',
+      950: '#111e33',
+    },
+    // Success: Forest Green — natural and readable
+    green: {
+      50: '#edf7f2',
+      100: '#d2ede2',
+      200: '#a5dbc5',
+      300: '#6cc4a3',
+      400: '#37a880',
+      500: '#1d8f68',
+      600: '#177554',
+      700: '#155e43',
+      800: '#124c37',
+      900: '#103f2e',
+      950: '#07241a',
+    },
+    // Warn: Amber — warm, readable, easy on the eye
+    orange: {
+      50: '#fdf7ed',
+      100: '#faedcf',
+      200: '#f5d89f',
+      300: '#ecbb64',
+      400: '#e29d33',
+      500: '#cc8518',
+      600: '#ad6c14',
+      700: '#8b5315',
+      800: '#724317',
+      900: '#5e3717',
+      950: '#351d0a',
+    },
+    // Danger/Error: Muted Ruby — clear danger without screaming
+    red: {
+      50: '#fef3f3',
+      100: '#fde4e4',
+      200: '#fac8c8',
+      300: '#f59e9e',
+      400: '#ec6a6a',
+      500: '#d94848',
+      600: '#be3232',
+      700: '#9d2828',
+      800: '#822121',
+      900: '#6c1f1f',
+      950: '#3d0e0e',
+    },
+  },
   semantic: {
     primary: {
-      50: '{amber.50}',
-      100: '{amber.100}',
-      200: '{amber.200}',
-      300: '{amber.300}',
-      400: '{amber.400}',
-      500: '{amber.500}',
-      600: '{amber.600}',
-      700: '{amber.700}',
-      800: '{amber.800}',
-      900: '{amber.900}',
-      950: '{amber.950}',
+      50: '#fefdfa',
+      100: '#fdf9f1',
+      200: '#f9f1de',
+      300: '#f4e4c2',
+      400: '#ecd39d',
+      500: '#e2ba6b',
+      600: '#d79e3e',
+      700: '#be812b',
+      800: '#9e6727',
+      900: '#825324',
+      950: '#492c10',
+    },
+    colorScheme: {
+      light: {
+        surface: {
+          0: '#ffffff',
+          50: '#f8fafc',
+          100: '#f1f5f9',
+          200: '#e2e8f0',
+          300: '#cbd5e1',
+          400: '#94a3b8',
+          500: '#64748b',
+          600: '#475569',
+          700: '#334155',
+          800: '#1e293b',
+          900: '#0f172a',
+          950: '#020617',
+        },
+      },
+    },
+  },
+  components: {
+    button: {
+      colorScheme: {
+        light: {
+          root: {
+            secondary: {
+              background: '{surface.200}',
+              hoverBackground: '{surface.300}',
+              activeBackground: '{surface.300}',
+              borderColor: '{surface.300}',
+              hoverBorderColor: '{surface.400}',
+              activeBorderColor: '{surface.400}',
+              color: '{surface.700}',
+              hoverColor: '{surface.800}',
+              activeColor: '{surface.800}',
+            },
+          },
+          outlined: {
+            secondary: {
+              hoverBackground: '{surface.100}',
+              activeBackground: '{surface.200}',
+              borderColor: '{surface.400}',
+              color: '{surface.600}',
+            },
+          },
+          text: {
+            secondary: {
+              hoverBackground: '{surface.200}',
+              activeBackground: '{surface.200}',
+              color: '{surface.600}',
+            },
+          },
+        },
+      },
     },
   },
 });

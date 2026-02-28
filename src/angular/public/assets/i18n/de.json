@@ -465,7 +465,6 @@
     "lastName": "Nachname",
     "email": "E-Mail",
     "phone": "Telefon",
-    "emailChangeHint": "Sie werden abgemeldet, wenn Sie Ihre E-Mail ändern",
     "save": "Speichern",
     "passwordSection": "Passwort ändern",
     "passwordWarning": "Sie müssen sich nach der Passwortänderung erneut anmelden. Sie können sich mit Ihrem neuen Passwort anmelden.",

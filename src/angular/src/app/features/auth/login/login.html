@@ -1,4 +1,8 @@
-<app-auth-card icon="sign-in" [title]="t('authPage.loginTitle')" [subtitle]="t('authPage.loginSubtitle')">
+<app-auth-card
+  icon="sign-in"
+  [title]="t('authPage.loginTitle')"
+  [subtitle]="t('authPage.loginSubtitle')"
+>
   <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
     <!-- Email -->
     <div class="flex flex-col gap-2">
@@ -33,13 +37,13 @@
 
     <!-- API Validation Errors -->
     @if (errorStore.hasErrors()) {
-    <div>
-      @for (error of errorStore.validationErrors(); track error) {
-      <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-        {{ error }}
-      </p-message>
-      }
-    </div>
+      <div>
+        @for (error of errorStore.validationErrors(); track error) {
+          <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
+            {{ error }}
+          </p-message>
+        }
+      </div>
     }
 
     <!-- Submit Button -->
@@ -54,15 +58,19 @@
 
     <!-- Divider -->
     <div class="flex items-center gap-4">
-      <div class="flex-1 h-px bg-slate-200"></div>
-      <span class="text-slate-400 text-sm">{{ t('authPage.or') }}</span>
-      <div class="flex-1 h-px bg-slate-200"></div>
+      <div class="flex-1 h-px bg-surface-200"></div>
+      <span class="text-surface-400 text-sm">{{ t('authPage.or') }}</span>
+      <div class="flex-1 h-px bg-surface-200"></div>
     </div>
 
     <!-- Register Link -->
     <div class="text-center">
-      <span class="text-slate-500">{{ t('authPage.noAccount') }} </span>
-      <a routerLink="/register" class="text-amber-600 font-medium hover:underline">{{ t('authPage.createAccount') }}</a>
+      <span class="text-surface-500 text-sm">{{ t('authPage.noAccount') }} </span>
+      <a
+        routerLink="/register"
+        class="text-primary-600 font-medium hover:text-primary-700 hover:underline transition-colors"
+        >{{ t('authPage.createAccount') }}</a
+      >
     </div>
   </form>
 </app-auth-card>

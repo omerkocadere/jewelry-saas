@@ -1,10 +1,10 @@
 <!-- Enterprise SaaS Topbar (All Screen Sizes) - Glass Effect -->
 <div
-  class="fixed top-0 left-0 right-0 h-16 bg-surface-0/60 backdrop-blur-sm border-b border-surface-200/50 flex items-center z-50 shadow-sm"
+  class="fixed top-0 left-0 right-0 h-16 bg-surface-0/80 backdrop-blur-xl border-b border-surface-200 flex items-center z-50 shadow-sm"
 >
   <!-- LEFT SECTION: Logo Area with Border -->
   <div
-    class="h-full flex items-center justify-between px-2 lg:px-4 transition-[width] duration-300 relative border-r border-surface-200/50"
+    class="h-full flex items-center justify-between px-2 lg:px-4 transition-[width] duration-300 relative border-r border-surface-200"
     [class]="sidebarCollapsed() ? 'w-16' : 'w-44 lg:w-64'"
   >
     <!-- Logo (hidden when collapsed on desktop) -->
@@ -18,7 +18,7 @@
     <button
       type="button"
       (click)="toggleSidebar()"
-      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0 border border-surface-200 shadow-sm"
+      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
       [class.rotate-180]="toggleRotation()"
       aria-label="Toggle sidebar"
     >
@@ -31,15 +31,15 @@
     @let currentUser = user();
     <div class="flex-1 flex items-center justify-center ms-5">
       <div
-        class="bg-amber-100 border border-amber-300 rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
+        class="bg-surface-0/90 backdrop-blur-sm border border-orange-200/60 shadow-sm rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
       >
-        <i class="pi pi-exclamation-triangle text-amber-600 text-sm sm:text-base shrink-0"></i>
+        <i class="pi pi-exclamation-triangle text-orange-600 text-sm sm:text-base shrink-0"></i>
         <!-- Mobile: Short version -->
-        <span class="text-amber-800 text-xs md:hidden font-medium truncate">
+        <span class="text-orange-800/90 text-xs md:hidden font-medium truncate">
           {{ currentUser?.tenantName }}
         </span>
         <!-- Desktop: Full version -->
-        <span class="text-amber-800 text-xs md:text-sm font-medium hidden md:inline truncate">
+        <span class="text-orange-800/90 text-xs md:text-sm font-medium hidden md:inline truncate">
           <strong>{{ currentUser?.tenantName }}</strong> -
           {{ currentUser?.fullName || t('common.unknown') }} (Id: {{ currentUser?.id }})
         </span>
@@ -77,7 +77,7 @@
         <!-- Avatar: User Initials or Icon -->
         @if (userInitials(); as initials) {
           <div
-            class="w-9 h-9 rounded-full bg-linear-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-semibold shadow-sm"
+            class="w-9 h-9 rounded-full bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 flex items-center justify-center text-surface-800 font-semibold shadow-sm"
           >
             {{ initials }}
           </div>
@@ -126,7 +126,7 @@
             <button
               type="button"
               (click)="toggleMenuItem(item)"
-              class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left"
+              class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left transition-colors shrink-0"
             >
               <div class="flex items-center gap-3">
                 <i [class]="item.icon + ' text-lg'"></i>
@@ -144,14 +144,11 @@
                 @for (child of item.children; track child.routerLink) {
                   <a
                     [routerLink]="child.routerLink"
-                    routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50"
+                    routerLinkActive="bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
+                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 transition-colors shrink-0"
                     (click)="navigate(child.routerLink!)"
                   >
-                    <i
-                      [class]="child.icon + ' text-base shrink-0'"
-                      routerLinkActive="text-primary"
-                    ></i>
+                    <i [class]="child.icon + ' text-base shrink-0'"></i>
                     <span class="font-medium text-sm">{{ child.label }}</span>
                   </a>
                 }
@@ -162,11 +159,11 @@
           <!-- Simple Menu Item (no children) -->
           <a
             [routerLink]="item.routerLink"
-            routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50"
+            routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
+            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0"
             (click)="navigate(item.routerLink!)"
           >
-            <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
+            <i [class]="item.icon + ' text-lg shrink-0'"></i>
             <span class="font-medium text-sm">{{ item.label }}</span>
           </a>
         }
@@ -190,12 +187,12 @@
 } @else {
   <!-- Desktop: Custom Sidebar with Enterprise Design -->
   <aside
-    class="fixed top-16 bottom-0 left-0 bg-surface-0 border-r border-surface-200 flex flex-col transition-[width] duration-300"
+    class="fixed top-16 bottom-0 left-0 bg-surface-0 border-r border-surface-200 flex flex-col transition-[width] duration-300 z-40"
     [class.w-16]="sidebarCollapsed()"
     [class.w-64]="!sidebarCollapsed()"
   >
     <!-- Navigation Menu -->
-    <nav class="flex-1 flex flex-col gap-1 p-3 overflow-y-auto" aria-label="Ana navigasyon">
+    <nav class="flex-1 flex flex-col gap-1.5 p-3 overflow-y-auto" aria-label="Ana navigasyon">
       @for (item of menuItems(); track item.key ?? item.routerLink) {
         @if (item.children && item.children.length > 0) {
           <!-- Parent Menu Item (with children) -->
@@ -203,7 +200,7 @@
             <button
               type="button"
               (click)="toggleMenuItem(item)"
-              class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 w-full text-left cursor-pointer"
+              class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left cursor-pointer transition-colors shrink-0"
               [title]="sidebarCollapsed() ? item.label : ''"
             >
               <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -226,13 +223,10 @@
                 @for (child of item.children; track child.routerLink) {
                   <a
                     [routerLink]="child.routerLink"
-                    routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
+                    routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
+                    class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
                   >
-                    <i
-                      [class]="child.icon + ' text-base shrink-0'"
-                      routerLinkActive="text-primary"
-                    ></i>
+                    <i [class]="child.icon + ' text-base shrink-0'"></i>
                     <span class="text-sm truncate">{{ child.label }}</span>
                   </a>
                 }
@@ -243,11 +237,11 @@
           <!-- Simple Menu Item (no children) -->
           <a
             [routerLink]="item.routerLink"
-            routerLinkActive="bg-primary-50 text-primary-700 shadow-sm"
-            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-50 min-w-0"
+            routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
+            class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
             [title]="sidebarCollapsed() ? item.label : ''"
           >
-            <i [class]="item.icon + ' text-lg shrink-0'" routerLinkActive="text-primary"></i>
+            <i [class]="item.icon + ' text-lg shrink-0'"></i>
             @if (!sidebarCollapsed()) {
               <span class="font-medium truncate">{{ item.label }}</span>
             }

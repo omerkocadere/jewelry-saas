@@ -466,7 +466,6 @@
     "lastName": "Soyad",
     "email": "E-posta",
     "phone": "Telefon",
-    "emailChangeHint": "E-posta değiştirirseniz çıkış yapılır",
     "save": "Kaydet",
     "passwordSection": "Şifre Değiştir",
     "passwordWarning": "Şifrenizi değiştirdikten sonra tekrar giriş yapmanız gerekecektir. Yeni şifreniz ile giriş yapabilirsiniz.",

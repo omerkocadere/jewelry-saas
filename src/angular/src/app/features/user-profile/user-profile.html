@@ -34,9 +34,6 @@
               <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
             <app-field-errors for="email" [label]="t('profilePage.email')" />
-            <small class="block mt-1 text-color-secondary">{{
-              t('profilePage.emailChangeHint')
-            }}</small>
           </div>
 
           <!-- Phone Number -->
@@ -68,12 +65,9 @@
     </p-card>
 
     <p-card [header]="t('profilePage.passwordSection')" class="h-full">
-      <p-message
-        severity="warn"
-        [text]="t('profilePage.passwordWarning')"
-        [closable]="false"
-        styleClass="mb-4"
-      />
+      <p-message severity="warn" size="small" styleClass="mb-4"
+        >{{ t('profilePage.passwordWarning') }}
+      </p-message>
 
       <form
         [formGroup]="passwordResetForm"
@@ -147,7 +141,6 @@
             [label]="t('profilePage.changePasswordButton')"
             icon="pi pi-lock"
             type="submit"
-            severity="warn"
             [loading]="passwordResetLoading()"
           />
         </div>
@@ -164,13 +157,21 @@
       <div class="flex flex-wrap gap-3">
         @for (option of languageOptions; track option.value) {
           <p-button
-            [severity]="currentLang() === option.value ? 'warn' : 'secondary'"
+            [severity]="currentLang() === option.value ? 'primary' : 'secondary'"
             [variant]="currentLang() === option.value ? undefined : 'outlined'"
             (onClick)="onLanguageChange(option.value)"
             styleClass="rounded-xl font-medium transition-all"
           >
             <div class="flex items-center gap-2">
-              <span>{{ option.flag }}</span>
+              <img
+                [src]="'assets/flags/' + option.flagCode + '.png'"
+                [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
+                width="20"
+                height="15"
+                alt=""
+                aria-hidden="true"
+                class="rounded-sm"
+              />
               <span>{{ option.label }}</span>
             </div>
           </p-button>
