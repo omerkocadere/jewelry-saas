@@ -24,6 +24,7 @@
     "required": "zorunludur",
     "unknown": "Bilinmiyor",
     "select": "Seçiniz",
+    "ok": "Tamam",
     "name": "Ad",
     "description": "Açıklama",
     "createdAt": "Oluşturma Tarihi",
@@ -55,7 +56,28 @@
     "profile": "Profilim",
     "subscription": "Abonelik",
     "admin": "Yönetim",
-    "help": "Yardım"
+    "help": "Yardım",
+    "management": "Yönetim",
+    "platformManagement": "Platform Yönetimi",
+    "dashboard": "Dashboard",
+    "tenantManagement": "Tenant Yönetimi",
+    "shortcodeUtility": "ShortCode Utility",
+    "cacheManagement": "Önbellek Yönetimi",
+    "categoryMargins": "Kategori Kar Marjları",
+    "subscriptionInfo": "Abonelik Bilgileri",
+    "userManagement": "Kullanıcı Yönetimi",
+    "desc": {
+      "products": "Ürünleri görüntüle, ekle ve düzenle",
+      "stores": "Mağaza bilgilerini yönet",
+      "reports": "Satış ve stok raporlarını görüntüle",
+      "categoryMargins": "Kategori kar marjlarını düzenle",
+      "subscriptionInfo": "Plan ve ödeme bilgilerini görüntüle",
+      "userManagement": "Personel hesaplarını yönet",
+      "dashboard": "Platform genelini izle",
+      "tenantManagement": "Kiracıları ve planları yönet",
+      "shortcodeUtility": "Kısa kodları çöz ve yönet",
+      "cacheManagement": "Cache tag'lerini görüntüle ve temizle"
+    }
   },
   "profile": {
     "title": "Profilim",
@@ -121,7 +143,9 @@
     "forbidden": "Bu işlemi gerçekleştirme yetkiniz yok.",
     "serverError": "Sunucu hatası oluştu. Lütfen daha sonra tekrar deneyin.",
     "validationFailed": "Lütfen formdaki hataları düzeltin.",
-    "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın."
+    "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
+    "suspendedWrite": "Aboneliğiniz askıda olduğu için sadece görüntüleme yapabilirsiniz. Düzenleme, ekleme ve silme işlemleri için lütfen ödeme yapın.",
+    "restrictedAccess": "Kısıtlı Erişim"
   },
   "routes": {
     "home": "Ana Sayfa",
@@ -135,7 +159,12 @@
     "settings": "Ayarlar",
     "profile": "Profilim",
     "subscription": "Abonelik",
-    "admin": "Yönetim"
+    "admin": "Yönetim",
+    "login": "Giriş",
+    "register": "Kayıt",
+    "productDetail": "Ürün Detayı",
+    "demo": "Demo Ürün",
+    "payment": "Abonelik Ödemesi"
   },
   "products": {
     "title": "Ürünler",
@@ -152,6 +181,13 @@
       "description": "Açıklama",
       "stock": "Stok",
       "barcode": "Barkod"
+    },
+    "state": {
+      "draft": "Taslak",
+      "active": "Aktif",
+      "archived": "Arşivlendi",
+      "deleted": "Silindi",
+      "unknown": "Bilinmeyen"
     }
   },
   "stores": {
@@ -173,7 +209,54 @@
     "currentPlan": "Mevcut Plan",
     "expired": "Aboneliğiniz sona erdi.",
     "renew": "Aboneliği Yenile",
-    "upgrade": "Planı Yükselt"
+    "upgrade": "Planı Yükselt",
+    "banner": {
+      "trialExpiringTitle": "Deneme Süresi Uyarısı",
+      "trialExpiringMessage": "Deneme süreniz {{days}} gün içinde sona erecek. Kesintisiz hizmet almak için lütfen bir plan seçin ve ödeme yapın.",
+      "activeTitle": "Abonelik Uyarısı",
+      "activeMessage": "Aboneliğinizin süresi {{days}} gün içinde dolacak. Kesintisiz hizmet almak için lütfen aboneliğinizi yenileyin.",
+      "overdueWithDaysTitle": "Ödeme Gerekli",
+      "overdueWithDaysMessage": "Aboneliğiniz sona erdi. {{days}} gün sonra erişiminiz askıya alınacak. Lütfen ödeme yapın.",
+      "overdueTitle": "Ödeme Gerekli",
+      "overdueMessage": "Aboneliğiniz sona erdi. Erişiminiz yakında askıya alınacak. Lütfen ödeme yapın.",
+      "suspendedTitle": "Abonelik Askıya Alındı",
+      "suspendedMessage": "Aboneliğiniz askıya alındı. Sadece görüntüleme yapabilirsiniz. Tam erişim için lütfen ödeme yapın."
+    },
+    "status": {
+      "active": "Aktif",
+      "overdue": "Gecikmiş",
+      "suspended": "Askıya Alınmış",
+      "inactive": "Pasif",
+      "unknown": "Bilinmeyen"
+    },
+    "plan": {
+      "basic": "Temel",
+      "pro": "Profesyonel",
+      "enterprise": "Kurumsal",
+      "unspecified": "Belirtilmemiş"
+    },
+    "access": {
+      "full": "Tam Erişim",
+      "readOnly": "Salt Okunur",
+      "paymentOnly": "Sadece Ödeme",
+      "unknown": "Bilinmeyen"
+    },
+    "billing": {
+      "monthly": "Aylık",
+      "yearly": "Yıllık",
+      "unknown": "Bilinmeyen"
+    },
+    "days": {
+      "remaining": "{{days}} gün kaldı",
+      "expiresToday": "Bugün sona eriyor",
+      "expired": "{{days}} gün önce sona erdi"
+    },
+    "paymentMethod": {
+      "manual": "Manuel Giriş",
+      "bankTransfer": "Banka Havalesi",
+      "creditCard": "Kredi Kartı",
+      "unknown": "Bilinmeyen"
+    }
   },
   "admin": {
     "title": "Yönetim",
@@ -181,5 +264,19 @@
     "users": "Kullanıcılar",
     "impersonate": "Hesabına Geç",
     "stopImpersonation": "Kendi Hesabıma Dön"
+  },
+  "usage": {
+    "unlimited": "Sınırsız",
+    "unlimitedHint": "Sınırsız kullanım",
+    "overLimit": "Limit aşıldı! {{excess}} fazla {{unit}} var. Yeni eklemek için önce silme yapın veya planınızı yükseltin.",
+    "atLimit": "Limit doldu! Yeni {{unit}} eklemek için önce silme yapın veya planınızı yükseltin.",
+    "nearLimit": "Limite yaklaşıyorsunuz. {{remaining}} {{unit}} kaldı."
+  },
+  "app": {
+    "impersonationBanner": "{{name}} hesabında impersonation modunda çalışıyorsunuz",
+    "impersonationShort": "Impersonation: {{name}}",
+    "exitImpersonation": "Impersonation'dan çık",
+    "exitImpersonationTooltip": "Kendi hesabınıza dönmek için tıklayın",
+    "logoutTooltip": "Çıkış Yap"
   }
 }

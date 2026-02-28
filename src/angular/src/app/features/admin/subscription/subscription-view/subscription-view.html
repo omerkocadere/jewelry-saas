@@ -340,7 +340,7 @@
                     <p-select
                       id="paymentMethod"
                       formControlName="paymentMethod"
-                      [options]="paymentMethods"
+                      [options]="paymentMethods()"
                       optionLabel="label"
                       optionValue="value"
                       class="min-w-60"
@@ -411,7 +411,7 @@
                     <p-select
                       id="newPlan"
                       formControlName="newPlan"
-                      [options]="planOptions"
+                      [options]="planOptions()"
                       optionLabel="label"
                       optionValue="value"
                       class="min-w-100"
@@ -432,7 +432,7 @@
                       <p-select
                         id="newBillingCycle"
                         formControlName="newBillingCycle"
-                        [options]="billingCycleOptions"
+                        [options]="billingCycleOptions()"
                         optionLabel="label"
                         optionValue="value"
                         class="min-w-100"
@@ -535,7 +535,7 @@
           <p-select
             id="plan"
             formControlName="plan"
-            [options]="planOptions"
+            [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
@@ -554,7 +554,7 @@
         <div class="flex items-center gap-4">
           <div class="text-sm font-medium text-surface-700">Faturalama Döngüsü</div>
           <div class="flex gap-4">
-            @for (option of billingCycleOptions; track option.value) {
+            @for (option of billingCycleOptions(); track option.value) {
               <div class="flex items-center gap-2">
                 <p-radiobutton
                   [inputId]="option.value"

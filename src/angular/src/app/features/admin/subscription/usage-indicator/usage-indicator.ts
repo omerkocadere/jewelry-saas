@@ -1,4 +1,5 @@
 import { Component, input, computed } from '@angular/core';
+import { injectT } from '@core/i18n';
 import { ProgressBar } from 'primeng/progressbar';
 import { Message } from 'primeng/message';
 
@@ -16,6 +17,9 @@ import { Message } from 'primeng/message';
   styleUrl: './usage-indicator.css',
 })
 export class UsageIndicator {
+  // Translation function
+  protected readonly t = injectT();
+
   // Input signals (Angular 21 pattern)
   readonly label = input.required<string>();
   readonly current = input.required<number>();
@@ -62,18 +66,18 @@ export class UsageIndicator {
 
   readonly statusMessage = computed(() => {
     if (this.isUnlimited()) {
-      return 'Sınırsız';
+      return this.t('usage.unlimited');
     }
     if (this.isOverLimit()) {
       const excess = this.current() - this.limit();
-      return `Limit aşıldı! ${excess} fazla ${this.unit()} var. Yeni eklemek için önce silme yapın veya planınızı yükseltin.`;
+      return this.t('usage.overLimit', { excess, unit: this.unit() });
     }
     if (this.isAtLimit()) {
-      return `Limit doldu! Yeni ${this.unit()} eklemek için önce silme yapın veya planınızı yükseltin.`;
+      return this.t('usage.atLimit', { unit: this.unit() });
     }
     if (this.isNearLimit()) {
       const remaining = this.limit() - this.current();
-      return `Limite yaklaşıyorsunuz. ${remaining} ${this.unit()} kaldı.`;
+      return this.t('usage.nearLimit', { remaining, unit: this.unit() });
     }
     return '';
   });

@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SubscriptionsClient } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -36,6 +37,7 @@ export class SubscriptionPayment {
   private readonly apiClient = inject(SubscriptionsClient);
   private readonly messageHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   // Bank details for manual payment (manual transfer to company account)
   readonly bankDetails = {
@@ -80,9 +82,9 @@ export class SubscriptionPayment {
     const sub = this.subscription();
     if (!sub) return null;
 
-    const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
-    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(sub.daysUntilExpiry);
+    const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
+    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
 
     return {
       status: {
@@ -97,7 +99,7 @@ export class SubscriptionPayment {
       },
       billingCycle: {
         value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(sub.subscription?.billingCycle),
+        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       daysUntilExpiryValue: daysUntilExpiryDisplay,

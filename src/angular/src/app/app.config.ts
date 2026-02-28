@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import {
   provideRouter,
+  TitleStrategy,
   withComponentInputBinding,
   withRouterConfig,
   withViewTransitions,
@@ -33,7 +34,7 @@ import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
-import { languageInterceptor, LanguageService, TranslocoHttpLoader } from './core/i18n';
+import { languageInterceptor, LanguageService, TranslocoHttpLoader, TranslocoTitleStrategy } from './core/i18n';
 import { credentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
@@ -76,6 +77,9 @@ export const appConfig: ApplicationConfig = {
       }),
       withViewTransitions(),
     ),
+    // Route title translation: route titles are translation keys (e.g. 'home'),
+    // TranslocoTitleStrategy resolves them via 'routes.home' → 'Home | KuyumSmart'
+    { provide: TitleStrategy, useClass: TranslocoTitleStrategy },
     provideHttpClient(
       withFetch(), // Fetch API (Angular 18+) — uses native fetch instead of XHR, compatible with zoneless
       withInterceptors([

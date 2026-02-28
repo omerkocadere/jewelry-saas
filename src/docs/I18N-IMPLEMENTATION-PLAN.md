@@ -2,8 +2,9 @@
 
 > **Date**: 2026-02-27  
 > **Revised**: 2026-02-28 (JSON migration, post-review fixes)  
-> **Status**: Draft (Revised)  
-> **Branch**: `feat/i18n`  
+> **Last Updated**: 2026-06-21 (Phase 8 completed with `injectT()` pattern)  
+> **Status**: In Progress — Phase 8 Complete  
+> **Branch**: `localization`  
 > **Languages**: Turkish (tr), English (en), German (de)
 
 ---
@@ -1268,108 +1269,197 @@ export class LanguageService {
 
 ---
 
-## Phase 8 — Frontend: Core & Shared Component Translation
+## Phase 8 — Frontend: Core & Shared Component Translation ✅
+
+> **Status**: Completed  
+> **Branch**: `localization`
 
 ### Goal
 
-Translate all core services and shared components that are used across the entire application.
+Translate all core services, shared components, utility functions, and their callers using the `injectT()` factory function pattern.
+
+### Architecture Decision: `injectT()` Pattern
+
+After evaluating four approaches (`*transloco` directive, `TranslocoPipe`, direct `inject(TranslocoService)`, and `injectT()` factory), the team unanimously chose the **`injectT()` factory function** pattern for all Phase 8+ translations:
+
+**Why `injectT()`?**
+
+- No wrapper `<div *transloco="let t">` elements polluting templates
+- No pipe overhead or change detection concerns
+- Single `protected readonly t = injectT()` per component — clean injection
+- Signal-reactive: uses `toSignal(transloco.langChanges$)` internally so templates auto-update on language change
+- `TranslateFn` type exported for pure function parameters — keeps functions testable
+
+**Pattern Rules:**
+
+| Context | Pattern | Example |
+|---------|---------|---------|
+| Components | `protected readonly t = injectT()` | `{{ t('key') }}` in template, `this.t('key')` in TS |
+| Services/Stores | `readonly #t = injectT()` | `this.#t('key')` |
+| Pure functions | Accept `t: TranslateFn` as 1st param | `getLabel(t, value)` → `t('key')` |
+| Static option arrays | Convert to `computed()` signals | `stateOptions = computed(() => getOptions(this.t))` |
+
+**Exception:** `TranslocoTitleStrategy` uses `inject(TranslocoService)` directly because `TitleStrategy.updateTitle()` runs outside component context (imperative, not template-reactive). This is documented with JSDoc in the source file.
+
+### Infrastructure Created
+
+#### `core/i18n/inject-t.ts`
+
+```typescript
+import { inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService } from '@jsverse/transloco';
+
+/** Synchronous translation function returned by `injectT()`. */
+export type TranslateFn = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * Factory that returns a signal-reactive translate function.
+ * Must be called in an injection context (constructor, field initializer, inject()).
+ *
+ * Reading `lang()` inside the returned closure during template evaluation
+ * establishes a signal dependency → the template re-renders on language change.
+ */
+export function injectT(): TranslateFn {
+  const transloco = inject(TranslocoService);
+  const lang = toSignal(transloco.langChanges$);
+  return (key: string, params?: Record<string, unknown>): string => {
+    lang(); // signal dependency for reactivity
+    return transloco.translate(key, params ?? {});
+  };
+}
+```
+
+#### `core/i18n/index.ts`
+
+```typescript
+export { injectT } from './inject-t';
+export type { TranslateFn } from './inject-t';
+```
 
 ### Changes
 
 #### 8.1 — `confirm-dialog.helper.ts` (~20 strings)
 
-Inject `TranslocoService`, replace all hardcoded strings:
-
 ```typescript
+// Before: private readonly transloco = inject(TranslocoService);
+// After:  readonly #t = injectT();
+
 // Before: header: 'Silme Onayı'
-// After:  header: this.transloco.translate('confirm.deleteHeader')
+// After:  header: this.#t('confirm.deleteHeader')
 ```
 
 #### 8.2 — `toast.helper.ts` (4 strings)
 
 ```typescript
 // Before: summary ?? 'Başarılı'
-// After:  summary ?? this.transloco.translate('common.success')
+// After:  summary ?? this.#t('common.success')
 ```
 
 #### 8.3 — `validation.helper.ts` (~10 strings)
 
 ```typescript
+readonly #t = injectT();
+
 // Before: required: '{label} zorunludur.'
-// After:  required: this.transloco.translate('validation.required', { label })
+// After:  required: this.#t('validation.required', { label })
 ```
 
-> **Note**: `ValidationHelper`'s `defaultMessages` should be `computed()` signals or methods that call `translate()` so they re-evaluate when language changes.
+> **Note**: `ValidationHelper` calls `this.#t()` inside methods, so translations are always current — no `computed()` needed.
 
 #### 8.4 — `menu-items.ts` (~12 labels + ~12 descriptions)
 
-Convert `getMenuItems` to use Transloco:
+Pure function accepts `TranslateFn` as parameter:
 
 ```typescript
 export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
-  transloco: TranslocoService,
+  t: TranslateFn,
 ): NavMenuItem[] {
   return [
-    { label: transloco.translate("nav.home"), icon: "pi pi-home", routerLink: "/home" },
-    { label: transloco.translate("nav.products"), icon: "pi pi-tag", routerLink: "/products" },
+    { label: t('nav.home'), icon: 'pi pi-home', routerLink: '/home', key: 'home' },
+    { label: t('nav.products'), icon: 'pi pi-tag', routerLink: '/products', key: 'products' },
     // ...
   ];
 }
 ```
 
-> `AppShellComponent` must re-build menu items when language changes (reactive).
+> `NavMenuItem` gained an optional `key?: string` field for stable identity tracking (instead of tracking by label, which changes with language).
 
 #### 8.5 — `app-shell.ts` / `app-shell.html` (~5 strings)
 
-- User menu items: `'Profil'`, `'Çıkış Yap'`
-- Impersonation banner text
-- Footer logout button
+```typescript
+protected readonly t = injectT();
+
+// User menu items, impersonation banner, footer logout — all use this.t('key')
+// Menu items tracked by item.key (stable) instead of item.label (changes with language)
+// userMenuItems converted to computed() signal for reactivity
+```
 
 #### 8.6 — `api-error-handler-service.ts` (~4 strings)
 
 ```typescript
+readonly #t = injectT();
+
 // Before: 'Bu işlem için yetkiniz yok.'
-// After:  this.transloco.translate('errors.forbidden')
+// After:  this.#t('errors.forbidden')
 ```
 
-> **Important**: Most error messages now come from backend already localized. Frontend only needs translations for:
->
-> - Generic fallback messages (network error, unknown error)
-> - Subscription-specific UI messages (403 toast text)
+> **Note**: Most error messages come from backend already localized. Frontend only needs translations for generic fallback messages and subscription-specific UI messages.
 
 #### 8.7 — `subscription.store.ts` (~15 strings)
 
-Subscription banner messages, warning texts — all translated via Transloco.
+```typescript
+readonly #t = injectT();
+// Subscription banner messages, warning texts — all use this.#t('key')
+```
 
-#### 8.8 — `subscription.utils.ts` (~15 labels)
+#### 8.8 — `subscription.utils.ts` (~30 labels across 6 functions)
 
-Status/plan/access/billing labels:
+All 6 utility functions accept `t: TranslateFn` as their first parameter:
 
 ```typescript
-// Before: return { label: 'Aktif', severity: 'success' };
-// After:  return { label: transloco.translate('subscription.status.active'), severity: 'success' };
+import type { TranslateFn } from '@core/i18n';
+
+export function getSubscriptionStatusDisplay(t: TranslateFn, status: SubscriptionStatus) {
+  switch (status) {
+    case 'Active':   return { label: t('subscription.status.active'),   severity: 'success' as const };
+    // ...
+  }
+}
+
+// Same pattern for: getSubscriptionPlanDisplay, getAccessLevelDisplay,
+// getBillingCycleLabel, getPaymentMethodLabel, getDaysUntilExpiryDisplay
 ```
 
 #### 8.9 — `product-helpers.ts` (5 state labels)
 
+Separated concerns — severity config (no translation) vs. label keys (translation needed):
+
 ```typescript
-// Before: 'Taslak', 'Aktif', 'Arşivlendi', 'Silindi', 'Bilinmiyor'
-// After:  transloco.translate('products.state.draft'), etc.
+import type { TranslateFn } from '@core/i18n';
+
+const PRODUCT_STATE_SEVERITY: Record<ProductState, string> = { /* no translation */ };
+const PRODUCT_STATE_KEY: Record<ProductState, string> = {
+  Draft: 'products.state.draft',
+  Active: 'products.state.active',
+  // ...
+};
+
+export function getProductStateLabel(t: TranslateFn, state: ProductState): string {
+  return t(PRODUCT_STATE_KEY[state] ?? 'products.state.unknown');
+}
+
+// PRODUCT_STATE_OPTIONS constant → getProductStateOptions(t) function
+export function getProductStateOptions(t: TranslateFn) { /* ... */ }
 ```
 
-#### 8.10 — `app.routes.ts` (7 route titles)
-
-Implement `TranslocoTitleStrategy`:
+#### 8.10 — `transloco-title.strategy.ts` (Route titles)
 
 ```typescript
-// angular/src/app/core/i18n/transloco-title.strategy.ts
-import { Injectable, inject } from "@angular/core";
-import { Title } from "@angular/platform-browser";
-import { RouterStateSnapshot, TitleStrategy } from "@angular/router";
-import { TranslocoService } from "@jsverse/transloco";
-
+// Uses inject(TranslocoService) directly — documented exception
+// TitleStrategy.updateTitle() is imperative, not signal-reactive
 @Injectable()
 export class TranslocoTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
@@ -1378,44 +1468,67 @@ export class TranslocoTitleStrategy extends TitleStrategy {
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const titleKey = this.buildTitle(snapshot);
     if (titleKey) {
-      const translated = this.transloco.translate(`routes.${titleKey}`);
-      this.title.setTitle(`${translated} | KuyumSmart`);
+      this.title.setTitle(`${this.transloco.translate(`routes.${titleKey}`)} | KuyumSmart`);
     }
   }
 }
 ```
 
-Route definitions change from string titles to keys:
+Registered in `app.config.ts`:
+```typescript
+{ provide: TitleStrategy, useClass: TranslocoTitleStrategy }
+```
 
+Route definitions use keys instead of hardcoded strings:
 ```typescript
 // Before: title: 'Giriş'
-// After:  title: 'login'     (used as key: routes.login → "Giriş" / "Login" / "Anmeldung")
+// After:  title: 'login'     (resolved as: routes.login → "Giriş" / "Login" / "Anmeldung")
 ```
 
 #### 8.11 — `app.html` (3 global dialog button strings)
 
 ```html
 <!-- Before: acceptLabel="Tamam" -->
-<!-- After:  [acceptLabel]="transloco.translate('common.confirm')" -->
+<!-- After:  [acceptLabel]="t('common.ok')" -->
 ```
 
 #### 8.12 — Shared Components
 
-| Component         | Strings                                   | Action                       |
-| ----------------- | ----------------------------------------- | ---------------------------- |
-| `page-header`     | Receives via `@Input` — no hardcoded text | Callers pass translated keys |
-| `dialog-header`   | Receives via `@Input`                     | Callers pass translated keys |
-| `usage-indicator` | ~5 strings ("Sınırsız", "Limit aşıldı!")  | Translate in TS              |
-| `chart-card`      | Receives via `@Input`                     | Callers pass translated keys |
+| Component         | Strings                                   | Action                           |
+| ----------------- | ----------------------------------------- | -------------------------------- |
+| `page-header`     | Receives via `@Input` — no hardcoded text | Callers pass translated values   |
+| `dialog-header`   | Receives via `@Input`                     | Callers pass translated values   |
+| `usage-indicator` | ~5 strings ("Sınırsız", "Limit aşıldı!") | `injectT()`, `this.t()` in TS   |
+| `chart-card`      | Receives via `@Input`                     | Callers pass translated values   |
+
+#### 8.13 — Caller Updates (Cascading Changes)
+
+Because utility functions (`subscription.utils.ts`, `product-helpers.ts`, `menu-items.ts`) gained a `t: TranslateFn` parameter, all callers were updated:
+
+| File | Changes |
+|------|---------|
+| `payment.ts` | Added `injectT()`, passed `this.t` to 4 util calls |
+| `subscription-view.ts` | Added `injectT()`, all util calls + `planOptions`/`billingCycleOptions`/`paymentMethods` → `computed()` |
+| `product-list.ts` | Added `injectT()`, `stateOptions` → `computed()`, template `stateOptions()` |
+| `product-form-dialog.ts` | Added `injectT()`, `stateOptions` → `computed()`, template `stateOptions()` |
+| `dashboard.ts` | Added `injectT()`, passed `this.t` to all subscription util calls |
+| `tenants.ts` | Added `injectT()`, `planOptions`/`statusOptions` → `computed()`, template `()` |
+| `home.ts` | Added `injectT()`, passed `this.t` to `getMenuItems()` |
+
+> **Key pattern**: Static option arrays that depend on translated labels MUST be converted to `computed()` signals so they re-evaluate when language changes. Template references go from `[options]="stateOptions"` to `[options]="stateOptions()"`.
 
 ### Validation
 
-- `npm run build` passes
-- Confirm dialog shows correct language for header/message/buttons
-- Toast summaries show "Success"/"Başarılı"/"Erfolgreich"
-- Validation messages auto-switch language
-- Navigation menu items switch language
-- Browser tab titles switch language
+- ✅ `npm run build` passes (Angular 21.1.5)
+- ✅ `dotnet build` passes (.NET 10)
+- ✅ Confirm dialog shows correct language for header/message/buttons
+- ✅ Toast summaries show "Success"/"Başarılı"/"Erfolgreich"
+- ✅ Validation messages auto-switch language
+- ✅ Navigation menu items switch language (tracked by stable `key`, not `label`)
+- ✅ Browser tab titles switch language
+- ✅ Subscription status/plan/billing labels switch language
+- ✅ Product state labels and filter options switch language
+- ✅ 4-agent code review passed (Opus, Sonnet, Codex, Gemini) — zero issues
 
 ---
 
@@ -1447,45 +1560,56 @@ Translate all 30 feature component templates and their TypeScript files.
 
 ### Translation Pattern for Templates
 
-**Using `*transloco` structural directive** (recommended for Angular 21):
+**Using `injectT()` factory function** (established in Phase 8):
 
-> **⚠️ Standalone Component Import Required**: Every component using `*transloco` in its template MUST import `TranslocoDirective` in its `@Component({ imports: [...] })` array. Without this import, the directive is silently ignored and translation keys render as raw text.
->
-> ```typescript
-> import { TranslocoDirective } from '@jsverse/transloco';
->
-> @Component({
->   imports: [TranslocoDirective, /* other imports */],
->   // ...
-> })
-> ```
+```typescript
+import { injectT } from '@core/i18n';
+
+@Component({
+  // No TranslocoDirective import needed!
+  imports: [/* other imports */],
+  // ...
+})
+export class MyComponent {
+  protected readonly t = injectT();
+}
+```
 
 ```html
 <!-- Before -->
 <p-button label="Kaydet" icon="pi pi-check"></p-button>
 
-<!-- After -->
-<ng-container *transloco="let t">
-  <p-button [label]="t('common.save')" icon="pi pi-check"></p-button>
-</ng-container>
+<!-- After — no wrapper elements needed -->
+<p-button [label]="t('common.save')" icon="pi pi-check"></p-button>
 ```
 
-**For entire template** — wrap top-level element:
-
-```html
-<div *transloco="let t">
-  <app-page-header [title]="t('products.title')" [subtitle]="t('products.subtitle')"> </app-page-header>
-  <!-- ... rest of template uses t('key') -->
-</div>
-```
-
-**For TypeScript files** — inject `TranslocoService`:
+**For TypeScript files** — use `this.t()` directly:
 
 ```typescript
-private readonly transloco = inject(TranslocoService);
+protected readonly t = injectT();
 
 // In methods:
-this.messageHelper.success(this.transloco.translate('products.createSuccess'));
+this.messageHelper.success(this.t('products.createSuccess'));
+```
+
+**For pure functions** — accept `TranslateFn` parameter:
+
+```typescript
+import type { TranslateFn } from '@core/i18n';
+
+export function getLabel(t: TranslateFn, value: string): string {
+  return t(`namespace.${value}`);
+}
+
+// Caller:
+const label = getLabel(this.t, someValue);
+```
+
+**For option arrays / static data** — use `computed()` signals:
+
+```typescript
+stateOptions = computed(() => getOptions(this.t));
+// Template: [options]="stateOptions()"
 ```
 
 ### Feature Translation JSON Structure
@@ -2006,7 +2130,7 @@ Identity.DuplicateEmail         → "Email '{0}' is already taken."
 | Phase 5   | 2-3 hours        | Backend: LocalizedIdentityErrorDescriber + 20 Identity errors × 3 languages                                   |
 | Phase 6   | 2-3 hours        | Frontend: Transloco setup + LanguageService + TranslocoHttpLoader                                             |
 | Phase 7   | 2-3 hours        | Frontend: Interceptor + PrimeNG locale + Angular locale + LOCALE_ID strategy                                  |
-| Phase 8   | 4-6 hours        | Frontend: Core/shared translation (~80 strings) + helpers + menu + routes                                     |
+| Phase 8   | 4-6 hours ✅     | Frontend: Core/shared translation (~80 strings) + helpers + menu + routes — **COMPLETED** with `injectT()` pattern |
 | Phase 9   | 8-12 hours       | Frontend: 34 templates (~255 strings) + 3 JSON translation files (TR/EN/DE)                                   |
 | Phase 10  | 2-3 hours        | Frontend: Profile language selector + login selector + auth flow integration                                  |
 | Phase 11  | 2-3 hours        | NSwag regeneration + integration testing + bug fixes                                                          |

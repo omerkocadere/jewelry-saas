@@ -1,3 +1,4 @@
+import type { TranslateFn } from '@core/i18n';
 import { SessionStore } from '../../core/state';
 import { SubscriptionStore } from '../../core/state/subscription.store';
 
@@ -8,6 +9,8 @@ export interface NavMenuItem {
   routerLink?: string;
   children?: NavMenuItem[];
   expanded?: boolean; // For parent items collapse state
+  /** Stable key for tracking expanded state (must not change with language). */
+  key?: string;
 }
 
 /**
@@ -15,6 +18,7 @@ export interface NavMenuItem {
  *
  * @param session - User session information
  * @param subscription - Subscription status information
+ * @param t - Translation function from injectT()
  *
  * CRITICAL: PaymentOnly users (inactive subscription) should NOT see navigation menu.
  * They should be automatically redirected to payment page by interceptor.
@@ -23,6 +27,7 @@ export interface NavMenuItem {
 export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
+  t: TranslateFn,
 ): NavMenuItem[] {
   // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
   if (subscription.isPaymentOnly()) {
@@ -31,14 +36,14 @@ export function getMenuItems(
 
   const items: NavMenuItem[] = [
     {
-      label: 'Ana Sayfa',
+      label: t('nav.home'),
       icon: 'pi pi-home',
       routerLink: '/home',
     },
     {
-      label: 'Ürünler',
+      label: t('nav.products'),
       icon: 'pi pi-tag',
-      description: 'Ürünleri görüntüle, ekle ve düzenle',
+      description: t('nav.desc.products'),
       routerLink: '/products',
     },
   ];
@@ -46,38 +51,39 @@ export function getMenuItems(
   // Tenant Management menu for Admin role (with nested children)
   if (session.isTenantAdmin()) {
     items.push({
-      label: 'Yönetim',
+      label: t('nav.management'),
       icon: 'pi pi-cog',
+      key: 'admin',
       expanded: false,
       children: [
         {
-          label: 'Mağazalar',
+          label: t('nav.stores'),
           icon: 'pi pi-shop',
-          description: 'Mağaza bilgilerini yönet',
+          description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
         },
         {
-          label: 'Raporlar',
+          label: t('nav.reports'),
           icon: 'pi pi-chart-bar',
-          description: 'Satış ve stok raporlarını görüntüle',
+          description: t('nav.desc.reports'),
           routerLink: '/admin/reports',
         },
         {
-          label: 'Kategori Kar Marjları',
+          label: t('nav.categoryMargins'),
           icon: 'pi pi-sliders-h',
-          description: 'Kategori kar marjlarını düzenle',
+          description: t('nav.desc.categoryMargins'),
           routerLink: '/admin/tenant-category-settings',
         },
         {
-          label: 'Abonelik Bilgileri',
+          label: t('nav.subscriptionInfo'),
           icon: 'pi pi-credit-card',
-          description: 'Plan ve ödeme bilgilerini görüntüle',
+          description: t('nav.desc.subscriptionInfo'),
           routerLink: '/admin/subscription',
         },
         {
-          label: 'Kullanıcı Yönetimi',
+          label: t('nav.userManagement'),
           icon: 'pi pi-users',
-          description: 'Personel hesaplarını yönet',
+          description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
         },
       ],
@@ -87,32 +93,33 @@ export function getMenuItems(
   // Platform Management menu for SuperAdmin only (with nested children)
   if (session.isSuperAdmin()) {
     items.push({
-      label: 'Platform Yönetimi',
+      label: t('nav.platformManagement'),
       icon: 'pi pi-cog',
+      key: 'platform',
       expanded: false,
       children: [
         {
-          label: 'Dashboard',
+          label: t('nav.dashboard'),
           icon: 'pi pi-chart-line',
-          description: 'Platform genelini izle',
+          description: t('nav.desc.dashboard'),
           routerLink: '/platform/dashboard',
         },
         {
-          label: 'Tenant Yönetimi',
+          label: t('nav.tenantManagement'),
           icon: 'pi pi-building',
-          description: 'Kiracıları ve planları yönet',
+          description: t('nav.desc.tenantManagement'),
           routerLink: '/platform/tenants',
         },
         {
-          label: 'ShortCode Utility',
+          label: t('nav.shortcodeUtility'),
           icon: 'pi pi-key',
-          description: 'Kısa kodları çöz ve yönet',
+          description: t('nav.desc.shortcodeUtility'),
           routerLink: '/platform/shortcode-utility',
         },
         {
-          label: 'Önbellek Yönetimi',
+          label: t('nav.cacheManagement'),
           icon: 'pi pi-server',
-          description: "Cache tag'lerini görüntüle ve temizle",
+          description: t('nav.desc.cacheManagement'),
           routerLink: '/platform/cache',
         },
       ],

@@ -24,6 +24,7 @@
     "required": "is required",
     "unknown": "Unknown",
     "select": "Select",
+    "ok": "OK",
     "name": "Name",
     "description": "Description",
     "createdAt": "Created At",
@@ -55,7 +56,28 @@
     "profile": "My Profile",
     "subscription": "Subscription",
     "admin": "Administration",
-    "help": "Help"
+    "help": "Help",
+    "management": "Management",
+    "platformManagement": "Platform Management",
+    "dashboard": "Dashboard",
+    "tenantManagement": "Tenant Management",
+    "shortcodeUtility": "ShortCode Utility",
+    "cacheManagement": "Cache Management",
+    "categoryMargins": "Category Margins",
+    "subscriptionInfo": "Subscription Info",
+    "userManagement": "User Management",
+    "desc": {
+      "products": "View, add and edit products",
+      "stores": "Manage store information",
+      "reports": "View sales and inventory reports",
+      "categoryMargins": "Edit category profit margins",
+      "subscriptionInfo": "View plan and payment details",
+      "userManagement": "Manage staff accounts",
+      "dashboard": "Monitor the platform",
+      "tenantManagement": "Manage tenants and plans",
+      "shortcodeUtility": "Resolve and manage short codes",
+      "cacheManagement": "View and clear cache tags"
+    }
   },
   "profile": {
     "title": "My Profile",
@@ -121,7 +143,9 @@
     "forbidden": "You do not have permission to perform this action.",
     "serverError": "A server error occurred. Please try again later.",
     "validationFailed": "Please fix the errors in the form.",
-    "sessionExpired": "Your session has expired. Please sign in again."
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "suspendedWrite": "Your subscription is suspended. You can only view data. Please make a payment to enable editing, adding and deleting.",
+    "restrictedAccess": "Restricted Access"
   },
   "routes": {
     "home": "Home",
@@ -135,7 +159,12 @@
     "settings": "Settings",
     "profile": "My Profile",
     "subscription": "Subscription",
-    "admin": "Administration"
+    "admin": "Administration",
+    "login": "Login",
+    "register": "Register",
+    "productDetail": "Product Detail",
+    "demo": "Demo Product",
+    "payment": "Subscription Payment"
   },
   "products": {
     "title": "Products",
@@ -152,6 +181,13 @@
       "description": "Description",
       "stock": "Stock",
       "barcode": "Barcode"
+    },
+    "state": {
+      "draft": "Draft",
+      "active": "Active",
+      "archived": "Archived",
+      "deleted": "Deleted",
+      "unknown": "Unknown"
     }
   },
   "stores": {
@@ -173,7 +209,54 @@
     "currentPlan": "Current Plan",
     "expired": "Your subscription has expired.",
     "renew": "Renew Subscription",
-    "upgrade": "Upgrade Plan"
+    "upgrade": "Upgrade Plan",
+    "banner": {
+      "trialExpiringTitle": "Trial Period Warning",
+      "trialExpiringMessage": "Your trial period expires in {{days}} days. Please select a plan and make a payment to continue uninterrupted service.",
+      "activeTitle": "Subscription Warning",
+      "activeMessage": "Your subscription expires in {{days}} days. Please renew your subscription to continue uninterrupted service.",
+      "overdueWithDaysTitle": "Payment Required",
+      "overdueWithDaysMessage": "Your subscription has expired. Your access will be suspended in {{days}} days. Please make a payment.",
+      "overdueTitle": "Payment Required",
+      "overdueMessage": "Your subscription has expired. Your access will be suspended soon. Please make a payment.",
+      "suspendedTitle": "Subscription Suspended",
+      "suspendedMessage": "Your subscription has been suspended. You can only view data. Please make a payment to restore full access."
+    },
+    "status": {
+      "active": "Active",
+      "overdue": "Overdue",
+      "suspended": "Suspended",
+      "inactive": "Inactive",
+      "unknown": "Unknown"
+    },
+    "plan": {
+      "basic": "Basic",
+      "pro": "Professional",
+      "enterprise": "Enterprise",
+      "unspecified": "Unspecified"
+    },
+    "access": {
+      "full": "Full Access",
+      "readOnly": "Read Only",
+      "paymentOnly": "Payment Only",
+      "unknown": "Unknown"
+    },
+    "billing": {
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "unknown": "Unknown"
+    },
+    "days": {
+      "remaining": "{{days}} days remaining",
+      "expiresToday": "Expires today",
+      "expired": "Expired {{days}} days ago"
+    },
+    "paymentMethod": {
+      "manual": "Manual Entry",
+      "bankTransfer": "Bank Transfer",
+      "creditCard": "Credit Card",
+      "unknown": "Unknown"
+    }
   },
   "admin": {
     "title": "Administration",
@@ -181,5 +264,19 @@
     "users": "Users",
     "impersonate": "Switch to Account",
     "stopImpersonation": "Return to My Account"
+  },
+  "usage": {
+    "unlimited": "Unlimited",
+    "unlimitedHint": "Unlimited usage",
+    "overLimit": "Limit exceeded! There are {{excess}} extra {{unit}}. Please delete some or upgrade your plan to add more.",
+    "atLimit": "Limit reached! Please delete some {{unit}} or upgrade your plan to add more.",
+    "nearLimit": "Approaching limit. {{remaining}} {{unit}} remaining."
+  },
+  "app": {
+    "impersonationBanner": "You are impersonating account {{name}}",
+    "impersonationShort": "Impersonation: {{name}}",
+    "exitImpersonation": "Exit Impersonation",
+    "exitImpersonationTooltip": "Click to return to your own account",
+    "logoutTooltip": "Sign Out"
   }
 }

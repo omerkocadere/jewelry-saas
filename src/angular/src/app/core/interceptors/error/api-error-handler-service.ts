@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { injectT } from '@core/i18n';
 import { ProblemDetails } from '@core/api/api-client';
 import { ErrorCodes } from '@core/constants';
 import { ToastHelper } from '@core/services';
@@ -14,6 +15,7 @@ export class ApiErrorHandlerService {
   private readonly errorStore = inject(ErrorStore);
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
+  readonly #t = injectT();
 
   // Config for auth paths (can be taken from environment if needed)
   private readonly AUTH_PATHS = ['/identity', '/register'] as const;
@@ -59,8 +61,8 @@ export class ApiErrorHandlerService {
           // DON'T redirect - user can still view data (GET requests allowed)
           // Show toast message explaining write operations are disabled
           showToast(
-            'Aboneliğiniz askıda olduğu için sadece görüntüleme yapabilirsiniz. Düzenleme, ekleme ve silme işlemleri için lütfen ödeme yapın.',
-            'Kısıtlı Erişim',
+            this.#t('errors.suspendedWrite'),
+            this.#t('errors.restrictedAccess'),
           );
         } else {
           // Generic 403 - access denied (not subscription-related)

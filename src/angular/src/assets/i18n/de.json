@@ -55,7 +55,28 @@
     "profile": "Mein Profil",
     "subscription": "Abonnement",
     "admin": "Verwaltung",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "management": "Verwaltung",
+    "platformManagement": "Plattformverwaltung",
+    "dashboard": "Dashboard",
+    "tenantManagement": "Mandantenverwaltung",
+    "shortcodeUtility": "ShortCode-Dienstprogramm",
+    "cacheManagement": "Cache-Verwaltung",
+    "categoryMargins": "Kategorie-Margen",
+    "subscriptionInfo": "Abonnementinformationen",
+    "userManagement": "Benutzerverwaltung",
+    "desc": {
+      "products": "Produkte anzeigen, hinzuf\u00fcgen und bearbeiten",
+      "stores": "Filialdaten verwalten",
+      "reports": "Verkaufs- und Lagerberichte anzeigen",
+      "categoryMargins": "Kategorie-Gewinnmargen bearbeiten",
+      "subscriptionInfo": "Plan- und Zahlungsdetails anzeigen",
+      "userManagement": "Mitarbeiterkonten verwalten",
+      "dashboard": "Plattform\u00fcbersicht",
+      "tenantManagement": "Mandanten und Pl\u00e4ne verwalten",
+      "shortcodeUtility": "Kurzcodes aufl\u00f6sen und verwalten",
+      "cacheManagement": "Cache-Tags anzeigen und leeren"
+    }
   },
   "profile": {
     "title": "Mein Profil",
@@ -121,7 +142,9 @@
     "forbidden": "Sie haben keine Berechtigung, diese Aktion auszuführen.",
     "serverError": "Ein Serverfehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
     "validationFailed": "Bitte korrigieren Sie die Fehler im Formular.",
-    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an."
+    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "suspendedWrite": "Ihr Abonnement ist ausgesetzt. Sie k\u00f6nnen nur Daten anzeigen. Bitte leisten Sie eine Zahlung, um Bearbeitungen zu erm\u00f6glichen.",
+    "restrictedAccess": "Eingeschr\u00e4nkter Zugriff"
   },
   "routes": {
     "home": "Startseite",
@@ -135,7 +158,12 @@
     "settings": "Einstellungen",
     "profile": "Mein Profil",
     "subscription": "Abonnement",
-    "admin": "Verwaltung"
+    "admin": "Verwaltung",
+    "login": "Anmelden",
+    "register": "Registrieren",
+    "productDetail": "Produktdetail",
+    "demo": "Demo-Produkt",
+    "payment": "Abonnementzahlung"
   },
   "products": {
     "title": "Produkte",
@@ -152,6 +180,13 @@
       "description": "Beschreibung",
       "stock": "Bestand",
       "barcode": "Barcode"
+    },
+    "state": {
+      "draft": "Entwurf",
+      "active": "Aktiv",
+      "archived": "Archiviert",
+      "deleted": "Gel\u00f6scht",
+      "unknown": "Unbekannt"
     }
   },
   "stores": {
@@ -173,7 +208,54 @@
     "currentPlan": "Aktueller Plan",
     "expired": "Ihr Abonnement ist abgelaufen.",
     "renew": "Abonnement erneuern",
-    "upgrade": "Plan upgraden"
+    "upgrade": "Plan upgraden",
+    "banner": {
+      "trialExpiringTitle": "Testphase l\u00e4uft ab",
+      "trialExpiringMessage": "Ihre Testphase endet in {{days}} Tagen. Bitte w\u00e4hlen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
+      "activeTitle": "Abonnement-Warnung",
+      "activeMessage": "Ihr Abonnement l\u00e4uft in {{days}} Tagen ab. Bitte erneuern Sie Ihr Abonnement f\u00fcr ununterbrochenen Dienst.",
+      "overdueWithDaysTitle": "Zahlung erforderlich",
+      "overdueWithDaysMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird in {{days}} Tagen ausgesetzt. Bitte leisten Sie eine Zahlung.",
+      "overdueTitle": "Zahlung erforderlich",
+      "overdueMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird bald ausgesetzt. Bitte leisten Sie eine Zahlung.",
+      "suspendedTitle": "Abonnement ausgesetzt",
+      "suspendedMessage": "Ihr Abonnement wurde ausgesetzt. Sie k\u00f6nnen nur Daten anzeigen. Bitte leisten Sie eine Zahlung f\u00fcr vollen Zugriff."
+    },
+    "status": {
+      "active": "Aktiv",
+      "overdue": "\u00dcberf\u00e4llig",
+      "suspended": "Ausgesetzt",
+      "inactive": "Inaktiv",
+      "unknown": "Unbekannt"
+    },
+    "plan": {
+      "basic": "Basis",
+      "pro": "Professionell",
+      "enterprise": "Enterprise",
+      "unspecified": "Nicht angegeben"
+    },
+    "access": {
+      "full": "Voller Zugriff",
+      "readOnly": "Nur lesen",
+      "paymentOnly": "Nur Zahlung",
+      "unknown": "Unbekannt"
+    },
+    "billing": {
+      "monthly": "Monatlich",
+      "yearly": "J\u00e4hrlich",
+      "unknown": "Unbekannt"
+    },
+    "days": {
+      "remaining": "Noch {{days}} Tage",
+      "expiresToday": "L\u00e4uft heute ab",
+      "expired": "Vor {{days}} Tagen abgelaufen"
+    },
+    "paymentMethod": {
+      "manual": "Manuelle Eingabe",
+      "bankTransfer": "\u00dcberweisung",
+      "creditCard": "Kreditkarte",
+      "unknown": "Unbekannt"
+    }
   },
   "admin": {
     "title": "Verwaltung",
@@ -181,5 +263,19 @@
     "users": "Benutzer",
     "impersonate": "Zum Konto wechseln",
     "stopImpersonation": "Zurück zu meinem Konto"
+  },
+  "usage": {
+    "unlimited": "Unbegrenzt",
+    "unlimitedHint": "Unbegrenzte Nutzung",
+    "overLimit": "Limit \u00fcberschritten! Es gibt {{excess}} zus\u00e4tzliche {{unit}}. Bitte l\u00f6schen Sie einige oder upgraden Sie Ihren Plan.",
+    "atLimit": "Limit erreicht! Bitte l\u00f6schen Sie einige {{unit}} oder upgraden Sie Ihren Plan.",
+    "nearLimit": "N\u00e4hert sich dem Limit. Noch {{remaining}} {{unit}} \u00fcbrig."
+  },
+  "app": {
+    "impersonationBanner": "Sie arbeiten im Konto {{name}} im Impersonation-Modus",
+    "impersonationShort": "Impersonation: {{name}}",
+    "exitImpersonation": "Impersonation beenden",
+    "exitImpersonationTooltip": "Klicken Sie, um zu Ihrem eigenen Konto zur\u00fcckzukehren",
+    "logoutTooltip": "Abmelden"
   }
 }

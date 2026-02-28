@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { injectT } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 import { getMenuItems } from '@core/layout/menu-items';
 
@@ -27,6 +28,7 @@ export class Home {
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   private readonly subscriptionStore = inject(SubscriptionStore);
+  protected readonly t = injectT();
 
   readonly greeting = computed(() => {
     const user = this.sessionStore.user();
@@ -35,7 +37,7 @@ export class Home {
 
   readonly quickActions = computed<QuickAction[]>(() => {
     // Flatten menu items (expand children, skip items without a route or the home link itself)
-    const flat = getMenuItems(this.sessionStore, this.subscriptionStore)
+    const flat = getMenuItems(this.sessionStore, this.subscriptionStore, this.t)
       .flatMap((item) => (item.children?.length ? item.children : [item]))
       .filter((item) => item.routerLink && item.routerLink !== '/home');
 

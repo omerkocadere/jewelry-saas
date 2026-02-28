@@ -9,6 +9,7 @@ import {
   HealthDto,
   HealthStatus,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import {
   getAccessLevelDisplay,
   getSubscriptionPlanDisplay,
@@ -71,6 +72,7 @@ export class Dashboard {
   private readonly dashboardClient = inject(DashboardClient);
   private readonly healthClient = inject(HealthClient);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly t = injectT();
 
   // Configuration
   private readonly HEALTH_CHECK_INTERVAL_MS = 30000; // 30 seconds
@@ -175,30 +177,30 @@ export class Dashboard {
 
     return [
       {
-        title: `${getSubscriptionStatusDisplay('Active').label}`,
+        title: `${getSubscriptionStatusDisplay(this.t, 'Active').label}`,
         value: stats.activeSubscriptions,
-        subtitle: getAccessLevelDisplay('Full').label,
+        subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-check-circle',
         iconColor: 'teal',
       },
       {
-        title: `${getSubscriptionStatusDisplay('Overdue').label}`,
+        title: `${getSubscriptionStatusDisplay(this.t, 'Overdue').label}`,
         value: stats.overdueSubscriptions,
-        subtitle: getAccessLevelDisplay('Full').label,
+        subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-clock',
         iconColor: 'amber',
       },
       {
-        title: `${getSubscriptionStatusDisplay('Suspended').label}`,
+        title: `${getSubscriptionStatusDisplay(this.t, 'Suspended').label}`,
         value: stats.suspendedSubscriptions,
-        subtitle: getAccessLevelDisplay('ReadOnly').label,
+        subtitle: getAccessLevelDisplay(this.t, 'ReadOnly').label,
         icon: 'pi-pause-circle',
         iconColor: 'sky',
       },
       {
-        title: `${getSubscriptionStatusDisplay('Inactive').label}`,
+        title: `${getSubscriptionStatusDisplay(this.t, 'Inactive').label}`,
         value: stats.inactiveSubscriptions,
-        subtitle: getAccessLevelDisplay('PaymentOnly').label,
+        subtitle: getAccessLevelDisplay(this.t, 'PaymentOnly').label,
         icon: 'pi-ban',
         iconColor: 'red',
       },
@@ -215,21 +217,21 @@ export class Dashboard {
 
     return [
       {
-        title: `${getSubscriptionPlanDisplay('Basic').label}`,
+        title: `${getSubscriptionPlanDisplay(this.t, 'Basic').label}`,
         value: stats.basicPlanCount,
         subtitle: `${total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0}% dağılım`,
         icon: 'pi-shield',
         iconColor: 'slate',
       },
       {
-        title: `${getSubscriptionPlanDisplay('Pro').label}`,
+        title: `${getSubscriptionPlanDisplay(this.t, 'Pro').label}`,
         value: stats.proPlanCount,
         subtitle: `${total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0}% dağılım`,
         icon: 'pi-star',
         iconColor: 'pink',
       },
       {
-        title: `${getSubscriptionPlanDisplay('Enterprise').label}`,
+        title: `${getSubscriptionPlanDisplay(this.t, 'Enterprise').label}`,
         value: stats.enterprisePlanCount,
         subtitle: `${
           total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0

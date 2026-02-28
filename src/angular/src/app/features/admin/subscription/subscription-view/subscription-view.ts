@@ -20,6 +20,7 @@ import {
   SubscriptionPlan,
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -94,6 +95,7 @@ export class SubscriptionView {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
+  protected readonly t = injectT();
 
   isModal = input<boolean>(false);
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
@@ -164,9 +166,9 @@ export class SubscriptionView {
     const sub = this.subscription();
     if (!sub) return null; // Only null on initial load
 
-    const statusDisplay = getSubscriptionStatusDisplay(sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(sub.subscription?.plan);
-    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(sub.daysUntilExpiry);
+    const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
+    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
 
     return {
       status: {
@@ -181,18 +183,18 @@ export class SubscriptionView {
       },
       billingCycle: {
         value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(sub.subscription?.billingCycle),
+        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
       daysUntilExpiryValue: daysUntilExpiryDisplay,
       accessLevel: {
-        ...getAccessLevelDisplay(sub.accessLevel),
+        ...getAccessLevelDisplay(this.t, sub.accessLevel),
       },
       usage: sub.usage,
       periods:
         sub.periods?.map((p) => {
-          const periodPlanDisplay = getSubscriptionPlanDisplay(p.planSnapshot);
+          const periodPlanDisplay = getSubscriptionPlanDisplay(this.t, p.planSnapshot);
           return {
             ...p,
             planLabel: periodPlanDisplay.label,
@@ -201,7 +203,7 @@ export class SubscriptionView {
       payments:
         sub.payments?.map((p) => ({
           ...p,
-          paymentMethodLabel: getPaymentMethodLabel(p.paymentMethod),
+          paymentMethodLabel: getPaymentMethodLabel(this.t, p.paymentMethod),
         })) ?? [],
     };
   });
@@ -227,32 +229,32 @@ export class SubscriptionView {
   });
 
   // Options - Labels from utils (single source of truth)
-  planOptions: { label: string; value: SubscriptionPlan; description: string }[] = [
+  planOptions = computed(() => [
     {
-      label: getSubscriptionPlanDisplay('Basic').label,
-      value: 'Basic',
+      label: getSubscriptionPlanDisplay(this.t, 'Basic').label,
+      value: 'Basic' as SubscriptionPlan,
       description: '1 kullanıcı, 1 mağaza, 100 ürün',
     },
     {
-      label: getSubscriptionPlanDisplay('Pro').label,
-      value: 'Pro',
+      label: getSubscriptionPlanDisplay(this.t, 'Pro').label,
+      value: 'Pro' as SubscriptionPlan,
       description: '5 kullanıcı, 3 mağaza, 1000 ürün',
     },
     {
-      label: getSubscriptionPlanDisplay('Enterprise').label,
-      value: 'Enterprise',
+      label: getSubscriptionPlanDisplay(this.t, 'Enterprise').label,
+      value: 'Enterprise' as SubscriptionPlan,
       description: 'Sınırsız kullanıcı, mağaza ve ürün',
     },
-  ];
+  ]);
 
-  billingCycleOptions: { label: string; value: BillingCycle }[] = [
-    { label: getBillingCycleLabel('Monthly'), value: 'Monthly' },
-    { label: getBillingCycleLabel('Yearly'), value: 'Yearly' },
-  ];
+  billingCycleOptions = computed(() => [
+    { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' as BillingCycle },
+    { label: getBillingCycleLabel(this.t, 'Yearly'), value: 'Yearly' as BillingCycle },
+  ]);
 
-  paymentMethods: { label: string; value: PaymentMethod }[] = [
-    { label: 'Manuel Giriş', value: 'Manual' },
-  ];
+  paymentMethods = computed(() => [
+    { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' as PaymentMethod },
+  ]);
 
   maxPeriodCount = computed(() => {
     const billingCycle = this.subscription()?.subscription.billingCycle;
@@ -310,7 +312,7 @@ export class SubscriptionView {
     const monthlyEquivalent = isMonthly ? amount / periodCount : amount / (periodCount * 12);
 
     return {
-      billingCycleLabel: getBillingCycleLabel(billingCycle),
+      billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
       periodCount,
       startDate: startDate, // ✅ Show start date for transparency
       newEndDate: newEndDate,

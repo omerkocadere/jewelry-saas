@@ -21,7 +21,7 @@
           <p-select
             id="subscriptionPlan"
             formControlName="subscriptionPlan"
-            [options]="planOptions"
+            [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
@@ -37,7 +37,7 @@
           <p-select
             id="subscriptionStatus"
             formControlName="subscriptionStatus"
-            [options]="statusOptions"
+            [options]="statusOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"

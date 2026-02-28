@@ -1,4 +1,5 @@
 import { Karat, ProductState } from '@core/api/api-client';
+import type { TranslateFn } from '@core/i18n';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
 // Karat purity options for jewelry products
@@ -37,34 +38,40 @@ export function isValidCostForKarat(karat: Karat, cost: number): boolean {
   return cost >= minCost && cost <= 1;
 }
 
-const PRODUCT_STATE_CONFIG: Record<ProductState, { label: string; severity: PrimeNGTagSeverity }> =
-  {
-    Draft: { label: 'Taslak', severity: 'info' },
-    Active: { label: 'Aktif', severity: 'success' },
-    Archived: { label: 'Arşivlendi', severity: 'warn' },
-    // Eğer API'den 'Deleted' gibi extra bir state gelirse buraya eklenir.
-    Deleted: { label: 'Silindi', severity: 'danger' },
-  };
+const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
+  Draft: 'info',
+  Active: 'success',
+  Archived: 'warn',
+  Deleted: 'danger',
+};
 
-const UNKNOWN_STATE_CONFIG = { label: 'Bilinmiyor', severity: 'info' as PrimeNGTagSeverity };
+const PRODUCT_STATE_KEY: Record<ProductState, string> = {
+  Draft: 'products.state.draft',
+  Active: 'products.state.active',
+  Archived: 'products.state.archived',
+  Deleted: 'products.state.deleted',
+};
 
-export function getProductStateLabel(state: ProductState): string {
-  return PRODUCT_STATE_CONFIG[state]?.label ?? UNKNOWN_STATE_CONFIG.label;
+export function getProductStateLabel(t: TranslateFn, state: ProductState): string {
+  const key = PRODUCT_STATE_KEY[state];
+  return key ? t(key) : t('products.state.unknown');
 }
 
 export function getProductStateSeverity(state: ProductState): PrimeNGTagSeverity {
-  return PRODUCT_STATE_CONFIG[state]?.severity ?? UNKNOWN_STATE_CONFIG.severity;
+  return PRODUCT_STATE_SEVERITY[state] ?? 'info';
 }
 
-export const PRODUCT_STATE_OPTIONS: { label: string; value: ProductState }[] = Object.entries(
-  PRODUCT_STATE_CONFIG,
-)
-  // We do not show the 'Deleted' state in the filter dropdown; deleted products are managed in a separate trash view.
-  .filter(([key]) => key !== 'Deleted')
-  .map(([key, value]) => ({
-    label: value.label,
-    value: key as ProductState,
-  }));
+export function getProductStateOptions(
+  t: TranslateFn,
+): { label: string; value: ProductState }[] {
+  return (Object.keys(PRODUCT_STATE_KEY) as ProductState[])
+    // We do not show the 'Deleted' state in the filter dropdown; deleted products are managed in a separate trash view.
+    .filter((key) => key !== 'Deleted')
+    .map((key) => ({
+      label: t(PRODUCT_STATE_KEY[key]),
+      value: key,
+    }));
+}
 
 /**
  * Generates a product code with format: {CategoryCode}-{RandomNumber}

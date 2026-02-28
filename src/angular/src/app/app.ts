@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
+import { injectT } from '@core/i18n';
 import { ErrorStore } from '@core/ui';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
@@ -34,6 +35,9 @@ const SEVERITY_ICON_MAP: Record<string, string> = {
   styleUrl: './app.css',
 })
 export class App {
+  // Translation function
+  protected readonly t = injectT();
+
   // Authentication check for layout
   readonly session = inject(SessionStore);
 

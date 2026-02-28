@@ -11,6 +11,7 @@ import {
   ProductState,
   UsageInfoDto,
 } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
@@ -31,7 +32,7 @@ import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
   getProductStateSeverity,
-  PRODUCT_STATE_OPTIONS,
+  getProductStateOptions,
 } from './product-helpers';
 
 @Component({
@@ -66,6 +67,7 @@ export class ProductListComponent implements OnInit {
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductDto>);
+  protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
     searchTerm: [null],
@@ -87,12 +89,12 @@ export class ProductListComponent implements OnInit {
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
       ...p,
-      stateLabel: getProductStateLabel(p.state),
+      stateLabel: getProductStateLabel(this.t, p.state),
       stateSeverity: getProductStateSeverity(p.state),
     })),
   );
 
-  stateOptions = PRODUCT_STATE_OPTIONS;
+  stateOptions = computed(() => getProductStateOptions(this.t));
   publicOptions = [
     { label: 'Herkese Açık', value: true },
     { label: 'Gizli', value: false },
