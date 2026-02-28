@@ -1,7 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { Observable, tap } from 'rxjs';
+import { PrimeNG } from 'primeng/config';
+import { map, Observable, tap } from 'rxjs';
+import { getPrimeNGTranslation } from './primeng-locale';
 
 export type SupportedLang = 'tr' | 'en' | 'de';
 
@@ -23,7 +25,8 @@ const LOCALE_MAP: Record<SupportedLang, string> = {
 export class LanguageService {
   private readonly transloco = inject(TranslocoService);
   // Use the DOCUMENT token instead of the global `document` to stay SSR-safe.
-  readonly #document = inject(DOCUMENT);
+  private readonly document = inject(DOCUMENT);
+  private readonly primeNG = inject(PrimeNG);
 
   readonly #currentLang = signal<SupportedLang>(this.getInitialLang());
 
@@ -42,14 +45,13 @@ export class LanguageService {
    * Return value is an Observable so Angular APP_INITIALIZER can await it,
    * guaranteeing translations are available before the first render.
    */
-  init(): Observable<unknown> {
+  init(): Observable<void> {
     const lang = this.#currentLang();
     return this.transloco.load(lang).pipe(
-      tap(() => {
-        this.transloco.setActiveLang(lang);
-        // Set the <html lang="..."> attribute for accessibility and SEO.
-        this.#document.documentElement.lang = lang;
-      }),
+      // Apply all locale side-effects after the translation file has loaded.
+      tap(() => this.applyLang(lang)),
+      // Project to void: the caller (provideAppInitializer) only needs completion, not the value.
+      map(() => void 0),
     );
   }
 
@@ -65,21 +67,43 @@ export class LanguageService {
     }
   }
 
-  /** Switch the active language and persist the choice. */
+  /** Switch the active language, persist the choice, and reload so Angular's
+   * LOCALE_ID (date/currency/number pipes) is re-evaluated at bootstrap.
+   *
+   * Transloco + PrimeNG would update immediately without reload, but Angular's
+   * built-in pipes are bound to the LOCALE_ID token which is resolved ONCE at
+   * startup. A full-page reload is the simplest and most reliable way to ensure
+   * all three layers (Transloco, PrimeNG, Angular pipes) are in sync.
+   */
   setLanguage(lang: SupportedLang): void {
-    this.#currentLang.set(lang);
-    localStorage.setItem(LANG_STORAGE_KEY, lang);
+    // Persist BEFORE reload so getInitialLang() picks up the new value on next bootstrap.
+    this.document.defaultView?.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    this.document.defaultView?.location.reload();
+  }
+
+  /**
+   * Applies all locale-related side effects for the given language.
+   * Called from both init() (on first load) and setLanguage() (on user switch).
+   *
+   * - Tells Transloco which language is active → injectT() re-renders.
+   * - Updates PrimeNG components (DatePicker, Paginator, etc.).
+   * - Updates <html lang="..."> for accessibility and SEO.
+   */
+  private applyLang(lang: SupportedLang): void {
     this.transloco.setActiveLang(lang);
-    this.#document.documentElement.lang = lang;
+    this.primeNG.setTranslation(getPrimeNGTranslation(lang));
+    this.document.documentElement.lang = lang;
   }
 
   private getInitialLang(): SupportedLang {
-    const stored = localStorage.getItem(LANG_STORAGE_KEY);
+    // Use document.defaultView instead of global `localStorage`/`navigator` to stay platform-safe.
+    const win = this.document.defaultView;
+    const stored = win?.localStorage.getItem(LANG_STORAGE_KEY);
     if (stored) return this.normalize(stored);
 
     // navigator.language is typed as `string` in TypeScript's DOM lib — never undefined.
-    // Removing ?. keeps the inferred type as `string` and avoids widening to `string | undefined`.
-    const browser = navigator.language.slice(0, 2).toLowerCase();
+    // `win?.navigator.language` keeps optional chaining at the window level, not on .language.
+    const browser = win?.navigator.language.slice(0, 2).toLowerCase();
     return this.normalize(browser);
   }
 

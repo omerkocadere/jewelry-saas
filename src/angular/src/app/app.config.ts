@@ -5,6 +5,8 @@ import {
   withInterceptors,
   withNoXsrfProtection,
 } from '@angular/common/http';
+import localeDe from '@angular/common/locales/de';
+import localeEn from '@angular/common/locales/en';
 import localeTr from '@angular/common/locales/tr';
 import {
   ApplicationConfig,
@@ -31,15 +33,18 @@ import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
-import { LanguageService, TranslocoHttpLoader } from './core/i18n';
+import { languageInterceptor, LanguageService, TranslocoHttpLoader } from './core/i18n';
 import { credentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
 
-// Register Turkish locale for date/number/currency formatting
-// Turkish format: 1.234,56 TL (dot = thousands, comma = decimal)
+// Register locale data for all supported languages.
+// Required for DatePipe, CurrencyPipe, DecimalPipe, PercentPipe to format
+// numbers and dates correctly per locale (e.g. 1.234,56 vs 1,234.56).
 registerLocaleData(localeTr, 'tr-TR');
+registerLocaleData(localeEn, 'en-US');
+registerLocaleData(localeDe, 'de-DE');
 
 // Custom preset with amber/yellow as primary color (jewelry theme)
 const KuyumPreset = definePreset(Aura, {
@@ -72,15 +77,16 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
     ),
     provideHttpClient(
-      withFetch(), // Fetch API (Angular 18+) — XHR yerine native fetch, zoneless uyumlu
+      withFetch(), // Fetch API (Angular 18+) — uses native fetch instead of XHR, compatible with zoneless
       withInterceptors([
-        credentialsInterceptor, // 1. withCredentials: true (cookie gönderimi)
-        authInterceptor, // 2. 401 → logout (init sırasında skip)
-        loadingInterceptor, // 3. Loading spinner
-        subscriptionStatusInterceptor, // 4. Subscription kontrolü
-        errorInterceptor, // 5. Error handling
+        credentialsInterceptor, // 1. withCredentials: true (cookie transmission)
+        languageInterceptor, // 2. Accept-Language header (language info)
+        authInterceptor, // 3. 401 → logout (skipped during init)
+        loadingInterceptor, // 4. Loading spinner
+        subscriptionStatusInterceptor, // 5. Subscription check
+        errorInterceptor, // 6. Error handling
       ]),
-      withNoXsrfProtection(), // XSRF disabled: SameSite=Lax + JSON-only = yeterli CSRF koruması
+      withNoXsrfProtection(), // XSRF disabled: SameSite=Lax + JSON-only = sufficient CSRF protection
     ),
     providePrimeNG({
       theme: {
@@ -95,9 +101,16 @@ export const appConfig: ApplicationConfig = {
       },
     }),
     provideEnvironmentNgxMask(),
-    // ⚠️ LOCALE_ID: static 'tr-TR' for now. Phase 7 will replace this with
-    // a dynamic locale derived from LanguageService.currentLocale.
-    { provide: LOCALE_ID, useValue: 'tr-TR' },
+    // LOCALE_ID: resolved once at bootstrap from LanguageService.currentLocale().
+    // LanguageService reads its initial language from localStorage (or browser preference)
+    // BEFORE this factory runs — so the correct locale is always provided at startup.
+    // When the user switches languages, setLanguage() saves to localStorage and triggers
+    // a full page reload, ensuring LOCALE_ID (and therefore all Angular date/currency/number
+    // pipes) are always in sync with Transloco and PrimeNG.
+    {
+      provide: LOCALE_ID,
+      useFactory: () => inject(LanguageService).currentLocale(),
+    },
 
     // i18n — Transloco
     provideTransloco({
