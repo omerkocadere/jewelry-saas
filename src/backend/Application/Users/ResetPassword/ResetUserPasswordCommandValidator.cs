@@ -6,6 +6,11 @@ public sealed class ResetUserPasswordCommandValidator : AbstractValidator<ResetU
     {
         RuleFor(x => x.UserId).NotEmpty().WithName(localizer["PropertyName.UserId"]);
 
-        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.NewPassword"]);
+        RuleFor(x => x.NewPassword)
+            .NotEmpty()
+            .WithMessage(localizer["Validation.Password.Required"])
+            .MinimumLength(6)
+            .WithMessage(localizer.Format("Validation.Password.MinLength", 6))
+            .WithName(localizer["PropertyName.NewPassword"]);
     }
 }

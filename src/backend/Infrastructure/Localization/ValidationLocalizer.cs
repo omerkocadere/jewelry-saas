@@ -19,13 +19,13 @@ public sealed class ValidationLocalizer(IStringLocalizer<SharedErrors> localizer
         }
     }
 
-    public string Format(string key, params object[] args)
+    public string Format(string key, params ReadOnlySpan<object?> args)
     {
         var result = localizer[key];
         var template = result.ResourceNotFound ? key : result.Value;
         try
         {
-            return string.Format(template, args);
+            return string.Format(template, args.ToArray());
         }
         catch (FormatException)
         {

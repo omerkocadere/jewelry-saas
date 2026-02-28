@@ -12,5 +12,5 @@ public interface IValidationLocalizer
     string this[string key] { get; }
 
     /// <summary>Gets a localized string by resource key and formats it with positional <c>{0}, {1}, …</c> arguments.</summary>
-    string Format(string key, params object[] args);
+    string Format(string key, params ReadOnlySpan<object?> args);
 }

@@ -1,9 +1,9 @@
-import { CommonModule, DecimalPipe } from '@angular/common';
+import { CommonModule, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ProductsClient } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
+import { injectT, LanguageService } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
@@ -54,7 +54,7 @@ export class ProductDetail {
   readonly session = inject(SessionStore);
   readonly Math = Math;
   protected readonly t = injectT();
-  private readonly decimalPipe = new DecimalPipe('tr-TR');
+  private readonly langService = inject(LanguageService);
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity
@@ -92,11 +92,11 @@ export class ProductDetail {
       { label: this.t('productDetail.purity'), value: karatLabel },
       {
         label: this.t('productDetail.exchangeRate'),
-        value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺`,
+        value: `${formatNumber(p.exchangeRate, this.langService.currentLocale(), '1.2-2')} ₺`,
       },
       {
         label: this.t('productDetail.weight'),
-        value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr`,
+        value: `${formatNumber(p.weightInGrams, this.langService.currentLocale(), '1.3-3')} gr`,
       },
     ];
 
@@ -104,7 +104,7 @@ export class ProductDetail {
     if (this.showAdminFeatures() && p.cost) {
       details.push({
         label: this.t('productDetail.costPerGram'),
-        value: `${this.decimalPipe.transform(p.cost * p.weightInGrams, '1.3-3')}`,
+        value: `${formatNumber(p.cost * p.weightInGrams, this.langService.currentLocale(), '1.3-3')}`,
       });
     }
 
