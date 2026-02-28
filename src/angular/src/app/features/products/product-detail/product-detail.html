@@ -13,7 +13,7 @@
     <ng-container *ngTemplateOutlet="productContent" />
   </p-dialog>
 } @else {
-  <div class="min-h-dvh overflow-auto p-4 xl:p-8 flex justify-center">
+  <div class="min-h-dvh overflow-auto p-4 xl:p-8 flex items-center justify-center">
     <ng-container *ngTemplateOutlet="productContent" />
   </div>
 }
@@ -80,22 +80,24 @@
 
     <!-- ERROR STATE -->
     @case ('error') {
-      <p-card class="max-w-md w-full m-auto">
-        <div class="flex flex-col items-center gap-4">
-          <i class="pi pi-info-circle text-6xl text-primary"></i>
-          <h2 class="text-2xl font-bold text-slate-800">{{ t('productDetail.notFound') }}</h2>
-          <p class="text-slate-600">{{ t('productDetail.notFoundMessage') }}</p>
-          @if (!isModal()) {
-            <p-button
-              [label]="t('productDetail.goHome')"
-              icon="pi pi-home"
-              variant="outlined"
-              severity="secondary"
-              routerLink="/"
-            />
-          }
-        </div>
-      </p-card>
+      <div class="m-auto flex items-center justify-center">
+        <p-card class="max-w-md w-full">
+          <div class="flex flex-col items-center gap-4">
+            <i class="pi pi-info-circle text-6xl text-primary"></i>
+            <h2 class="text-2xl font-bold text-slate-800">{{ t('productDetail.notFound') }}</h2>
+            <p class="text-slate-600">{{ t('productDetail.notFoundMessage') }}</p>
+            @if (!isModal()) {
+              <p-button
+                [label]="t('productDetail.goHome')"
+                icon="pi pi-home"
+                variant="outlined"
+                severity="secondary"
+                routerLink="/"
+              />
+            }
+          </div>
+        </p-card>
+      </div>
     }
 
     <!-- DRAFT - EDITABLE (Admin/Owner) -->
@@ -284,4 +286,5 @@
     [(visible)]="dialogVisible"
     [productId]="editProductId()"
     (saved)="onProductSaved()"
-/></ng-template>
+  />
+</ng-template>

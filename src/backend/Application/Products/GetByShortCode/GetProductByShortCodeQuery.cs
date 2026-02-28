@@ -93,10 +93,11 @@ internal sealed class GetProductByShortCodeQueryHandler(
         }
 
         // 4. Authorization Logic
+        var isSuperAdmin = currentUser.IsSuperAdmin;
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == product.TenantId;
 
         // Guard Clause: If access is not permitted, return immediately
-        if (!IsAccessible(product, isOwner))
+        if (!IsAccessible(product, isOwner, isSuperAdmin))
         {
             logger.LogInformation(
                 "Access denied to product {ProductId}. IsOwner: {IsOwner}, State: {State}, IsPublic: {IsPublic}, AllowPublicProducts: {AllowPublicProducts}",
@@ -160,9 +161,10 @@ internal sealed class GetProductByShortCodeQueryHandler(
         }
     }
 
-    private static bool IsAccessible(Product product, bool isOwner)
+    private static bool IsAccessible(Product product, bool isOwner, bool isSuperAdmin)
     {
-        if (isOwner)
+        // SuperAdmin can always access any product for platform management
+        if (isSuperAdmin || isOwner)
             return true;
 
         // More readable logic with pattern matching
