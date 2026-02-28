@@ -111,7 +111,9 @@ export class ProductFormDialog {
   protected readonly t = injectT();
 
   readonly isEditMode = computed(() => !!this.productId());
-  readonly dialogTitle = computed(() => (this.isEditMode() ? 'Ürün Düzenle' : 'Yeni Ürün'));
+  readonly dialogTitle = computed(() =>
+    this.isEditMode() ? this.t('productForm.editTitle') : this.t('productForm.createTitle'),
+  );
 
   isSaving = signal(false);
   productCode = signal('');
@@ -142,8 +144,8 @@ export class ProductFormDialog {
   });
 
   readonly uploadPhaseText = computed(() => {
-    if (this.isProcessing()) return 'Resimler işleniyor...';
-    if (this.uploadProgress() > 0) return 'Yükleniyor...';
+    if (this.isProcessing()) return this.t('productForm.processingImages');
+    if (this.uploadProgress() > 0) return this.t('productForm.uploading');
     return '';
   });
 
@@ -461,7 +463,9 @@ export class ProductFormDialog {
   }
 
   private handleSaveSuccess(isUpdate: boolean, result?: number) {
-    const message = isUpdate ? 'Ürün başarıyla güncellendi.' : 'Ürün başarıyla oluşturuldu';
+    const message = isUpdate
+      ? this.t('productForm.updateSuccess')
+      : this.t('productForm.createSuccess');
     this.messageHelper.success(message);
     this.isSaving.set(false);
     this.visible.set(false);

@@ -3,6 +3,7 @@ import { Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ProductsClient, DeletedProductDto } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ToastHelper } from '@core/services/toast.helper';
@@ -22,6 +23,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
+import { TooltipModule } from 'primeng/tooltip';
 
 @Component({
   selector: 'app-products-trash',
@@ -41,6 +43,7 @@ import { ToastModule } from 'primeng/toast';
     CardModule,
     PageHeaderComponent,
     TableStateDirective,
+    TooltipModule,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
@@ -54,6 +57,7 @@ export class ProductTrashComponent implements OnInit {
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly trashTable = inject(TableState<DeletedProductDto>);
+  protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
     searchTerm: [null],
@@ -64,7 +68,7 @@ export class ProductTrashComponent implements OnInit {
   readonly displayItems = computed(() =>
     this.trashTable.items().map((p) => ({
       ...p,
-      remainingDaysText: `${p.remainingDays} gün`,
+      remainingDaysText: this.t('productTrash.daysRemaining', { days: p.remainingDays }),
       remainingDaysSeverity: this.getRemainingDaysSeverity(p.remainingDays),
     })),
   );
@@ -87,28 +91,31 @@ export class ProductTrashComponent implements OnInit {
 
   restoreProduct(product: DeletedProductDto): void {
     if (!product.canRestore) {
-      this.messageHelper.error('Bu ürün geri yüklenemez', '30 günlük süre dolmuş.');
+      this.messageHelper.error(
+        this.t('productTrash.cannotRestore'),
+        this.t('productTrash.expiredPeriod'),
+      );
       return;
     }
 
     this.confirmationHelper.confirmAction(() => this.api.restoreProduct(product.id), {
-      message: `${product.code} kodlu ürünü geri yüklemek istediğinize emin misiniz? Ürün aktif duruma getirilecektir.`,
-      header: 'Ürün Geri Yükleme',
+      message: this.t('productTrash.restoreConfirm', { code: product.code }),
+      header: this.t('productTrash.restoreHeader'),
       severity: 'help',
-      successMessage: `${product.code} başarıyla aktif duruma getirildi.`,
-      messageHeader: 'Ürün Geri Yüklendi',
+      successMessage: this.t('productTrash.restoreSuccess', { code: product.code }),
+      messageHeader: this.t('productTrash.restoreSuccessHeader'),
       onSuccess: () => this.trashTable.reload(),
     });
   }
 
   permanentDeleteProduct(product: DeletedProductDto): void {
     this.confirmationHelper.confirmDelete(() => this.api.permanentDeleteProduct(product.id), {
-      message: `${product.code} kodlu ürünü kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!`,
-      header: 'Kalıcı Silme Onayı',
+      message: this.t('productTrash.permanentDeleteConfirm', { code: product.code }),
+      header: this.t('productTrash.permanentDeleteHeader'),
       onSuccess: () => {
         this.messageHelper.success(
-          `${product.code} başarıyla silindi.`,
-          'Ürün kalıcı olarak silindi',
+          this.t('productTrash.permanentDeleteSuccess', { code: product.code }),
+          this.t('productTrash.permanentDeleteSuccessHeader'),
         );
         this.trashTable.reload();
       },

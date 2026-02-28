@@ -1,7 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="Mağazalar" subtitle="Mağazalarınızı görüntüleyin ve yönetin">
+  <app-page-header [title]="t('storeList.title')" [subtitle]="t('storeList.subtitle')">
     <ng-template #actions>
-      <p-button label="Yeni Mağaza" icon="pi pi-plus" (onClick)="openCreateDialog()" />
+      <p-button [label]="t('storeList.newStore')" icon="pi pi-plus" (onClick)="openCreateDialog()" />
     </ng-template>
   </app-page-header>
 
@@ -11,10 +11,10 @@
       <ng-template #header>
         <tr>
           <th id="store-name" pSortableColumn="name">
-            Mağaza Adı
+            {{ t('storeList.columnName') }}
             <p-sortIcon field="name" />
           </th>
-          <th id="store-actions" scope="col" style="width: 120px">İşlemler</th>
+          <th id="store-actions" scope="col" style="width: 120px">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
 
@@ -36,7 +36,7 @@
                 [raised]="true"
                 size="small"
                 severity="secondary"
-                pTooltip="Düzenle"
+                [pTooltip]="t('storeList.editTooltip')"
                 tooltipPosition="top"
                 (onClick)="openEditDialog(store)"
               />
@@ -46,7 +46,7 @@
                 [raised]="true"
                 size="small"
                 severity="danger"
-                pTooltip="Sil"
+                [pTooltip]="t('storeList.deleteTooltip')"
                 tooltipPosition="top"
                 (onClick)="confirmDelete(store)"
               />
@@ -59,9 +59,9 @@
         <tr>
           <td colspan="2" class="text-center py-8 text-surface-500">
             <i class="pi pi-inbox text-4xl mb-2"></i>
-            <p>Henüz mağaza eklenmemiş.</p>
+              <p>{{ t('storeList.emptyTitle') }}</p>
             <p-button
-              label="İlk Mağazanızı Ekleyin"
+              [label]="t('storeList.emptyAction')"
               icon="pi pi-plus"
               [text]="true"
               (onClick)="openCreateDialog()"

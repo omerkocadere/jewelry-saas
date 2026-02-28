@@ -1,6 +1,6 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <!-- Modern SaaS Header: Title + Primary Action -->
-  <app-page-header title="Abonelik Ödemesi" subtitle="Aboneliğinizi yönetin ve ödeme yapın">
+  <app-page-header [title]="t('paymentPage.title')" [subtitle]="t('paymentPage.subtitle')">
   </app-page-header>
 
   @if (loading()) {
@@ -23,33 +23,33 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
       <!-- Left Column: Subscription Overview -->
       <div class="space-y-4">
-        <p-card header="Abonelik Durumu">
+        <p-card [header]="t('subscriptionView.statusCard')">
           <div class="space-y-2">
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">Plan :</div>
+              <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
               <div class="font-semibold">{{ data.plan.label }}</div>
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">Faturalama Döngüsü :</div>
+              <div class="text-gray-600">{{ t('subscriptionView.billingCycleLabel') }} :</div>
               <div class="font-semibold">{{ data.billingCycle.label }}</div>
             </div>
             @if (data.paidUntilDate) {
               <div class="grid grid-cols-2 gap-4 items-center">
-                <div class="text-gray-600">Ödeme Geçerlilik Tarihi :</div>
+                <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
                 <div class="font-semibold">
                   {{ data.paidUntilDate | date: 'dd.MM.yyyy' }}
                 </div>
               </div>
             } @else if (data.isTrial && data.currentPeriodEnd) {
               <div class="grid grid-cols-2 gap-4 items-center">
-                <div class="text-gray-600">Deneme Süresi Bitiş :</div>
+                <div class="text-gray-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
                 <div class="font-semibold text-orange-600">
                   {{ data.currentPeriodEnd | date: 'dd.MM.yyyy' }}
                 </div>
               </div>
             }
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">Durum :</div>
+              <div class="text-gray-600">{{ t('subscriptionView.statusLabel') }} :</div>
               <p-tag
                 [value]="data.status.label"
                 [severity]="data.status.severity"
@@ -58,7 +58,7 @@
               />
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">Kalan Gün :</div>
+              <div class="text-gray-600">{{ t('subscriptionView.remainingDaysLabel') }} :</div>
               <p-tag
                 [value]="data.daysUntilExpiryValue.label"
                 [severity]="data.daysUntilExpiryValue.severity"
@@ -67,46 +67,46 @@
               />
             </div>
             <div class="grid grid-cols-2 gap-4 items-center">
-              <div class="text-gray-600">Erişim :</div>
+              <div class="text-gray-600">{{ t('subscriptionView.accessLabel') }} :</div>
               <p-tag [value]="data.accessLevel" [rounded]="true" class="max-w-48 p-0" />
             </div>
             @if (data.isTrial) {
               <div>
-                <p-message severity="info" styleClass="w-full text-sm"
-                  >Deneme sürümü kullanıyorsunuz</p-message
-                >
+                <p-message severity="info" styleClass="w-full text-sm">{{
+                  t('subscriptionView.trialMessage')
+                }}</p-message>
               </div>
             }
           </div>
         </p-card>
 
         @if (data.usage) {
-          <p-card header="Kullanım İstatistikleri">
+          <p-card [header]="t('subscriptionView.usageStats')">
             <div class="space-y-3">
               <div>
                 <app-usage-indicator
-                  label="Kullanıcı"
+                  [label]="t('subscriptionView.users')"
                   [current]="data.usage.userCount"
                   [limit]="data.usage.limits.maxUsers"
-                  unit="kullanıcı"
+                  [unit]="t('subscriptionView.users')"
                 />
               </div>
 
               <div>
                 <app-usage-indicator
-                  label="Ürün"
+                  [label]="t('subscriptionView.products')"
                   [current]="data.usage.productCount"
                   [limit]="data.usage.limits.maxProducts"
-                  unit="ürün"
+                  [unit]="t('subscriptionView.products')"
                 />
               </div>
 
               <div>
                 <app-usage-indicator
-                  label="Mağaza"
+                  [label]="t('subscriptionView.stores')"
                   [current]="data.usage.storeCount"
                   [limit]="data.usage.limits.maxStores"
-                  unit="mağaza"
+                  [unit]="t('subscriptionView.stores')"
                 />
               </div>
             </div>
@@ -117,23 +117,23 @@
       <!-- Right Column: Bank Details + Instructions -->
       <div class="space-y-4">
         <!-- Bank Details Card -->
-        <p-card header="Banka Hesap Bilgileri">
+        <p-card [header]="t('paymentPage.bankDetails')">
           <div class="space-y-3">
             <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
               <div>
-                <div class="text-sm text-surface-600">Banka Adı</div>
+                <div class="text-sm text-surface-600">{{ t('paymentPage.bankName') }}</div>
                 <div class="font-semibold">{{ bankDetails.bankName }}</div>
               </div>
             </div>
 
             <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
               <div class="flex-1">
-                <div class="text-sm text-surface-600">IBAN</div>
+                <div class="text-sm text-surface-600">{{ t('paymentPage.iban') }}</div>
                 <div class="font-mono font-semibold">{{ bankDetails.iban }}</div>
               </div>
               <p-button
                 icon="pi pi-copy"
-                label="Kopyala"
+                [label]="t('paymentPage.copy')"
                 [text]="true"
                 size="small"
                 (onClick)="copyIban()"
@@ -142,14 +142,16 @@
 
             <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
               <div>
-                <div class="text-sm text-surface-600">Hesap Sahibi</div>
+                <div class="text-sm text-surface-600">{{ t('paymentPage.accountHolder') }}</div>
                 <div class="font-semibold">{{ bankDetails.accountHolder }}</div>
               </div>
             </div>
 
             <p-message severity="warn">
               <div>
-                <div class="text-sm text-primary-800 font-medium">Açıklama (Önemli!)</div>
+                <div class="text-sm text-primary-800 font-medium">
+                  {{ t('paymentPage.descriptionImportant') }}
+                </div>
                 <div class="font-mono text-sm mt-1 text-gray-700">
                   {{ bankDetails.recipientDescription() }}
                 </div>
@@ -159,9 +161,9 @@
         </p-card>
 
         <!-- Payment Instructions Card -->
-        <p-card header="Ödeme Talimatları">
+        <p-card [header]="t('paymentPage.instructions')">
           <ol class="list-decimal list-inside space-y-2">
-            @for (instruction of paymentInstructions; track $index) {
+            @for (instruction of paymentInstructions(); track $index) {
               <li class="text-surface-700">{{ instruction }}</li>
             }
           </ol>
@@ -170,7 +172,7 @@
             <div class="flex items-center gap-2 text-sm">
               <i class="pi pi-info-circle text-primary-500"></i>
               <span
-                >Sorularınız için:
+                >{{ t('paymentPage.support') }}
                 <a [href]="'mailto:' + supportContact" class="text-primary-600 hover:underline">{{
                   supportContact
                 }}</a></span
@@ -181,6 +183,6 @@
       </div>
     </div>
   } @else {
-    <p-message severity="info" styleClass="w-full">Abonelik bilgisi bulunamadı</p-message>
+    <p-message severity="info" styleClass="w-full">{{ t('paymentPage.noInfo') }}</p-message>
   }
 </div>

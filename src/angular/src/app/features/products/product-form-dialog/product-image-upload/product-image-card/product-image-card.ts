@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { injectT } from '@core/i18n';
 import { ButtonModule } from 'primeng/button';
 import { BadgeModule } from 'primeng/badge';
 import { OverlayBadgeModule } from 'primeng/overlaybadge';
@@ -16,6 +17,7 @@ export class ProductImageCard {
   fileSize = input<number>();
 
   remove = output<void>();
+  protected readonly t = injectT();
 
   formatFileSize(bytes: number): string {
     if (bytes === 0) return '0 Bytes';

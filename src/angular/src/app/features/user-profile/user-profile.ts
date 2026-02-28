@@ -1,6 +1,7 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '@core/auth';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state/session.store';
 import { ErrorStore } from '@core/ui';
@@ -41,6 +42,7 @@ export class UserProfile {
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);
+  protected readonly t = injectT();
 
   readonly profileLoading = signal(false);
   readonly passwordResetLoading = signal(false);
@@ -105,11 +107,11 @@ export class UserProfile {
       .subscribe({
         next: () => {
           if (emailChanged) {
-            this.messageHelper.info('Email değiştirildi. Lütfen yeniden giriş yapın.');
+            this.messageHelper.info(this.t('profilePage.emailChanged'));
             // Logout user (email change invalidates tokens)
             // this.authService.logout();
           } else {
-            this.messageHelper.success('Profil başarıyla güncellendi');
+            this.messageHelper.success(this.t('profilePage.updateSuccess'));
             // Single API call: Updates SessionStore, which auto-updates userProfile signal & form
             this.authService.fetchCurrentUserProfile().subscribe();
           }
@@ -138,7 +140,7 @@ export class UserProfile {
       .pipe(finalize(() => this.passwordResetLoading.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.info('Şifre değiştirildi. Lütfen yeniden giriş yapın.');
+          this.messageHelper.info(this.t('profilePage.passwordChanged'));
           // Logout user (SecurityStamp invalidated all tokens)
           // this.authService.logout();
         },

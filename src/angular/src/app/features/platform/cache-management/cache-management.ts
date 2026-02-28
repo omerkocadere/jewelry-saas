@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CacheManagementClient, CacheTagInfo } from '@core/api/api-client';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
+import { injectT } from '@core/i18n';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -36,6 +37,7 @@ export class CacheManagement {
   private readonly api = inject(CacheManagementClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly toastHelper = inject(ToastHelper);
+  protected readonly t = injectT();
 
   /** Cache tags loaded via rxResource — signal-based with loading/error states. */
   readonly tagsResource = rxResource({
@@ -86,10 +88,10 @@ export class CacheManagement {
       .subscribe({
         next: () => {
           this.closeTenantTagDialog();
-          this.toastHelper.success(`"${fullTag}" önbelleği başarıyla temizlendi`, 'Önbellek');
+          this.toastHelper.success(this.t('cache.clearSuccess', { tag: fullTag }));
         },
         error: () => {
-          this.toastHelper.error(`"${fullTag}" temizlenirken hata oluştu. Lütfen tekrar deneyin.`);
+          this.toastHelper.error(this.t('cache.clearError', { tag: fullTag }));
         },
       });
   }
@@ -97,28 +99,27 @@ export class CacheManagement {
   /** Clears the entire cache after SuperAdmin confirmation. */
   clearAll(): void {
     this.confirmation.confirmAction(() => this.api.clearAll(), {
-      header: 'Tüm Önbelleği Temizle',
-      message:
-        'Tüm önbellek temizlenecek. Bu işlem veritabanı yükünde geçici bir artışa neden olabilir. Devam etmek istiyor musunuz?',
+      header: this.t('cache.clearAllHeader'),
+      message: this.t('cache.clearAllMessage'),
       severity: 'warn',
-      acceptLabel: 'Temizle',
+      acceptLabel: this.t('cache.dialogClear'),
       acceptIcon: 'pi pi-trash',
       acceptSeverity: 'danger',
-      successMessage: 'Tüm önbellek başarıyla temizlendi',
+      successMessage: this.t('cache.clearAllSuccess'),
     });
   }
 
   /** Clears cache for a global (non-tenant-scoped) tag. */
   clearGlobalTag(tagInfo: CacheTagInfo): void {
     this.confirmation.confirmAction(() => this.api.clearByTag(tagInfo.tag), {
-      header: 'Tag Önbelleğini Temizle',
-      message: `"${tagInfo.tag}" tag'ine ait tüm önbellek girdileri temizlenecek. Devam etmek istiyor musunuz?`,
+      header: this.t('cache.clearGlobalHeader'),
+      message: this.t('cache.clearGlobalMessage', { tag: tagInfo.tag }),
       icon: 'pi pi-exclamation-triangle',
       severity: 'warn',
-      acceptLabel: 'Temizle',
+      acceptLabel: this.t('cache.dialogClear'),
       acceptIcon: 'pi pi-trash',
       acceptSeverity: 'danger',
-      successMessage: `"${tagInfo.tag}" önbelleği başarıyla temizlendi`,
+      successMessage: this.t('cache.clearGlobalSuccess', { tag: tagInfo.tag }),
     });
   }
 }

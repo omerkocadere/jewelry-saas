@@ -87,10 +87,7 @@ export class ValidationHelper {
       // 2. Use Transloco for standard validation keys
       const translationKey = this.translationKeyMap[key];
       if (translationKey) {
-        return this.#t(
-          translationKey,
-          this.buildTranslocoParams(errors[key], label),
-        );
+        return this.#t(translationKey, this.buildTranslocoParams(errors[key], label));
       }
     }
 
@@ -128,10 +125,16 @@ export class ValidationHelper {
 
     if (typeof errorData === 'object' && errorData !== null) {
       const data = errorData as Record<string, unknown>;
-      if (data['requiredLength']) msg = msg.replace('{requiredLength}', String(data['requiredLength']));
-      if (data['min']) msg = msg.replace('{min}', String(data['min']));
-      if (data['max']) msg = msg.replace('{max}', String(data['max']));
-      if (data['actual']) msg = msg.replace('{actual}', String(data['actual']));
+      const toPrimitive = (v: unknown): string | null =>
+        typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : null;
+      const requiredLength = toPrimitive(data['requiredLength']);
+      const min = toPrimitive(data['min']);
+      const max = toPrimitive(data['max']);
+      const actual = toPrimitive(data['actual']);
+      if (requiredLength !== null) msg = msg.replace('{requiredLength}', requiredLength);
+      if (min !== null) msg = msg.replace('{min}', min);
+      if (max !== null) msg = msg.replace('{max}', max);
+      if (actual !== null) msg = msg.replace('{actual}', actual);
     }
 
     return msg;

@@ -3,6 +3,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ProductsClient } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
@@ -52,6 +53,7 @@ export class ProductDetail {
   private readonly client = inject(ProductsClient);
   readonly session = inject(SessionStore);
   readonly Math = Math;
+  protected readonly t = injectT();
   private readonly decimalPipe = new DecimalPipe('tr-TR');
 
   // rxResource for async product data loading (Angular v21 best practice)
@@ -61,7 +63,7 @@ export class ProductDetail {
     stream: ({ params }) => {
       // Only fetch if shortCode is valid
       if (!params.code || params.code.length === 0) {
-        throw new Error('Geçersiz ürün kodu');
+        throw new Error(this.t('productDetail.invalidCode'));
       }
       return this.client.getProductByShortCode(params.code);
     },
@@ -85,17 +87,23 @@ export class ProductDetail {
     const karatLabel = KARAT_OPTIONS.find((k) => k.value === p.purity)?.label ?? `${p.purity}`;
 
     const details = [
-      { label: 'Kategori', value: p.categoryName },
-      { label: 'Ürün Kodu', value: p.code },
-      { label: 'Ayar', value: karatLabel },
-      { label: 'Kur', value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺` },
-      { label: 'Ağırlık', value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr` },
+      { label: this.t('productDetail.category'), value: p.categoryName },
+      { label: this.t('productDetail.productCode'), value: p.code },
+      { label: this.t('productDetail.purity'), value: karatLabel },
+      {
+        label: this.t('productDetail.exchangeRate'),
+        value: `${this.decimalPipe.transform(p.exchangeRate, '1.2-2')} ₺`,
+      },
+      {
+        label: this.t('productDetail.weight'),
+        value: `${this.decimalPipe.transform(p.weightInGrams, '1.3-3')} gr`,
+      },
     ];
 
     // Sadece ürün sahibi admin görsün (müşteri maliyet bilgisi görmemeli)
     if (this.showAdminFeatures() && p.cost) {
       details.push({
-        label: 'Maliyet (gr)',
+        label: this.t('productDetail.costPerGram'),
         value: `${this.decimalPipe.transform(p.cost * p.weightInGrams, '1.3-3')}`,
       });
     }

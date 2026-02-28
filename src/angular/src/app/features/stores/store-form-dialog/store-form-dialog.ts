@@ -19,6 +19,7 @@ import {
   UsageInfoDto,
 } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
+import { injectT } from '@core/i18n';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -52,6 +53,7 @@ export class StoreFormDialog {
   private readonly api = inject(StoresClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly t = injectT();
 
   // Inputs/Outputs
   visible = model.required<boolean>();
@@ -65,7 +67,7 @@ export class StoreFormDialog {
   // Computed
   readonly isEditMode = computed(() => this.store() !== null);
   readonly dialogTitle = computed(() =>
-    this.isEditMode() ? 'Mağazayı Düzenle' : 'Yeni Mağaza Oluştur',
+    this.isEditMode() ? this.t('storeForm.editTitle') : this.t('storeForm.createTitle'),
   );
 
   readonly submitEnabled = computed(() => {
@@ -118,8 +120,8 @@ export class StoreFormDialog {
     const formValue = this.storeForm.getRawValue();
 
     const successMessage = this.isEditMode()
-      ? 'Mağaza başarıyla güncellendi'
-      : 'Mağaza başarıyla oluşturuldu';
+      ? this.t('storeForm.updateSuccess')
+      : this.t('storeForm.createSuccess');
 
     const handleSuccess = () => {
       this.messageHelper.success(successMessage);

@@ -1,18 +1,17 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { EMPTY } from 'rxjs';
 import {
-  ProductsClient,
-  SubscriptionsClient,
   ProductDto,
+  ProductsClient,
   ProductState,
+  SubscriptionsClient,
   UsageInfoDto,
 } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
@@ -28,11 +27,12 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { EMPTY } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
-  getProductStateSeverity,
   getProductStateOptions,
+  getProductStateSeverity,
 } from './product-helpers';
 
 @Component({
@@ -95,10 +95,10 @@ export class ProductListComponent implements OnInit {
   );
 
   stateOptions = computed(() => getProductStateOptions(this.t));
-  publicOptions = [
-    { label: 'Herkese Açık', value: true },
-    { label: 'Gizli', value: false },
-  ];
+  publicOptions = computed(() => [
+    { label: this.t('productList.public'), value: true },
+    { label: this.t('productList.private'), value: false },
+  ]);
 
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
@@ -158,7 +158,7 @@ export class ProductListComponent implements OnInit {
 
   confirmDelete(product: ProductDto) {
     this.confirmationHelper.confirmDelete(() => this.api.deleteProduct(product.id), {
-      message: `"${product.code}" kodlu ürünü silmek istediğinize emin misiniz?`,
+      message: this.t('productList.confirmDelete', { code: product.code }),
       onSuccess: () => this.productsTable.reload(),
     });
   }

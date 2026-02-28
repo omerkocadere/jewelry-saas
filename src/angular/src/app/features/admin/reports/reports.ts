@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ReportsClient, StoreDto, TenantReportDto } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
 import {
   ChartCard,
   ChartCardConfig,
@@ -45,6 +46,7 @@ import { catchError } from 'rxjs';
 export class Reports {
   private readonly api = inject(ReportsClient);
   private readonly lookupData = inject(LookupDataService);
+  protected readonly t = injectT();
 
   // ============================================================
   // State
@@ -55,7 +57,7 @@ export class Reports {
 
   // Store options for dropdown (all stores + individual stores)
   storeOptions = computed<Array<{ label: string; value: number | undefined }>>(() => [
-    { label: 'Tüm Mağazalar', value: undefined },
+    { label: this.t('reports.allStores'), value: undefined },
     ...this.stores().map((s: StoreDto) => ({ label: s.name, value: s.id })),
   ]);
 
@@ -89,16 +91,16 @@ export class Reports {
 
     return [
       {
-        title: 'Toplam Ürün',
+        title: this.t('reports.totalProducts'),
         value: r.totalProducts,
-        subtitle: 'Aktif ürün sayısı',
+        subtitle: this.t('reports.activeProducts'),
         icon: 'pi-box',
         iconColor: 'amber',
       },
       {
-        title: 'Toplam Has Altın',
+        title: this.t('reports.totalPureGold'),
         value: Number.parseFloat(r.totalPureGoldGrams.toFixed(3)),
-        subtitle: 'Gram cinsinden',
+        subtitle: this.t('reports.inGrams'),
         icon: 'pi-chart-bar',
         iconColor: 'emerald',
       },
@@ -114,8 +116,8 @@ export class Reports {
     if (!r || r.purityDistribution.length === 0) return null;
 
     return {
-      title: 'Ayar Dağılımı',
-      subtitle: 'Ürün adedi bazında',
+      title: this.t('reports.purityDistribution'),
+      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.purityDistribution.map((p) => ({
         label: p.purityLabel,
         value: p.productCount,
@@ -129,8 +131,8 @@ export class Reports {
     if (!r || r.categoryDistribution.length === 0) return null;
 
     return {
-      title: 'Kategori Dağılımı',
-      subtitle: 'Ürün adedi bazında',
+      title: this.t('reports.categoryDistribution'),
+      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.categoryDistribution.map((c) => ({
         label: c.categoryName,
         value: c.productCount,
@@ -146,8 +148,8 @@ export class Reports {
     if (!r || r.storeDistribution.length === 0 || this.selectedStoreId() !== undefined) return null;
 
     return {
-      title: 'Mağaza Dağılımı',
-      subtitle: 'Ürün adedi bazında',
+      title: this.t('reports.storeDistribution'),
+      subtitle: this.t('reports.purityDistSubtitle'),
       data: r.storeDistribution.map((s) => ({
         label: s.storeName,
         value: s.productCount,

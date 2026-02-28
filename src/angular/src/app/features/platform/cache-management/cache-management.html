@@ -1,15 +1,12 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    title="Önbellek Yönetimi"
-    subtitle="Kayıtlı cache tag'lerini görüntüleyin ve önbelleği yönetin"
-  >
+  <app-page-header [title]="t('cache.title')" [subtitle]="t('cache.subtitle')">
     <ng-template #actions>
       <p-button
-        label="Tümünü Temizle"
+        [label]="t('cache.clearAll')"
         icon="pi pi-trash"
         severity="danger"
         (onClick)="clearAll()"
-        pTooltip="Tüm önbelleği temizler — veritabanı yükünde geçici artışa neden olabilir"
+        [pTooltip]="t('cache.clearAllTooltip')"
         tooltipPosition="bottom"
       />
     </ng-template>
@@ -17,7 +14,7 @@
 
   <!-- Info Banner -->
   <p-message severity="info" icon="pi pi-info-circle">
-    Tenant-scoped tag'ler, her tenant için ayrı önbellek girdileri tutar.
+    {{ t('cache.tenantScopedInfo') }}
   </p-message>
 
   <!-- Loading skeleton -->
@@ -34,7 +31,7 @@
   <!-- Error state -->
   @if (tagsResource.error(); as error) {
     <p-message severity="error" icon="pi pi-exclamation-triangle">
-      Tag listesi yüklenirken hata oluştu. Lütfen tekrar deneyin.
+      {{ t('cache.loadError') }}
     </p-message>
   }
 
@@ -50,9 +47,13 @@
         <ng-template #header>
           <tr>
             <th scope="col" style="width: 3rem" class="text-center">#</th>
-            <th scope="col">Tag Adı</th>
-            <th scope="col" style="width: 12rem" class="text-center">Kapsam</th>
-            <th scope="col" style="width: 10rem" class="text-center">İşlem</th>
+            <th scope="col">{{ t('cache.columnTagName') }}</th>
+            <th scope="col" style="width: 12rem" class="text-center">
+              {{ t('cache.columnScope') }}
+            </th>
+            <th scope="col" style="width: 10rem" class="text-center">
+              {{ t('cache.columnAction') }}
+            </th>
           </tr>
         </ng-template>
 
@@ -74,9 +75,9 @@
             <!-- Scope -->
             <td class="text-center">
               @if (tagInfo.isTenantScoped) {
-                <p-tag value="Tenant-Scoped" severity="warn" icon="pi pi-building" />
+                <p-tag [value]="t('cache.tenantScoped')" severity="warn" icon="pi pi-building" />
               } @else {
-                <p-tag value="Global" severity="info" icon="pi pi-globe" />
+                <p-tag [value]="t('cache.global')" severity="info" icon="pi pi-globe" />
               }
             </td>
 
@@ -88,7 +89,7 @@
                   severity="danger"
                   variant="text"
                   size="small"
-                  pTooltip="Tenant ID girerek bu tag'in önbelleğini temizle"
+                  [pTooltip]="t('cache.clearTenantTooltip')"
                   tooltipPosition="left"
                   (onClick)="openTenantTagDialog(tagInfo)"
                 />
@@ -98,7 +99,7 @@
                   severity="danger"
                   variant="text"
                   size="small"
-                  pTooltip="Bu tag'in önbelleğini temizle"
+                  [pTooltip]="t('cache.clearGlobalTooltip')"
                   tooltipPosition="left"
                   (onClick)="clearGlobalTag(tagInfo)"
                 />
@@ -112,7 +113,7 @@
             <td colspan="4" class="text-center py-8">
               <div class="flex flex-col items-center gap-2 text-muted-color">
                 <i class="pi pi-inbox text-4xl"></i>
-                <span>Kayıtlı cache tag'i bulunamadı</span>
+                <span>{{ t('cache.emptyMessage') }}</span>
               </div>
             </td>
           </tr>
@@ -124,7 +125,7 @@
     <div class="flex gap-4 text-sm text-muted-color">
       <span>
         <i class="pi pi-hashtag mr-1"></i>
-        Toplam: <strong>{{ tags.length }}</strong> tag
+        {{ t('cache.totalLabel') }}: <strong>{{ tags.length }}</strong> {{ t('cache.tagUnit') }}
       </span>
       <span>
         <i class="pi pi-building mr-1"></i>
@@ -147,19 +148,18 @@
   [draggable]="false"
   [resizable]="false"
   styleClass="w-full max-w-lg"
-  header="Tenant Önbelleğini Temizle"
+  [header]="t('cache.dialogTitle')"
 >
   @if (selectedTenantTag(); as tag) {
     <div class="flex flex-col gap-4">
       <!-- Info -->
       <p-message severity="warn" icon="pi pi-exclamation-triangle">
-        Tenant-scoped tag'ler her tenant için ayrı cache entries tutar. Hangi tenant'a ait önbelleği
-        temizleyeceğinizi belirtin.
+        {{ t('cache.dialogWarning') }}
       </p-message>
 
       <!-- Tag preview -->
       <div class="bg-surface-100 rounded-lg p-3 flex flex-col gap-1">
-        <span class="text-xs text-muted-color">Temizlenecek Tag</span>
+        <span class="text-xs text-muted-color">{{ t('cache.dialogTagLabel') }}</span>
         <span class="font-mono font-semibold">
           <i class="pi pi-tag mr-1 text-warning-color"></i>{{ tag.tag }}
         </span>
@@ -168,23 +168,23 @@
       <!-- Tenant ID input -->
       <div class="flex flex-col gap-2">
         <label for="tenantId" class="font-semibold">
-          Tenant ID <span class="text-red-500">*</span>
+          {{ t('cache.dialogTenantIdLabel') }} <span class="text-red-500">*</span>
         </label>
         <p-inputnumber
           inputId="tenantId"
           [(ngModel)]="tenantIdInput"
           [min]="1"
-          placeholder="örn: 5"
+          [placeholder]="t('cache.dialogTenantIdPlaceholder')"
           [showButtons]="false"
           styleClass="w-full"
         />
-        <small class="text-muted-color">Yalnızca belirtilen tenant'a ait önbellek silinir.</small>
+        <small class="text-muted-color">{{ t('cache.dialogTenantIdHint') }}</small>
       </div>
 
       <!-- Resolved tag preview -->
       @if (resolvedTag(); as full) {
         <div class="bg-red-50 border border-red-200 rounded-lg p-3 flex flex-col gap-1">
-          <span class="text-xs text-red-600 font-medium">Şunun önbelleği temizlenecek:</span>
+          <span class="text-xs text-red-600 font-medium">{{ t('cache.dialogWillClear') }}</span>
           <code class="font-mono text-sm text-red-700">{{ full }}</code>
         </div>
       }
@@ -193,14 +193,14 @@
 
   <ng-template #footer>
     <p-button
-      label="Vazgeç"
+      [label]="t('cache.dialogCancel')"
       severity="secondary"
       variant="outlined"
       [disabled]="tenantTagClearing()"
       (onClick)="closeTenantTagDialog()"
     />
     <p-button
-      label="Temizle"
+      [label]="t('cache.dialogClear')"
       icon="pi pi-trash"
       severity="danger"
       [loading]="tenantTagClearing()"

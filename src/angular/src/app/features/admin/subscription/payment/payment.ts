@@ -47,17 +47,17 @@ export class SubscriptionPayment {
     recipientDescription: () => {
       const user = this.sessionStore.user();
       const tenantId = user?.id ?? 0; // User.Id is the tenant identifier
-      return `Kiracı numarası: ${tenantId} - Abonelik Ödemesi`;
+      return this.t('paymentPage.recipientDesc', { id: tenantId });
     },
   };
 
-  // Payment instructions (Turkish)
-  readonly paymentInstructions = [
-    'Yukarıdaki banka hesabına ödeme yapın',
-    'Açıklama kısmına Kiracı Numaranızı yazın',
-    'Dekont/makbuzu saklayın',
-    'Ödemeniz 24 saat içinde aktif edilecektir',
-  ];
+  // Payment instructions (localized)
+  readonly paymentInstructions = computed(() => [
+    this.t('paymentPage.instruction1'),
+    this.t('paymentPage.instruction2'),
+    this.t('paymentPage.instruction3'),
+    this.t('paymentPage.instruction4'),
+  ]);
 
   // Contact information for support
   readonly supportContact = 'destek@kuyumsmart.com';
@@ -116,10 +116,10 @@ export class SubscriptionPayment {
   copyIban(): void {
     navigator.clipboard.writeText(this.bankDetails.iban).then(
       () => {
-        this.messageHelper.success('IBAN kopyalandı');
+        this.messageHelper.success(this.t('paymentPage.ibanCopied'));
       },
       () => {
-        this.messageHelper.error('IBAN kopyalanamadı');
+        this.messageHelper.error(this.t('paymentPage.ibanCopyFailed'));
       },
     );
   }

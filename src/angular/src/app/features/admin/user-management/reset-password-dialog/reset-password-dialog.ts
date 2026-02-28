@@ -2,6 +2,7 @@ import { Component, computed, inject, input, model, output, signal } from '@angu
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UsersClient, ResetUserPasswordCommand, UserProfileDto } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
+import { injectT } from '@core/i18n';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { matchValidator } from '@shared/validators';
 import { ButtonModule } from 'primeng/button';
@@ -28,6 +29,7 @@ export class ResetPasswordDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(UsersClient);
   private readonly messageHelper = inject(ToastHelper);
+  protected readonly t = injectT();
 
   visible = model.required<boolean>();
   user = input.required<UserProfileDto>();
@@ -67,7 +69,7 @@ export class ResetPasswordDialog {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Şifre başarıyla sıfırlandı.');
+          this.messageHelper.success(this.t('users.resetPasswordSuccess'));
           this.saved.emit(); // Emit event to parent to refresh user list
           this.visible.set(false);
         },

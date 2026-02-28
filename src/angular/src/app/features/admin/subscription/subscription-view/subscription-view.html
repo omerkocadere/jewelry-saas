@@ -9,22 +9,29 @@
   >
     <ng-template pTemplate="header">
       <app-dialog-header
-        title="Abonelik Yönetimi"
-        subtitle="Abonelik bilgilerinizi görüntüleyin ve yönetin"
+        [title]="t('subscriptionView.title')"
+        [subtitle]="t('subscriptionView.subtitle')"
         icon="pi-credit-card"
       />
     </ng-template>
     <ng-container *ngTemplateOutlet="subscriptionContent" />
     <ng-template pTemplate="footer">
-      <p-button label="Kapat" severity="secondary" (onClick)="visible.set(false)"></p-button>
+      <p-button
+        [label]="t('subscriptionView.close')"
+        severity="secondary"
+        (onClick)="visible.set(false)"
+      ></p-button>
     </ng-template>
   </p-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
-    <app-page-header title="Abonelik Bilgileri" subtitle="Abonelik bilgilerinizi görüntüleyin">
+    <app-page-header
+      [title]="t('subscriptionView.infoTitle')"
+      [subtitle]="t('subscriptionView.infoSubtitle')"
+    >
       @if (sessionStore.isTenantAdmin()) {
         <ng-template #actions>
-          <p-button label="Ödeme Yap" icon="pi pi-credit-card" />
+          <p-button [label]="t('subscriptionView.payButton')" icon="pi pi-credit-card" />
         </ng-template>
       }
     </app-page-header>
@@ -66,33 +73,33 @@
           <p-tabpanel [value]="0">
             <!-- Subscription Overview -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <p-card header="Abonelik Durumu">
+              <p-card [header]="t('subscriptionView.statusCard')">
                 <div class="space-y-2">
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Plan :</div>
+                    <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
                     <div class="font-semibold">{{ data.plan.label }}</div>
                   </div>
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Faturalama Döngüsü :</div>
+                    <div class="text-gray-600">{{ t('subscriptionView.billingCycleLabel') }} :</div>
                     <div class="font-semibold">{{ data.billingCycle.label }}</div>
                   </div>
                   @if (subscription()?.paidUntilDate) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">Ödeme Geçerlilik Tarihi :</div>
+                      <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
                       <div class="font-semibold">
                         {{ subscription()!.paidUntilDate | date: 'dd.MM.yyyy' }}
                       </div>
                     </div>
                   } @else if (data.isTrial && data.currentPeriodEnd) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">Deneme Süresi Bitiş :</div>
+                      <div class="text-gray-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
                       <div class="font-semibold text-orange-600">
                         {{ data.currentPeriodEnd | date: 'dd.MM.yyyy' }}
                       </div>
                     </div>
                   }
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Durum :</div>
+                    <div class="text-gray-600">{{ t('subscriptionView.statusLabel') }} :</div>
                     <p-tag
                       [value]="data.status.label"
                       [severity]="data.status.severity"
@@ -101,7 +108,9 @@
                     />
                   </div>
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Kalan Gün :</div>
+                    <div class="text-gray-600">
+                      {{ t('subscriptionView.remainingDaysLabel') }} :
+                    </div>
                     <p-tag
                       [value]="data.daysUntilExpiryValue.label"
                       [severity]="data.daysUntilExpiryValue.severity"
@@ -110,7 +119,7 @@
                     />
                   </div>
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">Erişim :</div>
+                    <div class="text-gray-600">{{ t('subscriptionView.accessLabel') }} :</div>
                     <p-tag
                       [value]="data.accessLevel.label"
                       [severity]="data.accessLevel.severity"
@@ -120,41 +129,41 @@
                   </div>
                   @if (data.isTrial) {
                     <div>
-                      <p-message severity="info" styleClass="w-full text-sm"
-                        >Deneme sürümü kullanıyorsunuz</p-message
-                      >
+                      <p-message severity="info" styleClass="w-full text-sm">{{
+                        t('subscriptionView.trialMessage')
+                      }}</p-message>
                     </div>
                   }
                 </div>
               </p-card>
 
               @if (data.usage) {
-                <p-card header="Kullanım İstatistikleri">
+                <p-card [header]="t('subscriptionView.usageStats')">
                   <div class="space-y-3">
                     <div>
                       <app-usage-indicator
-                        label="Kullanıcı"
+                        [label]="t('subscriptionView.userLabel')"
                         [current]="data.usage.userCount"
                         [limit]="data.usage.limits.maxUsers"
-                        unit="kullanıcı"
+                        [unit]="t('subscriptionView.userUnit')"
                       />
                     </div>
 
                     <div>
                       <app-usage-indicator
-                        label="Ürün"
+                        [label]="t('subscriptionView.productLabel')"
                         [current]="data.usage.productCount"
                         [limit]="data.usage.limits.maxProducts"
-                        unit="ürün"
+                        [unit]="t('subscriptionView.productUnit')"
                       />
                     </div>
 
                     <div>
                       <app-usage-indicator
-                        label="Mağaza"
+                        [label]="t('subscriptionView.storeLabel')"
                         [current]="data.usage.storeCount"
                         [limit]="data.usage.limits.maxStores"
-                        unit="mağaza"
+                        [unit]="t('subscriptionView.storeUnit')"
                       />
                     </div>
                   </div>
@@ -169,11 +178,11 @@
               <p-table [value]="data.payments" [rowHover]="true" [paginator]="true" [rows]="10">
                 <ng-template #header>
                   <tr>
-                    <th scope="col">Tarih</th>
-                    <th scope="col">Tutar</th>
-                    <th scope="col">Yöntem</th>
-                    <th scope="col">Referans</th>
-                    <th scope="col">Açıklama</th>
+                    <th scope="col">{{ t('subscriptionView.paymentDate') }}</th>
+                    <th scope="col">{{ t('subscriptionView.paymentAmount') }}</th>
+                    <th scope="col">{{ t('subscriptionView.paymentMethod') }}</th>
+                    <th scope="col">{{ t('subscriptionView.paymentReference') }}</th>
+                    <th scope="col">{{ t('subscriptionView.paymentNotes') }}</th>
                   </tr>
                 </ng-template>
                 <ng-template #body let-payment>
@@ -187,7 +196,7 @@
                 </ng-template>
               </p-table>
             } @else {
-              <p-message severity="info"> Henüz ödeme kaydı bulunmuyor</p-message>
+              <p-message severity="info"> {{ t('subscriptionView.noPayments') }}</p-message>
             }
           </p-tabpanel>
 
@@ -198,10 +207,10 @@
                 <p-table [value]="data.periods" [rowHover]="true" [paginator]="true" [rows]="10">
                   <ng-template #header>
                     <tr>
-                      <th scope="col">Başlangıç</th>
-                      <th scope="col">Bitiş</th>
-                      <th scope="col">Plan</th>
-                      <th scope="col">Tutar</th>
+                      <th scope="col">{{ t('subscriptionView.periodStart') }}</th>
+                      <th scope="col">{{ t('subscriptionView.periodEnd') }}</th>
+                      <th scope="col">{{ t('subscriptionView.periodPlan') }}</th>
+                      <th scope="col">{{ t('subscriptionView.periodAmount') }}</th>
                     </tr>
                   </ng-template>
                   <ng-template #body let-period>
@@ -210,13 +219,17 @@
                       <td>{{ period.periodEnd | date: 'dd.MM.yyyy' }}</td>
                       <td>{{ period.planLabel }}</td>
                       <td>
-                        {{ period.isTrial ? 'Deneme' : (period.amount | number: '1.2-2') + ' $' }}
+                        {{
+                          period.isTrial
+                            ? t('subscriptionView.periodTrial')
+                            : (period.amount | number: '1.2-2') + ' $'
+                        }}
                       </td>
                     </tr>
                   </ng-template>
                 </p-table>
               } @else {
-                <p-message severity="info">Henüz dönem kaydı bulunmuyor</p-message>
+                <p-message severity="info">{{ t('subscriptionView.noPeriods') }}</p-message>
               }
             </p-tabpanel>
 
@@ -228,14 +241,20 @@
                 <!-- Current Subscription State -->
                 <div class="grid grid-cols-2 gap-4 bg-surface-50 p-4 rounded-lg mb-4">
                   <div>
-                    <div class="text-sm font-medium text-surface-500">Mevcut Plan</div>
+                    <div class="text-sm font-medium text-surface-500">
+                      {{ t('subscriptionView.currentPlan') }}
+                    </div>
                     <div class="text-base font-semibold">{{ data.plan.label }}</div>
                   </div>
                   <div>
-                    <div class="text-sm font-medium text-surface-500">Mevcut Faturalama</div>
+                    <div class="text-sm font-medium text-surface-500">
+                      {{ t('subscriptionView.currentBilling') }}
+                    </div>
                     <div class="text-base font-semibold">
                       {{
-                        subscription()!.subscription.billingCycle === 'Monthly' ? 'Aylık' : 'Yıllık'
+                        subscription()!.subscription.billingCycle === 'Monthly'
+                          ? t('subscriptionView.monthly')
+                          : t('subscriptionView.yearly')
                       }}
                     </div>
                   </div>
@@ -251,7 +270,7 @@
                       locale="en-US"
                       [minFractionDigits]="2"
                     />
-                    <label for="amount">Tutar ($)</label>
+                    <label for="amount">{{ t('subscriptionView.amountLabel') }}</label>
                   </p-floatlabel>
 
                   <div>
@@ -263,17 +282,21 @@
                         [max]="maxPeriodCount()"
                       />
                       <label for="periodCount">
-                        Dönem Süresi (Kaç
                         {{
-                          subscription()!.subscription.billingCycle === 'Monthly' ? 'Ay' : 'Yıl'
-                        }})
+                          t('subscriptionView.periodCountLabel', {
+                            unit:
+                              subscription()!.subscription.billingCycle === 'Monthly'
+                                ? t('subscriptionView.periodMonth')
+                                : t('subscriptionView.periodYear'),
+                          })
+                        }}
                       </label>
                     </p-floatlabel>
                     <small class="text-surface-500 mt-1 block">
                       {{
                         subscription()!.subscription.billingCycle === 'Monthly'
-                          ? 'Maksimum 12 aylık ödeme yapabilirsiniz'
-                          : 'Maksimum 3 yıllık ödeme yapabilirsiniz'
+                          ? t('subscriptionView.maxMonthly')
+                          : t('subscriptionView.maxYearly')
                       }}
                     </small>
                   </div>
@@ -284,7 +307,9 @@
                       <div class="flex items-start gap-3">
                         <i class="pi pi-info-circle text-primary-600"></i>
                         <div class="flex-1 text-sm">
-                          <p class="font-semibold text-primary-900 mb-2">Ödeme Özeti</p>
+                          <p class="font-semibold text-primary-900 mb-2">
+                            {{ t('subscriptionView.previewTitle') }}
+                          </p>
 
                           <!-- Fresh Start Warning (Forgiveness) -->
                           @if (paymentPreview()!.isFreshStart) {
@@ -292,7 +317,7 @@
                               <div class="flex items-center gap-2 text-green-700">
                                 <i class="pi pi-check-circle"></i>
                                 <span class="text-xs font-medium">
-                                  Yeni dönem bugün başlayacak (Grace period süresi affedildi)
+                                  {{ t('subscriptionView.previewFreshStart') }}
                                 </span>
                               </div>
                             </div>
@@ -300,34 +325,39 @@
 
                           <div class="space-y-1 text-primary-700">
                             <div class="flex justify-between">
-                              <span>Faturalama Döngüsü:</span>
+                              <span>{{ t('subscriptionView.previewBillingCycle') }}:</span>
                               <span class="font-medium">
                                 {{ paymentPreview()!.billingCycleLabel }}
                                 @if (paymentPreview()!.isYearly) {
-                                  <span class="text-green-600 ml-1">(İndirimli)</span>
+                                  <span class="text-green-600 ml-1">{{
+                                    t('subscriptionView.previewDiscounted')
+                                  }}</span>
                                 }
                               </span>
                             </div>
                             <div class="flex justify-between">
-                              <span>Dönem Sayısı:</span>
+                              <span>{{ t('subscriptionView.previewPeriodCount') }}:</span>
                               <span class="font-medium">{{ paymentPreview()!.periodCount }}</span>
                             </div>
                             <div class="flex justify-between">
-                              <span>Başlangıç Tarihi:</span>
+                              <span>{{ t('subscriptionView.previewStartDate') }}:</span>
                               <span class="font-medium">{{
                                 paymentPreview()!.startDate | date: 'longDate'
                               }}</span>
                             </div>
                             <div class="flex justify-between">
-                              <span>Bitiş Tarihi:</span>
+                              <span>{{ t('subscriptionView.previewEndDate') }}:</span>
                               <span class="font-medium">{{
                                 paymentPreview()!.newEndDate | date: 'longDate'
                               }}</span>
                             </div>
                             <div class="flex justify-between border-t border-primary-200 pt-2 mt-2">
-                              <span class="font-semibold">Aylık Ortalama:</span>
+                              <span class="font-semibold"
+                                >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
+                              >
                               <span class="font-semibold text-lg"
-                                >$ {{ paymentPreview()!.perMonth }}/ay</span
+                                >$ {{ paymentPreview()!.perMonth
+                                }}{{ t('subscriptionView.previewPerMonth') }}</span
                               >
                             </div>
                           </div>
@@ -346,7 +376,9 @@
                       class="min-w-60"
                       appendTo="body"
                     ></p-select>
-                    <label for="paymentMethod">Ödeme Yöntemi</label>
+                    <label for="paymentMethod">{{
+                      t('subscriptionView.paymentMethodLabel')
+                    }}</label>
                   </p-floatlabel>
 
                   <p-floatlabel variant="on">
@@ -354,10 +386,12 @@
                       id="transactionReference"
                       pInputText
                       formControlName="transactionReference"
-                      placeholder="Dekont no, işlem no, vb."
+                      [placeholder]="t('subscriptionView.referencePlaceholder')"
                       class="w-full"
                     />
-                    <label for="transactionReference">Referans No</label>
+                    <label for="transactionReference">{{
+                      t('subscriptionView.referenceLabel')
+                    }}</label>
                   </p-floatlabel>
 
                   <p-floatlabel variant="on">
@@ -366,14 +400,14 @@
                       pTextarea
                       formControlName="notes"
                       rows="3"
-                      placeholder="Ödeme ile ilgili notlar..."
+                      [placeholder]="t('subscriptionView.notesPlaceholder')"
                       class="w-full"
                     ></textarea>
-                    <label for="notes">Notlar (Opsiyonel)</label>
+                    <label for="notes">{{ t('subscriptionView.notesLabel') }}</label>
                   </p-floatlabel>
 
                   <p-button
-                    label="Ödeme Kaydet"
+                    [label]="t('subscriptionView.submitPayment')"
                     icon="pi pi-check"
                     (onClick)="recordPayment()"
                     [loading]="isSubmitting()"
@@ -392,16 +426,20 @@
                   <!-- Current State -->
                   <div class="grid grid-cols-2 gap-4 bg-surface-50 p-4 rounded-lg">
                     <div>
-                      <div class="text-sm font-medium text-surface-500">Mevcut Plan</div>
+                      <div class="text-sm font-medium text-surface-500">
+                        {{ t('subscriptionView.currentPlan') }}
+                      </div>
                       <div class="text-base font-semibold">{{ data.plan.label }}</div>
                     </div>
                     <div>
-                      <div class="text-sm font-medium text-surface-500">Mevcut Faturalama</div>
+                      <div class="text-sm font-medium text-surface-500">
+                        {{ t('subscriptionView.currentBilling') }}
+                      </div>
                       <div class="text-base font-semibold">
                         {{
                           subscription()!.subscription.billingCycle === 'Monthly'
-                            ? 'Aylık'
-                            : 'Yıllık'
+                            ? t('subscriptionView.monthly')
+                            : t('subscriptionView.yearly')
                         }}
                       </div>
                     </div>
@@ -424,7 +462,9 @@
                         </div>
                       </ng-template>
                     </p-select>
-                    <label for="newPlan">Yeni Plan (Opsiyonel)</label></p-floatlabel
+                    <label for="newPlan">{{
+                      t('subscriptionView.newPlanLabel')
+                    }}</label></p-floatlabel
                   >
 
                   <div>
@@ -438,10 +478,12 @@
                         class="min-w-100"
                         appendTo="body"
                       ></p-select>
-                      <label for="newBillingCycle">Yeni Faturalama Döngüsü (Opsiyonel)</label>
+                      <label for="newBillingCycle">{{
+                        t('subscriptionView.newBillingLabel')
+                      }}</label>
                     </p-floatlabel>
                     <small class="text-surface-500 mt-1 block">
-                      Aylık ↔ Yıllık geçiş yapabilirsiniz
+                      {{ t('subscriptionView.billingHint') }}
                     </small>
                   </div>
 
@@ -450,19 +492,19 @@
                     <div class="flex items-start gap-3">
                       <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5"></i>
                       <div class="text-sm text-amber-900">
-                        <p class="font-semibold mb-1">Önemli Bilgi</p>
+                        <p class="font-semibold mb-1">{{ t('subscriptionView.importantInfo') }}</p>
                         <ul class="list-disc list-inside space-y-1 text-amber-700">
-                          <li>Plan yükseltme anında etkili olur</li>
-                          <li>Faturalama döngüsü değişikliği de anında uygulanır</li>
-                          <li>Mevcut dönem planı güncellenir</li>
-                          <li>Ödeme tutarları yeni plan/döngüye göre hesaplanır</li>
+                          <li>{{ t('subscriptionView.upgradeHint1') }}</li>
+                          <li>{{ t('subscriptionView.upgradeHint2') }}</li>
+                          <li>{{ t('subscriptionView.upgradeHint3') }}</li>
+                          <li>{{ t('subscriptionView.upgradeHint4') }}</li>
                         </ul>
                       </div>
                     </div>
                   </div>
 
                   <p-button
-                    label="Değişiklikleri Uygula"
+                    [label]="t('subscriptionView.applyChanges')"
                     icon="pi pi-check"
                     (onClick)="upgradePlan()"
                     [disabled]="!upgradeForm.value.newPlan && !upgradeForm.value.newBillingCycle"
@@ -475,12 +517,12 @@
             <!-- Tab 5: Actions (SuperAdmin only) -->
             <p-tabpanel [value]="5">
               <div class="p-4 border border-surface-200 rounded">
-                <h4 class="font-semibold mb-2">Abonelik İptal</h4>
+                <h4 class="font-semibold mb-2">{{ t('subscriptionView.cancelTitle') }}</h4>
                 <p class="text-sm text-surface-600 mb-3">
-                  Abonelik dönem sonunda iptal edilecek. Mevcut dönem boyunca erişim devam eder.
+                  {{ t('subscriptionView.cancelDescription') }}
                 </p>
                 <p-button
-                  label="İptal Et"
+                  [label]="t('subscriptionView.cancelButton')"
                   icon="pi pi-times"
                   (onClick)="cancelSubscription()"
                   severity="danger"
@@ -524,8 +566,8 @@
     <!-- No subscription - SuperAdmin can create one -->
     <div class="text-center py-6 max-w-sm mx-auto">
       <i class="pi pi-inbox text-6xl text-surface-400 mb-4"></i>
-      <h3 class="text-xl font-semibold mb-2">Henüz Abonelik Yok</h3>
-      <p class="text-surface-600 mb-6">Bu kiracı için henüz bir abonelik oluşturulmamış</p>
+      <h3 class="text-xl font-semibold mb-2">{{ t('subscriptionView.noSubscription') }}</h3>
+      <p class="text-surface-600 mb-6">{{ t('subscriptionView.noSubscriptionMessage') }}</p>
     </div>
 
     <!-- Create Subscription Form -->
@@ -548,11 +590,13 @@
               </div>
             </ng-template>
           </p-select>
-          <label for="plan">Plan</label>
+          <label for="plan">{{ t('subscriptionView.planLabel') }}</label>
         </p-floatlabel>
 
         <div class="flex items-center gap-4">
-          <div class="text-sm font-medium text-surface-700">Faturalama Döngüsü</div>
+          <div class="text-sm font-medium text-surface-700">
+            {{ t('subscriptionView.billingCycleRadio') }}
+          </div>
           <div class="flex gap-4">
             @for (option of billingCycleOptions(); track option.value) {
               <div class="flex items-center gap-2">
@@ -570,12 +614,12 @@
         <div class="flex items-center gap-3 p-4 border border-surface-200 rounded-lg bg-surface-50">
           <p-checkbox formControlName="isTrial" [binary]="true" inputId="isTrial" />
           <label for="isTrial" class="cursor-pointer flex-1">
-            <div class="font-medium">Deneme süresi ile oluştur</div>
+            <div class="font-medium">{{ t('subscriptionView.trialCheckbox') }}</div>
           </label>
         </div>
 
         <p-button
-          label="Abonelik Oluştur"
+          [label]="t('subscriptionView.createButton')"
           icon="pi pi-plus"
           (onClick)="createSubscription()"
           [loading]="isSubmitting()"
@@ -584,6 +628,6 @@
       </form>
     </div>
   } @else {
-    <p-message severity="info" class="mt-2">Abonelik bilgisi bulunamadı</p-message>
+    <p-message severity="info" class="mt-2">{{ t('subscriptionView.noInfo') }}</p-message>
   }
 </ng-template>

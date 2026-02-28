@@ -1,5 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header title="Raporlar" subtitle="Ürün istatistikleri ve dağılımları">
+  <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')">
     <ng-template #actions>
       <!-- Store Filter Dropdown -->
       <p-select
@@ -7,7 +7,7 @@
         [(ngModel)]="selectedStoreId"
         optionLabel="label"
         optionValue="value"
-        placeholder="Mağaza Seçin"
+        [placeholder]="t('reports.storeFilter')"
         [style]="{ minWidth: '200px' }"
       />
     </ng-template>
@@ -30,8 +30,8 @@
   @else if (hasError()) {
     <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
       <i class="pi pi-exclamation-circle text-red-500 text-4xl mb-3"></i>
-      <p class="text-red-800 font-semibold mb-2">Rapor verileri yüklenemedi</p>
-      <p class="text-red-600 text-sm">Lütfen daha sonra tekrar deneyin.</p>
+      <p class="text-red-800 font-semibold mb-2">{{ t('reports.errorTitle') }}</p>
+      <p class="text-red-600 text-sm">{{ t('reports.errorDetail') }}</p>
     </div>
   }
 
@@ -39,8 +39,8 @@
   @else if (report() && report()!.totalProducts === 0) {
     <div class="bg-slate-50 border border-slate-200 rounded-lg p-12 text-center">
       <i class="pi pi-inbox text-slate-400 text-5xl mb-4"></i>
-      <p class="text-slate-600 font-semibold text-lg mb-2">Henüz ürün bulunmuyor</p>
-      <p class="text-slate-500 text-sm">Raporları görmek için önce ürün ekleyin.</p>
+      <p class="text-slate-600 font-semibold text-lg mb-2">{{ t('reports.noData') }}</p>
+      <p class="text-slate-500 text-sm">{{ t('reports.noDataSubtitle') }}</p>
     </div>
   }
 
@@ -75,9 +75,9 @@
     <div class="space-y-6">
       <!-- Header -->
       <div>
-        <h3 class="text-lg font-semibold text-slate-800 mb-1">Detaylı İstatistikler</h3>
+        <h3 class="text-lg font-semibold text-slate-800 mb-1">{{ t('reports.detailedStats') }}</h3>
         <p class="text-slate-500 text-sm">
-          Tablo bazında veri görünümleri (kolonlara tıklayarak sıralayabilirsiniz)
+          {{ t('reports.columnTableSort') }}
         </p>
       </div>
 
@@ -87,18 +87,22 @@
         <p-card>
           <ng-template #header>
             <div class="p-4 pb-0">
-              <h4 class="text-base font-semibold text-slate-700 m-0">Ayar Bazında</h4>
+              <h4 class="text-base font-semibold text-slate-700 m-0">
+                {{ t('reports.tableByPurity') }}
+              </h4>
             </div>
           </ng-template>
           <p-table [value]="purityTableData()" sortField="purity" [sortOrder]="1">
             <ng-template #header>
               <tr>
-                <th scope="col" pSortableColumn="purity">Ayar <p-sortIcon field="purity" /></th>
+                <th scope="col" pSortableColumn="purity">
+                  {{ t('reports.columnPurity') }} <p-sortIcon field="purity" />
+                </th>
                 <th scope="col" class="text-right" pSortableColumn="productCount">
-                  Ürün Adedi <p-sortIcon field="productCount" />
+                  {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
                 </th>
                 <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-                  Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                  {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
                 </th>
               </tr>
             </ng-template>
@@ -111,14 +115,16 @@
             </ng-template>
             <ng-template #footer>
               <tr class="font-bold bg-slate-50">
-                <td>Toplam</td>
+                <td>{{ t('common.total') }}</td>
                 <td class="text-right">{{ report()!.totalProducts }}</td>
                 <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+                <td colspan="3" class="text-center text-slate-500 py-4">
+                  {{ t('reports.noDataFound') }}
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -128,20 +134,22 @@
         <p-card>
           <ng-template #header>
             <div class="p-4 pb-0">
-              <h4 class="text-base font-semibold text-slate-700 m-0">Kategori Bazında</h4>
+              <h4 class="text-base font-semibold text-slate-700 m-0">
+                {{ t('reports.tableByCategory') }}
+              </h4>
             </div>
           </ng-template>
           <p-table [value]="categoryTableData()" sortField="categoryName" [sortOrder]="1">
             <ng-template #header>
               <tr>
                 <th scope="col" pSortableColumn="categoryName">
-                  Kategori <p-sortIcon field="categoryName" />
+                  {{ t('reports.columnCategory') }} <p-sortIcon field="categoryName" />
                 </th>
                 <th scope="col" class="text-right" pSortableColumn="productCount">
-                  Ürün Adedi <p-sortIcon field="productCount" />
+                  {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
                 </th>
                 <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-                  Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                  {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
                 </th>
               </tr>
             </ng-template>
@@ -154,14 +162,16 @@
             </ng-template>
             <ng-template #footer>
               <tr class="font-bold bg-slate-50">
-                <td>Toplam</td>
+                <td>{{ t('common.total') }}</td>
                 <td class="text-right">{{ report()!.totalProducts }}</td>
                 <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+                <td colspan="3" class="text-center text-slate-500 py-4">
+                  {{ t('reports.noDataFound') }}
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -172,20 +182,22 @@
           <p-card>
             <ng-template #header>
               <div class="p-4 pb-0">
-                <h4 class="text-base font-semibold text-slate-700 m-0">Mağaza Bazında</h4>
+                <h4 class="text-base font-semibold text-slate-700 m-0">
+                  {{ t('reports.tableByStore') }}
+                </h4>
               </div>
             </ng-template>
             <p-table [value]="storeTableData()" sortField="storeName" [sortOrder]="1">
               <ng-template #header>
                 <tr>
                   <th scope="col" pSortableColumn="storeName">
-                    Mağaza <p-sortIcon field="storeName" />
+                    {{ t('reports.columnStore') }} <p-sortIcon field="storeName" />
                   </th>
                   <th scope="col" class="text-right" pSortableColumn="productCount">
-                    Ürün Adedi <p-sortIcon field="productCount" />
+                    {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
                   </th>
                   <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-                    Has Altın (gr) <p-sortIcon field="pureGoldGrams" />
+                    {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
                   </th>
                 </tr>
               </ng-template>
@@ -193,19 +205,21 @@
                 <tr>
                   <td>{{ item.storeName }}</td>
                   <td class="text-right">{{ item.productCount }}</td>
-                  <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3'  }}</td>
+                  <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
                 </tr>
               </ng-template>
               <ng-template #footer>
                 <tr class="font-bold bg-slate-50">
-                  <td>Toplam</td>
+                  <td>{{ t('common.total') }}</td>
                   <td class="text-right">{{ report()!.totalProducts }}</td>
                   <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
                 <tr>
-                  <td colspan="3" class="text-center text-slate-500 py-4">Veri bulunamadı</td>
+                  <td colspan="3" class="text-center text-slate-500 py-4">
+                    {{ t('reports.noDataFound') }}
+                  </td>
                 </tr>
               </ng-template>
             </p-table>

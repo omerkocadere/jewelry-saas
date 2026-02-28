@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CategoryDto, TenantCategorySettingsClient } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
@@ -37,6 +38,7 @@ export class TenantCategorySettingsComponent {
   private readonly api = inject(TenantCategorySettingsClient);
   private readonly lookup = inject(LookupDataService);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  protected readonly t = injectT();
 
   showDialog = signal(false);
   editingCategory = signal<CategoryDto | null>(null);
@@ -81,8 +83,8 @@ export class TenantCategorySettingsComponent {
     this.confirmationHelper.confirmRemove(
       () => this.api.removeTenantCategorySetting(row.category.id),
       {
-        message: `${row.category.name} kategorisi için özel kar marjı kaldırılacak. Onaylıyor musunuz?`,
-        header: 'Varsayılan Değere Dön',
+        message: this.t('categorySettings.removeConfirmMessage', { name: row.category.name }),
+        header: this.t('categorySettings.removeConfirmHeader'),
         onSuccess: () => this.reloadData(),
       },
     );

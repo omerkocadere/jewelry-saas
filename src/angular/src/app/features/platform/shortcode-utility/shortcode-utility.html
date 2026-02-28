@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    title="ShortCode Utility"
-    subtitle="ShortCode'ları çözümleyin ve oluşturun"
-  />
+  <app-page-header [title]="t('shortcode.title')" [subtitle]="t('shortcode.subtitle')" />
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- DECODE PANEL -->
@@ -10,7 +7,7 @@
       <ng-template pTemplate="header">
         <div class="p-4 flex items-center gap-2">
           <i class="pi pi-arrow-circle-down text-xl text-blue-500"></i>
-          <h2 class="text-lg font-semibold">Decode ShortCode</h2>
+          <h2 class="text-lg font-semibold">{{ t('shortcode.decodeTitle') }}</h2>
         </div>
       </ng-template>
 
@@ -21,50 +18,54 @@
             pInputText
             id="shortCode"
             formControlName="shortCode"
-            placeholder="örn: abc123"
+            [placeholder]="t('shortcode.decodePlaceholder')"
             class="w-full"
             [class.p-invalid]="decodeError()"
           />
-          <label for="shortCode">ShortCode</label>
+          <label for="shortCode">{{ t('shortcode.decodeLabel') }}</label>
         </p-floatlabel>
 
         <!-- Loading State -->
         @if (decodeLoading()) {
-        <p-message severity="info" icon="pi pi-spin pi-spinner">Çözümleniyor...</p-message>
+          <p-message severity="info" icon="pi pi-spin pi-spinner">{{
+            t('shortcode.decodeLoading')
+          }}</p-message>
         }
 
         <!-- Error Message -->
         @if (decodeError(); as error) {
-        <p-message severity="error">{{ error }}</p-message>
+          <p-message severity="error">{{ error }}</p-message>
         }
 
         <!-- Success Result -->
         @if (decodedResult(); as result) {
-        <div class="bg-green-50 border border-green-200 rounded-lg p-4">
-          <div class="flex items-start gap-3">
-            <i class="pi pi-check-circle text-2xl text-green-500"></i>
-            <div class="flex-1">
-              <h3 class="font-semibold text-green-800 mb-2">Başarıyla Çözümlendi</h3>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <span class="text-xs text-gray-600">Tenant Id</span>
-                  <p class="font-mono font-semibold text-lg">{{ result.tenantId }}</p>
-                </div>
-                <div>
-                  <span class="text-xs text-gray-600">Product Id</span>
-                  <p class="font-mono font-semibold text-lg">{{ result.productId }}</p>
+          <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+              <i class="pi pi-check-circle text-2xl text-green-500"></i>
+              <div class="flex-1">
+                <h3 class="font-semibold text-green-800 mb-2">
+                  {{ t('shortcode.decodeSuccess') }}
+                </h3>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <span class="text-xs text-gray-600">Tenant Id</span>
+                    <p class="font-mono font-semibold text-lg">{{ result.tenantId }}</p>
+                  </div>
+                  <div>
+                    <span class="text-xs text-gray-600">Product Id</span>
+                    <p class="font-mono font-semibold text-lg">{{ result.productId }}</p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
         }
       </form>
 
       <ng-template pTemplate="footer">
         <small class="text-gray-500">
           <i class="pi pi-info-circle"></i>
-          ShortCode en az 10 karakter olmalıdır. Otomatik çözümleme yapılır.
+          {{ t('shortcode.decodeHint') }}
         </small>
       </ng-template>
     </p-card>
@@ -74,7 +75,7 @@
       <ng-template pTemplate="header">
         <div class="p-4 flex items-center gap-2">
           <i class="pi pi-arrow-circle-up text-xl text-purple-500"></i>
-          <h2 class="text-lg font-semibold">Encode TenantId + ProductId</h2>
+          <h2 class="text-lg font-semibold">{{ t('shortcode.encodeTitle') }}</h2>
         </div>
       </ng-template>
 
@@ -86,11 +87,11 @@
             id="tenantId"
             type="number"
             formControlName="tenantId"
-            placeholder="örn: 1"
+            [placeholder]="t('shortcode.encodeTenantPlaceholder')"
             class="w-full"
             [class.p-invalid]="encodeError()"
           />
-          <label for="tenantId">Tenant Id</label>
+          <label for="tenantId">{{ t('shortcode.encodeTenantId') }}</label>
         </p-floatlabel>
 
         <!-- Product ID Input -->
@@ -100,54 +101,58 @@
             id="productId"
             type="number"
             formControlName="productId"
-            placeholder="örn: 42"
+            [placeholder]="t('shortcode.encodeProductPlaceholder')"
             class="w-full"
             [class.p-invalid]="encodeError()"
           />
-          <label for="productId">Product Id</label>
+          <label for="productId">{{ t('shortcode.encodeProductId') }}</label>
         </p-floatlabel>
 
         <!-- Loading State -->
         @if (encodeLoading()) {
-        <p-message severity="info" icon="pi pi-spin pi-spinner">Oluşturuluyor...</p-message>
+          <p-message severity="info" icon="pi pi-spin pi-spinner">{{
+            t('shortcode.encodeLoading')
+          }}</p-message>
         }
 
         <!-- Error Message -->
         @if (encodeError(); as error) {
-        <p-message severity="error">{{ error }}</p-message>
+          <p-message severity="error">{{ error }}</p-message>
         }
 
         <!-- Success Result -->
         @if (encodedResult(); as shortCode) {
-        <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
-          <div class="flex items-start gap-3">
-            <i class="pi pi-check-circle text-2xl text-purple-500"></i>
-            <div class="flex-1">
-              <h3 class="font-semibold text-purple-800 mb-2">ShortCode Oluşturuldu</h3>
-              <div class="flex items-center gap-2">
-                <code
-                  class="bg-purple-100 text-purple-800 px-3 py-2 rounded font-mono text-lg font-bold flex-1"
-                >
-                  {{ shortCode }}
-                </code>
-                <p-button
-                  icon="pi pi-copy"
-                  [text]="true"
-                  severity="secondary"
-                  (onClick)="copyToClipboard(shortCode)"
-                  pTooltip="Panoya Kopyala"
-                />
+          <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+              <i class="pi pi-check-circle text-2xl text-purple-500"></i>
+              <div class="flex-1">
+                <h3 class="font-semibold text-purple-800 mb-2">
+                  {{ t('shortcode.encodeSuccess') }}
+                </h3>
+                <div class="flex items-center gap-2">
+                  <code
+                    class="bg-purple-100 text-purple-800 px-3 py-2 rounded font-mono text-lg font-bold flex-1"
+                  >
+                    {{ shortCode }}
+                  </code>
+                  <p-button
+                    icon="pi pi-copy"
+                    [text]="true"
+                    severity="secondary"
+                    (onClick)="copyToClipboard(shortCode)"
+                    [pTooltip]="t('shortcode.encodeCopyTooltip')"
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
         }
       </form>
 
       <ng-template pTemplate="footer">
         <small class="text-gray-500">
           <i class="pi pi-info-circle"></i>
-          Her iki Id de pozitif sayı olmalıdır. Otomatik oluşturma yapılır.
+          {{ t('shortcode.encodeHint') }}
         </small>
       </ng-template>
     </p-card>

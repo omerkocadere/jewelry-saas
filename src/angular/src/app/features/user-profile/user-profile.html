@@ -1,11 +1,11 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
-    title="Profil Ayarları"
-    subtitle="Kullanıcı bilgilerinizi ve güvenlik ayarlarınızı yönetin"
+    [title]="t('profilePage.title')"
+    [subtitle]="t('profilePage.subtitle')"
   />
 
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-    <p-card header="Profil Bilgileri" class="h-full">
+    <p-card [header]="t('profilePage.personalInfo')" class="h-full">
       <form
         [formGroup]="profileForm()"
         (ngSubmit)="onProfileSubmit()"
@@ -16,30 +16,28 @@
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
               <input pInputText id="firstName" formControlName="firstName" class="w-full" />
-              <label for="firstName">Ad</label>
+              <label for="firstName">{{ t('profilePage.firstName') }}</label>
             </p-floatlabel>
-            <app-field-errors for="firstName" label="Ad" />
+            <app-field-errors for="firstName" [label]="t('profilePage.firstName')" />
           </div>
 
           <!-- Last Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
               <input pInputText id="lastName" formControlName="lastName" class="w-full" />
-              <label for="lastName">Soyad</label>
+              <label for="lastName">{{ t('profilePage.lastName') }}</label>
             </p-floatlabel>
-            <app-field-errors for="lastName" label="Soyad" />
+            <app-field-errors for="lastName" [label]="t('profilePage.lastName')" />
           </div>
 
           <!-- Email -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
               <input pInputText id="email" formControlName="email" type="email" class="w-full" />
-              <label for="email">E-posta</label>
+              <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
-            <app-field-errors for="email" label="E-posta" />
-            <small class="block mt-1 text-color-secondary"
-              >E-posta değiştirirseniz çıkış yapılır</small
-            >
+            <app-field-errors for="email" [label]="t('profilePage.email')" />
+            <small class="block mt-1 text-color-secondary">{{ t('profilePage.emailChangeHint') }}</small>
           </div>
 
           <!-- Phone Number -->
@@ -53,22 +51,22 @@
                 [autoClear]="true"
                 fluid
               />
-              <label for="phoneNumber">Telefon</label>
+              <label for="phoneNumber">{{ t('profilePage.phone') }}</label>
             </p-floatlabel>
-            <app-field-errors for="phoneNumber" label="Telefon" />
+            <app-field-errors for="phoneNumber" [label]="t('profilePage.phone')" />
           </div>
         </div>
 
         <div class="flex justify-end">
-          <p-button label="Kaydet" icon="pi pi-check" type="submit" [loading]="profileLoading()" />
+          <p-button [label]="t('profilePage.save')" icon="pi pi-check" type="submit" [loading]="profileLoading()" />
         </div>
       </form>
     </p-card>
 
-    <p-card header="Şifre Değiştir" class="h-full">
+    <p-card [header]="t('profilePage.passwordSection')" class="h-full">
       <p-message
         severity="warn"
-        text="Şifre değiştirirseniz güvenlik nedeniyle tüm cihazlardan çıkış yapılır ve tekrar giriş yapmanız gerekir."
+        [text]="t('profilePage.passwordWarning')"
         [closable]="false"
         styleClass="mb-4"
       />
@@ -89,9 +87,9 @@
                 [toggleMask]="true"
                 fluid
               />
-              <label for="oldPassword">Mevcut Şifre</label>
+              <label for="oldPassword">{{ t('profilePage.currentPassword') }}</label>
             </p-floatlabel>
-            <app-field-errors for="oldPassword" label="Mevcut şifre" />
+            <app-field-errors for="oldPassword" [label]="t('profilePage.currentPassword')" />
           </div>
 
           <!-- New Password -->
@@ -104,9 +102,9 @@
                 [toggleMask]="true"
                 fluid
               />
-              <label for="password">Yeni Şifre</label>
+              <label for="password">{{ t('profilePage.newPassword') }}</label>
             </p-floatlabel>
-            <app-field-errors for="password" label="Yeni şifre" />
+            <app-field-errors for="password" [label]="t('profilePage.newPassword')" />
           </div>
 
           <!-- Confirm Password -->
@@ -119,11 +117,11 @@
                 [feedback]="false"
                 fluid
               />
-              <label for="confirmPassword">Yeni Şifre Tekrar</label>
+              <label for="confirmPassword">{{ t('profilePage.confirmPassword') }}</label>
             </p-floatlabel>
             <app-field-errors
               for="confirmPassword"
-              label="Yeni şifre tekrar"
+              [label]="t('profilePage.confirmPassword')"
               [formErrorKeys]="['passwordMismatch']"
             />
           </div>
@@ -142,7 +140,7 @@
 
         <div class="flex justify-end">
           <p-button
-            label="Şifreyi Değiştir"
+            [label]="t('profilePage.changePasswordButton')"
             icon="pi pi-lock"
             type="submit"
             severity="warn"

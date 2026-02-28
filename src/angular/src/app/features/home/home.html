@@ -1,12 +1,12 @@
 <div class="p-6 max-w-5xl mx-auto">
   <!-- Welcome header -->
   <div class="mb-8">
-    <h1 class="text-3xl font-bold text-surface-900">Hoş Geldiniz, {{ greeting() }}!</h1>
-    <p class="text-surface-500 mt-1">KuyumSmart yönetim paneline giriş yaptınız.</p>
+    <h1 class="text-3xl font-bold text-surface-900">{{ t('home.welcome') }}, {{ greeting() }}!</h1>
+    <p class="text-surface-500 mt-1">{{ t('home.subtitle') }}</p>
   </div>
 
   <!-- Quick actions grid -->
-  <h2 class="font-semibold text-surface-600 mb-3 tracking-wide">Hızlı Erişim!</h2>
+  <h2 class="font-semibold text-surface-600 mb-3 tracking-wide">{{ t('home.quickAccess') }}</h2>
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     @for (action of quickActions(); track action.route) {

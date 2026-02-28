@@ -70,9 +70,7 @@ export class Tenants implements OnInit {
 
   // Filter options - Type-safe, local definitions
   readonly planOptions = computed(() =>
-    (
-      ['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]
-    ).map((plan) => ({
+    (['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]).map((plan) => ({
       label: getSubscriptionPlanDisplay(this.t, plan).label,
       value: plan,
     })),
@@ -80,7 +78,12 @@ export class Tenants implements OnInit {
 
   readonly statusOptions = computed(() =>
     (
-      ['Active', 'Overdue', 'Suspended', 'Inactive'] as const satisfies readonly SubscriptionStatus[]
+      [
+        'Active',
+        'Overdue',
+        'Suspended',
+        'Inactive',
+      ] as const satisfies readonly SubscriptionStatus[]
     ).map((status) => ({
       label: getSubscriptionStatusDisplay(this.t, status).label,
       value: status,
@@ -133,8 +136,8 @@ export class Tenants implements OnInit {
 
   deleteTenant(tenant: TenantDto): void {
     this.confirmation.confirmDelete(() => this.api.deleteTenant(tenant.id), {
-      header: 'Kiracıyı Sil',
-      message: `"${tenant.name}" kiracısını silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve tüm ilgili veriler (mağazalar, kullanıcılar, ürünler) silinecektir.`,
+      header: this.t('tenantList.deleteHeader'),
+      message: this.t('tenantList.deleteConfirm', { name: tenant.name }),
       onSuccess: () => this.tenantsTable.reload(),
     });
   }

@@ -1,7 +1,17 @@
-import { Component, DestroyRef, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TenantsClient, TenantDto } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
@@ -35,13 +45,14 @@ export class TenantFormDialog {
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly errorStore = inject(ErrorStore);
+  protected readonly t = injectT();
 
   visible = model.required<boolean>();
   tenant = input.required<TenantDto>();
   saved = output<void>();
 
   readonly loading = signal(false);
-  readonly dialogTitle = 'Kiracıyı Düzenle';
+  readonly dialogTitle = computed(() => this.t('tenantList.formTitle'));
 
   readonly tenantForm = this.fb.group({
     name: [null as string | null, [Validators.required, Validators.maxLength(200)]],
@@ -90,7 +101,7 @@ export class TenantFormDialog {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Kiracı başarıyla güncellendi');
+          this.messageHelper.success(this.t('tenantList.formUpdateSuccess'));
           this.visible.set(false);
           this.saved.emit();
         },

@@ -11,14 +11,16 @@
   <ng-template pTemplate="header">
     <app-dialog-header
       icon="pi-percentage"
-      title="Kar Marjını Düzenle"
+      [title]="t('categorySettings.editTitle')"
       [subtitle]="category()?.name"
     />
   </ng-template>
 
   <form [formGroup]="editForm" (ngSubmit)="onSave()">
     <div class="flex flex-col gap-2">
-      <label for="profitMargin" class="text-surface-900"> Özel Kar Marjı (%) </label>
+      <label for="profitMargin" class="text-surface-900">
+        {{ t('categorySettings.editLabel') }}
+      </label>
       <p-inputNumber
         id="profitMargin"
         formControlName="profitMargin"
@@ -35,8 +37,7 @@
 
     <p-message severity="warn" icon="pi pi-exclamation-triangle" class="mt-4">
       <div class="text-sm">
-        Bu değişiklik bu kategorideki <strong>tüm yeni ürünleri</strong> etkileyecektir. Mevcut
-        ürünlerin kar marjları değişmez.
+        {{ t('categorySettings.editWarning') }}
       </div>
     </p-message>
   </form>
@@ -44,14 +45,14 @@
   <ng-template pTemplate="footer">
     <div class="flex justify-end gap-2">
       <p-button
-        label="İptal"
+        [label]="t('common.cancel')"
         [outlined]="true"
         severity="secondary"
         (onClick)="onCancel()"
         [disabled]="loading()"
       />
       <p-button
-        label="Kaydet"
+        [label]="t('common.save')"
         icon="pi pi-check"
         (onClick)="onSave()"
         [loading]="loading()"

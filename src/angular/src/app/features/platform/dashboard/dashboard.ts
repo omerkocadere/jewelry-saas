@@ -140,30 +140,30 @@ export class Dashboard {
 
     return [
       {
-        title: 'Toplam Kiracı',
+        title: this.t('dashboard.totalTenants'),
         value: stats.totalTenants,
-        badge: { value: stats.newTenantsLast7Days, label: 'son 7 gün' },
+        badge: { value: stats.newTenantsLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-building',
         iconColor: 'emerald',
       },
       {
-        title: 'Toplam Kullanıcı',
+        title: this.t('dashboard.totalUsers'),
         value: stats.totalUsers,
-        badge: { value: stats.newUsersLast7Days, label: 'son 7 gün' },
+        badge: { value: stats.newUsersLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-users',
         iconColor: 'blue',
       },
       {
-        title: 'Toplam Mağaza',
+        title: this.t('dashboard.totalStores'),
         value: stats.totalStores,
-        subtitle: 'Tüm kiracılar',
+        subtitle: this.t('dashboard.allTenants'),
         icon: 'pi-shop',
         iconColor: 'purple',
       },
       {
-        title: 'Toplam Ürün',
+        title: this.t('dashboard.totalProducts'),
         value: stats.totalProducts,
-        subtitle: 'Tüm mağazalar',
+        subtitle: this.t('dashboard.allStores'),
         icon: 'pi-box',
         iconColor: 'orange',
       },
@@ -219,23 +219,27 @@ export class Dashboard {
       {
         title: `${getSubscriptionPlanDisplay(this.t, 'Basic').label}`,
         value: stats.basicPlanCount,
-        subtitle: `${total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0}% dağılım`,
+        subtitle: this.t('dashboard.distribution', {
+          percent: total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0,
+        }),
         icon: 'pi-shield',
         iconColor: 'slate',
       },
       {
         title: `${getSubscriptionPlanDisplay(this.t, 'Pro').label}`,
         value: stats.proPlanCount,
-        subtitle: `${total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0}% dağılım`,
+        subtitle: this.t('dashboard.distribution', {
+          percent: total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0,
+        }),
         icon: 'pi-star',
         iconColor: 'pink',
       },
       {
         title: `${getSubscriptionPlanDisplay(this.t, 'Enterprise').label}`,
         value: stats.enterprisePlanCount,
-        subtitle: `${
-          total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0
-        }% dağılım`,
+        subtitle: this.t('dashboard.distribution', {
+          percent: total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0,
+        }),
         icon: 'pi-crown',
         iconColor: 'indigo',
       },
@@ -248,7 +252,7 @@ export class Dashboard {
 
     return [
       {
-        name: 'Altın',
+        name: this.t('dashboard.gold'),
         code: 'XAU/TRY',
         rate: health.gold.haremRate ?? undefined,
         status: health.gold.haremStatus,
@@ -256,7 +260,7 @@ export class Dashboard {
         rejectionReason: health.gold.rejectionReason ?? undefined,
       },
       {
-        name: 'Dolar',
+        name: this.t('dashboard.dollar'),
         code: 'USD/TRY',
         rate: health.usd?.haremRate ?? undefined,
         status: health.usd?.haremStatus ?? 'Missing',
@@ -273,7 +277,7 @@ export class Dashboard {
     // Altinkaynak only provides Gold (XAU/TRY), not USD
     return [
       {
-        name: 'Altın',
+        name: this.t('dashboard.gold'),
         code: 'XAU/TRY',
         rate: health.gold.altinkaynakRate ?? undefined,
         status: health.gold.altinkaynakStatus,
@@ -305,8 +309,8 @@ export class Dashboard {
     if (!stats) return null;
 
     return {
-      title: 'Aylık Kiracı Kayıtları',
-      subtitle: 'Son 12 ay',
+      title: this.t('dashboard.monthlyTenants'),
+      subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyTenantRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'emerald',
     };
@@ -317,8 +321,8 @@ export class Dashboard {
     if (!stats) return null;
 
     return {
-      title: 'Aylık Kullanıcı Kayıtları',
-      subtitle: 'Son 12 ay',
+      title: this.t('dashboard.monthlyUsers'),
+      subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyUserRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'sky',
     };
@@ -343,19 +347,19 @@ export class Dashboard {
     switch (status) {
       case 'Healthy':
         return {
-          label: 'Sağlıklı',
+          label: this.t('dashboard.healthHealthy'),
           severity: 'success',
           icon: 'pi pi-check-circle',
         };
       case 'Degraded':
         return {
-          label: 'Sınırlı',
+          label: this.t('dashboard.healthDegraded'),
           severity: 'warn',
           icon: 'pi pi-exclamation-triangle',
         };
       case 'Unhealthy':
         return {
-          label: 'Sağlıksız',
+          label: this.t('dashboard.healthUnhealthy'),
           severity: 'danger',
           icon: 'pi pi-times-circle',
         };
@@ -363,7 +367,7 @@ export class Dashboard {
         // Exhaustiveness check - TypeScript will error if new status added
         status satisfies never;
         return {
-          label: 'Bilinmiyor',
+          label: this.t('dashboard.healthUnknown'),
           severity: 'warn',
           icon: 'pi pi-question-circle',
         };

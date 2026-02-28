@@ -130,31 +130,36 @@ export class SubscriptionView {
   // Tab configuration based on role
   tabs = computed(() => {
     const baseTabs = [
-      { label: 'Genel Bakış', value: 0, icon: 'pi-home', disabled: false },
-      { label: 'Ödeme Geçmişi', value: 1, icon: 'pi-credit-card', disabled: false },
+      { label: this.t('subscriptionView.tabOverview'), value: 0, icon: 'pi-home', disabled: false },
+      {
+        label: this.t('subscriptionView.tabPaymentHistory'),
+        value: 1,
+        icon: 'pi-credit-card',
+        disabled: false,
+      },
     ];
 
     if (this.sessionStore.isSuperAdmin()) {
       baseTabs.push(
         {
-          label: 'Dönem Geçmişi',
+          label: this.t('subscriptionView.tabPeriodHistory'),
           value: 2,
           icon: 'pi-calendar',
           disabled: false,
         },
         {
-          label: 'Ödeme Kaydet',
+          label: this.t('subscriptionView.tabRecordPayment'),
           value: 3,
           icon: 'pi-money-bill',
           disabled: false,
         },
         {
-          label: 'Plan Değiştir',
+          label: this.t('subscriptionView.tabChangePlan'),
           value: 4,
           icon: 'pi-arrow-up',
           disabled: false,
         },
-        { label: 'İşlemler', value: 5, icon: 'pi-cog', disabled: false },
+        { label: this.t('subscriptionView.tabActions'), value: 5, icon: 'pi-cog', disabled: false },
       );
     }
 
@@ -233,17 +238,17 @@ export class SubscriptionView {
     {
       label: getSubscriptionPlanDisplay(this.t, 'Basic').label,
       value: 'Basic' as SubscriptionPlan,
-      description: '1 kullanıcı, 1 mağaza, 100 ürün',
+      description: this.t('subscriptionView.planDescBasic'),
     },
     {
       label: getSubscriptionPlanDisplay(this.t, 'Pro').label,
       value: 'Pro' as SubscriptionPlan,
-      description: '5 kullanıcı, 3 mağaza, 1000 ürün',
+      description: this.t('subscriptionView.planDescPro'),
     },
     {
       label: getSubscriptionPlanDisplay(this.t, 'Enterprise').label,
       value: 'Enterprise' as SubscriptionPlan,
-      description: 'Sınırsız kullanıcı, mağaza ve ürün',
+      description: this.t('subscriptionView.planDescEnterprise'),
     },
   ]);
 
@@ -373,7 +378,7 @@ export class SubscriptionView {
   // Helper: Validate tenant ID for modal mode actions
   private validateTenantId(): boolean {
     if (this.isModal() && this.tenantId() == null) {
-      this.messageHelper.error('Geçersiz kiracı. Lütfen bir kiracı seçin ve tekrar deneyin.');
+      this.messageHelper.error(this.t('subscriptionView.invalidTenant'));
       return false;
     }
     return true;
@@ -398,7 +403,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Abonelik oluşturuldu');
+          this.messageHelper.success(this.t('subscriptionView.createSuccess'));
           this.createForm.reset();
           this.subscriptionResource.reload();
           this.succeeded.emit();
@@ -428,7 +433,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Ödeme kaydedildi');
+          this.messageHelper.success(this.t('subscriptionView.paymentRecorded'));
           this.paymentForm.reset({ paymentMethod: 'Manual' });
           this.subscriptionResource.reload();
           this.succeeded.emit();
@@ -438,7 +443,7 @@ export class SubscriptionView {
 
   upgradePlan() {
     if (!this.upgradeForm.value.newPlan && !this.upgradeForm.value.newBillingCycle) {
-      this.messageHelper.error('En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü)');
+      this.messageHelper.error(this.t('subscriptionView.upgradeError'));
       return;
     }
 
@@ -458,7 +463,7 @@ export class SubscriptionView {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.messageHelper.success('Abonelik güncellendi');
+          this.messageHelper.success(this.t('subscriptionView.updateSuccess'));
           this.subscriptionResource.reload();
           this.succeeded.emit();
           // Don't reset form - constructor will repopulate it after reload
@@ -476,14 +481,14 @@ export class SubscriptionView {
       () =>
         this.client.cancelSubscription({
           tenantId: this.tenantId() ?? 0,
-          reason: 'Admin tarafından iptal edildi',
+          reason: this.t('subscriptionView.cancelReason'),
         }),
       {
-        header: 'Abonelik İptal',
-        message: 'Abonelik dönem sonunda iptal edilecek. Devam edilsin mi?',
+        header: this.t('subscriptionView.cancelTitle'),
+        message: this.t('subscriptionView.cancelConfirm'),
         icon: 'pi pi-exclamation-triangle',
         acceptSeverity: 'danger',
-        successMessage: 'Abonelik iptal edildi',
+        successMessage: this.t('subscriptionView.cancelSuccess'),
         onSuccess: () => {
           this.subscriptionResource.reload();
           this.succeeded.emit();

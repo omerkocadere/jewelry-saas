@@ -2,8 +2,8 @@ import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { injectT } from '@core/i18n';
-import { SessionStore, SubscriptionStore } from '@core/state';
 import { getMenuItems } from '@core/layout/menu-items';
+import { SessionStore, SubscriptionStore } from '@core/state';
 
 export interface QuickAction {
   label: string;
@@ -32,7 +32,7 @@ export class Home {
 
   readonly greeting = computed(() => {
     const user = this.sessionStore.user();
-    return user?.firstName || user?.email?.split('@')[0] || 'Kullanıcı';
+    return user?.firstName || user?.email?.split('@')[0] || this.t('home.userFallback');
   });
 
   readonly quickActions = computed<QuickAction[]>(() => {
