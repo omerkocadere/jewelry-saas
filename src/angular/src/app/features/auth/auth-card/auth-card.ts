@@ -27,10 +27,10 @@ export class AuthCard {
   readonly currentLang = this.languageService.currentLang;
 
   /** Language options — labels always in native language, never translated. */
-  readonly languageOptions: { label: string; value: SupportedLang; iso: string }[] = [
-    { label: 'Türkçe', value: 'tr', iso: 'tr' },
-    { label: 'English', value: 'en', iso: 'us' },
-    { label: 'Deutsch', value: 'de', iso: 'de' },
+  readonly languageOptions: { label: string; value: SupportedLang; flagCode: string }[] = [
+    { label: 'Türkçe', value: 'tr', flagCode: 'tr' },
+    { label: 'English', value: 'en', flagCode: 'us' },
+    { label: 'Deutsch', value: 'de', flagCode: 'de' },
   ];
 
   switchLanguage(lang: SupportedLang): void {

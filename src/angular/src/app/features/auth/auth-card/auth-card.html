@@ -38,11 +38,12 @@
             >
               <div class="flex items-center gap-1.5 text-xs font-medium">
                 <img
-                  [src]="'https://flagcdn.com/20x15/' + lang.iso + '.png'"
-                  [srcset]="'https://flagcdn.com/40x30/' + lang.iso + '.png 2x'"
+                  [src]="'assets/flags/' + lang.flagCode + '.png'"
+                  [srcset]="'assets/flags/' + lang.flagCode + '@2x.png 2x'"
                   width="16"
                   height="12"
-                  [alt]="lang.iso"
+                  alt=""
+                  aria-hidden="true"
                   class="rounded-sm"
                 />
                 <span>{{ lang.label }}</span>

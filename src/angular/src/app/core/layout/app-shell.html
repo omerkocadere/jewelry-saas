@@ -145,7 +145,6 @@
                   <a
                     [routerLink]="child.routerLink"
                     routerLinkActive="bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
-                    [routerLinkActiveOptions]="{ exact: true }"
                     class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 transition-colors shrink-0"
                     (click)="navigate(child.routerLink!)"
                   >
@@ -161,7 +160,6 @@
           <a
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
-            [routerLinkActiveOptions]="{ exact: true }"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0"
             (click)="navigate(item.routerLink!)"
           >
@@ -240,7 +238,6 @@
           <a
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
-            [routerLinkActiveOptions]="{ exact: true }"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
             [title]="sidebarCollapsed() ? item.label : ''"
           >

@@ -44,7 +44,7 @@ Clean, crisp blue-gray scale that makes gold and semantic colors pop. Feels like
 
 ## 4. Spacing & Composition
 
-- _Shadow:_ `shadow-sm` only — luxury through space, not decoration.
+- _Shadow:_ Default surfaces use `shadow-sm` — luxury through space, not decoration. Larger shadows (e.g. `shadow-md`–`shadow-xl`) are reserved for high-emphasis surfaces only, such as auth/hero cards.
 - _Border Radius:_ `0.75rem` for cards/panels, `0.375rem` for small elements.
 - _Padding:_ Generous. Data should rest, not crowd.
 

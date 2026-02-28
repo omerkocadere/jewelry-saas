@@ -164,11 +164,12 @@
           >
             <div class="flex items-center gap-2">
               <img
-                [src]="'https://flagcdn.com/20x15/' + option.iso + '.png'"
-                [srcset]="'https://flagcdn.com/40x30/' + option.iso + '.png 2x'"
+                [src]="'assets/flags/' + option.flagCode + '.png'"
+                [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
                 width="20"
                 height="15"
-                [alt]="option.iso"
+                alt=""
+                aria-hidden="true"
                 class="rounded-sm"
               />
               <span>{{ option.label }}</span>
