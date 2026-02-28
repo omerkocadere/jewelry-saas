@@ -6,25 +6,25 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.TenantId.Invalid"])
-            .WithName(_ => localizer["PropertyName.TenantId"]);
+            .WithMessage(localizer["Validation.TenantId.Invalid"])
+            .WithName(localizer["PropertyName.TenantId"]);
 
         RuleFor(x => x.Amount)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.Payment.Amount.Invalid"])
-            .WithName(_ => localizer["PropertyName.Amount"]);
+            .WithMessage(localizer["Validation.Payment.Amount.Invalid"])
+            .WithName(localizer["PropertyName.Amount"]);
 
         // PeriodCount validation (Industry standard: Monthly max 36 months, Yearly max 3 years)
         RuleFor(x => x.PeriodCount)
             .GreaterThan(0)
             .LessThanOrEqualTo(36)
-            .WithMessage(_ => localizer["Validation.Payment.PeriodCount.TooLarge"])
-            .WithName(_ => localizer["PropertyName.PeriodCount"]);
+            .WithMessage(localizer["Validation.Payment.PeriodCount.TooLarge"])
+            .WithName(localizer["PropertyName.PeriodCount"]);
 
         RuleFor(x => x.PaymentMethod)
             .IsInEnum()
-            .WithMessage(_ => localizer["Validation.PaymentMethod.Invalid"])
-            .WithName(_ => localizer["PropertyName.PaymentMethod"]);
+            .WithMessage(localizer["Validation.PaymentMethod.Invalid"])
+            .WithName(localizer["PropertyName.PaymentMethod"]);
 
         RuleFor(x => x.TransactionReference).MaximumLength(100).When(x => x.TransactionReference is not null);
 

@@ -6,7 +6,7 @@ public class GetProductByIdQueryValidator : AbstractValidator<GetProductByIdQuer
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.Product.Id.Invalid"])
-            .WithName(_ => localizer["PropertyName.Id"]);
+            .WithMessage(localizer["Validation.Product.Id.Invalid"])
+            .WithName(localizer["PropertyName.Id"]);
     }
 }

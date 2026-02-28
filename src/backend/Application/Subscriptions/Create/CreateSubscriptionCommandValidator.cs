@@ -6,17 +6,17 @@ public sealed class CreateSubscriptionCommandValidator : AbstractValidator<Creat
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.TenantId.Invalid"])
-            .WithName(_ => localizer["PropertyName.TenantId"]);
+            .WithMessage(localizer["Validation.TenantId.Invalid"])
+            .WithName(localizer["PropertyName.TenantId"]);
 
         RuleFor(x => x.Plan)
             .IsInEnum()
-            .WithMessage(_ => localizer["Validation.Subscription.Plan.Invalid"])
-            .WithName(_ => localizer["PropertyName.NewPlan"]);
+            .WithMessage(localizer["Validation.Subscription.Plan.Invalid"])
+            .WithName(localizer["PropertyName.NewPlan"]);
 
         RuleFor(x => x.BillingCycle)
             .IsInEnum()
-            .WithMessage(_ => localizer["Validation.Subscription.BillingCycle.Invalid"])
-            .WithName(_ => localizer["PropertyName.NewBillingCycle"]);
+            .WithMessage(localizer["Validation.Subscription.BillingCycle.Invalid"])
+            .WithName(localizer["PropertyName.NewBillingCycle"]);
     }
 }

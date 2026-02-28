@@ -6,12 +6,12 @@ public class EncodeShortCodeCommandValidator : AbstractValidator<EncodeShortCode
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.TenantId.Invalid"])
-            .WithName(_ => localizer["PropertyName.TenantId"]);
+            .WithMessage(localizer["Validation.TenantId.Invalid"])
+            .WithName(localizer["PropertyName.TenantId"]);
 
         RuleFor(x => x.ProductId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.Product.Id.Invalid"])
-            .WithName(_ => localizer["PropertyName.ProductId"]);
+            .WithMessage(localizer["Validation.Product.Id.Invalid"])
+            .WithName(localizer["PropertyName.ProductId"]);
     }
 }

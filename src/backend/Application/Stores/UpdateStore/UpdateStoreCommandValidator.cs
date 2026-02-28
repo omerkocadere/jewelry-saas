@@ -6,11 +6,11 @@ public class UpdateStoreCommandValidator : AbstractValidator<UpdateStoreCommand>
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.Store.Id.Invalid"])
-            .WithName(_ => localizer["PropertyName.Id"]);
+            .WithMessage(localizer["Validation.Store.Id.Invalid"])
+            .WithName(localizer["PropertyName.Id"]);
 
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(_ => localizer["PropertyName.Name"]);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.Name"]);
 
-        RuleFor(x => x.Description).MaximumLength(1000).WithName(_ => localizer["PropertyName.Description"]);
+        RuleFor(x => x.Description).MaximumLength(1000).WithName(localizer["PropertyName.Description"]);
     }
 }

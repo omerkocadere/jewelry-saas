@@ -7,14 +7,14 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
 {
     public RegisterUserCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.StoreName).NotEmpty().MaximumLength(200).WithName(_ => localizer["PropertyName.StoreName"]);
+        RuleFor(x => x.StoreName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.StoreName"]);
 
         RuleFor(x => x.Email)
             .NotEmpty()
             .EmailAddress()
             .MaximumLength(256)
-            .WithName(_ => localizer["PropertyName.Email"]);
+            .WithName(localizer["PropertyName.Email"]);
 
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(_ => localizer["PropertyName.Password"]);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
     }
 }

@@ -9,19 +9,19 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.Tenant.Id.Invalid"])
-            .WithName(_ => localizer["PropertyName.Id"]);
+            .WithMessage(localizer["Validation.Tenant.Id.Invalid"])
+            .WithName(localizer["PropertyName.Id"]);
 
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(_ => localizer["PropertyName.Name"]);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.Name"]);
 
-        RuleFor(x => x.Description).MaximumLength(1000).WithName(_ => localizer["PropertyName.Description"]);
+        RuleFor(x => x.Description).MaximumLength(1000).WithName(localizer["PropertyName.Description"]);
 
         RuleFor(x => x.ContactEmail)
             .MaximumLength(255)
             .EmailAddress()
             .When(x => !string.IsNullOrEmpty(x.ContactEmail))
-            .WithName(_ => localizer["PropertyName.ContactEmail"]);
+            .WithName(localizer["PropertyName.ContactEmail"]);
 
-        RuleFor(x => x.ContactPhone).MaximumLength(50).WithName(_ => localizer["PropertyName.ContactPhone"]);
+        RuleFor(x => x.ContactPhone).MaximumLength(50).WithName(localizer["PropertyName.ContactPhone"]);
     }
 }

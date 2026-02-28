@@ -8,6 +8,6 @@ public class GetDeletedProductsQueryValidator : AbstractValidator<GetDeletedProd
         RuleFor(x => x.SearchTerm)
             .MinimumLength(2)
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithName(_ => localizer["PropertyName.SearchTerm"]);
+            .WithName(localizer["PropertyName.SearchTerm"]);
     }
 }

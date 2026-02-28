@@ -6,7 +6,7 @@ public sealed class RemoveTenantCategorySettingCommandValidator : AbstractValida
     {
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.CategoryId.Invalid"])
-            .WithName(_ => localizer["PropertyName.CategoryId"]);
+            .WithMessage(localizer["Validation.CategoryId.Invalid"])
+            .WithName(localizer["PropertyName.CategoryId"]);
     }
 }

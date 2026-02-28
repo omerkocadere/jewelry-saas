@@ -4,8 +4,8 @@ public sealed class ResetUserPasswordCommandValidator : AbstractValidator<ResetU
 {
     public ResetUserPasswordCommandValidator(IValidationLocalizer localizer)
     {
-        RuleFor(x => x.UserId).NotEmpty().WithName(_ => localizer["PropertyName.UserId"]);
+        RuleFor(x => x.UserId).NotEmpty().WithName(localizer["PropertyName.UserId"]);
 
-        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(6).WithName(_ => localizer["PropertyName.NewPassword"]);
+        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.NewPassword"]);
     }
 }

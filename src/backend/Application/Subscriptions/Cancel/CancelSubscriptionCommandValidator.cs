@@ -6,12 +6,12 @@ public sealed class CancelSubscriptionCommandValidator : AbstractValidator<Cance
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.TenantId.Invalid"])
-            .WithName(_ => localizer["PropertyName.TenantId"]);
+            .WithMessage(localizer["Validation.TenantId.Invalid"])
+            .WithName(localizer["PropertyName.TenantId"]);
 
         RuleFor(x => x.Reason)
             .MaximumLength(1000)
             .When(x => x.Reason is not null)
-            .WithName(_ => localizer["PropertyName.Reason"]);
+            .WithName(localizer["PropertyName.Reason"]);
     }
 }

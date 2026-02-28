@@ -6,7 +6,7 @@ public sealed class ImpersonateUserCommandValidator : AbstractValidator<Imperson
     {
         RuleFor(x => x.UserId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.User.Id.Invalid"])
-            .WithName(_ => localizer["PropertyName.UserId"]);
+            .WithMessage(localizer["Validation.User.Id.Invalid"])
+            .WithName(localizer["PropertyName.UserId"]);
     }
 }

@@ -8,6 +8,6 @@ public class GetAllTenantsQueryValidator : AbstractValidator<GetAllTenantsQuery>
         RuleFor(x => x.SearchTerm)
             .MinimumLength(3)
             .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithName(_ => localizer["PropertyName.SearchTerm"]);
+            .WithName(localizer["PropertyName.SearchTerm"]);
     }
 }

@@ -10,14 +10,14 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         var options = imageOptions.Value;
 
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(_ => localizer["PropertyName.Code"]);
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
 
         RuleFor(x => x.Purity)
             .IsInEnum()
-            .WithMessage(_ => localizer["Validation.Purity.Invalid"])
-            .WithName(_ => localizer["PropertyName.Purity"]);
+            .WithMessage(localizer["Validation.Purity.Invalid"])
+            .WithName(localizer["PropertyName.Purity"]);
 
-        RuleFor(x => x.WeightInGrams).GreaterThan(0).WithName(_ => localizer["PropertyName.WeightInGrams"]);
+        RuleFor(x => x.WeightInGrams).GreaterThan(0).WithName(localizer["PropertyName.WeightInGrams"]);
 
         RuleFor(x => x.Cost)
             .InclusiveBetween(0m, 1m)
@@ -32,34 +32,34 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                         KaratPurity.GetDisplayString(command.Purity)
                     )
             )
-            .WithName(_ => localizer["PropertyName.Cost"]);
+            .WithName(localizer["PropertyName.Cost"]);
 
-        RuleFor(x => x.ProfitMargin).GreaterThan(0).WithName(_ => localizer["PropertyName.ProfitMargin"]);
+        RuleFor(x => x.ProfitMargin).GreaterThan(0).WithName(localizer["PropertyName.ProfitMargin"]);
 
-        RuleFor(x => x.Description).MaximumLength(500).WithName(_ => localizer["PropertyName.Description"]);
+        RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.CategoryId.Required"])
-            .WithName(_ => localizer["PropertyName.CategoryId"]);
+            .WithMessage(localizer["Validation.CategoryId.Required"])
+            .WithName(localizer["PropertyName.CategoryId"]);
 
         RuleFor(x => x.StoreId)
             .GreaterThan(0)
-            .WithMessage(_ => localizer["Validation.StoreId.Required"])
-            .WithName(_ => localizer["PropertyName.StoreId"]);
+            .WithMessage(localizer["Validation.StoreId.Required"])
+            .WithName(localizer["PropertyName.StoreId"]);
 
         RuleFor(x => x.State)
             .IsInEnum()
-            .WithMessage(_ => localizer["Validation.Product.State.Invalid"])
-            .WithName(_ => localizer["PropertyName.State"]);
+            .WithMessage(localizer["Validation.Product.State.Invalid"])
+            .WithName(localizer["PropertyName.State"]);
 
-        RuleFor(x => x.IsPublic).NotNull().WithName(_ => localizer["PropertyName.IsPublic"]);
+        RuleFor(x => x.IsPublic).NotNull().WithName(localizer["PropertyName.IsPublic"]);
 
         // Gorsel dogrulama (gorseller saglandiginda)
         RuleFor(x => x.Images)
             .Must(images => images == null || images.Count <= options.MaxImageCount)
-            .WithMessage(_ => localizer.Format("Validation.Product.Images.MaxCount", options.MaxImageCount))
-            .WithName(_ => localizer["PropertyName.Images"]);
+            .WithMessage(localizer.Format("Validation.Product.Images.MaxCount", options.MaxImageCount))
+            .WithName(localizer["PropertyName.Images"]);
 
         RuleForEach(x => x.Images)
             .ChildRules(image =>
@@ -71,7 +71,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                         localizer.Format("Validation.Product.Image.MaxSize", options.MaxFileSizeBytes / 1024 / 1024)
                     );
 
-                image.RuleFor(f => f.FileName).MaximumLength(255).WithName(_ => localizer["PropertyName.FileName"]);
+                image.RuleFor(f => f.FileName).MaximumLength(255).WithName(localizer["PropertyName.FileName"]);
 
                 image
                     .RuleFor(f => f.FileName)
@@ -90,7 +90,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                 image
                     .RuleFor(f => f.ContentType)
                     .Must(contentType => contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-                    .WithMessage(_ => localizer["Validation.Product.Image.ContentType.Invalid"]);
+                    .WithMessage(localizer["Validation.Product.Image.ContentType.Invalid"]);
             });
     }
 }
