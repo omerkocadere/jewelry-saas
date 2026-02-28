@@ -3,7 +3,7 @@
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
     @if (sessionStore.isTenantAdmin()) {
       <ng-template #actions>
-        <p-button [label]="t('productList.newProduct')" icon="pi pi-plus" (onClick)="openCreateDialog()" />
+        <p-button [label]="t('productList.newProduct')" severity="success" icon="pi pi-plus" (onClick)="openCreateDialog()" />
       </ng-template>
     }
   </app-page-header>

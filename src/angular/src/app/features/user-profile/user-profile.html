@@ -147,7 +147,6 @@
             [label]="t('profilePage.changePasswordButton')"
             icon="pi pi-lock"
             type="submit"
-            severity="warn"
             [loading]="passwordResetLoading()"
           />
         </div>
@@ -164,7 +163,7 @@
       <div class="flex flex-wrap gap-3">
         @for (option of languageOptions; track option.value) {
           <p-button
-            [severity]="currentLang() === option.value ? 'warn' : 'secondary'"
+            [severity]="currentLang() === option.value ? 'primary' : 'secondary'"
             [variant]="currentLang() === option.value ? undefined : 'outlined'"
             (onClick)="onLanguageChange(option.value)"
             styleClass="rounded-xl font-medium transition-all"

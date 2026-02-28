@@ -34,7 +34,12 @@ import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
-import { languageInterceptor, LanguageService, TranslocoHttpLoader, TranslocoTitleStrategy } from './core/i18n';
+import {
+  languageInterceptor,
+  LanguageService,
+  TranslocoHttpLoader,
+  TranslocoTitleStrategy,
+} from './core/i18n';
 import { credentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
@@ -47,21 +52,97 @@ registerLocaleData(localeTr, 'tr-TR');
 registerLocaleData(localeEn, 'en-US');
 registerLocaleData(localeDe, 'de-DE');
 
-// Custom preset with amber/yellow as primary color (jewelry theme)
+// Custom premium preset with Muted Gold / Champagne as primary color (Luxury jewelry theme)
 const KuyumPreset = definePreset(Aura, {
+  primitive: {
+    // Info: Slate/Teal-ish blue instead of pure neon blue
+    blue: {
+      50: '#f4f6f8',
+      100: '#e4e8ec',
+      200: '#cbd4dc',
+      300: '#a7b6c5',
+      400: '#7c94a8',
+      500: '#5e7a90',
+      600: '#4a6276',
+      700: '#3d4f61',
+      800: '#354351',
+      900: '#2f3944',
+      950: '#1e252c',
+    },
+    // Success: Soft Sage/Olive green instead of toxic neon green
+    green: {
+      50: '#f5f7f5',
+      100: '#e5ebe5',
+      200: '#ccd8cc',
+      300: '#aabda9',
+      400: '#84a083',
+      500: '#678666',
+      600: '#506b4f',
+      700: '#415540',
+      800: '#364635',
+      900: '#2d3b2c',
+      950: '#172117',
+    },
+    // Warn: Ochre/Bronze instead of harsh yellow (complements our Champagne primary)
+    orange: {
+      50: '#fcf9f2',
+      100: '#f7f0e1',
+      200: '#efdfc0',
+      300: '#dfbc89',
+      400: '#d09e5b',
+      500: '#c28131',
+      600: '#ab6326',
+      700: '#8f4a23',
+      800: '#733b21',
+      900: '#5f321e',
+      950: '#36180d',
+    },
+    // Danger/Error: Muted Rose/Burgundy instead of screaming traffic-light red
+    red: {
+      50: '#fdf4f4',
+      100: '#fce6e6',
+      200: '#fad1d1',
+      300: '#f5b0b0',
+      400: '#eb8686',
+      500: '#dd6262',
+      600: '#c84343',
+      700: '#a83333',
+      800: '#8b2d2d',
+      900: '#752b2b',
+      950: '#3f1111',
+    },
+  },
   semantic: {
     primary: {
-      50: '{amber.50}',
-      100: '{amber.100}',
-      200: '{amber.200}',
-      300: '{amber.300}',
-      400: '{amber.400}',
-      500: '{amber.500}',
-      600: '{amber.600}',
-      700: '{amber.700}',
-      800: '{amber.800}',
-      900: '{amber.900}',
-      950: '{amber.950}',
+      50: '#faf9f8',
+      100: '#f3f0ea',
+      200: '#e5ddd3',
+      300: '#d3c4b3',
+      400: '#bfa38b',
+      500: '#af8c6d',
+      600: '#9d765b',
+      700: '#83604b',
+      800: '#6c5141',
+      900: '#594438',
+      950: '#32251e',
+    },
+    colorScheme: {
+      light: {
+        surface: {
+          0: '#ffffff',
+          50: '#faf9f8',
+          100: '#f4f3f1',
+          200: '#e8e6e1',
+          300: '#dcd9d1',
+          400: '#cecac1',
+          500: '#bfbab0',
+          600: '#a39f96',
+          700: '#87837b',
+          800: '#6b6861',
+          900: '#4f4d48',
+          950: '#2a2826',
+        },
+      },
     },
   },
 });

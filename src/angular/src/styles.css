@@ -8,7 +8,15 @@
 @theme {
   /* Custom width values for extra-large layouts */
   --container-9xl: 110rem; /* 1260px at base 14px */
+  
+  /* Premium Typography */
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Playfair Display', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+
+  /* Custom Premium Colors */
+  --color-stone-900: #1e1e24;
 }
+
 /* Use Tailwind's base layer to set global typography defaults */
 @layer base {
   html {
@@ -25,7 +33,12 @@
 
   body {
     line-height: normal;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-      'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+    font-family: var(--font-sans);
+    color: var(--color-stone-900);
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-serif);
+    font-weight: 500;
   }
 }
