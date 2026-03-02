@@ -15,7 +15,7 @@ import { InputMask } from 'primeng/inputmask';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
-import { finalize } from 'rxjs';
+import { finalize, switchMap, tap } from 'rxjs';
 import { InfoRequest, UpdateUserProfileCommand, UsersClient } from '../../core/api/api-client';
 
 @Component({
@@ -112,13 +112,14 @@ export class UserProfile {
 
     this.apiClient
       .updateProfile(command)
-      .pipe(finalize(() => this.profileLoading.set(false)))
+      .pipe(
+        tap(() => this.messageHelper.success(this.t('profilePage.updateSuccess'))),
+        switchMap(() => this.authService.fetchCurrentUserProfile()),
+        tap(() => this.authService.broadcastSessionUpdate()),
+        finalize(() => this.profileLoading.set(false)),
+      )
       .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('profilePage.updateSuccess'));
-          // Single API call: Updates SessionStore, which auto-updates userProfile signal & form
-          this.authService.fetchCurrentUserProfile().subscribe();
-        },
+        error: () => this.messageHelper.error(this.t('profilePage.updateError')),
       });
   }
 

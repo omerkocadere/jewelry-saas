@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { ImpersonationClient } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
-import { Observable, catchError, map, switchMap, tap, throwError } from 'rxjs';
+import { Observable, map, switchMap, tap } from 'rxjs';
 import { AuthService } from './auth.service';
 
 /**
@@ -40,9 +40,11 @@ export class ImpersonationService {
   impersonate(userId: number): Observable<void> {
     return this.apiClient.impersonateUser(userId).pipe(
       switchMap(() => this.authService.fetchCurrentUserProfile()),
-      tap(() => this.router.navigate(['/'])),
+      tap(() => {
+        this.authService.broadcastSessionUpdate();
+        this.router.navigate(['/']);
+      }),
       map(() => void 0),
-      catchError((err) => throwError(() => err)),
     );
   }
 
@@ -57,6 +59,7 @@ export class ImpersonationService {
       .pipe(switchMap(() => this.authService.fetchCurrentUserProfile()))
       .subscribe({
         next: () => {
+          this.authService.broadcastSessionUpdate();
           this.router.navigate(['/platform/tenants']);
         },
         error: () => {

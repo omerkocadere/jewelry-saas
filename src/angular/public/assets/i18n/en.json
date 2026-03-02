@@ -475,6 +475,7 @@
     "changePasswordButton": "Change Password",
     "emailChanged": "Email changed. Please sign in again.",
     "updateSuccess": "Profile updated successfully",
+    "updateError": "Failed to update the profile. Please try again.",
     "passwordChanged": "Password changed. Please sign in again.",
     "languageSection": "Language Settings",
     "languageSaved": "Language preference saved",

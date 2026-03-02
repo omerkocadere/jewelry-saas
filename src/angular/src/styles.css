@@ -36,9 +36,4 @@
     font-family: var(--font-sans);
     color: var(--color-stone-900);
   }
-
-  h1 {
-    font-family: var(--font-serif);
-    font-weight: 500;
-  }
 }

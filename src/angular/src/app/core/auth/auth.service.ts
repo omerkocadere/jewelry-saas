@@ -9,6 +9,7 @@ import {
 import { LanguageService } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
+import { CrossTabAuthChannel } from './cross-tab-auth.channel';
 
 /**
  * Authentication Service — Cookie-based
@@ -26,6 +27,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   private readonly languageService = inject(LanguageService);
+  private readonly crossTab = inject(CrossTabAuthChannel);
 
   /**
    * Prevents the interceptor from triggering on 401 responses during APP_INITIALIZER.
@@ -36,12 +38,15 @@ export class AuthService {
 
   /**
    * Concurrent 401 guard — prevents N simultaneous 401 responses from calling logout() N times.
-   * Since the logout() endpoint is AllowAnonymous, there is no risk of an infinite loop;
-   * this guard only prevents unnecessary repeated calls.
+   * Also prevents interceptor from triggering during remote logout handling.
    * It is reset when login() succeeds.
    */
   readonly #loggingOut = signal(false);
   readonly isLoggingOut = this.#loggingOut.asReadonly();
+
+  constructor() {
+    this.listenCrossTab();
+  }
 
   /**
    * Session restore at app startup.
@@ -65,10 +70,9 @@ export class AuthService {
    */
   login(request: LoginRequest): Observable<UserProfileDto> {
     return this.apiClient.login(request, true).pipe(
-      tap(() => {
-        this.#loggingOut.set(false);
-      }),
+      tap(() => this.#loggingOut.set(false)),
       switchMap(() => this.fetchCurrentUserProfile()),
+      tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
     );
   }
 
@@ -88,13 +92,13 @@ export class AuthService {
     if (this.#loggingOut()) return;
     this.#loggingOut.set(true);
 
+    this.crossTab.broadcast({ type: 'LOGOUT' });
     this.sessionStore.clearSession();
     this.router.navigate(['/login']);
-    this.apiClient.logout().subscribe({
-      error: () => {
-        /* Intentional no-op: cookie expires naturally via sliding expiration */
-      },
-    });
+    this.apiClient
+      .logout()
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
   }
 
   /**
@@ -109,5 +113,47 @@ export class AuthService {
         this.languageService.syncFromProfile(profile.preferredLanguage);
       }),
     );
+  }
+
+  /**
+   * Notifies other tabs that the session has changed (profile update, impersonation, etc.).
+   * Called by components/services after a successful local state change.
+   */
+  broadcastSessionUpdate(): void {
+    this.crossTab.broadcast({ type: 'SESSION_UPDATED' });
+  }
+
+  private listenCrossTab(): void {
+    this.crossTab.messages$.subscribe((msg) => {
+      if (this.#initializing()) return;
+
+      switch (msg.type) {
+        case 'LOGIN':
+        case 'SESSION_UPDATED':
+          // Reset loggingOut — a remote login invalidates any prior logout state on this tab.
+          this.#loggingOut.set(false);
+          this.handleRemoteSessionChange();
+          break;
+        case 'LOGOUT':
+          if (this.#loggingOut()) return;
+          this.#loggingOut.set(true);
+          this.sessionStore.clearSession();
+          this.router.navigate(['/login']);
+          break;
+      }
+    });
+  }
+
+  /** Another tab logged in or updated session — refresh local profile from backend. */
+  private handleRemoteSessionChange(): void {
+    this.fetchCurrentUserProfile()
+      .pipe(catchError(() => EMPTY))
+      .subscribe(() => {
+        // If this tab is still on a guest page (login/register), redirect to home
+        const url = this.router.url;
+        if (url.startsWith('/login') || url.startsWith('/register')) {
+          this.router.navigate(['/home']);
+        }
+      });
   }
 }

@@ -474,6 +474,7 @@
     "changePasswordButton": "Passwort ändern",
     "emailChanged": "E-Mail geändert. Bitte melden Sie sich erneut an.",
     "updateSuccess": "Profil erfolgreich aktualisiert",
+    "updateError": "Profil konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     "passwordChanged": "Passwort geändert. Bitte melden Sie sich erneut an.",
     "languageSection": "Spracheinstellungen",
     "languageSaved": "Spracheinstellung gespeichert",

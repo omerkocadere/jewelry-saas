@@ -31,6 +31,7 @@ export const authInterceptor: HttpInterceptorFn = (
       if (
         error.status === HttpStatusCode.Unauthorized &&
         !authService.isInitializing() &&
+        !authService.isLoggingOut() &&
         !isIdentityEndpoint(req.url)
       ) {
         // Cookie expired or SecurityStamp changed — logout

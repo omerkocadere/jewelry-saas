@@ -475,6 +475,7 @@
     "changePasswordButton": "Şifreyi Değiştir",
     "emailChanged": "Email değiştirildi. Lütfen yeniden giriş yapın.",
     "updateSuccess": "Profil başarıyla güncellendi",
+    "updateError": "Profil güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
     "passwordChanged": "Şifre değiştirildi. Lütfen yeniden giriş yapın.",
     "languageSection": "Dil Ayarları",
     "languageSaved": "Dil tercihiniz kaydedildi",
