@@ -52,6 +52,8 @@ public class Products : EndpointGroupBase
             .Produces<int>(201)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
+            .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
+            // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
@@ -61,6 +63,8 @@ public class Products : EndpointGroupBase
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
+            // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
