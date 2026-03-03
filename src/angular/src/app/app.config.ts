@@ -1,7 +1,6 @@
 import { registerLocaleData } from '@angular/common';
 import {
   provideHttpClient,
-  withFetch,
   withInterceptors,
   withNoXsrfProtection,
 } from '@angular/common/http';
@@ -198,7 +197,8 @@ export const appConfig: ApplicationConfig = {
     // TranslocoTitleStrategy resolves them via 'routes.home' → 'Home | KuyumSmart'
     { provide: TitleStrategy, useClass: TranslocoTitleStrategy },
     provideHttpClient(
-      withFetch(), // Fetch API (Angular 18+) — uses native fetch instead of XHR, compatible with zoneless
+      // NOTE: withFetch() intentionally omitted — Fetch API does not support upload progress events
+      // (HttpEventType.UploadProgress). XHR backend is required for product image upload progress tracking.
       withInterceptors([
         credentialsInterceptor, // 1. withCredentials: true (cookie transmission)
         languageInterceptor, // 2. Accept-Language header (language info)
