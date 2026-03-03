@@ -33,7 +33,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductDto>;
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -205,7 +205,7 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -261,14 +261,14 @@ export class ProductsClient implements IProductsClient {
                 try {
                     return this.processGetProducts(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<PaginatedListOfProductDto>;
+                    return _observableThrow(e) as any as Observable<PaginatedListOfProductSummaryDto>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<PaginatedListOfProductDto>;
+                return _observableThrow(response_) as any as Observable<PaginatedListOfProductSummaryDto>;
         }));
     }
 
-    protected processGetProducts(response: HttpResponseBase): Observable<PaginatedListOfProductDto> {
+    protected processGetProducts(response: HttpResponseBase): Observable<PaginatedListOfProductSummaryDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -278,7 +278,7 @@ export class ProductsClient implements IProductsClient {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfProductDto;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfProductSummaryDto;
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -4635,7 +4635,7 @@ export interface InfoResponse {
     [key: string]: any;
 }
 
-export type Karat = "Karat8" | "Karat10" | "Karat14" | "Karat18" | "Karat22" | "Karat24";
+export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K";
 
 export interface LoginRequest {
     email: string;
@@ -4665,14 +4665,14 @@ export interface PaginatedListOfDeletedProductDto {
     [key: string]: any;
 }
 
-export interface PaginatedListOfProductDto {
+export interface PaginatedListOfProductSummaryDto {
     pageNumber: number;
     pageSize: number;
     totalPages: number;
     totalCount: number;
     hasPreviousPage: boolean;
     hasNextPage: boolean;
-    items: ProductDto[];
+    items: ProductSummaryDto[];
 
     [key: string]: any;
 }
@@ -4768,6 +4768,26 @@ export interface ProductImageDto {
 }
 
 export type ProductState = "Draft" | "Active" | "Archived" | "Deleted";
+
+export interface ProductSummaryDto {
+    id: number;
+    code: string;
+    purity: Karat;
+    weightInGrams: number;
+    cost: number;
+    profitMargin: number;
+    categoryId: number;
+    categoryName: string;
+    state: ProductState;
+    isPublic: boolean;
+    price: number;
+    shortCode: string;
+    mainImage?: ProductImageDto | null;
+    storeId: number;
+    storeName: string;
+
+    [key: string]: any;
+}
 
 export type Provider = "None" | "Harem" | "Altinkaynak";
 

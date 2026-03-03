@@ -339,7 +339,9 @@
     "emptyMessage": "Ürün bulunamadı",
     "public": "Herkese Açık",
     "private": "Gizli",
-    "confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?"
+    "confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
+    "viewTable": "Tablo Görünümü",
+    "viewGrid": "Kart Görünümü"
   },
   "productForm": {
     "editTitle": "Ürün Düzenle",

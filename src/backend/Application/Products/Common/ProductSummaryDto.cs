@@ -29,7 +29,13 @@ public class ProductSummaryDto
 
     [JsonIgnore]
     public string? MainImageKey { get; set; }
-    public string? MainImageUrl { get; set; }
+
+    /// <summary>
+    /// Main image URL variants. Populated after DB query via IS3ImageService.
+    /// SmallUrl (100×100) for table rows, MediumUrl (400×400) for grid cards.
+    /// </summary>
+    public ProductImageDto? MainImage { get; set; }
+
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }

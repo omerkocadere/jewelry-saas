@@ -47,9 +47,10 @@ internal sealed class GetProductsQueryHandler(
         {
             dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
 
-            if (!string.IsNullOrEmpty(dto.MainImageKey))
+            if (dto.MainImageKey is { Length: > 0 })
             {
-                dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageKey).Small;
+                var urls = s3ImageService.GetImageUrls(dto.MainImageKey);
+                dto.MainImage = new() { SmallUrl = urls.Small, MediumUrl = urls.Medium };
             }
         }
 

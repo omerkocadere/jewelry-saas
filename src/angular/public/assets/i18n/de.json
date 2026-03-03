@@ -338,7 +338,9 @@
     "emptyMessage": "Keine Produkte gefunden",
     "public": "Öffentlich",
     "private": "Privat",
-    "confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?"
+    "confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
+    "viewTable": "Tabellenansicht",
+    "viewGrid": "Kartenansicht"
   },
   "productForm": {
     "editTitle": "Produkt bearbeiten",

@@ -339,7 +339,9 @@
     "emptyMessage": "No products found",
     "public": "Public",
     "private": "Private",
-    "confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?"
+    "confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
+    "viewTable": "Table View",
+    "viewGrid": "Card View"
   },
   "productForm": {
     "editTitle": "Edit Product",

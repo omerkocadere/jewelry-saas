@@ -34,7 +34,7 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapGet(GetProducts, string.Empty)
             .WithSummary("Get product list (paginated)")
-            .Produces<PaginatedList<ProductDto>>(200)
+            .Produces<PaginatedList<ProductSummaryDto>>(200)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
 

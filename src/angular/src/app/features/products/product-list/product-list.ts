@@ -1,10 +1,10 @@
-import { CommonModule } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  ProductDto,
+  ProductSummaryDto,
   ProductsClient,
   ProductState,
   SubscriptionsClient,
@@ -24,9 +24,12 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
@@ -38,7 +41,7 @@ import {
 @Component({
   selector: 'app-products-list',
   imports: [
-    CommonModule,
+    DecimalPipe,
     ReactiveFormsModule,
     RouterLink,
     TableModule,
@@ -55,6 +58,9 @@ import {
     ProductFormDialog,
     ProductDetail,
     TableStateDirective,
+    PaginatorModule,
+    TooltipModule,
+    SkeletonModule,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
@@ -66,7 +72,7 @@ export class ProductListComponent implements OnInit {
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
-  readonly productsTable = inject(TableState<ProductDto>);
+  readonly productsTable = inject(TableState<ProductSummaryDto>);
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
@@ -78,6 +84,8 @@ export class ProductListComponent implements OnInit {
     tenantName: [null as string | null],
   });
 
+  readonly viewMode = signal<'table' | 'grid'>('table');
+  protected readonly skeletonItems = Array.from({ length: 10 });
   readonly dialogVisible = signal(false);
   readonly selectedProductId = signal<number | null>(null);
 
@@ -94,8 +102,8 @@ export class ProductListComponent implements OnInit {
     })),
   );
 
-  stateOptions = computed(() => getProductStateOptions(this.t));
-  publicOptions = computed(() => [
+  readonly stateOptions = computed(() => getProductStateOptions(this.t));
+  readonly publicOptions = computed(() => [
     { label: this.t('productList.public'), value: true },
     { label: this.t('productList.private'), value: false },
   ]);
@@ -150,16 +158,26 @@ export class ProductListComponent implements OnInit {
     this.productDetailComponent()?.reloadProduct();
   }
 
-  openDetailModal(product: ProductDto) {
+  openDetailModal(product: ProductSummaryDto) {
     if (!product?.shortCode) return;
     this.selectedProductShortCode.set(product.shortCode);
     this.detailDialogVisible.set(true);
   }
 
-  confirmDelete(product: ProductDto) {
+  confirmDelete(product: ProductSummaryDto) {
     this.confirmationHelper.confirmDelete(() => this.api.deleteProduct(product.id), {
       message: this.t('productList.confirmDelete', { code: product.code }),
       onSuccess: () => this.productsTable.reload(),
     });
+  }
+
+  onGridPageChange(event: PaginatorState) {
+    const first = event.first ?? 0;
+    const rows = event.rows ?? this.productsTable.pageSize();
+    this.productsTable.page.set(Math.floor(first / rows) + 1);
+    this.productsTable.first.set(first);
+    if (rows !== this.productsTable.pageSize()) {
+      this.productsTable.pageSize.set(rows);
+    }
   }
 }

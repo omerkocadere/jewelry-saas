@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KuyumSmart.Domain.Products;
 
 /// <summary>
@@ -7,21 +9,27 @@ namespace KuyumSmart.Domain.Products;
 public enum Karat
 {
     /// <summary>8 Karat - 333 milyem (33.3% pure gold)</summary>
+    [JsonStringEnumMemberName("8K")]
     Karat8 = 8,
 
     /// <summary>10 Karat - 417 milyem (41.7% pure gold)</summary>
+    [JsonStringEnumMemberName("10K")]
     Karat10 = 10,
 
     /// <summary>14 Karat - 585 milyem (58.5% pure gold)</summary>
+    [JsonStringEnumMemberName("14K")]
     Karat14 = 14,
 
     /// <summary>18 Karat - 750 milyem (75.0% pure gold)</summary>
+    [JsonStringEnumMemberName("18K")]
     Karat18 = 18,
 
     /// <summary>22 Karat - 916 milyem (91.6% pure gold)</summary>
+    [JsonStringEnumMemberName("22K")]
     Karat22 = 22,
 
     /// <summary>24 Karat - 999 milyem (99.9% pure gold)</summary>
+    [JsonStringEnumMemberName("24K")]
     Karat24 = 24,
 }
 
