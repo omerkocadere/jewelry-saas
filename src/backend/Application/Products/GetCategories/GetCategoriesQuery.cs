@@ -28,7 +28,7 @@ internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context, I
             c with
             {
                 Name = localizer[$"Category.{c.Code}.Name", c.Name],
-                Description = localizer[$"Category.{c.Code}.Description", c.Description ?? string.Empty],
+                Description = c.Description is null ? null : localizer[$"Category.{c.Code}.Description", c.Description],
             }
         );
 

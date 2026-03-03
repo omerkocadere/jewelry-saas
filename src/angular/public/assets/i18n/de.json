@@ -341,7 +341,8 @@
     "confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
     "viewTable": "Tabellenansicht",
     "viewGrid": "Kartenansicht",
-    "viewDetail": "Detail anzeigen"
+    "viewDetail": "Detail anzeigen",
+    "emptySubtitle": "Fügen Sie ein Produkt hinzu, um sofort mit dem Verkauf zu beginnen."
   },
   "productForm": {
     "editTitle": "Produkt bearbeiten",

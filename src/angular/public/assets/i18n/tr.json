@@ -342,7 +342,8 @@
     "confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
     "viewTable": "Tablo Görünümü",
     "viewGrid": "Kart Görünümü",
-    "viewDetail": "Detayı Görüntüle"
+    "viewDetail": "Detayı Görüntüle",
+    "emptySubtitle": "Ürün ekleyerek hemen satışa başlayın."
   },
   "productForm": {
     "editTitle": "Ürün Düzenle",
