@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Stores.CreateStore;
 
 public class CreateStoreCommandValidator : AbstractValidator<CreateStoreCommand>
 {
-    public CreateStoreCommandValidator(IValidationLocalizer localizer)
+    public CreateStoreCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.Name"]);
 

@@ -1,27 +1,40 @@
+using System.Text.Json.Serialization;
+
 namespace KuyumSmart.Domain.Products;
 
 /// <summary>
 /// Gold karat values used in jewelry manufacturing.
 /// Each karat represents a specific level of gold purity (fineness).
 /// </summary>
+/// <remarks>
+/// [FromForm] binding works by sending the numeric value (e.g. "8" for 8K).
+/// ASP.NET Core's EnumConverter resolves it via Enum.TryParse because Karat8 = 8.
+/// [JsonStringEnumMemberName] only affects System.Text.Json (GET responses).
+/// </remarks>
 public enum Karat
 {
     /// <summary>8 Karat - 333 milyem (33.3% pure gold)</summary>
+    [JsonStringEnumMemberName("8K")]
     Karat8 = 8,
 
     /// <summary>10 Karat - 417 milyem (41.7% pure gold)</summary>
+    [JsonStringEnumMemberName("10K")]
     Karat10 = 10,
 
     /// <summary>14 Karat - 585 milyem (58.5% pure gold)</summary>
+    [JsonStringEnumMemberName("14K")]
     Karat14 = 14,
 
     /// <summary>18 Karat - 750 milyem (75.0% pure gold)</summary>
+    [JsonStringEnumMemberName("18K")]
     Karat18 = 18,
 
     /// <summary>22 Karat - 916 milyem (91.6% pure gold)</summary>
+    [JsonStringEnumMemberName("22K")]
     Karat22 = 22,
 
     /// <summary>24 Karat - 999 milyem (99.9% pure gold)</summary>
+    [JsonStringEnumMemberName("24K")]
     Karat24 = 24,
 }
 

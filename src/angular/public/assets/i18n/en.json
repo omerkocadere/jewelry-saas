@@ -166,7 +166,15 @@
     "register": "Register",
     "productDetail": "Product Detail",
     "demo": "Demo Product",
-    "payment": "Subscription Payment"
+    "payment": "Subscription Payment",
+    "productTrash": "Trash",
+    "categoryMargins": "Category Profit Margins",
+    "subscriptionInfo": "Subscription Info",
+    "userManagement": "User Management",
+    "platformDashboard": "Platform Dashboard",
+    "tenants": "Tenant Management",
+    "shortcodeUtility": "ShortCode Utility",
+    "cacheManagement": "Cache Management"
   },
   "products": {
     "title": "Products",
@@ -339,7 +347,11 @@
     "emptyMessage": "No products found",
     "public": "Public",
     "private": "Private",
-    "confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?"
+    "confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
+    "viewTable": "Table View",
+    "viewGrid": "Card View",
+    "viewDetail": "View Detail",
+    "emptySubtitle": "Add a product to start selling right away."
   },
   "productForm": {
     "editTitle": "Edit Product",

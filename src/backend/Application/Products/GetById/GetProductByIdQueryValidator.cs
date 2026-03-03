@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Products.GetById;
 
 public class GetProductByIdQueryValidator : AbstractValidator<GetProductByIdQuery>
 {
-    public GetProductByIdQueryValidator(IValidationLocalizer localizer)
+    public GetProductByIdQueryValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)

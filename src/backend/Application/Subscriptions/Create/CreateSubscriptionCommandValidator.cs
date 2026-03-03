@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Subscriptions.Create;
 
 public sealed class CreateSubscriptionCommandValidator : AbstractValidator<CreateSubscriptionCommand>
 {
-    public CreateSubscriptionCommandValidator(IValidationLocalizer localizer)
+    public CreateSubscriptionCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)

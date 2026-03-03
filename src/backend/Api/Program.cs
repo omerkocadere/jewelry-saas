@@ -38,9 +38,9 @@ builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();
 
-// Configure CustomResults with the singleton IErrorLocalizer so all endpoint handlers
-// get localized error responses without needing IErrorLocalizer injected per-handler.
-CustomResults.Configure(app.Services.GetRequiredService<IErrorLocalizer>());
+// Configure CustomResults with the singleton ILocalizer so all endpoint handlers
+// get localized error responses without needing ILocalizer injected per-handler.
+CustomResults.Configure(app.Services.GetRequiredService<ILocalizer>());
 
 // Seed database (roles and SuperAdmin)
 await DatabaseSeeder.SeedAsync(app.Services);

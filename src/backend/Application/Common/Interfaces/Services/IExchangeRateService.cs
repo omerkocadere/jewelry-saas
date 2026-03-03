@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Domain.ExchangeRates;
 
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Service for retrieving current exchange rates with validation.

@@ -15,12 +15,12 @@ export const adminRoutes: Routes = [
       {
         path: 'stores',
         loadChildren: () => import('@features/stores/store.routes').then((m) => m.storeRoutes),
-        title: 'Mağazalar',
+        title: 'stores',
       },
       {
         path: 'reports',
         loadComponent: () => import('@features/admin/reports/reports').then((m) => m.Reports),
-        title: 'Raporlar',
+        title: 'reports',
       },
       {
         path: 'tenant-category-settings',
@@ -28,7 +28,7 @@ export const adminRoutes: Routes = [
           import('./tenant-category-settings/tenant-category-settings').then(
             (m) => m.TenantCategorySettingsComponent,
           ),
-        title: 'Kategori Kar Marjları',
+        title: 'categoryMargins',
       },
       {
         path: 'subscription',
@@ -36,13 +36,13 @@ export const adminRoutes: Routes = [
           import('@features/admin/subscription/subscription-view/subscription-view').then(
             (m) => m.SubscriptionView,
           ),
-        title: 'Abonelik Bilgileri',
+        title: 'subscriptionInfo',
       },
       {
         path: 'users',
         loadComponent: () =>
           import('@features/admin/user-management/user-management').then((m) => m.UserManagement),
-        title: 'Kullanıcı Yönetimi',
+        title: 'userManagement',
       },
     ],
   },

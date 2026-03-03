@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Admin.Impersonate;
 
 public sealed class ImpersonateUserCommandValidator : AbstractValidator<ImpersonateUserCommand>
 {
-    public ImpersonateUserCommandValidator(IValidationLocalizer localizer)
+    public ImpersonateUserCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.UserId)
             .GreaterThan(0)

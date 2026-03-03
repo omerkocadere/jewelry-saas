@@ -21,6 +21,9 @@ public class ProductSummaryDto
     public decimal ProfitMargin { get; set; }
 
     public int CategoryId { get; set; }
+
+    [JsonIgnore]
+    public string CategoryCode { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public ProductState State { get; set; }
     public bool IsPublic { get; set; }
@@ -29,7 +32,13 @@ public class ProductSummaryDto
 
     [JsonIgnore]
     public string? MainImageKey { get; set; }
-    public string? MainImageUrl { get; set; }
+
+    /// <summary>
+    /// Main image URL variants. Populated after DB query via IS3ImageService.
+    /// SmallUrl (max 100px longest-side) for table rows, MediumUrl (max 400px longest-side) for grid cards.
+    /// </summary>
+    public ProductImageDto? MainImage { get; set; }
+
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
 }

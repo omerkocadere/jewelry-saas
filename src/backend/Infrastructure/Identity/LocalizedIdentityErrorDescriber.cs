@@ -6,12 +6,11 @@ namespace KuyumSmart.Infrastructure.Identity;
 
 /// <summary>
 /// Localized ASP.NET Core Identity error describer.
-/// Resolves messages from <c>SharedErrors.{culture}.json</c> via <see cref="IStringLocalizer{SharedErrors}"/>.
+/// Resolves messages from <c>AppTranslations.{culture}.json</c> via <see cref="IStringLocalizer{AppTranslations}"/>.
 /// The current culture is set by <c>UseRequestLocalization</c> middleware from the <c>Accept-Language</c> header.
-/// Uses <c>localizer["key"]</c> and <c>localizer["key", args]</c> directly — the same pattern as
-/// <see cref="ErrorLocalizer"/> and <see cref="ValidationLocalizer"/> — for consistency across the codebase.
 /// </summary>
-public sealed class LocalizedIdentityErrorDescriber(IStringLocalizer<SharedErrors> localizer) : IdentityErrorDescriber
+public sealed class LocalizedIdentityErrorDescriber(IStringLocalizer<AppTranslations> localizer)
+    : IdentityErrorDescriber
 {
     public override IdentityError DuplicateEmail(string email) =>
         new() { Code = nameof(DuplicateEmail), Description = localizer["Identity.DuplicateEmail", email] };

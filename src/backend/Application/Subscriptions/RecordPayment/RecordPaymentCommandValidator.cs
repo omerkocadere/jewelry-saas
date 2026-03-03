@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 
 public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaymentCommand>
 {
-    public RecordPaymentCommandValidator(IValidationLocalizer localizer)
+    public RecordPaymentCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)

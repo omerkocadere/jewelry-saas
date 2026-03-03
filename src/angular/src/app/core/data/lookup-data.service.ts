@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   CategoryDto,
@@ -8,6 +9,7 @@ import {
   StoreDto,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
+import { TranslocoService } from '@jsverse/transloco';
 import { of } from 'rxjs';
 
 /**
@@ -24,15 +26,22 @@ export class LookupDataService {
   private readonly storesClient = inject(StoresClient);
   private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
   private readonly sessionStore = inject(SessionStore);
+  private readonly translocoService = inject(TranslocoService);
+
+  // Tracks active language — categories must reload when language changes (they're localized server-side)
+  private readonly activeLang = toSignal(this.translocoService.langChanges$, {
+    initialValue: this.translocoService.getActiveLang(),
+  });
 
   // Refresh trigger for manual reloads
   private readonly refreshTrigger = signal(0);
 
-  // rxResource for categories - loads when authenticated
+  // rxResource for categories - reloads when authenticated or language changes (server-side localization)
   private readonly categoriesResource = rxResource({
     params: () => ({
       isAuth: this.sessionStore.isAuthenticated(),
       refresh: this.refreshTrigger(),
+      lang: this.activeLang(),
     }),
     stream: ({ params }) => {
       if (!params.isAuth) {

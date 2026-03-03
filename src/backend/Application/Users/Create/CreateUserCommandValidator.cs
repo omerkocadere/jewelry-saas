@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Users.Create;
 
 public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 {
-    public CreateUserCommandValidator(IValidationLocalizer localizer)
+    public CreateUserCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Email)
             .NotEmpty()

@@ -5,13 +5,13 @@ namespace KuyumSmart.Api.Common;
 
 public static class CustomResults
 {
-    private static IErrorLocalizer? _localizer;
+    private static ILocalizer? _localizer;
 
     /// <summary>
     /// Call once at startup (Program.cs) so all endpoint handlers get localized error responses
-    /// without needing <see cref="IErrorLocalizer"/> injected into each handler.
+    /// without needing <see cref="ILocalizer"/> injected into each handler.
     /// </summary>
-    public static void Configure(IErrorLocalizer localizer) => _localizer = localizer;
+    public static void Configure(ILocalizer localizer) => _localizer = localizer;
 
     /// <summary>
     /// Returns a ProblemDetails response. Detail is localized via <c>Accept-Language</c> header
@@ -24,7 +24,7 @@ public static class CustomResults
             throw new InvalidOperationException();
         }
 
-        return BuildProblem(result, localizedDetail: _localizer?.Localize(result.Error));
+        return BuildProblem(result, localizedDetail: _localizer?[result.Error]);
     }
 
     private static IResult BuildProblem(Result result, string? localizedDetail)

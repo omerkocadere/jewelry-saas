@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Subscriptions.Cancel;
 
 public sealed class CancelSubscriptionCommandValidator : AbstractValidator<CancelSubscriptionCommand>
 {
-    public CancelSubscriptionCommandValidator(IValidationLocalizer localizer)
+    public CancelSubscriptionCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)

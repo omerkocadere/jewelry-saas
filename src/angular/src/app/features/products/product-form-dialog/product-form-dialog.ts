@@ -448,7 +448,9 @@ export class ProductFormDialog {
     }
 
     formValue.code && formData.append('code', formValue.code);
-    formValue.purity && formData.append('purity', formValue.purity);
+    // Send the numeric karat value (e.g. '8' for '8K') so ASP.NET Core's EnumConverter
+    // can parse it via Enum.TryParse. JsonStringEnumMemberName ('8K') only affects JSON, not [FromForm].
+    formValue.purity && formData.append('purity', Number.parseInt(formValue.purity).toString());
     formValue.weightInGrams && formData.append('weightInGrams', formValue.weightInGrams.toString());
     formValue.cost != null && formData.append('cost', formValue.cost.toString());
     formValue.profitMargin != null &&

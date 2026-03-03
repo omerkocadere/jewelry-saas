@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.Products;
 
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Service for generating thermal labels (50mm x 30mm) for jewelry products.

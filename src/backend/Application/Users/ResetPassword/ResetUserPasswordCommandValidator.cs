@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Users.ResetPassword;
 
 public sealed class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPasswordCommand>
 {
-    public ResetUserPasswordCommandValidator(IValidationLocalizer localizer)
+    public ResetUserPasswordCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.UserId).NotEmpty().WithName(localizer["PropertyName.UserId"]);
 

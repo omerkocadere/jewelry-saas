@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySett
 
 public sealed class UpdateTenantCategorySettingCommandValidator : AbstractValidator<UpdateTenantCategorySettingCommand>
 {
-    public UpdateTenantCategorySettingCommandValidator(IValidationLocalizer localizer)
+    public UpdateTenantCategorySettingCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)

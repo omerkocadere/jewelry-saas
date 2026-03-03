@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Service for managing product images in Amazon S3 with multi-size thumbnail generation.
@@ -8,9 +8,9 @@ namespace KuyumSmart.Application.Common.Interfaces;
 /// <para>
 /// <b>Image Size Strategy (4 Thumbnails):</b>
 /// <list type="bullet">
-///   <item><description><b>Small (100x100px)</b> - List view thumbnails, fast loading</description></item>
-///   <item><description><b>Medium (400x400px)</b> - Product cards, gallery thumbnails</description></item>
-///   <item><description><b>Large (800x800px)</b> - Detail page without loading original</description></item>
+///   <item><description><b>Small</b> - Longest-side max 100px, aspect ratio preserved. List view thumbnails, fast loading</description></item>
+///   <item><description><b>Medium</b> - Longest-side max 400px, aspect ratio preserved. Product cards, gallery thumbnails</description></item>
+///   <item><description><b>Large</b> - Longest-side max 800px, aspect ratio preserved. Detail page without loading original</description></item>
 ///   <item><description><b>Original</b> - Full quality for zoom/download</description></item>
 /// </list>
 /// </para>
@@ -21,9 +21,9 @@ namespace KuyumSmart.Application.Common.Interfaces;
 /// Pattern: {tenantId}/products/{productId}/{imageId}_{size}.jpg
 ///
 /// Examples:
-/// 5/products/123/abc-def-ghi_small.jpg    → 100x100px thumbnail
-/// 5/products/123/abc-def-ghi_medium.jpg   → 400x400px card view
-/// 5/products/123/abc-def-ghi_large.jpg    → 800x800px detail view
+/// 5/products/123/abc-def-ghi_small.jpg    → max 100px longest-side thumbnail
+/// 5/products/123/abc-def-ghi_medium.jpg   → max 400px longest-side card view
+/// 5/products/123/abc-def-ghi_large.jpg    → max 800px longest-side detail view
 /// 5/products/123/abc-def-ghi_original.jpg → Full quality (uploaded file)
 /// </code>
 /// </para>
@@ -141,7 +141,7 @@ public interface IS3ImageService
     ///   <item><description>Load image with ImageSharp</description></item>
     ///   <item><description>Strip EXIF metadata</description></item>
     ///   <item><description>Convert to JPEG (92% quality)</description></item>
-    ///   <item><description>Resize to 4 sizes: 100x100, 400x400, 800x800, original</description></item>
+    ///   <item><description>Resize to 4 variants: max 100px / 400px / 800px longest-side (aspect ratio preserved) + original</description></item>
     ///   <item><description>Upload all 4 to S3 in parallel</description></item>
     ///   <item><description>Return key prefix for database storage</description></item>
     /// </list>
@@ -286,7 +286,7 @@ public interface IS3ImageService
 public record ProductImageUrls
 {
     /// <summary>
-    /// Small thumbnail URL (100x100px) for list views.
+    /// Small thumbnail URL (longest-side max 100px, aspect ratio preserved) for list views.
     /// </summary>
     public required string Small { get; init; }
 

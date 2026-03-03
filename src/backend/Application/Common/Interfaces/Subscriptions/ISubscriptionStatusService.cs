@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Subscriptions.Common;
 
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Subscriptions;
 
 /// <summary>
 /// Service for managing subscription status with caching

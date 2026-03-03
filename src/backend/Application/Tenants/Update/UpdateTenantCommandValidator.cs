@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Tenants.Update;
 /// </summary>
 public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantCommand>
 {
-    public UpdateTenantCommandValidator(IValidationLocalizer localizer)
+    public UpdateTenantCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)

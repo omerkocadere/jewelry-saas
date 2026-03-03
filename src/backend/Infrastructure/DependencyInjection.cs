@@ -98,20 +98,21 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // JSON localization — file I/O belongs in Infrastructure, not Application.
-        // PATH RESOLUTION: IStringLocalizer<SharedErrors> where SharedErrors is in KuyumSmart.Infrastructure.Localization
-        //   Full name  : KuyumSmart.Infrastructure.Localization.SharedErrors
-        //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.SharedErrors
-        //   Dots→slash : → Localization/SharedErrors
-        //   + option   : → Resources/Localization/SharedErrors
-        //   + culture  : → Resources/Localization/SharedErrors.tr.json
+        // JSON localization — registration lives in Infrastructure (clean architecture: Infrastructure implements Application interfaces).
+        // The physical JSON files must reside in the Api project because IHostEnvironment.ContentRootPath
+        // points to the startup (Api) project at runtime, not to Infrastructure.
+        //
+        // PATH RESOLUTION: IStringLocalizer<AppTranslations> where AppTranslations is in KuyumSmart.Infrastructure.Localization
+        //   Full name  : KuyumSmart.Infrastructure.Localization.AppTranslations
+        //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.AppTranslations
+        //   Dots→slash : → Localization/AppTranslations
+        //   + option   : → Resources/Localization/AppTranslations        (ResourcesPath = "Resources")
+        //   + culture  : → Resources/Localization/AppTranslations.tr.json (resolved relative to Api/ContentRootPath)
         services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
 
-        // Error localization — resolves Error.Code to a language-specific string from JSON resources
-        services.AddSingleton<IErrorLocalizer, ErrorLocalizer>();
-
-        // Validation localization — provides localized WithMessage / WithName strings to FluentValidation validators
-        services.AddSingleton<IValidationLocalizer, ValidationLocalizer>();
+        // Unified localizer — resolves domain error messages, UI/reference strings, and validation messages
+        // from AppTranslations.{culture}.json
+        services.AddSingleton<ILocalizer, Localizer>();
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

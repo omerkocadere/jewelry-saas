@@ -7,7 +7,9 @@ namespace KuyumSmart.Infrastructure.Localization;
 //   → prepend ResourcesPath → Resources/Localization/SharedErrors
 //   → append culture → Resources/Localization/SharedErrors.tr.json
 //
-// Physical files: Infrastructure/Resources/Localization/SharedErrors.{tr|en|de}.json
+// Physical files: Api/Resources/Localization/SharedErrors.{tr|en|de}.json
+// NOTE: Files live in the Api project — My.Extensions.Localization.Json resolves
+// paths relative to IHostEnvironment.ContentRootPath (= Api project dir at runtime).
 #pragma warning disable S2094
 public class SharedErrors;
 #pragma warning restore S2094

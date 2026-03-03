@@ -16,7 +16,7 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// <para>
 /// <b>Image Handling:</b>
 /// - Returns S3 direct URLs for all product images (via IS3ImageService.GetImageUrls())
-/// - Uses large size (800x800px) for product detail view
+/// - Uses large size (longest-side max 800px) for product detail view
 /// - MainImageUrl is set from ProductImage with DisplayOrder == 1 (first image)
 /// - Images ordered by DisplayOrder for consistent gallery display
 /// </para>
@@ -44,6 +44,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
     IShortCodeService shortCodeService,
     IS3ImageService s3ImageService,
     ICurrentUser currentUser,
+    ILocalizer localizer,
     ILogger<GetProductByShortCodeQueryHandler> logger
 ) : IQueryHandler<GetProductByShortCodeQuery, ProductDto>
 {
@@ -112,6 +113,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
+        dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
         // Get exchange rate
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
