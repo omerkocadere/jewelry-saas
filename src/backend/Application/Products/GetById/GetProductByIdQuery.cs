@@ -8,7 +8,8 @@ public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
     IExchangeRateService exchangeRateService,
-    IS3ImageService s3ImageService
+    IS3ImageService s3ImageService,
+    ILocalizer localizer
 ) : IQueryHandler<GetProductByIdQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
@@ -36,6 +37,7 @@ internal sealed class GetProductByIdQueryHandler(
             exchangeRate,
             product.ProfitMargin
         );
+        product.CategoryName = localizer[$"Category.{product.CategoryCode}.Name", product.CategoryName];
 
         // Enrich with S3 image URLs
         ProductEnrichment.EnrichDetailImages(product, s3ImageService);

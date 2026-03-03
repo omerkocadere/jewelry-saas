@@ -166,7 +166,15 @@
     "register": "Kayıt",
     "productDetail": "Ürün Detayı",
     "demo": "Demo Ürün",
-    "payment": "Abonelik Ödemesi"
+    "payment": "Abonelik Ödemesi",
+    "productTrash": "Çöp Kutusu",
+    "categoryMargins": "Kategori Kar Marjları",
+    "subscriptionInfo": "Abonelik Bilgileri",
+    "userManagement": "Kullanıcı Yönetimi",
+    "platformDashboard": "Platform Dashboard",
+    "tenants": "Tenant Yönetimi",
+    "shortcodeUtility": "ShortCode Utility",
+    "cacheManagement": "Önbellek Yönetimi"
   },
   "products": {
     "title": "Ürünler",

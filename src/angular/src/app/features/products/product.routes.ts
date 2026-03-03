@@ -8,12 +8,12 @@ export const productRoutes: Routes = [
   {
     path: '',
     loadComponent: () => import('./product-list/product-list').then((m) => m.ProductListComponent),
-    title: 'Ürünler',
+    title: 'products',
   },
   {
     path: 'trash',
     loadComponent: () =>
       import('./product-trash/products-trash').then((m) => m.ProductTrashComponent),
-    title: 'Çöp Kutusu',
+    title: 'productTrash',
   },
 ];

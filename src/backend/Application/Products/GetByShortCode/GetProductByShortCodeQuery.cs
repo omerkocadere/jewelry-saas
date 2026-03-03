@@ -44,6 +44,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
     IShortCodeService shortCodeService,
     IS3ImageService s3ImageService,
     ICurrentUser currentUser,
+    ILocalizer localizer,
     ILogger<GetProductByShortCodeQueryHandler> logger
 ) : IQueryHandler<GetProductByShortCodeQuery, ProductDto>
 {
@@ -112,6 +113,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Mapping & Enrichment
         var dto = product.Adapt<ProductDto>();
+        dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
         // Get exchange rate
         var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();

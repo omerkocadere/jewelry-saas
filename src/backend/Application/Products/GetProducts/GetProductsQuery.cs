@@ -15,7 +15,8 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
 internal sealed class GetProductsQueryHandler(
     IApplicationDbContext context,
     IExchangeRateService exchangeRateService,
-    IS3ImageService s3ImageService
+    IS3ImageService s3ImageService,
+    ILocalizer localizer
 ) : IQueryHandler<GetProductsQuery, PaginatedList<ProductSummaryDto>>
 {
     public async Task<Result<PaginatedList<ProductSummaryDto>>> Handle(
@@ -46,6 +47,7 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
+            dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
             if (dto.MainImageKey is { Length: > 0 })
             {

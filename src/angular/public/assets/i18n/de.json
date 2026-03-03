@@ -165,7 +165,15 @@
     "register": "Registrieren",
     "productDetail": "Produktdetail",
     "demo": "Demo-Produkt",
-    "payment": "Abonnementzahlung"
+    "payment": "Abonnementzahlung",
+    "productTrash": "Papierkorb",
+    "categoryMargins": "Kategorie-Gewinnmargen",
+    "subscriptionInfo": "Abonnementinformationen",
+    "userManagement": "Benutzerverwaltung",
+    "platformDashboard": "Platform-Dashboard",
+    "tenants": "Mandantenverwaltung",
+    "shortcodeUtility": "ShortCode-Dienstprogramm",
+    "cacheManagement": "Cache-Verwaltung"
   },
   "products": {
     "title": "Produkte",

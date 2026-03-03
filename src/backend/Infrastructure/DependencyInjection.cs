@@ -98,13 +98,16 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // JSON localization — file I/O belongs in Infrastructure, not Application.
+        // JSON localization — registration lives in Infrastructure (clean architecture: Infrastructure implements Application interfaces).
+        // The physical JSON files must reside in the Api project because IHostEnvironment.ContentRootPath
+        // points to the startup (Api) project at runtime, not to Infrastructure.
+        //
         // PATH RESOLUTION: IStringLocalizer<AppTranslations> where AppTranslations is in KuyumSmart.Infrastructure.Localization
         //   Full name  : KuyumSmart.Infrastructure.Localization.AppTranslations
         //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.AppTranslations
         //   Dots→slash : → Localization/AppTranslations
-        //   + option   : → Resources/Localization/AppTranslations
-        //   + culture  : → Resources/Localization/AppTranslations.tr.json
+        //   + option   : → Resources/Localization/AppTranslations        (ResourcesPath = "Resources")
+        //   + culture  : → Resources/Localization/AppTranslations.tr.json (resolved relative to Api/ContentRootPath)
         services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
 
         // Unified localizer — resolves domain error messages, UI/reference strings, and validation messages

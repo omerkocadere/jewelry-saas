@@ -55,9 +55,13 @@ public class ProductDto
     /// </summary>
     public int CategoryId { get; set; }
 
+    /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
+    [JsonIgnore]
+    public string CategoryCode { get; set; } = string.Empty;
+
     /// <summary>
-    /// Category name for display (e.g., \"Yüzük\", \"Kolye\", \"Bilezik\").
-    /// Mapped from Product.Category.Name navigation property.
+    /// Category name for display (e.g., "Yüzük", "Kolye", "Bilezik").
+    /// Localized per request culture via ILocalizer.
     /// </summary>
     public string CategoryName { get; set; } = string.Empty;
 

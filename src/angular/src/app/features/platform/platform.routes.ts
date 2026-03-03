@@ -15,24 +15,24 @@ export const platformRoutes: Routes = [
       {
         path: 'dashboard',
         loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
-        title: 'Platform Dashboard',
+        title: 'platformDashboard',
       },
       {
         path: 'tenants',
         loadComponent: () => import('./tenants/tenants').then((m) => m.Tenants),
-        title: 'Tenant Yönetimi',
+        title: 'tenants',
       },
       {
         path: 'shortcode-utility',
         loadComponent: () =>
           import('./shortcode-utility/shortcode-utility').then((m) => m.ShortCodeUtility),
-        title: 'ShortCode Utility',
+        title: 'shortcodeUtility',
       },
       {
         path: 'cache',
         loadComponent: () =>
           import('./cache-management/cache-management').then((m) => m.CacheManagement),
-        title: 'Önbellek Yönetimi',
+        title: 'cacheManagement',
       },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },

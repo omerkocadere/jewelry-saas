@@ -22,7 +22,8 @@ public sealed record GetDeletedProductsQuery : QueryParamsBase, IQuery<Paginated
 internal sealed class GetDeletedProductsQueryHandler(
     IApplicationDbContext context,
     TimeProvider timeProvider,
-    IS3ImageService s3ImageService
+    IS3ImageService s3ImageService,
+    ILocalizer localizer
 ) : IQueryHandler<GetDeletedProductsQuery, PaginatedList<DeletedProductDto>>
 {
     public async Task<Result<PaginatedList<DeletedProductDto>>> Handle(
@@ -51,6 +52,7 @@ internal sealed class GetDeletedProductsQueryHandler(
             {
                 Id = p.Id,
                 Code = p.Code,
+                CategoryCode = p.Category!.Code,
                 CategoryName = p.Category!.Name,
                 // store the ImageKey for now; we'll convert to full URL after query
                 MainImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault(),
@@ -65,10 +67,12 @@ internal sealed class GetDeletedProductsQueryHandler(
             })
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
 
-        // Enrich MainImageUrl to real S3 URLs (Small) using the image key returned above
-        foreach (var dto in paginatedResult.Items.Where(dto => !string.IsNullOrEmpty(dto.MainImageUrl)))
+        foreach (var dto in paginatedResult.Items)
         {
-            dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageUrl!).Small;
+            dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
+
+            if (!string.IsNullOrEmpty(dto.MainImageUrl))
+                dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageUrl).Small;
         }
 
         return Result.Success(paginatedResult);

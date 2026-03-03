@@ -166,7 +166,15 @@
     "register": "Register",
     "productDetail": "Product Detail",
     "demo": "Demo Product",
-    "payment": "Subscription Payment"
+    "payment": "Subscription Payment",
+    "productTrash": "Trash",
+    "categoryMargins": "Category Profit Margins",
+    "subscriptionInfo": "Subscription Info",
+    "userManagement": "User Management",
+    "platformDashboard": "Platform Dashboard",
+    "tenants": "Tenant Management",
+    "shortcodeUtility": "ShortCode Utility",
+    "cacheManagement": "Cache Management"
   },
   "products": {
     "title": "Products",

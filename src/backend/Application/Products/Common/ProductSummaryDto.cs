@@ -21,6 +21,9 @@ public class ProductSummaryDto
     public decimal ProfitMargin { get; set; }
 
     public int CategoryId { get; set; }
+
+    [JsonIgnore]
+    public string CategoryCode { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public ProductState State { get; set; }
     public bool IsPublic { get; set; }
