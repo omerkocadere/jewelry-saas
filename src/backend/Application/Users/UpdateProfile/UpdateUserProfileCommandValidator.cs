@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Users.UpdateProfile;
 
 public class UpdateUserProfileCommandValidator : AbstractValidator<UpdateUserProfileCommand>
 {
-    public UpdateUserProfileCommandValidator(IValidationLocalizer localizer)
+    public UpdateUserProfileCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(50).WithName(localizer["PropertyName.FirstName"]);
 

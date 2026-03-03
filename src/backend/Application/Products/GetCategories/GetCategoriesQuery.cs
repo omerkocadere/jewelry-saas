@@ -13,7 +13,7 @@ public sealed record GetCategoriesQuery : IQuery<List<CategoryDto>>, ICacheableQ
     string ICacheableQuery.CacheKey => $"GetCategoriesQuery:{CultureInfo.CurrentUICulture.TwoLetterISOLanguageName}";
 }
 
-internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context, ISharedLocalizer localizer)
+internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context, ILocalizer localizer)
     : IQueryHandler<GetCategoriesQuery, List<CategoryDto>>
 {
     public async Task<Result<List<CategoryDto>>> Handle(GetCategoriesQuery request, CancellationToken cancellationToken)

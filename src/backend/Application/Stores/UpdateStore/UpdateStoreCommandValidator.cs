@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Stores.UpdateStore;
 
 public class UpdateStoreCommandValidator : AbstractValidator<UpdateStoreCommand>
 {
-    public UpdateStoreCommandValidator(IValidationLocalizer localizer)
+    public UpdateStoreCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Id)
             .GreaterThan(0)

@@ -99,24 +99,17 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         // JSON localization — file I/O belongs in Infrastructure, not Application.
-        // PATH RESOLUTION: IStringLocalizer<SharedErrors> where SharedErrors is in KuyumSmart.Infrastructure.Localization
-        //   Full name  : KuyumSmart.Infrastructure.Localization.SharedErrors
-        //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.SharedErrors
-        //   Dots→slash : → Localization/SharedErrors
-        //   + option   : → Resources/Localization/SharedErrors
-        //   + culture  : → Resources/Localization/SharedErrors.tr.json
+        // PATH RESOLUTION: IStringLocalizer<AppTranslations> where AppTranslations is in KuyumSmart.Infrastructure.Localization
+        //   Full name  : KuyumSmart.Infrastructure.Localization.AppTranslations
+        //   Assembly   : KuyumSmart.Infrastructure → strip → Localization.AppTranslations
+        //   Dots→slash : → Localization/AppTranslations
+        //   + option   : → Resources/Localization/AppTranslations
+        //   + culture  : → Resources/Localization/AppTranslations.tr.json
         services.AddJsonLocalization(options => options.ResourcesPath = ["Resources"]);
 
-        // Error localization — resolves Error.Code to a language-specific string from JSON resources
-        services.AddSingleton<IErrorLocalizer, ErrorLocalizer>();
-
-        // Shared resource localization — resolves UI labels and static reference data (e.g., category names)
-        // Uses SharedResources.{tr|en|de}.json — intentionally separate from SharedErrors to avoid
-        // mixing error messages and application strings in the same resource file.
-        services.AddSingleton<ISharedLocalizer, SharedLocalizer>();
-
-        // Validation localization — provides localized WithMessage / WithName strings to FluentValidation validators
-        services.AddSingleton<IValidationLocalizer, ValidationLocalizer>();
+        // Unified localizer — resolves domain error messages, UI/reference strings, and validation messages
+        // from AppTranslations.{culture}.json
+        services.AddSingleton<ILocalizer, Localizer>();
 
         services.AddDatabase(configuration, env);
         services.AddAuthenticationServices();

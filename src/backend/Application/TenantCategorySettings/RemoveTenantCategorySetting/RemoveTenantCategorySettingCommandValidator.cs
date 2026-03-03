@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.TenantCategorySettings.RemoveTenantCategorySett
 
 public sealed class RemoveTenantCategorySettingCommandValidator : AbstractValidator<RemoveTenantCategorySettingCommand>
 {
-    public RemoveTenantCategorySettingCommandValidator(IValidationLocalizer localizer)
+    public RemoveTenantCategorySettingCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)

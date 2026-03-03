@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Users.Update;
 
 public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
 {
-    public UpdateUserCommandValidator(IValidationLocalizer localizer)
+    public UpdateUserCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.UserId).NotEmpty().WithName(localizer["PropertyName.UserId"]);
 

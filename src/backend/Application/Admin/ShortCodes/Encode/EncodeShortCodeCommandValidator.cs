@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Admin.ShortCodes.Encode;
 
 public class EncodeShortCodeCommandValidator : AbstractValidator<EncodeShortCodeCommand>
 {
-    public EncodeShortCodeCommandValidator(IValidationLocalizer localizer)
+    public EncodeShortCodeCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)

@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Subscriptions.Update;
 
 public sealed class UpdateSubscriptionCommandValidator : AbstractValidator<UpdateSubscriptionCommand>
 {
-    public UpdateSubscriptionCommandValidator(IValidationLocalizer localizer)
+    public UpdateSubscriptionCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.TenantId)
             .GreaterThan(0)

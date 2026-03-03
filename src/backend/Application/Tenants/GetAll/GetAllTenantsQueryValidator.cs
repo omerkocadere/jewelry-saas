@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Tenants.GetAll;
 
 public class GetAllTenantsQueryValidator : AbstractValidator<GetAllTenantsQuery>
 {
-    public GetAllTenantsQueryValidator(IValidationLocalizer localizer)
+    public GetAllTenantsQueryValidator(ILocalizer localizer)
     {
         // SearchTerm minimum length validation (3 chars for better tenant search quality)
         RuleFor(x => x.SearchTerm)

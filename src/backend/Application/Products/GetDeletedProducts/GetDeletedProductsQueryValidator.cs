@@ -2,7 +2,7 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 
 public class GetDeletedProductsQueryValidator : AbstractValidator<GetDeletedProductsQuery>
 {
-    public GetDeletedProductsQueryValidator(IValidationLocalizer localizer)
+    public GetDeletedProductsQueryValidator(ILocalizer localizer)
     {
         // SearchTerm minimum length validation
         RuleFor(x => x.SearchTerm)

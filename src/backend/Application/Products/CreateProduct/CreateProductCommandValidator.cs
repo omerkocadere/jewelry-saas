@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 
 public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
 {
-    public CreateProductCommandValidator(IOptions<ImageOptions> imageOptions, IValidationLocalizer localizer)
+    public CreateProductCommandValidator(IOptions<ImageOptions> imageOptions, ILocalizer localizer)
     {
         var options = imageOptions.Value;
 

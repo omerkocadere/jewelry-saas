@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Products.UpdateProduct;
 
 public class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
 {
-    public UpdateProductCommandValidator(IOptions<ImageOptions> imageOptions, IValidationLocalizer localizer)
+    public UpdateProductCommandValidator(IOptions<ImageOptions> imageOptions, ILocalizer localizer)
     {
         var options = imageOptions.Value;
 

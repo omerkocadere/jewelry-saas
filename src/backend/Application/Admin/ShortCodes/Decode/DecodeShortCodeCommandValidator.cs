@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 public class DecodeShortCodeCommandValidator : AbstractValidator<DecodeShortCodeCommand>
 {
-    public DecodeShortCodeCommandValidator(IOptions<ShortCodeOptions> options, IValidationLocalizer localizer)
+    public DecodeShortCodeCommandValidator(IOptions<ShortCodeOptions> options, ILocalizer localizer)
     {
         var minLength = options?.Value?.MinLength ?? 6;
 

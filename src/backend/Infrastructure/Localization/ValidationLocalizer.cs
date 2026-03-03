@@ -4,11 +4,10 @@ using Microsoft.Extensions.Localization;
 namespace KuyumSmart.Infrastructure.Localization;
 
 /// <summary>
-/// Resolves localized validation messages using <see cref="IStringLocalizer{SharedErrors}"/>.
-/// Reads from the same <c>SharedErrors.{culture}.json</c> resource files as <see cref="ErrorLocalizer"/>,
-/// so all error and validation strings are maintained in one place.
+/// Resolves localized validation messages using <see cref="IStringLocalizer{AppTranslations}"/>.
+/// Reads from <c>AppTranslations.{culture}.json</c> — the same resource file used for all app translations.
 /// </summary>
-public sealed class ValidationLocalizer(IStringLocalizer<SharedErrors> localizer) : IValidationLocalizer
+public sealed class ValidationLocalizer(IStringLocalizer<AppTranslations> localizer) : IValidationLocalizer
 {
     public string this[string key]
     {
