@@ -110,6 +110,11 @@ public static class DependencyInjection
         // Error localization — resolves Error.Code to a language-specific string from JSON resources
         services.AddSingleton<IErrorLocalizer, ErrorLocalizer>();
 
+        // Shared resource localization — resolves UI labels and static reference data (e.g., category names)
+        // Uses SharedResources.{tr|en|de}.json — intentionally separate from SharedErrors to avoid
+        // mixing error messages and application strings in the same resource file.
+        services.AddSingleton<ISharedLocalizer, SharedLocalizer>();
+
         // Validation localization — provides localized WithMessage / WithName strings to FluentValidation validators
         services.AddSingleton<IValidationLocalizer, ValidationLocalizer>();
 

@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Localization;
 
 /// <summary>
 /// Provides localized validation messages resolved from shared JSON resource files.

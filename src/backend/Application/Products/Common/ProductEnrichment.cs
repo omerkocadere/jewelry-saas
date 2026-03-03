@@ -30,7 +30,7 @@ public static class ProductEnrichment
 
     /// <summary>
     /// Enriches ProductDto with S3 image URLs for detail views.
-    /// Sets MainImageUrl (Large 800x800) and gallery thumbnails (Small + Medium).
+    /// Sets MainImageUrl (Large, longest-side max 800px) and gallery thumbnails (Small + Medium).
     /// </summary>
     /// <param name="dto">ProductDto to enrich</param>
     /// <param name="s3ImageService">S3 image service for URL generation</param>

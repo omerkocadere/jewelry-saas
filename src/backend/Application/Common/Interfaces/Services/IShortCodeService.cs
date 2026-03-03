@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Service for encoding and decoding product short codes using Sqids algorithm.

@@ -10,9 +10,9 @@ namespace KuyumSmart.Application.Products.Common;
 /// <para>
 /// <b>Image Sizes:</b>
 /// <list type="table">
-///   <item><term>Small</term><description>100x100px - Thumbnails, list views</description></item>
-///   <item><term>Medium</term><description>400x400px - Product cards, detail views</description></item>
-///   <item><term>Large</term><description>800x800px - Gallery popups, zoomed views</description></item>
+///   <item><term>Small</term><description>Longest-side max 100px (aspect ratio preserved) - Thumbnails, list views</description></item>
+///   <item><term>Medium</term><description>Longest-side max 400px (aspect ratio preserved) - Product cards, detail views</description></item>
+///   <item><term>Large</term><description>Longest-side max 800px (aspect ratio preserved) - Gallery popups, zoomed views</description></item>
 ///   <item><term>Original</term><description>Full resolution - Downloads, print labels</description></item>
 /// </list>
 /// </para>
@@ -37,21 +37,21 @@ public class ProductImageDto
     public string OriginalFileName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Direct S3 URL for small image (100x100px).
+    /// Direct S3 URL for small image (longest-side max 100px, aspect ratio preserved).
     /// Used in: Thumbnail grids in edit pages.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SmallUrl { get; set; }
 
     /// <summary>
-    /// Direct S3 URL for medium image (400x400px).
+    /// Direct S3 URL for medium image (longest-side max 400px, aspect ratio preserved).
     /// Used in: Product cards (future).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MediumUrl { get; set; }
 
     /// <summary>
-    /// Direct S3 URL for large image (800x800px).
+    /// Direct S3 URL for large image (longest-side max 800px, aspect ratio preserved).
     /// Used in: Main gallery display.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

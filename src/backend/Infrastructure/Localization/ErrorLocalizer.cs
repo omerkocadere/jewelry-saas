@@ -11,13 +11,16 @@ namespace KuyumSmart.Infrastructure.Localization;
 /// </summary>
 public class ErrorLocalizer(IStringLocalizer<SharedErrors> localizer) : IErrorLocalizer
 {
-    public string Localize(Error error)
+    public string this[Error error]
     {
-        var localized = localizer[error.Code];
+        get
+        {
+            var localized = localizer[error.Code];
 
-        // If the resource is not found, fall back to the English developer-facing DeveloperMessage
-        var template = localized.ResourceNotFound ? error.DeveloperMessage : localized.Value;
+            // If the resource is not found, fall back to the English developer-facing DeveloperMessage
+            var template = localized.ResourceNotFound ? error.DeveloperMessage : localized.Value;
 
-        return error.FormatMessage(template);
+            return error.FormatMessage(template);
+        }
     }
 }

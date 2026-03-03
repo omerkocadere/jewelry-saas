@@ -102,7 +102,7 @@ public class ProductDto
     public string? Description { get; set; }
 
     /// <summary>
-    /// Direct S3 URL for the main product image (large size, 800x800px).
+    /// Direct S3 URL for the main product image (large size, longest-side max 800px, aspect ratio preserved).
     /// Used in product detail views and galleries.
     /// null if product has no images.
     /// </summary>

@@ -32,7 +32,7 @@ public class ProductSummaryDto
 
     /// <summary>
     /// Main image URL variants. Populated after DB query via IS3ImageService.
-    /// SmallUrl (100×100) for table rows, MediumUrl (400×400) for grid cards.
+    /// SmallUrl (max 100px longest-side) for table rows, MediumUrl (max 400px longest-side) for grid cards.
     /// </summary>
     public ProductImageDto? MainImage { get; set; }
 

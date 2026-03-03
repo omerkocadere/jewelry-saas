@@ -16,7 +16,7 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// <para>
 /// <b>Image Handling:</b>
 /// - Returns S3 direct URLs for all product images (via IS3ImageService.GetImageUrls())
-/// - Uses large size (800x800px) for product detail view
+/// - Uses large size (longest-side max 800px) for product detail view
 /// - MainImageUrl is set from ProductImage with DisplayOrder == 1 (first image)
 /// - Images ordered by DisplayOrder for consistent gallery display
 /// </para>

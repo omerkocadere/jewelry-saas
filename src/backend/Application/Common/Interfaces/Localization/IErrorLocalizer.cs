@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Localization;
 
 public interface IErrorLocalizer
 {
@@ -8,5 +8,5 @@ public interface IErrorLocalizer
     /// Falls back to <see cref="Error.DeveloperMessage"/> if no resource is found.
     /// Applies <see cref="string.Format(string, object[])"/> with <see cref="Error.Parameters"/> when present.
     /// </summary>
-    string Localize(Error error);
+    string this[Error error] { get; }
 }

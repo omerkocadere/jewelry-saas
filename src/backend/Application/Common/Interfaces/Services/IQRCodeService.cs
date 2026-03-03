@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Service for generating QR codes as PNG images for product labels and URLs.

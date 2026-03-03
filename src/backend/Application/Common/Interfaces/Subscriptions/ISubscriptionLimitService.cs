@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common.Interfaces;
+namespace KuyumSmart.Application.Common.Interfaces.Subscriptions;
 
 /// <summary>
 /// Service for checking subscription plan limits and feature availability

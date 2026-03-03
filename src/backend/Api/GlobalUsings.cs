@@ -1,5 +1,9 @@
 global using KuyumSmart.Api.Common;
 global using KuyumSmart.Application;
+global using KuyumSmart.Application.Common.Interfaces;
+global using KuyumSmart.Application.Common.Interfaces.Localization;
+global using KuyumSmart.Application.Common.Interfaces.Services;
+global using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 global using KuyumSmart.Domain.Common;
 global using KuyumSmart.Infrastructure;
 global using MediatR;

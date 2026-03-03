@@ -13,8 +13,9 @@ using SixLabors.ImageSharp.Processing;
 namespace KuyumSmart.Infrastructure.Services;
 
 /// <summary>
-/// Manages product images in AWS S3: validates, resizes to 4 sizes (100–800px + original),
+/// Manages product images in AWS S3: validates, resizes to 4 variants (max 100 / 400 / 800px longest-side + original),
 /// strips EXIF, converts to JPEG, uploads in parallel, and returns the key prefix.
+/// Aspect ratio is always preserved — no cropping or padding.
 /// Key pattern: <c>{tenantId}/products/{productId}/{imageId}_{size}.jpg</c>
 /// </summary>
 public class S3ImageService(
@@ -252,21 +253,15 @@ public class S3ImageService(
         };
     }
 
-    /// <summary>Resizes <paramref name="image"/> to <paramref name="targetSize"/>px square (aspect-fit Max) and uploads as JPEG to S3.</summary>
+    /// <summary>Resizes <paramref name="image"/> so its longest side fits within <paramref name="targetSize"/>px (aspect ratio preserved, no cropping) and uploads as JPEG to S3.</summary>
     private async Task<Result> UploadThumbnailAsync(Image image, string keyPrefix, string sizeName, int targetSize)
     {
         using var _ = image;
 
-        // Resize to target size (AspectFit maintains aspect ratio, adds padding if needed)
-        image.Mutate(x =>
-            x.Resize(
-                new ResizeOptions
-                {
-                    Size = new(targetSize, targetSize),
-                    Mode = ResizeMode.Max, // Fit within target size, maintain aspect ratio
-                }
-            )
-        );
+        // Resize so the longest side fits within targetSize px.
+        // ResizeMode.Max preserves the original aspect ratio — no cropping, no padding.
+        // e.g. a 1000×600 image resized to max 100 → output is 100×60, not 100×100.
+        image.Mutate(x => x.Resize(new ResizeOptions { Size = new(targetSize, targetSize), Mode = ResizeMode.Max }));
 
         // Convert to JPEG and upload
         using var ms = new MemoryStream();

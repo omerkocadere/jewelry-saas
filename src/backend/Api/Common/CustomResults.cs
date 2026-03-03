@@ -24,7 +24,7 @@ public static class CustomResults
             throw new InvalidOperationException();
         }
 
-        return BuildProblem(result, localizedDetail: _localizer?.Localize(result.Error));
+        return BuildProblem(result, localizedDetail: _localizer?[result.Error]);
     }
 
     private static IResult BuildProblem(Result result, string? localizedDetail)
