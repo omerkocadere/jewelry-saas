@@ -341,7 +341,8 @@
     "private": "Private",
     "confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
     "viewTable": "Table View",
-    "viewGrid": "Card View"
+    "viewGrid": "Card View",
+    "viewDetail": "View Detail"
   },
   "productForm": {
     "editTitle": "Edit Product",

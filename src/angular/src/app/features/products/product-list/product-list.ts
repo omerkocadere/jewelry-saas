@@ -18,6 +18,7 @@ import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
+import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -46,6 +47,7 @@ import {
     RouterLink,
     TableModule,
     ButtonModule,
+    ButtonGroup,
     TagModule,
     SelectModule,
     InputTextModule,

@@ -341,7 +341,8 @@
     "private": "Gizli",
     "confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
     "viewTable": "Tablo Görünümü",
-    "viewGrid": "Kart Görünümü"
+    "viewGrid": "Kart Görünümü",
+    "viewDetail": "Detayı Görüntüle"
   },
   "productForm": {
     "editTitle": "Ürün Düzenle",

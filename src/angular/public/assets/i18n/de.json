@@ -340,7 +340,8 @@
     "private": "Privat",
     "confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
     "viewTable": "Tabellenansicht",
-    "viewGrid": "Kartenansicht"
+    "viewGrid": "Kartenansicht",
+    "viewDetail": "Detail anzeigen"
   },
   "productForm": {
     "editTitle": "Produkt bearbeiten",
