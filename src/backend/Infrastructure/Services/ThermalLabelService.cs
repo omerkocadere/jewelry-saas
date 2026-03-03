@@ -295,7 +295,7 @@ public class ThermalLabelService(IQRCodeService qrCodeService, ILogger<ThermalLa
             return Result.Failure(LabelErrors.ProductCodeMissing);
         }
 
-        if (!Enum.IsDefined(typeof(Karat), product.Purity))
+        if (!Enum.IsDefined(product.Purity))
         {
             return Result.Failure(LabelErrors.PurityMissing);
         }

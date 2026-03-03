@@ -25,7 +25,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .InclusiveBetween(0m, 1m)
             .PrecisionScale(18, 3, false)
             .Must((command, cost) => cost >= KaratPurity.GetMultiplier(command.Purity))
-            .When(command => Enum.IsDefined(typeof(Karat), command.Purity))
+            .When(command => Enum.IsDefined(command.Purity))
             .WithMessage(
                 (command, _) =>
                     localizer.Format(
