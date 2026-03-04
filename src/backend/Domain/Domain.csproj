@@ -3,4 +3,8 @@
     <RootNamespace>KuyumSmart.Domain</RootNamespace>
     <AssemblyName>KuyumSmart.Domain</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MediatR.Contracts" />
+  </ItemGroup>
 </Project>

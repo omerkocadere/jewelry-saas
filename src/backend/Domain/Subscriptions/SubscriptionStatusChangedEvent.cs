@@ -1,4 +1,6 @@
-namespace KuyumSmart.Application.Subscriptions.Events;
+using MediatR;
+
+namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
 /// Event raised when subscription status changes (payment, upgrade, cancellation, etc.)

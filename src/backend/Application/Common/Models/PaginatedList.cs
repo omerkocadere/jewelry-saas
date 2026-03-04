@@ -6,7 +6,7 @@ public class PaginatedList<T>(IReadOnlyCollection<T> items, int count, int pageN
     public int PageSize { get; set; } = pageSize;
     public int TotalPages { get; } = (int)Math.Ceiling(count / (double)pageSize);
     public int TotalCount { get; } = count;
-    public bool HasPreviousPage => PageNumber > 1 && PageNumber <= TotalPages + 1;
+    public bool HasPreviousPage => PageNumber > 1;
     public bool HasNextPage => PageNumber < TotalPages;
 
     public IReadOnlyCollection<T> Items { get; } = items;

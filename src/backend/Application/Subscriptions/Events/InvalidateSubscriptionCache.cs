@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Subscriptions;
+
 namespace KuyumSmart.Application.Subscriptions.Events;
 
 /// <summary>
