@@ -1,6 +1,12 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 
 namespace KuyumSmart.Api.Extensions;
 
@@ -17,7 +23,7 @@ public static class OpenApiExtensions
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer(
-                (document, context, cancellationToken) =>
+                static (document, context, _) =>
                 {
                     document.Info.Title = "KuyumSmart API";
                     document.Info.Version = "v1";
@@ -27,45 +33,103 @@ public static class OpenApiExtensions
                 }
             );
 
+            // Add Bearer security scheme definition to OpenAPI components.
+            // This enables the Scalar UI "Authorize" button so developers can set their token.
+            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+
+            // Add 401/403 responses to all endpoints that require authorization.
+            options.AddOperationTransformer(static (operation, context, _) => AddAuthResponses(operation, context));
+
             // Mark non-nullable C# properties as OpenAPI `required`.
             // .NET 10's OpenAPI generator does not do this by default, which causes
             // NSwag's markOptionalProperties:true to add `?` to every TypeScript property.
-            options.AddSchemaTransformer(
-                (schema, context, cancellationToken) =>
-                {
-                    if (context.JsonTypeInfo is not { Kind: JsonTypeInfoKind.Object } typeInfo)
-                        return Task.CompletedTask;
-
-                    schema.Required ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var nullCtx = new NullabilityInfoContext();
-
-                    foreach (var prop in typeInfo.Properties)
-                    {
-                        if (prop.AttributeProvider is not PropertyInfo pi)
-                            continue;
-                        var nullInfo = nullCtx.Create(pi);
-                        if (
-                            nullInfo.WriteState is not NullabilityState.Nullable
-                            && nullInfo.ReadState is not NullabilityState.Nullable
-                        )
-                            schema.Required.Add(prop.Name);
-                    }
-
-                    return Task.CompletedTask;
-                }
-            );
+            options.AddSchemaTransformer(static (schema, context, _) => MarkRequiredProperties(schema, context));
         });
         return services;
     }
 
+    private static Task AddAuthResponses(OpenApiOperation operation, OpenApiOperationTransformerContext context)
+    {
+        var requiresAuth = context.Description.ActionDescriptor.EndpointMetadata.Any(static m => m is IAuthorizeData);
+
+        if (!requiresAuth)
+            return Task.CompletedTask;
+
+        operation.Responses ??= [];
+        operation.Responses.TryAdd(
+            StatusCodes.Status401Unauthorized.ToString(),
+            new OpenApiResponse { Description = "Unauthorized" }
+        );
+        operation.Responses.TryAdd(
+            StatusCodes.Status403Forbidden.ToString(),
+            new OpenApiResponse { Description = "Forbidden" }
+        );
+
+        return Task.CompletedTask;
+    }
+
+    private static Task MarkRequiredProperties(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        if (context.JsonTypeInfo is not { Kind: JsonTypeInfoKind.Object } typeInfo)
+            return Task.CompletedTask;
+
+        schema.Required ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nullCtx = new NullabilityInfoContext();
+
+        foreach (var prop in typeInfo.Properties)
+        {
+            if (prop.AttributeProvider is not PropertyInfo pi)
+                continue;
+
+            var nullInfo = nullCtx.Create(pi);
+            if (IsNonNullable(nullInfo))
+                schema.Required.Add(prop.Name);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static bool IsNonNullable(NullabilityInfo nullInfo) =>
+        nullInfo.WriteState is not NullabilityState.Nullable && nullInfo.ReadState is not NullabilityState.Nullable;
+
     public static WebApplication UseOpenApiWithSecurity(this WebApplication app)
     {
         app.MapOpenApi();
-        app.UseSwaggerUi(settings =>
-        {
-            settings.Path = "/swagger";
-            settings.DocumentPath = "/openapi/v1.json";
-        });
+        app.MapScalarApiReference();
         return app;
+    }
+}
+
+/// <summary>
+/// Adds the Bearer security scheme definition to the OpenAPI document components.
+/// This enables the Scalar/Swagger UI "Authorize" button so API consumers can supply
+/// their access token when testing protected endpoints.
+///
+/// How it works: AddIdentityApiEndpoints registers both cookie and Bearer schemes.
+/// At runtime we confirm "Bearer" is actually registered before patching the document,
+/// so this transformer is a no-op when Bearer auth is absent.
+/// </summary>
+internal sealed class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authenticationSchemeProvider)
+    : IOpenApiDocumentTransformer
+{
+    public async Task TransformAsync(
+        OpenApiDocument document,
+        OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        var schemes = await authenticationSchemeProvider.GetAllSchemesAsync();
+        if (!schemes.Any(s => s.Name == IdentityConstants.BearerScheme))
+            return;
+
+        document.Components ??= new();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[IdentityConstants.BearerScheme] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            In = ParameterLocation.Header,
+            BearerFormat = "JWT",
+        };
     }
 }

@@ -38,6 +38,17 @@ public static class IEndpointRouteBuilderExtensions
         return builder.MapPut(pattern, handler).WithName(handler.Method.Name);
     }
 
+    public static RouteHandlerBuilder MapPatch(
+        this IEndpointRouteBuilder builder,
+        Delegate handler,
+        [StringSyntax("Route")] string pattern
+    )
+    {
+        EnsureNotAnonymous(handler);
+
+        return builder.MapPatch(pattern, handler).WithName(handler.Method.Name);
+    }
+
     public static RouteHandlerBuilder MapDelete(
         this IEndpointRouteBuilder builder,
         Delegate handler,
