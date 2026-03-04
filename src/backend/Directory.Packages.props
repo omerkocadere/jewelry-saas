@@ -50,7 +50,7 @@
       Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore"
       Version="$(EfcoreVersion)"
     />
-    <PackageVersion Include="NSwag.AspNetCore" Version="14.6.3" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.12.50" />
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <!--Others-->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.19.0.132793" />
