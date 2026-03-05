@@ -99,7 +99,12 @@ export class ProductDetail {
       { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
       { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
       { type: 'text', label: this.t('productDetail.purity'), value: karatLabel },
-      { type: 'currency', label: this.t('productDetail.exchangeRate'), value: p.goldRateDisplay ?? null, currencyCode: p.currencyCode },
+      {
+        type: 'currency',
+        label: this.t('productDetail.exchangeRate'),
+        value: p.goldRateDisplay ?? null,
+        currencyCode: p.currencyCode,
+      },
       { type: 'weight', label: this.t('productDetail.weight'), value: p.weightInGrams },
     ];
 
