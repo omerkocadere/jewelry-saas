@@ -1,9 +1,5 @@
 import { registerLocaleData } from '@angular/common';
-import {
-  provideHttpClient,
-  withInterceptors,
-  withNoXsrfProtection,
-} from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
 import localeDe from '@angular/common/locales/de';
 import localeEn from '@angular/common/locales/en';
 import localeTr from '@angular/common/locales/tr';
@@ -222,23 +218,17 @@ export const appConfig: ApplicationConfig = {
       },
     }),
     provideEnvironmentNgxMask(),
-    // LOCALE_ID: resolved once at bootstrap from LanguageService.currentLocale().
-    // LanguageService reads its initial language from localStorage (or browser preference)
-    // BEFORE this factory runs — so the correct locale is always provided at startup.
-    // When the user switches languages, setLanguage() saves to localStorage and triggers
-    // a full page reload, ensuring LOCALE_ID (and therefore all Angular date/currency/number
-    // pipes) are always in sync with Transloco and PrimeNG.
-    {
-      provide: LOCALE_ID,
-      useFactory: () => inject(LanguageService).currentLocale(),
-    },
+    // LOCALE_ID is resolved once at bootstrap from LanguageService.currentLang().
+    // setLanguage() triggers a page reload so LOCALE_ID picks up the new locale
+    // on the next bootstrap (Angular built-in pipes: CurrencyPipe, DatePipe, etc.).
+    { provide: LOCALE_ID, useFactory: () => inject(LanguageService).currentLang() },
 
     // i18n — Transloco
     provideTransloco({
       config: {
-        availableLangs: ['tr', 'en', 'de'],
-        defaultLang: 'en',
-        fallbackLang: 'en',
+        availableLangs: ['tr-TR', 'en-US', 'de-DE'],
+        defaultLang: 'en-US',
+        fallbackLang: 'en-US',
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
         missingHandler: {

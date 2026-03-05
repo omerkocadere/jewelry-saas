@@ -1,4 +1,5 @@
-import { inject, LOCALE_ID, Pipe, PipeTransform } from '@angular/core';
+import { inject, Pipe, PipeTransform } from '@angular/core';
+import { LanguageService } from '@core/i18n';
 
 /**
  * Shorthand for: | currency: code : 'symbol-narrow' : '1.2-2'
@@ -6,11 +7,11 @@ import { inject, LOCALE_ID, Pipe, PipeTransform } from '@angular/core';
  */
 @Pipe({ name: 'appCurrency' })
 export class AppCurrencyPipe implements PipeTransform {
-  private readonly locale = inject(LOCALE_ID);
+  private readonly locale = inject(LanguageService).currentLang;
 
   transform(value: number | null | undefined, currencyCode?: string | null): string {
     if (value == null) return '';
-    return new Intl.NumberFormat(this.locale, {
+    return new Intl.NumberFormat(this.locale(), {
       style: 'currency',
       currency: currencyCode ?? 'TRY',
       currencyDisplay: 'narrowSymbol',

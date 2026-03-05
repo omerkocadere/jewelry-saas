@@ -87,14 +87,14 @@
                     <div class="grid grid-cols-2 gap-4 items-center">
                       <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
                       <div class="font-semibold">
-                        {{ subscription()!.paidUntilDate | date: 'dd.MM.yyyy' }}
+                        {{ subscription()!.paidUntilDate | date: 'longDate' }}
                       </div>
                     </div>
                   } @else if (data.isTrial && data.currentPeriodEnd) {
                     <div class="grid grid-cols-2 gap-4 items-center">
                       <div class="text-gray-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
                       <div class="font-semibold text-orange-600">
-                        {{ data.currentPeriodEnd | date: 'dd.MM.yyyy' }}
+                        {{ data.currentPeriodEnd | date: 'longDate' }}
                       </div>
                     </div>
                   }
@@ -187,7 +187,7 @@
                 </ng-template>
                 <ng-template #body let-payment>
                   <tr>
-                    <td>{{ payment.paidAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                    <td>{{ payment.paidAt | date: 'medium' }}</td>
                     <td>${{ payment.amount | number: '1.2-2' }}</td>
                     <td>{{ payment.paymentMethodLabel }}</td>
                     <td>{{ payment.transactionReference || '-' }}</td>
@@ -215,8 +215,8 @@
                   </ng-template>
                   <ng-template #body let-period>
                     <tr>
-                      <td>{{ period.periodStart | date: 'dd.MM.yyyy' }}</td>
-                      <td>{{ period.periodEnd | date: 'dd.MM.yyyy' }}</td>
+                      <td>{{ period.periodStart | date: 'longDate' }}</td>
+                      <td>{{ period.periodEnd | date: 'longDate' }}</td>
                       <td>{{ period.planLabel }}</td>
                       <td>
                         {{
