@@ -46,7 +46,7 @@
           }
           {{ t('dashboard.queryTime') }}:
         </span>
-        <span>{{ data().rate!.queryDate | date: 'dd.MM.yyyy HH:mm:ss' }}</span>
+        <span>{{ data().rate!.queryDate | date: 'medium' }}</span>
       </div>
     } @else {
       <p class="text-slate-500 font-medium italic">{{ t('dashboard.dataWaiting') }}</p>
