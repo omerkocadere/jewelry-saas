@@ -68,6 +68,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         // NEW: LogoImageKey (S3 path for tenant logo)
         builder.Property(t => t.LogoImageKey).HasMaxLength(500);
 
+        // NEW: PreferredCurrency (TRY=0, USD=1, EUR=2)
+        builder.Property(t => t.PreferredCurrency).IsRequired().HasDefaultValue(DisplayCurrency.TRY);
+
         // Indexes for filtering and search
         builder.HasIndex(t => t.Name).IsUnique(); // UNIQUE: Tenant name must be unique across system
         builder.HasIndex(t => t.ContactEmail);

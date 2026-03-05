@@ -115,22 +115,28 @@ internal sealed class GetProductByShortCodeQueryHandler(
         var dto = product.Adapt<ProductDto>();
         dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
-        // Get exchange rate
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
+        // Load tenant's currency then fetch gold + fiat in one sequential call.
+        // Uses product.TenantId (not currentUser) — this endpoint serves public/anonymous access.
+        var tenantCurrency = await context.GetDisplayCurrencyAsync(product.TenantId, cancellationToken);
 
-        if (exchangeRate is null)
-        {
-            logger.LogError(
-                "Failed to retrieve exchange rate for product {ProductId} access via ShortCode: {ShortCode}",
-                product.Id,
-                request.ShortCode
-            );
-        }
+        var (goldRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
+            tenantCurrency,
+            logger,
+            cancellationToken
+        );
 
-        // Price calculation
-        dto.ExchangeRate = exchangeRate.HasValue ? Math.Round(exchangeRate.Value, 2) : 0;
-        dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
+        // Price calculation: TRY first, then convert to tenant's display currency
+        (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
+            dto.Cost,
+            dto.WeightInGrams,
+            goldRate,
+            dto.ProfitMargin,
+            tenantCurrency,
+            currencyRate
+        );
+        dto.GoldRateDisplay = goldRate.HasValue
+            ? ProductEnrichment.ConvertToDisplayCurrency(goldRate.Value, tenantCurrency, currencyRate).Price
+            : null;
 
         // Image URL enrichment
         ProductEnrichment.EnrichDetailImages(dto, s3ImageService);

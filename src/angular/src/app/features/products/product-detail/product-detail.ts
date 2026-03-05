@@ -1,9 +1,9 @@
-import { CommonModule, formatNumber } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ProductsClient } from '@core/api/api-client';
-import { injectT, LanguageService } from '@core/i18n';
+import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
+import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
@@ -14,6 +14,7 @@ import { GalleriaModule } from 'primeng/galleria';
 import { ImageModule } from 'primeng/image';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { DialogHeaderComponent } from '@shared/ui';
 
 /**
@@ -26,11 +27,20 @@ import { DialogHeaderComponent } from '@shared/ui';
  */
 type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly' | 'active';
 
+/** Typed detail item — template pipes handle all presentation formatting. */
+interface DetailItem {
+  label: string;
+  value: string | number;
+  type: 'text' | 'currency' | 'weight' | 'pure-gold';
+  currencyCode?: DisplayCurrency;
+}
+
 @Component({
   selector: 'app-product-detail',
   templateUrl: './product-detail.html',
   styleUrls: ['./product-detail.css'],
   imports: [
+    AppCurrencyPipe,
     CommonModule,
     SkeletonModule,
     ImageModule,
@@ -54,7 +64,6 @@ export class ProductDetail {
   readonly session = inject(SessionStore);
   readonly Math = Math;
   protected readonly t = injectT();
-  private readonly langService = inject(LanguageService);
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity
@@ -79,32 +88,27 @@ export class ProductDetail {
   readonly editProductId = signal<number | null>(null);
 
   // Product details computation
-  productDetails = computed(() => {
+  productDetails = computed<DetailItem[]>(() => {
     const p = this.product();
 
     if (!p) return [];
 
     const karatLabel = KARAT_OPTIONS.find((k) => k.value === p.purity)?.label ?? `${p.purity}`;
 
-    const details = [
-      { label: this.t('productDetail.category'), value: p.categoryName },
-      { label: this.t('productDetail.productCode'), value: p.code },
-      { label: this.t('productDetail.purity'), value: karatLabel },
-      {
-        label: this.t('productDetail.exchangeRate'),
-        value: `${formatNumber(p.exchangeRate, this.langService.currentLocale(), '1.2-2')} ₺`,
-      },
-      {
-        label: this.t('productDetail.weight'),
-        value: `${formatNumber(p.weightInGrams, this.langService.currentLocale(), '1.3-3')} gr`,
-      },
+    const details: DetailItem[] = [
+      { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
+      { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
+      { type: 'text', label: this.t('productDetail.purity'), value: karatLabel },
+      { type: 'currency', label: this.t('productDetail.exchangeRate'), value: p.goldRateDisplay ?? 0, currencyCode: p.currencyCode },
+      { type: 'weight', label: this.t('productDetail.weight'), value: p.weightInGrams },
     ];
 
     // Sadece ürün sahibi admin görsün (müşteri maliyet bilgisi görmemeli)
     if (this.showAdminFeatures() && p.cost) {
       details.push({
+        type: 'pure-gold',
         label: this.t('productDetail.costPerGram'),
-        value: `${formatNumber(p.cost * p.weightInGrams, this.langService.currentLocale(), '1.3-3')}`,
+        value: p.cost * p.weightInGrams,
       });
     }
 

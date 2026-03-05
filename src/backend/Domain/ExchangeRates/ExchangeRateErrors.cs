@@ -36,4 +36,19 @@ public static class ExchangeRateErrors
         "ExchangeRate.Validation.AnomalousPriceDetected",
         "Exchange rate anomaly detected: current rate deviates significantly from historical average."
     );
+
+    /// <summary>
+    /// Gold rate validation succeeded technically, but the result was rejected for business use
+    /// (providers disagree, data is stale, or anomaly detected — <see cref="CurrencyValidationResult.IsValidForOperations"/> is false).
+    /// </summary>
+    public static readonly Error InvalidData = Error.Problem(
+        "ExchangeRate.Query.InvalidData",
+        "No operationally valid gold exchange rate is available right now."
+    );
+
+    /// <summary>
+    /// No currency exchange rate record found for the given currency pair.
+    /// </summary>
+    public static Error CurrencyRateNotFound(CurrencyCode currencyCode) =>
+        Error.NotFound("ExchangeRate.Query.CurrencyNotFound", $"No exchange rate found for {currencyCode}.");
 }

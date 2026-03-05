@@ -7,15 +7,21 @@ public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     IS3ImageService s3ImageService,
-    ILocalizer localizer
+    ILocalizer localizer,
+    ILogger<GetProductByIdQueryHandler> logger
 ) : IQueryHandler<GetProductByIdQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
+        var displayCurrency = await context.GetDisplayCurrencyAsync(currentUser.TenantId, cancellationToken);
+        var (goldRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
+            displayCurrency,
+            logger,
+            cancellationToken
+        );
 
         // Query product with all navigation properties
         // Note: TenantId filtering handled by global query filter
@@ -29,14 +35,17 @@ internal sealed class GetProductByIdQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
         }
 
-        // Price calculation
-        product.ExchangeRate = exchangeRate ?? 0;
-        product.Price = ProductEnrichment.CalculatePrice(
+        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
             product.Cost,
             product.WeightInGrams,
-            exchangeRate,
-            product.ProfitMargin
+            goldRate,
+            product.ProfitMargin,
+            displayCurrency,
+            currencyRate
         );
+        product.GoldRateDisplay = goldRate.HasValue
+            ? ProductEnrichment.ConvertToDisplayCurrency(goldRate.Value, displayCurrency, currencyRate).Price
+            : null;
         product.CategoryName = localizer[$"Category.{product.CategoryCode}.Name", product.CategoryName];
 
         // Enrich with S3 image URLs

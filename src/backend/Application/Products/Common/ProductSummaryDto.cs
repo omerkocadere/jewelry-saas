@@ -41,4 +41,10 @@ public class ProductSummaryDto
 
     public int StoreId { get; set; }
     public string StoreName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Display currency for the <see cref="Price"/> field.
+    /// Derived from the tenant's <see cref="DisplayCurrency"/> preference at query time.
+    /// </summary>
+    public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 }

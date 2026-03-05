@@ -16,7 +16,14 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { finalize, switchMap, tap } from 'rxjs';
-import { InfoRequest, UpdateUserProfileCommand, UsersClient } from '../../core/api/api-client';
+import {
+  DisplayCurrency,
+  InfoRequest,
+  SettingsClient,
+  UpdateTenantCurrencyCommand,
+  UpdateUserProfileCommand,
+  UsersClient,
+} from '../../core/api/api-client';
 
 @Component({
   selector: 'app-user-profile',
@@ -38,6 +45,7 @@ import { InfoRequest, UpdateUserProfileCommand, UsersClient } from '../../core/a
 export class UserProfile {
   private readonly fb = inject(FormBuilder);
   private readonly apiClient = inject(UsersClient);
+  private readonly settingsClient = inject(SettingsClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly authService = inject(AuthService);
   private readonly sessionStore = inject(SessionStore);
@@ -47,15 +55,26 @@ export class UserProfile {
 
   readonly profileLoading = signal(false);
   readonly passwordResetLoading = signal(false);
+  readonly pendingCurrency = signal<DisplayCurrency | null>(null);
 
   /** Active language signal exposed for the template. */
   readonly currentLang = this.languageService.currentLang;
+
+  /** Active currency signal — drives active state of currency buttons. */
+  readonly currentCurrency = this.sessionStore.tenantCurrency;
 
   /** Language options — labels always in native language, never translated. */
   readonly languageOptions: { label: string; value: SupportedLang; flagCode: string }[] = [
     { label: 'Türkçe', value: 'tr', flagCode: 'tr' },
     { label: 'English', value: 'en', flagCode: 'us' },
     { label: 'Deutsch', value: 'de', flagCode: 'de' },
+  ];
+
+  /** Currency options — labels include symbol for clarity. */
+  readonly currencyOptions: { label: string; value: DisplayCurrency; flagCode: string }[] = [
+    { label: '₺ Türk Lirası', value: 'TRY', flagCode: 'tr' },
+    { label: '$ US Dollar', value: 'USD', flagCode: 'us' },
+    { label: '€ Euro', value: 'EUR', flagCode: 'de' },
   ];
 
   // Single source of truth: SessionStore's user signal (no API call on init!)
@@ -143,6 +162,31 @@ export class UserProfile {
       next: () => this.languageService.setLanguage(lang),
       error: () => this.languageService.setLanguage(lang),
     });
+  }
+
+  /**
+   * Called when the user picks a currency from the currency selector.
+   * Persists to the backend, then refreshes the session so the new preference
+   * is immediately reflected in product price displays.
+   */
+  onCurrencyChange(currency: DisplayCurrency): void {
+    if (currency === this.sessionStore.tenantCurrency()) return;
+
+    this.pendingCurrency.set(currency);
+
+    const request: UpdateTenantCurrencyCommand = { currency };
+
+    this.settingsClient
+      .updateCurrency(request)
+      .pipe(
+        tap(() => this.messageHelper.success(this.t('profilePage.currencySaved'))),
+        switchMap(() => this.authService.fetchCurrentUserProfile()),
+        tap(() => this.authService.broadcastSessionUpdate()),
+        finalize(() => this.pendingCurrency.set(null)),
+      )
+      .subscribe({
+        error: () => this.messageHelper.error(this.t('profilePage.currencyUpdateError')),
+      });
   }
 
   onPasswordResetSubmit(): void {

@@ -1,4 +1,5 @@
 import { CommonModule, DatePipe } from '@angular/common';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { Component, computed, input } from '@angular/core';
 import { ExchangeRate, ProviderStatus } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -20,7 +21,7 @@ export interface CurrencyCardData {
 @Component({
   selector: 'app-currency-status-card',
   standalone: true,
-  imports: [CommonModule, TagModule, DatePipe],
+  imports: [AppCurrencyPipe, CommonModule, TagModule, DatePipe],
   templateUrl: './currency-status-card.html',
 })
 export class CurrencyStatusCard {

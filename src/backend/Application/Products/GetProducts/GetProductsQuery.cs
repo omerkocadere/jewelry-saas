@@ -14,9 +14,11 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
 
 internal sealed class GetProductsQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     IS3ImageService s3ImageService,
-    ILocalizer localizer
+    ILocalizer localizer,
+    ILogger<GetProductsQueryHandler> logger
 ) : IQueryHandler<GetProductsQuery, PaginatedList<ProductSummaryDto>>
 {
     public async Task<Result<PaginatedList<ProductSummaryDto>>> Handle(
@@ -24,8 +26,13 @@ internal sealed class GetProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var rateResult = await exchangeRateService.GetCurrentGoldRateAsync();
-        var exchangeRate = rateResult.IsSuccess ? rateResult.Value : (decimal?)null;
+        // Load tenant currency preference, then fetch gold + fiat (only the needed currency)
+        var displayCurrency = await context.GetDisplayCurrencyAsync(currentUser.TenantId, cancellationToken);
+        var (goldRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
+            displayCurrency,
+            logger,
+            cancellationToken
+        );
 
         // Build query with filters
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
@@ -46,7 +53,14 @@ internal sealed class GetProductsQueryHandler(
         // Enrich DTOs with calculated prices and S3 thumbnail URLs (in-memory, no DB calls)
         foreach (var dto in paginatedProducts.Items)
         {
-            dto.Price = ProductEnrichment.CalculatePrice(dto.Cost, dto.WeightInGrams, exchangeRate, dto.ProfitMargin);
+            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
+                dto.Cost,
+                dto.WeightInGrams,
+                goldRate,
+                dto.ProfitMargin,
+                displayCurrency,
+                currencyRate
+            );
             dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
             if (dto.MainImageKey is { Length: > 0 })

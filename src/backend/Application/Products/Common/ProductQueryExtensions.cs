@@ -3,29 +3,58 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// Extension methods for Product queries to centralize filtering logic.
+/// Extensions used across product query handlers: querying, filtering, and rate retrieval.
 /// </summary>
-public static class ProductQueryExtensions
+public static partial class ProductQueryExtensions
 {
     /// <summary>
-    /// Filters products to exclude those in trash (Deleted state).
-    /// Use this in main product listings to show only active/draft/archived products.
+    /// Returns the tenant's preferred display currency.
+    /// Falls back to TRY when tenantId is null (e.g. SuperAdmin, anonymous/public access).
     /// </summary>
-    /// <remarks>
-    /// CENTRALIZED LOGIC: If deletion states change (e.g., adding PendingDeletion),
-    /// update only this method instead of multiple query files.
-    /// </remarks>
-    public static IQueryable<Product> ExcludeTrashed(this IQueryable<Product> query)
+    public static ValueTask<DisplayCurrency> GetDisplayCurrencyAsync(
+        this IApplicationDbContext context,
+        int? tenantId,
+        CancellationToken cancellationToken
+    )
     {
-        return query.Where(p => p.State != ProductState.Deleted);
+        if (tenantId is null)
+            return ValueTask.FromResult(DisplayCurrency.TRY);
+
+        return new ValueTask<DisplayCurrency>(
+            context
+                .Tenants.AsNoTracking()
+                .Where(t => t.Id == tenantId.Value)
+                .Select(t => t.PreferredCurrency)
+                .FirstOrDefaultAsync(cancellationToken)
+        );
     }
 
     /// <summary>
-    /// Filters products to include only those in trash (Deleted state).
-    /// Use this for trash/recycle bin views.
+    /// Fetches gold and fiat rates for display price calculation.
+    /// Logs an error and returns a null gold rate when the service is unavailable.
     /// </summary>
-    public static IQueryable<Product> OnlyTrashed(this IQueryable<Product> query)
+    public static async Task<(decimal? GoldRate, decimal? CurrencyRate)> GetRatesForDisplayAsync(
+        this IExchangeRateService exchangeRateService,
+        DisplayCurrency currency,
+        ILogger logger,
+        CancellationToken cancellationToken
+    )
     {
-        return query.Where(p => p.State == ProductState.Deleted);
+        var (goldResult, currencyRate) = await exchangeRateService.GetDisplayRatesAsync(currency, cancellationToken);
+        decimal? goldRate = goldResult.IsSuccess ? goldResult.Value : null;
+
+        if (goldRate is null)
+            LogGoldRateRetrievalFailed(logger, currency);
+
+        return (goldRate, currencyRate);
     }
+
+    public static IQueryable<Product> ExcludeTrashed(this IQueryable<Product> query) =>
+        query.Where(p => p.State != ProductState.Deleted);
+
+    public static IQueryable<Product> OnlyTrashed(this IQueryable<Product> query) =>
+        query.Where(p => p.State == ProductState.Deleted);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to retrieve gold exchange rate. Currency: {Currency}")]
+    private static partial void LogGoldRateRetrievalFailed(ILogger logger, DisplayCurrency currency);
 }

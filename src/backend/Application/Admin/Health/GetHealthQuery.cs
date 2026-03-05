@@ -85,7 +85,7 @@ public class GetHealthQueryHandler(
                 HaremStatus = ProviderStatus.Missing,
                 AltinkaynakStatus = ProviderStatus.Missing,
                 IsValidForOperations = false,
-                BestPrice = null,
+                Price = null,
                 PreferredProvider = Provider.None,
                 ProvidersAgree = false,
                 PriceDifference = null,

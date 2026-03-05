@@ -491,7 +491,11 @@
     "passwordChanged": "Şifre değiştirildi. Lütfen yeniden giriş yapın.",
     "languageSection": "Dil Ayarları",
     "languageSaved": "Dil tercihiniz kaydedildi",
-    "languageHint": "Seçilen dil tüm sayfalara uygulanır ve hesabınıza kaydedilir"
+    "languageHint": "Seçilen dil tüm sayfalara uygulanır ve hesabınıza kaydedilir",
+    "currencySection": "Para Birimi Ayarları",
+    "currencyHint": "Seçilen para birimi tüm ürün fiyatlarında kullanılır ve hesabınıza kaydedilir",
+    "currencySaved": "Para birimi tercihiniz kaydedildi",
+    "currencyUpdateError": "Para birimi güncellenirken bir hata oluştu. Lütfen tekrar deneyin."
   },
   "reports": {
     "title": "Raporlar",

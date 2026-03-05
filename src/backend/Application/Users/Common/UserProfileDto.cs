@@ -26,4 +26,11 @@ public sealed record UserProfileDto
     /// — frontend falls back to browser language, then to English.
     /// </summary>
     public string? PreferredLanguage { get; init; }
+
+    /// <summary>
+    /// The tenant's preferred display currency.
+    /// Sourced from <see cref="DisplayCurrency"/> set on the tenant.
+    /// Defaults to <see cref="DisplayCurrency.TRY"/> for SuperAdmin or unauthenticated access.
+    /// </summary>
+    public DisplayCurrency PreferredCurrency { get; init; } = DisplayCurrency.TRY;
 }

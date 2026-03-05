@@ -23,19 +23,8 @@ namespace KuyumSmart.Application.Products.Common;
 /// </remarks>
 public class ProductDto
 {
-    /// <summary>
-    /// Product unique identifier.
-    /// </summary>
     public int Id { get; set; }
-
-    /// <summary>
-    /// Product code/SKU identifier (e.g., \"YZ001\", \"KL042\").
-    /// </summary>
     public string Code { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gold karat value (8K, 10K, 14K, 18K, 22K, 24K).
-    /// </summary>
     public Karat Purity { get; set; }
 
     /// <summary>
@@ -49,10 +38,6 @@ public class ProductDto
     /// Used for price calculation: Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100).
     /// </summary>
     public decimal Cost { get; set; }
-
-    /// <summary>
-    /// Category identifier (foreign key to Category entity).
-    /// </summary>
     public int CategoryId { get; set; }
 
     /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
@@ -92,13 +77,16 @@ public class ProductDto
     public decimal Price { get; set; }
 
     /// <summary>
-    /// Current gold exchange rate (TRY per gram) used for price calculation.
-    /// Fetched from IExchangeRateService at query time.
+    /// ISO 4217 currency code for the <see cref="Price"/> field (e.g. "TRY", "USD", "EUR").
+    /// Derived from the tenant's <see cref="DisplayCurrency"/> preference at query time.
     /// </summary>
-    /// <remarks>
-    /// Example: 2000.00 means 2000 TRY per gram of pure gold.
-    /// </remarks>
-    public decimal ExchangeRate { get; set; }
+    public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
+
+    /// <summary>
+    /// Gold spot rate per gram in the tenant's display currency (same as <see cref="CurrencyCode"/>).
+    /// Null when the rate service is unavailable.
+    /// </summary>
+    public decimal? GoldRateDisplay { get; set; }
 
     /// <summary>
     /// Product description, notes, or special characteristics.
@@ -144,22 +132,6 @@ public class ProductDto
     /// Populated when the current query/endpoint includes tenant context.
     /// May be <c>null</c> if tenant information is not requested or not available.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Visibility:</b>
-    /// <list type="bullet">
-    ///   <item><description>SuperAdmin: Typically populated for multi-tenant oversight when querying across tenants.</description></item>
-    ///   <item><description>Regular users: May be populated with their own tenant name, depending on the endpoint or query.</description></item>
-    /// </list>
-    /// </para>
-    ///
-    /// <para>
-    /// <b>Use Case:</b>
-    /// SuperAdmin users can see which tenant owns each product when viewing cross-tenant product lists,
-    /// enabling cross-tenant product management and analytics. Regular users may see their own tenant name
-    /// for informational purposes.
-    /// </para>
-    /// </remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TenantName { get; set; }
 

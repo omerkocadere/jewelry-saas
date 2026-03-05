@@ -35,8 +35,16 @@ public interface IExchangeRateService
     );
 
     /// <summary>
-    /// Convenience method for getting the current validated gold (XAU) buying rate in TRY.
-    /// Returns only the best price as decimal (simplified for business logic usage).
+    /// Fetches the gold rate and, when <paramref name="currency"/> is not TRY, the corresponding
+    /// currency rate — sequentially, on the same DbContext, with no wasted queries.
     /// </summary>
-    Task<Result<decimal>> GetCurrentGoldRateAsync();
+    /// <returns>
+    /// A tuple of:
+    /// - <c>Gold</c>: validated XAU_TRY buying price (may be failure if validation rejects the rate)
+    /// - <c>CurrencyRate</c>: selling price for the requested currency in TRY (null if TRY or unavailable)
+    /// </returns>
+    Task<(Result<decimal> Gold, decimal? CurrencyRate)> GetDisplayRatesAsync(
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    );
 }

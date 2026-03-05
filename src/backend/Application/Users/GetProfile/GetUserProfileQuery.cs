@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetProfile;
 
-public sealed record GetUserProfileQuery : IQuery<UserProfileDto>;
+public sealed record GetUserProfileQuery : IQuery<UserProfileDto>, ITenantScoped;
 
 public sealed class GetUserProfileQueryHandler(
     ICurrentUser currentUser,
@@ -31,12 +31,24 @@ public sealed class GetUserProfileQueryHandler(
         // Roles come from UserManager — can change without re-login (not in DB projection)
         var roles = await userManager.GetRolesAsync(userId);
 
+        // Load tenant's preferred display currency (SuperAdmin has no tenant → default TRY)
+        var preferredCurrency = DisplayCurrency.TRY;
+        if (user.TenantId.HasValue)
+        {
+            preferredCurrency = await dbContext
+                .Tenants.AsNoTracking()
+                .Where(t => t.Id == user.TenantId.Value)
+                .Select(t => t.PreferredCurrency)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         return Result.Success(
             user with
             {
                 FullName = $"{user.FirstName} {user.LastName}".Trim(),
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
+                PreferredCurrency = preferredCurrency,
             }
         );
     }
