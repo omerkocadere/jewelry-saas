@@ -30,7 +30,7 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
 /** Typed detail item — template pipes handle all presentation formatting. */
 interface DetailItem {
   label: string;
-  value: string | number;
+  value: string | number | null;
   type: 'text' | 'currency' | 'weight' | 'pure-gold';
   currencyCode?: DisplayCurrency;
 }
@@ -99,7 +99,7 @@ export class ProductDetail {
       { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
       { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
       { type: 'text', label: this.t('productDetail.purity'), value: karatLabel },
-      { type: 'currency', label: this.t('productDetail.exchangeRate'), value: p.goldRateDisplay ?? 0, currencyCode: p.currencyCode },
+      { type: 'currency', label: this.t('productDetail.exchangeRate'), value: p.goldRateDisplay ?? null, currencyCode: p.currencyCode },
       { type: 'weight', label: this.t('productDetail.weight'), value: p.weightInGrams },
     ];
 

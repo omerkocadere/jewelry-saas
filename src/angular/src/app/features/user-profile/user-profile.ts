@@ -151,7 +151,7 @@ export class UserProfile {
     if (lang === this.currentLang()) return;
 
     const profile = this.userProfile();
-    // Backend stores ISO 639-1 short codes ('tr', 'en', 'de') — slice the BCP47 tag.
+    // Backend expects full BCP47 language tags ('tr-TR', 'en-US', 'de-DE'); pass through as-is.
     const command: UpdateUserProfileCommand = {
       firstName: profile?.firstName ?? '',
       lastName: profile?.lastName ?? '',
