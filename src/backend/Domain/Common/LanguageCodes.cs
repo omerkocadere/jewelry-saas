@@ -1,20 +1,20 @@
 namespace KuyumSmart.Domain.Common;
 
 /// <summary>
-/// Supported display language codes (ISO 639-1).
+/// Supported display language codes (BCP47).
 /// Use these constants everywhere a language code string is required
 /// to eliminate magic strings and ensure compile-time safety.
 /// </summary>
 public static class LanguageCodes
 {
-    /// <summary>Turkish (default language).</summary>
-    public const string Turkish = "tr";
+    /// <summary>Turkish (tr-TR).</summary>
+    public const string Turkish = "tr-TR";
 
-    /// <summary>English.</summary>
-    public const string English = "en";
+    /// <summary>English (en-US).</summary>
+    public const string English = "en-US";
 
-    /// <summary>German.</summary>
-    public const string German = "de";
+    /// <summary>German (de-DE).</summary>
+    public const string German = "de-DE";
 
     /// <summary>
     /// Fallback language used when the user has no saved preference or the

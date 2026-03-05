@@ -148,8 +148,10 @@ export class UserProfile {
    * Saving first prevents syncFromProfile() from reverting the change after reload.
    */
   onLanguageChange(lang: SupportedLang): void {
+    if (lang === this.currentLang()) return;
+
     const profile = this.userProfile();
-    // Build a minimal update command carrying only the language change.
+    // Backend stores ISO 639-1 short codes ('tr', 'en', 'de') — slice the BCP47 tag.
     const command: UpdateUserProfileCommand = {
       firstName: profile?.firstName ?? '',
       lastName: profile?.lastName ?? '',
