@@ -21,7 +21,7 @@ builder.Services.AddApplication().AddInfrastructure(builder.Configuration, build
 
 // Request localization — Accept-Language header sets CultureInfo.CurrentUICulture
 // for IStringLocalizer<T> to serve responses in the requesting client's language.
-// Default: English. Supported: tr, en, de (see LanguageCodes).
+// Default: English. Supported: tr-TR, en-US, de-DE (see LanguageCodes).
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
     string[] supported = [LanguageCodes.Turkish, LanguageCodes.English, LanguageCodes.German];

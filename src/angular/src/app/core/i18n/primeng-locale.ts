@@ -21,7 +21,7 @@ export function getPrimeNGTranslation(lang: SupportedLang): Translation {
 // All keys verified against the TypeScript Translation + Aria interfaces in primeng/api.
 const TRANSLATIONS: Record<SupportedLang, Translation> = {
   // ─── Turkish ────────────────────────────────────────────────────────────────
-  tr: {
+  'tr-TR': {
     // Confirmation / file-upload button labels
     accept: 'Tamam',
     reject: 'İptal',
@@ -34,15 +34,38 @@ const TRANSLATIONS: Record<SupportedLang, Translation> = {
     dayNamesShort: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
     dayNamesMin: ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'],
     monthNames: [
-      'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
-      'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+      'Ocak',
+      'Şubat',
+      'Mart',
+      'Nisan',
+      'Mayıs',
+      'Haziran',
+      'Temmuz',
+      'Ağustos',
+      'Eylül',
+      'Ekim',
+      'Kasım',
+      'Aralık',
     ],
-    monthNamesShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
+    monthNamesShort: [
+      'Oca',
+      'Şub',
+      'Mar',
+      'Nis',
+      'May',
+      'Haz',
+      'Tem',
+      'Ağu',
+      'Eyl',
+      'Eki',
+      'Kas',
+      'Ara',
+    ],
     today: 'Bugün',
     clear: 'Temizle',
     weekHeader: 'Hf',
-    firstDayOfWeek: 1,        // Pazartesi
-    dateFormat: 'dd.mm.yy',   // 23.02.2026
+    firstDayOfWeek: 1, // Pazartesi
+    dateFormat: 'dd.mm.yy', // 23.02.2026
     // Calendar — header navigation buttons
     chooseDate: 'Tarih Seçiniz',
     chooseMonth: 'Ay Seçiniz',
@@ -163,7 +186,7 @@ const TRANSLATIONS: Record<SupportedLang, Translation> = {
   },
 
   // ─── English ─────────────────────────────────────────────────────────────────
-  en: {
+  'en-US': {
     // Source: https://github.com/primefaces/primelocale/blob/main/en.json
     accept: 'Yes',
     reject: 'No',
@@ -175,15 +198,38 @@ const TRANSLATIONS: Record<SupportedLang, Translation> = {
     dayNamesShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     dayNamesMin: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
     monthNames: [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ],
-    monthNamesShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    monthNamesShort: [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ],
     today: 'Today',
     clear: 'Clear',
     weekHeader: 'Wk',
-    firstDayOfWeek: 0,        // Sunday
-    dateFormat: 'mm/dd/yy',   // 02/23/2026
+    firstDayOfWeek: 0, // Sunday
+    dateFormat: 'mm/dd/yy', // 02/23/2026
     chooseDate: 'Choose Date',
     chooseMonth: 'Choose Month',
     chooseYear: 'Choose Year',
@@ -299,7 +345,7 @@ const TRANSLATIONS: Record<SupportedLang, Translation> = {
   },
 
   // ─── German ──────────────────────────────────────────────────────────────────
-  de: {
+  'de-DE': {
     // Source: https://github.com/primefaces/primelocale/blob/main/de.json
     accept: 'Ja',
     reject: 'Nein',
@@ -311,15 +357,38 @@ const TRANSLATIONS: Record<SupportedLang, Translation> = {
     dayNamesShort: ['Son', 'Mon', 'Die', 'Mit', 'Don', 'Fre', 'Sam'],
     dayNamesMin: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
     monthNames: [
-      'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-      'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+      'Januar',
+      'Februar',
+      'März',
+      'April',
+      'Mai',
+      'Juni',
+      'Juli',
+      'August',
+      'September',
+      'Oktober',
+      'November',
+      'Dezember',
     ],
-    monthNamesShort: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+    monthNamesShort: [
+      'Jan',
+      'Feb',
+      'Mär',
+      'Apr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Dez',
+    ],
     today: 'Heute',
     clear: 'Löschen',
     weekHeader: 'KW',
-    firstDayOfWeek: 1,        // Montag
-    dateFormat: 'dd.mm.yy',   // 23.02.2026
+    firstDayOfWeek: 1, // Montag
+    dateFormat: 'dd.mm.yy', // 23.02.2026
     chooseDate: 'Datum wählen',
     chooseMonth: 'Monat wählen',
     chooseYear: 'Jahr wählen',

@@ -491,7 +491,11 @@
     "passwordChanged": "Password changed. Please sign in again.",
     "languageSection": "Language Settings",
     "languageSaved": "Language preference saved",
-    "languageHint": "The selected language is applied to all pages and saved to your account"
+    "languageHint": "The selected language is applied to all pages and saved to your account",
+    "currencySection": "Currency Settings",
+    "currencyHint": "The selected currency is used for all product prices and saved to your account",
+    "currencySaved": "Currency preference saved",
+    "currencyUpdateError": "Failed to update currency. Please try again."
   },
   "reports": {
     "title": "Reports",

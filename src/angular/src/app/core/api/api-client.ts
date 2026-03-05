@@ -1141,6 +1141,101 @@ export class ReportsClient implements IReportsClient {
     }
 }
 
+export interface ISettingsClient {
+    /**
+     * Update the tenant's preferred display currency
+     * @return No Content
+     */
+    updateCurrency(body: UpdateTenantCurrencyCommand): Observable<void>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class SettingsClient implements ISettingsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * Update the tenant's preferred display currency
+     * @return No Content
+     */
+    updateCurrency(body: UpdateTenantCurrencyCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Settings/currency";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processUpdateCurrency(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processUpdateCurrency(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processUpdateCurrency(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface IStoresClient {
     /**
      * Get stores for current tenant
@@ -4770,7 +4865,7 @@ export interface CurrencyValidationResult {
     haremStatus: ProviderStatus;
     altinkaynakStatus: ProviderStatus;
     isValidForOperations: boolean;
-    bestPrice?: number | null;
+    price?: number | null;
     preferredProvider: Provider;
     providersAgree: boolean;
     priceDifference?: number | null;
@@ -4828,6 +4923,8 @@ export interface DeletedProductDto {
 
     [key: string]: any;
 }
+
+export type DisplayCurrency = "TRY" | "USD" | "EUR";
 
 export interface EncodeShortCodeCommand {
     tenantId: number;
@@ -4997,7 +5094,8 @@ export interface ProductDto {
     isPublic: boolean;
     profitMargin: number;
     price: number;
-    exchangeRate: number;
+    currencyCode: DisplayCurrency;
+    goldRateDisplay?: number | null;
     description?: string | null;
     mainImageUrl?: string | null;
     images: ProductImageDto[];
@@ -5041,6 +5139,7 @@ export interface ProductSummaryDto {
     mainImage?: ProductImageDto | null;
     storeId: number;
     storeName: string;
+    currencyCode: DisplayCurrency;
 
     [key: string]: any;
 }
@@ -5290,6 +5389,12 @@ export interface UpdateTenantCommand {
     [key: string]: any;
 }
 
+export interface UpdateTenantCurrencyCommand {
+    currency: DisplayCurrency;
+
+    [key: string]: any;
+}
+
 export interface UpdateUserCommand {
     userId: string;
     firstName: string;
@@ -5343,6 +5448,7 @@ export interface UserProfileDto {
     tenantName?: string | null;
     isImpersonating: boolean;
     preferredLanguage?: string | null;
+    preferredCurrency: DisplayCurrency;
 
     [key: string]: any;
 }

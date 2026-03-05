@@ -253,7 +253,9 @@
               @if (product.price === 0) {
                 <span>{{ t('productList.priceError') }}</span>
               } @else {
-                <span class="whitespace-nowrap"> {{ product.price | number: '1.2-2' }} ₺ </span>
+                <span class="whitespace-nowrap">{{
+                  product.price | appCurrency: product.currencyCode
+                }}</span>
               }
             </td>
             <td>{{ product.categoryName || '-' }}</td>
@@ -405,7 +407,7 @@
                       }}</span>
                     } @else {
                       <span class="text-base tracking-tight"
-                        >{{ product.price | number: '1.2-2' }} ₺
+                        >{{ product.price | appCurrency: product.currencyCode }}
                       </span>
                     }
                   </div>

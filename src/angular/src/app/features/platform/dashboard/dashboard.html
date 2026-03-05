@@ -95,7 +95,7 @@
         <div class="flex items-center gap-3">
           <i class="pi pi-clock text-slate-500"></i>
           <span class="text-sm text-slate-500">
-            {{ health()!.timestamp | date: 'dd.MM.yyyy HH:mm:ss' }}
+            {{ health()!.timestamp | date: 'medium' }}
           </span>
           <p-tag
             [value]="healthDisplay()!.label"
@@ -246,7 +246,7 @@
                 <span class="font-medium text-slate-700">{{ tenant.name }}</span>
               </td>
               <td class="text-slate-600">
-                {{ tenant.created | date: 'dd MMM yyyy HH:mm' }}
+                {{ tenant.created | date: 'short' }}
               </td>
               <td class="text-center">
                 <span
@@ -286,7 +286,7 @@
             </div>
             <p class="text-xs text-slate-500 mb-3">
               <i class="pi pi-calendar mr-1"></i>
-              {{ tenant.created | date: 'dd MMM yyyy HH:mm' }}
+              {{ tenant.created | date: 'short' }}
             </p>
             <div class="flex items-center gap-4">
               <div class="flex items-center gap-2">

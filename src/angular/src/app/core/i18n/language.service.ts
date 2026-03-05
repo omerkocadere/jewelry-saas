@@ -1,19 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { PrimeNG } from 'primeng/config';
 import { map, Observable, tap } from 'rxjs';
 import { getPrimeNGTranslation } from './primeng-locale';
 
-export type SupportedLang = 'tr' | 'en' | 'de';
+/** BCP 47 locale tag — serves as both the UI language identifier and Angular locale. */
+export type SupportedLang = 'tr-TR' | 'en-US' | 'de-DE';
 
 const LANG_STORAGE_KEY = 'ks_lang';
-
-const LOCALE_MAP: Record<SupportedLang, string> = {
-  tr: 'tr-TR',
-  en: 'en-US',
-  de: 'de-DE',
-};
 
 /**
  * Manages the active UI language.
@@ -30,15 +25,11 @@ export class LanguageService {
 
   readonly #currentLang = signal<SupportedLang>(this.getInitialLang());
 
-  /** Active language as a readonly signal. */
-  readonly currentLang = this.#currentLang.asReadonly();
-
   /**
-   * BCP 47 locale tag derived from the active language, e.g. 'tr-TR'.
-   * Declared as computed() so it participates in Angular's signal graph:
-   * memoized, lazy, and composable with other signal APIs.
+   * Active BCP 47 locale tag as a readonly signal, e.g. 'tr-TR'.
+   * Used directly for LOCALE_ID, Transloco, PrimeNG, and Accept-Language header.
    */
-  readonly currentLocale = computed(() => LOCALE_MAP[this.#currentLang()]);
+  readonly currentLang = this.#currentLang.asReadonly();
 
   /**
    * Load translations for the initial language.
@@ -67,23 +58,20 @@ export class LanguageService {
     }
   }
 
-  /** Switch the active language, persist the choice, and reload so Angular's
-   * LOCALE_ID (date/currency/number pipes) is re-evaluated at bootstrap.
+  /**
+   * Switch the active language, persist the choice, and reload the page.
    *
-   * Transloco + PrimeNG would update immediately without reload, but Angular's
-   * built-in pipes are bound to the LOCALE_ID token which is resolved ONCE at
-   * startup. A full-page reload is the simplest and most reliable way to ensure
-   * all three layers (Transloco, PrimeNG, Angular pipes) are in sync.
+   * Reload is required so LOCALE_ID (resolved once at bootstrap) picks up
+   * the new locale for Angular's built-in pipes (CurrencyPipe, DatePipe, etc.).
    */
   setLanguage(lang: SupportedLang): void {
-    // Persist BEFORE reload so getInitialLang() picks up the new value on next bootstrap.
     this.document.defaultView?.localStorage.setItem(LANG_STORAGE_KEY, lang);
     this.document.defaultView?.location.reload();
   }
 
   /**
    * Applies all locale-related side effects for the given language.
-   * Called from both init() (on first load) and setLanguage() (on user switch).
+   * Called from init() on first load — setLanguage() triggers a reload instead.
    *
    * - Tells Transloco which language is active → injectT() re-renders.
    * - Updates PrimeNG components (DatePicker, Paginator, etc.).
@@ -92,7 +80,7 @@ export class LanguageService {
   private applyLang(lang: SupportedLang): void {
     this.transloco.setActiveLang(lang);
     this.primeNG.setTranslation(getPrimeNGTranslation(lang));
-    this.document.documentElement.lang = lang;
+    this.document.documentElement.lang = lang.slice(0, 2);
   }
 
   private getInitialLang(): SupportedLang {
@@ -103,13 +91,16 @@ export class LanguageService {
 
     // navigator.language is typed as `string` in TypeScript's DOM lib — never undefined.
     // `win?.navigator.language` keeps optional chaining at the window level, not on .language.
-    const browser = win?.navigator.language.slice(0, 2).toLowerCase();
+    const browser = win?.navigator.language;
     return this.normalize(browser);
   }
 
+  /** Maps any language tag (short or BCP47, backend or browser) to a SupportedLang. */
   private normalize(raw: string | null | undefined): SupportedLang {
-    if (raw === 'tr') return 'tr';
-    if (raw === 'de') return 'de';
-    return 'en';
+    if (!raw) return 'en-US';
+    const code = raw.slice(0, 2).toLowerCase();
+    if (code === 'tr') return 'tr-TR';
+    if (code === 'de') return 'de-DE';
+    return 'en-US';
   }
 }

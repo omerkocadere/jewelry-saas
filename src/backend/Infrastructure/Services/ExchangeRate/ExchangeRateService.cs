@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using KuyumSmart.Application.Admin.Health;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -11,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Services;
 /// </summary>
 internal record ValidationDecision(
     bool IsValid,
-    decimal? BestPrice,
+    decimal? Price,
     Provider PreferredProvider,
     bool FallbackMode,
     string? RejectionReason
@@ -48,7 +48,7 @@ public class ExchangeRateService(
         // Fetch raw data from both providers
         var haremRate = await GetLatestRateAsync(Provider.Harem, currencyCode, cancellationToken);
         var altinkaynakRate = await GetLatestRateAsync(Provider.Altinkaynak, currencyCode, cancellationToken);
-        var historicalAverage = await GetHistoricalAverageAsync(currencyCode, historicalCutoff);
+        var historicalAverage = await GetHistoricalAverageAsync(currencyCode, historicalCutoff, cancellationToken);
 
         // Evaluate provider statuses
         var haremStatus = EvaluateProviderStatus(haremRate, freshnessThreshold, historicalAverage);
@@ -62,15 +62,13 @@ public class ExchangeRateService(
             altinkaynakRate?.BuyingPrice
         );
 
-        // Calculate cross-provider metrics
-        decimal? priceDifference = null;
-        bool providersAgree = false;
-
-        if (haremRate is not null && altinkaynakRate is not null)
-        {
-            priceDifference = Math.Abs(haremRate.BuyingPrice - altinkaynakRate.BuyingPrice);
-            providersAgree = priceDifference <= Options.MaxPriceDifferenceThreshold;
-        }
+        // Cross-provider price comparison.
+        // C# null-lifted comparison: null <= threshold → false, which correctly means "don't agree" when a provider is missing.
+        decimal? priceDifference =
+            haremRate is not null && altinkaynakRate is not null
+                ? Math.Abs(haremRate.BuyingPrice - altinkaynakRate.BuyingPrice)
+                : null;
+        bool providersAgree = priceDifference <= Options.MaxPriceDifferenceThreshold;
 
         // Determine operational validity
         var decision = DetermineOperationalValidity(
@@ -89,7 +87,7 @@ public class ExchangeRateService(
             HaremStatus = haremStatus,
             AltinkaynakStatus = altinkaynakStatus,
             IsValidForOperations = decision.IsValid,
-            BestPrice = decision.BestPrice,
+            Price = decision.Price,
             PreferredProvider = decision.PreferredProvider,
             ProvidersAgree = providersAgree,
             PriceDifference = priceDifference,
@@ -105,22 +103,52 @@ public class ExchangeRateService(
         return Result.Success(result);
     }
 
-    public async Task<Result<decimal>> GetCurrentGoldRateAsync()
+    public async Task<(Result<decimal> Gold, decimal? CurrencyRate)> GetDisplayRatesAsync(
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
     {
-        var result = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY);
+        // Phase 1 — infrastructure: did the DB/provider call succeed at all?
+        var goldValidation = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
 
-        if (result.IsFailure)
-            return Result.Failure<decimal>(result.Error);
+        // Phase 2 — business validity: IsValidForOperations=false means providers disagree, stale, or anomaly.
+        Result<decimal> gold;
+        if (goldValidation.IsFailure)
+            gold = Result.Failure<decimal>(goldValidation.Error);
+        else
+            gold = goldValidation.Value is { IsValidForOperations: true, Price: decimal price }
+                ? Result.Success(price)
+                : Result.Failure<decimal>(ExchangeRateErrors.InvalidData);
 
-        if (!result.Value.IsValidForOperations || result.Value.BestPrice is null)
-            return Result.Failure<decimal>(
-                Error.Problem(
-                    "ExchangeRate.InvalidData",
-                    result.Value.RejectionReason ?? "Geçerli bir döviz kuru bulunamadı."
-                )
-            );
+        if (currency == DisplayCurrency.TRY)
+            return (gold, null);
 
-        return Result.Success(result.Value.BestPrice.Value);
+        var currencyCode = currency switch
+        {
+            DisplayCurrency.USD => CurrencyCode.USD_TRY,
+            DisplayCurrency.EUR => CurrencyCode.EUR_TRY,
+            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
+        };
+        var currencyResult = await GetCurrencyRateAsync(currencyCode, cancellationToken);
+        return (gold, currencyResult.IsSuccess ? currencyResult.Value : null);
+    }
+
+    private async Task<Result<decimal>> GetCurrencyRateAsync(
+        CurrencyCode currencyCode,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var haremRate = await GetLatestRateAsync(Provider.Harem, currencyCode, cancellationToken);
+        if (haremRate is not null)
+            return Result.Success(haremRate.SellingPrice);
+
+        if (!Options.UseFallbackProvider)
+            return Result.Failure<decimal>(ExchangeRateErrors.CurrencyRateNotFound(currencyCode));
+
+        var fallbackRate = await GetLatestRateAsync(Provider.Altinkaynak, currencyCode, cancellationToken);
+        return fallbackRate is not null
+            ? Result.Success(fallbackRate.SellingPrice)
+            : Result.Failure<decimal>(ExchangeRateErrors.CurrencyRateNotFound(currencyCode));
     }
 
     private async Task<ExchangeRate?> GetLatestRateAsync(
@@ -133,10 +161,14 @@ public class ExchangeRateService(
             .OrderByDescending(r => r.QueryDate)
             .FirstOrDefaultAsync(cancellationToken);
 
-    private async Task<decimal?> GetHistoricalAverageAsync(CurrencyCode currencyCode, DateTimeOffset cutoffTime) =>
+    private async Task<decimal?> GetHistoricalAverageAsync(
+        CurrencyCode currencyCode,
+        DateTimeOffset cutoffTime,
+        CancellationToken cancellationToken
+    ) =>
         await dbContext
             .ExchangeRates.Where(r => r.CurrencyCode == currencyCode && r.QueryDate >= cutoffTime)
-            .AverageAsync(r => (decimal?)r.BuyingPrice);
+            .AverageAsync(r => (decimal?)r.BuyingPrice, cancellationToken);
 
     /// <summary>
     /// Evaluates provider status: Missing → Stale → Anomalous → Valid
@@ -153,9 +185,9 @@ public class ExchangeRateService(
         if (rate.QueryDate < freshnessThreshold)
             return ProviderStatus.Stale;
 
-        if (historicalAverage.HasValue && historicalAverage.Value > 0)
+        if (historicalAverage is decimal avg and > 0)
         {
-            var deviation = Math.Abs(rate.BuyingPrice - historicalAverage.Value) / historicalAverage.Value * 100;
+            var deviation = Math.Abs(rate.BuyingPrice - avg) / avg * 100;
 
             if (deviation > Options.MaxDeviationPercentage)
             {
@@ -163,7 +195,7 @@ public class ExchangeRateService(
                     "Anomaly in {Provider}: Current={Current}, Historical={Historical}, Deviation={Deviation:F1}%",
                     rate.Provider,
                     rate.BuyingPrice,
-                    historicalAverage.Value,
+                    avg,
                     deviation
                 );
                 return ProviderStatus.Anomalous;
@@ -202,7 +234,7 @@ public class ExchangeRateService(
 
                 return new ValidationDecision(
                     IsValid: false,
-                    BestPrice: null,
+                    Price: null,
                     PreferredProvider: Provider.None,
                     FallbackMode: false,
                     RejectionReason: $"Fiyat farkı çok yüksek. Harem: {haremRate.BuyingPrice:F2} ₺, Altınkaynak: {altinkaynakRate.BuyingPrice:F2} ₺, Fark: {priceDifference:F2} ₺)"
@@ -213,7 +245,7 @@ public class ExchangeRateService(
             logger.LogDebug("Using Harem (valid, cross-validated)");
             return new ValidationDecision(
                 IsValid: true,
-                BestPrice: haremRate!.BuyingPrice,
+                Price: haremRate!.BuyingPrice,
                 PreferredProvider: Provider.Harem,
                 FallbackMode: false,
                 RejectionReason: null
@@ -226,7 +258,7 @@ public class ExchangeRateService(
             logger.LogWarning("Using Altinkaynak as fallback (Harem: {HaremStatus})", haremStatus);
             return new ValidationDecision(
                 IsValid: true,
-                BestPrice: altinkaynakRate!.BuyingPrice,
+                Price: altinkaynakRate!.BuyingPrice,
                 PreferredProvider: Provider.Altinkaynak,
                 FallbackMode: true,
                 RejectionReason: null
@@ -238,7 +270,7 @@ public class ExchangeRateService(
         logger.LogError("No valid rate. Reason: {Reason}", reason);
         return new ValidationDecision(
             IsValid: false,
-            BestPrice: null,
+            Price: null,
             PreferredProvider: Provider.None,
             FallbackMode: false,
             RejectionReason: reason
@@ -273,7 +305,7 @@ public class ExchangeRateService(
             return $"{(int)diff.TotalDays} gün önce";
         }
 
-        string GetStatusText(ProviderStatus status) =>
+        static string GetStatusText(ProviderStatus status) =>
             status switch
             {
                 ProviderStatus.Missing => "veri yok",
@@ -310,50 +342,4 @@ public class ExchangeRateService(
         // Generic fallback
         return $"Harem {GetStatusText(haremStatus)}, Altinkaynak {GetStatusText(altinkaynakStatus)}";
     }
-}
-
-/// <summary>
-/// Configuration options for ExchangeRateService validation thresholds.
-/// These values can be modified at runtime via appsettings.json.
-/// Changes take effect immediately (no restart required) thanks to IOptionsSnapshot.
-/// </summary>
-public class ExchangeRateOptions
-{
-    /// <summary>
-    /// Configuration section name in appsettings.json.
-    /// </summary>
-    public const string SectionName = "ExchangeRate";
-
-    /// <summary>
-    /// Maximum allowed price difference between Harem and AltinKaynak sources (in TRY).
-    /// Default: 20 TL
-    /// </summary>
-    public int MaxPriceDifferenceThreshold { get; set; } = 20;
-
-    /// <summary>
-    /// Maximum allowed deviation from historical average (percentage).
-    /// If a single source deviates more than this from recent average, it's considered anomalous.
-    /// Default: 5%
-    /// </summary>
-    public int MaxDeviationPercentage { get; set; } = 5;
-
-    /// <summary>
-    /// Maximum age of rate data in minutes before it's considered stale.
-    /// Default: 15 minutes
-    /// </summary>
-    public int MaxStaleMinutes { get; set; } = 15;
-
-    /// <summary>
-    /// Time window for calculating historical average (in hours).
-    /// Default: 1 hour
-    /// </summary>
-    public int HistoricalAverageHours { get; set; } = 1;
-
-    /// <summary>
-    /// Whether to use AltinKaynak as fallback when Harem is unavailable.
-    /// If false, system will return error when Harem is down (stricter validation).
-    /// If true, system will use AltinKaynak when Harem is unavailable (more resilient).
-    /// Default: true (allow fallback)
-    /// </summary>
-    public bool UseFallbackProvider { get; set; } = true;
 }

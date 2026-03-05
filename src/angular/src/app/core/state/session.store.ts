@@ -75,6 +75,12 @@ export class SessionStore {
   readonly isImpersonating = computed(() => this.#user()?.isImpersonating ?? false);
 
   /**
+   * Tenant's preferred display currency ("TRY" | "USD" | "EUR").
+   * Defaults to "TRY" when no user is loaded (SuperAdmin or unauthenticated).
+   */
+  readonly tenantCurrency = computed(() => this.#user()?.preferredCurrency ?? 'TRY');
+
+  /**
    * Get user initials for avatar badge
    * Returns first letter of firstName + first letter of lastName
    * Returns null if both names are empty

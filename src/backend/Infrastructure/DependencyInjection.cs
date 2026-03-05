@@ -1,6 +1,5 @@
 using Amazon.S3;
 using KuyumSmart.Application.Admin.ShortCodes;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Configuration;

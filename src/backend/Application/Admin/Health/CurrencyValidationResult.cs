@@ -47,13 +47,13 @@ public record CurrencyValidationResult
     public bool IsValidForOperations { get; init; }
 
     /// <summary>
-    /// Validated best price after cross-provider comparison.
+    /// Validated price after cross-provider comparison.
     /// Null when IsValidForOperations is false.
     /// </summary>
-    public decimal? BestPrice { get; init; }
+    public decimal? Price { get; init; }
 
     /// <summary>
-    /// Which provider was selected as the source of BestPrice.
+    /// Which provider was selected as the source of Price.
     /// Provider.None when IsValidForOperations is false.
     /// </summary>
     public Provider PreferredProvider { get; init; } = Provider.None;

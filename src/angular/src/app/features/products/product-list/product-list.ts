@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -42,7 +42,7 @@ import {
 @Component({
   selector: 'app-products-list',
   imports: [
-    DecimalPipe,
+    AppCurrencyPipe,
     ReactiveFormsModule,
     RouterLink,
     TableModule,
