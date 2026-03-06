@@ -6,17 +6,21 @@
     [class.left-64]="!isMobile() && !sidebarCollapsed()"
     [class.left-16]="!isMobile() && sidebarCollapsed()"
   >
-    <!-- LEFT: Mobile hamburger + logo -->
+    <!-- LEFT: Mobile logo + toggle -->
     @if (isMobile()) {
-      <p-button
-        icon="pi pi-bars"
-        severity="secondary"
-        variant="text"
-        rounded
-        [ariaLabel]="t('app.openNavigation')"
-        (onClick)="toggleSidebar()"
-      />
       <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7 shrink-0" />
+      <div class="relative h-full flex items-center shrink-0 ml-3">
+        <div class="h-full w-px bg-surface-200"></div>
+        <button
+          type="button"
+          (click)="toggleSidebar()"
+          class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute left-1/2 -translate-x-1/2 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
+          [class.rotate-180]="drawerVisible()"
+          [attr.aria-label]="t('app.openNavigation')"
+        >
+          <i class="pi pi-chevron-right text-sm"></i>
+        </button>
+      </div>
     }
 
     <!-- CENTER: Impersonation banner or spacer -->
