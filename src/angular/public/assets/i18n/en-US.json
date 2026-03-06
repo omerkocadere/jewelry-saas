@@ -287,7 +287,9 @@
     "impersonationShort": "Impersonation: {{name}}",
     "exitImpersonation": "Exit Impersonation",
     "exitImpersonationTooltip": "Click to return to your own account",
-    "logoutTooltip": "Sign Out"
+    "logoutTooltip": "Sign Out",
+    "hideNavbar": "Hide navigation bar",
+    "showNavbar": "Show navigation bar"
   },
   "authPage": {
     "loginTitle": "Sign In",

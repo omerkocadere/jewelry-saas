@@ -4,6 +4,12 @@
 
 **YOU MUST NOT FINISH OR RETURN TO THE USER UNTIL:**
 
+- ALWAYS use #context7 MCP Server, #microsoft learn MCP Server and #primeng MCP Server to read relevant documentation. Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
+
+- Make sure that you address each item. Never finish before ensuring that both backend and frontend compile successfully.
+
+- After you finish, explain in detail what you did and why the changes were necessary.
+
 1. ✅ **Backend compiles successfully** (`dotnet build` from `backend/Api`)
 2. ✅ **Frontend compiles successfully** (`npm run build` from `angular`)
 3. ✅ **All requested items are addressed**

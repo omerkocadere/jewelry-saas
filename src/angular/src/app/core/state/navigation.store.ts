@@ -1,39 +1,57 @@
-import { DestroyRef, inject, Injectable, OnDestroy, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { distinctUntilChanged, filter } from 'rxjs';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
 /**
- * Navigation Store - Signal-based shared state for responsive navigation
+ * NavigationStore — Signal-based shared state for responsive layout.
  *
- * Simple responsive detection using window.matchMedia() API
- * No dependencies needed - native browser API
+ * Single source of truth for all navigation UI decisions:
+ * - Mobile vs desktop breakpoint (< 1024px)
+ * - Sidebar collapsed (icon-only) vs expanded (desktop)
+ * - Mobile drawer open / closed
+ * - Compact mode: topbar hidden (desktop only, persisted to localStorage)
  *
- * Manages:
- * - Mobile detection (< 1024px)
- * - Sidebar visibility state (desktop: always visible, mobile: drawer overlay)
- * - Collapsed mode (desktop: icon-only sidebar)
+ * Provided at root so AppShellComponent and any child component can read
+ * the same signals without prop-drilling.
  *
- * SSR-safe: matchMedia is only accessed in browser context
- * Memory-safe: Cleans up media query listener on destroy
+ * Browser-only APIs (matchMedia, localStorage) are guarded with
+ * `globalThis.window !== undefined` for environments where window may not
+ * exist at module evaluation time.
  */
 @Injectable({ providedIn: 'root' })
-export class NavigationStore implements OnDestroy {
+export class NavigationStore {
   private readonly destroyRef = inject(DestroyRef);
 
-  // Mobile breakpoint media query (initialized in constructor for SSR safety)
-  private readonly mediaQuery?: MediaQueryList;
-
-  // Store listener reference for cleanup
+  // Kept as field so the exact function reference can be passed to removeEventListener.
   private readonly mediaQueryListener = () => this.updateMobileState();
 
-  // Mobile detection using native matchMedia API
+  // Initialized lazily in constructor to avoid accessing window at field-init time.
+  private readonly mediaQuery?: MediaQueryList;
+
+  /** true when viewport width < 1024 px (Tailwind `lg` breakpoint). */
   readonly isMobile = signal(false);
 
-  // Sidebar collapsed state (desktop only: icon-only mode)
+  /**
+   * Desktop sidebar state.
+   * - false → full-width (w-64), labels visible
+   * - true  → icon-only  (w-16), labels hidden
+   * Has no effect when isMobile() is true (drawer is used instead).
+   */
   readonly sidebarCollapsed = signal(false);
 
-  // Sidebar visible state (mobile: drawer open/closed, desktop: always false)
+  /**
+   * Mobile drawer open/closed.
+   * Always false on desktop; set to true when user taps the hamburger.
+   */
   readonly drawerVisible = signal(false);
+
+  /**
+   * Compact mode: hide the horizontal topbar to reclaim vertical space.
+   * Desktop-only — AppShellComponent gates this with `!isMobile()`.
+   * Persisted to localStorage under `ks-layout-compact` so the preference
+   * survives page refreshes (intentional; cache clears reset to default=false).
+   */
+  readonly topbarHidden = signal(
+    globalThis.window === undefined ? false : localStorage.getItem('ks-layout-compact') === 'true',
+  );
 
   constructor() {
     // SSR-safe: Only initialize matchMedia in browser context
@@ -43,49 +61,53 @@ export class NavigationStore implements OnDestroy {
       // Initialize mobile detection
       this.updateMobileState();
 
-      // Listen to viewport changes using native matchMedia
+      // Listen to viewport changes; clean up on app destroy via DestroyRef
       this.mediaQuery.addEventListener('change', this.mediaQueryListener);
-    }
-
-    // Auto-close mobile drawer when switching to desktop (signal → signal sync)
-    toObservable(this.isMobile)
-      .pipe(
-        distinctUntilChanged(),
-        filter((isMobile) => !isMobile),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        this.drawerVisible.set(false);
-      });
-  }
-
-  /**
-   * Cleanup: Remove media query listener to prevent memory leak
-   */
-  ngOnDestroy(): void {
-    if (this.mediaQuery) {
-      this.mediaQuery.removeEventListener('change', this.mediaQueryListener);
+      this.destroyRef.onDestroy(() =>
+        this.mediaQuery?.removeEventListener('change', this.mediaQueryListener),
+      );
     }
   }
 
-  /**
-   * Update mobile state from current viewport
-   * SSR-safe: Only runs if mediaQuery is available
+  /** Reads current matchMedia state and updates the `isMobile` signal.
+   * Also closes the mobile drawer when switching to desktop — done here
+   * (imperatively) rather than in an effect() to avoid signal-to-signal
+   * propagation inside a reactive context, which Angular docs explicitly warn
+   * against (ExpressionChangedAfterItHasBeenChecked / circular update risk).
    */
   private updateMobileState(): void {
     if (this.mediaQuery) {
-      this.isMobile.set(this.mediaQuery.matches);
+      const newIsMobile = this.mediaQuery.matches;
+      this.isMobile.set(newIsMobile);
+      if (!newIsMobile) {
+        this.drawerVisible.set(false);
+      }
     }
   }
 
   /**
-   * Toggle sidebar (mobile: open/close drawer, desktop: collapse/expand)
+   * Primary navigation toggle — behavior depends on current mode:
+   * - Mobile: opens/closes the drawer overlay
+   * - Desktop: collapses/expands the sidebar (icon-only ↔ full-width)
    */
   toggleSidebar(): void {
     if (this.isMobile()) {
       this.drawerVisible.update((v) => !v);
     } else {
       this.sidebarCollapsed.update((v) => !v);
+    }
+  }
+
+  /**
+   * Toggle compact mode (hide/show topbar).
+   * Only meaningful when isMobile() is false; caller is responsible for the guard.
+   * Persists the new value to localStorage so it survives refresh.
+   */
+  toggleTopbar(): void {
+    const newValue = !this.topbarHidden();
+    this.topbarHidden.set(newValue);
+    if (globalThis.window !== undefined) {
+      localStorage.setItem('ks-layout-compact', String(newValue));
     }
   }
 }

@@ -287,7 +287,9 @@
     "impersonationShort": "Impersonation: {{name}}",
     "exitImpersonation": "Impersonation'dan çık",
     "exitImpersonationTooltip": "Kendi hesabınıza dönmek için tıklayın",
-    "logoutTooltip": "Çıkış Yap"
+    "logoutTooltip": "Çıkış Yap",
+    "hideNavbar": "Üst çubuğu gizle",
+    "showNavbar": "Üst çubuğu göster"
   },
   "authPage": {
     "loginTitle": "Giriş Yap",

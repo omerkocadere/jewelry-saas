@@ -286,7 +286,9 @@
     "impersonationShort": "Impersonation: {{name}}",
     "exitImpersonation": "Impersonation beenden",
     "exitImpersonationTooltip": "Klicken Sie, um zu Ihrem eigenen Konto zurückzukehren",
-    "logoutTooltip": "Abmelden"
+    "logoutTooltip": "Abmelden",
+    "hideNavbar": "Navigationsleiste ausblenden",
+    "showNavbar": "Navigationsleiste einblenden"
   },
   "authPage": {
     "loginTitle": "Anmelden",
