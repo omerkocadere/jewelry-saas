@@ -47,10 +47,13 @@ export class NavigationStore {
    * Compact mode: hide the horizontal topbar to reclaim vertical space.
    * Desktop-only — AppShellComponent gates this with `!isMobile()`.
    * Persisted to localStorage under `ks-layout-compact` so the preference
-   * survives page refreshes (intentional; cache clears reset to default=false).
+   * survives page refreshes. Default is true (sidebar-first layout); cache
+   * clears reset to the same default so the user never sees an unexpected state.
    */
   readonly topbarHidden = signal(
-    globalThis.window === undefined ? false : localStorage.getItem('ks-layout-compact') === 'true',
+    globalThis.window === undefined
+      ? true
+      : (localStorage.getItem('ks-layout-compact') ?? 'true') === 'true',
   );
 
   constructor() {
