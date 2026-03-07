@@ -37,7 +37,7 @@ internal sealed class GetProductsQueryHandler(
         // Build query with filters
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
-        var query = context
+        var filteredQuery = context
             .Products // Separate queries: 1 for Products, 1 for Images
             .ExcludeTrashed() // Centralized: Exclude Deleted products (see ProductQueryExtensions)
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
@@ -45,8 +45,25 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
-            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
-            .OrderBy(request.OrderBy ?? "Created desc");
+            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
+
+        // Price is a calculated field: Cost * WeightInGrams * GoldRate * (1 + ProfitMargin / 100)
+        // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
+        // GoldRate and CurrencyRate are constant multipliers for all products in this query,
+        // so sorting by Cost * WeightInGrams * (1 + ProfitMargin / 100) yields identical ordering.
+        var orderByClause = request.OrderBy ?? "Created desc";
+        IQueryable<Product> query;
+        if (orderByClause.Contains("price", StringComparison.OrdinalIgnoreCase))
+        {
+            var descending = orderByClause.Contains("desc", StringComparison.OrdinalIgnoreCase);
+            query = descending
+                ? filteredQuery.OrderByDescending(p => p.Cost * p.WeightInGrams * (1 + p.ProfitMargin / 100m))
+                : filteredQuery.OrderBy(p => p.Cost * p.WeightInGrams * (1 + p.ProfitMargin / 100m));
+        }
+        else
+        {
+            query = filteredQuery.OrderBy(orderByClause);
+        }
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
