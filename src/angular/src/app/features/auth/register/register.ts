@@ -101,13 +101,16 @@ export class Register {
       .subscribe({
         next: () => {
           // Redirect SuperAdmin to admin dashboard, others to home
-          // Do NOT set loading to false here — component is destroyed after navigation completes.
+          // Do NOT set loading to false here on success — component is destroyed after navigation.
           // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
-          if (this.sessionStore.isSuperAdmin()) {
-            this.router.navigate(['/admin/dashboard']);
-          } else {
-            this.router.navigate(['/home']);
-          }
+          // On failure (guard blocks navigation), clear loading so the user is not stuck.
+          const target = this.sessionStore.isSuperAdmin() ? ['/admin/dashboard'] : ['/home'];
+          void this.router.navigate(target).then(
+            (navigated) => {
+              if (!navigated) this.loading.set(false);
+            },
+            () => this.loading.set(false),
+          );
         },
         error: (error: ApiException) => {
           this.loading.set(false);

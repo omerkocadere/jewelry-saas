@@ -94,13 +94,10 @@ export class AppShellComponent {
   // ── Derived presentation signals ─────────────────────────────────────────────
 
   /**
-   * Controls the `rotate-180` class on the sidebar toggle chevron.
-   * - Mobile: rotates when drawer is open (chevron points left = close)
-   * - Desktop: rotates when sidebar is collapsed (chevron points right = expand)
+   * Controls the `rotate-180` class on the desktop sidebar toggle chevron (pi-chevron-left).
+   * Rotates to point right (→) when collapsed, left (←) when expanded.
    */
-  readonly toggleRotation = computed(() =>
-    this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed(),
-  );
+  readonly toggleRotation = computed(() => this.sidebarCollapsed());
 
   /** Navigation menu tree — recomputed when session/subscription state changes. */
   readonly menuItems = computed(() =>

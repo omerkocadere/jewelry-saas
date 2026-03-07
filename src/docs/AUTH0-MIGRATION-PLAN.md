@@ -694,7 +694,7 @@ export const routes: Routes = [
 
 **Dosya**: `angular/src/app/core/state/session.store.ts`
 
-- `isImpersonating` kaldırıldı — Phase 2'de Auth0 Organizations ile ekleneceek
+- `isImpersonating` kaldırıldı — Phase 2'de Auth0 Organizations ile eklenecek
 - Geri kalan her şey aynı kalır (roles, permissions, user profile, clearSession vs.)
 
 ---
@@ -864,7 +864,7 @@ TypeScript hataları sıfır olmalı.
 
 ---
 
-## PHASE 2 — ERTELENENLERer
+## PHASE 2 — ERTELENENLER
 
 | Özellik                         | Gereksinim                                      | Notlar                                                                                         |
 | ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |

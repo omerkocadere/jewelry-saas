@@ -70,9 +70,15 @@ export class Login {
     this.authService.login(loginRequest).subscribe({
       next: () => {
         // After login, always land on home page (including SuperAdmin).
-        // Do NOT set loading to false here — component is destroyed after navigation completes.
+        // Do NOT set loading to false here on success — component is destroyed after navigation.
         // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
-        this.router.navigate(['/home']);
+        // On failure (guard blocks navigation), clear loading so the user is not stuck.
+        void this.router.navigate(['/home']).then(
+          (navigated) => {
+            if (!navigated) this.loading.set(false);
+          },
+          () => this.loading.set(false),
+        );
       },
       error: (error) => {
         this.loading.set(false);

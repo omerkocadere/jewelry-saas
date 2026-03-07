@@ -17,7 +17,6 @@
           (click)="toggleSidebar()"
           class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute left-1/2 -translate-x-1/2 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
           [class.rotate-180]="drawerVisible()"
-          [attr.aria-label]="t('app.openNavigation')"
         >
           <i class="pi pi-chevron-right text-sm"></i>
         </button>
@@ -205,7 +204,6 @@
         (click)="toggleSidebar()"
         class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
         [class.rotate-180]="toggleRotation()"
-        aria-label="Toggle sidebar"
       >
         <i class="pi pi-chevron-left text-sm"></i>
       </button>
