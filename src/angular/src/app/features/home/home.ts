@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Ripple } from 'primeng/ripple';
 import { AuthService } from '@core/auth/auth.service';
 import { injectT } from '@core/i18n';
 import { getMenuItems } from '@core/layout/menu-items';
@@ -20,7 +21,7 @@ export interface QuickAction {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, Ripple],
   templateUrl: './home.html',
 })
 export class Home {

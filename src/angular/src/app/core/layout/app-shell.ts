@@ -12,6 +12,7 @@ import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
+import { Ripple } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from './menu-items';
@@ -47,6 +48,7 @@ import { getMenuItems, NavMenuItem } from './menu-items';
     MenuModule,
     RouterLink,
     RouterLinkActive,
+    Ripple,
     SubscriptionNotificationsComponent,
     SubscriptionBanner,
     TooltipModule,

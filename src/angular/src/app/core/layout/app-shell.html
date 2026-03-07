@@ -13,6 +13,7 @@
         <div class="h-full w-px bg-surface-200"></div>
         <button
           type="button"
+          pRipple
           (click)="toggleSidebar()"
           class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute left-1/2 -translate-x-1/2 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
           [class.rotate-180]="drawerVisible()"
@@ -134,6 +135,7 @@
           <div class="flex flex-col gap-1">
             <button
               type="button"
+              pRipple
               (click)="toggleMenuItem(item)"
               class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left transition-colors shrink-0"
             >
@@ -152,6 +154,7 @@
               <div class="flex flex-col gap-1 pl-4 mt-1">
                 @for (child of item.children; track child.routerLink) {
                   <a
+                    pRipple
                     [routerLink]="child.routerLink"
                     routerLinkActive="bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
                     class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 transition-colors shrink-0"
@@ -167,6 +170,7 @@
         } @else {
           <!-- Simple Menu Item (no children) -->
           <a
+            pRipple
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0"
@@ -210,6 +214,7 @@
       }
       <button
         type="button"
+        pRipple
         (click)="toggleSidebar()"
         class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
         [class.rotate-180]="toggleRotation()"
@@ -227,6 +232,7 @@
           <div class="flex flex-col gap-1">
             <button
               type="button"
+              pRipple
               (click)="toggleMenuItem(item)"
               class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left cursor-pointer transition-colors shrink-0"
               [title]="sidebarCollapsed() ? item.label : ''"
@@ -250,6 +256,7 @@
               <div class="flex flex-col gap-1 pl-4 mt-1">
                 @for (child of item.children; track child.routerLink) {
                   <a
+                    pRipple
                     [routerLink]="child.routerLink"
                     routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
                     class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
@@ -264,6 +271,7 @@
         } @else {
           <!-- Simple Menu Item (no children) -->
           <a
+            pRipple
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
@@ -337,6 +345,7 @@
           <!-- Avatar/Name — opens profile+toggle+logout menu -->
           <button
             type="button"
+            pRipple
             (click)="sidebarUserMenu.toggle($event)"
             class="flex items-center gap-2.5 min-w-0 p-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
             [class.justify-center]="sidebarCollapsed()"

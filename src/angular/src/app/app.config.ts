@@ -209,6 +209,7 @@ export const appConfig: ApplicationConfig = {
       withNoXsrfProtection(), // XSRF disabled: SameSite=Lax + JSON-only = sufficient CSRF protection
     ),
     providePrimeNG({
+      ripple: true,
       theme: {
         preset: KuyumPreset,
         options: {
