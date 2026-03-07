@@ -70,12 +70,13 @@ export class Login {
     this.authService.login(loginRequest).subscribe({
       next: () => {
         // Redirect SuperAdmin to admin dashboard, others to home
+        // Do NOT set loading to false here — component is destroyed after navigation completes.
+        // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
         if (this.sessionStore.isSuperAdmin()) {
           this.router.navigate(['/platform/dashboard']);
         } else {
           this.router.navigate(['/home']);
         }
-        this.loading.set(false);
       },
       error: (error) => {
         this.loading.set(false);

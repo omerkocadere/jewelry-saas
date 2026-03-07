@@ -12,9 +12,11 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import {
+  PreloadAllModules,
   provideRouter,
   TitleStrategy,
   withComponentInputBinding,
+  withPreloading,
   withRouterConfig,
   withViewTransitions,
 } from '@angular/router';
@@ -187,6 +189,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({
         paramsInheritanceStrategy: 'always',
       }),
+      withPreloading(PreloadAllModules),
       withViewTransitions(),
     ),
     // Route title translation: route titles are translation keys (e.g. 'home'),
