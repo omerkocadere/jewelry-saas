@@ -41,6 +41,7 @@ import { credentialsInterceptor } from './core/interceptors/credentials.intercep
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
+import { provideTouchRipple } from './core/utils/touch-ripple.provider';
 
 // Register locale data for all supported languages.
 // Required for DatePipe, CurrencyPipe, DecimalPipe, PercentPipe to format
@@ -261,5 +262,8 @@ export const appConfig: ApplicationConfig = {
     // PrimeNG Services
     MessageService,
     ConfirmationService,
+
+    // Fix PrimeNG Ripple on touch devices (global, zero-template-change solution)
+    provideTouchRipple(),
   ],
 };
