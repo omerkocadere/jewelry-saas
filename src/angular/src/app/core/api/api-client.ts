@@ -5447,6 +5447,7 @@ export interface UserProfileDto {
     tenantId?: number | null;
     tenantName?: string | null;
     isImpersonating: boolean;
+    impersonatorName?: string | null;
     preferredLanguage?: string | null;
     preferredCurrency: DisplayCurrency;
 

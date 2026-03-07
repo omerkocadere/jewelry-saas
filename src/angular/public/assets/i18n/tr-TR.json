@@ -285,6 +285,8 @@
   "app": {
     "impersonationBanner": "{{name}} hesabında impersonation modunda çalışıyorsunuz",
     "impersonationShort": "Impersonation: {{name}}",
+    "viewingAsTenant": "\"{{tenantName}}\" olarak görüntülüyorsunuz",
+    "impersonatedBy": "Görüntüleyen: {{name}}",
     "exitImpersonation": "Impersonation'dan çık",
     "exitImpersonationTooltip": "Kendi hesabınıza dönmek için tıklayın",
     "logoutTooltip": "Çıkış Yap",

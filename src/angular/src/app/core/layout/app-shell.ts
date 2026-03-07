@@ -88,6 +88,9 @@ export class AppShellComponent {
   readonly user = this.sessionStore.user;
   readonly userInitials = this.sessionStore.userInitials;
 
+  /** Full name of the SuperAdmin who initiated the impersonation, or null when not impersonating. */
+  readonly impersonatorName = computed(() => this.sessionStore.user()?.impersonatorName ?? null);
+
   // ── Derived presentation signals ─────────────────────────────────────────────
 
   /**

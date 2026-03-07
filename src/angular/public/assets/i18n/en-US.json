@@ -285,6 +285,8 @@
   "app": {
     "impersonationBanner": "You are impersonating account {{name}}",
     "impersonationShort": "Impersonation: {{name}}",
+    "viewingAsTenant": "Viewing as \"{{tenantName}}\"",
+    "impersonatedBy": "By: {{name}}",
     "exitImpersonation": "Exit Impersonation",
     "exitImpersonationTooltip": "Click to return to your own account",
     "logoutTooltip": "Sign Out",

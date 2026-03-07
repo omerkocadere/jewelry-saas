@@ -22,6 +22,12 @@ public sealed record UserProfileDto
     public bool IsImpersonating { get; init; }
 
     /// <summary>
+    /// Full name of the SuperAdmin who initiated the impersonation.
+    /// Null when the session is not an impersonation.
+    /// </summary>
+    public string? ImpersonatorName { get; init; }
+
+    /// <summary>
     /// User's explicitly chosen display language. <c>null</c> means no preference saved
     /// — frontend falls back to browser language, then to English.
     /// </summary>

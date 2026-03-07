@@ -1,6 +1,6 @@
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LoginRequest } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
@@ -31,7 +31,7 @@ import { AuthCard } from '../auth-card/auth-card';
 })
 export class Login {
   protected readonly t = injectT();
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   readonly errorStore = inject(ErrorStore);
@@ -40,7 +40,7 @@ export class Login {
   readonly loading = signal(false);
 
   // Reactive form with validation
-  readonly loginForm = this.fb.nonNullable.group({
+  readonly loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
   });

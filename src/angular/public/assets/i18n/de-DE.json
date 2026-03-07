@@ -284,6 +284,8 @@
   "app": {
     "impersonationBanner": "Sie arbeiten im Konto {{name}} im Impersonation-Modus",
     "impersonationShort": "Impersonation: {{name}}",
+    "viewingAsTenant": "Angezeigt als \"{{tenantName}}\"",
+    "impersonatedBy": "Von: {{name}}",
     "exitImpersonation": "Impersonation beenden",
     "exitImpersonationTooltip": "Klicken Sie, um zu Ihrem eigenen Konto zurückzukehren",
     "logoutTooltip": "Abmelden",

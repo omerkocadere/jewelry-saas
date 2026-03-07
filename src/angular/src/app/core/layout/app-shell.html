@@ -31,30 +31,17 @@
         <div
           class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-1.5 shadow-sm max-w-full overflow-hidden"
         >
-          @if (userInitials(); as initials) {
-            <p-avatar
-              [label]="initials"
-              shape="circle"
-              class="bg-orange-200 text-orange-900! font-semibold shrink-0"
-            />
-          } @else {
-            <p-avatar
-              icon="pi pi-user"
-              shape="circle"
-              class="bg-orange-200 text-orange-900 shrink-0"
-            />
-          }
-          <div class="min-w-0 hidden sm:flex sm:flex-col">
-            <span class="text-xs font-bold text-orange-900 leading-tight truncate"
-              >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
-            >
-            <span class="text-xs text-orange-700 leading-tight truncate">{{
-              currentUser?.tenantName
+          <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
+          <div class="min-w-0 flex flex-col">
+            <span class="text-xs font-bold text-orange-900 leading-tight truncate">{{
+              t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
             }}</span>
+            @if (impersonatorName(); as name) {
+              <span class="text-xs text-orange-600 leading-tight truncate">{{
+                t('app.impersonatedBy', { name })
+              }}</span>
+            }
           </div>
-          <span class="text-orange-900 text-xs font-bold sm:hidden truncate"
-            >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
-          >
           <p-button
             icon="pi pi-sign-out"
             size="small"
@@ -294,33 +281,19 @@
           @let currentUser = user();
           <div
             class="mx-2 mt-2 rounded-xl bg-orange-50 border border-orange-200 px-2.5 py-2 flex items-center gap-2 overflow-hidden"
-            [title]="
-              sidebarCollapsed()
-                ? (currentUser?.firstName ?? '') + ' ' + (currentUser?.lastName ?? '')
-                : ''
-            "
+            [title]="sidebarCollapsed() ? (currentUser?.tenantName ?? '') : ''"
           >
-            @if (userInitials(); as initials) {
-              <p-avatar
-                [label]="initials"
-                shape="circle"
-                class="bg-orange-200 text-orange-900! font-semibold shrink-0"
-              />
-            } @else {
-              <p-avatar
-                icon="pi pi-user"
-                shape="circle"
-                class="bg-orange-200 text-orange-900 shrink-0"
-              />
-            }
+            <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
             @if (!sidebarCollapsed()) {
               <div class="min-w-0 flex-1">
-                <span class="text-xs font-bold text-orange-900 leading-tight truncate block"
-                  >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
-                >
-                <span class="text-xs text-orange-700 leading-tight truncate block">{{
-                  currentUser?.tenantName
+                <span class="text-xs font-bold text-orange-900 leading-tight truncate block">{{
+                  t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
                 }}</span>
+                @if (impersonatorName(); as name) {
+                  <span class="text-xs text-orange-600 leading-tight truncate block">{{
+                    t('app.impersonatedBy', { name })
+                  }}</span>
+                }
               </div>
               <p-button
                 icon="pi pi-sign-out"

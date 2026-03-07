@@ -13,7 +13,10 @@ public sealed class GetUserProfileQueryHandler(
 {
     public async Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
     {
-        var userId = currentUser.UserId!.Value;
+        if (currentUser.UserId is not { } userId)
+        {
+            return Result.Failure<UserProfileDto>(UserErrors.Unauthorized);
+        }
 
         // ProjectToType generates a single LEFT JOIN SQL query via Tenant navigation property.
         // FullName, Roles and IsImpersonating are runtime-only — set via `with` after the query.
@@ -33,12 +36,27 @@ public sealed class GetUserProfileQueryHandler(
 
         // Load tenant's preferred display currency (SuperAdmin has no tenant → default TRY)
         var preferredCurrency = DisplayCurrency.TRY;
-        if (user.TenantId.HasValue)
+        if (user.TenantId is { } tenantId)
         {
             preferredCurrency = await dbContext
                 .Tenants.AsNoTracking()
-                .Where(t => t.Id == user.TenantId.Value)
+                .Where(t => t.Id == tenantId)
                 .Select(t => t.PreferredCurrency)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        // Resolve impersonator's display name when this is an impersonated session.
+        // IgnoreQueryFilters(["TenantFilter"]): during impersonation the tenant context is that of
+        // the impersonated user, so the TenantFilter would exclude the SuperAdmin (TenantId = null).
+        // Only TenantFilter needs bypassing — the SuperAdmin is always active (not soft-deleted).
+        // EF Core 10 named-filter syntax: selectively disables only the TenantFilter.
+        string? impersonatorName = null;
+        if (currentUser.ImpersonatorId is { } impersonatorId)
+        {
+            impersonatorName = await dbContext
+                .Users.IgnoreQueryFilters(["TenantFilter"])
+                .Where(u => u.Id == impersonatorId && u.TenantId == null)
+                .Select(u => (u.FirstName + " " + u.LastName).Trim())
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
@@ -48,6 +66,7 @@ public sealed class GetUserProfileQueryHandler(
                 FullName = $"{user.FirstName} {user.LastName}".Trim(),
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
+                ImpersonatorName = impersonatorName,
                 PreferredCurrency = preferredCurrency,
             }
         );
