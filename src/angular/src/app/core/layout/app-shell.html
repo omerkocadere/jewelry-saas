@@ -26,24 +26,44 @@
     <!-- CENTER: Impersonation banner or spacer -->
     @if (impersonationService.isImpersonating()) {
       @let currentUser = user();
-      <div class="flex-1 flex items-center justify-center">
+      <div class="flex-1 flex items-center justify-center px-2">
         <div
-          class="bg-surface-0/90 backdrop-blur-sm border border-orange-200/60 shadow-sm rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
+          class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-1.5 shadow-sm max-w-full overflow-hidden"
         >
-          <i class="pi pi-exclamation-triangle text-orange-600 text-sm sm:text-base shrink-0"></i>
-          <span class="text-orange-800/90 text-xs md:hidden font-medium truncate">
-            {{ currentUser?.tenantName }}
-          </span>
-          <span class="text-orange-800/90 text-xs md:text-sm font-medium hidden md:inline truncate">
-            <strong>{{ currentUser?.tenantName }}</strong> -
-            {{ currentUser?.fullName || t('common.unknown') }} (Id: {{ currentUser?.id }})
-          </span>
+          @if (userInitials(); as initials) {
+            <p-avatar
+              [label]="initials"
+              shape="circle"
+              class="bg-orange-200 text-orange-900! font-semibold shrink-0"
+            />
+          } @else {
+            <p-avatar
+              icon="pi pi-user"
+              shape="circle"
+              class="bg-orange-200 text-orange-900 shrink-0"
+            />
+          }
+          <div class="min-w-0 hidden sm:flex sm:flex-col">
+            <span class="text-xs font-bold text-orange-900 leading-tight truncate"
+              >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
+            >
+            <span class="text-xs text-orange-700 leading-tight truncate">{{
+              currentUser?.tenantName
+            }}</span>
+          </div>
+          <span class="text-orange-900 text-xs font-bold sm:hidden truncate"
+            >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
+          >
           <p-button
             icon="pi pi-sign-out"
             size="small"
             severity="warn"
             variant="text"
             rounded
+            [dt]="{
+              'text.warn.hover.background': 'rgba(234,88,12,0.2)',
+              'text.warn.active.background': 'rgba(234,88,12,0.3)',
+            }"
             [pTooltip]="t('app.exitImpersonationTooltip')"
             tooltipPosition="bottom"
             (onClick)="exitImpersonation()"
@@ -68,17 +88,17 @@
         class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
       >
         @if (userInitials(); as initials) {
-          <div
-            class="w-9 h-9 rounded-full bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 flex items-center justify-center text-surface-800 font-semibold shadow-sm"
-          >
-            {{ initials }}
-          </div>
+          <p-avatar
+            [label]="initials"
+            shape="circle"
+            class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
+          />
         } @else {
-          <div
-            class="w-9 h-9 rounded-full bg-surface-200 flex items-center justify-center text-surface-600"
-          >
-            <i class="pi pi-user"></i>
-          </div>
+          <p-avatar
+            icon="pi pi-user"
+            shape="circle"
+            class="bg-surface-200 text-surface-600 shrink-0"
+          />
         }
         <div class="text-left hidden sm:block">
           <div class="text-sm font-semibold text-surface-900 leading-tight">
@@ -265,20 +285,45 @@
         @if (impersonationService.isImpersonating()) {
           @let currentUser = user();
           <div
-            class="mx-2 mt-2 rounded-lg bg-orange-50 border border-orange-200 px-2.5 py-2 flex items-center gap-2"
-            [title]="sidebarCollapsed() ? (currentUser?.tenantName ?? '') : ''"
+            class="mx-2 mt-2 rounded-xl bg-orange-50 border border-orange-200 px-2.5 py-2 flex items-center gap-2 overflow-hidden"
+            [title]="
+              sidebarCollapsed()
+                ? (currentUser?.firstName ?? '') + ' ' + (currentUser?.lastName ?? '')
+                : ''
+            "
           >
-            <i class="pi pi-exclamation-triangle text-orange-600 text-xs shrink-0"></i>
+            @if (userInitials(); as initials) {
+              <p-avatar
+                [label]="initials"
+                shape="circle"
+                class="bg-orange-200 text-orange-900! font-semibold shrink-0"
+              />
+            } @else {
+              <p-avatar
+                icon="pi pi-user"
+                shape="circle"
+                class="bg-orange-200 text-orange-900 shrink-0"
+              />
+            }
             @if (!sidebarCollapsed()) {
-              <span class="text-orange-800 text-xs truncate font-medium flex-1">{{
-                currentUser?.tenantName
-              }}</span>
+              <div class="min-w-0 flex-1">
+                <span class="text-xs font-bold text-orange-900 leading-tight truncate block"
+                  >{{ currentUser?.firstName }} {{ currentUser?.lastName }}</span
+                >
+                <span class="text-xs text-orange-700 leading-tight truncate block">{{
+                  currentUser?.tenantName
+                }}</span>
+              </div>
               <p-button
                 icon="pi pi-sign-out"
                 size="small"
                 severity="warn"
                 variant="text"
                 rounded
+                [dt]="{
+                  'text.warn.hover.background': 'rgba(234,88,12,0.2)',
+                  'text.warn.active.background': 'rgba(234,88,12,0.3)',
+                }"
                 [pTooltip]="t('app.exitImpersonationTooltip')"
                 tooltipPosition="top"
                 (onClick)="exitImpersonation()"
@@ -300,17 +345,17 @@
             "
           >
             @if (userInitials(); as initials) {
-              <div
-                class="w-8 h-8 rounded-full bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 flex items-center justify-center text-surface-800 font-semibold shadow-sm shrink-0 text-sm"
-              >
-                {{ initials }}
-              </div>
+              <p-avatar
+                [label]="initials"
+                shape="circle"
+                class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
+              />
             } @else {
-              <div
-                class="w-8 h-8 rounded-full bg-surface-200 flex items-center justify-center text-surface-600 shrink-0"
-              >
-                <i class="pi pi-user text-sm"></i>
-              </div>
+              <p-avatar
+                icon="pi pi-user"
+                shape="circle"
+                class="bg-surface-200 text-surface-600 shrink-0"
+              />
             }
             @if (!sidebarCollapsed()) {
               <div class="min-w-0 text-left">

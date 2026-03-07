@@ -8,6 +8,7 @@ import { SubscriptionNotificationsComponent } from '@core/components/subscriptio
 import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
 import { MenuItem } from 'primeng/api';
+import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
@@ -40,6 +41,7 @@ import { getMenuItems, NavMenuItem } from './menu-items';
   selector: 'app-shell',
   imports: [
     RouterOutlet,
+    AvatarModule,
     DrawerModule,
     ButtonModule,
     MenuModule,

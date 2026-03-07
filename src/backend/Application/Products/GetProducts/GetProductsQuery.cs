@@ -47,10 +47,13 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
 
-        // Price is a calculated field: Cost * WeightInGrams * GoldRate * (1 + ProfitMargin / 100)
+        // Price (conceptually) is a calculated field:
+        //   Cost * WeightInGrams * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
         // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
         // GoldRate and CurrencyRate are constant multipliers for all products in this query,
-        // so sorting by Cost * WeightInGrams * (1 + ProfitMargin / 100) yields identical ordering.
+        // so for sorting we can omit them and use:
+        //   Cost * WeightInGrams * (1 + ProfitMargin / 100m)
+        // which yields the same relative ordering as the full formula above.
         var orderByClause = request.OrderBy ?? "Created desc";
         IQueryable<Product> query;
         if (orderByClause.Contains("price", StringComparison.OrdinalIgnoreCase))
