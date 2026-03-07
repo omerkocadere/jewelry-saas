@@ -4,49 +4,16 @@
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "edit": "Bearbeiten",
-    "add": "Hinzufügen",
     "close": "Schließen",
     "confirm": "Bestätigen",
     "back": "Zurück",
-    "next": "Weiter",
-    "previous": "Zurück",
-    "search": "Suchen",
-    "filter": "Filtern",
-    "reset": "Zurücksetzen",
-    "loading": "Wird geladen...",
-    "yes": "Ja",
-    "no": "Nein",
-    "active": "Aktiv",
-    "inactive": "Inaktiv",
     "actions": "Aktionen",
     "total": "Gesamt",
-    "noData": "Keine Einträge gefunden.",
-    "required": "ist erforderlich",
-    "unknown": "Unbekannt",
-    "select": "Auswählen",
-    "name": "Name",
-    "description": "Beschreibung",
-    "createdAt": "Erstellt am",
-    "updatedAt": "Aktualisiert am",
-    "current": "Aktuell",
-    "update": "Aktualisieren"
+    "ok": "OK",
+    "current": "Aktuell"
   },
   "auth": {
-    "login": "Anmelden",
-    "logout": "Abmelden",
-    "email": "E-Mail-Adresse",
-    "password": "Passwort",
-    "rememberMe": "Angemeldet bleiben",
-    "forgotPassword": "Passwort vergessen",
-    "resetPassword": "Passwort zurücksetzen",
-    "register": "Registrieren",
-    "welcomeBack": "Willkommen zurück!",
-    "loginSubtitle": "Melden Sie sich an, um fortzufahren.",
-    "loginSuccess": "Erfolgreich angemeldet.",
-    "logoutSuccess": "Abgemeldet.",
-    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
-    "unauthorized": "Sie haben keinen Zugriff auf diese Seite.",
-    "invalidCredentials": "Ungültige E-Mail-Adresse oder Passwort."
+    "logout": "Abmelden"
   },
   "nav": {
     "home": "Startseite",
@@ -80,23 +47,7 @@
       "cacheManagement": "Cache-Tags anzeigen und leeren"
     }
   },
-  "profile": {
-    "title": "Mein Profil",
-    "firstName": "Vorname",
-    "lastName": "Nachname",
-    "email": "E-Mail",
-    "phone": "Telefon",
-    "language": "Sprache",
-    "languageTr": "Türkisch",
-    "languageEn": "Englisch",
-    "languageDe": "Deutsch",
-    "updateSuccess": "Profil erfolgreich aktualisiert.",
-    "passwordChange": "Passwort ändern",
-    "currentPassword": "Aktuelles Passwort",
-    "newPassword": "Neues Passwort",
-    "confirmPassword": "Neues Passwort bestätigen",
-    "passwordChangeSuccess": "Passwort erfolgreich geändert."
-  },
+
   "validation": {
     "required": "{{field}} ist erforderlich.",
     "minLength": "{{field}} muss mindestens {{min}} Zeichen lang sein.",
@@ -139,12 +90,7 @@
   },
   "errors": {
     "general": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
-    "network": "Verbindung zum Server nicht möglich. Überprüfen Sie Ihre Internetverbindung.",
-    "notFound": "Die gesuchte Seite oder der Eintrag wurde nicht gefunden.",
-    "forbidden": "Sie haben keine Berechtigung, diese Aktion auszuführen.",
-    "serverError": "Ein Serverfehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
-    "validationFailed": "Bitte korrigieren Sie die Fehler im Formular.",
-    "sessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+
     "suspendedWrite": "Ihr Abonnement ist ausgesetzt. Sie k\u00f6nnen nur Daten anzeigen. Bitte leisten Sie eine Zahlung, um Bearbeitungen zu erm\u00f6glichen.",
     "restrictedAccess": "Eingeschr\u00e4nkter Zugriff"
   },
@@ -197,29 +143,9 @@
       "archived": "Archiviert",
       "deleted": "Gel\u00f6scht",
       "unknown": "Unbekannt"
-    }
-  },
-  "stores": {
-    "title": "Filialen",
-    "new": "Neue Filiale",
-    "edit": "Filiale bearbeiten",
-    "deleteSuccess": "Filiale erfolgreich gelöscht.",
-    "createSuccess": "Filiale erfolgreich erstellt.",
-    "updateSuccess": "Filiale erfolgreich aktualisiert.",
-    "fields": {
-      "name": "Filialname",
-      "address": "Adresse",
-      "phone": "Telefon",
-      "email": "E-Mail"
-    }
-  },
-  "subscription": {
-    "title": "Abonnement",
-    "currentPlan": "Aktueller Plan",
-    "expired": "Ihr Abonnement ist abgelaufen.",
-    "renew": "Abonnement erneuern",
-    "upgrade": "Plan upgraden",
-    "banner": {
+    },
+
+    "subscription": {
       "trialExpiringTitle": "Testphase l\u00e4uft ab",
       "trialExpiringMessage": "Ihre Testphase endet in {{days}} Tagen. Bitte w\u00e4hlen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
       "activeTitle": "Abonnement-Warnung",
@@ -267,13 +193,7 @@
       "unknown": "Unbekannt"
     }
   },
-  "admin": {
-    "title": "Verwaltung",
-    "tenants": "Mandanten",
-    "users": "Benutzer",
-    "impersonate": "Zum Konto wechseln",
-    "stopImpersonation": "Zurück zu meinem Konto"
-  },
+
   "usage": {
     "unlimited": "Unbegrenzt",
     "unlimitedHint": "Unbegrenzte Nutzung",
@@ -282,11 +202,12 @@
     "nearLimit": "N\u00e4hert sich dem Limit. Noch {{remaining}} {{unit}} \u00fcbrig."
   },
   "app": {
-    "impersonationBanner": "Sie arbeiten im Konto {{name}} im Impersonation-Modus",
-    "impersonationShort": "Impersonation: {{name}}",
-    "exitImpersonation": "Impersonation beenden",
+    "viewingAsTenant": "Angezeigt als \"{{tenantName}}\"",
+    "impersonatedBy": "Von: {{name}}",
     "exitImpersonationTooltip": "Klicken Sie, um zu Ihrem eigenen Konto zurückzukehren",
-    "logoutTooltip": "Abmelden"
+    "logoutTooltip": "Abmelden",
+    "hideNavbar": "Navigationsleiste ausblenden",
+    "showNavbar": "Navigationsleiste einblenden"
   },
   "authPage": {
     "loginTitle": "Anmelden",

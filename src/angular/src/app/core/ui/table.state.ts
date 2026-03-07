@@ -3,8 +3,7 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { PaginatedList } from '@core/models/common.model';
 import { Table, TableLazyLoadEvent } from 'primeng/table';
-import { Observable, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, skip, startWith } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, Observable, of, skip, startWith } from 'rxjs';
 
 /**
  * Extracts the raw value type directly from the FormGroup's behavior.
@@ -154,8 +153,13 @@ export class TableState<TDto> {
   });
 
   // Computed signals from rxResource - NO manual subscriptions needed!
-  readonly items = computed(() => this.dataResource.value()?.items ?? []);
-  readonly totalCount = computed(() => this.dataResource.value()?.totalCount ?? 0);
+  // hasValue() returns false when status is 'error' or value is undefined — safe to call .value() after.
+  readonly items = computed(() =>
+    this.dataResource.hasValue() ? (this.dataResource.value()?.items ?? []) : ([] as TDto[]),
+  );
+  readonly totalCount = computed(() =>
+    this.dataResource.hasValue() ? (this.dataResource.value()?.totalCount ?? 0) : 0,
+  );
   readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
     if (this.dataResource.error()) return 'error';
     if (this.dataResource.isLoading()) return 'loading';

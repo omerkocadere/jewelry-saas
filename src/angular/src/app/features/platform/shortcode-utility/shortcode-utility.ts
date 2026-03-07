@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiException,
   ShortCodesClient,
@@ -36,7 +36,7 @@ import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, star
   ],
 })
 export class ShortCodeUtility {
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly client = inject(ShortCodesClient);
   private readonly messageHelper = inject(ToastHelper);
   protected readonly t = injectT();

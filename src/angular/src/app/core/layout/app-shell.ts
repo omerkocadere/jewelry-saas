@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { AuthService, ImpersonationService } from '@core/auth';
@@ -7,30 +8,47 @@ import { SubscriptionNotificationsComponent } from '@core/components/subscriptio
 import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
 import { MenuItem } from 'primeng/api';
+import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
+import { Ripple } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter } from 'rxjs';
 import { getMenuItems, NavMenuItem } from './menu-items';
 
 /**
- * App Shell Component - Main layout wrapper for authenticated routes
+ * AppShellComponent — Root layout for all authenticated routes.
  *
- * Combines navigation (topbar + sidebar) with content area
- * Design: Enterprise SaaS with glass topbar effect
- * - Desktop: Fixed left sidebar with collapse toggle
- * - Mobile: Drawer overlay with hamburger menu
+ * Layout structure:
+ * ┌─────────────────────────────────────────────────┐
+ * │  Topbar (h-16, glass, hidden in compact mode)   │
+ * ├──────────────┬──────────────────────────────────┤
+ * │              │                                  │
+ * │    Sidebar   │        <router-outlet>           │
+ * │  (w-64/w-16) │                                  │
+ * │              │                                  │
+ * └──────────────┴──────────────────────────────────┘
+ *
+ * Responsive behaviour:
+ * - Desktop (≥1024px): Fixed sidebar, topbar starts at sidebar edge
+ * - Mobile  (<1024px): Full-width topbar with hamburger, sidebar = PrimeNG Drawer overlay
+ *
+ * Compact mode (desktop only):
+ * - Topbar is hidden; sidebar gains a logo header + user profile row in footer
+ * - Toggle lives in the user profile dropdown menu (profile → "Hide navigation bar")
  */
 @Component({
   selector: 'app-shell',
   imports: [
     RouterOutlet,
+    AvatarModule,
     DrawerModule,
     ButtonModule,
     MenuModule,
     RouterLink,
     RouterLinkActive,
+    Ripple,
     SubscriptionNotificationsComponent,
     SubscriptionBanner,
     TooltipModule,
@@ -39,8 +57,8 @@ import { getMenuItems, NavMenuItem } from './menu-items';
   styleUrl: './app-shell.css',
 })
 export class AppShellComponent {
-  readonly sessionStore = inject(SessionStore); // Public for template access
-  readonly impersonationService = inject(ImpersonationService); // Impersonation state
+  protected readonly sessionStore = inject(SessionStore);
+  protected readonly impersonationService = inject(ImpersonationService);
   protected readonly t = injectT();
   private readonly subscriptionStore = inject(SubscriptionStore);
   private readonly authService = inject(AuthService);
@@ -48,46 +66,86 @@ export class AppShellComponent {
   private readonly navStore = inject(NavigationStore);
   private readonly errorStore = inject(ErrorStore);
 
-  // Expose signals
+  // ── Layout signals (forwarded from NavigationStore for template access) ──────
+
+  /** true when viewport < 1024 px. Drives mobile vs desktop layout branches. */
   readonly isMobile = this.navStore.isMobile;
+
+  /** Desktop sidebar icon-only mode (w-16). */
   readonly sidebarCollapsed = this.navStore.sidebarCollapsed;
+
+  /** Mobile drawer open/closed. Two-way bound to <p-drawer [(visible)]>. */
   readonly drawerVisible = this.navStore.drawerVisible;
 
-  // Direct user signal access
+  /**
+   * Whether the topbar should be hidden.
+   * Forced to false on mobile — compact mode is desktop-only.
+   */
+  readonly topbarHidden = computed(() => !this.isMobile() && this.navStore.topbarHidden());
+
+  // ── User signals ─────────────────────────────────────────────────────────────
+
   readonly user = this.sessionStore.user;
   readonly userInitials = this.sessionStore.userInitials;
 
-  // Toggle button rotation
-  readonly toggleRotation = computed(() =>
-    this.isMobile() ? !this.drawerVisible() : this.sidebarCollapsed(),
-  );
+  /** Full name of the SuperAdmin who initiated the impersonation, or null when not impersonating. */
+  readonly impersonatorName = computed(() => this.sessionStore.user()?.impersonatorName ?? null);
 
-  // Menu items
+  // ── Derived presentation signals ─────────────────────────────────────────────
+
+  /**
+   * Controls the `rotate-180` class on the desktop sidebar toggle chevron (pi-chevron-left).
+   * Rotates to point right (→) when collapsed, left (←) when expanded.
+   */
+  readonly toggleRotation = computed(() => this.sidebarCollapsed());
+
+  /** Navigation menu tree — recomputed when session/subscription state changes. */
   readonly menuItems = computed(() =>
     getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
   );
 
-  // Track expanded state for parent items
+  /**
+   * Tracks which parent nav items are expanded in the sidebar.
+   * Uses a Set<key> so toggling is O(1) and Angular change detection only fires
+   * when the entire Set reference changes (immutable update pattern).
+   */
   readonly expandedItems = signal<Set<string>>(new Set());
 
-  // User menu items for topbar dropdown
-  readonly userMenuItems = computed<MenuItem[]>(() => [
-    {
-      label: this.t('nav.profile'),
-      icon: 'pi pi-user',
-      command: () => {
-        void this.router.navigate(['/profile']);
+  /**
+   * PrimeNG MenuItem[] for the user profile dropdown (topbar + sidebar footer).
+   * Reactively rebuilt whenever locale, mobile state, or topbarHidden changes.
+   * — Desktop only: includes the Hide/Show navbar toggle item.
+   */
+  readonly userMenuItems = computed<MenuItem[]>(() => {
+    const items: MenuItem[] = [
+      {
+        label: this.t('nav.profile'),
+        icon: 'pi pi-user',
+        command: () => void this.router.navigate(['/profile']),
       },
-    },
-    {
-      separator: true,
-    },
-    {
+      { separator: true },
+    ];
+
+    // Navbar toggle only makes sense on desktop
+    if (!this.isMobile()) {
+      items.push(
+        {
+          label: this.navStore.topbarHidden() ? this.t('app.showNavbar') : this.t('app.hideNavbar'),
+          icon: this.navStore.topbarHidden() ? 'pi pi-window-maximize' : 'pi pi-window-minimize',
+          command: () => this.navStore.toggleTopbar(),
+        },
+        { separator: true },
+      );
+    }
+
+    items.push({
       label: this.t('auth.logout'),
       icon: 'pi pi-sign-out',
       command: () => this.logout(),
-    },
-  ]);
+    });
+
+    return items;
+  });
 
   /**
    * Exit impersonation and return to SuperAdmin session
@@ -97,14 +155,20 @@ export class AppShellComponent {
   }
 
   constructor() {
-    // Auto-expand parent menu when navigating to child route
+    // Auto-expand the correct parent menu item when navigating directly to a child
+    // route (e.g. deep-link or browser refresh).
+    // takeUntilDestroyed() (no arg) resolves DestroyRef from the current injection
+    // context — safe here because constructor runs inside the injection context.
     this.router.events
-      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
       .subscribe((event: NavigationEnd) => {
         this.expandParentForActiveRoute(event.urlAfterRedirects);
       });
 
-    // Initial expansion on component load
+    // Also run once on initial load so the active parent is pre-expanded.
     this.expandParentForActiveRoute(this.router.url);
   }
 

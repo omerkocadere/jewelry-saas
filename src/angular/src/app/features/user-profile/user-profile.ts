@@ -1,5 +1,5 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '@core/auth';
 import { LanguageService, SupportedLang, injectT } from '@core/i18n';
 import { ToastHelper } from '@core/services';
@@ -43,7 +43,7 @@ import {
   styleUrl: './user-profile.css',
 })
 export class UserProfile {
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly apiClient = inject(UsersClient);
   private readonly settingsClient = inject(SettingsClient);
   private readonly messageHelper = inject(ToastHelper);

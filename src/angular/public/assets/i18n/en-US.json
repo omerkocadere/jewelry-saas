@@ -4,50 +4,16 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
-    "add": "Add",
     "close": "Close",
     "confirm": "Confirm",
     "back": "Back",
-    "next": "Next",
-    "previous": "Previous",
-    "search": "Search",
-    "filter": "Filter",
-    "reset": "Reset",
-    "loading": "Loading...",
-    "yes": "Yes",
-    "no": "No",
-    "active": "Active",
-    "inactive": "Inactive",
     "actions": "Actions",
     "total": "Total",
-    "noData": "No records found.",
-    "required": "is required",
-    "unknown": "Unknown",
-    "select": "Select",
     "ok": "OK",
-    "name": "Name",
-    "description": "Description",
-    "createdAt": "Created At",
-    "updatedAt": "Updated At",
-    "current": "Current",
-    "update": "Update"
+    "current": "Current"
   },
   "auth": {
-    "login": "Sign In",
-    "logout": "Sign Out",
-    "email": "Email Address",
-    "password": "Password",
-    "rememberMe": "Remember Me",
-    "forgotPassword": "Forgot Password",
-    "resetPassword": "Reset Password",
-    "register": "Register",
-    "welcomeBack": "Welcome back!",
-    "loginSubtitle": "Sign in to your account to continue.",
-    "loginSuccess": "Signed in successfully.",
-    "logoutSuccess": "Signed out.",
-    "sessionExpired": "Your session has expired. Please sign in again.",
-    "unauthorized": "You are not authorized to access this page.",
-    "invalidCredentials": "Invalid email or password."
+    "logout": "Sign Out"
   },
   "nav": {
     "home": "Home",
@@ -81,23 +47,7 @@
       "cacheManagement": "View and clear cache tags"
     }
   },
-  "profile": {
-    "title": "My Profile",
-    "firstName": "First Name",
-    "lastName": "Last Name",
-    "email": "Email",
-    "phone": "Phone",
-    "language": "Language",
-    "languageTr": "Turkish",
-    "languageEn": "English",
-    "languageDe": "German",
-    "updateSuccess": "Profile updated successfully.",
-    "passwordChange": "Change Password",
-    "currentPassword": "Current Password",
-    "newPassword": "New Password",
-    "confirmPassword": "Confirm New Password",
-    "passwordChangeSuccess": "Password changed successfully."
-  },
+
   "validation": {
     "required": "{{field}} is required.",
     "minLength": "{{field}} must be at least {{min}} characters.",
@@ -140,12 +90,6 @@
   },
   "errors": {
     "general": "An error occurred. Please try again.",
-    "network": "Unable to connect to the server. Please check your internet connection.",
-    "notFound": "The page or record you are looking for could not be found.",
-    "forbidden": "You do not have permission to perform this action.",
-    "serverError": "A server error occurred. Please try again later.",
-    "validationFailed": "Please fix the errors in the form.",
-    "sessionExpired": "Your session has expired. Please sign in again.",
     "suspendedWrite": "Your subscription is suspended. You can only view data. Please make a payment to enable editing, adding and deleting.",
     "restrictedAccess": "Restricted Access"
   },
@@ -200,26 +144,8 @@
       "unknown": "Unknown"
     }
   },
-  "stores": {
-    "title": "Stores",
-    "new": "New Store",
-    "edit": "Edit Store",
-    "deleteSuccess": "Store deleted successfully.",
-    "createSuccess": "Store created successfully.",
-    "updateSuccess": "Store updated successfully.",
-    "fields": {
-      "name": "Store Name",
-      "address": "Address",
-      "phone": "Phone",
-      "email": "Email"
-    }
-  },
+
   "subscription": {
-    "title": "Subscription",
-    "currentPlan": "Current Plan",
-    "expired": "Your subscription has expired.",
-    "renew": "Renew Subscription",
-    "upgrade": "Upgrade Plan",
     "banner": {
       "trialExpiringTitle": "Trial Period Warning",
       "trialExpiringMessage": "Your trial period expires in {{days}} days. Please select a plan and make a payment to continue uninterrupted service.",
@@ -268,13 +194,7 @@
       "unknown": "Unknown"
     }
   },
-  "admin": {
-    "title": "Administration",
-    "tenants": "Tenants",
-    "users": "Users",
-    "impersonate": "Switch to Account",
-    "stopImpersonation": "Return to My Account"
-  },
+
   "usage": {
     "unlimited": "Unlimited",
     "unlimitedHint": "Unlimited usage",
@@ -283,11 +203,12 @@
     "nearLimit": "Approaching limit. {{remaining}} {{unit}} remaining."
   },
   "app": {
-    "impersonationBanner": "You are impersonating account {{name}}",
-    "impersonationShort": "Impersonation: {{name}}",
-    "exitImpersonation": "Exit Impersonation",
+    "viewingAsTenant": "Viewing as \"{{tenantName}}\"",
+    "impersonatedBy": "By: {{name}}",
     "exitImpersonationTooltip": "Click to return to your own account",
-    "logoutTooltip": "Sign Out"
+    "logoutTooltip": "Sign Out",
+    "hideNavbar": "Hide navigation bar",
+    "showNavbar": "Show navigation bar"
   },
   "authPage": {
     "loginTitle": "Sign In",

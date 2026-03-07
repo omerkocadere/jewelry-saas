@@ -4,50 +4,16 @@
     "cancel": "İptal",
     "delete": "Sil",
     "edit": "Düzenle",
-    "add": "Ekle",
     "close": "Kapat",
     "confirm": "Onayla",
     "back": "Geri",
-    "next": "İleri",
-    "previous": "Önceki",
-    "search": "Ara",
-    "filter": "Filtrele",
-    "reset": "Sıfırla",
-    "loading": "Yükleniyor...",
-    "yes": "Evet",
-    "no": "Hayır",
-    "active": "Aktif",
-    "inactive": "Pasif",
     "actions": "İşlemler",
     "total": "Toplam",
-    "noData": "Kayıt bulunamadı.",
-    "required": "zorunludur",
-    "unknown": "Bilinmiyor",
-    "select": "Seçiniz",
     "ok": "Tamam",
-    "name": "Ad",
-    "description": "Açıklama",
-    "createdAt": "Oluşturma Tarihi",
-    "updatedAt": "Güncelleme Tarihi",
-    "current": "Mevcut",
-    "update": "Güncelle"
+    "current": "Mevcut"
   },
   "auth": {
-    "login": "Giriş Yap",
-    "logout": "Çıkış Yap",
-    "email": "E-posta Adresi",
-    "password": "Parola",
-    "rememberMe": "Beni Hatırla",
-    "forgotPassword": "Parolamı Unuttum",
-    "resetPassword": "Parolayı Sıfırla",
-    "register": "Kayıt Ol",
-    "welcomeBack": "Tekrar hoş geldiniz!",
-    "loginSubtitle": "Devam etmek için hesabınıza giriş yapın.",
-    "loginSuccess": "Giriş başarılı.",
-    "logoutSuccess": "Çıkış yapıldı.",
-    "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
-    "unauthorized": "Bu sayfaya erişim yetkiniz yok.",
-    "invalidCredentials": "E-posta veya parola hatalı."
+    "logout": "Çıkış Yap"
   },
   "nav": {
     "home": "Ana Sayfa",
@@ -81,23 +47,7 @@
       "cacheManagement": "Cache tag'lerini görüntüle ve temizle"
     }
   },
-  "profile": {
-    "title": "Profilim",
-    "firstName": "Ad",
-    "lastName": "Soyad",
-    "email": "E-posta",
-    "phone": "Telefon",
-    "language": "Dil",
-    "languageTr": "Türkçe",
-    "languageEn": "İngilizce",
-    "languageDe": "Almanca",
-    "updateSuccess": "Profil başarıyla güncellendi.",
-    "passwordChange": "Parola Değiştir",
-    "currentPassword": "Mevcut Parola",
-    "newPassword": "Yeni Parola",
-    "confirmPassword": "Yeni Parola (Tekrar)",
-    "passwordChangeSuccess": "Parola başarıyla değiştirildi."
-  },
+
   "validation": {
     "required": "{{field}} alanı zorunludur.",
     "minLength": "{{field}} en az {{min}} karakter olmalıdır.",
@@ -140,12 +90,6 @@
   },
   "errors": {
     "general": "Bir hata oluştu. Lütfen tekrar deneyin.",
-    "network": "Sunucuya bağlanılamıyor. İnternet bağlantınızı kontrol edin.",
-    "notFound": "Aradığınız sayfa veya kayıt bulunamadı.",
-    "forbidden": "Bu işlemi gerçekleştirme yetkiniz yok.",
-    "serverError": "Sunucu hatası oluştu. Lütfen daha sonra tekrar deneyin.",
-    "validationFailed": "Lütfen formdaki hataları düzeltin.",
-    "sessionExpired": "Oturumunuz sona erdi. Lütfen tekrar giriş yapın.",
     "suspendedWrite": "Aboneliğiniz askıda olduğu için sadece görüntüleme yapabilirsiniz. Düzenleme, ekleme ve silme işlemleri için lütfen ödeme yapın.",
     "restrictedAccess": "Kısıtlı Erişim"
   },
@@ -200,26 +144,8 @@
       "unknown": "Bilinmeyen"
     }
   },
-  "stores": {
-    "title": "Mağazalar",
-    "new": "Yeni Mağaza",
-    "edit": "Mağazayı Düzenle",
-    "deleteSuccess": "Mağaza başarıyla silindi.",
-    "createSuccess": "Mağaza başarıyla oluşturuldu.",
-    "updateSuccess": "Mağaza başarıyla güncellendi.",
-    "fields": {
-      "name": "Mağaza Adı",
-      "address": "Adres",
-      "phone": "Telefon",
-      "email": "E-posta"
-    }
-  },
+
   "subscription": {
-    "title": "Abonelik",
-    "currentPlan": "Mevcut Plan",
-    "expired": "Aboneliğiniz sona erdi.",
-    "renew": "Aboneliği Yenile",
-    "upgrade": "Planı Yükselt",
     "banner": {
       "trialExpiringTitle": "Deneme Süresi Uyarısı",
       "trialExpiringMessage": "Deneme süreniz {{days}} gün içinde sona erecek. Kesintisiz hizmet almak için lütfen bir plan seçin ve ödeme yapın.",
@@ -268,13 +194,7 @@
       "unknown": "Bilinmeyen"
     }
   },
-  "admin": {
-    "title": "Yönetim",
-    "tenants": "Kiracılar",
-    "users": "Kullanıcılar",
-    "impersonate": "Hesabına Geç",
-    "stopImpersonation": "Kendi Hesabıma Dön"
-  },
+
   "usage": {
     "unlimited": "Sınırsız",
     "unlimitedHint": "Sınırsız kullanım",
@@ -283,11 +203,12 @@
     "nearLimit": "Limite yaklaşıyorsunuz. {{remaining}} {{unit}} kaldı."
   },
   "app": {
-    "impersonationBanner": "{{name}} hesabında impersonation modunda çalışıyorsunuz",
-    "impersonationShort": "Impersonation: {{name}}",
-    "exitImpersonation": "Impersonation'dan çık",
+    "viewingAsTenant": "\"{{tenantName}}\" olarak görüntülüyorsunuz",
+    "impersonatedBy": "Görüntüleyen: {{name}}",
     "exitImpersonationTooltip": "Kendi hesabınıza dönmek için tıklayın",
-    "logoutTooltip": "Çıkış Yap"
+    "logoutTooltip": "Çıkış Yap",
+    "hideNavbar": "Üst çubuğu gizle",
+    "showNavbar": "Üst çubuğu göster"
   },
   "authPage": {
     "loginTitle": "Giriş Yap",

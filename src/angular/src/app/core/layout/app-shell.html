@@ -1,68 +1,68 @@
-<!-- Enterprise SaaS Topbar (All Screen Sizes) - Glass Effect -->
-<div
-  class="fixed top-0 left-0 right-0 h-16 bg-surface-0/80 backdrop-blur-xl border-b border-surface-200 flex items-center z-50 shadow-sm"
->
-  <!-- LEFT SECTION: Logo Area with Border -->
+<!-- Enterprise SaaS Topbar - Glass Effect -->
+@if (!topbarHidden()) {
   <div
-    class="h-full flex items-center justify-between px-2 lg:px-4 transition-[width] duration-300 relative border-r border-surface-200"
-    [class]="sidebarCollapsed() ? 'w-16' : 'w-44 lg:w-64'"
+    class="fixed top-0 right-0 h-16 bg-surface-0/80 backdrop-blur-xl border-b border-surface-200 flex items-center px-4 gap-3 z-50 shadow-sm transition-[left] duration-300"
+    [class.left-0]="isMobile()"
+    [class.left-64]="!isMobile() && !sidebarCollapsed()"
+    [class.left-16]="!isMobile() && sidebarCollapsed()"
   >
-    <!-- Logo (hidden when collapsed on desktop) -->
-    @if (!sidebarCollapsed()) {
-      <div class="flex items-center gap-2.5">
-        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+    <!-- LEFT: Mobile logo + toggle -->
+    @if (isMobile()) {
+      <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7 shrink-0" />
+      <div class="relative h-full flex items-center shrink-0 ml-3">
+        <div class="h-full w-px bg-surface-200"></div>
+        <button
+          type="button"
+          pRipple
+          (click)="toggleSidebar()"
+          class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute left-1/2 -translate-x-1/2 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
+          [class.rotate-180]="drawerVisible()"
+        >
+          <i class="pi pi-chevron-right text-sm"></i>
+        </button>
       </div>
     }
 
-    <!-- Toggle Button - Professional Placement -->
-    <button
-      type="button"
-      (click)="toggleSidebar()"
-      class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
-      [class.rotate-180]="toggleRotation()"
-      aria-label="Toggle sidebar"
-    >
-      <i class="pi pi-chevron-left text-sm"></i>
-    </button>
-  </div>
-
-  <!-- CENTER SECTION: Impersonation Banner (when active) -->
-  @if (impersonationService.isImpersonating()) {
-    @let currentUser = user();
-    <div class="flex-1 flex items-center justify-center ms-5">
-      <div
-        class="bg-surface-0/90 backdrop-blur-sm border border-orange-200/60 shadow-sm rounded-lg px-3 py-1.5 flex items-center gap-2 sm:gap-3 max-w-full"
-      >
-        <i class="pi pi-exclamation-triangle text-orange-600 text-sm sm:text-base shrink-0"></i>
-        <!-- Mobile: Short version -->
-        <span class="text-orange-800/90 text-xs md:hidden font-medium truncate">
-          {{ currentUser?.tenantName }}
-        </span>
-        <!-- Desktop: Full version -->
-        <span class="text-orange-800/90 text-xs md:text-sm font-medium hidden md:inline truncate">
-          <strong>{{ currentUser?.tenantName }}</strong> -
-          {{ currentUser?.fullName || t('common.unknown') }} (Id: {{ currentUser?.id }})
-        </span>
-        <p-button
-          icon="pi pi-sign-out"
-          size="small"
-          severity="warn"
-          [text]="true"
-          [rounded]="true"
-          [pTooltip]="t('app.exitImpersonationTooltip')"
-          tooltipPosition="bottom"
-          (onClick)="exitImpersonation()"
-        />
+    <!-- CENTER: Impersonation banner or spacer -->
+    @if (impersonationService.isImpersonating()) {
+      @let currentUser = user();
+      <div class="flex-1 flex items-center justify-center px-2">
+        <div
+          class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-1.5 shadow-sm max-w-full overflow-hidden"
+        >
+          <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
+          <div class="min-w-0 flex flex-col">
+            <span class="text-xs font-bold text-orange-900 leading-tight truncate">{{
+              t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
+            }}</span>
+            @if (impersonatorName(); as name) {
+              <span class="text-xs text-orange-600 leading-tight truncate">{{
+                t('app.impersonatedBy', { name })
+              }}</span>
+            }
+          </div>
+          <p-button
+            icon="pi pi-sign-out"
+            size="small"
+            severity="warn"
+            variant="text"
+            rounded
+            [dt]="{
+              'text.warn.hover.background': 'rgba(234,88,12,0.2)',
+              'text.warn.active.background': 'rgba(234,88,12,0.3)',
+            }"
+            [pTooltip]="t('app.exitImpersonationTooltip')"
+            tooltipPosition="bottom"
+            (onClick)="exitImpersonation()"
+          />
+        </div>
       </div>
-    </div>
-  }
+    } @else {
+      <div class="flex-1"></div>
+    }
 
-  <!-- RIGHT SECTION: User Profile (Far Right) -->
-  <div
-    class="flex items-center justify-end"
-    [class.flex-1]="!impersonationService.isImpersonating()"
-  >
-    <div class="flex items-center gap-2">
+    <!-- RIGHT: User profile -->
+    <div class="flex items-center gap-2 shrink-0">
       <!-- Subscription Notifications (TenantAdmin ONLY) -->
       @if (sessionStore.isTenantAdmin()) {
         <app-subscription-notifications />
@@ -74,37 +74,33 @@
         (click)="userMenu.toggle($event)"
         class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
       >
-        <!-- Avatar: User Initials or Icon -->
         @if (userInitials(); as initials) {
-          <div
-            class="w-9 h-9 rounded-full bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 flex items-center justify-center text-surface-800 font-semibold shadow-sm"
-          >
-            {{ initials }}
-          </div>
+          <p-avatar
+            [label]="initials"
+            shape="circle"
+            class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
+          />
         } @else {
-          <div
-            class="w-9 h-9 rounded-full bg-surface-200 flex items-center justify-center text-surface-600"
-          >
-            <i class="pi pi-user"></i>
-          </div>
+          <p-avatar
+            icon="pi pi-user"
+            shape="circle"
+            class="bg-surface-200 text-surface-600 shrink-0"
+          />
         }
-
-        <!-- User Name -->
         <div class="text-left hidden sm:block">
-          <div class="text-sm font-semibold text-surface-900">
-            {{ user()?.firstName }} {{ user()?.lastName }}
+          <div class="text-sm font-semibold text-surface-900 leading-tight">
+            {{ user()?.firstName }}
           </div>
+          <div class="text-sm text-surface-500 leading-tight">{{ user()?.lastName }}</div>
         </div>
-
-        <!-- Dropdown indicator -->
         <i class="pi pi-chevron-down text-xs text-surface-500"></i>
       </button>
 
-      <!-- User Menu (Profile, Logout) -->
-      <p-menu #userMenu [model]="userMenuItems()" [popup]="true" />
+      <!-- User Menu -->
+      <p-menu #userMenu [model]="userMenuItems()" popup appendTo="body" />
     </div>
   </div>
-</div>
+}
 
 <!-- Mobile & Desktop: Drawer/Sidebar -->
 @if (isMobile()) {
@@ -125,6 +121,7 @@
           <div class="flex flex-col gap-1">
             <button
               type="button"
+              pRipple
               (click)="toggleMenuItem(item)"
               class="cursor-pointer flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left transition-colors shrink-0"
             >
@@ -143,6 +140,7 @@
               <div class="flex flex-col gap-1 pl-4 mt-1">
                 @for (child of item.children; track child.routerLink) {
                   <a
+                    pRipple
                     [routerLink]="child.routerLink"
                     routerLinkActive="bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
                     class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 transition-colors shrink-0"
@@ -158,6 +156,7 @@
         } @else {
           <!-- Simple Menu Item (no children) -->
           <a
+            pRipple
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0"
@@ -187,10 +186,29 @@
 } @else {
   <!-- Desktop: Custom Sidebar with Enterprise Design -->
   <aside
-    class="fixed top-16 bottom-0 left-0 bg-surface-0 border-r border-surface-200 flex flex-col transition-[width] duration-300 z-40"
+    class="fixed top-0 bottom-0 left-0 bg-surface-0 border-r border-surface-200 flex flex-col transition-[width] duration-300 z-50"
     [class.w-16]="sidebarCollapsed()"
     [class.w-64]="!sidebarCollapsed()"
   >
+    <!-- Sidebar Header: Logo + Collapse Toggle (always visible) -->
+    <div
+      class="flex items-center border-b border-surface-200 shrink-0 h-16 relative shadow-sm"
+      [class]="sidebarCollapsed() ? 'justify-center px-2 lg:px-4' : 'justify-between px-2 lg:px-4'"
+    >
+      @if (!sidebarCollapsed()) {
+        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+      }
+      <button
+        type="button"
+        pRipple
+        (click)="toggleSidebar()"
+        class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute -right-4 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
+        [class.rotate-180]="toggleRotation()"
+      >
+        <i class="pi pi-chevron-left text-sm"></i>
+      </button>
+    </div>
+
     <!-- Navigation Menu -->
     <nav class="flex-1 flex flex-col gap-1.5 p-3 overflow-y-auto" aria-label="Ana navigasyon">
       @for (item of menuItems(); track item.key ?? item.routerLink) {
@@ -199,6 +217,7 @@
           <div class="flex flex-col gap-1">
             <button
               type="button"
+              pRipple
               (click)="toggleMenuItem(item)"
               class="flex items-center justify-between gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 w-full text-left cursor-pointer transition-colors shrink-0"
               [title]="sidebarCollapsed() ? item.label : ''"
@@ -222,6 +241,7 @@
               <div class="flex flex-col gap-1 pl-4 mt-1">
                 @for (child of item.children; track child.routerLink) {
                   <a
+                    pRipple
                     [routerLink]="child.routerLink"
                     routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
                     class="flex items-center gap-3 p-2.5 rounded-lg text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
@@ -236,6 +256,7 @@
         } @else {
           <!-- Simple Menu Item (no children) -->
           <a
+            pRipple
             [routerLink]="item.routerLink"
             routerLinkActive="!bg-surface-100 !text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md"
             class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
@@ -250,24 +271,124 @@
       }
     </nav>
 
-    <!-- Footer: Logout Button -->
-    <div class="p-3 border-t border-surface-200">
-      <p-button
-        [icon]="'pi pi-sign-out'"
-        [label]="sidebarCollapsed() ? '' : t('auth.logout')"
-        [title]="sidebarCollapsed() ? t('app.logoutTooltip') : ''"
-        severity="secondary"
-        variant="text"
-        styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
-        (onClick)="logout()"
-      />
+    <!-- Footer -->
+    <div class="border-t border-surface-200">
+      @if (topbarHidden()) {
+        <!-- Compact mode: impersonation warning -->
+        @if (impersonationService.isImpersonating()) {
+          @let currentUser = user();
+          <div
+            class="mx-2 mt-2 rounded-xl bg-orange-50 border border-orange-200 px-2.5 py-2 flex items-center gap-2 overflow-hidden"
+            [title]="sidebarCollapsed() ? (currentUser?.tenantName ?? '') : ''"
+          >
+            <i class="pi pi-eye text-orange-600 shrink-0 text-sm"></i>
+            @if (!sidebarCollapsed()) {
+              <div class="min-w-0 flex-1">
+                <span class="text-xs font-bold text-orange-900 leading-tight truncate block">{{
+                  t('app.viewingAsTenant', { tenantName: currentUser?.tenantName ?? '' })
+                }}</span>
+                @if (impersonatorName(); as name) {
+                  <span class="text-xs text-orange-600 leading-tight truncate block">{{
+                    t('app.impersonatedBy', { name })
+                  }}</span>
+                }
+              </div>
+              <p-button
+                icon="pi pi-sign-out"
+                size="small"
+                severity="warn"
+                variant="text"
+                rounded
+                [dt]="{
+                  'text.warn.hover.background': 'rgba(234,88,12,0.2)',
+                  'text.warn.active.background': 'rgba(234,88,12,0.3)',
+                }"
+                [pTooltip]="t('app.exitImpersonationTooltip')"
+                tooltipPosition="top"
+                (onClick)="exitImpersonation()"
+              />
+            }
+          </div>
+        }
+
+        <!-- Compact mode: user row (avatar+name | notifications + signout) -->
+        <div class="p-2 flex items-center justify-between">
+          <!-- Avatar/Name — opens profile+toggle+logout menu -->
+          <button
+            type="button"
+            pRipple
+            (click)="sidebarUserMenu.toggle($event)"
+            class="flex items-center gap-2.5 min-w-0 p-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
+            [class.justify-center]="sidebarCollapsed()"
+            [title]="
+              sidebarCollapsed() ? (user()?.firstName ?? '') + ' ' + (user()?.lastName ?? '') : ''
+            "
+          >
+            @if (userInitials(); as initials) {
+              <p-avatar
+                [label]="initials"
+                shape="circle"
+                class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
+              />
+            } @else {
+              <p-avatar
+                icon="pi pi-user"
+                shape="circle"
+                class="bg-surface-200 text-surface-600 shrink-0"
+              />
+            }
+            @if (!sidebarCollapsed()) {
+              <div class="min-w-0 text-left">
+                <div class="text-sm font-semibold text-surface-900 truncate leading-tight">
+                  {{ user()?.firstName }}
+                </div>
+                <div class="text-sm text-surface-500 truncate leading-tight">
+                  {{ user()?.lastName }}
+                </div>
+              </div>
+              <i class="pi pi-chevron-up text-xs text-surface-500 shrink-0"></i>
+            }
+          </button>
+          <p-menu #sidebarUserMenu [model]="userMenuItems()" popup appendTo="body" />
+
+          <!-- Notifications + Signout (only when expanded) -->
+          @if (!sidebarCollapsed()) {
+            @if (sessionStore.isTenantAdmin()) {
+              <app-subscription-notifications />
+            }
+            <p-button
+              icon="pi pi-sign-out"
+              severity="secondary"
+              variant="text"
+              rounded
+              [pTooltip]="t('app.logoutTooltip')"
+              tooltipPosition="top"
+              (onClick)="logout()"
+            />
+          }
+        </div>
+      } @else {
+        <!-- Normal mode: just logout -->
+        <div class="p-2">
+          <p-button
+            icon="pi pi-sign-out"
+            [label]="sidebarCollapsed() ? '' : t('auth.logout')"
+            [title]="sidebarCollapsed() ? t('app.logoutTooltip') : ''"
+            severity="secondary"
+            variant="text"
+            styleClass="w-full justify-center hover:bg-red-50 hover:text-red-600"
+            (onClick)="logout()"
+          />
+        </div>
+      }
     </div>
   </aside>
 }
 
 <!-- Main Content Area (Below Menubar) -->
 <main
-  class="min-h-dvh p-4 pt-20 transition-[margin] duration-300"
+  class="min-h-dvh px-6 p-4 transition-[margin,padding-top] duration-300"
+  [class.pt-20]="!topbarHidden()"
   [class.ml-64]="!isMobile() && !sidebarCollapsed()"
   [class.ml-16]="!isMobile() && sidebarCollapsed()"
 >

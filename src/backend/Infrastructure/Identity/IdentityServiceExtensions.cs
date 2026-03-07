@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -149,6 +151,27 @@ public static class IdentityServiceExtensions
             // take effect quickly. This is the primary revocation mechanism.
             // Trade-off: one DB query per user per 5 min — negligible for OLTP workloads.
             options.ValidationInterval = TimeSpan.FromMinutes(5);
+
+            // ── Impersonation claim preservation ──────────────────────────────
+            // When the SecurityStampValidator fires, it rebuilds the ClaimsPrincipal
+            // via ApplicationUserClaimsPrincipalFactory, which does NOT include the
+            // impersonator_id claim (it's runtime-only, not stored on the user entity).
+            // Without this callback, the first stamp re-validation after 5 minutes
+            // strips impersonator_id from the cookie — the impersonation banner
+            // disappears on the next page refresh even though the session is still active.
+            options.OnRefreshingPrincipal = context =>
+            {
+                var impersonatorClaim = context.CurrentPrincipal?.FindFirst(
+                    ClaimsPrincipalExtensions.ImpersonatorIdClaimType
+                );
+
+                if (impersonatorClaim is not null && context.NewPrincipal?.Identity is ClaimsIdentity identity)
+                {
+                    identity.AddClaim(new Claim(impersonatorClaim.Type, impersonatorClaim.Value));
+                }
+
+                return Task.CompletedTask;
+            };
         });
 
         return services;

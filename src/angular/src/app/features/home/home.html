@@ -12,7 +12,7 @@
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     @for (action of quickActions(); track action.route) {
-      <a [routerLink]="action.route" class="group">
+      <a pRipple [routerLink]="action.route" class="group">
         <div
           class="bg-surface-0 border border-surface-200 rounded-xl p-5 group-hover:shadow-md group-hover:border-primary-300 transition-all cursor-pointer h-full flex flex-col gap-3"
         >

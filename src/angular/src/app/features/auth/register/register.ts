@@ -13,7 +13,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
-import { finalize, switchMap } from 'rxjs';
+import { switchMap } from 'rxjs';
 import { AuthCard } from '../auth-card/auth-card';
 
 @Component({
@@ -97,19 +97,23 @@ export class Register {
         }),
         // Fetch user profile to get roles
         switchMap(() => this.authService.fetchCurrentUserProfile()),
-        // Set loading to false after ALL operations complete
-        finalize(() => this.loading.set(false)),
       )
       .subscribe({
         next: () => {
           // Redirect SuperAdmin to admin dashboard, others to home
-          if (this.sessionStore.isSuperAdmin()) {
-            this.router.navigate(['/admin/dashboard']);
-          } else {
-            this.router.navigate(['/home']);
-          }
+          // Do NOT set loading to false here on success — component is destroyed after navigation.
+          // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
+          // On failure (guard blocks navigation), clear loading so the user is not stuck.
+          const target = this.sessionStore.isSuperAdmin() ? ['/admin/dashboard'] : ['/home'];
+          void this.router.navigate(target).then(
+            (navigated) => {
+              if (!navigated) this.loading.set(false);
+            },
+            () => this.loading.set(false),
+          );
         },
         error: (error: ApiException) => {
+          this.loading.set(false);
           this.errorStore.setFromParsed(error.result);
         },
       });

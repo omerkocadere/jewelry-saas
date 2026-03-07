@@ -1,11 +1,10 @@
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LoginRequest } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
 import { ErrorStore } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { Button } from 'primeng/button';
@@ -32,17 +31,16 @@ import { AuthCard } from '../auth-card/auth-card';
 })
 export class Login {
   protected readonly t = injectT();
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);
 
   // Form state
   readonly loading = signal(false);
 
   // Reactive form with validation
-  readonly loginForm: FormGroup = this.fb.group({
+  readonly loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
   });
@@ -60,22 +58,27 @@ export class Login {
     this.loading.set(true);
     this.errorStore.clearErrors();
 
+    const { email, password } = this.loginForm.getRawValue();
+
     const loginRequest: LoginRequest = {
-      email: this.loginForm.value.email,
-      password: this.loginForm.value.password,
+      email,
+      password,
       twoFactorCode: undefined,
       twoFactorRecoveryCode: undefined,
     };
 
     this.authService.login(loginRequest).subscribe({
       next: () => {
-        // Redirect SuperAdmin to admin dashboard, others to home
-        if (this.sessionStore.isSuperAdmin()) {
-          this.router.navigate(['/platform/dashboard']);
-        } else {
-          this.router.navigate(['/home']);
-        }
-        this.loading.set(false);
+        // After login, always land on home page (including SuperAdmin).
+        // Do NOT set loading to false here on success — component is destroyed after navigation.
+        // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
+        // On failure (guard blocks navigation), clear loading so the user is not stuck.
+        void this.router.navigate(['/home']).then(
+          (navigated) => {
+            if (!navigated) this.loading.set(false);
+          },
+          () => this.loading.set(false),
+        );
       },
       error: (error) => {
         this.loading.set(false);
