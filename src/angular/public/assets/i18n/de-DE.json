@@ -141,25 +141,33 @@
       "draft": "Entwurf",
       "active": "Aktiv",
       "archived": "Archiviert",
-      "deleted": "Gel\u00f6scht",
+      "deleted": "Gelöscht",
       "unknown": "Unbekannt"
-    },
+    }
+  },
 
-    "subscription": {
-      "trialExpiringTitle": "Testphase l\u00e4uft ab",
-      "trialExpiringMessage": "Ihre Testphase endet in {{days}} Tagen. Bitte w\u00e4hlen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
+  "subscription": {
+    "banner": {
+      "trialExpiringTitle": "Testphase läuft ab",
+      "trialExpiringMessage": "Ihre Testphase endet in {{days}} Tagen. Bitte wählen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
+      "trialExpiringTodayMessage": "Ihre Testphase endet heute. Bitte wählen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
+      "trialExpiringOneDayMessage": "Ihre Testphase endet in 1 Tag. Bitte wählen Sie einen Plan und leisten Sie eine Zahlung, um den Dienst ununterbrochen zu nutzen.",
       "activeTitle": "Abonnement-Warnung",
-      "activeMessage": "Ihr Abonnement l\u00e4uft in {{days}} Tagen ab. Bitte erneuern Sie Ihr Abonnement f\u00fcr ununterbrochenen Dienst.",
+      "activeMessage": "Ihr Abonnement läuft in {{days}} Tagen ab. Bitte erneuern Sie Ihr Abonnement für ununterbrochenen Dienst.",
+      "activeTodayMessage": "Ihr Abonnement läuft heute ab. Bitte erneuern Sie Ihr Abonnement für ununterbrochenen Dienst.",
+      "activeOneDayMessage": "Ihr Abonnement läuft in 1 Tag ab. Bitte erneuern Sie Ihr Abonnement für ununterbrochenen Dienst.",
       "overdueWithDaysTitle": "Zahlung erforderlich",
       "overdueWithDaysMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird in {{days}} Tagen ausgesetzt. Bitte leisten Sie eine Zahlung.",
+      "overdueWithDaysTodayMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird heute ausgesetzt. Bitte leisten Sie eine Zahlung.",
+      "overdueWithDaysOneDayMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird in 1 Tag ausgesetzt. Bitte leisten Sie eine Zahlung.",
       "overdueTitle": "Zahlung erforderlich",
       "overdueMessage": "Ihr Abonnement ist abgelaufen. Ihr Zugriff wird bald ausgesetzt. Bitte leisten Sie eine Zahlung.",
       "suspendedTitle": "Abonnement ausgesetzt",
-      "suspendedMessage": "Ihr Abonnement wurde ausgesetzt. Sie k\u00f6nnen nur Daten anzeigen. Bitte leisten Sie eine Zahlung f\u00fcr vollen Zugriff."
+      "suspendedMessage": "Ihr Abonnement wurde ausgesetzt. Sie können nur Daten anzeigen. Bitte leisten Sie eine Zahlung für vollen Zugriff."
     },
     "status": {
       "active": "Aktiv",
-      "overdue": "\u00dcberf\u00e4llig",
+      "overdue": "Überfällig",
       "suspended": "Ausgesetzt",
       "inactive": "Inaktiv",
       "unknown": "Unbekannt"
@@ -178,17 +186,17 @@
     },
     "billing": {
       "monthly": "Monatlich",
-      "yearly": "J\u00e4hrlich",
+      "yearly": "Jährlich",
       "unknown": "Unbekannt"
     },
     "days": {
       "remaining": "Noch {{days}} Tage",
-      "expiresToday": "L\u00e4uft heute ab",
+      "expiresToday": "Läuft heute ab",
       "expired": "Vor {{days}} Tagen abgelaufen"
     },
     "paymentMethod": {
       "manual": "Manuelle Eingabe",
-      "bankTransfer": "\u00dcberweisung",
+      "bankTransfer": "Überweisung",
       "creditCard": "Kreditkarte",
       "unknown": "Unbekannt"
     }

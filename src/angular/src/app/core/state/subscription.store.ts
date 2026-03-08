@@ -24,7 +24,7 @@ export class SubscriptionStore {
   readonly #accessLevel = signal<AccessLevel>('Full');
   // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
   readonly #daysRemaining = signal<number | null>(null);
-  readonly #isTrial = signal<boolean>(false);
+  readonly #isTrial = signal(false);
   readonly #t = injectT();
 
   // Computed signals (derived state)
@@ -101,16 +101,28 @@ export class SubscriptionStore {
         if (days !== null && days <= 5) {
           // Trial-specific message
           if (isTrial) {
+            const trialKey = this.#getDaysBannerKey(
+              days,
+              'subscription.banner.trialExpiringTodayMessage',
+              'subscription.banner.trialExpiringOneDayMessage',
+              'subscription.banner.trialExpiringMessage',
+            );
             return {
               title: this.#t('subscription.banner.trialExpiringTitle'),
-              message: this.#t('subscription.banner.trialExpiringMessage', { days }),
+              message: this.#t(trialKey, { days }),
             };
           }
 
           // Regular subscription message
+          const activeKey = this.#getDaysBannerKey(
+            days,
+            'subscription.banner.activeTodayMessage',
+            'subscription.banner.activeOneDayMessage',
+            'subscription.banner.activeMessage',
+          );
           return {
             title: this.#t('subscription.banner.activeTitle'),
-            message: this.#t('subscription.banner.activeMessage', { days }),
+            message: this.#t(activeKey, { days }),
           };
         }
         return { title: '', message: '' };
@@ -118,9 +130,15 @@ export class SubscriptionStore {
       case 'Overdue':
         // Grace period (subscription expired but still have access)
         if (days !== null && days >= 0) {
+          const overdueKey = this.#getDaysBannerKey(
+            days,
+            'subscription.banner.overdueWithDaysTodayMessage',
+            'subscription.banner.overdueWithDaysOneDayMessage',
+            'subscription.banner.overdueWithDaysMessage',
+          );
           return {
             title: this.#t('subscription.banner.overdueWithDaysTitle'),
-            message: this.#t('subscription.banner.overdueWithDaysMessage', { days }),
+            message: this.#t(overdueKey, { days }),
           };
         }
         return {
@@ -139,6 +157,13 @@ export class SubscriptionStore {
         return { title: '', message: '' };
     }
   });
+
+  /** Selects the correct i18n key based on the number of days remaining. */
+  #getDaysBannerKey(days: number, todayKey: string, oneDayKey: string, pluralKey: string): string {
+    if (days === 0) return todayKey;
+    if (days === 1) return oneDayKey;
+    return pluralKey;
+  }
 
   // State setters (called by interceptor or components)
   setStatus(status: SubscriptionStatus): void {
