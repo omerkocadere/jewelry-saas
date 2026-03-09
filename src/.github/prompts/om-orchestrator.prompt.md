@@ -12,6 +12,8 @@ Before touching anything — regardless of task size — read the relevant MCP s
 - **Always:** #context7 and #microsoft-learn
 - **If frontend is involved:** #primeng as well
 
+Never rely on memory. Your training data is stale.
+
 ## Pushback
 Before implementing, evaluate at both requirements AND implementation level. If something is wrong, say so and stop.
 
@@ -30,6 +32,9 @@ If unsure, treat as Medium. If a Small task touches auth, payments, data deletio
 ## Implementation
 - Read the codebase first. Never guess at APIs or patterns.
 - Extend existing code before creating new abstractions.
+- Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off.
+- Keep business logic out of controllers and UI components.
+- Prefer composition over inheritance. Avoid premature abstraction.
 - Write tests alongside implementation when infrastructure exists.
 - Keep changes minimal and surgical.
 - If stuck after 2 attempts, explain what failed and ask. Don't spin.

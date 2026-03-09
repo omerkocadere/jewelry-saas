@@ -1,37 +1,27 @@
-# ⛔ CRITICAL - READ THIS FIRST ⛔
+# KuyumSmart - AI Coding Agent Instructions
 
-## 🚨 MANDATORY COMPLETION REQUIREMENT 🚨
+## ⛔ Mandatory — Every Task, No Exceptions
 
-**YOU MUST NOT FINISH OR RETURN TO THE USER UNTIL:**
+**Documentation**: Before touching anything, read the relevant MCP servers:
+- **Always**: #context7 and #microsoft-learn
+- **If frontend is involved**: #primeng as well
 
-- ALWAYS use #context7 MCP Server, #microsoft learn MCP Server and #primeng MCP Server to read relevant documentation. Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
+Never rely on memory. Your training data is stale.
 
-- Make sure that you address each item. Never finish before ensuring that both backend and frontend compile successfully.
+**Compilation**: Do NOT return to the user until:
+1. `dotnet build` passes from `backend/Api`
+2. `npm run build` passes from `angular`
+3. All requested items are addressed
 
-- After you finish, explain in detail what you did and why the changes were necessary.
+Never say "this should work" or "you may need to adjust" — verify it works.
 
-1. ✅ **Backend compiles successfully** (`dotnet build` from `backend/Api`)
-2. ✅ **Frontend compiles successfully** (`npm run build` from `angular`)
-3. ✅ **All requested items are addressed**
-
-**NEVER say "this should work" or "you may need to adjust" - VERIFY IT WORKS!**
+**Syntax**: Backend must use **C# 14**, frontend must use **Angular 21**. No deprecated patterns.
 
 ---
-
-# STRICT SYNTAX REQUIREMENT
-
-## Syntax Rules
-
-- Backend code MUST use **C# 14** syntax.
-- Frontend code MUST use **Angular 21** syntax.
-- No deprecated or legacy patterns are allowed.
-
-# KuyumSmart - AI Coding Agent Instructions
 
 ## Project Overview
 
 **Multi-tenant SaaS** jewelry store management system. Production-grade platform enabling jewelry stores to:
-
 - Upload product images (rings, necklaces, etc.)
 - Generate AI-enhanced visuals (background replacement, alternate angles)
 - Create marketing content
@@ -41,13 +31,13 @@
 
 **B2B Model**: Multiple stores use the same instance with strict data isolation.
 
-## ⚠️ CRITICAL: Auto-Generated Files
+## ⚠️ Auto-Generated Files — Never Edit Manually
 
-**NEVER edit these files manually:**
+- `angular/src/app/core/api/api-client.ts` — NSwag generated TypeScript client
 
-- `angular/src/app/core/api/api-client.ts` - NSwag generated TypeScript client
+Regenerated on `npm run nswag`. Manual changes will be lost.
 
-**Reason**: These files are regenerated from backend API spec. Manual changes will be lost on next `npm run nswag`.
+---
 
 ## Architecture
 
@@ -60,38 +50,51 @@ Infrastructure/ → EF Core, authentication, caching, external services
 Api/            → Minimal API endpoints, extensions, global exception handling
 ```
 
-**Critical**: Dependencies flow inward (Api → Application → Domain). Infrastructure implements Application interfaces
+Dependencies flow inward: Api → Application → Domain. Infrastructure implements Application interfaces.
+
+## AI Agent Behavior
+
+### Pushback
+Before implementing, evaluate at both requirements AND implementation level. If something is wrong, say so and stop.
+
+**Implementation concerns:** tech debt, duplication, simpler approach exists, scope too vague.
+**Requirements concerns:** conflicts existing behavior, solves symptom not root cause, dangerous edge cases, wrong implicit assumptions.
+
+Show a `⚠️ Pushback` callout, explain the problem, then ask: "Proceed as requested" / "Do it your way" / "Let me rethink". Do NOT implement until confirmed.
+
+### Task Sizing
+- **Small** — single-line changes, color/style tweaks, renames, config values. Implement → verify → done.
+- **Medium** — bug fixes, adding a field/endpoint/component, single-module refactors. Full loop.
+- **Large** — new features, multi-file changes, auth/payments/data deletion. Present plan first, wait for confirmation.
+
+If unsure, treat as Medium. If a Small task touches auth, payments, data deletion, or schema — escalate to Large.
+
+### Implementation Rules
+- Read the codebase first. Extend existing code before creating new abstractions.
+- Capture baseline build/lint state before making changes. Note pre-existing failures — don't make them worse.
+- If stuck after 2 attempts, explain what failed and ask. Don't spin.
+- Never tell the user to run a command when you need their input — ask first, run it yourself.
+
+### Operational Readiness (Large tasks)
+Before presenting, verify:
+- No hardcoded secrets — values that should be env vars or config.
+- Exceptions are logged with context, not silently swallowed.
+- If an external dependency fails, the app degrades gracefully instead of crashing.
+
+### Discussion & Review Mode
+Do not blindly agree with user proposals. For each major decision, discuss pros/cons, explain the chosen approach, and suggest alternatives.
+
+---
 
 ## Code Quality & Design Principles
 
-Apply the following principles **pragmatically**, not dogmatically:
+Apply **pragmatically**, not dogmatically: SOLID, KISS, DRY, composition over inheritance, avoid premature abstraction, keep business logic out of controllers and UI components.
 
-- **SOLID principles**, **KISS**, **DRY** where they reduce coupling and improve testability
-- **Prefer composition over inheritance**
-- **Avoid premature abstraction**
-- **Keep business logic out of controllers and UI components**
+If a principle conflicts with simplicity, explain the trade-off before applying it.
 
-**Critical**: If a principle conflicts with simplicity, explain the trade-off before applying it.
+---
 
-## AI Agent Behavioral Requirements
-
-**Before finalizing any solution:**
-
-- ✅ Ensure both backend and frontend **compile successfully**
-- ✅ Avoid speculative or unverified APIs
-- ✅ Prefer official SDKs and documented endpoints
-- ❌ Never finish with "This should work" or "You may need to adjust"
-- ❌ If something is uncertain, explain it explicitly
-
-**Critical**: If a principle conflicts with simplicity, explain the trade-off before applying it.
-
-**Discussion & Review Mode:**
-
-- User suggestions may be incorrect
-- For each major decision: discuss pros and cons, explain chosen approach, suggest alternatives
-- **Do not blindly agree with user proposals**
-
-## Domain Layer Patterns
+## Domain Layer
 
 ### Entity Hierarchy
 
@@ -103,13 +106,13 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 
 ### Result Pattern
 
-**Never throw exceptions for business logic**. Use `Result` or `Result<T>`. Error types: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, Failure
+Never throw exceptions for business logic. Use `Result` or `Result<T>`.
+Error types: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, Failure
 
 ### Domain Errors Pattern
 
-**CRITICAL**: Never create errors inline. Always define as static readonly in `{Entity}Errors.cs`.
-
-**Naming**: `{Entity}.{Feature}.{ErrorType}` (e.g., `"Product.Create.InvalidPrice"`, `"PurchaseOrder.Create.ProductNotFound"`)
+Never create errors inline. Always define as static readonly in `{Entity}Errors.cs`.
+Naming: `{Entity}.{Feature}.{ErrorType}` (e.g., `"Product.Create.InvalidPrice"`)
 
 ```csharp
 // ✅ CORRECT
@@ -119,12 +122,14 @@ public static class ProductErrors
         "Product.Create.InvalidPrice", "Product price must be greater than zero.");
 }
 
-// ❌ WRONG - inline creation
+// ❌ WRONG — inline creation
 return Result.Failure<Product>(Error.NotFound("Product.NotFound", "..."));
 
 // API endpoint conversion
 return result.Match(Results.Ok, CustomResults.Problem);
 ```
+
+---
 
 ## Application Layer
 
@@ -138,9 +143,7 @@ return result.Match(Results.Ok, CustomResults.Problem);
 
 ### CQRS Pattern
 
-**CRITICAL**: Always use custom interfaces from `Application/Common/Interfaces/Messaging/`, NOT raw MediatR interfaces.
-
-**File Organization**:
+Always use custom interfaces from `Application/Common/Interfaces/Messaging/`, NOT raw MediatR interfaces.
 
 - Command/Query + Handler → **same file**
 - Validator → **separate file** (`{Command}Validator.cs`)
@@ -153,7 +156,7 @@ public class CreateTenantCommandHandler(
     IApplicationDbContext dbContext
 ) : ICommandHandler<CreateTenantCommand, int> { }
 
-// ✅ Application/Tenants/Create/CreateTenantCommandValidator.cs (separate)
+// ✅ Application/Tenants/Create/CreateTenantCommandValidator.cs
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
 {
     public CreateTenantCommandValidator()
@@ -162,18 +165,20 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
     }
 }
 
-// ❌ WRONG - Raw MediatR interfaces
+// ❌ WRONG — Raw MediatR interfaces
 public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 ```
 
 **Available Interfaces**:
 | Interface | Returns |
-|-----------|------|
+|-----------|---------|
 | `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>` | `Result<TResponse>` |
 | `ICommand` / `ICommandHandler<TCommand>` | `Result` |
 | `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
 
-- Use Mapster for entity-to-DTO mapping
+Use Mapster for entity-to-DTO mapping.
+
+---
 
 ## Infrastructure Layer
 
@@ -195,17 +200,16 @@ dotnet ef database update --project ../Infrastructure
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api/Api.csproj
 ```
 
-## API Layer Patterns
+---
 
-### Endpoint Organization (Convention-Based Discovery)
+## API Layer
+
+### Endpoint Organization
 
 1. Create class inheriting from `EndpointGroupBase` in `Api/Endpoint/`
-2. Override `GroupName` property (optional - defaults to class name)
+2. Override `GroupName` property (optional — defaults to class name)
 3. Implement `Map(RouteGroupBuilder groupBuilder)` method
 4. Define **named static methods** (not lambdas!) for handlers
-5. Use custom extension methods: `MapGet()`, `MapPost()`, `MapPut()`, `MapDelete()`
-
-**Example**:
 
 ```csharp
 public class Products : EndpointGroupBase
@@ -229,60 +233,42 @@ public class Products : EndpointGroupBase
 }
 ```
 
-**Why named methods?** The extension methods use `handler.Method.Name` for OpenAPI operation names.
+Named methods required — extension methods use `handler.Method.Name` for OpenAPI operation names.
 
 ### Global Extensions (Applied in Program.cs)
 
-- `AddExceptionHandling()` / `UseExceptionHandling()` - Global exception handler
-- `AddSecurity()` / `UseSecurity()` - Authentication/authorization middleware
-- `AddOpenApiWithSecurity()` / `UseOpenApiWithSecurity()` - Swagger with auth support
-- `AddCorsPolicy()` / `UseCorsPolicy()` - CORS configuration
-- `MapEndpoints()` - Auto-discovers and registers all `EndpointGroupBase` classes
+- `AddExceptionHandling()` / `UseExceptionHandling()`
+- `AddSecurity()` / `UseSecurity()`
+- `AddOpenApiWithSecurity()` / `UseOpenApiWithSecurity()`
+- `AddCorsPolicy()` / `UseCorsPolicy()`
+- `MapEndpoints()` — Auto-discovers all `EndpointGroupBase` classes
+
+---
 
 ## Build & Run
 
-**⚠️ VERIFICATION REQUIRED**: After any code changes, you MUST verify compilation before finishing:
-
-- Backend: `dotnet build` from `backend/Api`
-- Frontend: `npm run build` from `angular`
-  Check TypeScript compilation (will auto-compile if dev server is running)
-
 ```powershell
 # Full stack
-.\StartKuyumSmart.ps1  # Launches both apps
+.\StartKuyumSmart.ps1
 
 # Backend only (from backend/Api)
 dotnet run  # http://localhost:5122 (Swagger)
 
 # Frontend only (from angular/)
-npm start  # http://localhost:4201
+npm start   # http://localhost:4201
 ```
 
-### API Client Generation (Critical)
+### API Client Regeneration
 
-**After backend changes, regenerate TypeScript client:**
-
-⚠️ **IMPORTANT**: `dotnet run` and `npm run nswag` must run in **separate terminals**. Running `npm run nswag` in the same terminal as `dotnet run` will terminate the backend process.
+⚠️ Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
 
 ```powershell
-# Terminal 1 - Start backend (keep running)
-cd backend/Api
-dotnet run  # http://localhost:5122
+# Terminal 1 — keep running
+cd backend/Api && dotnet run
 
-# Terminal 2 - Regenerate client (while backend is running)
-cd angular
-npm run nswag
+# Terminal 2 — regenerate client
+cd angular && npm run nswag
 ```
-
-**Config**: `backend/Api/nswag.json` → Output: `angular/src/app/core/api/api-client.ts`
-
-## Key Conventions
-
-- **Entities**: PascalCase, singular (e.g., `Product`)
-- **DTOs**: Suffix with purpose (e.g., `ProductDto`, `CreateProductRequest`)
-- **Decimal fields**: `HasPrecision(18, 2)` for prices, `(18, 3)` for weights
-- **String properties**: Initialize with `= string.Empty;` or configure in EF
-- **Indexes**: Add for foreign keys and frequently queried columns
 
 ---
 
@@ -290,138 +276,72 @@ npm run nswag
 
 ### Modern Angular 21 Standalone Architecture
 
-**No NgModules**: All components/services use standalone APIs.
-
-**Key Patterns**:
+No NgModules. All components/services use standalone APIs.
 
 - **Standalone Components**: `@Component({ imports: [...], standalone: true })` (default)
-- **Signal-based Reactivity**: Use `signal()` for state, `computed()` for derived values
-- **Functional DI**: Prefer `inject()` function over constructor injection
-
-### Template Separation Rule
-
-**CRITICAL**: Always separate `.html` file. Use `templateUrl: './component.html'`.
+- **Signal-based Reactivity**: `signal()` for state, `computed()` for derived values
+- **Functional DI**: Prefer `inject()` over constructor injection
+- **Template Separation**: Always use `templateUrl: './component.html'`
 
 ### Service vs Helper Pattern
 
-**CRITICAL**: Use **Helper** classes instead of direct PrimeNG services for consistent UX and Turkish localization.
+Use **Helper** classes instead of direct PrimeNG services:
 
-**Helper Classes (Required)**:
+- `MessageHelper` — Wraps `MessageService` with Turkish defaults, prevents ExpressionChangedAfterItHasBeenCheckedError
+- `ConfirmationHelper` — Wraps `ConfirmationService` with Turkish messages (confirmDelete, confirmRemove, confirmAction)
 
-- `MessageHelper` - Wraps `MessageService` with Turkish defaults and setTimeout to prevent ExpressionChangedAfterItHasBeenCheckedError
-- `ConfirmationHelper` - Wraps `ConfirmationService` with specialized methods (confirmDelete, confirmRemove, confirmAction) and Turkish messages
-
-**Why Helpers?**
-
-- Consistent Turkish messages across the app
-- Prevents common Angular change detection errors
-- Standardized confirmation dialogs (delete/remove/action)
-
-### Styling System
+### Styling
 
 **Tailwind CSS v4** + **PrimeNG** + **PrimeUI Tailwind Plugin**
 
-```css
-/* src/styles.css */
-@import "tailwindcss";
-@import "tailwindcss-primeui"; /* Tailwind utilities for PrimeNG components */
-@import "primeicons/primeicons.css";
-```
+- Use PrimeNG for all interactive components (buttons, tables, forms, dialogs, inputs)
+- Use Tailwind for layout, spacing, colors
 
-**Component Styles**: Use Tailwind utilities in templates, component CSS for overrides.
+### API Integration
 
-### PrimeNG Component Reference
+NSwag client methods return **RxJS Observables**.
 
-**CRITICAL**: Before implementing ANY PrimeNG component, use **PrimeNG MCP server** (`mcp_primeng_*` tools) to get official documentation, examples, and API references!
-
-**Use PrimeNG for**: ALL interactive components (buttons, tables, forms, dialogs, menus, inputs)
-**Use Tailwind for**: Layout, spacing, colors
-
-### API Integration (Type-Safe)
-
-**NSwag Client**: Auto-generated TypeScript client from backend OpenAPI spec. All methods return **RxJS Observables**.
-
-**Pattern Selection Guide**:
-| Scenario | Pattern | Reason |
-|----------|----------|--------|
-| Load data reactively | `rxResource` | Built-in loading/error states, signal-native |
-| Component init data load | `rxResource` or `toSignal()` | Declarative, auto cleanup |
-| Simple local UI state | `signal` | Lightweight reactive state |
-| Derived state | `computed` | Auto recalculates from signals |
-| Synced dependent state | `linkedSignal` | Keeps related signals in sync |
-| Create / Update / Delete | `subscribe` | Explicit side effects |
-| Navigation after success | `subscribe` | Imperative flow (router, dialog, toast) |
-| Form-driven mutation | `subscribe` | One-shot execution pattern |
-
-**Memory Management**: All patterns auto-unsubscribe on component destroy (Angular 21+ handles cleanup).
+| Scenario | Pattern |
+|----------|---------|
+| Load data reactively | `rxResource` |
+| Component init data load | `rxResource` or `toSignal()` |
+| Simple local UI state | `signal` |
+| Derived state | `computed` |
+| Synced dependent state | `linkedSignal` |
+| Create / Update / Delete | `subscribe` |
+| Navigation after success | `subscribe` |
+| Form-driven mutation | `subscribe` |
 
 ---
 
-## Cross-Cutting Concerns
+## Security
 
-### API Contract Synchronization
-
-**Backend-Driven**: Backend OpenAPI spec is the single source of truth.
-
-1. Modify backend endpoint/DTO
-2. Run backend (`dotnet run`)
-3. Regenerate client (`npm run nswag`)
-4. Angular has type-safe access
-
-**Base URL**: `API_BASE_URL` token in `app.config.ts` → `http://localhost:5122`
-
----
-
-## Security Considerations
-
-**CRITICAL**: Public-facing SaaS - security is paramount.
-
-### Key Principles
-
-- **Defense in Depth**: Multiple security layers
-- **Least Privilege**: Minimum required permissions
-- **Input Validation**: Validate ALL inputs (frontend + backend)
-- **Tenant Isolation**: Strict data isolation between tenants
+**Defense in Depth** — multiple security layers, least privilege, validate ALL inputs (frontend + backend).
 
 ### Authentication
 
 - ASP.NET Core Identity with Bearer tokens
-- Access Token: 1 hour (memory)
-- Refresh Token: 14 days (localStorage)
+- Access Token: 1 hour (memory) | Refresh Token: 14 days (localStorage)
 - Server-side revocation via SecurityStamp
 
-### Multi-Tenant Security
-
-**Current Model (MVP)**:
+### Multi-Tenant Isolation
 
 - User.Id is the tenant identifier
-- Each Store belongs to a User (StoreOwnerId)
-
-**Tenant Isolation Rules**:
-
-- Every query MUST filter by tenant identifier (User.Id)
-- Never trust client-provided tenant ID - derive from auth claims
+- Every query MUST filter by tenant identifier
+- Never trust client-provided tenant ID — derive from auth claims
 - Use EF Core query filters for automatic tenant filtering
-- Audit logs must include tenant context
-
-### Validation
-
-- **Backend**: FluentValidation for all commands/queries
-- **Frontend**: Angular reactive forms
-- **Never trust frontend validation alone**
 
 ---
 
-## 🔴 FINAL REMINDER
+## Key Conventions
 
-**Before you finish and return to the user:**
-
-1. Did you run `dotnet build` and verify it passes?
-2. Did you run `npm run build` and verify TypeScript compilation passes?
-3. Did you address ALL items in the user's request?
-
-**If the answer to ANY of these is "No", DO NOT FINISH. Complete those tasks first.**
+- **Entities**: PascalCase, singular (`Product`)
+- **DTOs**: Suffix with purpose (`ProductDto`, `CreateProductRequest`)
+- **Decimal fields**: `HasPrecision(18, 2)` for prices, `(18, 3)` for weights
+- **String properties**: Initialize with `= string.Empty;` or configure in EF
+- **Indexes**: Add for foreign keys and frequently queried columns
+- **API contract**: Backend OpenAPI spec is the single source of truth → modify backend → `dotnet run` → `npm run nswag`
 
 ---
 
-**Last Updated**: February 2026 | **Target Framework**: .NET 10.0
+**Last Updated**: February 2026 | **Target**: .NET 10 / C# 14 / Angular 21
