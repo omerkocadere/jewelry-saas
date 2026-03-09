@@ -1,7 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { LanguageService, SupportedLang } from '@core/i18n';
-import { Button } from 'primeng/button';
-import { DecorativeLine } from '../../../shared/components/decorative-line/decorative-line';
+import { DecorativeLine } from '@shared/components/decorative-line/decorative-line';
 
 /**
  * Reusable authentication card component with decorative styling.
@@ -9,7 +8,7 @@ import { DecorativeLine } from '../../../shared/components/decorative-line/decor
  */
 @Component({
   selector: 'app-auth-card',
-  imports: [Button, DecorativeLine],
+  imports: [DecorativeLine],
   templateUrl: './auth-card.html',
 })
 export class AuthCard {
@@ -31,6 +30,13 @@ export class AuthCard {
     { label: 'Türkçe', value: 'tr-TR', flagCode: 'tr' },
     { label: 'English', value: 'en-US', flagCode: 'us' },
     { label: 'Deutsch', value: 'de-DE', flagCode: 'de' },
+  ];
+
+  /** Feature bullets shown in the left panel on desktop auth pages. */
+  readonly panelFeatures = [
+    'Ürün & Fiyat Yönetimi',
+    'QR Vitrin & Sosyal Medya',
+    'AI Görsel Üretimi',
   ];
 
   switchLanguage(lang: SupportedLang): void {

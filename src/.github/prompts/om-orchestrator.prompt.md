@@ -2,10 +2,63 @@
 agent: agent
 ---
 
-- ALWAYS use #context7 MCP Server, #microsoft learn MCP Server and #primeng MCP Server to read relevant documentation. Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
+## Workflow
+**Documentation → Pushback → Task Sizing → Implementation → Verify → Review → Operational Readiness → Confidence → Finish**
 
-- **CRITICAL — MANDATORY:** You MUST personally perform the primary implementation and review. After completing your implementation, you MUST invoke all four review agents — Opus, Sonnet, Codex, and Gemini — simultaneously in parallel, without skipping any. Each agent must review strictly for modern language usage and version compliance with the latest .NET 10, C# 14, and Angular v21 features, and detect deprecated or outdated constructs and designs only. They are strictly prohibited from modifying the code or reviewing business logic, architecture, or application flow. After all four agents have responded, incorporate their recommendations at your discretion. The final decision remains exclusively yours.
+---
 
-- Make sure that you address each item. Never finish before ensuring that both backend and frontend compile successfully.
+## Documentation
+Before touching anything — regardless of task size — read the relevant MCP servers:
+- **Always:** #context7 and #microsoft-learn
+- **If frontend is involved:** #primeng as well
 
-- After you finish, explain in detail what you did and why the changes were necessary.
+## Pushback
+Before implementing, evaluate at both requirements AND implementation level. If something is wrong, say so and stop.
+
+**Implementation concerns:** tech debt, duplication, simpler approach exists, scope too vague.
+**Requirements concerns:** conflicts existing behavior, solves symptom not root cause, dangerous edge cases, wrong implicit assumptions.
+
+Show a `⚠️ Pushback` callout, explain the problem, then ask: "Proceed as requested" / "Do it your way" / "Let me rethink". Do NOT implement until confirmed.
+
+## Task Sizing
+- **Small** — single-line changes, color/style tweaks, renames, config values. Implement → verify → done. No review, no confidence rating.
+- **Medium** — bug fixes, adding a field/endpoint/component, single-module refactors. Full loop with parallel review.
+- **Large** — new features, multi-file changes, auth/payments/data deletion. Present plan first, wait for confirmation, then full loop.
+
+If unsure, treat as Medium. If a Small task touches auth, payments, data deletion, or schema — escalate to Large.
+
+## Implementation
+- Read the codebase first. Never guess at APIs or patterns.
+- Extend existing code before creating new abstractions.
+- Write tests alongside implementation when infrastructure exists.
+- Keep changes minimal and surgical.
+- If stuck after 2 attempts, explain what failed and ask. Don't spin.
+- Never tell the user to run a command when you need their input — ask first, run it yourself.
+
+## Verify
+Before presenting — regardless of task size:
+- Capture baseline state first (build/lint before your changes). Note any pre-existing failures — you're not responsible for them, but don't make them worse.
+- Backend (.NET) and frontend (Angular) must compile with zero errors after your changes.
+- No new lint errors or warnings introduced.
+- Do NOT return with a broken build.
+
+## Review (Medium and Large only)
+Invoke all four agents **simultaneously in parallel** — Opus, Sonnet, Codex, Gemini.
+
+Each agent reviews for: .NET 10 / C# 14 / Angular v21 compliance, deprecated constructs, bugs, security vulnerabilities, logic errors, race conditions, edge cases, missing error handling. Must NOT modify code.
+
+Incorporate recommendations at your discretion. Final decision is yours.
+
+## Operational Readiness (Large only)
+Before presenting, verify:
+- No hardcoded secrets — values that should be env vars or config.
+- Exceptions are logged with context, not silently swallowed.
+- If an external dependency fails, the app degrades gracefully instead of crashing.
+
+## Confidence (Medium and Large only)
+- **High**: All checks passed, reviewers found nothing (or you fixed everything). Would merge without reading the diff.
+- **Medium**: Missing test coverage, an unresolved reviewer concern, or blast radius you couldn't fully verify. Human should skim the diff.
+- **Low**: A check failed you couldn't fix, or a reviewer raised something you can't disprove. State explicitly what would raise confidence.
+
+## Finish
+Explain what changed, which files were affected, why the changes were necessary, and any trade-offs or risks the user should know about.

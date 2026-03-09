@@ -1,15 +1,13 @@
-<app-auth-card icon="shop" [title]="t('authPage.registerTitle')" [subtitle]="t('authPage.registerSubtitle')">
-  <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
+<app-auth-card
+  icon="shop"
+  [title]="t('authPage.registerTitle')"
+  [subtitle]="t('authPage.registerSubtitle')"
+>
+  <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-5 mt-2">
     <!-- Store Name -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
-        <input
-          pInputText
-          id="storeName"
-          formControlName="storeName"
-          class="w-full"
-          autocomplete="off"
-        />
+      <p-floatlabel variant="on" class="child-input-luxury">
+        <input pInputText id="storeName" formControlName="storeName" fluid autocomplete="off" />
         <label for="storeName">{{ t('authPage.storeName') }}</label>
       </p-floatlabel>
       <app-field-errors for="storeName" [label]="t('authPage.storeName')" />
@@ -17,13 +15,13 @@
 
     <!-- Email -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
+      <p-floatlabel variant="on" class="child-input-luxury">
         <input
           pInputText
           id="email"
           formControlName="email"
           type="email"
-          class="w-full"
+          fluid
           autocomplete="email"
         />
         <label for="email">{{ t('authPage.emailLabel') }}</label>
@@ -33,14 +31,13 @@
 
     <!-- Password -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
+      <p-floatlabel variant="on" class="child-input-luxury">
         <p-password
           id="password"
           formControlName="password"
           [toggleMask]="true"
           [feedback]="false"
           fluid
-          [promptLabel]="t('authPage.enterPassword')"
         />
         <label for="password">{{ t('authPage.passwordLabel') }}</label>
       </p-floatlabel>
@@ -49,7 +46,7 @@
 
     <!-- Confirm Password -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
+      <p-floatlabel variant="on" class="child-input-luxury">
         <p-password
           id="confirmPassword"
           formControlName="confirmPassword"
@@ -68,7 +65,7 @@
 
     <!-- API Validation Errors -->
     @if (errorStore.hasErrors()) {
-      <div>
+      <div class="mt-2">
         @for (error of errorStore.validationErrors(); track error) {
           <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
             {{ error }}
@@ -88,16 +85,22 @@
     />
 
     <!-- Divider -->
-    <div class="flex items-center gap-4">
-      <div class="flex-1 h-px bg-slate-200"></div>
-      <span class="text-slate-400 text-sm">{{ t('authPage.or') }}</span>
-      <div class="flex-1 h-px bg-slate-200"></div>
+    <div class="flex items-center gap-4 my-2">
+      <div class="flex-1 h-px bg-surface-100"></div>
+      <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
+        t('authPage.or')
+      }}</span>
+      <div class="flex-1 h-px bg-surface-100"></div>
     </div>
 
     <!-- Login Link -->
     <div class="text-center">
-      <span class="text-slate-500">{{ t('authPage.hasAccount') }} </span>
-      <a routerLink="/login" class="text-amber-600 font-medium hover:underline">{{ t('authPage.loginLink') }}</a>
+      <span class="text-surface-500 font-medium">{{ t('authPage.hasAccount') }} </span>
+      <a
+        routerLink="/login"
+        class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
+        >{{ t('authPage.loginLink') }}</a
+      >
     </div>
   </form>
 </app-auth-card>

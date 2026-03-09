@@ -193,10 +193,12 @@
     <!-- Sidebar Header: Logo + Collapse Toggle (always visible) -->
     <div
       class="flex items-center border-b border-surface-200 shrink-0 h-16 relative shadow-sm"
-      [class]="sidebarCollapsed() ? 'justify-center px-2 lg:px-4' : 'justify-between px-2 lg:px-4'"
+      [class]="sidebarCollapsed() ? 'justify-center pe-4' : 'justify-between px-2 lg:px-4'"
     >
       @if (!sidebarCollapsed()) {
         <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+      } @else {
+        <img src="favicon/favicon-96x96.png" alt="KuyumSmart" class="h-8" />
       }
       <button
         type="button"

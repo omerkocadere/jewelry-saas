@@ -3,16 +3,16 @@
   [title]="t('authPage.loginTitle')"
   [subtitle]="t('authPage.loginSubtitle')"
 >
-  <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-4">
+  <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-5 mt-2">
     <!-- Email -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
+      <p-floatlabel variant="on" class="child-input-luxury">
         <input
           pInputText
           id="email"
           formControlName="email"
           type="email"
-          class="w-full"
+          fluid
           autocomplete="email"
         />
         <label for="email">{{ t('authPage.emailLabel') }}</label>
@@ -22,7 +22,7 @@
 
     <!-- Password -->
     <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on" class="mobile-input-lg">
+      <p-floatlabel variant="on" class="child-input-luxury">
         <p-password
           id="password"
           formControlName="password"
@@ -37,7 +37,7 @@
 
     <!-- API Validation Errors -->
     @if (errorStore.hasErrors()) {
-      <div>
+      <div class="mt-2">
         @for (error of errorStore.validationErrors(); track error) {
           <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
             {{ error }}
@@ -57,18 +57,20 @@
     />
 
     <!-- Divider -->
-    <div class="flex items-center gap-4">
-      <div class="flex-1 h-px bg-surface-200"></div>
-      <span class="text-surface-400 text-sm">{{ t('authPage.or') }}</span>
-      <div class="flex-1 h-px bg-surface-200"></div>
+    <div class="flex items-center gap-4 my-2">
+      <div class="flex-1 h-px bg-surface-100"></div>
+      <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
+        t('authPage.or')
+      }}</span>
+      <div class="flex-1 h-px bg-surface-100"></div>
     </div>
 
     <!-- Register Link -->
     <div class="text-center">
-      <span class="text-surface-500 text-sm">{{ t('authPage.noAccount') }} </span>
+      <span class="text-surface-500 text-sm font-medium">{{ t('authPage.noAccount') }} </span>
       <a
         routerLink="/register"
-        class="text-primary-600 font-medium hover:text-primary-700 hover:underline transition-colors"
+        class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
         >{{ t('authPage.createAccount') }}</a
       >
     </div>

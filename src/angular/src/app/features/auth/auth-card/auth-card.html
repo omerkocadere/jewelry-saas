@@ -1,54 +1,127 @@
-<div class="min-h-dvh flex items-center justify-center p-2 sm:p-4 bg-surface-50">
-  <div class="w-full max-w-[90%] sm:max-w-md">
-    <!-- Main Card Container -->
+<div
+  class="min-h-dvh flex flex-col lg:flex-row bg-surface-50 font-sans selection:bg-primary-200 selection:text-primary-900"
+>
+  <!-- ================================================ -->
+  <!-- LEFT PANEL — desktop only                        -->
+  <!-- ================================================ -->
+  <div class="hidden lg:flex lg:w-[42%] flex-col p-12 relative overflow-hidden bg-[#0d1117]">
+    <!-- Subtle top-right highlight only -->
     <div
-      class="bg-surface-0 rounded-3xl shadow-xl border border-surface-200 relative overflow-hidden"
-    >
-      <app-decorative-line />
+      class="absolute top-0 right-0 w-[50%] h-[40%] rounded-full bg-primary-900/20 blur-[80px] pointer-events-none"
+    ></div>
 
-      <!-- Content -->
-      <div class="p-8 pt-10">
-        <!-- Icon & Title Section -->
-        <div class="text-center mb-8">
-          <!-- Icon Container -->
+    <!-- Concentric decorative rings -->
+    <div class="absolute inset-0 flex items-center justify-center pointer-events-none" style="perspective: 700px">
+      <div class="relative shrink-0" style="width: 680px; height: 680px; transform: rotateX(42deg)">
+        <div
+          class="absolute inset-0 rounded-full"
+          style="border: 1px solid rgba(217, 174, 48, 0.05)"
+        ></div>
+        <div
+          class="absolute rounded-full"
+          style="inset: 65px; border: 1px solid rgba(217, 174, 48, 0.08)"
+        ></div>
+        <div
+          class="absolute rounded-full"
+          style="inset: 130px; border: 1px solid rgba(217, 174, 48, 0.11)"
+        ></div>
+        <div
+          class="absolute rounded-full"
+          style="inset: 195px; border: 1px solid rgba(217, 174, 48, 0.17)"
+        ></div>
+        <div
+          class="absolute rounded-full"
+          style="inset: 260px; border: 1px solid rgba(217, 174, 48, 0.26)"
+        ></div>
+        <div
+          class="absolute rounded-full"
+          style="inset: 315px; border: 1px solid rgba(217, 174, 48, 0.36)"
+        ></div>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col flex-1">
+      <img src="brand/ks-logo-brand.png" alt="KuyumSmart" class="h-7 w-auto self-start brightness-0 invert opacity-80" />
+
+      <div class="flex-1 flex flex-col justify-center max-w-xs">
+        <h2 class="text-xl font-semibold text-surface-0 mb-2 tracking-tight leading-snug">
+          Kuyumcu yönetimi,<br />tek platformdan.
+        </h2>
+        <p class="text-surface-400 text-sm leading-relaxed mb-8">
+          Ürünlerinizi yönetin, vitrininizi dijitale taşıyın, müşterilerinize özel bir deneyim sunun.
+        </p>
+        <div class="flex flex-col gap-3">
+          @for (feature of panelFeatures; track feature) {
+            <div class="flex items-center gap-3">
+              <span class="w-1 h-1 rounded-full bg-primary-500/50 shrink-0"></span>
+              <span class="text-surface-300 text-sm">{{ feature }}</span>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="w-full flex justify-between items-center tracking-widest uppercase text-surface-100">
+        <span>© 2026 KuyumSmart</span>
+        <span>Noktacode</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================== -->
+  <!-- RIGHT FORM PANEL                -->
+  <!-- =============================== -->
+  <div class="flex-1 min-h-dvh flex items-center justify-center p-6 bg-surface-0 lg:bg-surface-50/50">
+    <div class="w-full max-w-lg">
+      <!-- Mobile Logo -->
+      <div class="lg:hidden flex justify-center mb-10">
+        <img src="brand/ks-logo-brand.png" alt="KuyumSmart" class="h-8" />
+      </div>
+
+      <!-- Transparent / Clean Form Container -->
+      <div
+        class="relative overflow-hidden bg-transparent lg:bg-surface-0 lg:shadow-[0_8px_40px_rgb(0,0,0,0.03)] lg:border border-surface-200/60 rounded-3xl lg:p-10 transition-all"
+      >
+        <app-decorative-line />
+        <!-- Header -->
+        <div class="mb-10 text-center">
           <div
-            class="w-16 h-16 bg-primary-50 rounded-2xl mx-auto mb-5 flex items-center justify-center"
+            class="w-14 h-14 bg-surface-50 border border-surface-200 rounded-2xl mx-auto mb-5 flex items-center justify-center shadow-xs"
           >
-            <i class="pi pi-{{ icon() }} text-3xl text-primary-500"></i>
+            <i class="pi pi-{{ icon() }} text-3xl text-primary-600"></i>
           </div>
-
-          <h1 class="text-2xl font-semibold text-surface-800 mb-1.5">{{ title() }}</h1>
+          <h1 class="text-2xl font-semibold text-surface-900 tracking-tight leading-tight mb-2">
+            {{ title() }}
+          </h1>
           @if (subtitle()) {
             <p class="text-surface-500 text-sm">{{ subtitle() }}</p>
           }
         </div>
 
-        <!-- Form Content (ng-content) -->
+        <!-- Form Content Slot (Will host our ultra-clean inputs) -->
         <ng-content />
 
-        <!-- Mini Language Selector -->
-        <div class="flex justify-center gap-1.5 mt-6 pt-4 border-t border-surface-100">
+        <!-- Language switcher -->
+        <div class="flex justify-center gap-5 mt-8 pt-6 border-t border-surface-100">
           @for (lang of languageOptions; track lang.value) {
-            <p-button
-              [severity]="currentLang() === lang.value ? 'primary' : 'secondary'"
-              [variant]="currentLang() === lang.value ? undefined : 'text'"
-              [rounded]="true"
-              size="small"
-              (onClick)="switchLanguage(lang.value)"
+            <button
+              type="button"
+              (click)="switchLanguage(lang.value)"
+              class="flex items-center gap-2 text-xs font-semibold transition-opacity duration-300 hover:opacity-100 cursor-pointer"
+              [class.opacity-100]="currentLang() === lang.value"
+              [class.opacity-40]="currentLang() !== lang.value"
+              [class.text-surface-900]="currentLang() === lang.value"
+              [class.text-surface-500]="currentLang() !== lang.value"
             >
-              <div class="flex items-center gap-1.5 text-xs font-medium">
-                <img
-                  [src]="'assets/flags/' + lang.flagCode + '.png'"
-                  [srcset]="'assets/flags/' + lang.flagCode + '@2x.png 2x'"
-                  width="16"
-                  height="12"
-                  alt=""
-                  aria-hidden="true"
-                  class="rounded-sm"
-                />
-                <span>{{ lang.label }}</span>
-              </div>
-            </p-button>
+              <img
+                [src]="'assets/flags/' + lang.flagCode + '.png'"
+                [srcset]="'assets/flags/' + lang.flagCode + '@2x.png 2x'"
+                width="16"
+                height="12"
+                alt=""
+                class="rounded-sm shadow-xs"
+              />
+              <span>{{ lang.label }}</span>
+            </button>
           }
         </div>
       </div>
