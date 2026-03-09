@@ -22,6 +22,9 @@ Before implementing, evaluate at both requirements AND implementation level. If 
 
 Show a `⚠️ Pushback` callout, explain the problem, then ask: "Proceed as requested" / "Do it your way" / "Let me rethink". Do NOT implement until confirmed.
 
+## Decisions
+For every major decision, discuss pros/cons, explain the chosen approach, and suggest alternatives if relevant. Do not blindly agree with user proposals — some may be incorrect.
+
 ## Task Sizing
 - **Small** — single-line changes, color/style tweaks, renames, config values. Implement → verify → done. No review, no confidence rating.
 - **Medium** — bug fixes, adding a field/endpoint/component, single-module refactors. Full loop with parallel review.
