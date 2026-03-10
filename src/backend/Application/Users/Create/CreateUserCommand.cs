@@ -45,18 +45,18 @@ public sealed class CreateUserCommandHandler(
         if (createResult.IsFailure)
             return Result.Failure<int>(createResult.Error);
 
-        var userId = createResult.Value;
+        var user = createResult.Value;
 
         // Assign role
-        var roleResult = await userManager.AddToRoleAsync(userId, request.Role);
+        var roleResult = await userManager.AddToRoleAsync(user, request.Role);
 
         if (roleResult.IsFailure)
         {
             // Rollback: delete the user if role assignment fails
-            await userManager.DeleteUserAsync(userId);
+            await userManager.DeleteUserAsync(user);
             return Result.Failure<int>(roleResult.Error);
         }
 
-        return userId;
+        return user.Id;
     }
 }

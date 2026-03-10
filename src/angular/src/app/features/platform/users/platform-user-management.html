@@ -1,0 +1,180 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('platformUsers.title')" [subtitle]="t('platformUsers.subtitle')">
+    <ng-template #actions>
+      <p-button
+        [label]="t('platformUsers.newSuperAdmin')"
+        icon="pi pi-plus"
+        (onClick)="openCreateSuperAdminDialog()"
+      />
+    </ng-template>
+  </app-page-header>
+
+  <!-- Filters -->
+  <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+    <form [formGroup]="filterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <p-floatlabel variant="on">
+        <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+        <label for="firstName">{{ t('platformUsers.filterFirstName') }}</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+        <label for="lastName">{{ t('platformUsers.filterLastName') }}</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <input pInputText id="email" formControlName="email" class="w-full" />
+        <label for="email">{{ t('platformUsers.filterEmail') }}</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <input pInputText id="tenantName" formControlName="tenantName" class="w-full" />
+        <label for="tenantName">{{ t('platformUsers.filterTenant') }}</label>
+      </p-floatlabel>
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="role"
+          formControlName="role"
+          [options]="roleFilterOptions()"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+          [showClear]="true"
+          appendTo="body"
+        />
+        <label for="role">{{ t('platformUsers.filterAll') }}</label>
+      </p-floatlabel>
+      <div class="flex lg:justify-end">
+        <p-button
+          [label]="t('platformUsers.clearFilters')"
+          icon="pi pi-filter-slash"
+          severity="secondary"
+          variant="outlined"
+          (onClick)="usersTable.reset()"
+          styleClass="w-full lg:w-auto"
+        />
+      </div>
+    </form>
+  </div>
+
+  <!-- Table -->
+  <p-card>
+    <p-table
+      [tableState]="usersTable"
+      [value]="enrichedUsers()"
+      [lazy]="true"
+      [paginator]="true"
+      [rows]="usersTable.pageSize()"
+      [totalRecords]="usersTable.totalCount()"
+      [first]="usersTable.first()"
+      [loading]="usersTable.status() === 'loading'"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      [currentPageReportTemplate]="t('platformUsers.pageReport')"
+      (onLazyLoad)="usersTable.onLazyLoad($event)"
+      stripedRows
+    >
+      <ng-template #header>
+        <tr>
+          <th scope="col">{{ t('users.columnFirstName') }}</th>
+          <th scope="col">{{ t('users.columnEmail') }}</th>
+          <th scope="col">{{ t('users.columnRole') }}</th>
+          <th scope="col">{{ t('platformUsers.columnTenant') }}</th>
+          <th scope="col" style="width: 11rem" class="text-center">{{ t('common.actions') }}</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-user>
+        <tr>
+          <td>{{ user.firstName }} {{ user.lastName }}</td>
+          <td>{{ user.email }}</td>
+          <td>
+            <p-tag [value]="user.roleLabel" [severity]="user.roleSeverity" />
+          </td>
+          <td>{{ user.tenantName || '—' }}</td>
+          <td>
+            <div class="flex gap-1 justify-center">
+              <!-- Login As (tenant users only) -->
+              @if (!user.isSuperAdmin) {
+                <p-button
+                  icon="pi pi-sign-in"
+                  variant="text"
+                  [raised]="true"
+                  size="small"
+                  severity="success"
+                  (onClick)="loginAs(user)"
+                  [ariaLabel]="t('users.loginAs')"
+                  pTooltip="{{ t('users.loginAs') }}"
+                  tooltipPosition="bottom"
+                />
+              }
+              <!-- Edit (tenant users only) -->
+              @if (!user.isSuperAdmin) {
+                <p-button
+                  icon="pi pi-pencil"
+                  variant="text"
+                  [raised]="true"
+                  size="small"
+                  severity="info"
+                  (onClick)="openEditDialog(user)"
+                  [ariaLabel]="t('users.editTooltip')"
+                  pTooltip="{{ t('users.editTooltip') }}"
+                  tooltipPosition="bottom"
+                />
+              }
+              <!-- Reset Password (all users) -->
+              <p-button
+                icon="pi pi-key"
+                variant="text"
+                [raised]="true"
+                size="small"
+                severity="warn"
+                (onClick)="openResetPasswordDialog(user)"
+                [ariaLabel]="t('users.resetPasswordTooltip')"
+                pTooltip="{{ t('users.resetPasswordTooltip') }}"
+                tooltipPosition="bottom"
+              />
+              <!-- Delete (tenant users only) -->
+              @if (!user.isSuperAdmin) {
+                <p-button
+                  icon="pi pi-trash"
+                  variant="text"
+                  [raised]="true"
+                  size="small"
+                  severity="danger"
+                  (onClick)="deleteUser(user)"
+                  [ariaLabel]="t('users.deleteTooltip')"
+                  pTooltip="{{ t('users.deleteTooltip') }}"
+                  tooltipPosition="bottom"
+                />
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="5" class="text-center py-8 text-gray-500">
+            {{ t('platformUsers.emptyMessage') }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+</div>
+
+<!-- Super Admin Form Dialog -->
+<app-super-admin-form-dialog [(visible)]="superAdminDialogVisible" (saved)="usersTable.reload()" />
+
+<!-- Edit User Dialog (tenant users only) -->
+<app-user-form-dialog
+  [(visible)]="formDialogVisible"
+  [user]="selectedUser()"
+  [usage]="null"
+  (saved)="usersTable.reload()"
+/>
+
+<!-- Reset Password Dialog -->
+@if (selectedUser()) {
+  <app-reset-password-dialog
+    [(visible)]="resetPasswordDialogVisible"
+    [user]="selectedUser()!"
+    (saved)="usersTable.reload()"
+  />
+}

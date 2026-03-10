@@ -30,17 +30,16 @@
 
       <div class="flex-1 flex flex-col justify-center max-w-xs">
         <h2 class="text-xl font-semibold text-surface-0 mb-2 tracking-tight leading-snug">
-          Kuyumcu yönetimi,<br />tek platformdan.
+          {{ t('authPage.panelHeadline') }}
         </h2>
         <p class="text-surface-400 text-sm leading-relaxed mb-8">
-          Ürünlerinizi yönetin, vitrininizi dijitale taşıyın, müşterilerinize özel bir deneyim
-          sunun.
+          {{ t('authPage.panelSubtitle') }}
         </p>
         <div class="flex flex-col gap-3">
           @for (feature of panelFeatures; track feature) {
             <div class="flex items-center gap-3">
               <span class="w-1 h-1 rounded-full bg-primary-500/50 shrink-0"></span>
-              <span class="text-surface-300 text-sm">{{ feature }}</span>
+              <span class="text-surface-300 text-sm">{{ t(feature) }}</span>
             </div>
           }
         </div>

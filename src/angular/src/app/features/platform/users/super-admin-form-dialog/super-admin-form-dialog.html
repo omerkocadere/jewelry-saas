@@ -1,0 +1,73 @@
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [closable]="false"
+  [draggable]="false"
+  [style]="{ width: '450px' }"
+  (onHide)="form.reset()"
+>
+  <ng-template pTemplate="header">
+    <app-dialog-header [title]="t('platformUsers.formCreateTitle')" />
+  </ng-template>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+    <!-- Email -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="email" type="email" formControlName="email" class="w-full" />
+        <label for="email">{{ t('platformUsers.formEmail') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="email" [label]="t('platformUsers.formEmail')" />
+    </div>
+
+    <!-- First Name -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+        <label for="firstName">{{ t('platformUsers.formFirstName') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="firstName" [label]="t('platformUsers.formFirstName')" />
+    </div>
+
+    <!-- Last Name -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+        <label for="lastName">{{ t('platformUsers.formLastName') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="lastName" [label]="t('platformUsers.formLastName')" />
+    </div>
+
+    <!-- Password -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-password
+          id="password"
+          formControlName="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          styleClass="w-full"
+          fluid
+        />
+        <label for="password">{{ t('platformUsers.formPassword') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="password" [label]="t('platformUsers.formPassword')" />
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <div class="flex gap-2 justify-end">
+      <p-button
+        [label]="t('common.cancel')"
+        severity="secondary"
+        (onClick)="visible.set(false)"
+        [outlined]="true"
+      />
+      <p-button
+        [label]="t('platformUsers.formCreate')"
+        [loading]="loading()"
+        (onClick)="onSubmit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

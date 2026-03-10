@@ -171,7 +171,7 @@ export class ConfirmDialogHelper {
         },
         error: () => {
           // Dialog stays open so the user can retry.
-          this.toastHelper.error(this.#t('errors.general'));
+          // this.toastHelper.error(this.#t('errors.general'));
         },
       });
   }

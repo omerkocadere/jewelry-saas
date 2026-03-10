@@ -34,6 +34,12 @@ export const platformRoutes: Routes = [
           import('./cache-management/cache-management').then((m) => m.CacheManagement),
         title: 'cacheManagement',
       },
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./users/platform-user-management').then((m) => m.PlatformUserManagement),
+        title: 'platformUsers',
+      },
       // Default redirect to dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],

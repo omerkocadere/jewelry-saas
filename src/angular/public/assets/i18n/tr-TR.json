@@ -34,6 +34,7 @@
     "categoryMargins": "Kategori Kar Marjları",
     "subscriptionInfo": "Abonelik Bilgileri",
     "userManagement": "Kullanıcı Yönetimi",
+    "platformUsers": "Kullanıcılar",
     "desc": {
       "products": "Ürünleri görüntüle, ekle ve düzenle",
       "stores": "Mağaza bilgilerini yönet",
@@ -44,7 +45,8 @@
       "dashboard": "Platform genelini izle",
       "tenantManagement": "Kiracıları ve planları yönet",
       "shortcodeUtility": "Kısa kodları çöz ve yönet",
-      "cacheManagement": "Cache tag'lerini görüntüle ve temizle"
+      "cacheManagement": "Cache tag'lerini görüntüle ve temizle",
+      "platformUsers": "Tüm kullanıcıları görüntüle ve yönet"
     }
   },
 
@@ -118,7 +120,8 @@
     "platformDashboard": "Platform Dashboard",
     "tenants": "Tenant Yönetimi",
     "shortcodeUtility": "ShortCode Utility",
-    "cacheManagement": "Önbellek Yönetimi"
+    "cacheManagement": "Önbellek Yönetimi",
+    "platformUsers": "Platform Kullanıcıları"
   },
   "products": {
     "title": "Ürünler",
@@ -237,7 +240,12 @@
     "confirmPasswordPlaceholder": "Şifreyi onayla",
     "registerButton": "Hesap Oluştur",
     "hasAccount": "Zaten bir hesabınız var mı?",
-    "loginLink": "Giriş yap"
+    "loginLink": "Giriş yap",
+    "panelHeadline": "Kuyumcu yönetimi, tek platformdan.",
+    "panelSubtitle": "Ürünlerinizi yönetin, vitrininizi dijitale taşıyın, müşterilerinize özel bir deneyim sunun.",
+    "panelFeature1": "Ürün & Fiyat Yönetimi",
+    "panelFeature2": "QR Vitrin & Sosyal Medya",
+    "panelFeature3": "AI Görsel Üretimi"
   },
   "home": {
     "welcome": "Hoş Geldiniz",
@@ -514,6 +522,33 @@
     "resetPasswordConfirmLabel": "Şifre Tekrar",
     "resetPasswordButton": "Şifreyi Sıfırla",
     "resetPasswordSuccess": "Şifre başarıyla sıfırlandı."
+  },
+  "platformUsers": {
+    "title": "Kullanıcı Yönetimi",
+    "subtitle": "Tüm tenant kullanıcılarını ve süper adminleri görüntüleyin ve yönetin",
+    "newSuperAdmin": "Yeni Süper Admin",
+    "columnTenant": "Tenant",
+    "filterFirstName": "Ada göre filtrele...",
+    "filterLastName": "Soyada göre filtrele...",
+    "filterEmail": "E-postaya göre filtrele...",
+    "filterTenant": "Tenant adına göre filtrele...",
+    "filterAll": "Tüm Roller",
+    "emptyMessage": "Kullanıcı bulunamadı",
+    "confirmDelete": "{{name}} kullanıcısını silmek istediğinize emin misiniz?",
+    "roleSuperAdmin": "Süper Admin",
+    "roleAdmin": "Yönetici",
+    "roleStaff": "Kullanıcı",
+    "formCreateTitle": "Yeni Süper Admin Oluştur",
+    "formEmail": "E-posta",
+    "formFirstName": "Ad",
+    "formLastName": "Soyad",
+    "formPassword": "Şifre",
+    "formCreate": "Oluştur",
+    "createSuccess": "Süper Admin başarıyla oluşturuldu",
+    "createError": "Süper Admin oluşturulurken bir hata oluştu.",
+    "deleteSuccess": "Kullanıcı başarıyla silindi",
+    "clearFilters": "Temizle",
+    "pageReport": "{first} - {last} / {totalRecords} kayıt"
   },
   "subscriptionView": {
     "title": "Abonelik Yönetimi",

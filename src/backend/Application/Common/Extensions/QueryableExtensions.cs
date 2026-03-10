@@ -1,6 +1,5 @@
 using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
-using KuyumSmart.Application.Common.Models;
 
 namespace KuyumSmart.Application.Common.Extensions;
 

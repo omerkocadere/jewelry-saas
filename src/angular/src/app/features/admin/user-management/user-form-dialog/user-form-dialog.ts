@@ -19,6 +19,7 @@ import {
 } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
 import { injectT } from '@core/i18n';
+import { AppRoles } from '@core/constants';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent } from '@shared/ui';
@@ -77,8 +78,8 @@ export class UserFormDialog {
   readonly saveDisabled = computed(() => this.loading() || !this.submitEnabled());
 
   readonly roleOptions = computed(() => [
-    { label: this.t('users.roleStaff'), value: 'TenantStaff' },
-    { label: this.t('users.roleAdmin'), value: 'TenantAdmin' },
+    { label: this.t('users.roleStaff'), value: AppRoles.TenantStaff },
+    { label: this.t('users.roleAdmin'), value: AppRoles.TenantAdmin },
   ]);
 
   readonly userForm = this.fb.group({
@@ -86,7 +87,7 @@ export class UserFormDialog {
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
     phoneNumber: [''],
-    role: ['TenantStaff', Validators.required],
+    role: [AppRoles.TenantStaff as string, Validators.required],
   });
 
   constructor() {
@@ -103,10 +104,10 @@ export class UserFormDialog {
             firstName: userData.firstName,
             lastName: userData.lastName,
             phoneNumber: userData.phoneNumber ?? undefined,
-            role: userData.roles[0] ?? 'TenantStaff',
+            role: userData.roles[0] ?? AppRoles.TenantStaff,
           });
         } else {
-          this.userForm.reset({ role: 'TenantStaff' });
+          this.userForm.reset({ role: AppRoles.TenantStaff });
         }
       });
   }

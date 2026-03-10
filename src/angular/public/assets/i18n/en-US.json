@@ -34,6 +34,7 @@
     "categoryMargins": "Category Margins",
     "subscriptionInfo": "Subscription Info",
     "userManagement": "User Management",
+    "platformUsers": "Users",
     "desc": {
       "products": "View, add and edit products",
       "stores": "Manage store information",
@@ -44,7 +45,8 @@
       "dashboard": "Monitor the platform",
       "tenantManagement": "Manage tenants and plans",
       "shortcodeUtility": "Resolve and manage short codes",
-      "cacheManagement": "View and clear cache tags"
+      "cacheManagement": "View and clear cache tags",
+      "platformUsers": "View and manage all users"
     }
   },
 
@@ -118,7 +120,8 @@
     "platformDashboard": "Platform Dashboard",
     "tenants": "Tenant Management",
     "shortcodeUtility": "ShortCode Utility",
-    "cacheManagement": "Cache Management"
+    "cacheManagement": "Cache Management",
+    "platformUsers": "Platform Users"
   },
   "products": {
     "title": "Products",
@@ -237,7 +240,12 @@
     "confirmPasswordPlaceholder": "Confirm password",
     "registerButton": "Create Account",
     "hasAccount": "Already have an account?",
-    "loginLink": "Sign in"
+    "loginLink": "Sign in",
+    "panelHeadline": "Jewelry management, from one platform.",
+    "panelSubtitle": "Manage your products, take your showcase digital, and deliver a personalized experience to your customers.",
+    "panelFeature1": "Product & Price Management",
+    "panelFeature2": "QR Showcase & Social Media",
+    "panelFeature3": "AI Image Generation"
   },
   "home": {
     "welcome": "Welcome",
@@ -514,6 +522,33 @@
     "resetPasswordConfirmLabel": "Confirm Password",
     "resetPasswordButton": "Reset Password",
     "resetPasswordSuccess": "Password reset successfully."
+  },
+  "platformUsers": {
+    "title": "User Management",
+    "subtitle": "View and manage all tenant users and super admins",
+    "newSuperAdmin": "New Super Admin",
+    "columnTenant": "Tenant",
+    "filterFirstName": "Filter by first name...",
+    "filterLastName": "Filter by last name...",
+    "filterEmail": "Filter by email...",
+    "filterTenant": "Filter by tenant name...",
+    "filterAll": "All Roles",
+    "emptyMessage": "No users found",
+    "confirmDelete": "Are you sure you want to delete {{name}}?",
+    "roleSuperAdmin": "Super Admin",
+    "roleAdmin": "Admin",
+    "roleStaff": "Staff",
+    "formCreateTitle": "Create New Super Admin",
+    "formEmail": "Email",
+    "formFirstName": "First Name",
+    "formLastName": "Last Name",
+    "formPassword": "Password",
+    "formCreate": "Create",
+    "createSuccess": "Super Admin created successfully",
+    "createError": "An error occurred while creating the Super Admin.",
+    "deleteSuccess": "User deleted successfully",
+    "clearFilters": "Clear Filters",
+    "pageReport": "{first} - {last} of {totalRecords} records"
   },
   "subscriptionView": {
     "title": "Subscription Management",

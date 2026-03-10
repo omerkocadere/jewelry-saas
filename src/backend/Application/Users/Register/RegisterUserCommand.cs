@@ -73,10 +73,10 @@ public sealed class RegisterUserCommandHandler(
                 return Result.Failure<int>(createResult.Error);
             }
 
-            var userId = createResult.Value;
+            var user = createResult.Value;
 
             // 3. Assign Admin role (first user of tenant is admin)
-            var roleResult = await userManager.AddToRoleAsync(userId, Roles.TenantAdmin);
+            var roleResult = await userManager.AddToRoleAsync(user, Roles.TenantAdmin);
             if (roleResult.IsFailure)
             {
                 return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
@@ -104,7 +104,7 @@ public sealed class RegisterUserCommandHandler(
 
             await transaction.CommitAsync(cancellationToken);
 
-            return userId;
+            return user.Id;
         });
     }
 }

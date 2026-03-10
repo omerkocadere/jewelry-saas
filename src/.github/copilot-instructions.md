@@ -1,96 +1,51 @@
-# KuyumSmart - AI Coding Agent Instructions
-
-## ⛔ Mandatory — Every Task, No Exceptions
-
-**Documentation**: Before touching anything, read the relevant MCP servers:
-- **Always**: #context7 and #microsoft-learn
-- **If frontend is involved**: #primeng as well
-
-Never rely on memory. Your training data is stale.
-
-**Compilation**: Do NOT return to the user until:
-1. `dotnet build` passes from `backend/Api`
-2. `npm run build` passes from `angular`
-3. All requested items are addressed
-
-Never say "this should work" or "you may need to adjust" — verify it works.
-
-**Syntax**: Backend must use **C# 14**, frontend must use **Angular 21**. No deprecated patterns.
-
----
+# KuyumSmart — AI Coding Agent Instructions
 
 ## Project Overview
 
-**Multi-tenant SaaS** jewelry store management system. Production-grade platform enabling jewelry stores to:
-- Upload product images (rings, necklaces, etc.)
-- Generate AI-enhanced visuals (background replacement, alternate angles)
-- Create marketing content
-- Publish to social media (Facebook, Instagram, X)
+**Multi-tenant SaaS** jewelry store management system enabling jewelry stores to:
+- Upload product images and generate AI-enhanced visuals (background replacement, alternate angles)
+- Create marketing content and publish to social media (Facebook, Instagram, X)
 
-**Tech Stack**: .NET 10 (Minimal API, EF Core, MediatR, Mapster) + Angular 21 (standalone, PrimeNG, Tailwind v4) + NSwag (type-safe API client)
+**Tech Stack:** .NET 10 (Minimal API, EF Core, MediatR, Mapster) + Angular 21 (standalone, PrimeNG, Tailwind v4) + NSwag
 
-**B2B Model**: Multiple stores use the same instance with strict data isolation.
+**B2B Model:** Multiple stores share the same instance with strict data isolation.
 
-## ⚠️ Auto-Generated Files — Never Edit Manually
+---
 
-- `angular/src/app/core/api/api-client.ts` — NSwag generated TypeScript client
+## Agent Rules
 
-Regenerated on `npm run nswag`. Manual changes will be lost.
+Before touching anything, ALWAYS use the relevant MCP servers — your training data is stale:
+- **Always:** #context7 and #microsoft-learn
+- **If frontend is involved:** #primeng as well
+
+Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
+
+Make sure you use latest .NET 10 / C# 14 / Angular v21 syntax and best practices (flag anything that could be written with newer language features). No deprecated or legacy patterns.
+
+Do not blindly agree with user proposals — some may be incorrect. For every major decision, discuss pros/cons, explain the chosen approach, and suggest alternatives.
+
+Never say "this should work" or "you may need to adjust" — verify it works.
+
+---
+
+## Code Quality
+
+Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off. Keep business logic out of controllers and UI components. Prefer composition over inheritance. Avoid premature abstraction.
 
 ---
 
 ## Architecture
 
-### Four-Layer Clean Architecture
-
 ```
 Domain/         → Entities, Result types, base classes (no dependencies)
-Application/    → CQRS handlers (MediatR), DTOs, interfaces, 5 pipeline behaviors
+Application/    → CQRS handlers (MediatR), DTOs, interfaces, pipeline behaviors
 Infrastructure/ → EF Core, authentication, caching, external services
 Api/            → Minimal API endpoints, extensions, global exception handling
 ```
 
 Dependencies flow inward: Api → Application → Domain. Infrastructure implements Application interfaces.
 
-## AI Agent Behavior
-
-### Pushback
-Before implementing, evaluate at both requirements AND implementation level. If something is wrong, say so and stop.
-
-**Implementation concerns:** tech debt, duplication, simpler approach exists, scope too vague.
-**Requirements concerns:** conflicts existing behavior, solves symptom not root cause, dangerous edge cases, wrong implicit assumptions.
-
-Show a `⚠️ Pushback` callout, explain the problem, then ask: "Proceed as requested" / "Do it your way" / "Let me rethink". Do NOT implement until confirmed.
-
-### Task Sizing
-- **Small** — single-line changes, color/style tweaks, renames, config values. Implement → verify → done.
-- **Medium** — bug fixes, adding a field/endpoint/component, single-module refactors. Full loop.
-- **Large** — new features, multi-file changes, auth/payments/data deletion. Present plan first, wait for confirmation.
-
-If unsure, treat as Medium. If a Small task touches auth, payments, data deletion, or schema — escalate to Large.
-
-### Implementation Rules
-- Read the codebase first. Extend existing code before creating new abstractions.
-- Capture baseline build/lint state before making changes. Note pre-existing failures — don't make them worse.
-- If stuck after 2 attempts, explain what failed and ask. Don't spin.
-- Never tell the user to run a command when you need their input — ask first, run it yourself.
-
-### Operational Readiness (Large tasks)
-Before presenting, verify:
-- No hardcoded secrets — values that should be env vars or config.
-- Exceptions are logged with context, not silently swallowed.
-- If an external dependency fails, the app degrades gracefully instead of crashing.
-
-### Discussion & Review Mode
-Do not blindly agree with user proposals. For each major decision, discuss pros/cons, explain the chosen approach, and suggest alternatives.
-
----
-
-## Code Quality & Design Principles
-
-Apply **pragmatically**, not dogmatically: SOLID, KISS, DRY, composition over inheritance, avoid premature abstraction, keep business logic out of controllers and UI components.
-
-If a principle conflicts with simplicity, explain the trade-off before applying it.
+Before modifying any layer, read its README: `backend/Domain/README.md` | `backend/Application/README.md` | `backend/Infrastructure/README.md` | `backend/Api/README.md`
 
 ---
 
@@ -109,10 +64,10 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 Never throw exceptions for business logic. Use `Result` or `Result<T>`.
 Error types: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, Failure
 
-### Domain Errors Pattern
+### Domain Errors
 
-Never create errors inline. Always define as static readonly in `{Entity}Errors.cs`.
-Naming: `{Entity}.{Feature}.{ErrorType}` (e.g., `"Product.Create.InvalidPrice"`)
+Never create errors inline. Always define as `static readonly` in `{Entity}Errors.cs`.
+Naming: `{Entity}.{Feature}.{ErrorType}` (e.g. `"Product.Create.InvalidPrice"`)
 
 ```csharp
 // ✅ CORRECT
@@ -165,11 +120,10 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
     }
 }
 
-// ❌ WRONG — Raw MediatR interfaces
+// ❌ WRONG — raw MediatR interfaces
 public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 ```
 
-**Available Interfaces**:
 | Interface | Returns |
 |-----------|---------|
 | `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>` | `Result<TResponse>` |
@@ -182,21 +136,19 @@ Use Mapster for entity-to-DTO mapping.
 
 ## Infrastructure Layer
 
-### EF Core Key Components
+### EF Core
 
-- **DbContext**: `ApplicationDbContext`
-- **Configurations**: `IEntityTypeConfiguration<T>` in `Data/Configurations/`
-- **Interceptors**: `AuditableEntityInterceptor`, `SoftDeleteInterceptor`
-- **Soft Delete Filter**: Auto-applied to `ISoftDeletable` entities
+- **DbContext:** `ApplicationDbContext`
+- **Configurations:** `IEntityTypeConfiguration<T>` in `Data/Configurations/`
+- **Interceptors:** `AuditableEntityInterceptor`, `SoftDeleteInterceptor`
+- **Soft Delete Filter:** Auto-applied to `ISoftDeletable` entities
 
 ### Migrations & Secrets
 
 ```bash
-# Migrations (from backend/Api)
+# From backend/Api
 dotnet ef migrations add MigrationName --project ../Infrastructure
 dotnet ef database update --project ../Infrastructure
-
-# Connection strings
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api/Api.csproj
 ```
 
@@ -206,10 +158,10 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --
 
 ### Endpoint Organization
 
-1. Create class inheriting from `EndpointGroupBase` in `Api/Endpoint/`
+1. Create class inheriting from `EndpointGroupBase` in `Api/Endpoints/`
 2. Override `GroupName` property (optional — defaults to class name)
-3. Implement `Map(RouteGroupBuilder groupBuilder)` method
-4. Define **named static methods** (not lambdas!) for handlers
+3. Implement `Map(RouteGroupBuilder group)`
+4. Use **named static methods**, not lambdas — required for OpenAPI operation names
 
 ```csharp
 public class Products : EndpointGroupBase
@@ -233,73 +185,48 @@ public class Products : EndpointGroupBase
 }
 ```
 
-Named methods required — extension methods use `handler.Method.Name` for OpenAPI operation names.
-
-### Global Extensions (Applied in Program.cs)
+### Global Extensions (Program.cs)
 
 - `AddExceptionHandling()` / `UseExceptionHandling()`
 - `AddSecurity()` / `UseSecurity()`
 - `AddOpenApiWithSecurity()` / `UseOpenApiWithSecurity()`
 - `AddCorsPolicy()` / `UseCorsPolicy()`
-- `MapEndpoints()` — Auto-discovers all `EndpointGroupBase` classes
+- `MapEndpoints()` — auto-discovers all `EndpointGroupBase` classes
 
 ---
 
-## Build & Run
+## Frontend (Angular 21)
 
-```powershell
-# Full stack
-.\StartKuyumSmart.ps1
+### Key Patterns
 
-# Backend only (from backend/Api)
-dotnet run  # http://localhost:5122 (Swagger)
+- **Standalone components** — no NgModules
+- **Signal-based reactivity** — `signal()` for state, `computed()` for derived values
+- **Functional DI** — prefer `inject()` over constructor injection
+- **Template separation** — always use `templateUrl: './component.html'`
 
-# Frontend only (from angular/)
-npm start   # http://localhost:4201
-```
+### Helpers
 
-### API Client Regeneration
+Use Helper classes instead of PrimeNG services directly:
 
-⚠️ Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
-
-```powershell
-# Terminal 1 — keep running
-cd backend/Api && dotnet run
-
-# Terminal 2 — regenerate client
-cd angular && npm run nswag
-```
-
----
-
-## Frontend (Angular) Patterns
-
-### Modern Angular 21 Standalone Architecture
-
-No NgModules. All components/services use standalone APIs.
-
-- **Standalone Components**: `@Component({ imports: [...], standalone: true })` (default)
-- **Signal-based Reactivity**: `signal()` for state, `computed()` for derived values
-- **Functional DI**: Prefer `inject()` over constructor injection
-- **Template Separation**: Always use `templateUrl: './component.html'`
-
-### Service vs Helper Pattern
-
-Use **Helper** classes instead of direct PrimeNG services:
-
-- `MessageHelper` — Wraps `MessageService` with Turkish defaults, prevents ExpressionChangedAfterItHasBeenCheckedError
-- `ConfirmationHelper` — Wraps `ConfirmationService` with Turkish messages (confirmDelete, confirmRemove, confirmAction)
+- `MessageHelper` — wraps `MessageService` with Turkish defaults, prevents ExpressionChangedAfterItHasBeenCheckedError
+- `ConfirmationHelper` — wraps `ConfirmationService` with Turkish messages (confirmDelete, confirmRemove, confirmAction)
 
 ### Styling
 
-**Tailwind CSS v4** + **PrimeNG** + **PrimeUI Tailwind Plugin**
+- **PrimeNG** for all interactive components (buttons, tables, forms, dialogs, inputs)
+- **Tailwind v4** for layout, spacing, colors
 
-- Use PrimeNG for all interactive components (buttons, tables, forms, dialogs, inputs)
-- Use Tailwind for layout, spacing, colors
+```css
+@import "tailwindcss";
+@import "tailwindcss-primeui";
+@import "primeicons/primeicons.css";
+```
 
 ### API Integration
 
-NSwag client methods return **RxJS Observables**.
+Backend OpenAPI spec is the source of truth. After backend changes: `dotnet run` → `npm run nswag`.
+
+NSwag client methods return RxJS Observables.
 
 | Scenario | Pattern |
 |----------|---------|
@@ -316,7 +243,12 @@ NSwag client methods return **RxJS Observables**.
 
 ## Security
 
-**Defense in Depth** — multiple security layers, least privilege, validate ALL inputs (frontend + backend).
+- Defense in depth, least privilege, validate ALL inputs (frontend + backend)
+- Never trust client-provided tenant ID — derive from auth claims
+- Every query MUST filter by tenant identifier (User.Id)
+- Use EF Core query filters for automatic tenant filtering
+- Audit logs must include tenant context
+- Backend validation: FluentValidation | Frontend: reactive forms — never trust frontend alone
 
 ### Authentication
 
@@ -324,24 +256,42 @@ NSwag client methods return **RxJS Observables**.
 - Access Token: 1 hour (memory) | Refresh Token: 14 days (localStorage)
 - Server-side revocation via SecurityStamp
 
-### Multi-Tenant Isolation
-
-- User.Id is the tenant identifier
-- Every query MUST filter by tenant identifier
-- Never trust client-provided tenant ID — derive from auth claims
-- Use EF Core query filters for automatic tenant filtering
-
 ---
 
 ## Key Conventions
 
-- **Entities**: PascalCase, singular (`Product`)
-- **DTOs**: Suffix with purpose (`ProductDto`, `CreateProductRequest`)
-- **Decimal fields**: `HasPrecision(18, 2)` for prices, `(18, 3)` for weights
-- **String properties**: Initialize with `= string.Empty;` or configure in EF
-- **Indexes**: Add for foreign keys and frequently queried columns
-- **API contract**: Backend OpenAPI spec is the single source of truth → modify backend → `dotnet run` → `npm run nswag`
+- **Entities:** PascalCase, singular (`Product`)
+- **DTOs:** Suffix with purpose (`ProductDto`, `CreateProductRequest`)
+- **Decimal fields:** `HasPrecision(18, 2)` for prices, `(18, 3)` for weights
+- **String properties:** Initialize with `= string.Empty;` or configure in EF
+- **Indexes:** Add for foreign keys and frequently queried columns
 
 ---
 
-**Last Updated**: February 2026 | **Target**: .NET 10 / C# 14 / Angular 21
+## Build & Run
+
+```powershell
+.\StartKuyumSmart.ps1        # Full stack
+cd backend/Api && dotnet run # http://localhost:5122
+cd angular && npm start      # http://localhost:4201
+```
+
+### API Client Regeneration
+
+⚠️ Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
+
+```powershell
+# Terminal 1
+cd backend/Api && dotnet run
+
+# Terminal 2
+cd angular && npm run nswag
+```
+
+### ⚠️ Never edit manually
+
+`angular/src/app/core/api/api-client.ts` — regenerated by NSwag, manual changes will be lost.
+
+---
+
+**Last Updated:** February 2026 | **Target:** .NET 10 / C# 14 / Angular 21

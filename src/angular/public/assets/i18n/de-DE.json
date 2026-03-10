@@ -34,6 +34,7 @@
     "categoryMargins": "Kategorie-Margen",
     "subscriptionInfo": "Abonnementinformationen",
     "userManagement": "Benutzerverwaltung",
+    "platformUsers": "Benutzer",
     "desc": {
       "products": "Produkte anzeigen, hinzuf\u00fcgen und bearbeiten",
       "stores": "Filialdaten verwalten",
@@ -44,7 +45,8 @@
       "dashboard": "Plattform\u00fcbersicht",
       "tenantManagement": "Mandanten und Pl\u00e4ne verwalten",
       "shortcodeUtility": "Kurzcodes aufl\u00f6sen und verwalten",
-      "cacheManagement": "Cache-Tags anzeigen und leeren"
+      "cacheManagement": "Cache-Tags anzeigen und leeren",
+      "platformUsers": "Alle Benutzer anzeigen und verwalten"
     }
   },
 
@@ -119,7 +121,8 @@
     "platformDashboard": "Platform-Dashboard",
     "tenants": "Mandantenverwaltung",
     "shortcodeUtility": "ShortCode-Dienstprogramm",
-    "cacheManagement": "Cache-Verwaltung"
+    "cacheManagement": "Cache-Verwaltung",
+    "platformUsers": "Plattform-Benutzer"
   },
   "products": {
     "title": "Produkte",
@@ -238,7 +241,12 @@
     "confirmPasswordPlaceholder": "Passwort bestätigen",
     "registerButton": "Konto erstellen",
     "hasAccount": "Haben Sie bereits ein Konto?",
-    "loginLink": "Anmelden"
+    "loginLink": "Anmelden",
+    "panelHeadline": "Schmuckverwaltung, auf einer Plattform.",
+    "panelSubtitle": "Verwalten Sie Ihre Produkte, digitalisieren Sie Ihr Schaufenster und bieten Sie Ihren Kunden ein besonderes Erlebnis.",
+    "panelFeature1": "Produkt- & Preisverwaltung",
+    "panelFeature2": "QR-Vitrine & Soziale Medien",
+    "panelFeature3": "KI-Bildgenerierung"
   },
   "home": {
     "welcome": "Willkommen",
@@ -515,6 +523,33 @@
     "resetPasswordConfirmLabel": "Passwort bestätigen",
     "resetPasswordButton": "Passwort zurücksetzen",
     "resetPasswordSuccess": "Passwort erfolgreich zurückgesetzt."
+  },
+  "platformUsers": {
+    "title": "Benutzerverwaltung",
+    "subtitle": "Alle Mandantenbenutzer und Super-Admins anzeigen und verwalten",
+    "newSuperAdmin": "Neuer Super-Admin",
+    "columnTenant": "Mandant",
+    "filterFirstName": "Nach Vorname filtern...",
+    "filterLastName": "Nach Nachname filtern...",
+    "filterEmail": "Nach E-Mail filtern...",
+    "filterTenant": "Nach Mandantenname filtern...",
+    "filterAll": "Alle Rollen",
+    "emptyMessage": "Keine Benutzer gefunden",
+    "confirmDelete": "Sind Sie sicher, dass Sie {{name}} löschen möchten?",
+    "roleSuperAdmin": "Super-Admin",
+    "roleAdmin": "Administrator",
+    "roleStaff": "Mitarbeiter",
+    "formCreateTitle": "Neuen Super-Admin erstellen",
+    "formEmail": "E-Mail",
+    "formFirstName": "Vorname",
+    "formLastName": "Nachname",
+    "formPassword": "Passwort",
+    "formCreate": "Erstellen",
+    "createSuccess": "Super-Admin erfolgreich erstellt",
+    "createError": "Beim Erstellen des Super-Admins ist ein Fehler aufgetreten.",
+    "deleteSuccess": "Benutzer erfolgreich gelöscht",
+    "clearFilters": "Filter zurücksetzen",
+    "pageReport": "{first} - {last} von {totalRecords} Einträgen"
   },
   "subscriptionView": {
     "title": "Abonnementverwaltung",
