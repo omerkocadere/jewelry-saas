@@ -39,20 +39,22 @@ public sealed class DeleteUserCommandHandler(
         // SuperAdmin protection — a SuperAdmin can delete another SuperAdmin, but not the last one
         if (targetRoles.Contains(Roles.SuperAdmin))
         {
-            var superAdminIds = await userManager.GetUserIdsByRoleAsync(Roles.SuperAdmin, cancellationToken);
-            if (superAdminIds.Count <= 1)
+            var superAdminSubquery = userManager.GetUserIdsByRoleQueryable(Roles.SuperAdmin);
+            var superAdminCount = await dbContext.Users.CountAsync(
+                u => superAdminSubquery.Contains(u.Id),
+                cancellationToken
+            );
+            if (superAdminCount <= 1)
                 return Result.Failure(UserErrors.CannotDeleteLastSuperAdmin);
         }
 
         // Last TenantAdmin protection — scoped to target user's tenant only
         if (targetRoles.Contains(Roles.TenantAdmin))
         {
-            // Get all user IDs that hold the TenantAdmin role (single Identity query)
-            var tenantAdminIds = await userManager.GetUserIdsByRoleAsync(Roles.TenantAdmin, cancellationToken);
-
-            // Count how many of them belong to the same tenant — done at DB level, no in-memory load
+            // Composable subquery avoids IN-clause parameter limit on large platforms
+            var tenantAdminSubquery = userManager.GetUserIdsByRoleQueryable(Roles.TenantAdmin);
             var tenantAdminCount = await dbContext.Users.CountAsync(
-                u => u.TenantId == user.TenantId && tenantAdminIds.Contains(u.Id),
+                u => u.TenantId == user.TenantId && tenantAdminSubquery.Contains(u.Id),
                 cancellationToken
             );
 

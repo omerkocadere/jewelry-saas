@@ -55,6 +55,7 @@
   "User.Create.InvalidRole": "Role must be 'User' or 'Admin'.",
   "User.Delete.LastAdmin": "Cannot delete the last admin user of a tenant.",
   "User.Delete.LastSuperAdmin": "The last SuperAdmin account cannot be deleted.",
+  "User.Delete.CannotDeleteSelf": "You cannot delete your own account.",
 
   "Impersonation.Auth.NotSuperAdmin": "Only SuperAdmin users can impersonate other users.",
   "Impersonation.Target.IsSuperAdmin": "SuperAdmin users cannot be impersonated.",

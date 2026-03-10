@@ -55,6 +55,7 @@
   "User.Create.InvalidRole": "Rolle muss 'User' oder 'Admin' sein.",
   "User.Delete.LastAdmin": "Der letzte Admin-Benutzer eines Mandanten kann nicht gelöscht werden.",
   "User.Delete.LastSuperAdmin": "Das letzte SuperAdmin-Konto kann nicht gelöscht werden.",
+  "User.Delete.CannotDeleteSelf": "Sie können Ihr eigenes Konto nicht löschen.",
 
   "Impersonation.Auth.NotSuperAdmin": "Nur SuperAdmin-Benutzer können andere Benutzer imitieren.",
   "Impersonation.Target.IsSuperAdmin": "SuperAdmin-Benutzer können nicht imitiert werden.",

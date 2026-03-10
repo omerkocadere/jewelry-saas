@@ -33,11 +33,11 @@ public sealed class GetAllUsersQueryHandler(
             .WhereIf(request.Email, u => u.Email != null && u.Email.Contains(request.Email!))
             .WhereIf(request.TenantName, u => u.Tenant != null && u.Tenant.Name.Contains(request.TenantName!));
 
-        // Role filter: resolve matching user IDs via identity tables (Infrastructure abstraction)
+        // Role filter: composable subquery avoids IN-clause parameter limit on large datasets
         if (request.Role is not null)
         {
-            var roleUserIds = await userManager.GetUserIdsByRoleAsync(request.Role, cancellationToken);
-            query = query.Where(u => roleUserIds.Contains(u.Id));
+            var roleSubquery = userManager.GetUserIdsByRoleQueryable(request.Role);
+            query = query.Where(u => roleSubquery.Contains(u.Id));
         }
 
         // Paginate + project to DTO at DB level (same pattern as GetUserProfileQuery)

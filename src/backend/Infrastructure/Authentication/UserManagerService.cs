@@ -203,6 +203,16 @@ internal sealed class UserManagerService(
             .ToListAsync(cancellationToken);
     }
 
+    public IQueryable<int> GetUserIdsByRoleQueryable(string roleName)
+    {
+        ArgumentNullException.ThrowIfNull(roleName);
+        var normalizedName = roleManager.KeyNormalizer.NormalizeName(roleName) ?? roleName.ToUpperInvariant();
+        return dbContext
+            .UserRoles.Join(dbContext.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.NormalizedName })
+            .Where(x => x.NormalizedName == normalizedName)
+            .Select(x => x.UserId);
+    }
+
     public async Task<bool> RoleExistsAsync(string role)
     {
         return await roleManager.RoleExistsAsync(role);

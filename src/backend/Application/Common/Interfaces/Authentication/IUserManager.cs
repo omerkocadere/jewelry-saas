@@ -72,6 +72,13 @@ public interface IUserManager
     Task<List<int>> GetUserIdsByRoleAsync(string roleName, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns a composable, non-materialized IQueryable of user IDs belonging to a specific role.
+    /// Use this instead of <see cref="GetUserIdsByRoleAsync"/> when the result will be composed into
+    /// a larger EF Core query, to avoid SQL Server's IN-clause 2100-parameter limit.
+    /// </summary>
+    IQueryable<int> GetUserIdsByRoleQueryable(string roleName);
+
+    /// <summary>
     /// Check if a role exists.
     /// </summary>
     Task<bool> RoleExistsAsync(string role);

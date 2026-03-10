@@ -42,6 +42,7 @@ export class AuthCard {
   ];
 
   switchLanguage(lang: SupportedLang): void {
+    if (lang === this.currentLang()) return;
     this.languageService.setLanguage(lang);
   }
 }
