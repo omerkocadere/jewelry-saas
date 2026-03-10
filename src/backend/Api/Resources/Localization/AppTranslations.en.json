@@ -20,6 +20,7 @@
   "Product.PermanentDelete.AlreadyDeleted": "Product with ID {0} has already been permanently deleted.",
   "Product.PermanentDelete.NotInTrash": "Product with ID {0} is not in the trash and cannot be permanently deleted.",
   "Product.Update.ImageDeletionPartialFailure": "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
+
   "User.Register.EmailAlreadyExists": "A user with this email address already exists.",
   "User.Register.UsernameAlreadyExists": "A user with this username already exists.",
   "User.Register.Failed": "User registration failed. Please check your information and try again.",
@@ -54,6 +55,7 @@
   "User.Create.InvalidRole": "Role must be 'User' or 'Admin'.",
   "User.Delete.LastAdmin": "Cannot delete the last admin user of a tenant.",
   "User.Delete.LastSuperAdmin": "The last SuperAdmin account cannot be deleted.",
+
   "Impersonation.Auth.NotSuperAdmin": "Only SuperAdmin users can impersonate other users.",
   "Impersonation.Target.IsSuperAdmin": "SuperAdmin users cannot be impersonated.",
   "Impersonation.Target.NotFound": "Target user for impersonation was not found.",
@@ -62,6 +64,7 @@
   "Impersonation.Token.GenerationFailed": "Failed to generate authentication token.",
   "Impersonation.Principal.CreationFailed": "Failed to create user identity principal.",
   "Impersonation.Exit.NotImpersonating": "This session is not an impersonation session.",
+
   "Store.GetById.NotFound": "Store not found.",
   "Store.NotFound": "Store with ID {0} was not found.",
   "Store.Create.NameAlreadyExists": "A store with the name '{0}' already exists.",
@@ -70,6 +73,7 @@
   "Store.Create.SuperAdminCannotCreate": "SuperAdmin cannot create stores. Only store managers can add stores for their own accounts.",
   "Store.Update.SuperAdminCannotUpdate": "SuperAdmin cannot update stores. Only store managers can manage their own stores.",
   "Store.Delete.SuperAdminCannotDelete": "SuperAdmin cannot delete stores. Only store managers can delete their own stores.",
+
   "Tenant.Query.NotFound": "The specified tenant was not found.",
   "Tenant.Query.Inactive": "The tenant is currently inactive and cannot be accessed.",
   "Tenant.Create.NameRequired": "Tenant name is required.",
@@ -77,6 +81,7 @@
   "Tenant.Update.CannotDeactivateWithActiveUsers": "A tenant with active users cannot be deactivated. Please deactivate or remove all users first.",
   "Tenant.Delete.CannotDeleteWithActiveStores": "A tenant with active stores cannot be deleted. Please delete all stores first.",
   "Tenant.Auth.AccessDenied": "You do not have permission to access this tenant's resources.",
+
   "Subscription.CurrentPeriod.NotFound": "No active subscription period found covering today's date.",
   "Subscription.Create.InvalidStartDate": "Subscription start date cannot be in the future.",
   "Subscription.Create.InvalidBillingCycle": "An invalid billing cycle was specified.",
@@ -108,12 +113,15 @@
   "Subscription.Limit.StoresReached": "Store limit reached ({0}/{1}). Upgrade your plan to add more stores.",
   "Subscription.Limit.ProductsReached": "Product limit reached ({0}/{1}). Upgrade your plan to add more products.",
   "Subscription.Limit.FeatureNotAvailable": "Feature '{0}' is not available on your current plan. Upgrade to {1} or higher.",
+
   "TenantCategorySetting.NoTenantContext": "Session information is required to access category settings.",
   "TenantCategorySetting.Update.CategoryNotFound": "The specified category was not found.",
+
   "ExchangeRate.Validation.PriceDifferenceTooHigh": "Exchange rate validation failed: price difference between sources exceeds acceptable threshold.",
   "ExchangeRate.Validation.RatesStale": "Exchange rate data is outdated. Please try again later.",
   "ExchangeRate.Query.RatesUnavailable": "Exchange rates are currently unavailable.",
   "ExchangeRate.Validation.AnomalousPriceDetected": "Exchange rate anomaly detected: current rate deviates significantly from historical average.",
+
   "PropertyName.StoreName": "Store Name",
   "PropertyName.Email": "Email",
   "PropertyName.Password": "Password",
@@ -153,6 +161,7 @@
   "PropertyName.ContactPhone": "Contact Phone",
   "PropertyName.NewPlan": "New Plan",
   "PropertyName.NewBillingCycle": "New Billing Cycle",
+
   "Validation.Store.Id.Invalid": "Invalid store ID.",
   "Validation.Product.Id.Invalid": "Product ID must be greater than 0.",
   "Validation.User.Id.Invalid": "A valid user ID is required.",
@@ -184,6 +193,7 @@
   "Validation.Product.Image.InvalidExtension": "Only the following image formats are allowed: {0}.",
   "Validation.Product.Image.ContentType.Invalid": "File must be an image.",
   "Validation.Product.Images.TotalMaxCount": "Total image count (existing + new) cannot exceed {0}.",
+
   "Identity.DuplicateEmail": "Email '{0}' is already taken.",
   "Identity.DuplicateUserName": "Username '{0}' is already taken.",
   "Identity.InvalidEmail": "'{0}' is not a valid email address.",
@@ -206,6 +216,7 @@
   "Identity.DefaultError": "An unknown error has occurred.",
   "Identity.DuplicateRoleName": "Role name '{0}' is already taken.",
   "Identity.InvalidRoleName": "'{0}' is not a valid role name.",
+
   "Category.YZK.Name": "Ring",
   "Category.YZK.Description": "Gold ring varieties - Women's and men's rings",
   "Category.KLY.Name": "Necklace",

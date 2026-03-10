@@ -10,7 +10,7 @@
   </app-page-header>
 
   <!-- Filters -->
-  <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+  <p-card>
     <form [formGroup]="filterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
       <p-floatlabel variant="on">
         <input pInputText id="firstName" formControlName="firstName" class="w-full" />
@@ -59,7 +59,7 @@
         </p-message>
       }
     </div>
-  </div>
+  </p-card>
 
   <!-- Table -->
   <p-card>
