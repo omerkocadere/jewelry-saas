@@ -10,7 +10,8 @@
     "actions": "Aktionen",
     "total": "Gesamt",
     "ok": "OK",
-    "current": "Aktuell"
+    "current": "Aktuell",
+    "filterMinLength": "Bitte mindestens {{min}} Zeichen eingeben"
   },
   "auth": {
     "logout": "Abmelden"

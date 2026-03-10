@@ -42,7 +42,7 @@ public sealed class GetAllUsersQueryHandler(
 
         // Paginate + project to DTO at DB level (same pattern as GetUserProfileQuery)
         var pagedUsers = await query
-            .OrderBy(request.OrderBy ?? "LastName, FirstName")
+            .OrderBy(request.OrderBy ?? "FirstName, LastName")
             .ProjectToPagedAsync<UserProfileDto>(request);
 
         // Enrich: FullName (computed) + Roles (separate Identity table) — in-memory after DB

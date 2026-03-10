@@ -52,6 +52,13 @@
         />
       </div>
     </form>
+    <div aria-live="polite" aria-atomic="true">
+      @if (usersTable.shortCriteriaWarning()) {
+        <p-message severity="warn" size="small" variant="simple" styleClass="mt-3">
+          {{ t('common.filterMinLength', { min: usersTable.minCriteriaLengthValue() }) }}
+        </p-message>
+      }
+    </div>
   </div>
 
   <!-- Table -->
@@ -73,10 +80,16 @@
     >
       <ng-template #header>
         <tr>
-          <th scope="col">{{ t('users.columnFirstName') }}</th>
-          <th scope="col">{{ t('users.columnEmail') }}</th>
+          <th pSortableColumn="firstName" scope="col">
+            {{ t('users.columnFirstName') }} <p-sortIcon field="firstName" />
+          </th>
+          <th pSortableColumn="email" scope="col">
+            {{ t('users.columnEmail') }} <p-sortIcon field="email" />
+          </th>
           <th scope="col">{{ t('users.columnRole') }}</th>
-          <th scope="col">{{ t('platformUsers.columnTenant') }}</th>
+          <th pSortableColumn="Tenant.Name" scope="col">
+            {{ t('platformUsers.columnTenant') }} <p-sortIcon field="Tenant.Name" />
+          </th>
           <th scope="col" style="width: 11rem" class="text-center">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>

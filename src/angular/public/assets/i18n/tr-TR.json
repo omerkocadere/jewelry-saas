@@ -10,7 +10,8 @@
     "actions": "İşlemler",
     "total": "Toplam",
     "ok": "Tamam",
-    "current": "Mevcut"
+    "current": "Mevcut",
+    "filterMinLength": "Arama yapmak için en az {{min}} karakter girmelisiniz"
   },
   "auth": {
     "logout": "Çıkış Yap"

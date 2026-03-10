@@ -10,7 +10,8 @@
     "actions": "Actions",
     "total": "Total",
     "ok": "OK",
-    "current": "Current"
+    "current": "Current",
+    "filterMinLength": "Please enter at least {{min}} characters to search"
   },
   "auth": {
     "logout": "Sign Out"

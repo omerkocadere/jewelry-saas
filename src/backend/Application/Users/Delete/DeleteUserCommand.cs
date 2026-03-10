@@ -47,13 +47,14 @@ public sealed class DeleteUserCommandHandler(
         // Last TenantAdmin protection — scoped to target user's tenant only
         if (targetRoles.Contains(Roles.TenantAdmin))
         {
-            var tenantUsers = await dbContext
-                .Users.Where(u => u.TenantId == user.TenantId)
-                .ToListAsync(cancellationToken);
+            // Get all user IDs that hold the TenantAdmin role (single Identity query)
+            var tenantAdminIds = await userManager.GetUserIdsByRoleAsync(Roles.TenantAdmin, cancellationToken);
 
-            var tenantUserIds = tenantUsers.Select(u => u.Id).ToList();
-            var rolesMap = await userManager.GetRolesForUsersBatchAsync(tenantUserIds);
-            var tenantAdminCount = rolesMap.Values.Count(roles => roles.Contains(Roles.TenantAdmin));
+            // Count how many of them belong to the same tenant — done at DB level, no in-memory load
+            var tenantAdminCount = await dbContext.Users.CountAsync(
+                u => u.TenantId == user.TenantId && tenantAdminIds.Contains(u.Id),
+                cancellationToken
+            );
 
             if (tenantAdminCount <= 1)
                 return Result.Failure(UserErrors.CannotDeleteLastAdmin);

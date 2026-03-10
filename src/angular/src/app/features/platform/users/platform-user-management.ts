@@ -22,6 +22,7 @@ import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -45,6 +46,7 @@ type EnrichedUser = UserProfileDto & {
     InputTextModule,
     FloatLabelModule,
     SelectModule,
+    MessageModule,
     PageHeaderComponent,
     UserFormDialog,
     ResetPasswordDialog,
