@@ -1,7 +1,10 @@
 using KuyumSmart.Api.Extensions;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.Create;
+using KuyumSmart.Application.Users.CreateSuperAdmin;
 using KuyumSmart.Application.Users.Delete;
+using KuyumSmart.Application.Users.GetAll;
 using KuyumSmart.Application.Users.GetByTenant;
 using KuyumSmart.Application.Users.GetProfile;
 using KuyumSmart.Application.Users.Register;
@@ -39,106 +42,87 @@ public class Users : EndpointGroupBase
         var identityGroup = groupBuilder.MapGroup("identity");
         identityGroup.MapIdentityApi<ApplicationUser>();
 
-        // Custom register endpoint - creates user + store in single request
-        // Use this instead of /identity/register for client registration
         groupBuilder
             .MapPost(Register, "register")
-            .WithName("RegisterUser") // Unique OpenAPI operationId
-            .WithSummary("Register a new user with store")
+            .WithName("RegisterUser")
             .Produces(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict) // Email already exists
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .AllowAnonymous();
 
-        // Custom profile endpoint with extended user info
         groupBuilder
             .MapGet(GetProfile, "profile")
-            .WithSummary("Get current user profile")
             .Produces<UserProfileDto>(StatusCodes.Status200OK)
             .RequireAuthorization();
 
-        // Logout — clears the auth cookie server-side.
-        // MapIdentityApi does not provide a logout endpoint, so this is custom.
-        // Fire-and-forget pattern: frontend clears local state first, then calls this.
-        // Even if this fails, the cookie will expire via sliding expiration (7 days).
-        // AllowAnonymous: cookie does not need to be valid — SignOutAsync works even with an invalid cookie.
-        // Adding RequireAuthorization would return 401 → interceptor calls logout() → infinite loop.
-        groupBuilder
-            .MapPost(Logout, "logout")
-            .WithSummary("Logout current user — clears auth cookie")
-            .AllowAnonymous();
+        groupBuilder.MapPost(Logout, "logout").AllowAnonymous();
 
-        // Update profile endpoint
-        groupBuilder
-            .MapPut(UpdateProfile, "profile")
-            .WithSummary("Update current user profile")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization();
-
-        // ===== USER MANAGEMENT ENDPOINTS (Admin/SuperAdmin) =====
+        groupBuilder.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent).RequireAuthorization();
 
         groupBuilder
             .MapGet(GetUsersByTenant, "tenant/{tenantId}")
-            .WithSummary("Get users for specific tenant (SuperAdmin)")
             .Produces<List<UserProfileDto>>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
-        // Create user
         groupBuilder
             .MapPost(CreateUser, string.Empty)
-            .WithSummary("Create new user (SuperAdmin: any tenant, Admin: own tenant)")
             .Produces<string>(StatusCodes.Status201Created)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
-        // Update user
         groupBuilder
             .MapPut(UpdateUser, "{id}")
-            .WithName("UpdateUser")
-            .WithSummary("Update user details")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
-        // Delete user
         groupBuilder
             .MapDelete(DeleteUser, "{id}")
-            .WithName("DeleteUser")
-            .WithSummary("Delete user (prevents deleting last admin)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
-        // Reset user password
         groupBuilder
             .MapPost(ResetUserPassword, "{id}/reset-password")
-            .WithName("ResetUserPassword")
-            .WithSummary("Reset user password (logs user out from all devices)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        groupBuilder
+            .MapGet(GetAllUsers)
+            .Produces<PaginatedList<UserProfileDto>>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+
+        groupBuilder
+            .MapPost(CreateSuperAdmin, "superadmin")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
     }
 
-    /// <summary>
-    /// Register a new user with their first store.
-    /// After registration, client should call /identity/login?useCookies=true to establish a session.
-    /// </summary>
+    [EndpointName(nameof(Register))]
+    [EndpointSummary("Register a new user with store")]
+    [EndpointDescription(
+        "Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session."
+    )]
     private static async Task<IResult> Register(RegisterUserCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Created, CustomResults.Problem);
     }
 
-    /// <summary>
-    /// Get current user's profile from JWT claims.
-    /// This endpoint provides extended user info for frontend session management.
-    /// Unlike /manage/info which only returns email, this includes FirstName, LastName, Roles.
-    /// </summary>
+    [EndpointName(nameof(GetProfile))]
+    [EndpointSummary("Get current user profile")]
+    [EndpointDescription(
+        "Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management."
+    )]
     private static async Task<IResult> GetProfile(ISender sender)
     {
         var result = await sender.Send(new GetUserProfileQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointName(nameof(UpdateProfile))]
+    [EndpointSummary("Update current user profile")]
+    [EndpointDescription("Updates the current user's profile information.")]
     private static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
     {
         var result = await sender.Send(command);
@@ -147,54 +131,85 @@ public class Users : EndpointGroupBase
 
     // ===== USER MANAGEMENT HANDLERS =====
 
+    [EndpointName(nameof(GetUsersByTenant))]
+    [EndpointSummary("Get users for specific tenant")]
+    [EndpointDescription(
+        "Retrieves all users belonging to a specific tenant. Accessible by SuperAdmin and TenantAdmin users."
+    )]
     private static async Task<IResult> GetUsersByTenant(int tenantId, ISender sender)
     {
         var result = await sender.Send(new GetUsersByTenantQuery(tenantId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointName(nameof(CreateUser))]
+    [EndpointSummary("Create new user")]
+    [EndpointDescription(
+        "Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant."
+    )]
     private static async Task<IResult> CreateUser(CreateUserCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);
     }
 
+    [EndpointName(nameof(UpdateUser))]
+    [EndpointSummary("Update user details")]
+    [EndpointDescription("Updates user information. Accessible by SuperAdmin and TenantAdmin users.")]
     private static async Task<IResult> UpdateUser(string id, UpdateUserCommand command, ISender sender)
     {
-        // Bind route parameter
-        var updatedCommand = command with
-        {
-            UserId = id,
-        };
+        var updatedCommand = command with { UserId = id };
         var result = await sender.Send(updatedCommand);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    [EndpointName(nameof(DeleteUser))]
+    [EndpointSummary("Delete user")]
+    [EndpointDescription(
+        "Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users."
+    )]
     private static async Task<IResult> DeleteUser(string id, ISender sender)
     {
         var result = await sender.Send(new DeleteUserCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    [EndpointName(nameof(ResetUserPassword))]
+    [EndpointSummary("Reset user password")]
+    [EndpointDescription(
+        "Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users."
+    )]
     private static async Task<IResult> ResetUserPassword(string id, ResetUserPasswordCommand command, ISender sender)
     {
-        // Bind route parameter
-        var updatedCommand = command with
-        {
-            UserId = id,
-        };
+        var updatedCommand = command with { UserId = id };
         var result = await sender.Send(updatedCommand);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    /// <summary>
-    /// Sign out the current user and clear the auth cookie.
-    /// Uses SignInManager.SignOutAsync() which calls HttpContext.SignOutAsync(ApplicationScheme)
-    /// internally, removing the .KuyumSmart.Auth cookie from the response.
-    /// </summary>
+    [EndpointName(nameof(Logout))]
+    [EndpointSummary("Logout current user")]
+    [EndpointDescription("Clears the authentication cookie server-side to log out the current user.")]
     private static async Task<Ok> Logout(SignInManager<ApplicationUser> signInManager)
     {
         await signInManager.SignOutAsync();
         return TypedResults.Ok();
+    }
+
+    [EndpointName(nameof(GetAllUsers))]
+    [EndpointSummary("Get all users across all tenants")]
+    [EndpointDescription("Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.")]
+    private static async Task<IResult> GetAllUsers(ISender sender, [AsParameters] GetAllUsersQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointName(nameof(CreateSuperAdmin))]
+    [EndpointSummary("Create a new SuperAdmin user")]
+    [EndpointDescription("Creates a new SuperAdmin user account. Accessible by SuperAdmin only.")]
+    private static async Task<IResult> CreateSuperAdmin(CreateSuperAdminCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);
     }
 }

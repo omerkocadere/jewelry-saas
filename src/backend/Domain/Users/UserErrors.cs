@@ -9,168 +9,184 @@ public static class UserErrors
     // Registration errors
     public static readonly Error EmailAlreadyExists = Error.Conflict(
         "User.Register.EmailAlreadyExists",
-        "Bu e-posta adresiyle zaten bir kullanıcı mevcut."
+        "A user with this email address already exists."
     );
 
     public static readonly Error UsernameAlreadyExists = Error.Conflict(
         "User.Register.UsernameAlreadyExists",
-        "Bu kullanıcı adı ile zaten bir kullanıcı mevcut."
+        "A user with this username already exists."
     );
 
     public static readonly Error RegistrationFailed = Error.Problem(
         "User.Register.Failed",
-        "Kullanıcı kaydı başarısız oldu. Lütfen bilgilerinizi kontrol edin ve tekrar deneyin."
+        "User registration failed. Please check your information and try again."
     );
 
     // Authentication errors
     public static readonly Error InvalidCredentials = Error.Unauthorized(
         "User.Login.InvalidCredentials",
-        "Geçersiz e-posta veya şifre."
+        "Invalid email or password."
     );
 
     public static readonly Error Unauthorized = Error.Unauthorized(
         "User.Auth.Unauthorized",
-        "Kullanıcı doğrulanmamış veya oturum geçersiz."
+        "User is not authenticated or session is invalid."
     );
 
-    public static readonly Error Forbidden = Error.Forbidden("User.Auth.Forbidden", "Bu kaynağa erişim izniniz yok.");
+    public static readonly Error Forbidden = Error.Forbidden(
+        "User.Auth.Forbidden",
+        "You do not have permission to access this resource."
+    );
 
     public static readonly Error AccountLocked = Error.Forbidden(
         "User.Login.AccountLocked",
-        "Hesap kilitli. Lütfen daha sonra tekrar deneyin veya destek ile iletişime geçin."
+        "Account is locked. Please try again later or contact support."
     );
 
     public static readonly Error AccountInactive = Error.Forbidden(
         "User.Login.AccountInactive",
-        "Hesap aktif değil. Lütfen destek ile iletişime geçin."
+        "Account is not active. Please contact support."
     );
 
     public static readonly Error EmailNotConfirmed = Error.Forbidden(
         "User.Login.EmailNotConfirmed",
-        "E-posta adresi onaylanmamış. Lütfen onay bağlantısı için e-postanızı kontrol edin."
+        "Email address is not confirmed. Please check your email for the confirmation link."
     );
 
     public static readonly Error TwoFactorRequired = Error.Unauthorized(
         "User.Login.TwoFactorRequired",
-        "İki faktörlü kimlik doğrulama kodu gerekli."
+        "Two-factor authentication code is required."
     );
 
     // Token errors
     public static readonly Error InvalidToken = Error.Unauthorized(
         "User.Token.Invalid",
-        "Sağlanan token geçersiz veya süresi dolmuş."
+        "The provided token is invalid or expired."
     );
 
     public static readonly Error RefreshTokenExpired = Error.Unauthorized(
         "User.Token.RefreshExpired",
-        "Yenileme tokeni süresi dolmuş. Lütfen tekrar giriş yapın."
+        "Refresh token has expired. Please log in again."
     );
 
     public static readonly Error TokenGenerationFailed = Error.Problem(
         "User.Token.GenerationFailed",
-        "Kimlik doğrulama tokeni oluşturulamadı."
+        "Authentication token could not be generated."
     );
 
     // User lookup errors
-    public static readonly Error NotFound = Error.NotFound("User.Get.NotFound", "Kullanıcı bulunamadı.");
+    public static readonly Error NotFound = Error.NotFound("User.Get.NotFound", "User not found.");
 
     public static Error NotFoundWithId(int userId) =>
         Error.NotFound("User.Get.NotFoundById", "User with ID {0} was not found.", userId);
 
     public static readonly Error NotFoundById = Error.NotFound(
         "User.Get.NotFoundById",
-        "Belirtilen ID ile kullanıcı bulunamadı."
+        "User with the specified ID was not found."
     );
 
     public static readonly Error NotFoundByEmail = Error.NotFound(
         "User.Get.NotFoundByEmail",
-        "Belirtilen e-posta ile kullanıcı bulunamadı."
+        "User with the specified email was not found."
     );
 
     // Password errors
     public static readonly Error PasswordResetFailed = Error.Problem(
         "User.Password.ResetFailed",
-        "Şifre sıfırlama başarısız oldu. Lütfen tekrar deneyin."
+        "Password reset failed. Please try again."
     );
 
     public static readonly Error AdminPasswordResetFailed = Error.Problem(
         "User.AdminPasswordReset.Failed",
-        "Yönetici tarafından şifre sıfırlama başarısız oldu."
+        "Password reset by admin failed."
     );
 
     public static readonly Error PasswordChangeFailed = Error.Problem(
         "User.Password.ChangeFailed",
-        "Şifre değiştirme başarısız oldu. Lütfen mevcut şifrenizin doğru olduğundan emin olun."
+        "Password change failed. Please make sure your current password is correct."
     );
 
     public static readonly Error InvalidCurrentPassword = Error.Validation(
         "User.Password.InvalidCurrent",
-        "Mevcut şifre yanlış."
+        "Current password is incorrect."
     );
 
     // Profile update errors
     public static readonly Error UpdateFailed = Error.Problem(
         "User.Update.Failed",
-        "Kullanıcı profili güncellenemedi."
+        "User profile could not be updated."
     );
 
     public static readonly Error EmailAlreadyInUse = Error.Conflict(
         "User.Update.EmailAlreadyInUse",
-        "Bu e-posta adresi başka bir kullanıcı tarafından kullanılıyor."
+        "This email address is already used by another user."
     );
 
     public static readonly Error InvalidUserType = Error.Validation(
         "User.Update.InvalidUserType",
-        "Kullanıcı türü uyumsuzluğu."
+        "User type mismatch."
     );
 
     // Role errors
-    public static readonly Error RoleNotFound = Error.NotFound("User.Role.NotFound", "Belirtilen rol bulunamadı.");
+    public static readonly Error RoleNotFound = Error.NotFound(
+        "User.Role.NotFound",
+        "The specified role was not found."
+    );
 
     public static readonly Error RoleAssignmentFailed = Error.Problem(
         "User.Role.AssignmentFailed",
-        "Kullanıcıya rol atanamadı."
+        "Role could not be assigned to the user."
     );
 
     public static readonly Error RoleRemovalFailed = Error.Problem(
         "User.Role.RemovalFailed",
-        "Kullanıcıdan rol kaldırılamadı."
+        "Role could not be removed from the user."
     );
 
     public static readonly Error UpdateRoleRemovalFailed = Error.Problem(
         "User.UpdateRole.RemovalFailed",
-        "Kullanıcı rolü güncellenirken mevcut roller kaldırılamadı."
+        "Existing roles could not be removed while updating user role."
     );
 
     public static readonly Error UpdateRoleAdditionFailed = Error.Problem(
         "User.UpdateRole.AdditionFailed",
-        "Kullanıcıya yeni rol atanırken hata oluştu."
+        "An error occurred while assigning a new role to the user."
     );
 
     // Email confirmation errors
     public static readonly Error EmailConfirmationFailed = Error.Problem(
         "User.Email.ConfirmationFailed",
-        "E-posta onayı başarısız oldu. Bağlantı süresi dolmuş olabilir."
+        "Email confirmation failed. The link may have expired."
     );
 
     public static readonly Error EmailAlreadyConfirmed = Error.Conflict(
         "User.Email.AlreadyConfirmed",
-        "E-posta adresi zaten onaylanmış."
+        "Email address is already confirmed."
     );
 
     // User management errors
     public static readonly Error TenantIdRequired = Error.Validation(
         "User.Create.TenantIdRequired",
-        "Kullanıcı oluşturma için TenantId gerekli."
+        "TenantId is required to create a user."
     );
 
     public static readonly Error InvalidRole = Error.Validation(
         "User.Create.InvalidRole",
-        "Rol 'User' veya 'Admin' olmalıdır."
+        "Role must be 'User' or 'Admin'."
     );
 
     public static readonly Error CannotDeleteLastAdmin = Error.Conflict(
         "User.Delete.LastAdmin",
-        "Kiracının son yönetici kullanıcısı silinemez."
+        "The last admin user of the tenant cannot be deleted."
+    );
+
+    public static readonly Error CannotDeleteSelf = Error.Forbidden(
+        "User.Delete.CannotDeleteSelf",
+        "You cannot delete your own account."
+    );
+
+    public static readonly Error CannotDeleteLastSuperAdmin = Error.Conflict(
+        "User.Delete.LastSuperAdmin",
+        "The last SuperAdmin account cannot be deleted."
     );
 }

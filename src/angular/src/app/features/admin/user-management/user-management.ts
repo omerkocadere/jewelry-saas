@@ -3,6 +3,7 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { UsersClient, SubscriptionsClient, UserProfileDto } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
+import { AppRoles } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
@@ -144,14 +145,14 @@ export class UserManagement {
   }
 
   getRoleSeverity(roles: string[]): PrimeNGTagSeverity {
-    if (roles.includes('TenantAdmin')) return 'warn';
-    if (roles.includes('TenantStaff')) return 'success';
+    if (roles.includes(AppRoles.TenantAdmin)) return 'warn';
+    if (roles.includes(AppRoles.TenantStaff)) return 'success';
     return 'secondary';
   }
 
   getRoleLabel(roles: string[]): string {
-    if (roles.includes('TenantAdmin')) return this.t('users.roleAdmin');
-    if (roles.includes('TenantStaff')) return this.t('users.roleStaff');
+    if (roles.includes(AppRoles.TenantAdmin)) return this.t('users.roleAdmin');
+    if (roles.includes(AppRoles.TenantStaff)) return this.t('users.roleStaff');
     return this.t('users.roleUnknown');
   }
 

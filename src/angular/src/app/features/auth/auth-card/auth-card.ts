@@ -1,5 +1,5 @@
 import { Component, inject, input } from '@angular/core';
-import { LanguageService, SupportedLang } from '@core/i18n';
+import { injectT, LanguageService, SupportedLang } from '@core/i18n';
 import { DecorativeLine } from '@shared/components/decorative-line/decorative-line';
 import { Button } from 'primeng/button';
 
@@ -22,6 +22,7 @@ export class AuthCard {
   /** Subtitle/description text */
   readonly subtitle = input<string>();
 
+  protected readonly t = injectT();
   private readonly languageService = inject(LanguageService);
 
   readonly currentLang = this.languageService.currentLang;
@@ -33,14 +34,15 @@ export class AuthCard {
     { label: 'Deutsch', value: 'de-DE', flagCode: 'de' },
   ];
 
-  /** Feature bullets shown in the left panel on desktop auth pages. */
+  /** Feature bullet translation keys shown in the left panel on desktop auth pages. */
   readonly panelFeatures = [
-    'Ürün & Fiyat Yönetimi',
-    'QR Vitrin & Sosyal Medya',
-    'AI Görsel Üretimi',
+    'authPage.panelFeature1',
+    'authPage.panelFeature2',
+    'authPage.panelFeature3',
   ];
 
   switchLanguage(lang: SupportedLang): void {
+    if (lang === this.currentLang()) return;
     this.languageService.setLanguage(lang);
   }
 }

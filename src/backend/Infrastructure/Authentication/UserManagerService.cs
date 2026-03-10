@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
@@ -33,7 +32,7 @@ internal sealed class UserManagerService(
         return await userManager.FindByIdAsync(userId.ToString());
     }
 
-    public async Task<Result<int>> CreateUserAsync(
+    public async Task<Result<IUser>> CreateUserAsync(
         string email,
         string password,
         string firstName = "",
@@ -49,7 +48,7 @@ internal sealed class UserManagerService(
             FirstName = firstName,
             LastName = lastName,
             PhoneNumber = phoneNumber,
-            TenantId = tenantId ?? default, // Use default tenant (e.g. SuperAdmin/global) when tenantId is null
+            TenantId = tenantId, // null for SuperAdmin users; must not be coerced to 0
         };
 
         var existingUser = await userManager
@@ -57,7 +56,7 @@ internal sealed class UserManagerService(
             .FirstOrDefaultAsync(u => u.UserName == email);
         if (existingUser is not null)
         {
-            return Result.Failure<int>(UserErrors.EmailAlreadyInUse);
+            return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
         }
 
         var result = await userManager.CreateAsync(user, password);
@@ -71,10 +70,10 @@ internal sealed class UserManagerService(
                 FormatErrors(result.Errors)
             );
 
-            return Result.Failure<int>(ConvertIdentityErrors(result.Errors));
+            return Result.Failure<IUser>(ConvertIdentityErrors(result.Errors));
         }
 
-        return Result.Success(user.Id);
+        return Result.Success<IUser>(user);
     }
 
     public async Task<Result> DeleteUserAsync(int userId)
@@ -135,6 +134,30 @@ internal sealed class UserManagerService(
         return Result.Success();
     }
 
+    public async Task<Result> AddToRoleAsync(IUser user, string role)
+    {
+        if (user is not ApplicationUser appUser)
+            return Result.Failure(UserErrors.InvalidUserType);
+
+        var ensureResult = await EnsureRoleExistsAsync(role);
+        if (ensureResult.IsFailure)
+            return ensureResult;
+
+        var result = await userManager.AddToRoleAsync(appUser, role);
+        if (!result.Succeeded)
+        {
+            logger.LogError(
+                "Failed to add user {UserId} to role {Role}: {Errors}",
+                appUser.Id,
+                role,
+                FormatErrors(result.Errors)
+            );
+            return Result.Failure(ConvertIdentityErrors(result.Errors));
+        }
+
+        return Result.Success();
+    }
+
     public async Task<IList<string>> GetRolesAsync(int userId)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
@@ -166,6 +189,28 @@ internal sealed class UserManagerService(
             .ToDictionary(g => g.Key, g => (IList<string>)[.. g.Select(x => x.RoleName ?? string.Empty)]);
 
         return result;
+    }
+
+    public async Task<List<int>> GetUserIdsByRoleAsync(string roleName, CancellationToken cancellationToken = default)
+    {
+        var role = await roleManager.FindByNameAsync(roleName);
+        if (role is null)
+            return [];
+
+        return await dbContext
+            .UserRoles.Where(ur => ur.RoleId == role.Id)
+            .Select(ur => ur.UserId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public IQueryable<int> GetUserIdsByRoleQueryable(string roleName)
+    {
+        ArgumentNullException.ThrowIfNull(roleName);
+        var normalizedName = roleManager.KeyNormalizer.NormalizeName(roleName) ?? roleName.ToUpperInvariant();
+        return dbContext
+            .UserRoles.Join(dbContext.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.NormalizedName })
+            .Where(x => x.NormalizedName == normalizedName)
+            .Select(x => x.UserId);
     }
 
     public async Task<bool> RoleExistsAsync(string role)

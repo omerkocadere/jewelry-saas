@@ -4,48 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-/// <summary>
-/// Entity Framework Core configuration for Category entity.
-/// Configures database schema, indexes, relationships, and constraints.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>Table Structure:</b>
-/// <list type="bullet">
-///   <item><description>Name: nvarchar(200) with UNIQUE index for global category enforcement</description></item>
-///   <item><description>DefaultProfitMargin: decimal(5,2) storing percentage values (0.00-100.00)</description></item>
-///   <item><description>DisplayOrder: int for admin sorting, defaults to 0</description></item>
-///   <item><description>Description: nvarchar(500) nullable for admin notes</description></item>
-/// </list>
-/// </para>
-///
-/// <para>
-/// <b>Relationships:</b>
-/// <list type="bullet">
-///   <item><description>Products (1:N) with DeleteBehavior.Restrict (prevent accidental category deletion)</description></item>
-///   <item><description>TenantCategorySettings (1:N) with DeleteBehavior.Cascade (remove overrides when category deleted)</description></item>
-/// </list>
-/// </para>
-///
-/// <para>
-/// <b>Indexes:</b>
-/// <list type="bullet">
-///   <item><description>UNIQUE on Name: Prevents duplicate category names (case-insensitive in SQL Server)</description></item>
-///   <item><description>Non-clustered on DisplayOrder: Optimizes admin panel category listing queries</description></item>
-/// </list>
-/// </para>
-///
-/// <para>
-/// <b>Soft Delete Behavior:</b>
-/// Categories use soft delete (ISoftDeletable interface). When deleted:
-/// <list type="number">
-///   <item><description>IsDeleted flag set to true, DeletedAt timestamp recorded</description></item>
-///   <item><description>Products retain CategoryId (historical records preserved)</description></item>
-///   <item><description>TenantCategorySettings cascade deleted (tenant overrides no longer valid)</description></item>
-///   <item><description>Global query filter auto-applies WHERE IsDeleted = 0 to all queries</description></item>
-/// </list>
-/// </para>
-/// </remarks>
 public class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
     /// <summary>

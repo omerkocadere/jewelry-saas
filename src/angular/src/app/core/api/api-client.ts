@@ -2427,35 +2427,54 @@ export interface IUsersClient {
      */
     updateProfile(body: UpdateUserProfileCommand): Observable<void>;
     /**
-     * Logout current user — clears auth cookie
+     * Logout current user
      * @return OK
      */
     logout(): Observable<void>;
     /**
-     * Get users for specific tenant (SuperAdmin)
+     * Get users for specific tenant
      * @return OK
      */
     getUsersByTenant(tenantId: number): Observable<UserProfileDto[]>;
     /**
-     * Create new user (SuperAdmin: any tenant, Admin: own tenant)
+     * Create new user
      * @return Created
      */
     createUser(body: CreateUserCommand): Observable<string>;
+    /**
+     * Get all users across all tenants
+     * @param firstName (optional) 
+     * @param lastName (optional) 
+     * @param email (optional) 
+     * @param tenantName (optional) 
+     * @param role (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getAllUsers(firstName?: string | undefined, lastName?: string | undefined, email?: string | undefined, tenantName?: string | undefined, role?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfUserProfileDto>;
     /**
      * Update user details
      * @return No Content
      */
     updateUser(id: string, body: UpdateUserCommand): Observable<void>;
     /**
-     * Delete user (prevents deleting last admin)
+     * Delete user
      * @return No Content
      */
     deleteUser(id: string): Observable<void>;
     /**
-     * Reset user password (logs user out from all devices)
+     * Reset user password
      * @return No Content
      */
     resetUserPassword(id: string, body: ResetUserPasswordCommand): Observable<void>;
+    /**
+     * Create a new SuperAdmin user
+     * @return Created
+     */
+    createSuperAdmin(body: CreateSuperAdminCommand): Observable<number>;
 }
 
 @Injectable({
@@ -3308,7 +3327,7 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
-     * Logout current user — clears auth cookie
+     * Logout current user
      * @return OK
      */
     logout(httpContext?: HttpContext): Observable<void> {
@@ -3363,7 +3382,7 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
-     * Get users for specific tenant (SuperAdmin)
+     * Get users for specific tenant
      * @return OK
      */
     getUsersByTenant(tenantId: number, httpContext?: HttpContext): Observable<UserProfileDto[]> {
@@ -3432,7 +3451,7 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
-     * Create new user (SuperAdmin: any tenant, Admin: own tenant)
+     * Create new user
      * @return Created
      */
     createUser(body: CreateUserCommand, httpContext?: HttpContext): Observable<string> {
@@ -3478,6 +3497,117 @@ export class UsersClient implements IUsersClient {
             let result201: any = null;
             result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
             return _observableOf(result201);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Get all users across all tenants
+     * @param firstName (optional) 
+     * @param lastName (optional) 
+     * @param email (optional) 
+     * @param tenantName (optional) 
+     * @param role (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getAllUsers(firstName?: string | undefined, lastName?: string | undefined, email?: string | undefined, tenantName?: string | undefined, role?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfUserProfileDto> {
+        let url_ = this.baseUrl + "/api/Users?";
+        if (firstName === null)
+            throw new globalThis.Error("The parameter 'firstName' cannot be null.");
+        else if (firstName !== undefined)
+            url_ += "FirstName=" + encodeURIComponent("" + firstName) + "&";
+        if (lastName === null)
+            throw new globalThis.Error("The parameter 'lastName' cannot be null.");
+        else if (lastName !== undefined)
+            url_ += "LastName=" + encodeURIComponent("" + lastName) + "&";
+        if (email === null)
+            throw new globalThis.Error("The parameter 'email' cannot be null.");
+        else if (email !== undefined)
+            url_ += "Email=" + encodeURIComponent("" + email) + "&";
+        if (tenantName === null)
+            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
+        else if (tenantName !== undefined)
+            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        if (role === null)
+            throw new globalThis.Error("The parameter 'role' cannot be null.");
+        else if (role !== undefined)
+            url_ += "Role=" + encodeURIComponent("" + role) + "&";
+        if (pageNumber === null)
+            throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
+        else if (pageNumber !== undefined)
+            url_ += "PageNumber=" + encodeURIComponent("" + pageNumber) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "PageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (orderBy === null)
+            throw new globalThis.Error("The parameter 'orderBy' cannot be null.");
+        else if (orderBy !== undefined)
+            url_ += "OrderBy=" + encodeURIComponent("" + orderBy) + "&";
+        if (searchTerm === null)
+            throw new globalThis.Error("The parameter 'searchTerm' cannot be null.");
+        else if (searchTerm !== undefined)
+            url_ += "SearchTerm=" + encodeURIComponent("" + searchTerm) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetAllUsers(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetAllUsers(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<PaginatedListOfUserProfileDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<PaginatedListOfUserProfileDto>;
+        }));
+    }
+
+    protected processGetAllUsers(response: HttpResponseBase): Observable<PaginatedListOfUserProfileDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfUserProfileDto;
+            return _observableOf(result200);
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -3578,7 +3708,7 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
-     * Delete user (prevents deleting last admin)
+     * Delete user
      * @return No Content
      */
     deleteUser(id: string, httpContext?: HttpContext): Observable<void> {
@@ -3650,7 +3780,7 @@ export class UsersClient implements IUsersClient {
     }
 
     /**
-     * Reset user password (logs user out from all devices)
+     * Reset user password
      * @return No Content
      */
     resetUserPassword(id: string, body: ResetUserPasswordCommand, httpContext?: HttpContext): Observable<void> {
@@ -3716,6 +3846,82 @@ export class UsersClient implements IUsersClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Create a new SuperAdmin user
+     * @return Created
+     */
+    createSuperAdmin(body: CreateSuperAdminCommand, httpContext?: HttpContext): Observable<number> {
+        let url_ = this.baseUrl + "/api/Users/superadmin";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processCreateSuperAdmin(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processCreateSuperAdmin(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<number>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<number>;
+        }));
+    }
+
+    protected processCreateSuperAdmin(response: HttpResponseBase): Observable<number> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 201) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result201: any = null;
+            result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as number;
+            return _observableOf(result201);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -4846,6 +5052,15 @@ export interface CreateSubscriptionCommand {
     [key: string]: any;
 }
 
+export interface CreateSuperAdminCommand {
+    email: string;
+    password: string;
+    firstName: string;
+    lastName: string;
+
+    [key: string]: any;
+}
+
 export interface CreateUserCommand {
     email: string;
     password: string;
@@ -5038,6 +5253,18 @@ export interface PaginatedListOfTenantDto {
     hasPreviousPage: boolean;
     hasNextPage: boolean;
     items: TenantDto[];
+
+    [key: string]: any;
+}
+
+export interface PaginatedListOfUserProfileDto {
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    totalCount: number;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    items: UserProfileDto[];
 
     [key: string]: any;
 }

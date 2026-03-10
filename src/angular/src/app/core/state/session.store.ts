@@ -1,5 +1,6 @@
 import { Injectable, computed, linkedSignal, signal } from '@angular/core';
 import { UserProfileDto } from '@core/api/api-client';
+import { AppRoles } from '@core/constants';
 
 /**
  * Session Store - Single source of truth for authentication state
@@ -65,8 +66,10 @@ export class SessionStore {
    * Call syntax is identical to the former methods: isTenantAdmin() / isSuperAdmin().
    * These are also reactive in templates — Angular CD tracks them as true signal reads.
    */
-  readonly isTenantAdmin = linkedSignal<boolean>(() => this.#roles().includes('TenantAdmin'));
-  readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes('SuperAdmin'));
+  readonly isTenantAdmin = linkedSignal<boolean>(() =>
+    this.#roles().includes(AppRoles.TenantAdmin),
+  );
+  readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes(AppRoles.SuperAdmin));
 
   /**
    * True when the current session is an impersonation (SuperAdmin acting as this user).

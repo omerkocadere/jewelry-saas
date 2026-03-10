@@ -122,6 +122,12 @@ export function getMenuItems(
           description: t('nav.desc.cacheManagement'),
           routerLink: '/platform/cache',
         },
+        {
+          label: t('nav.platformUsers'),
+          icon: 'pi pi-users',
+          description: t('nav.desc.platformUsers'),
+          routerLink: '/platform/users',
+        },
       ],
     });
   }

@@ -1,7 +1,3 @@
----
-agent: agent
----
-
 Our application is a modern SaaS platform for jewelry stores.
 Make sure that you address each item. Never finish before making sure that the backend and frontend both compile.
 

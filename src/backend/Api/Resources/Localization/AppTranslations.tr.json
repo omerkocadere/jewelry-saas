@@ -20,6 +20,7 @@
   "Product.PermanentDelete.AlreadyDeleted": "{0} numaralı ürün zaten kalıcı olarak silinmiş.",
   "Product.PermanentDelete.NotInTrash": "{0} numaralı ürün çöp kutusunda değil ve kalıcı olarak silinemez.",
   "Product.Update.ImageDeletionPartialFailure": "{1} resim(ler)den {0} tanesi silinemedi. İşlem iptal edildi.",
+
   "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut.",
   "User.Register.UsernameAlreadyExists": "Bu kullanıcı adıyla zaten bir kullanıcı mevcut.",
   "User.Register.Failed": "Kullanıcı kaydı başarısız oldu. Lütfen bilgilerinizi kontrol edin ve tekrar deneyin.",
@@ -53,6 +54,9 @@
   "User.Create.TenantIdRequired": "Kullanıcı oluşturma için TenantId gereklidir.",
   "User.Create.InvalidRole": "Rol 'User' veya 'Admin' olmalıdır.",
   "User.Delete.LastAdmin": "Kiracının son yönetici kullanıcısı silinemez.",
+  "User.Delete.LastSuperAdmin": "Son SuperAdmin hesabı silinemez.",
+  "User.Delete.CannotDeleteSelf": "Kendi hesabınızı silemezsiniz.",
+
   "Impersonation.Auth.NotSuperAdmin": "Yalnızca SuperAdmin kullanıcıları başka kullanıcılar adına giriş yapabilir.",
   "Impersonation.Target.IsSuperAdmin": "SuperAdmin kullanıcıları taklit edilemez.",
   "Impersonation.Target.NotFound": "Taklit edilecek kullanıcı bulunamadı.",
@@ -61,6 +65,7 @@
   "Impersonation.Token.GenerationFailed": "Kimlik doğrulama tokeni oluşturulamadı.",
   "Impersonation.Principal.CreationFailed": "Kullanıcı kimlik principal'ı oluşturulamadı.",
   "Impersonation.Exit.NotImpersonating": "Bu oturum bir impersonation oturumu değil.",
+
   "Store.GetById.NotFound": "Mağaza bulunamadı.",
   "Store.NotFound": "{0} numaralı mağaza bulunamadı.",
   "Store.Create.NameAlreadyExists": "'{0}' adında bir mağaza zaten mevcut.",
@@ -69,6 +74,7 @@
   "Store.Create.SuperAdminCannotCreate": "SuperAdmin mağaza oluşturamaz. Yalnızca mağaza yöneticileri kendi hesapları için mağaza ekleyebilir.",
   "Store.Update.SuperAdminCannotUpdate": "SuperAdmin mağaza güncelleyemez. Yalnızca mağaza yöneticileri kendi mağazalarını yönetebilir.",
   "Store.Delete.SuperAdminCannotDelete": "SuperAdmin mağaza silemez. Yalnızca mağaza yöneticileri kendi mağazalarını silebilir.",
+
   "Tenant.Query.NotFound": "Belirtilen kiracı bulunamadı.",
   "Tenant.Query.Inactive": "Kiracı şu anda pasif ve erişilemez.",
   "Tenant.Create.NameRequired": "Kiracı adı zorunludur.",
@@ -76,6 +82,7 @@
   "Tenant.Update.CannotDeactivateWithActiveUsers": "Aktif kullanıcıları olan bir kiracı pasif hale getirilemez. Lütfen önce tüm kullanıcıları pasifleştirin veya kaldırın.",
   "Tenant.Delete.CannotDeleteWithActiveStores": "Aktif mağazaları olan bir kiracı silinemez. Lütfen önce tüm mağazaları silin.",
   "Tenant.Auth.AccessDenied": "Bu kiracının kaynaklarına erişim izniniz yok.",
+
   "Subscription.CurrentPeriod.NotFound": "Aboneliğin bugünkü tarihi kapsayan aktif bir dönemi bulunamadı.",
   "Subscription.Create.InvalidStartDate": "Abonelik başlangıç tarihi gelecekte olamaz.",
   "Subscription.Create.InvalidBillingCycle": "Geçersiz fatura döngüsü belirtildi.",
@@ -107,12 +114,15 @@
   "Subscription.Limit.StoresReached": "Mağaza limitine ulaşıldı ({0}/{1}). Daha fazla mağaza eklemek için planınızı yükseltin.",
   "Subscription.Limit.ProductsReached": "Ürün limitine ulaşıldı ({0}/{1}). Daha fazla ürün eklemek için planınızı yükseltin.",
   "Subscription.Limit.FeatureNotAvailable": "'{0}' özelliği mevcut planınızda kullanılamaz. {1} veya üstü bir plana yükseltin.",
+
   "TenantCategorySetting.NoTenantContext": "Kategori ayarlarına erişmek için oturum bilgisi gereklidir.",
   "TenantCategorySetting.Update.CategoryNotFound": "Belirtilen kategori bulunamadı.",
+
   "ExchangeRate.Validation.PriceDifferenceTooHigh": "Döviz kuru doğrulaması başarısız: kaynaklar arasındaki fiyat farkı kabul edilebilir eşiği aşıyor.",
   "ExchangeRate.Validation.RatesStale": "Döviz kuru verileri güncel değil. Lütfen daha sonra tekrar deneyin.",
   "ExchangeRate.Query.RatesUnavailable": "Döviz kurları şu anda kullanılamıyor.",
   "ExchangeRate.Validation.AnomalousPriceDetected": "Döviz kuru anomalisi tespit edildi: mevcut kur, geçmişe göre önemli ölçüde sapıyor.",
+
   "PropertyName.StoreName": "Mağaza Adı",
   "PropertyName.Email": "E-posta",
   "PropertyName.Password": "Şifre",
@@ -152,6 +162,7 @@
   "PropertyName.ContactPhone": "İletişim Telefonu",
   "PropertyName.NewPlan": "Yeni Plan",
   "PropertyName.NewBillingCycle": "Yeni Faturalama Döngüsü",
+
   "Validation.Store.Id.Invalid": "Geçersiz mağaza ID'si.",
   "Validation.Product.Id.Invalid": "Ürün ID 0'dan büyük olmalıdır.",
   "Validation.User.Id.Invalid": "Geçerli bir kullanıcı ID'si girilmelidir.",
@@ -163,7 +174,8 @@
   "Validation.TenantId.Invalid": "TenantId geçerli olmalıdır.",
   "Validation.PageNumber.Invalid": "Sayfa numarası 0'dan büyük olmalıdır.",
   "Validation.PageSize.Range": "Sayfa boyutu {0} ile {1} arasında olmalıdır.",
-  "Validation.User.Role.Invalid": "Rol '{0}' veya '{1}' olmalıdır.",
+  "Validation.User.Role.Invalid": "Rol şunlardan biri olmalıdır: {0}.",
+  "Validation.OrderBy.Invalid": "Geçersiz sıralama alanı.",
   "Validation.Language.Invalid": "Desteklenen diller: {0}",
   "Validation.Subscription.Plan.Invalid": "Geçerli bir abonelik planı seçilmelidir.",
   "Validation.Subscription.BillingCycle.Invalid": "Geçerli bir faturalama döngüsü seçilmelidir.",
@@ -182,6 +194,7 @@
   "Validation.Product.Image.InvalidExtension": "Sadece şu formatlarda görseller yüklenebilir: {0}.",
   "Validation.Product.Image.ContentType.Invalid": "Dosya bir görsel olmalıdır.",
   "Validation.Product.Images.TotalMaxCount": "Toplam görsel sayısı (mevcut + yeni) {0} adedi geçemez.",
+
   "Identity.DuplicateEmail": "'{0}' e-posta adresi zaten kullanılıyor.",
   "Identity.DuplicateUserName": "'{0}' kullanıcı adı zaten kullanılıyor.",
   "Identity.InvalidEmail": "'{0}' geçerli bir e-posta adresi değil.",
@@ -204,6 +217,7 @@
   "Identity.DefaultError": "Bilinmeyen bir hata oluştu.",
   "Identity.DuplicateRoleName": "'{0}' rol adı zaten kullanılıyor.",
   "Identity.InvalidRoleName": "'{0}' geçerli bir rol adı değil.",
+
   "Category.YZK.Name": "Yüzük",
   "Category.YZK.Description": "Altın yüzük çeşitleri - Kadın ve erkek yüzükleri",
   "Category.KLY.Name": "Kolye",

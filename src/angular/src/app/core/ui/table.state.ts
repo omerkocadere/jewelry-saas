@@ -37,6 +37,12 @@ export interface FilterOptions {
   minSearchLength?: number;
   /** Form field name for search term (default: 'searchTerm') */
   searchFieldName?: string;
+  /**
+   * Minimum character length for individual text criteria fields (not searchTerm).
+   * Any non-empty string criterion shorter than this value suppresses the request and shows a warning.
+   * Default: 2.
+   */
+  minCriteriaLength?: number;
 }
 
 /**
@@ -98,7 +104,14 @@ export class TableState<TDto> {
     debounceMs: 500,
     minSearchLength: 2,
     searchFieldName: 'searchTerm',
+    minCriteriaLength: 2,
   };
+
+  /** True when any text criteria field is non-empty but shorter than minCriteriaLength. */
+  readonly shortCriteriaWarning = signal(false);
+  /** Configured minimum criteria length (default: 2). Reactive — safe to use in templates. */
+  readonly minCriteriaLengthValue = signal(2);
+
   private apiFn?: (
     criteria: unknown,
     pagination: PaginationArgs,
@@ -131,6 +144,15 @@ export class TableState<TDto> {
       // Minimum search length validation (configurable)
       const minLength = this.filterOptions.minSearchLength ?? 2;
       if (searchTerm && searchTerm.length > 0 && searchTerm.length < minLength) {
+        return of({ items: [] as TDto[], totalCount: 0 });
+      }
+
+      // Minimum criteria length: suppress request if any text filter value is too short
+      const minCriteriaLength = this.filterOptions.minCriteriaLength ?? 2;
+      const tooShort = Object.values(criteriaValues).some(
+        (v) => typeof v === 'string' && v.length > 0 && v.length < minCriteriaLength,
+      );
+      if (tooShort) {
         return of({ items: [] as TDto[], totalCount: 0 });
       }
 
@@ -193,6 +215,7 @@ export class TableState<TDto> {
   withFilter<TForm extends FormGroup>(form: TForm, options?: FilterOptions) {
     this.filterForm = form;
     this.filterOptions = { ...this.filterOptions, ...options };
+    this.minCriteriaLengthValue.set(this.filterOptions.minCriteriaLength ?? 2);
     this.setupFilterListener(this.filterOptions.debounceMs ?? 500);
 
     return {
@@ -239,8 +262,10 @@ export class TableState<TDto> {
     this.page.set(1);
     this.first.set(0);
     this.sortField.set(undefined);
-    this.filterForm?.reset();
+    this.shortCriteriaWarning.set(false);
+    this.filterForm?.reset(undefined, { emitEvent: false });
     this.tableRef?.reset();
+    this.reload();
   }
 
   /**
@@ -269,12 +294,23 @@ export class TableState<TDto> {
     this.filterForm.valueChanges
       .pipe(
         startWith(this.filterForm.value),
+        skip(1), // always drops the startWith sentinel synchronously before debounce
         debounceTime(debounce),
         distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
-        skip(1),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => {
+      .subscribe((formValues) => {
+        const searchFieldName = this.filterOptions.searchFieldName ?? 'searchTerm';
+        const minCriteriaLength = this.filterOptions.minCriteriaLength ?? 2;
+        const criteriaValues = { ...formValues };
+        delete criteriaValues[searchFieldName];
+
+        const tooShort = Object.values(criteriaValues).some(
+          (v) => typeof v === 'string' && v.length > 0 && v.length < minCriteriaLength,
+        );
+        this.shortCriteriaWarning.set(tooShort);
+        if (tooShort) return;
+
         this.page.set(1);
         this.first.set(0);
         this.reload();

@@ -19,9 +19,9 @@ public interface IUserManager
     /// <summary>
     /// Create a new user with email and password.
     /// Email is used as both email and username (Identity API default behavior).
-    /// Returns the new user's ID on success.
+    /// Returns the created user on success.
     /// </summary>
-    Task<Result<int>> CreateUserAsync(
+    Task<Result<IUser>> CreateUserAsync(
         string email,
         string password,
         string firstName = "",
@@ -43,9 +43,15 @@ public interface IUserManager
     Task<Result> DeleteUserAsync(IUser user);
 
     /// <summary>
-    /// Add user to a role.
+    /// Add user to a role by user ID.
     /// </summary>
     Task<Result> AddToRoleAsync(int userId, string role);
+
+    /// <summary>
+    /// Add an already-loaded user to a role.
+    /// Avoids redundant database lookup when the user is already fetched.
+    /// </summary>
+    Task<Result> AddToRoleAsync(IUser user, string role);
 
     /// <summary>
     /// Get roles for a user.
@@ -58,6 +64,19 @@ public interface IUserManager
     /// Returns dictionary mapping userId to list of role names.
     /// </summary>
     Task<Dictionary<int, IList<string>>> GetRolesForUsersBatchAsync(List<int> userIds);
+
+    /// <summary>
+    /// Get user IDs that belong to a specific role.
+    /// Used for server-side role filtering in paginated queries.
+    /// </summary>
+    Task<List<int>> GetUserIdsByRoleAsync(string roleName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns a composable, non-materialized IQueryable of user IDs belonging to a specific role.
+    /// Use this instead of <see cref="GetUserIdsByRoleAsync"/> when the result will be composed into
+    /// a larger EF Core query, to avoid SQL Server's IN-clause 2100-parameter limit.
+    /// </summary>
+    IQueryable<int> GetUserIdsByRoleQueryable(string roleName);
 
     /// <summary>
     /// Check if a role exists.

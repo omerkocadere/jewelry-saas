@@ -19,6 +19,10 @@ public sealed class DeleteUserCommandHandler(
         if (!int.TryParse(request.UserId, out var userId))
             return Result.Failure(UserErrors.NotFound);
 
+        // Self-delete protection
+        if (userId == currentUser.UserId)
+            return Result.Failure(UserErrors.CannotDeleteSelf);
+
         // Get target user
         var user = await userManager.FindByIdAsync(userId);
 
@@ -29,19 +33,30 @@ public sealed class DeleteUserCommandHandler(
         if (!currentUser.IsSuperAdmin && (!currentUser.IsTenantAdmin || user.TenantId != currentUser.TenantId))
             return Result.Failure(UserErrors.Unauthorized);
 
-        // Last admin protection - Get all tenant users and their roles in batch (avoids N+1)
-        var tenantUsers = await dbContext.Users.ToListAsync(cancellationToken);
+        // Get target user's roles
+        var targetRoles = await userManager.GetRolesAsync(userId);
 
-        var tenantUserIds = tenantUsers.Select(u => u.Id).ToList();
-        var userRolesMap = await userManager.GetRolesForUsersBatchAsync(tenantUserIds);
-
-        // Check if user to delete is an admin
-        var userRoles = userRolesMap.GetValueOrDefault(userId, []);
-
-        if (userRoles.Contains(Roles.TenantAdmin))
+        // SuperAdmin protection — a SuperAdmin can delete another SuperAdmin, but not the last one
+        if (targetRoles.Contains(Roles.SuperAdmin))
         {
-            // Count admins in tenant using batch-fetched roles
-            var tenantAdminCount = userRolesMap.Values.Count(roles => roles.Contains(Roles.TenantAdmin));
+            var superAdminSubquery = userManager.GetUserIdsByRoleQueryable(Roles.SuperAdmin);
+            var superAdminCount = await dbContext.Users.CountAsync(
+                u => superAdminSubquery.Contains(u.Id),
+                cancellationToken
+            );
+            if (superAdminCount <= 1)
+                return Result.Failure(UserErrors.CannotDeleteLastSuperAdmin);
+        }
+
+        // Last TenantAdmin protection — scoped to target user's tenant only
+        if (targetRoles.Contains(Roles.TenantAdmin))
+        {
+            // Composable subquery avoids IN-clause parameter limit on large platforms
+            var tenantAdminSubquery = userManager.GetUserIdsByRoleQueryable(Roles.TenantAdmin);
+            var tenantAdminCount = await dbContext.Users.CountAsync(
+                u => u.TenantId == user.TenantId && tenantAdminSubquery.Contains(u.Id),
+                cancellationToken
+            );
 
             if (tenantAdminCount <= 1)
                 return Result.Failure(UserErrors.CannotDeleteLastAdmin);

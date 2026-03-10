@@ -59,8 +59,7 @@ export class ConfirmDialogHelper {
   confirmDelete(operation: () => Observable<unknown>, options?: ConfirmActionOptions): void {
     this.showDialog({
       header: options?.header ?? this.#t('confirm.deleteTitle'),
-      message:
-        options?.message ?? this.#t('confirm.deleteMessage'),
+      message: options?.message ?? this.#t('confirm.deleteMessage'),
       severity: 'error',
       acceptLabel: this.#t('confirm.deleteButton'),
       acceptIcon: 'pi pi-trash',
@@ -171,7 +170,8 @@ export class ConfirmDialogHelper {
         },
         error: () => {
           // Dialog stays open so the user can retry.
-          this.toastHelper.error(this.#t('errors.general'));
+          // Error toasts are already shown by the global error interceptor — do not duplicate.
+          // this.toastHelper.error(this.#t('errors.general'));
         },
       });
   }
