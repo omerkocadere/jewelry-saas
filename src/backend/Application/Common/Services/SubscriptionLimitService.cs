@@ -31,7 +31,7 @@ public sealed class SubscriptionLimitService(
 {
     private readonly SubscriptionOptions _options = options.Value;
 
-    public async Task<PlanLimits> GetCurrentLimitsAsync(int tenantId)
+    private async Task<PlanLimits> GetCurrentLimitsAsync(int tenantId)
     {
         // Use cached subscription status instead of direct DB query
         // Plan information is already cached and invalidated via SubscriptionStatusChangedEvent

@@ -41,7 +41,7 @@ export class CameraService {
 
       this.#isActive.set(true);
       return this.stream;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.handleError(err);
       return null;
     }
@@ -83,10 +83,12 @@ export class CameraService {
 
   // ============ INTERNAL ============
 
-  private handleError(error: any): void {
+  private handleError(error: unknown): void {
     let msg = 'Camera error occurred.';
-    if (error.name === 'NotAllowedError') msg = 'Camera permission denied.';
-    else if (error.name === 'NotFoundError') msg = 'Camera not found.';
+    if (error instanceof Error) {
+      if (error.name === 'NotAllowedError') msg = 'Camera permission denied.';
+      else if (error.name === 'NotFoundError') msg = 'Camera not found.';
+    }
 
     console.error('Camera Error:', error);
     this.#error.set(msg);
