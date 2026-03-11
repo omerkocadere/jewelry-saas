@@ -418,7 +418,8 @@ public class CachedSubscriptionStatusService(
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.EndedAt == null, ct);
 
         var status = subscription?.GetStatusSnapshot(
-            suspensionBufferDays: _suspensionPeriodDays
+            suspensionBufferDays: _suspensionPeriodDays,
+            referenceDate: DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)
         ) ?? new SubscriptionStatusSnapshot(
             SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, null, false, null
         );
@@ -565,11 +566,11 @@ public class SubscriptionStatusMiddleware(RequestDelegate next)
 
 ```csharp
 // On Subscription entity — single source of truth for all status calculations
+// referenceDate is required — callers must supply it (use timeProvider.GetUtcNow().UtcDateTime for DateOnly)
 public SubscriptionStatusSnapshot GetStatusSnapshot(
-    int suspensionBufferDays = 30,
-    DateOnly? referenceDate = null)
+    int suspensionBufferDays,
+    DateOnly referenceDate)
 {
-    DateOnly date = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
     // Manual cancellation by SuperAdmin
     if (EndedAt.HasValue && date >= EndedAt.Value)

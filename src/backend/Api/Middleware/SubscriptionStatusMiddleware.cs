@@ -113,7 +113,12 @@ public sealed partial class SubscriptionStatusMiddleware(
         // 6. If status fetch failed, deny access to non-whitelisted paths with 503.
         if (status is null)
         {
-            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status503ServiceUnavailable,
+                "Subscription.ServiceUnavailable",
+                "Subscription service is temporarily unavailable. Please try again later."
+            );
             return;
         }
 

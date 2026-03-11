@@ -3,6 +3,7 @@
 ## Project Overview
 
 **Multi-tenant SaaS** jewelry store management system enabling jewelry stores to:
+
 - Upload product images and generate AI-enhanced visuals (background replacement, alternate angles)
 - Create marketing content and publish to social media (Facebook, Instagram, X)
 
@@ -15,6 +16,7 @@
 ## Agent Rules
 
 Before touching anything, ALWAYS use the relevant MCP servers — your training data is stale:
+
 - **Always:** #context7 and #microsoft-learn
 - **If frontend is involved:** #primeng as well
 
@@ -69,13 +71,17 @@ Error types: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, F
 Never create errors inline. Always define as `static readonly` in `{Entity}Errors.cs`.
 Naming: `{Entity}.{Feature}.{ErrorType}` (e.g. `"Product.Create.InvalidPrice"`)
 
+**Domain `DeveloperMessage` must always be in English.** It is the developer-facing fallback used by `ILocalizer` when no `AppTranslations` key is found. User-facing localized messages belong in `AppTranslations.{tr|en|de}.json`, keyed by `Error.Code`. Never put Turkish or other language strings in domain error definitions.
+
 ```csharp
 // ✅ CORRECT
 public static class ProductErrors
 {
     public static readonly Error InvalidPrice = Error.Validation(
-        "Product.Create.InvalidPrice", "Product price must be greater than zero.");
+        "Product.Create.InvalidPrice", "Product price must be greater than zero."); // English fallback
 }
+// ✅ Localized user-facing message goes in AppTranslations.tr.json:
+// "Product.Create.InvalidPrice": "Ürün fiyatı sıfırdan büyük olmalıdır."
 
 // ❌ WRONG — inline creation
 return Result.Failure<Product>(Error.NotFound("Product.NotFound", "..."));
@@ -124,10 +130,10 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
 public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 ```
 
-| Interface | Returns |
-|-----------|---------|
-| `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>` | `Result<TResponse>` |
-| `ICommand` / `ICommandHandler<TCommand>` | `Result` |
+| Interface                                                      | Returns             |
+| -------------------------------------------------------------- | ------------------- |
+| `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>`       | `Result<TResponse>` |
+| `ICommand` / `ICommandHandler<TCommand>`                       | `Result`            |
 | `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
 
 Use Mapster for entity-to-DTO mapping.
@@ -228,16 +234,16 @@ Backend OpenAPI spec is the source of truth. After backend changes: `dotnet run`
 
 NSwag client methods return RxJS Observables.
 
-| Scenario | Pattern |
-|----------|---------|
-| Load data reactively | `rxResource` |
+| Scenario                 | Pattern                      |
+| ------------------------ | ---------------------------- |
+| Load data reactively     | `rxResource`                 |
 | Component init data load | `rxResource` or `toSignal()` |
-| Simple local UI state | `signal` |
-| Derived state | `computed` |
-| Synced dependent state | `linkedSignal` |
-| Create / Update / Delete | `subscribe` |
-| Navigation after success | `subscribe` |
-| Form-driven mutation | `subscribe` |
+| Simple local UI state    | `signal`                     |
+| Derived state            | `computed`                   |
+| Synced dependent state   | `linkedSignal`               |
+| Create / Update / Delete | `subscribe`                  |
+| Navigation after success | `subscribe`                  |
+| Form-driven mutation     | `subscribe`                  |
 
 ---
 

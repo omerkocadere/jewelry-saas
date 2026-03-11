@@ -103,6 +103,8 @@
   "Subscription.ExtendGrace.Inactive": "Pasif abonelik için ek süre uzatılamaz.",
   "Subscription.ExtendGrace.InvalidDays": "Ek süre uzatımı 1 ile 30 gün arasında olmalıdır.",
   "Subscription.Reactivate.AlreadyActive": "Abonelik zaten aktif.",
+  "Subscription.Payment.DuplicateReference": "Bu işlem referansıyla zaten bir ödeme kaydedilmiş. Aynı dekont numarası tekrar kullanılamaz.",
+  "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.NotFound": "Abonelik bulunamadı.",
   "Subscription.Period.NotFound": "Abonelik dönemi bulunamadı.",
   "Subscription.AlreadyHasActiveSubscription": "Bu kiracının zaten aktif bir aboneliği var.",

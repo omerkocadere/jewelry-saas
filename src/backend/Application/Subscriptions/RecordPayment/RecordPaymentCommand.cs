@@ -116,7 +116,7 @@ public sealed class RecordPaymentCommandHandler(
             {
                 // Cannot create a supplementary payment without an existing billing period.
                 // Supplementary = "top-up for an existing period"; no period = nothing to supplement.
-                return Result.Failure<int>(SubscriptionErrors.NotFound);
+                return Result.Failure<int>(SubscriptionErrors.NoPeriodToSupplement);
             }
 
             payment.Period = latestPeriod;
@@ -130,8 +130,21 @@ public sealed class RecordPaymentCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // CancellationToken.None: DB committed — don't abandon cache invalidation on client disconnect
-        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
+        // Best-effort: payment is already committed; publish failure must not surface as command failure.
+        // Cache TTL (midnight boundary) acts as the safety net for staleness.
+        try
+        {
+            await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after recording Payment {PaymentId}",
+                request.TenantId,
+                payment.Id
+            );
+        }
 
         return Result.Success(payment.Id);
     }

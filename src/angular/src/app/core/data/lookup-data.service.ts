@@ -80,14 +80,20 @@ export class LookupDataService {
   });
 
   // Public readonly computed signals (Angular best practice)
-  readonly categories = computed(() => this.categoriesResource.value() ?? []);
+  readonly categories = computed(() =>
+    this.categoriesResource.hasValue() ? this.categoriesResource.value() : [],
+  );
   readonly categoriesLoading = computed(() => this.categoriesResource.isLoading());
 
-  readonly stores = computed(() => this.storesResource.value() ?? []);
+  readonly stores = computed(() =>
+    this.storesResource.hasValue() ? this.storesResource.value() : [],
+  );
   readonly storesLoading = computed(() => this.storesResource.isLoading());
 
-  readonly tenantCategorySettings = computed(
-    () => this.tenantCategorySettingsResource.value() ?? [],
+  readonly tenantCategorySettings = computed(() =>
+    this.tenantCategorySettingsResource.hasValue()
+      ? this.tenantCategorySettingsResource.value()
+      : [],
   );
   readonly tenantCategorySettingsLoading = computed(() =>
     this.tenantCategorySettingsResource.isLoading(),

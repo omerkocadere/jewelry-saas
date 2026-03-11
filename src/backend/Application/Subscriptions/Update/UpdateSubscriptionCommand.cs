@@ -27,8 +27,11 @@ namespace KuyumSmart.Application.Subscriptions.Update;
 public sealed record UpdateSubscriptionCommand(int TenantId, SubscriptionPlan NewPlan, BillingCycle NewBillingCycle)
     : ICommand;
 
-public sealed class UpdateSubscriptionCommandHandler(IApplicationDbContext dbContext, IPublisher publisher)
-    : ICommandHandler<UpdateSubscriptionCommand>
+public sealed class UpdateSubscriptionCommandHandler(
+    IApplicationDbContext dbContext,
+    IPublisher publisher,
+    ILogger<UpdateSubscriptionCommandHandler> logger
+) : ICommandHandler<UpdateSubscriptionCommand>
 {
     public async Task<Result> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
     {
@@ -53,8 +56,19 @@ public sealed class UpdateSubscriptionCommandHandler(IApplicationDbContext dbCon
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // CancellationToken.None: DB committed — don't abandon cache invalidation on client disconnect
-        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
+        // Best-effort: subscription update is already committed; publish failure must not surface as command failure.
+        try
+        {
+            await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after updating subscription",
+                request.TenantId
+            );
+        }
 
         return Result.Success();
     }

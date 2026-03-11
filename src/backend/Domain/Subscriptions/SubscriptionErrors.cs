@@ -6,31 +6,36 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 public static class SubscriptionErrors
 {
-    public static readonly Error NotFound = Error.NotFound("Subscription.NotFound", "Abonelik bulunamadı.");
+    public static readonly Error NotFound = Error.NotFound("Subscription.NotFound", "Subscription not found.");
 
     public static readonly Error TenantAlreadyHasActiveSubscription = Error.Conflict(
         "Subscription.Create.AlreadyActive",
-        "Kiracının zaten aktif bir aboneliği var."
+        "Tenant already has an active subscription."
     );
 
     public static readonly Error AlreadyCancelled = Error.Conflict(
         "Subscription.Cancel.AlreadyCancelled",
-        "Abonelik zaten iptal edilmiş. Tekrar iptal edilemez."
+        "Subscription is already cancelled."
     );
 
     public static readonly Error UpdateNoChange = Error.Validation(
         "Subscription.Update.NoChange",
-        "En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü)."
+        "At least one change is required (Plan or Billing Cycle)."
     );
 
     public static readonly Error DuplicateTransactionReference = Error.Conflict(
         "Subscription.Payment.DuplicateReference",
-        "Bu işlem referansıyla zaten bir ödeme kaydedilmiş. Aynı dekont numarası tekrar kullanılamaz."
+        "A payment with this transaction reference already exists."
     );
 
-    public static readonly Error GetByTenantUnauthorized = Error.Unauthorized(
+    public static readonly Error NoPeriodToSupplement = Error.Validation(
+        "Subscription.Payment.NoPeriodToSupplement",
+        "No existing billing period found to attach a supplementary payment to."
+    );
+
+    public static readonly Error GetByTenantUnauthorized = Error.Forbidden(
         "Subscription.GetByTenant.Unauthorized",
-        "Abonelik detaylarını görüntüleme yetkiniz yok."
+        "You are not authorized to view this subscription's details."
     );
 
     public static Error UserLimitReached(int current, int max) =>

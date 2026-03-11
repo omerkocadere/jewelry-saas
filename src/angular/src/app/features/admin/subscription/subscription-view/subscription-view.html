@@ -373,7 +373,9 @@
                                   >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
                                 >
                                 <span class="font-semibold text-lg"
-                                  >$ {{ paymentPreview()!.perMonth
+                                  >{{
+                                    paymentPreview()!.perMonth
+                                      | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
                                   }}{{ t('subscriptionView.previewPerMonth') }}</span
                                 >
                               </div>

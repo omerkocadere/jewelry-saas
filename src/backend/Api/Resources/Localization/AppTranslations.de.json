@@ -103,6 +103,8 @@
   "Subscription.ExtendGrace.Inactive": "Kulanzzeit kann für ein inaktives Abonnement nicht verlängert werden.",
   "Subscription.ExtendGrace.InvalidDays": "Kulanzzeiterweiterung muss zwischen 1 und 30 Tagen liegen.",
   "Subscription.Reactivate.AlreadyActive": "Abonnement ist bereits aktiv.",
+  "Subscription.Payment.DuplicateReference": "Eine Zahlung mit dieser Transaktionsreferenz existiert bereits. Die gleiche Belegnummer kann nicht erneut verwendet werden.",
+  "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.NotFound": "Abonnement nicht gefunden.",
   "Subscription.Period.NotFound": "Abonnementzeitraum nicht gefunden.",
   "Subscription.AlreadyHasActiveSubscription": "Dieser Mandant hat bereits ein aktives Abonnement.",

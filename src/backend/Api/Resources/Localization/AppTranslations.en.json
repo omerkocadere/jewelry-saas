@@ -103,6 +103,8 @@
   "Subscription.ExtendGrace.Inactive": "Grace period cannot be extended for an inactive subscription.",
   "Subscription.ExtendGrace.InvalidDays": "Grace period extension must be between 1 and 30 days.",
   "Subscription.Reactivate.AlreadyActive": "Subscription is already active.",
+  "Subscription.Payment.DuplicateReference": "A payment with this transaction reference already exists. The same receipt number cannot be used again.",
+  "Subscription.Payment.NoPeriodToSupplement": "No existing billing period found to attach a supplementary payment to.",
   "Subscription.NotFound": "Subscription not found.",
   "Subscription.Period.NotFound": "Subscription period not found.",
   "Subscription.AlreadyHasActiveSubscription": "This tenant already has an active subscription.",

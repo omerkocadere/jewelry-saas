@@ -14,7 +14,7 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>
-    /// Amount paid (in local currency).
+    /// Amount paid (in USD).
     /// </summary>
     public decimal Amount { get; set; }
 
