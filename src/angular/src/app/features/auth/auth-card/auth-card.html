@@ -5,9 +5,17 @@
   <!-- LEFT PANEL — desktop only                        -->
   <!-- ================================================ -->
   <div class="hidden lg:flex lg:w-[42%] flex-col p-12 relative overflow-hidden bg-[#0d1117]">
+    <!-- Background Image -->
+    <div class="absolute inset-0 z-0">
+      <img src="assets/home.webp" alt="Home" class="w-full h-full object-cover opacity-50" />
+      <div
+        class="absolute inset-0 bg-linear-to-b from-[#0d1117] via-[#0d1117]/10 to-[#0d1117]/10"
+      ></div>
+    </div>
+
     <!-- Smooth ambient gradient -->
     <div
-      class="absolute inset-0 pointer-events-none"
+      class="absolute inset-0 pointer-events-none z-0"
       style="
         background:
           radial-gradient(
