@@ -181,6 +181,7 @@
   "Validation.Subscription.BillingCycle.Invalid": "Ein gültiger Abrechnungszyklus muss ausgewählt werden.",
   "Validation.Payment.PeriodCount.TooLarge": "Periodenanzahl ist zu groß. Maximal 36 Monate bei monatlichen Plänen oder 3 Jahre bei jährlichen Plänen.",
   "Validation.Payment.Amount.Invalid": "Zahlungsbetrag muss größer als null sein.",
+  "Validation.Payment.TransactionReference.Required": "Transaktionsreferenz ist für Banküberweisungen erforderlich.",
   "Validation.PaymentMethod.Invalid": "Eine gültige Zahlungsmethode muss ausgewählt werden.",
   "Validation.Purity.Invalid": "Ein gültiger Reinheitswert muss ausgewählt werden.",
   "Validation.SearchTerm.MinLength": "Suchbegriff muss mindestens {0} Zeichen lang sein.",

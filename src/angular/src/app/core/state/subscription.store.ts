@@ -14,14 +14,12 @@ import { PrimeNGBadgeSeverity, PrimeNGMessageSeverity } from '@shared/types/prim
 })
 export class SubscriptionStore {
   // Private writable signals (state)
-  // Default to 'Active' as a temporary placeholder/loading state until the real
-  // subscription status is loaded from the backend. This avoids a separate
-  // "Unknown" state in the UI but means that, if the backend call fails or is
-  // delayed, the UI may incorrectly appear as if the subscription is active.
-  // If stricter correctness is required, introduce an explicit 'Unknown' or null
-  // status instead of assuming 'Active'.
-  readonly #status = signal<SubscriptionStatus>('Active');
-  readonly #accessLevel = signal<AccessLevel>('Full');
+  // Default to Inactive/PaymentOnly as the safest loading state.
+  // The real status is set on the first API response via HTTP interceptor.
+  // Using restrictive defaults prevents a flash of full access before the
+  // subscription status is loaded from the backend.
+  readonly #status = signal<SubscriptionStatus>('Inactive');
+  readonly #accessLevel = signal<AccessLevel>('PaymentOnly');
   // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
   readonly #daysRemaining = signal<number | null>(null);
   readonly #isTrial = signal(false);

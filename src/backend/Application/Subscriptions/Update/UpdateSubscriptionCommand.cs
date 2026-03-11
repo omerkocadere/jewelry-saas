@@ -33,47 +33,28 @@ public sealed class UpdateSubscriptionCommandHandler(IApplicationDbContext dbCon
     public async Task<Result> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
     {
         var subscription = await dbContext
-            .Subscriptions.WhereActiveTenant(request.TenantId)
+            .Subscriptions.WhereActiveTenant(request.TenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
-        {
             return Result.Failure(SubscriptionErrors.NotFound);
-        }
 
-        // Validate at least one change requested
         if (request.NewPlan == subscription.Plan && request.NewBillingCycle == subscription.BillingCycle)
-        {
             return Result.Failure(SubscriptionErrors.UpdateNoChange);
-        }
 
-        // Validate plan change (if requested)
+        // Plan and billing cycle changes take effect immediately on access control.
+        // PlanSnapshot on existing periods is NOT updated — it records what was paid for.
+        // Next payment will automatically get the new plan via CreatePeriodForPayment.
         if (request.NewPlan != subscription.Plan)
-        {
-            // Allow both upgrade AND downgrade (Grandfather Clause pattern)
-            // Downgrade: mevcut veri korunur, yeni ekleme bloklanır eğer over-limit
             subscription.Plan = request.NewPlan;
 
-            // Update ALL existing periods' plan snapshot
-            // Reason: When upgrading mid-period with advance payments, store owner collects price difference for all future periods
-            // Example: Jan-Mar paid (Basic 299₺ each), upgrade to Pro in Jan → Owner collects 700₺ for Feb + 700₺ for Mar
-            // All periods must reflect Pro plan since full Pro price has been collected
-            foreach (var period in subscription.Periods)
-            {
-                period.PlanSnapshot = request.NewPlan;
-            }
-        }
-
-        // Update billing cycle (if requested)
-        if (subscription.BillingCycle != request.NewBillingCycle)
-        {
+        if (request.NewBillingCycle != subscription.BillingCycle)
             subscription.BillingCycle = request.NewBillingCycle;
-        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Invalidate cache (limits/pricing changed)
-        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), cancellationToken);
+        // CancellationToken.None: DB committed — don't abandon cache invalidation on client disconnect
+        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
 
         return Result.Success();
     }

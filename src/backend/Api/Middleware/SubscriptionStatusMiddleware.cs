@@ -39,11 +39,14 @@ public sealed partial class SubscriptionStatusMiddleware(
     // Whitelist: Endpoints that are always accessible regardless of subscription status
     private static readonly string[] WhitelistedPaths =
     [
-        "/api/subscriptions/payment",
+        "/api/subscriptions/record-payment",
         "/api/users/identity/login",
         "/api/users/identity/refresh",
         "/api/users/register",
-        "/api/users/profile", // User profile - needed for app initialization
+        "/api/users/profile",
+        "/api/users/logout",
+        "/api/users/identity/logout",
+        "/api/admin/impersonation",
         "/swagger/",
     ];
 
@@ -64,49 +67,71 @@ public sealed partial class SubscriptionStatusMiddleware(
         ICurrentUser currentUser
     )
     {
-        // 1. Check if we should skip subscription validation entirely.
-        // This consolidates technical checks (CORS, Favicon) and business checks (Whitelist, Auth).
-        if (ShouldSkipValidation(context, currentUser))
+        // 1. Technical bypass: CORS preflight, favicon — skip entirely.
+        if (IsTechnicalBypass(context))
         {
             await next(context);
             return;
         }
 
-        // At this point, we know the user is Authenticated, has a Tenant, and is targeting a protected endpoint.
-        var tenantId = currentUser.TenantId!.Value;
+        // 2. Non-tenant users: skip subscription processing entirely.
+        //    Unauthenticated users are handled by auth middleware; SuperAdmins have no tenant.
+        if (context.User.Identity?.IsAuthenticated != true || !currentUser.TenantId.HasValue)
+        {
+            await next(context);
+            return;
+        }
 
-        // 2. Cache-first status retrieval
-        var status = await statusService.GetStatusAsync(tenantId);
+        // At this point, we know the user is Authenticated and has a Tenant.
+        var tenantId = currentUser.TenantId.Value;
 
-        // 3. Append status headers for the client (Frontend usage)
-        AppendCustomHeaders(context.Response, status);
+        // 3. Cache-first status retrieval.
+        //    Wrapped in try/catch: a subscription DB failure must not block login/logout/profile.
+        SubscriptionStatusDto? status = null;
+        try
+        {
+            status = await statusService.GetStatusAsync(tenantId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to retrieve subscription status for tenant {TenantId}", tenantId);
+        }
 
-        // 4. Enforce Access Control
+        // 4. Always append status headers for the frontend SubscriptionStore (when available).
+        //    This ensures the first APP_INITIALIZER response (/api/users/profile)
+        //    also carries subscription state, preventing a flash of empty menu.
+        if (status is not null)
+            AppendCustomHeaders(context.Response, status);
+
+        // 5. Whitelisted paths: allow access regardless of subscription status (or DB failure).
+        if (IsWhitelisted(context.Request.Path))
+        {
+            await next(context);
+            return;
+        }
+
+        // 6. If status fetch failed, deny access to non-whitelisted paths with 503.
+        if (status is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+
+        // 7. Enforce Access Control for non-whitelisted paths.
         await EnforceAccessPolicyAsync(context, status.AccessLevel, tenantId);
     }
 
     /// <summary>
-    /// Consolidates all "Exit Early" logic to keep InvokeAsync clean.
+    /// Technical checks that should bypass all subscription logic (no headers, no enforcement).
     /// </summary>
-    private static bool ShouldSkipValidation(HttpContext context, ICurrentUser currentUser)
+    private static bool IsTechnicalBypass(HttpContext context)
     {
-        // Technical checks: CORS Preflight and Favicon
         if (context.Request.Method == HttpMethods.Options)
             return true;
         if (
             context.Request.Path.Value is { } p
             && p.AsSpan().EndsWith("favicon.ico", StringComparison.OrdinalIgnoreCase)
         )
-            return true;
-
-        // Business checks: Whitelisted paths
-        if (IsWhitelisted(context.Request.Path))
-            return true;
-
-        // Security checks: Unauthenticated users (let Auth middleware handle it) or SuperAdmins (no tenant)
-        if (context.User.Identity?.IsAuthenticated != true)
-            return true;
-        if (!currentUser.TenantId.HasValue)
             return true;
 
         return false;

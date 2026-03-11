@@ -56,7 +56,7 @@ export class SubscriptionRequiredDirective {
 
     // Dynamic tooltip based on subscription state
     const title = this.store.isReadOnly()
-      ? 'Aboneliğiniz askıya alındı. Salt okunur moddasınız.'
+      ? 'Aboneliğiniz askıya alındı. Salt okunur modasınız.'
       : 'İşlem limiti aşıldı. Planınızı yükseltin.';
 
     this.renderer.setAttribute(nativeElement, 'title', title);

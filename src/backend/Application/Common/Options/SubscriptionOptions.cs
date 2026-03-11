@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common.Options;
@@ -9,8 +10,13 @@ public sealed class SubscriptionOptions
 {
     public const string SectionName = "Subscription";
 
+    [Range(1, 30, ErrorMessage = "GracePeriodDays must be between 1 and 30.")]
     public required int GracePeriodDays { get; init; }
+
+    [Range(1, 30, ErrorMessage = "SuspensionPeriodDays must be between 1 and 30.")]
     public required int SuspensionPeriodDays { get; init; }
+
+    [Range(1, 60, ErrorMessage = "DefaultTrialDays must be between 1 and 60.")]
     public required int DefaultTrialDays { get; init; }
 
     public required PlanLimitsOptions Basic { get; init; }
@@ -49,9 +55,15 @@ public sealed class SubscriptionOptions
 /// </summary>
 public sealed class PlanLimitsOptions
 {
+    [Range(1, 100, ErrorMessage = "MaxUsers must be between 1 and 100.")]
     public required int MaxUsers { get; init; }
+
+    [Range(1, 1_000_000, ErrorMessage = "MaxProducts must be between 1 and 1000000.")]
     public required int MaxProducts { get; init; }
+
+    [Range(1, 1000, ErrorMessage = "MaxStores must be between 1 and 1000.")]
     public required int MaxStores { get; init; }
+
     public required string[] Features { get; init; }
 
     public bool HasFeature(string feature) => Features.Contains(feature, StringComparer.OrdinalIgnoreCase);
@@ -62,8 +74,15 @@ public sealed class PlanLimitsOptions
 /// </summary>
 public sealed class PlanPricingOptions
 {
+    [Range(0, 1_000_000, ErrorMessage = "BasicMonthly must be >= 0.")]
     public required decimal BasicMonthly { get; init; }
+
+    [Range(0, 1_000_000, ErrorMessage = "ProMonthly must be >= 0.")]
     public required decimal ProMonthly { get; init; }
+
+    [Range(0, 1_000_000, ErrorMessage = "EnterpriseMonthly must be >= 0.")]
     public required decimal EnterpriseMonthly { get; init; }
+
+    [Range(0, 20, ErrorMessage = "YearlyDiscountPercentage must be between 0 and 20.")]
     public required decimal YearlyDiscountPercentage { get; init; }
 }

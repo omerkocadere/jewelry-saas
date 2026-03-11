@@ -19,21 +19,13 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
         builder.Property(sp => sp.Amount).HasPrecision(18, 2).IsRequired();
         builder.Property(sp => sp.PlanSnapshot).HasConversion<int>().IsRequired();
         builder.Property(sp => sp.IsTrial).IsRequired().HasDefaultValue(false);
-        builder.Property(sp => sp.PaymentId);
 
         // Indexes for performance
-        // Most common query: "Get current unpaid period for subscription"
-        builder.HasIndex(sp => new
-        {
-            sp.SubscriptionId,
-            sp.PaymentId,
-            sp.PeriodEnd,
-        });
-
         // Query by date ranges for status computation
+        builder.HasIndex(sp => new { sp.SubscriptionId, sp.PeriodEnd });
         builder.HasIndex(sp => new { sp.PeriodEnd, sp.GracePeriodEnd });
 
         // NOTE: Subscription relationship is configured from SubscriptionConfiguration (one-to-many)
-        // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-one)
+        // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-many)
     }
 }

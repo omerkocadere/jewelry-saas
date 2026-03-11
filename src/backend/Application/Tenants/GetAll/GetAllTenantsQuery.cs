@@ -35,6 +35,7 @@ public class GetAllTenantsQueryHandler(
         var query = dbContext
             .Tenants.Include(t => t.Subscriptions.Where(s => s.EndedAt == null))
                 .ThenInclude(s => s.Periods) // ✅ Load ALL periods, not just latest
+                    .ThenInclude(p => p.Payments)
             .WhereIf(
                 request.SearchTerm,
                 t =>
@@ -127,7 +128,7 @@ public class GetAllTenantsQueryHandler(
                 t.Subscriptions.Any(s =>
                     s.EndedAt == null
                     && s.Periods.Any(p =>
-                        p.PeriodStart <= today && today <= p.PeriodEnd && (p.PaymentId != null || p.IsTrial)
+                        p.PeriodStart <= today && today <= p.PeriodEnd && (p.Payments.Any() || p.IsTrial)
                     )
                 )
             ),
@@ -136,7 +137,7 @@ public class GetAllTenantsQueryHandler(
                 t.Subscriptions.Any(s =>
                     s.EndedAt == null
                     && s.Periods.Any(p =>
-                        p.PeriodEnd < today && today <= p.GracePeriodEnd && p.PaymentId != null && !p.IsTrial
+                        p.PeriodEnd < today && today <= p.GracePeriodEnd && p.Payments.Any() && !p.IsTrial
                     )
                 )
             ),
@@ -147,7 +148,7 @@ public class GetAllTenantsQueryHandler(
                     && s.Periods.Any(p =>
                         p.GracePeriodEnd < today
                         && today <= p.GracePeriodEnd.AddDays(suspensionPeriodDays)
-                        && p.PaymentId != null
+                        && p.Payments.Any()
                         && !p.IsTrial
                     )
                 )
@@ -166,7 +167,7 @@ public class GetAllTenantsQueryHandler(
                         && s.Periods.Any(p =>
                             p.PeriodStart <= today
                             && today <= p.GracePeriodEnd.AddDays(suspensionPeriodDays)
-                            && (p.PaymentId != null || p.IsTrial)
+                            && (p.Payments.Any() || p.IsTrial)
                         )
                     )
                 )

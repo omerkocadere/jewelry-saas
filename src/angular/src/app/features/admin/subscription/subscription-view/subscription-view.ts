@@ -222,7 +222,7 @@ export class SubscriptionView {
 
   paymentForm = this.fb.group({
     amount: [undefined as number | undefined, [Validators.required, Validators.min(1)]],
-    periodCount: [1, [Validators.required, Validators.min(1), Validators.max(36)]],
+    periodCount: [1, [Validators.required, Validators.min(0), Validators.max(36)]],
     paymentMethod: ['Manual' as PaymentMethod, Validators.required],
     transactionReference: [undefined as string | undefined],
     notes: [undefined as string | undefined],
@@ -283,6 +283,20 @@ export class SubscriptionView {
     const isMonthly = billingCycle === 'Monthly';
     const cycleMonths = isMonthly ? 1 : 12;
 
+    // Supplementary payment (upgrade difference) — no new period
+    if (periodCount === 0) {
+      return {
+        billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
+        periodCount: 0,
+        startDate: null,
+        newEndDate: null,
+        perMonth: null,
+        isYearly: !isMonthly,
+        isFreshStart: false,
+        isSupplementary: true,
+      };
+    }
+
     // ✅ Fair Billing v2.0 Logic (matches backend RecordPaymentCommand)
     // Determine period start date based on subscription status
     let startDate: Date;
@@ -324,6 +338,7 @@ export class SubscriptionView {
       perMonth: Number(monthlyEquivalent.toFixed(2)), // Round to 2 decimals
       isYearly: !isMonthly,
       isFreshStart: status === 'Suspended' || status === 'Inactive', // ✅ Indicate forgiveness
+      isSupplementary: false,
     };
   });
 
@@ -360,6 +375,10 @@ export class SubscriptionView {
   }
 
   private updatePaymentAmount(periodCount: number) {
+    // Supplementary payment (periodCount=0): preserve whatever amount the admin typed.
+    // Auto-calculating 0 would clear the field and make the form invalid with no clear feedback.
+    if (periodCount === 0) return;
+
     const sub = this.subscription();
     if (!sub?.standardPrice) return;
 

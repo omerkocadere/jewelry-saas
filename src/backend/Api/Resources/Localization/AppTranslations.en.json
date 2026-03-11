@@ -181,6 +181,7 @@
   "Validation.Subscription.BillingCycle.Invalid": "A valid billing cycle must be selected.",
   "Validation.Payment.PeriodCount.TooLarge": "Period count is too large. Maximum 36 months for monthly plans or 3 years for yearly plans.",
   "Validation.Payment.Amount.Invalid": "Payment amount must be greater than zero.",
+  "Validation.Payment.TransactionReference.Required": "Transaction reference is required for bank transfer payments.",
   "Validation.PaymentMethod.Invalid": "A valid payment method must be selected.",
   "Validation.Purity.Invalid": "A valid purity value must be selected.",
   "Validation.SearchTerm.MinLength": "Search term must be at least {0} characters.",

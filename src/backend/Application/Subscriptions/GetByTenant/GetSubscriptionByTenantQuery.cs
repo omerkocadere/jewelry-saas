@@ -71,14 +71,9 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Compute status snapshot in single call - contains everything we need
         var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, now);
 
-        if (snapshot.CurrentPeriod is null)
-        {
-            // Data integrity issue: No current period found for today (even with grace/suspension buffer)
-            return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.CurrentPeriodNotFound);
-        }
-
-        // Mapster for current period
-        var currentPeriodDto = snapshot.CurrentPeriod.Adapt<SubscriptionPeriodDto>();
+        // CurrentPeriod can be null for Inactive subscriptions (all periods expired)
+        // This is NOT a data integrity issue — it's the expected state for expired/new subscriptions
+        var currentPeriodDto = snapshot.CurrentPeriod?.Adapt<SubscriptionPeriodDto>();
 
         // Security: Only SuperAdmin can see full period history
         // TenantAdmin only needs current period (already in currentPeriodDto)
@@ -94,7 +89,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
             if (latestValidPeriod is not null)
             {
-                daysUntilExpiry = latestValidPeriod.GetDaysUntilExpiry(now);
+                daysUntilExpiry = latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber;
                 paidUntilDate = latestValidPeriod.PeriodEnd;
             }
         }
