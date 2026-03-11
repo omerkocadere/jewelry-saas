@@ -5398,6 +5398,7 @@ export interface RecordPaymentCommand {
     tenantId: number;
     amount: number;
     periodCount: number;
+    isSupplementary: boolean;
     paymentMethod: PaymentMethod;
     transactionReference?: string | null;
     notes?: string | null;

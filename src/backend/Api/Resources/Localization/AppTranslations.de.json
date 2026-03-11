@@ -181,7 +181,7 @@
   "Validation.Language.Invalid": "Unterstützte Sprachen: {0}",
   "Validation.Subscription.Plan.Invalid": "Ein gültiger Abonnementplan muss ausgewählt werden.",
   "Validation.Subscription.BillingCycle.Invalid": "Ein gültiger Abrechnungszyklus muss ausgewählt werden.",
-  "Validation.Payment.PeriodCount.Negative": "Periodenanzahl darf nicht negativ sein. Verwenden Sie 0 für eine Zusatzzahlung oder 1-36 für eine Standardzahlung.",
+  "Validation.Payment.PeriodCount.Negative": "Periodenanzahl muss mindestens 1 sein. Für eine Ergänzungszahlung ohne neuen Zeitraum aktivieren Sie die entsprechende Option.",
   "Validation.Payment.PeriodCount.TooLarge": "Periodenanzahl ist zu groß. Maximal 36 Monate bei monatlichen Plänen oder 3 Jahre bei jährlichen Plänen.",
   "Validation.Payment.Amount.Invalid": "Zahlungsbetrag muss größer als null sein.",
   "Validation.Payment.TransactionReference.Required": "Transaktionsreferenz ist für Banküberweisungen erforderlich.",

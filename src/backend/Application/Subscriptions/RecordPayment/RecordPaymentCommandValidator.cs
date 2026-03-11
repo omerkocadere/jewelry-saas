@@ -16,17 +16,19 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
             .WithMessage(localizer["Validation.Payment.Amount.Invalid"])
             .WithName(localizer["PropertyName.Amount"]);
 
-        // PeriodCount validation (Industry standard: Monthly max 36 months, Yearly max 3 years)
-        // 0 = supplementary payment (upgrade difference), 1-36 = standard period payment
+        // PeriodCount is required and must be 1–36 for standard payments.
+        // It is ignored (and not validated) for supplementary payments.
         RuleFor(x => x.PeriodCount)
-            .GreaterThanOrEqualTo(0)
+            .GreaterThanOrEqualTo(1)
             .WithMessage(localizer["Validation.Payment.PeriodCount.Negative"])
-            .WithName(localizer["PropertyName.PeriodCount"]);
+            .WithName(localizer["PropertyName.PeriodCount"])
+            .When(x => !x.IsSupplementary);
 
         RuleFor(x => x.PeriodCount)
             .LessThanOrEqualTo(36)
             .WithMessage(localizer["Validation.Payment.PeriodCount.TooLarge"])
-            .WithName(localizer["PropertyName.PeriodCount"]);
+            .WithName(localizer["PropertyName.PeriodCount"])
+            .When(x => !x.IsSupplementary);
 
         RuleFor(x => x.PaymentMethod)
             .IsInEnum()

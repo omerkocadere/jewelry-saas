@@ -181,7 +181,7 @@
   "Validation.Language.Invalid": "Desteklenen diller: {0}",
   "Validation.Subscription.Plan.Invalid": "Geçerli bir abonelik planı seçilmelidir.",
   "Validation.Subscription.BillingCycle.Invalid": "Geçerli bir faturalama döngüsü seçilmelidir.",
-  "Validation.Payment.PeriodCount.Negative": "Dönem sayısı negatif olamaz. Ek ödeme için 0, standart ödeme için 1-36 arasında bir değer girin.",
+  "Validation.Payment.PeriodCount.Negative": "Dönem sayısı en az 1 olmalıdır. Yeni dönem oluşturmayan ek ödemeler için ek ödeme seçeneğini işaretleyin.",
   "Validation.Payment.PeriodCount.TooLarge": "Dönem sayısı çok büyük. Aylık plan için maksimum 36 ay, yıllık plan için maksimum 3 yıl ödeme yapabilirsiniz.",
   "Validation.Payment.Amount.Invalid": "Ödeme tutarı sıfırdan büyük olmalıdır.",
   "Validation.Payment.TransactionReference.Required": "Havale/EFT ödemelerinde işlem referansı (dekont no) zorunludur.",

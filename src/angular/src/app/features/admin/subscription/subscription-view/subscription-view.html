@@ -263,7 +263,7 @@
                 <form [formGroup]="paymentForm" class="space-y-4 mt-4">
                   <p-floatlabel variant="on">
                     <p-inputnumber
-                      id="amount"
+                      inputId="amount"
                       formControlName="amount"
                       mode="currency"
                       currency="USD"
@@ -273,28 +273,40 @@
                     <label for="amount">{{ t('subscriptionView.amountLabel') }}</label>
                   </p-floatlabel>
 
-                  <div>
-                    <p-floatlabel variant="on">
-                      <p-inputnumber
-                        id="periodCount"
-                        formControlName="periodCount"
-                        [min]="0"
-                        [max]="maxPeriodCount()"
+                  <div class="flex items-start gap-3">
+                    <div>
+                      <p-floatlabel variant="on">
+                        <p-inputnumber
+                          inputId="periodCount"
+                          formControlName="periodCount"
+                          [min]="1"
+                          [max]="maxPeriodCount()"
+                        />
+                        <label for="periodCount">
+                          {{
+                            t('subscriptionView.periodCountLabel', {
+                              unit:
+                                subscription()!.subscription.billingCycle === 'Monthly'
+                                  ? t('subscriptionView.periodMonth')
+                                  : t('subscriptionView.periodYear'),
+                            })
+                          }}
+                        </label>
+                      </p-floatlabel>
+                      <small class="text-surface-500 mt-1 block">
+                        {{ t('subscriptionView.periodCountHint') }}
+                      </small>
+                    </div>
+                    <div class="flex items-center gap-2 pt-3">
+                      <p-checkbox
+                        inputId="isSupplementary"
+                        formControlName="isSupplementary"
+                        [binary]="true"
                       />
-                      <label for="periodCount">
-                        {{
-                          t('subscriptionView.periodCountLabel', {
-                            unit:
-                              subscription()!.subscription.billingCycle === 'Monthly'
-                                ? t('subscriptionView.periodMonth')
-                                : t('subscriptionView.periodYear'),
-                          })
-                        }}
+                      <label for="isSupplementary" class="text-sm cursor-pointer select-none">
+                        {{ t('subscriptionView.isSupplementaryLabel') }}
                       </label>
-                    </p-floatlabel>
-                    <small class="text-surface-500 mt-1 block">
-                      {{ t('subscriptionView.periodCountHint') }}
-                    </small>
+                    </div>
                   </div>
 
                   <!-- Payment Preview -->
@@ -406,7 +418,6 @@
                       id="transactionReference"
                       pInputText
                       formControlName="transactionReference"
-                      [placeholder]="t('subscriptionView.referencePlaceholder')"
                       class="w-full"
                     />
                     <label for="transactionReference">{{

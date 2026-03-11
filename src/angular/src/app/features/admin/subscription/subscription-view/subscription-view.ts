@@ -222,7 +222,8 @@ export class SubscriptionView {
 
   paymentForm = this.fb.group({
     amount: [undefined as number | undefined, [Validators.required, Validators.min(1)]],
-    periodCount: [1, [Validators.required, Validators.min(0), Validators.max(36)]],
+    isSupplementary: [false],
+    periodCount: [1 as number | null, [Validators.required, Validators.min(1), Validators.max(36)]],
     paymentMethod: ['Manual' as PaymentMethod, Validators.required],
     transactionReference: [undefined as string | undefined],
     notes: [undefined as string | undefined],
@@ -274,6 +275,7 @@ export class SubscriptionView {
   paymentPreview = computed(() => {
     const sub = this.subscription();
     const formValue = this.paymentFormChanges();
+    const isSupplementary = formValue.isSupplementary ?? false;
     const periodCount = formValue.periodCount ?? 1;
     const amount = formValue.amount ?? 0;
 
@@ -284,7 +286,7 @@ export class SubscriptionView {
     const cycleMonths = isMonthly ? 1 : 12;
 
     // Supplementary payment (upgrade difference) — no new period
-    if (periodCount === 0) {
+    if (isSupplementary) {
       return {
         billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
         periodCount: 0,
@@ -367,20 +369,44 @@ export class SubscriptionView {
       });
 
     // Recalculate amount when periodCount changes (direct Observable subscription)
+    // Also re-trigger writeValue so p-inputnumber's modelValue signal stays in sync with user input
+    // (PrimeNG modelValue only updates on programmatic writeValue, not on user keystrokes)
     this.paymentForm.controls.periodCount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((newPeriodCount) => {
+        // this.paymentForm.controls.periodCount.setValue(newPeriodCount, { emitEvent: false });
         this.updatePaymentAmount(newPeriodCount ?? 1);
+      });
+
+    // Same sync for amount field
+    // this.paymentForm.controls.amount.valueChanges
+    //   .pipe(takeUntilDestroyed(this.destroyRef))
+    //   .subscribe((value) => {
+    //     this.paymentForm.controls.amount.setValue(value ?? undefined, { emitEvent: false });
+    //   });
+
+    // Toggle periodCount field when isSupplementary changes
+    this.paymentForm.controls.isSupplementary.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((isSupplementary) => {
+        const periodCountCtrl = this.paymentForm.controls.periodCount;
+        if (isSupplementary) {
+          periodCountCtrl.disable();
+          periodCountCtrl.reset();
+        } else {
+          periodCountCtrl.enable();
+          periodCountCtrl.setValue(1);
+          this.updatePaymentAmount(1);
+        }
       });
   }
 
   private updatePaymentAmount(periodCount: number) {
-    // Supplementary payment (periodCount=0): preserve whatever amount the admin typed.
-    // Auto-calculating 0 would clear the field and make the form invalid with no clear feedback.
-    if (periodCount === 0) return;
+    // Supplementary payment: preserve whatever amount the admin typed.
+    if (this.paymentForm.controls.isSupplementary.value) return;
 
     const sub = this.subscription();
-    if (!sub?.standardPrice) return;
+    if (sub?.standardPrice == null) return;
 
     const billingCycle = sub.subscription.billingCycle;
 
@@ -431,16 +457,17 @@ export class SubscriptionView {
   }
 
   recordPayment() {
-    this.paymentForm.markAllAsDirty();
+    this.paymentForm.markAllAsTouched();
     if (this.paymentForm.invalid || !this.subscription()?.subscription.id) return;
 
     if (!this.validateTenantId()) return;
 
-    const formValues = this.paymentForm.value;
+    const formValues = this.paymentForm.getRawValue();
     const command: RecordPaymentCommand = {
       tenantId: this.tenantId() ?? 0,
       amount: formValues.amount!,
-      periodCount: formValues.periodCount ?? 1,
+      isSupplementary: formValues.isSupplementary,
+      periodCount: formValues.isSupplementary ? 1 : (formValues.periodCount ?? 1),
       paymentMethod: formValues.paymentMethod!,
       transactionReference: formValues.transactionReference,
       notes: formValues.notes,
@@ -453,7 +480,12 @@ export class SubscriptionView {
       .subscribe({
         next: () => {
           this.messageHelper.success(this.t('subscriptionView.paymentRecorded'));
-          this.paymentForm.reset({ paymentMethod: 'Manual' });
+          this.paymentForm.reset({
+            paymentMethod: 'Manual',
+            isSupplementary: false,
+            periodCount: 1,
+          });
+          this.paymentForm.controls.periodCount.enable();
           this.subscriptionResource.reload();
           this.succeeded.emit();
         },

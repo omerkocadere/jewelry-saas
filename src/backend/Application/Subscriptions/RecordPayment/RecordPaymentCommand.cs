@@ -9,12 +9,13 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 /// <summary>
 /// Record a payment and update subscription period with fair billing logic.
 /// Supports multiplier (e.g., 2-month, 3-month, yearly payments).
-/// PeriodCount=0: Supplementary payment (e.g., upgrade price difference) — no new period created.
+/// IsSupplementary=true: records a payment only, no new period (e.g., upgrade price difference).
 /// </summary>
 public sealed record RecordPaymentCommand(
     int TenantId,
     decimal Amount,
-    int PeriodCount, // Multiplier: 1=1 month, 3=3 months, 12=yearly
+    int PeriodCount, // Multiplier: 1=1 month, 3=3 months, 12=yearly. Ignored when IsSupplementary=true.
+    bool IsSupplementary, // True = supplementary payment (e.g., upgrade price difference), no new period created.
     PaymentMethod PaymentMethod,
     string? TransactionReference = null,
     string? Notes = null
@@ -67,11 +68,12 @@ public sealed class RecordPaymentCommandHandler(
             }
         }
 
+        var now = timeProvider.GetUtcNow();
         var payment = new Payment
         {
             TenantId = request.TenantId,
             Amount = request.Amount,
-            PaidAt = timeProvider.GetUtcNow(),
+            PaidAt = now,
             PaymentMethod = request.PaymentMethod,
             TransactionReference = request.TransactionReference,
             InvoiceUrl = null,
@@ -82,10 +84,10 @@ public sealed class RecordPaymentCommandHandler(
         // unreliable when the period is newly created and not yet in the change tracker.
         dbContext.Payments.Add(payment);
 
-        if (request.PeriodCount > 0)
+        if (!request.IsSupplementary)
         {
             // Standard payment: create a new billing period
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var today = DateOnly.FromDateTime(now.UtcDateTime);
             var newPeriod = subscription.CreatePeriodForPayment(
                 request.Amount,
                 request.PeriodCount,
@@ -107,7 +109,7 @@ public sealed class RecordPaymentCommandHandler(
         }
         else
         {
-            // Supplementary payment (PeriodCount=0): record payment only, no new period.
+            // Supplementary payment: record payment only, no new period.
             // Used for upgrade price differences, partial payments, etc.
             // Link to the latest period for reporting/UI grouping.
             var latestPeriod = subscription.Periods.OrderByDescending(p => p.PeriodStart).FirstOrDefault();
