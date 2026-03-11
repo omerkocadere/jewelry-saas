@@ -159,6 +159,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SubscriptionPeriodId")
+                        .HasColumnType("int");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -167,6 +170,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionPeriodId");
 
                     b.HasIndex("TenantId");
 
@@ -451,9 +456,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<int?>("PaymentId")
-                        .HasColumnType("int");
-
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date");
 
@@ -468,13 +470,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PaymentId")
-                        .IsUnique()
-                        .HasFilter("[PaymentId] IS NOT NULL");
-
                     b.HasIndex("PeriodEnd", "GracePeriodEnd");
 
-                    b.HasIndex("SubscriptionId", "PaymentId", "PeriodEnd");
+                    b.HasIndex("SubscriptionId", "PeriodEnd");
 
                     b.ToTable("SubscriptionPeriods");
                 });
@@ -905,11 +903,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
                 {
+                    b.HasOne("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "Period")
+                        .WithMany("Payments")
+                        .HasForeignKey("SubscriptionPeriodId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Period");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Product", b =>
@@ -962,17 +967,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Payments.Payment", "Payment")
-                        .WithOne("Period")
-                        .HasForeignKey("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "PaymentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("KuyumSmart.Domain.Subscriptions.Subscription", "Subscription")
                         .WithMany("Periods")
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("Payment");
 
                     b.Navigation("Subscription");
                 });
@@ -1070,11 +1068,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
-                {
-                    b.Navigation("Period");
-                });
-
             modelBuilder.Entity("KuyumSmart.Domain.Products.Category", b =>
                 {
                     b.Navigation("Products");
@@ -1090,6 +1083,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.Stores.Store", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>

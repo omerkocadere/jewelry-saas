@@ -34,10 +34,12 @@ public static class SubscriptionQueryExtensions
 
         return includePeriods switch
         {
-            PeriodIncludeStrategy.LatestOnly => filteredQuery.Include(s =>
-                s.Periods.OrderByDescending(p => p.PeriodStart).Take(1)
-            ),
-            PeriodIncludeStrategy.All => filteredQuery.Include(s => s.Periods.OrderBy(p => p.PeriodStart)),
+            PeriodIncludeStrategy.LatestOnly => filteredQuery
+                .Include(s => s.Periods.OrderByDescending(p => p.PeriodStart).Take(1))
+                    .ThenInclude(p => p.Payments),
+            PeriodIncludeStrategy.All => filteredQuery
+                .Include(s => s.Periods.OrderBy(p => p.PeriodStart))
+                    .ThenInclude(p => p.Payments),
             _ => filteredQuery,
         };
     }

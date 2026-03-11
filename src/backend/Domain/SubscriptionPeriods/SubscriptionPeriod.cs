@@ -46,33 +46,16 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     /// </summary>
     public bool IsTrial { get; set; }
 
-    /// <summary>
-    /// Foreign key to Payment that covers this period (null = unpaid).
-    /// </summary>
-    public int? PaymentId { get; set; }
-
     // Navigation properties
 
     /// <summary>
     /// Parent subscription.
     /// </summary>
-    public Subscription? Subscription { get; set; } 
+    public Subscription? Subscription { get; set; }
 
     /// <summary>
-    /// Payment that covers this period (null if unpaid).
+    /// All payments linked to this period (1-to-many).
+    /// Includes the primary payment that created this period and any supplementary payments (e.g., upgrade price difference).
     /// </summary>
-    public Payment? Payment { get; set; }
-
-    /// <summary>
-    /// Calculates the number of days until the period expires (based on PeriodEnd, not GracePeriodEnd).
-    /// Returns positive number if period is active, negative if already expired.
-    /// </summary>
-    /// <param name="referenceDate">The date to calculate from (usually today).</param>
-    /// <returns>
-    /// Days until <see cref="PeriodEnd"/> (positive = future, negative = past).
-    /// </returns>
-    public int GetDaysUntilExpiry(DateOnly referenceDate)
-    {
-        return PeriodEnd.DayNumber - referenceDate.DayNumber;
-    }
+    public List<Payment> Payments { get; set; } = [];
 }

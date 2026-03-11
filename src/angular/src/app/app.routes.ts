@@ -29,14 +29,6 @@ export const routes: Routes = [
       import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     title: 'productDetail',
   },
-  // Demo product - public showcase (uses demo tenant, TenantId=1)
-  {
-    path: 'demo',
-    loadComponent: () =>
-      import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
-    data: { demo: true },
-    title: 'demo',
-  },
 
   // Authenticated routes (with layout wrapper)
   {

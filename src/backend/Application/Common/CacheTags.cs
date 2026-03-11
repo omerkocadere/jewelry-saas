@@ -49,7 +49,7 @@ public static class CacheTags
 
     private static readonly Lazy<IReadOnlyList<CacheTagInfo>> RegisteredTagsLazy = new(DiscoverRegisteredTags);
 
-    private static IReadOnlyList<CacheTagInfo> DiscoverRegisteredTags()
+    private static List<CacheTagInfo> DiscoverRegisteredTags()
     {
         // 1. Collect all public const string fields from CacheTags → these are the tag values.
         var tagValues = typeof(CacheTags)

@@ -31,14 +31,12 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         // Foreign key to Tenant
         builder.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
 
-        // Payment → SubscriptionPeriod relationship (1-to-1)
-        // One payment covers exactly one period (period duration extends for multi-month via PeriodCount)
-        // Principal: SubscriptionPeriod (has FK PaymentId), Dependent: Payment (has navigation Period)
-        // OnDelete: SetNull - If payment is deleted, period's PaymentId becomes null (unpaid)
+        // Payment → SubscriptionPeriod relationship (many-to-one)
+        // Multiple payments can belong to one period (primary + supplementary payments like upgrade price difference)
         builder
             .HasOne(p => p.Period)
-            .WithOne(sp => sp.Payment)
-            .HasForeignKey<SubscriptionPeriod>(sp => sp.PaymentId)
+            .WithMany(sp => sp.Payments)
+            .HasForeignKey(p => p.SubscriptionPeriodId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

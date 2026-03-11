@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
-using KuyumSmart.Application.Subscriptions.Events;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;
@@ -10,6 +9,7 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 /// <summary>
 /// Record a payment and update subscription period with fair billing logic.
 /// Supports multiplier (e.g., 2-month, 3-month, yearly payments).
+/// PeriodCount=0: Supplementary payment (e.g., upgrade price difference) — no new period created.
 /// </summary>
 public sealed record RecordPaymentCommand(
     int TenantId,
@@ -53,25 +53,20 @@ public sealed class RecordPaymentCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.NotFound);
         }
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().Date);
+        // Idempotency: Prevent duplicate payment for the same bank receipt
+        if (!string.IsNullOrWhiteSpace(request.TransactionReference))
+        {
+            var duplicateExists = await dbContext.Payments.AnyAsync(
+                p => p.TenantId == request.TenantId && p.TransactionReference == request.TransactionReference,
+                cancellationToken
+            );
 
-        // ══════════════════════════════════════════════════════════════════════════
-        // PERIOD CREATION - Domain handles all fair billing logic
-        // ══════════════════════════════════════════════════════════════════════════
-        // Domain method handles:
-        // 1. First payment (new customer)
-        // 2. Renewal (all periods paid, continuity check)
-        // 3. Reactivation (long gap, fresh start)
-        var newPeriod = subscription.CreatePeriodForPayment(
-            request.Amount,
-            request.PeriodCount,
-            _options.GracePeriodDays,
-            today
-        );
+            if (duplicateExists)
+            {
+                return Result.Failure<int>(SubscriptionErrors.DuplicateTransactionReference);
+            }
+        }
 
-        dbContext.SubscriptionPeriods.Add(newPeriod);
-
-        // Create payment record
         var payment = new Payment
         {
             TenantId = request.TenantId,
@@ -80,25 +75,76 @@ public sealed class RecordPaymentCommandHandler(
             PaymentMethod = request.PaymentMethod,
             TransactionReference = request.TransactionReference,
             InvoiceUrl = null,
-            Notes = request.Notes ?? $"{request.PeriodCount}x {subscription.BillingCycle} period(s)",
+            Notes = request.Notes,
         };
 
-        // Link payment to period via navigation property
-        newPeriod.Payment = payment;
+        // Always track the payment entity explicitly — EF graph traversal is
+        // unreliable when the period is newly created and not yet in the change tracker.
+        dbContext.Payments.Add(payment);
 
-        // Add period - EF Core will automatically track and add the related payment
-        dbContext.SubscriptionPeriods.Add(newPeriod);
+        if (request.PeriodCount > 0)
+        {
+            // Standard payment: create a new billing period
+            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+            var newPeriod = subscription.CreatePeriodForPayment(
+                request.Amount,
+                request.PeriodCount,
+                _options.GracePeriodDays,
+                today
+            );
+            payment.Period = newPeriod;
+            dbContext.SubscriptionPeriods.Add(newPeriod);
+
+            payment.Notes ??= $"{request.PeriodCount}x {subscription.BillingCycle} period(s)";
+
+            logger.LogInformation(
+                "Payment recorded: Tenant {TenantId}, Amount {Amount}, Period {PeriodStart} - {PeriodEnd}",
+                request.TenantId,
+                request.Amount,
+                newPeriod.PeriodStart,
+                newPeriod.PeriodEnd
+            );
+        }
+        else
+        {
+            // Supplementary payment (PeriodCount=0): record payment only, no new period.
+            // Used for upgrade price differences, partial payments, etc.
+            // Link to the latest period for reporting/UI grouping.
+            var latestPeriod = subscription.Periods.OrderByDescending(p => p.PeriodStart).FirstOrDefault();
+
+            if (latestPeriod is null)
+            {
+                // Cannot create a supplementary payment without an existing billing period.
+                // Supplementary = "top-up for an existing period"; no period = nothing to supplement.
+                return Result.Failure<int>(SubscriptionErrors.NoPeriodToSupplement);
+            }
+
+            payment.Period = latestPeriod;
+
+            logger.LogInformation(
+                "Supplementary payment recorded: Tenant {TenantId}, Amount {Amount}",
+                request.TenantId,
+                request.Amount
+            );
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
-        // Invalidate cache
-        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), cancellationToken);
 
-        logger.LogInformation(
-            "Payment recorded: Tenant {TenantId}, Amount {Amount}, Period {PeriodStart} - {PeriodEnd}",
-            request.TenantId,
-            request.Amount,
-            newPeriod.PeriodStart,
-            newPeriod.PeriodEnd
-        );
+        // Best-effort: payment is already committed; publish failure must not surface as command failure.
+        // Cache TTL (midnight boundary) acts as the safety net for staleness.
+        try
+        {
+            await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after recording Payment {PaymentId}",
+                request.TenantId,
+                payment.Id
+            );
+        }
 
         return Result.Success(payment.Id);
     }

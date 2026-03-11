@@ -11,13 +11,11 @@ public sealed class UpdateSubscriptionCommandValidator : AbstractValidator<Updat
 
         RuleFor(x => x.NewPlan)
             .IsInEnum()
-            .When(x => x.NewPlan != default)
             .WithMessage(localizer["Validation.Subscription.Plan.Invalid"])
             .WithName(localizer["PropertyName.NewPlan"]);
 
         RuleFor(x => x.NewBillingCycle)
             .IsInEnum()
-            .When(x => x.NewBillingCycle != default)
             .WithMessage(localizer["Validation.Subscription.BillingCycle.Invalid"])
             .WithName(localizer["PropertyName.NewBillingCycle"]);
     }

@@ -34,7 +34,7 @@ public sealed class CreateSubscriptionCommandHandler(
 
         if (existingSubscription)
         {
-            return Result.Failure<int>(SubscriptionErrors.AlreadyHasActiveSubscription);
+            return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasActiveSubscription);
         }
 
         var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().Date);
@@ -64,7 +64,6 @@ public sealed class CreateSubscriptionCommandHandler(
                 Amount = 0,
                 PlanSnapshot = request.Plan,
                 IsTrial = true,
-                PaymentId = null,
             };
 
             dbContext.SubscriptionPeriods.Add(trialPeriod);

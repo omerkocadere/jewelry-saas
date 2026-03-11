@@ -6,11 +6,6 @@ namespace KuyumSmart.Application.Common.Interfaces.Subscriptions;
 public interface ISubscriptionLimitService
 {
     /// <summary>
-    /// Get current plan limits for a tenant
-    /// </summary>
-    Task<PlanLimits> GetCurrentLimitsAsync(int tenantId);
-
-    /// <summary>
     /// Check if tenant can add a new user
     /// </summary>
     Task<LimitCheckResult> CanAddUserAsync(int tenantId);

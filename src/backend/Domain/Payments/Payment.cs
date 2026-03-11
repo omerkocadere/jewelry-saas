@@ -14,7 +14,7 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>
-    /// Amount paid (in local currency).
+    /// Amount paid (in USD).
     /// </summary>
     public decimal Amount { get; set; }
 
@@ -46,9 +46,14 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     // Navigation properties
 
     /// <summary>
-    /// The single subscription period this payment covers.
-    /// One payment always covers exactly one period (1-to-1).
-    /// For multi-month payments (3-month, yearly), the period duration extends accordingly (PeriodCount).
+    /// Foreign key to the subscription period this payment belongs to.
+    /// Null for standalone payments (legacy data).
+    /// </summary>
+    public int? SubscriptionPeriodId { get; set; }
+
+    /// <summary>
+    /// The subscription period this payment belongs to (many-to-one).
+    /// Multiple payments can be linked to the same period (e.g., primary + supplementary upgrade payment).
     /// </summary>
     public SubscriptionPeriod? Period { get; set; }
 }

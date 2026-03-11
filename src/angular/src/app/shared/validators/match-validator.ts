@@ -32,17 +32,17 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
  * }, { validators: matchValidator('email', 'confirmEmail', 'emailMismatch') });
  *
  * // Template usage (displays FormGroup error on confirm field)
- * <app-field-errors 
- *   for="confirmPassword" 
- *   label="Şifre Tekrar" 
- *   [formErrorKeys]="['passwordMismatch']" 
+ * <app-field-errors
+ *   for="confirmPassword"
+ *   label="Şifre Tekrar"
+ *   [formErrorKeys]="['passwordMismatch']"
  * />
  * ```
  */
 export function matchValidator(
   controlName1: string,
   controlName2: string,
-  errorKey: string = 'mismatch',
+  errorKey = 'mismatch',
 ): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const control1 = control.get(controlName1);

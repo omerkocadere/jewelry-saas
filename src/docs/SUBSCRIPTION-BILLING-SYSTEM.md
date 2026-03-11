@@ -65,7 +65,7 @@ public record RecordPaymentCommand(
 // Fair billing date calculation (PRODUCTION IMPLEMENTATION - Jan 2026)
 // Strategy: Check last PAID period, not target period
 var lastPaidPeriod = subscription.Periods
-    .Where(p => p.PaymentId != null)
+    .Where(p => p.Payments.Count > 0)
     .OrderByDescending(p => p.PeriodEnd)
     .FirstOrDefault();
 
@@ -106,8 +106,8 @@ var gracePeriodEnd = periodEnd.AddDays(_options.GracePeriodDays);
 ### Edge Cases Handled
 
 1. **Trial → PaymentOnly → 2-Month Payment**
-   - Trial period created with IsTrial=true, Amount=0, PaymentId=null
-   - Non-trial period created with Amount>0, PaymentId=null → PaymentOnly access
+   - Trial period created with IsTrial=true, Amount=0, no payments
+   - Non-trial period created with Amount>0, no payments → PaymentOnly access
    - 2-month payment recorded → Fair billing adjusts start date, calculates end = Start + 2 months
 
 2. **Suspended Gap of 45 Days** ❌ **REMOVED - SUİSTİMALE AÇIK**
@@ -126,7 +126,7 @@ var gracePeriodEnd = periodEnd.AddDays(_options.GracePeriodDays);
 **PaymentOnly Access Level** is automatically triggered when:
 
 - Subscription exists
-- Current period has PaymentId=null (unpaid)
+- Current period has no payments (Payments.Count == 0)
 - Period is not trial (IsTrial=false)
 
 `SubscriptionStatusMiddleware` enforces:
@@ -256,38 +256,44 @@ Tenant #50:
 │  PeriodEnd                 DateOnly                                         │
 │  GracePeriodEnd            DateOnly                                         │
 │  Amount                    decimal (18,2)                                   │
-│  PlanSnapshot              SubscriptionPlan (plan at period creation)       │
+│  PlanSnapshot              SubscriptionPlan (immutable — set at creation)   │
 │  IsTrial                   bool                                             │
-│  PaymentId                 int? (FK, null = unpaid/trial)                   │
+│  Payments                  IReadOnlyCollection<Payment> (1:N navigation)    │
 │  --- Audit Fields (inherited) ---                                           │
 │                                                                              │
-│  CRITICAL: PaymentId nullable rules                                         │
-│  - NULL:  Unpaid period (IsTrial=false) → PaymentOnly access               │
+│  CRITICAL: Payments collection rules                                        │
+│  - Empty:  Unpaid period (IsTrial=false) → PaymentOnly access              │
 │           OR Trial period (IsTrial=true) → Valid without payment            │
-│  - SET:   Paid period → Active/Overdue/Suspended based on dates            │
+│  - Any():  Paid period → Active/Overdue/Suspended based on dates           │
+│                                                                              │
+│  PlanSnapshot is IMMUTABLE — set once by CreatePeriodForPayment.            │
+│  UpdateSubscriptionCommand does NOT touch existing periods.                 │
 └─────────────────────────────────────────────────────────────────────────────┘
                                     │
-                                    │ 1:1 (one payment covers exactly one period)
+                                    │ 1:N (one period can have multiple payments)
                                     ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              PAYMENT                                         │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  Id                        int (PK)                                         │
 │  TenantId                  int (FK)                                         │
+│  SubscriptionPeriodId      int? (FK → SubscriptionPeriod)                   │
 │  Amount                    decimal (18,2)                                   │
 │  PaidAt                    DateTimeOffset                                   │
 │  PaymentMethod             PaymentMethod (Manual/BankTransfer/CreditCard)   │
 │  TransactionReference      string? (bank dekont no, vb.)                    │
 │  InvoiceUrl                string?                                          │
 │  Notes                     string?                                          │
+│  Period                    SubscriptionPeriod? (navigation, many-to-one)    │
 │  --- Audit Fields (inherited) ---                                           │
 │                                                                              │
-│  CRITICAL: 1:1 Relationship with SubscriptionPeriod                         │
-│  - One payment covers exactly ONE period (navigation: Period)               │
+│  CRITICAL: Many-to-One Relationship with SubscriptionPeriod                 │
+│  - Multiple payments can link to one period (primary + supplementary)       │
 │  - Multi-month payments: Period duration extends (PeriodCount parameter)    │
 │    Example: 3-month payment → Single period with 3-month duration           │
-│  - FK is on SubscriptionPeriod side (PaymentId)                             │
-│  - OnDelete: SetNull (period becomes unpaid if payment deleted)             │
+│  - Supplementary (PeriodCount=0): Links to latest existing period           │
+│  - FK is on Payment side (SubscriptionPeriodId)                             │
+│  - OnDelete: SetNull (payment becomes unlinked if period deleted)           │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -387,10 +393,14 @@ In-memory cache with Redis-ready interface for future scaling.
 public class CachedSubscriptionStatusService(
     IApplicationDbContext dbContext,
     IDistributedCache cache,
+    IOptions<SubscriptionOptions> subscriptionOptions,
+    TimeProvider timeProvider,
     ILogger<CachedSubscriptionStatusService> logger
 ) : ISubscriptionStatusService
 {
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
+    // Max cache duration: 24h — actual TTL is capped at time-until-midnight-UTC
+    // to ensure date-boundary status transitions are picked up
+    private static readonly TimeSpan MaxCacheDuration = TimeSpan.FromHours(24);
 
     public async Task<SubscriptionStatusInfo> GetStatusAsync(int tenantId, CancellationToken ct = default)
     {
@@ -407,14 +417,19 @@ public class CachedSubscriptionStatusService(
             .Include(s => s.Periods)  // ← No Take(1)!
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.EndedAt == null, ct);
 
-        var status = subscription?.GetCurrentStatus() ?? SubscriptionStatus.Inactive;
-        var accessLevel = subscription?.GetAccessLevel() ?? AccessLevel.PaymentOnly;
-        var result = new SubscriptionStatusInfo(status, accessLevel, subscription?.Plan);
+        var status = subscription?.GetStatusSnapshot(
+            suspensionBufferDays: _suspensionPeriodDays,
+            referenceDate: DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)
+        ) ?? new SubscriptionStatusSnapshot(
+            SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, null, false, null
+        );
 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(result);
         await cache.SetAsync(cacheKey, bytes, new DistributedCacheEntryOptions
         {
-            AbsoluteExpirationRelativeToNow = CacheDuration
+            // Midnight-boundary TTL: expire at next midnight UTC so date-based
+            // status transitions (Active→Overdue, Overdue→Suspended) are picked up
+            AbsoluteExpirationRelativeToNow = ComputeCacheTtl()
         }, ct);
 
         return result;
@@ -437,6 +452,12 @@ public record SubscriptionStatusInfo(
 **Development (in-memory):** `AddDistributedMemoryCache()`
 **Production (Redis):** `AddStackExchangeRedisCache(options => ...)` - No code changes required!
 
+**Cache TTL Strategy (Midnight-Boundary):**
+- TTL = `Math.Min(24h, timeUntilMidnightUTC)` — ensures cache expires at midnight when status transitions occur
+- Primary invalidation is event-driven via `SubscriptionStatusChangedEvent`
+- Midnight-boundary TTL is a safety net for date-based transitions (Active → Overdue, Overdue → Suspended)
+- Uses `TimeProvider` for testability (no `DateTime.UtcNow` in production code)
+
 #### Event-Driven Cache Invalidation
 
 ```csharp
@@ -457,16 +478,24 @@ public class InvalidateSubscriptionCacheHandler(
 // RecordPaymentCommandHandler içinde
 public async Task<Result<int>> Handle(RecordPaymentCommand request, CancellationToken ct)
 {
-    // Find unpaid period (skip trial periods with Amount=0)
-    var unpaidPeriod = subscription.Periods
-        .Where(p => p.PaymentId == null && !p.IsTrial && p.Amount > 0)
-        .OrderBy(p => p.PeriodStart)
-        .FirstOrDefault();
+    // PeriodCount > 0: Create payment + new period via CreatePeriodForPayment
+    // PeriodCount = 0: Supplementary payment linked to latest existing period
+    //   Example: Upgrade price difference recorded as supplementary
 
-    // Create payment and link to unpaid period
-    // NO automatic period creation - periods are created:
-    //   - Manually by SuperAdmin (RenewSubscription command)
-    //   - Or by background job (future feature)
+    if (request.PeriodCount > 0)
+    {
+        var newPeriod = subscription.CreatePeriodForPayment(...);
+        payment.Period = newPeriod;  // FK from Payment side (many-to-one)
+        dbContext.SubscriptionPeriods.Add(newPeriod);
+    }
+    else
+    {
+        // Supplementary payment — link to latest period, no new period
+        var latestPeriod = subscription.Periods
+            .OrderByDescending(p => p.PeriodStart).FirstOrDefault();
+        if (latestPeriod is not null) payment.Period = latestPeriod;
+        dbContext.Payments.Add(payment);
+    }
 
     // Publish event to invalidate cache
     await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), ct);
@@ -536,51 +565,49 @@ public class SubscriptionStatusMiddleware(RequestDelegate next)
 ## Feature Gating (Plan-Based Limits)
 
 ```csharp
-// On Subscription entity
-public SubscriptionStatus GetCurrentStatus()
+// On Subscription entity — single source of truth for all status calculations
+// referenceDate is required — callers must supply it (use timeProvider.GetUtcNow().UtcDateTime for DateOnly)
+public SubscriptionStatusSnapshot GetStatusSnapshot(
+    int suspensionBufferDays,
+    DateOnly referenceDate)
 {
-    // Subscription kapandıysa inactive
-    if (EndedAt.HasValue)
-        return SubscriptionStatus.Inactive;
 
-    // Son period'u bul
-    var latestPeriod = Periods
-        .OrderByDescending(p => p.PeriodEnd)
-        .FirstOrDefault();
+    // Manual cancellation by SuperAdmin
+    if (EndedAt.HasValue && date >= EndedAt.Value)
+        return new(SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, null, false, null);
 
-    if (latestPeriod is null)
-        return SubscriptionStatus.Inactive;
+    var currentPeriod = GetCurrentPeriod(suspensionBufferDays, date);
+    if (currentPeriod is null)
+        return new(SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, null, false, null);
 
-    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+    // Non-trial unpaid periods = Inactive
+    if (!currentPeriod.IsTrial && currentPeriod.Payments.Count == 0)
+        return new(SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, null, currentPeriod.IsTrial, currentPeriod);
 
-    // Active: Dönem içinde
-    if (today <= latestPeriod.PeriodEnd)
-        return SubscriptionStatus.Active;
-
-    // Overdue: Grace period içinde (7 gün)
-    if (today <= latestPeriod.GracePeriodEnd)
-        return SubscriptionStatus.Overdue;
-
-    // Suspended: Grace bitti, +30 gün içinde (read-only)
-    var suspensionEnd = latestPeriod.GracePeriodEnd.AddDays(30);
-    if (today <= suspensionEnd)
-        return SubscriptionStatus.Suspended;
-
-    // Inactive: 30 gün de geçti
-    return SubscriptionStatus.Inactive;
-}
-
-// Access level from status
-public AccessLevel GetAccessLevel()
-{
-    return GetCurrentStatus() switch
+    var status = date switch
     {
-        SubscriptionStatus.Active => AccessLevel.Full,
-        SubscriptionStatus.Overdue => AccessLevel.Full, // Still full access in grace
-        SubscriptionStatus.Suspended => AccessLevel.ReadOnly,
-        SubscriptionStatus.Inactive => AccessLevel.PaymentOnly,
-        _ => AccessLevel.PaymentOnly
+        _ when date <= currentPeriod.PeriodEnd => SubscriptionStatus.Active,
+        _ when date <= currentPeriod.GracePeriodEnd => SubscriptionStatus.Overdue,
+        _ when date <= currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays) => SubscriptionStatus.Suspended,
+        _ => SubscriptionStatus.Inactive,
     };
+
+    var accessLevel = status switch
+    {
+        SubscriptionStatus.Active or SubscriptionStatus.Overdue => AccessLevel.Full,
+        SubscriptionStatus.Suspended => AccessLevel.ReadOnly,
+        _ => AccessLevel.PaymentOnly,
+    };
+
+    int? daysRemaining = status switch
+    {
+        SubscriptionStatus.Active => currentPeriod.PeriodEnd.DayNumber - date.DayNumber,
+        SubscriptionStatus.Overdue => currentPeriod.GracePeriodEnd.DayNumber - date.DayNumber,
+        SubscriptionStatus.Suspended => currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays).DayNumber - date.DayNumber,
+        _ => null,
+    };
+
+    return new(status, accessLevel, daysRemaining, currentPeriod.IsTrial, currentPeriod);
 }
 ```
 
@@ -817,12 +844,17 @@ Parses subscription headers from every API response and updates store state.
 public class SubscriptionStatusMiddleware(RequestDelegate next)
 {
     // Whitelist: Her zaman erişilebilir endpoint'ler
-    private static readonly string[] AllowedPaths =
+    private static readonly string[] WhitelistedPaths =
     [
-        "/api/auth",              // Login/logout
-        "/api/users/profile",     // Profile (GET only)
-        "/api/subscriptions",     // Payment sayfası için
-        "/api/platform"           // SuperAdmin
+        "/api/subscriptions/record-payment",
+        "/api/users/identity/login",
+        "/api/users/identity/refresh",
+        "/api/users/register",
+        "/api/users/profile",
+        "/api/users/logout",
+        "/api/users/identity/logout",
+        "/api/admin/impersonation",
+        "/swagger/",
     ];
 
     public async Task InvokeAsync(HttpContext context, ISubscriptionStatusService statusService)
@@ -844,7 +876,7 @@ public class SubscriptionStatusMiddleware(RequestDelegate next)
         }
 
         // Get subscription status
-        var status = await statusService.GetCurrentStatusAsync(context.User.GetTenantId());
+        var statusDto = await statusService.GetStatusAsync(context.User.GetTenantId());
         var accessLevel = status.GetAccessLevel();
 
         // Add to response headers (frontend kullanır)
@@ -954,30 +986,29 @@ case HttpStatusCode.Forbidden: // 403
 // core/state/subscription.store.ts
 @Injectable({ providedIn: "root" })
 export class SubscriptionStore {
-  readonly #status = signal<SubscriptionStatus>("Active");
-  readonly #accessLevel = signal<AccessLevel>("Full");
-  readonly #daysUntilExpiry = signal<number | null>(null);
+  // Default to restrictive state (Inactive/PaymentOnly) until first API response.
+  // Prevents flash-of-full-access before real status is loaded.
+  readonly #status = signal<SubscriptionStatus>("Inactive");
+  readonly #accessLevel = signal<AccessLevel>("PaymentOnly");
+  readonly #daysRemaining = signal<number | null>(null);
+  readonly #isTrial = signal(false);
 
   // Computed signals
   readonly isReadOnly = computed(() => this.#accessLevel() === "ReadOnly");
   readonly isPaymentOnly = computed(() => this.#accessLevel() === "PaymentOnly");
-
-  // Permission checks (based on AccessLevel)
-  readonly canView = computed(() => this.#accessLevel() === "Full" || this.#accessLevel() === "ReadOnly");
   readonly canEdit = computed(() => this.#accessLevel() === "Full");
 
-  readonly showPaymentBanner = computed(() => this.#status() === "Overdue" || this.#status() === "Suspended");
-
-  // ... bannerSeverity, bannerMessage computed signals
+  // ... banner severity, message computed signals based on status + daysRemaining + isTrial
 }
 ```
 
 **Features:**
 
 - Signal-based reactive state
+- Restrictive defaults (deny-by-default until real status loaded)
 - Computed properties for UI logic
 - Backend error message priority (single source of truth)
-- Early warning support (≤7 days before expiry)
+- Early warning support (≤5 days before expiry)
 
 #### Paid Until Date Display (Jan 2026)
 
@@ -991,8 +1022,11 @@ paidUntilDate = computed(() => {
   const sub = this.subscription();
   if (!sub?.periods?.length) return null;
 
-  // Find ALL paid periods (PaymentId !== null)
-  const paidPeriods = sub.periods.filter((p) => p.paymentId !== null);
+  // Find ALL paid periods (has at least one payment linked)
+  // Note: In the current DTO model, periods and payments are separate flat arrays.
+  // Backend determines "paid" status via Payments.Count > 0 on the entity side.
+  // Frontend uses IsTrial flag and period existence to determine paid status.
+  const paidPeriods = sub.periods.filter((p) => !p.isTrial);
   if (paidPeriods.length === 0) return null;
 
   // Get LATEST end date from all paid periods
@@ -1253,105 +1287,101 @@ export class SubscriptionPayment {
 
 ```
 Day 0:  CreateSubscription(IsTrial=true)
-        → Period #1: 1-30 Ocak, Amount=0, IsTrial=true, PaymentId=null
+        → Period #1: 1-30 Ocak, Amount=0, IsTrial=true, no payments
 
 Day 30: Trial bitti → Status=Overdue
 
-Day 35: RecordPayment çağrılırsa
-        → ERROR: "Ödeme yapılacak dönem bulunamadı"
-        → Trial periods (Amount=0) are SKIPPED
-
-SuperAdmin workflow:
-        → Manuel Period #2 oluştur (RenewSubscription command - future)
-        → Period #2: 1 Şubat - 28 Şubat, Amount=299, IsTrial=false
-        → RecordPayment(299) → Period #2.PaymentId = 1
+Day 35: RecordPayment(PeriodCount=1) çağrılırsa
+        → NEW Period #2 created via CreatePeriodForPayment
+        → Payment linked to Period #2 (many-to-one)
 ```
 
 ### 2. Paid Subscription (First Payment)
 
 ```
 Day 0:  CreateSubscription(IsTrial=false)
-        → Period #1: 1-31 Ocak, Amount=299, PaymentId=null
+        → Period created via CreatePeriodForPayment
 
-Day 5:  RecordPayment(299)
-        → Period #1.PaymentId = 1
-        → ✅ DONE! No automatic Period #2 creation
+Day 0:  RecordPayment(PeriodCount=1, Amount=299)
+        → Period #1: 1-31 Ocak, PlanSnapshot=Basic
+        → Payment linked to Period #1
+        → ✅ DONE!
 
 Day 31: Period #1 bitti → Status=Overdue
 
-SuperAdmin workflow for renewal:
-        → Manuel Period #2 oluştur
-        → RecordPayment → Period #2.PaymentId = X
+Renewal:
+        → RecordPayment(PeriodCount=1, Amount=299)
+        → Period #2 created, payment linked to Period #2
 ```
 
 ### 3. Grace İçi Ödeme
 
 ```
-Period #1: 1-31 Ocak, PaymentId=null
+Period #1: 1-31 Ocak (Payments.Any() = true)
 Grace: 1-7 Şubat
 
-Day 5 Şubat: RecordPayment(299)
-             → Period #1.PaymentId = 1 (geçmiş dönemi öde)
-             → ✅ DONE! No Period #2 created
-
-SuperAdmin must manually create Period #2 when needed
+Day 5 Şubat: RecordPayment(PeriodCount=1, Amount=299)
+             → Period #2 created: 1-28 Şubat (continuity maintained)
+             → Payment linked to Period #2
+             → ✅ DONE!
 ```
 
-### 4. Suspended Reactivation
+### 4. Supplementary Payment (Upgrade)
 
 ```
-Period #1: 1-31 Ocak, PaymentId=null
-Grace bitti, Suspended: 8 Şubat - 9 Mart
-
-Day 20 Şubat: RecordPayment(299)
-              → Period #1.PaymentId = 1
-              → Status becomes Active (payment received)
-              → ✅ DONE! No automatic renewal
-
-SuperAdmin creates Period #2 when customer wants to continue
+Period #1: 1-31 Ocak, PlanSnapshot=Basic (Payment P1: 299₺)
+Day 15: UpdateSubscription(Plan=Pro) → Only subscription.Plan changes
+Day 15: RecordPayment(PeriodCount=0, Amount=700)
+        → Supplementary payment linked to Period #1
+        → Period #1 now has 2 payments: P1 (299₺) + P2 (700₺)
+        → No new period created
 ```
 
-### 5. Multiple Unpaid Periods
+### 5. Multi-Period Payment & Supplementary
 
 ```
-Period #1: 1-31 Ocak, Amount=299, PaymentId=null
-Period #2: 1-28 Şubat, Amount=299, PaymentId=null (manuel oluşturulmuş)
-Period #3: 1-31 Mart, Amount=299, PaymentId=null (manuel oluşturulmuş)
+RecordPayment(PeriodCount=3, Amount=897)
+→ Single Period: 1 Ocak - 31 Mart, PlanSnapshot=Basic
+→ Payment (897₺) linked to this period
 
-RecordPayment(299) → OLDEST unpaid period (Period #1) alır
-RecordPayment(299) → Period #2 alır
-RecordPayment(299) → Period #3 alır
-
-Sıralama: PeriodStart ASC (en eski önce)
+Later upgrade to Pro:
+→ UpdateSubscription(Plan=Pro) — only subscription.Plan changes
+→ RecordPayment(PeriodCount=0, Amount=2100) — supplementary payment
+→ Supplementary payment linked to the same period
+→ Period now has 2 payments: P1 (897₺ original) + P2 (2100₺ upgrade diff)
 ```
 
-### 5. Anlık Plan Değişikliği (Upgrade/Downgrade)
+### 6. Anlık Plan Değişikliği (Upgrade/Downgrade)
 
-**Senaryo:** Müşteri advance payment yapmış (5 aya kadar), Plan upgrade istiyor.
+### 6. Anlık Plan Değişikliği (Upgrade/Downgrade)
+
+**Senaryo:** Müşteri aylık ödeme yapıyor, Plan upgrade istiyor.
 
 ```
-Ocak için Basic ödedi: 299₺ → Period 1 (PlanSnapshot=Basic)
-Şubat için Basic ödedi: 299₺ → Period 2 (PlanSnapshot=Basic)
-Mart için Basic ödedi: 299₺ → Period 3 (PlanSnapshot=Basic)
+Ocak: RecordPayment(PeriodCount=1, 299₺) → Period 1 (PlanSnapshot=Basic)
 
-Ocak'ta Pro'ya upgrade:
-→ Store owner fark ücretini elden alır:
-  - Şubat için: 999₺ - 299₺ = 700₺
-  - Mart için: 999₺ - 299₺ = 700₺
-  - TOPLAM: 1400₺
+Ocak ortasında Pro'ya upgrade:
+→ UpdateSubscription(Plan=Pro) — sadece subscription.Plan değişir
+→ Period 1'in PlanSnapshot'ı DEĞİŞMEZ (Basic olarak kalır — tarihsel kayıt)
+→ Feature gating hemen Pro limits kullanır (subscription.Plan = Pro)
 
-UpdateSubscriptionCommand:
-→ Subscription.Plan = Pro (master record)
-→ TÜM period'ların PlanSnapshot'ı = Pro (çünkü Pro fiyatı ödendi!)
-→ Feature gating hemen Pro limits kullanır
+Store owner fark ücretini kaydetmek isterse:
+→ RecordPayment(PeriodCount=0, 700₺) — supplementary payment
+→ Period 1'e ek ödeme olarak bağlanır
+
+Sonraki ay ödeme:
+→ RecordPayment(PeriodCount=1, 999₺) → Period 2 (PlanSnapshot=Pro)
+→ Yeni dönem otomatik olarak güncel Plan'ı (Pro) alır
 ```
 
-**CRITICAL:** ALL existing periods' PlanSnapshot must be updated because full Pro price has been collected for each period.
+**CRITICAL:** PlanSnapshot is IMMUTABLE — set once by `CreatePeriodForPayment`. Past periods keep their original PlanSnapshot. Access control reads `subscription.Plan`, NOT PlanSnapshot.
 
 **Why?**
-- PlanSnapshot = Tarihsel kayıt (o period için NE KADAR ödendi)
-- Müşteri Şubat için Pro fiyat ödedi → PlanSnapshot = Pro olmalı
-- UI'da doğru plan gösterilir, confusion olmaz
+
+- PlanSnapshot = Tarihsel kayıt (o period oluşturulurken aktif olan plan)
+- subscription.Plan = Erişim kontrolü (anlık, CachedSubscriptionStatusService okur)
+- Upgrade/downgrade anında subscription.Plan değişir → feature gating hemen etkili
+- Ek ödeme farkı supplementary payment (PeriodCount=0) ile kaydedilir
 
 ### 6. Planlı İptal
 
@@ -1760,7 +1790,7 @@ POST /api/subscriptions/cancel
 - `backend/Domain/Subscriptions/SubscriptionErrors.cs` (NEW)
 - `backend/Domain/Subscriptions/PaymentErrors.cs` (NEW)
 
-**What:** Domain entity'leri oluştur. `GetCurrentStatus()` ve `GetAccessLevel()` metodları Subscription üzerinde.
+**What:** Domain entity'leri oluştur. `GetStatusSnapshot()` metodu Subscription üzerinde (tek source of truth).
 
 **Testing:** Build başarılı
 
@@ -2398,5 +2428,24 @@ cd angular && npm run nswag   # Terminal 2
 | CurrentPlan vs Snapshot   | ✅ Subscription.Plan = genel niyet, Period.Snapshot = aktif haklar               |
 | **Performans (Caching)**  | ✅ JWT Claims + IDistributedCache hybrid, event-driven invalidation, Redis-ready |
 | **Limit Downgrade**       | ✅ Grandfather Clause pattern: mevcut veri korunur, yeni ekleme bloklu           |
+
+---
+
+## Code Review & Fix Plan
+
+A comprehensive code review identified 17 issues (2 bugs, 3 design issues, 5 code quality items, 7 observations) across the subscription system.
+
+- **Full review:** [`docs/SUBSCRIPTION-CODE-REVIEW.md`](SUBSCRIPTION-CODE-REVIEW.md)
+- **Step-by-step implementation plan:** [`docs/SUBSCRIPTION-FIX-PLAN.md`](SUBSCRIPTION-FIX-PLAN.md)
+- **Score:** 7.9/10 (consolidated from 5 independent reviewers)
+
+Key fixes include:
+
+- Midnight-boundary cache TTL with `TimeProvider` (DESIGN-2)
+- Missing `PeriodIncludeStrategy.All` in `UpdateSubscriptionCommand` (BUG-2)
+- Double `Add()` in `RecordPaymentCommand` (BUG-1)
+- Currency hardcoded as USD instead of TRY in frontend (CODEX-6)
+- `user.id` used instead of `user.tenantId` in payment form (CODEX-5)
+- Store defaults changed from `Active`/`Full` to `Inactive`/`PaymentOnly` (CQ-4)
 
 ---

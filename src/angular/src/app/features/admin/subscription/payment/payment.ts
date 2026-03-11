@@ -46,7 +46,7 @@ export class SubscriptionPayment {
     accountHolder: 'KuyumSmart A.Ş.',
     recipientDescription: () => {
       const user = this.sessionStore.user();
-      const tenantId = user?.id ?? 0; // User.Id is the tenant identifier
+      const tenantId = user?.tenantId ?? 0;
       return this.t('paymentPage.recipientDesc', { id: tenantId });
     },
   };
@@ -66,7 +66,7 @@ export class SubscriptionPayment {
   private readonly subscriptionResource = rxResource({
     stream: () => {
       const user = this.sessionStore.user();
-      const tenantId = user?.id ?? 0;
+      const tenantId = user?.tenantId ?? 0;
       return this.apiClient.getSubscriptionByTenant(tenantId);
     },
   });

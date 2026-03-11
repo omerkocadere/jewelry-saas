@@ -47,18 +47,18 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// Logic Flow:
     /// <para>1. if (EndedAt.HasValue and date &gt;= EndedAt.Value) → Inactive</para>
     /// <para>2. if (currentPeriod is null) → Inactive</para>
-    /// <para>3. if (!currentPeriod.IsTrial and currentPeriod.PaymentId is null) → Inactive</para>
+    /// <para>3. if (!currentPeriod.IsTrial and no payments) → Inactive</para>
     /// <para>4. date &lt;= PeriodEnd → Active</para>
     /// <para>5. date &lt;= GracePeriodEnd → Overdue</para>
     /// <para>6. date &lt;= Grace + Suspension → Suspended</para>
     /// <para>7. Else → Inactive</para>
     /// </summary>
     /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
-    /// <param name="referenceDate">The date to check (defaults to today).</param>
+    /// <param name="referenceDate">The date to check. Callers must provide an explicit date.</param>
     /// <returns>Immutable snapshot containing Status, AccessLevel, DaysRemaining, and IsTrial.</returns>
-    public SubscriptionStatusSnapshot GetStatusSnapshot(int suspensionBufferDays = 30, DateOnly? referenceDate = null)
+    public SubscriptionStatusSnapshot GetStatusSnapshot(int suspensionBufferDays, DateOnly referenceDate)
     {
-        DateOnly date = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly date = referenceDate;
 
         // CRITICAL: Manual cancellation by SuperAdmin - immediate inactive
         if (EndedAt.HasValue && date >= EndedAt.Value)
@@ -86,7 +86,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 
         // CRITICAL: Non-trial unpaid periods = Inactive (PaymentOnly access)
         // Trial periods (IsTrial=true, Amount=0) are allowed without payment
-        if (!currentPeriod.IsTrial && currentPeriod.PaymentId is null)
+        if (!currentPeriod.IsTrial && currentPeriod.Payments.Count == 0)
         {
             return new SubscriptionStatusSnapshot(
                 SubscriptionStatus.Inactive,
@@ -152,7 +152,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     {
         // Include trial periods (IsTrial=true) as they provide valid coverage
         return _periods
-            .Where(p => p.PaymentId != null || p.IsTrial)
+            .Where(p => p.Payments.Count > 0 || p.IsTrial)
             .OrderByDescending(p => p.PeriodEnd)
             .FirstOrDefault();
     }
@@ -215,7 +215,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             Amount = amount,
             PlanSnapshot = Plan,
             IsTrial = false,
-            PaymentId = null, // Will be set when payment is linked
         };
     }
 

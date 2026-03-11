@@ -278,7 +278,7 @@
                       <p-inputnumber
                         id="periodCount"
                         formControlName="periodCount"
-                        [min]="1"
+                        [min]="0"
                         [max]="maxPeriodCount()"
                       />
                       <label for="periodCount">
@@ -293,11 +293,7 @@
                       </label>
                     </p-floatlabel>
                     <small class="text-surface-500 mt-1 block">
-                      {{
-                        subscription()!.subscription.billingCycle === 'Monthly'
-                          ? t('subscriptionView.maxMonthly')
-                          : t('subscriptionView.maxYearly')
-                      }}
+                      {{ t('subscriptionView.periodCountHint') }}
                     </small>
                   </div>
 
@@ -310,6 +306,18 @@
                           <p class="font-semibold text-primary-900 mb-2">
                             {{ t('subscriptionView.previewTitle') }}
                           </p>
+
+                          <!-- Supplementary Payment Info -->
+                          @if (paymentPreview()!.isSupplementary) {
+                            <div class="bg-blue-50 border border-blue-200 rounded p-2 mb-3">
+                              <div class="flex items-center gap-2 text-blue-700">
+                                <i class="pi pi-info-circle"></i>
+                                <span class="text-xs font-medium">
+                                  {{ t('subscriptionView.previewSupplementary') }}
+                                </span>
+                              </div>
+                            </div>
+                          }
 
                           <!-- Fresh Start Warning (Forgiveness) -->
                           @if (paymentPreview()!.isFreshStart) {
@@ -337,29 +345,41 @@
                             </div>
                             <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewPeriodCount') }}:</span>
-                              <span class="font-medium">{{ paymentPreview()!.periodCount }}</span>
+                              <span class="font-medium">
+                                @if (paymentPreview()!.isSupplementary) {
+                                  {{ t('subscriptionView.supplementaryLabel') }}
+                                } @else {
+                                  {{ paymentPreview()!.periodCount }}
+                                }
+                              </span>
                             </div>
-                            <div class="flex justify-between">
-                              <span>{{ t('subscriptionView.previewStartDate') }}:</span>
-                              <span class="font-medium">{{
-                                paymentPreview()!.startDate | date: 'longDate'
-                              }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                              <span>{{ t('subscriptionView.previewEndDate') }}:</span>
-                              <span class="font-medium">{{
-                                paymentPreview()!.newEndDate | date: 'longDate'
-                              }}</span>
-                            </div>
-                            <div class="flex justify-between border-t border-primary-200 pt-2 mt-2">
-                              <span class="font-semibold"
-                                >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
+                            @if (!paymentPreview()!.isSupplementary) {
+                              <div class="flex justify-between">
+                                <span>{{ t('subscriptionView.previewStartDate') }}:</span>
+                                <span class="font-medium">{{
+                                  paymentPreview()!.startDate | date: 'longDate'
+                                }}</span>
+                              </div>
+                              <div class="flex justify-between">
+                                <span>{{ t('subscriptionView.previewEndDate') }}:</span>
+                                <span class="font-medium">{{
+                                  paymentPreview()!.newEndDate | date: 'longDate'
+                                }}</span>
+                              </div>
+                              <div
+                                class="flex justify-between border-t border-primary-200 pt-2 mt-2"
                               >
-                              <span class="font-semibold text-lg"
-                                >$ {{ paymentPreview()!.perMonth
-                                }}{{ t('subscriptionView.previewPerMonth') }}</span
-                              >
-                            </div>
+                                <span class="font-semibold"
+                                  >{{ t('subscriptionView.previewMonthlyAvg') }}:</span
+                                >
+                                <span class="font-semibold text-lg"
+                                  >{{
+                                    paymentPreview()!.perMonth
+                                      | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                  }}{{ t('subscriptionView.previewPerMonth') }}</span
+                                >
+                              </div>
+                            }
                           </div>
                         </div>
                       </div>
