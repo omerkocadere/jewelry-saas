@@ -185,7 +185,7 @@ export class SubscriptionStore {
     status: SubscriptionStatus,
     accessLevel: AccessLevel,
     daysRemaining: number | null,
-    isTrial: boolean = false,
+    isTrial = false,
   ): void {
     this.#status.set(status);
     this.#accessLevel.set(accessLevel);

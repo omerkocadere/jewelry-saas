@@ -85,7 +85,7 @@ public sealed class RecordPaymentCommandHandler(
         if (request.PeriodCount > 0)
         {
             // Standard payment: create a new billing period
-            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime.Date);
+            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
             var newPeriod = subscription.CreatePeriodForPayment(
                 request.Amount,
                 request.PeriodCount,

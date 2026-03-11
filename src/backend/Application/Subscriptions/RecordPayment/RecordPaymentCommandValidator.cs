@@ -20,6 +20,10 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
         // 0 = supplementary payment (upgrade difference), 1-36 = standard period payment
         RuleFor(x => x.PeriodCount)
             .GreaterThanOrEqualTo(0)
+            .WithMessage(localizer["Validation.Payment.PeriodCount.Negative"])
+            .WithName(localizer["PropertyName.PeriodCount"]);
+
+        RuleFor(x => x.PeriodCount)
             .LessThanOrEqualTo(36)
             .WithMessage(localizer["Validation.Payment.PeriodCount.TooLarge"])
             .WithName(localizer["PropertyName.PeriodCount"]);
