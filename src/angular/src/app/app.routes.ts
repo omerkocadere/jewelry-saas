@@ -1,7 +1,10 @@
 import { Routes } from '@angular/router';
 import { AppShellComponent } from '@core/layout/app-shell';
+import { adminGuard } from './core/auth/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
+import { superAdminGuard } from './core/auth/super-admin.guard';
+// All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 
 export const routes: Routes = [
   // Root: redirect to home; authGuard on the shell route handles unauthenticated users
@@ -13,13 +16,13 @@ export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
-    canActivate: [guestGuard],
+    canMatch: [guestGuard],
     title: 'login',
   },
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
-    canActivate: [guestGuard],
+    canMatch: [guestGuard],
     title: 'register',
   },
   // Product detail - public route (QR code accessible)
@@ -31,10 +34,11 @@ export const routes: Routes = [
   },
 
   // Authenticated routes (with layout wrapper)
+  // canMatch: lazy child bundles are never downloaded for unauthenticated users
   {
     path: '',
     component: AppShellComponent,
-    canActivate: [authGuard],
+    canMatch: [authGuard],
     children: [
       {
         path: 'home',
@@ -60,15 +64,19 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/products/product.routes').then((m) => m.productRoutes),
       },
-      // Platform routes - SuperAdmin only (lazy-loaded)
+      // Platform routes - SuperAdmin only
+      // canMatch: bundle is never downloaded for non-SuperAdmin users
       {
         path: 'platform',
+        canMatch: [superAdminGuard],
         loadChildren: () =>
           import('./features/platform/platform.routes').then((m) => m.platformRoutes),
       },
-      // Admin routes - Tenant Admins (lazy-loaded)
+      // Admin routes - TenantAdmin only
+      // canMatch: bundle is never downloaded for non-TenantAdmin users
       {
         path: 'admin',
+        canMatch: [adminGuard],
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.adminRoutes),
       },
     ],

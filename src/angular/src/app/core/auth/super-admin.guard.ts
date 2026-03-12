@@ -1,31 +1,18 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanMatchFn, Router } from '@angular/router';
 import { SessionStore } from '@core/state';
 
 /**
- * Guard to protect SuperAdmin-only routes.
- * Ensures the user is authenticated and has the 'SuperAdmin' role.
+ * canMatch guard — protects SuperAdmin routes.
+ * Applied at the loadChildren boundary in app.routes.ts so the lazy bundle
+ * is never downloaded for users without the SuperAdmin role.
  *
- * Role names should match backend IdentityRole names (case-sensitive).
+ * Authentication is guaranteed upstream by authGuard on the shell route;
+ * this guard only needs to verify the role.
  */
-export const superAdminGuard: CanActivateFn = (route, state) => {
+export const superAdminGuard: CanMatchFn = () => {
   const session = inject(SessionStore);
   const router = inject(Router);
 
-  // 1. Check if user is authenticated
-  if (!session.isAuthenticated()) {
-    router.navigate(['/login'], {
-      queryParams: { returnUrl: state.url },
-    });
-    return false;
-  }
-
-  // 2. Check for SuperAdmin privileges
-  if (session.isSuperAdmin()) {
-    return true;
-  }
-
-  // 3. Redirect unauthorized users to home/dashboard
-  router.navigate(['/']);
-  return false;
+  return session.isSuperAdmin() ? true : router.createUrlTree(['/home']);
 };

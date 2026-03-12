@@ -1,15 +1,16 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanMatchFn, Router } from '@angular/router';
 import { SessionStore } from '@core/state';
 
 /**
- * Prevents authenticated users from accessing guest-only pages (login, register).
- * Redirects to /home if the user is already authenticated.
+ * canMatch guard — prevents authenticated users from accessing guest-only pages.
+ * If authenticated, returns a UrlTree redirect to /home (navigation aborted).
+ * If not authenticated, returns true so the route is matched normally.
  *
  * Complements authGuard: authGuard keeps unauthenticated users out of the app,
  * guestGuard keeps authenticated users out of the auth pages.
  */
-export const guestGuard: CanActivateFn = () => {
+export const guestGuard: CanMatchFn = () => {
   const session = inject(SessionStore);
   const router = inject(Router);
 

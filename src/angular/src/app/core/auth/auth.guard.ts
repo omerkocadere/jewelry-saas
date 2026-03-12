@@ -1,21 +1,22 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanMatchFn, Router } from '@angular/router';
 import { SessionStore } from '@core/state';
 
-export const authGuard: CanActivateFn = (route, state) => {
+/**
+ * canMatch guard — runs BEFORE the route is matched.
+ * Unauthenticated users are redirected to login with returnUrl.
+ * Returning a UrlTree aborts navigation (no fallthrough to next route).
+ * Lazy-loaded child bundles are never downloaded for unauthenticated users.
+ */
+export const authGuard: CanMatchFn = (_route, segments) => {
   const session = inject(SessionStore);
   const router = inject(Router);
 
-  // Check the computed signal from SessionStore
   if (session.isAuthenticated()) {
     return true;
   }
 
-  // User is not authenticated, redirect to login page
-  // We pass the attempted URL as a query param to redirect back after login
-  router.navigate(['/login'], {
-    queryParams: { returnUrl: state.url },
-  });
-
-  return false;
+  // Reconstruct the attempted path from segments (query params intentionally omitted).
+  const returnUrl = segments.length > 0 ? '/' + segments.map((s) => s.path).join('/') : undefined;
+  return router.createUrlTree(['/login'], returnUrl ? { queryParams: { returnUrl } } : {});
 };

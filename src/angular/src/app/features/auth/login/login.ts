@@ -1,7 +1,7 @@
 import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoginRequest } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { injectT } from '@core/i18n';
@@ -35,6 +35,7 @@ export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   readonly errorStore = inject(ErrorStore);
+  private readonly route = inject(ActivatedRoute);
 
   // Form state
   readonly loading = signal(false);
@@ -69,11 +70,17 @@ export class Login {
 
     this.authService.login(loginRequest).subscribe({
       next: () => {
-        // After login, always land on home page (including SuperAdmin).
+        // Redirect to returnUrl after login, falling back to /home.
+        // Validate that returnUrl is a safe relative path to prevent open-redirect attacks.
+        const raw = this.route.snapshot.queryParamMap.get('returnUrl');
+        const returnUrl =
+          raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('://')
+            ? raw
+            : '/home';
         // Do NOT set loading to false here on success — component is destroyed after navigation.
         // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
         // On failure (guard blocks navigation), clear loading so the user is not stuck.
-        void this.router.navigate(['/home']).then(
+        void this.router.navigateByUrl(returnUrl).then(
           (navigated) => {
             if (!navigated) this.loading.set(false);
           },
