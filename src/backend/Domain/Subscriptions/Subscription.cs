@@ -26,8 +26,10 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public DateOnly? EndedAt { get; set; }
 
     /// <summary>
-    /// Flag to cancel subscription at the end of current period.
-    /// When true, no new periods will be created (auto-renewal disabled).
+    /// Scheduled cancellation flag — set by SuperAdmin to prevent renewal.
+    /// When true, <see cref="RecordPaymentCommand" /> blocks new billing period creation.
+    /// Supplementary payments (top-ups for existing periods) are still allowed.
+    /// Transition: CancelAtPeriodEnd=true → subscription expires naturally → EndedAt set.
     /// </summary>
     public bool CancelAtPeriodEnd { get; set; }
 
