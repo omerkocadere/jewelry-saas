@@ -22,7 +22,7 @@ public enum SubscriptionStatus
     Suspended,
 
     /// <summary>
-    /// Current date is beyond GracePeriodEnd+30 days OR EndedAt is not null - payment-only access.
+    /// Current date is beyond GracePeriodEnd+30 days - payment-only access.
     /// </summary>
     Inactive,
 }

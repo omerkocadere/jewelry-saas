@@ -45,7 +45,7 @@
 
 ### Infrastructure
 
-- **AWS S3**: Image storage (`kuyumsmart-images` bucket)
+- **AWS S3**: Image storage (`kuyumsmart` bucket, `product-images/` folder)
 - **CloudFront**: Global CDN distribution
 - **Rate Limiting**: 100 req/min per IP (anonymous endpoints)
 
@@ -166,7 +166,7 @@ features/settings/
 - [x] Implement `S3ImageService` using AWSSDK.S3
   - Upload with ACL public-read
   - Generate 4 sizes: small (100x100), medium (400x400), large (800x800), original
-  - Store with keys: `{tenantId}/products/{productId}/{imageId}_{size}.jpg`
+  - Store with keys: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
   - Return S3 URLs
 - [x] Create `IShortCodeService` interface (Encode, Decode)
 - [x] Implement `ShortCodeService` using Sqids
@@ -642,7 +642,7 @@ features/settings/
     "Profile": "default",
     "Region": "eu-central-1",
     "S3": {
-      "BucketName": "kuyumsmart-images",
+      "BucketName": "kuyumsmart",
       "AccessKey": "<FROM_USER_SECRETS>",
       "SecretKey": "<FROM_USER_SECRETS>"
     },
@@ -662,16 +662,17 @@ features/settings/
 ### S3 Bucket Structure
 
 ```
-kuyumsmart-images/
-  ├── 1/                     (tenantId)
-  │   ├── products/
-  │   │   ├── 1/             (productId)
-  │   │   │   ├── abc123_original.jpg
-  │   │   │   ├── abc123_medium.jpg
-  │   │   │   └── abc123_small.jpg
-  │   ├── logos/
-  │   │   └── logo.png
+kuyumsmart/
+  └── product-images/
+        └── 1/                     (tenantId)
+            └── 1/                 (productId)
+                ├── abc123_original.jpg
+                ├── abc123_large.jpg
+                ├── abc123_medium.jpg
+                └── abc123_small.jpg
 ```
+
+> Key pattern: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
 
 ### CloudFront Configuration
 

@@ -9,38 +9,38 @@ namespace KuyumSmart.Application.Subscriptions.Common;
 public static class SubscriptionQueryExtensions
 {
     /// <summary>
-    /// Filters for the active subscription of a tenant (EndedAt == null).
-    /// Database constraint ensures only ONE active subscription per tenant.
+    /// Filters for the subscription of a tenant.
+    /// Database unique index ensures ONE subscription per tenant at all times.
     /// Optionally includes periods based on the specified strategy.
     /// </summary>
     /// <param name="query">The subscription queryable.</param>
     /// <param name="tenantId">The tenant identifier.</param>
-    /// <param name="includePeriods">Strategy for including periods: None, LatestOnly, or All.</param>
-    /// <returns>Filtered queryable for active tenant subscription.</returns>
+    /// <param name="includePeriods">Strategy for including periods. Defaults to <see cref="PeriodIncludeStrategy.None" /> — callers must opt in to load periods.</param>
+    /// <returns>Filtered queryable for tenant subscription.</returns>
     /// <remarks>
-    /// CRITICAL: Partial unique index IX_Subscriptions_TenantId_Active guarantees
-    /// only one active subscription per tenant (WHERE EndedAt IS NULL).
-    /// Use SingleOrDefaultAsync() to enforce single-result expectation.
+    /// The unique constraint on Subscriptions(TenantId) guarantees exactly one subscription per tenant.
+    /// Use <see cref="Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleOrDefaultAsync{TSource}(IQueryable{TSource}, System.Threading.CancellationToken)"/>
+    /// to enforce the single-result expectation.
     /// </remarks>
-    public static IQueryable<Subscription> WhereActiveTenant(
+    public static IQueryable<Subscription> ForTenant(
         this IQueryable<Subscription> query,
         int tenantId,
-        PeriodIncludeStrategy includePeriods = PeriodIncludeStrategy.LatestOnly
+        PeriodIncludeStrategy includePeriods = PeriodIncludeStrategy.None
     )
     {
-        // CRITICAL: No OrderBy needed - database constraint guarantees single result
-        // If multiple results exist, it's a data integrity violation
-        var filteredQuery = query.Where(s => s.TenantId == tenantId && s.EndedAt == null);
+        var filteredQuery = query.Where(s => s.TenantId == tenantId);
 
         return includePeriods switch
         {
-            PeriodIncludeStrategy.LatestOnly => filteredQuery
-                .Include(s => s.Periods.OrderByDescending(p => p.PeriodStart).Take(1))
-                    .ThenInclude(p => p.Payments),
+            PeriodIncludeStrategy.None => filteredQuery,
             PeriodIncludeStrategy.All => filteredQuery
                 .Include(s => s.Periods.OrderBy(p => p.PeriodStart))
                     .ThenInclude(p => p.Payments),
-            _ => filteredQuery,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(includePeriods),
+                includePeriods,
+                "Unknown PeriodIncludeStrategy value."
+            ),
         };
     }
 }
@@ -50,12 +50,9 @@ public static class SubscriptionQueryExtensions
 /// </summary>
 public enum PeriodIncludeStrategy
 {
-    /// <summary>No periods are included.</summary>
+    /// <summary>No periods are included. Use when only subscription-level fields are needed.</summary>
     None,
 
-    /// <summary>Only the latest period (ordered by PeriodStart descending, take 1).</summary>
-    LatestOnly,
-
-    /// <summary>All periods (ordered by PeriodStart ascending).</summary>
+    /// <summary>All periods ordered by PeriodStart ascending, each with its payments.</summary>
     All,
 }

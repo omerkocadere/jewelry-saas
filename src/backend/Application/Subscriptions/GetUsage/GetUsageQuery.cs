@@ -42,7 +42,7 @@ public sealed class GetUsageQueryHandler(
         // CRITICAL: Every tenant MUST have an active subscription to query usage
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
-            .WhereActiveTenant(tenantId, PeriodIncludeStrategy.None)
+            .ForTenant(tenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)

@@ -39,9 +39,9 @@ public class Tenant : FullAuditableEntity<int>
     public virtual ICollection<Store> Stores { get; set; } = [];
 
     /// <summary>
-    /// Subscriptions for this tenant (historical + active).
-    /// A tenant can have MULTIPLE subscriptions over time (reactivation support).
-    /// But only ONE ACTIVE subscription (EndedAt=null) at a time - enforced by partial unique index.
+    /// The single subscription for this tenant.
+    /// Each tenant has exactly ONE subscription for its entire lifetime (enforced by unique index).
+    /// Status is computed from periods — never stored.
     /// </summary>
-    public virtual ICollection<Subscription> Subscriptions { get; set; } = [];
+    public virtual Subscription Subscription { get; set; } = null!;
 }

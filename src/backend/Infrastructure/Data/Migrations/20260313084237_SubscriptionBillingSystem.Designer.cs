@@ -12,15 +12,15 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260208075159_UpdateCostToThreeDecimals")]
-    partial class UpdateCostToThreeDecimals
+    [Migration("20260313084237_SubscriptionBillingSystem")]
+    partial class SubscriptionBillingSystem
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.1")
+                .HasAnnotation("ProductVersion", "10.0.3")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -162,6 +162,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SubscriptionPeriodId")
+                        .HasColumnType("int");
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -170,6 +173,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionPeriodId");
 
                     b.HasIndex("TenantId");
 
@@ -454,9 +459,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<int?>("PaymentId")
-                        .HasColumnType("int");
-
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date");
 
@@ -471,13 +473,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PaymentId")
-                        .IsUnique()
-                        .HasFilter("[PaymentId] IS NOT NULL");
-
                     b.HasIndex("PeriodEnd", "GracePeriodEnd");
 
-                    b.HasIndex("SubscriptionId", "PaymentId", "PeriodEnd");
+                    b.HasIndex("SubscriptionId", "PeriodEnd");
 
                     b.ToTable("SubscriptionPeriods");
                 });
@@ -508,9 +506,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<DateOnly?>("EndedAt")
-                        .HasColumnType("date");
-
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
@@ -529,11 +524,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId")
-                        .IsUnique()
-                        .HasFilter("[EndedAt] IS NULL");
-
-                    b.HasIndex("TenantId", "EndedAt", "StartedAt")
-                        .IsDescending(false, false, true);
+                        .IsUnique();
 
                     b.ToTable("Subscriptions");
                 });
@@ -635,6 +626,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("PreferredCurrency")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContactEmail");
@@ -729,6 +725,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<string>("PreferredLanguage")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
@@ -899,11 +899,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
                 {
+                    b.HasOne("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "Period")
+                        .WithMany("Payments")
+                        .HasForeignKey("SubscriptionPeriodId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Period");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Product", b =>
@@ -956,17 +963,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.Payments.Payment", "Payment")
-                        .WithOne("Period")
-                        .HasForeignKey("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "PaymentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("KuyumSmart.Domain.Subscriptions.Subscription", "Subscription")
                         .WithMany("Periods")
                         .HasForeignKey("SubscriptionId")
                         .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("Payment");
 
                     b.Navigation("Subscription");
                 });
@@ -974,8 +974,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
-                        .WithMany("Subscriptions")
-                        .HasForeignKey("TenantId")
+                        .WithOne("Subscription")
+                        .HasForeignKey("KuyumSmart.Domain.Subscriptions.Subscription", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1064,11 +1064,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
-                {
-                    b.Navigation("Period");
-                });
-
             modelBuilder.Entity("KuyumSmart.Domain.Products.Category", b =>
                 {
                     b.Navigation("Products");
@@ -1086,6 +1081,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Products");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", b =>
+                {
+                    b.Navigation("Payments");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>
                 {
                     b.Navigation("Periods");
@@ -1095,7 +1095,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.Navigation("Stores");
 
-                    b.Navigation("Subscriptions");
+                    b.Navigation("Subscription");
 
                     b.Navigation("Users");
                 });

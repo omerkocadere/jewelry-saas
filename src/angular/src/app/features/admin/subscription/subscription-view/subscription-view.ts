@@ -14,8 +14,10 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import {
   BillingCycle,
   SubscriptionsClient,
+  CancelSubscriptionCommand,
   CreateSubscriptionCommand,
   PaymentMethod,
+  UndoCancellationCommand,
   RecordPaymentCommand,
   SubscriptionPlan,
   UpdateSubscriptionCommand,
@@ -105,6 +107,11 @@ export class SubscriptionView {
   // State
   activeTab = signal(0);
   isSubmitting = signal(false);
+
+  // Cancel reason dialog state
+  cancelDialogVisible = signal(false);
+  cancelReasonValue = signal('');
+  isCancelSubmitting = signal(false);
 
   // Data fetching
   private readonly subscriptionResource = rxResource({
@@ -468,7 +475,7 @@ export class SubscriptionView {
       amount: formValues.amount!,
       isSupplementary: formValues.isSupplementary,
       periodCount: formValues.isSupplementary ? 1 : (formValues.periodCount ?? 1),
-      paymentMethod: formValues.paymentMethod!,
+      paymentMethod: formValues.paymentMethod,
       transactionReference: formValues.transactionReference,
       notes: formValues.notes,
     };
@@ -493,7 +500,7 @@ export class SubscriptionView {
   }
 
   upgradePlan() {
-    if (!this.upgradeForm.value.newPlan && !this.upgradeForm.value.newBillingCycle) {
+    if (!this.upgradeForm.value.newPlan || !this.upgradeForm.value.newBillingCycle) {
       this.messageHelper.error(this.t('subscriptionView.upgradeError'));
       return;
     }
@@ -525,26 +532,53 @@ export class SubscriptionView {
   cancelSubscription() {
     const sub = this.subscription();
     if (!sub?.subscription?.id) return;
-
     if (!this.validateTenantId()) return;
 
-    this.confirmation.confirmAction(
-      () =>
-        this.client.cancelSubscription({
-          tenantId: this.tenantId() ?? 0,
-          reason: this.t('subscriptionView.cancelReason'),
-        }),
-      {
-        header: this.t('subscriptionView.cancelTitle'),
-        message: this.t('subscriptionView.cancelConfirm'),
-        icon: 'pi pi-exclamation-triangle',
-        acceptSeverity: 'danger',
-        successMessage: this.t('subscriptionView.cancelSuccess'),
-        onSuccess: () => {
+    this.cancelReasonValue.set('');
+    this.cancelDialogVisible.set(true);
+  }
+
+  onCancelReasonInput(event: Event): void {
+    this.cancelReasonValue.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  submitCancelSubscription() {
+    if (!this.validateTenantId()) return;
+    const tenantId = this.tenantId() ?? 0;
+    const reason = this.cancelReasonValue().trim() || undefined;
+
+    const command: CancelSubscriptionCommand = { tenantId, reason };
+
+    this.isCancelSubmitting.set(true);
+    this.client
+      .cancelSubscription(command)
+      .pipe(finalize(() => this.isCancelSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.cancelDialogVisible.set(false);
+          this.messageHelper.success(this.t('subscriptionView.cancelSuccess'));
           this.subscriptionResource.reload();
           this.succeeded.emit();
         },
+      });
+  }
+
+  undoCancellation() {
+    if (!this.validateTenantId()) return;
+    const tenantId = this.tenantId() ?? 0;
+
+    const command: UndoCancellationCommand = { tenantId };
+
+    this.confirmation.confirmAction(() => this.client.undoCancellation(command), {
+      header: this.t('subscriptionView.undoCancellationTitle'),
+      message: this.t('subscriptionView.undoCancellationConfirm'),
+      icon: 'pi pi-undo',
+      acceptSeverity: 'warn',
+      successMessage: this.t('subscriptionView.undoCancellationSuccess'),
+      onSuccess: () => {
+        this.subscriptionResource.reload();
+        this.succeeded.emit();
       },
-    );
+    });
   }
 }

@@ -24,7 +24,7 @@ public sealed record RecordPaymentCommand(
 public sealed class RecordPaymentCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> options,
-    IPublisher publisher,
+    ISubscriptionStatusChangeNotifier statusChangeNotifier,
     TimeProvider timeProvider,
     ILogger<RecordPaymentCommandHandler> logger
 ) : ICommandHandler<RecordPaymentCommand, int>
@@ -43,10 +43,10 @@ public sealed class RecordPaymentCommandHandler(
         // 4. Multiplier support -> 2-month, 3-month, yearly payments
         // ══════════════════════════════════════════════════════════════════════════
 
-        // CRITICAL: Only allow payment for ACTIVE subscriptions (EndedAt=null)
-        // Cancelled subscriptions cannot receive payment - must create new subscription (reactivation)
+        // CRITICAL: Payments are only accepted for tenants that have an existing subscription.
+        // Use SingleOrDefaultAsync — unique index guarantees exactly one subscription per tenant.
         var subscription = await dbContext
-            .Subscriptions.WhereActiveTenant(request.TenantId, PeriodIncludeStrategy.All)
+            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -54,7 +54,9 @@ public sealed class RecordPaymentCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.NotFound);
         }
 
-        // Idempotency: Prevent duplicate payment for the same bank receipt
+        // Idempotency: Prevent duplicate payment for the same bank receipt.
+        // Must run BEFORE the CancelAtPeriodEnd auto-reset so retries of already-recorded payments
+        // return DuplicateTransactionReference even when CancelAtPeriodEnd would have been reset.
         if (!string.IsNullOrWhiteSpace(request.TransactionReference))
         {
             var duplicateExists = await dbContext.Payments.AnyAsync(
@@ -66,6 +68,16 @@ public sealed class RecordPaymentCommandHandler(
             {
                 return Result.Failure<int>(SubscriptionErrors.DuplicateTransactionReference);
             }
+        }
+
+        // When a new billing period payment arrives for a cancel-scheduled subscription, the admin
+        // is explicitly choosing to continue — treat the payment as an undo of the cancellation.
+        // Supplementary payments (IsSupplementary=true) never create a new period so they do NOT
+        // reset the cancellation flag.
+        if (!request.IsSupplementary && subscription.CancelAtPeriodEnd)
+        {
+            subscription.CancelAtPeriodEnd = false;
+            subscription.CancellationReason = null;
         }
 
         var now = timeProvider.GetUtcNow();
@@ -132,21 +144,7 @@ public sealed class RecordPaymentCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Best-effort: payment is already committed; publish failure must not surface as command failure.
-        // Cache TTL (midnight boundary) acts as the safety net for staleness.
-        try
-        {
-            await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(
-                ex,
-                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after recording Payment {PaymentId}",
-                request.TenantId,
-                payment.Id
-            );
-        }
+        await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 
         return Result.Success(payment.Id);
     }

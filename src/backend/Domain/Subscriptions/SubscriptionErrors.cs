@@ -8,9 +8,9 @@ public static class SubscriptionErrors
 {
     public static readonly Error NotFound = Error.NotFound("Subscription.NotFound", "Subscription not found.");
 
-    public static readonly Error TenantAlreadyHasActiveSubscription = Error.Conflict(
-        "Subscription.Create.AlreadyActive",
-        "Tenant already has an active subscription."
+    public static readonly Error TenantAlreadyHasSubscription = Error.Conflict(
+        "Subscription.Create.AlreadyExists",
+        "Tenant already has a subscription."
     );
 
     public static readonly Error AlreadyCancelled = Error.Conflict(
@@ -31,6 +31,11 @@ public static class SubscriptionErrors
     public static readonly Error NoPeriodToSupplement = Error.Validation(
         "Subscription.Payment.NoPeriodToSupplement",
         "No existing billing period found to attach a supplementary payment to."
+    );
+
+    public static readonly Error NotScheduledForCancellation = Error.Conflict(
+        "Subscription.UndoCancellation.NotScheduledForCancellation",
+        "Subscription is not scheduled for cancellation. Only subscriptions marked for cancellation at period end can have the cancellation undone."
     );
 
     public static readonly Error GetByTenantUnauthorized = Error.Forbidden(

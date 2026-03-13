@@ -70,7 +70,6 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         var subscriptions = await dbContext
             .Subscriptions.AsNoTracking()
             .Include(s => s.Periods)
-            .Where(s => s.EndedAt == null) // Only active subscriptions
             .ToListAsync(cancellationToken);
 
         var activeCount = 0;

@@ -1,5 +1,14 @@
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -15,6 +24,7 @@ import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
+import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -69,6 +79,8 @@ import {
 })
 export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly api = inject(ProductsClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
@@ -95,6 +107,19 @@ export class ProductListComponent implements OnInit {
   readonly detailDialogVisible = signal(false);
   readonly selectedProductShortCode = signal<string | null>(null);
   private readonly productDetailComponent = viewChild(ProductDetail);
+  private readonly detailModalHistorySync: ModalHistorySync;
+
+  constructor() {
+    this.detailModalHistorySync = createModalHistorySync({
+      destroyRef: this.destroyRef,
+      injector: this.injector,
+      modalState: 'productDetail',
+      isVisible: this.detailDialogVisible,
+      close: () => {
+        this.detailDialogVisible.set(false);
+      },
+    });
+  }
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
@@ -162,8 +187,14 @@ export class ProductListComponent implements OnInit {
 
   openDetailModal(product: ProductSummaryDto) {
     if (!product?.shortCode) return;
+    if (this.detailDialogVisible()) {
+      // Modal already open — just swap the product without adding another history entry
+      this.selectedProductShortCode.set(product.shortCode);
+      return;
+    }
     this.selectedProductShortCode.set(product.shortCode);
     this.detailDialogVisible.set(true);
+    this.detailModalHistorySync.pushEntry();
   }
 
   confirmDelete(product: ProductSummaryDto) {

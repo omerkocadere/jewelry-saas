@@ -1,0 +1,44 @@
+using KuyumSmart.Application.Subscriptions.Common;
+using KuyumSmart.Domain.Subscriptions;
+
+namespace KuyumSmart.Application.Subscriptions.UndoCancellation;
+
+/// <summary>
+/// Undo a pending "cancel at period end" flag without requiring a new payment.
+/// Resets CancelAtPeriodEnd=false and clears CancellationReason.
+/// The subscription continues normally — no new billing period is created.
+/// Use when a cancellation was scheduled by mistake or the tenant has renewed their commitment.
+/// </summary>
+public sealed record UndoCancellationCommand(int TenantId) : ICommand;
+
+public sealed class UndoCancellationCommandHandler(
+    IApplicationDbContext dbContext,
+    ISubscriptionStatusChangeNotifier statusChangeNotifier
+) : ICommandHandler<UndoCancellationCommand>
+{
+    public async Task<Result> Handle(UndoCancellationCommand request, CancellationToken cancellationToken)
+    {
+        var subscription = await dbContext
+            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (subscription is null)
+        {
+            return Result.Failure(SubscriptionErrors.NotFound);
+        }
+
+        if (!subscription.CancelAtPeriodEnd)
+        {
+            return Result.Failure(SubscriptionErrors.NotScheduledForCancellation);
+        }
+
+        subscription.CancelAtPeriodEnd = false;
+        subscription.CancellationReason = null;
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
+
+        return Result.Success();
+    }
+}

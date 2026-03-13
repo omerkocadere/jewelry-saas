@@ -17,7 +17,7 @@ After completing your implementation, you MUST invoke all four agents **simultan
 
 Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Must NOT modify code.
 
-Incorporate recommendations at your discretion. Document what you accepted, what you rejected, and why. Final decision is yours.
+Incorporate recommendations at your discretion. Be pragmatic, not dogmatic; if a recommendation conflicts with simplicity or introduces premature abstraction, reject it. Document what you accepted, what you rejected, and why. Final decision is yours.
 
 ## Finish
 
