@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260312174814_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20260313084237_SubscriptionBillingSystem")]
+    partial class SubscriptionBillingSystem
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -506,9 +506,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<DateOnly?>("EndedAt")
-                        .HasColumnType("date");
-
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
@@ -527,11 +524,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId")
-                        .IsUnique()
-                        .HasFilter("[EndedAt] IS NULL");
-
-                    b.HasIndex("TenantId", "EndedAt", "StartedAt")
-                        .IsDescending(false, false, true);
+                        .IsUnique();
 
                     b.ToTable("Subscriptions");
                 });
@@ -981,8 +974,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
-                        .WithMany("Subscriptions")
-                        .HasForeignKey("TenantId")
+                        .WithOne("Subscription")
+                        .HasForeignKey("KuyumSmart.Domain.Subscriptions.Subscription", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1102,7 +1095,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.Navigation("Stores");
 
-                    b.Navigation("Subscriptions");
+                    b.Navigation("Subscription");
 
                     b.Navigation("Users");
                 });

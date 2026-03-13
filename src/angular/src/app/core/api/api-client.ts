@@ -1696,7 +1696,7 @@ export interface ISubscriptionsClient {
      * Undo a pending cancellation and resume auto-renewal (SuperAdmin only)
      * @return No Content
      */
-    reactivateSubscription(body: ReactivateSubscriptionCommand): Observable<void>;
+    undoCancellation(body: UndoCancellationCommand): Observable<void>;
 }
 
 @Injectable({
@@ -2128,6 +2128,18 @@ export class SubscriptionsClient implements ISubscriptionsClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
             }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -2140,8 +2152,8 @@ export class SubscriptionsClient implements ISubscriptionsClient {
      * Undo a pending cancellation and resume auto-renewal (SuperAdmin only)
      * @return No Content
      */
-    reactivateSubscription(body: ReactivateSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
-        let url_ = this.baseUrl + "/api/Subscriptions/reactivate";
+    undoCancellation(body: UndoCancellationCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Subscriptions/undo-cancellation";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(body);
@@ -2157,11 +2169,11 @@ export class SubscriptionsClient implements ISubscriptionsClient {
         };
 
         return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processReactivateSubscription(response_);
+            return this.processUndoCancellation(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processReactivateSubscription(response_ as any);
+                    return this.processUndoCancellation(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<void>;
                 }
@@ -2170,7 +2182,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
         }));
     }
 
-    protected processReactivateSubscription(response: HttpResponseBase): Observable<void> {
+    protected processUndoCancellation(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -2194,6 +2206,18 @@ export class SubscriptionsClient implements ISubscriptionsClient {
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -5456,12 +5480,6 @@ export interface PurityDistributionDto {
     [key: string]: any;
 }
 
-export interface ReactivateSubscriptionCommand {
-    tenantId: number;
-
-    [key: string]: any;
-}
-
 export interface RecentTenantDto {
     id: number;
     name: string;
@@ -5643,6 +5661,12 @@ export interface TwoFactorResponse {
     recoveryCodes?: string[] | null;
     isTwoFactorEnabled: boolean;
     isMachineRemembered: boolean;
+
+    [key: string]: any;
+}
+
+export interface UndoCancellationCommand {
+    tenantId: number;
 
     [key: string]: any;
 }

@@ -23,24 +23,8 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
         builder.Property(s => s.CancellationReason).HasMaxLength(1000);
 
         // Indexes for performance and uniqueness
-        // CRITICAL: "Zombi Abonelik Yok" - One tenant can only have ONE ACTIVE subscription
-        // Partial unique index: Only enforced where EndedAt IS NULL (active subscriptions)
-        // This allows multiple historical subscriptions (EndedAt != NULL) for reactivation scenarios
-        builder.HasIndex(s => s.TenantId).HasFilter("[EndedAt] IS NULL").IsUnique();
-
-        // Composite index for GetAllTenantsQuery queries
-        // Supports: Include(t => t.Subscriptions.Where(s => s.EndedAt == null))
-        // Covering index: Also supports (TenantId) and (TenantId, EndedAt) queries without additional indexes
-        // IsDescending: TenantId ASC, EndedAt ASC, StartedAt DESC (for historical subscription ordering)
-        // NOTE: OrderByDescending in query is redundant due to unique constraint (max 1 active subscription per tenant)
-        builder
-            .HasIndex(s => new
-            {
-                s.TenantId,
-                s.EndedAt,
-                s.StartedAt,
-            })
-            .IsDescending(false, false, true);
+        // One subscription per tenant, enforced by a simple unique index on TenantId.
+        builder.HasIndex(s => s.TenantId).IsUnique();
 
         // Subscription → SubscriptionPeriod relationship (1-to-many)
         // A subscription has multiple billing periods

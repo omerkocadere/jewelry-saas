@@ -5,6 +5,7 @@ using KuyumSmart.Application.Subscriptions.Create;
 using KuyumSmart.Application.Subscriptions.GetByTenant;
 using KuyumSmart.Application.Subscriptions.GetUsage;
 using KuyumSmart.Application.Subscriptions.RecordPayment;
+using KuyumSmart.Application.Subscriptions.UndoCancellation;
 using KuyumSmart.Application.Subscriptions.Update;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -23,57 +24,65 @@ public sealed class Subscriptions : EndpointGroupBase
         // ===== ADMIN ENDPOINTS (Tenant-scoped) =====
         groupBuilder
             .MapGet(GetSubscriptionByTenant, "tenant/{tenantId}")
-            .WithSummary("Get subscription details for tenant (SuperAdmin: any tenant, Admin: own tenant)")
             .Produces<SubscriptionDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapGet(GetUsage, "usage/{tenantId}")
-            .WithSummary(
-                "Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)"
-            )
             .Produces<UsageInfoDto>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // ===== PLATFORM ENDPOINTS (SuperAdmin-only) =====
         groupBuilder
             .MapPost(CreateSubscription, string.Empty)
-            .WithSummary("Create new subscription with first period (SuperAdmin only)")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder
             .MapPost(RecordPayment, "record-payment")
-            .WithSummary("Record manual payment (SuperAdmin only)")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder
             .MapPost(UpdateSubscription, "update")
-            .WithSummary("Update subscription plan and/or billing cycle (SuperAdmin only)")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder
             .MapPost(CancelSubscription, "cancel")
-            .WithSummary("Cancel subscription auto-renewal (stops auto-renewal after current period)")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+
+        groupBuilder
+            .MapPost(UndoCancellation, "undo-cancellation")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
     }
 
     // ===== ADMIN ENDPOINT HANDLERS =====
 
+    [EndpointSummary("Get subscription details for a tenant")]
+    [EndpointDescription(
+        "Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any tenant; TenantAdmin is restricted to their own tenant."
+    )]
     private static async Task<IResult> GetSubscriptionByTenant(int tenantId, IMediator mediator)
     {
         var result = await mediator.Send(new GetSubscriptionByTenantQuery(tenantId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Get current usage and plan limits")]
+    [EndpointDescription(
+        "Returns the tenant's current resource usage against their plan limits (e.g. product count, store count). SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant."
+    )]
     private static async Task<IResult> GetUsage(int tenantId, IMediator mediator)
     {
         var result = await mediator.Send(new GetUsageQuery(tenantId));
@@ -82,6 +91,10 @@ public sealed class Subscriptions : EndpointGroupBase
 
     // ===== PLATFORM ENDPOINT HANDLERS =====
 
+    [EndpointSummary("Create a new subscription for a tenant")]
+    [EndpointDescription(
+        "Creates the tenant's subscription along with its first billing period. Fails with 409 if an active subscription already exists for the tenant. SuperAdmin only."
+    )]
     private static async Task<IResult> CreateSubscription(CreateSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
@@ -91,6 +104,10 @@ public sealed class Subscriptions : EndpointGroupBase
         );
     }
 
+    [EndpointSummary("Record a manual payment for a subscription")]
+    [EndpointDescription(
+        "Records a manual payment and advances the subscription to the next billing period. SuperAdmin only."
+    )]
     private static async Task<IResult> RecordPayment(RecordPaymentCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
@@ -100,13 +117,31 @@ public sealed class Subscriptions : EndpointGroupBase
         );
     }
 
+    [EndpointSummary("Update a subscription's plan or billing cycle")]
+    [EndpointDescription(
+        "Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only."
+    )]
     private static async Task<IResult> UpdateSubscription(UpdateSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
+    [EndpointSummary("Cancel subscription auto-renewal")]
+    [EndpointDescription(
+        "Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the subscription remains active until the period expires. SuperAdmin only."
+    )]
     private static async Task<IResult> CancelSubscription(CancelSubscriptionCommand command, IMediator mediator)
+    {
+        var result = await mediator.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Undo a pending subscription cancellation")]
+    [EndpointDescription(
+        "Reverts a pending cancellation and re-enables auto-renewal for the subscription. Only valid while the subscription is still within its current billing period. SuperAdmin only."
+    )]
+    private static async Task<IResult> UndoCancellation(UndoCancellationCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

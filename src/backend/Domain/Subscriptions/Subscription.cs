@@ -19,17 +19,27 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public DateOnly StartedAt { get; set; }
 
     /// <summary>
-    /// Date when subscription was manually ended by SuperAdmin.
-    /// When set, subscription becomes immediately inactive regardless of periods.
-    /// Null means subscription is active (status computed from periods).
-    /// </summary>
-    public DateOnly? EndedAt { get; set; }
-
-    /// <summary>
-    /// Scheduled cancellation flag — set by SuperAdmin to prevent renewal.
-    /// When true, <see cref="RecordPaymentCommand" /> blocks new billing period creation.
-    /// Supplementary payments (top-ups for existing periods) are still allowed.
-    /// Transition: CancelAtPeriodEnd=true → subscription expires naturally → EndedAt set.
+    /// Scheduled cancellation flag — signals that the tenant will not be renewing.
+    /// <para>
+    /// <b>Access-level effect (manual model):</b> When <c>true</c>, the tenant's grace and suspension
+    /// windows are skipped. Once the current paid period expires (<see cref="KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod.PeriodEnd"/>)
+    /// the status transitions directly to <c>Inactive / PaymentOnly</c> without going through
+    /// <c>Overdue</c> or <c>Suspended</c>. This prevents nagging warnings for tenants who have
+    /// already decided to leave.
+    /// </para>
+    /// <para>
+    /// Other behavioral effects:
+    /// <list type="bullet">
+    ///   <item>UI: shows an "iptale planlandı" warning banner.</item>
+    ///   <item><see cref="RecordPaymentCommand" />: a new-period payment auto-resets this flag (pay-to-reactivate).</item>
+    ///   <item>Supplementary payments (top-ups for an existing period) are unaffected.</item>
+    /// </list>
+    /// To undo without a payment: use <see cref="UndoCancellationCommand" />.
+    /// </para>
+    /// <para>
+    /// When an automatic billing provider is integrated, this flag additionally signals the provider
+    /// to stop creating new periods once the current period expires.
+    /// </para>
     /// </summary>
     public bool CancelAtPeriodEnd { get; set; }
 
@@ -47,13 +57,14 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// Single source of truth for all subscription status calculations.
     ///
     /// Logic Flow:
-    /// <para>1. if (EndedAt.HasValue and date &gt;= EndedAt.Value) → Inactive</para>
-    /// <para>2. if (currentPeriod is null) → Inactive</para>
-    /// <para>3. if (!currentPeriod.IsTrial and no payments) → Inactive</para>
-    /// <para>4. date &lt;= PeriodEnd → Active</para>
-    /// <para>5. date &lt;= GracePeriodEnd → Overdue</para>
-    /// <para>6. date &lt;= Grace + Suspension → Suspended</para>
-    /// <para>7. Else → Inactive</para>
+    /// <para>1. if (currentPeriod is null) → Inactive</para>
+    /// <para>2. if (!currentPeriod.IsTrial and no payments) → Inactive</para>
+    /// <para>3. if (currentPeriod.IsTrial and date &gt; PeriodEnd) → Inactive (trials have no grace window)</para>
+    /// <para>4. if (CancelAtPeriodEnd and date &gt; PeriodEnd) → Inactive (clean exit, skip grace/suspension)</para>
+    /// <para>5. date &lt;= PeriodEnd → Active</para>
+    /// <para>6. date &lt;= GracePeriodEnd → Overdue</para>
+    /// <para>7. date &lt;= Grace + Suspension → Suspended</para>
+    /// <para>8. Else → Inactive</para>
     /// </summary>
     /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
     /// <param name="referenceDate">The date to check. Callers must provide an explicit date.</param>
@@ -61,18 +72,6 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public SubscriptionStatusSnapshot GetStatusSnapshot(int suspensionBufferDays, DateOnly referenceDate)
     {
         DateOnly date = referenceDate;
-
-        // CRITICAL: Manual cancellation by SuperAdmin - immediate inactive
-        if (EndedAt.HasValue && date >= EndedAt.Value)
-        {
-            return new SubscriptionStatusSnapshot(
-                SubscriptionStatus.Inactive,
-                AccessLevel.PaymentOnly,
-                DaysRemaining: null,
-                IsTrial: false,
-                CurrentPeriod: null
-            );
-        }
 
         var currentPeriod = GetCurrentPeriod(suspensionBufferDays, date);
         if (currentPeriod is null)
@@ -96,6 +95,35 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
                 DaysRemaining: null,
                 currentPeriod.IsTrial,
                 currentPeriod
+            );
+        }
+
+        // Trial periods have no Overdue/Suspended window — once the trial's PeriodEnd passes the subscription
+        // is immediately Inactive. GracePeriodEnd is stored but intentionally ignored for status computation.
+        // ApplyStatusFilter excludes IsTrial from Overdue/Suspended, so this must align.
+        if (currentPeriod.IsTrial && date > currentPeriod.PeriodEnd)
+        {
+            return new SubscriptionStatusSnapshot(
+                SubscriptionStatus.Inactive,
+                AccessLevel.PaymentOnly,
+                DaysRemaining: null,
+                IsTrial: true,
+                CurrentPeriod: currentPeriod
+            );
+        }
+
+        // When a tenant has explicitly chosen to cancel, skip the Overdue/Suspended warning cycle.
+        // "Cancel at period end" means the subscription ends cleanly when the paid period expires.
+        // IsTrial is always false here — the trial-expired case is handled by the earlier check above.
+        // ApplyStatusFilter mirrors this by excluding CancelAtPeriodEnd tenants from Overdue/Suspended.
+        if (CancelAtPeriodEnd && date > currentPeriod.PeriodEnd)
+        {
+            return new SubscriptionStatusSnapshot(
+                SubscriptionStatus.Inactive,
+                AccessLevel.PaymentOnly,
+                DaysRemaining: null,
+                IsTrial: false,
+                CurrentPeriod: currentPeriod
             );
         }
 

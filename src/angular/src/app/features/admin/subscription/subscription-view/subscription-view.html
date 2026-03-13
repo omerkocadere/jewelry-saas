@@ -41,6 +41,55 @@
   </div>
 }
 
+<!-- Cancel Reason Dialog -->
+<p-dialog
+  [visible]="cancelDialogVisible()"
+  (visibleChange)="cancelDialogVisible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!isCancelSubmitting()"
+  [closeOnEscape]="!isCancelSubmitting()"
+  [style]="{ width: '480px' }"
+  [header]="t('subscriptionView.cancelTitle')"
+>
+  <div class="flex flex-col gap-4 pt-2">
+    <p class="text-surface-600 text-sm">
+      {{ t('subscriptionView.cancelDescription') }}
+    </p>
+    <p-floatlabel variant="on">
+      <textarea
+        id="cancelReason"
+        pTextarea
+        rows="4"
+        [placeholder]="t('subscriptionView.cancelReasonPlaceholder')"
+        [value]="cancelReasonValue()"
+        (input)="onCancelReasonInput($event)"
+        class="w-full"
+      ></textarea>
+      <label for="cancelReason">{{ t('subscriptionView.cancelReasonLabel') }}</label>
+    </p-floatlabel>
+  </div>
+  <ng-template pTemplate="footer">
+    <div class="flex justify-end gap-2">
+      <p-button
+        [label]="t('common.cancel')"
+        severity="secondary"
+        [outlined]="true"
+        [disabled]="isCancelSubmitting()"
+        (onClick)="cancelDialogVisible.set(false)"
+      />
+      <p-button
+        [label]="t('subscriptionView.cancelButton')"
+        icon="pi pi-times"
+        severity="danger"
+        [loading]="isCancelSubmitting()"
+        (onClick)="submitCancelSubscription()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>
+
 <!-- Form submission skeleton template (DRY) -->
 <ng-template #formSubmittingSkeleton>
   <div class="space-y-4">
@@ -437,6 +486,12 @@
                     <label for="notes">{{ t('subscriptionView.notesLabel') }}</label>
                   </p-floatlabel>
 
+                  @if (subscription()?.cancelAtPeriodEnd) {
+                    <p-message severity="warn" icon="pi pi-exclamation-triangle">
+                      {{ t('subscriptionView.cancelPendingWarning') }}
+                    </p-message>
+                  }
+
                   <p-button
                     [label]="t('subscriptionView.submitPayment')"
                     icon="pi pi-check"
@@ -538,7 +593,7 @@
                     [label]="t('subscriptionView.applyChanges')"
                     icon="pi pi-check"
                     (onClick)="upgradePlan()"
-                    [disabled]="!upgradeForm.value.newPlan && !upgradeForm.value.newBillingCycle"
+                    [disabled]="!upgradeForm.value.newPlan || !upgradeForm.value.newBillingCycle"
                     styleClass="w-full"
                   />
                 </form>
@@ -547,19 +602,50 @@
 
             <!-- Tab 5: Actions (SuperAdmin only) -->
             <p-tabpanel [value]="5">
-              <div class="p-4 border border-surface-200 rounded">
-                <h4 class="font-semibold mb-2">{{ t('subscriptionView.cancelTitle') }}</h4>
-                <p class="text-sm text-surface-600 mb-3">
-                  {{ t('subscriptionView.cancelDescription') }}
-                </p>
-                <p-button
-                  [label]="t('subscriptionView.cancelButton')"
-                  icon="pi pi-times"
-                  (onClick)="cancelSubscription()"
-                  severity="danger"
-                  [outlined]="true"
-                />
-              </div>
+              @if (subscription()?.cancelAtPeriodEnd) {
+                <!-- Already scheduled for cancellation -->
+                <div class="p-4 border border-orange-200 bg-orange-50 rounded">
+                  <div class="flex items-center gap-2 mb-2">
+                    <i class="pi pi-clock text-orange-500"></i>
+                    <h4 class="font-semibold text-orange-700">
+                      {{ t('subscriptionView.cancelScheduledBadge') }}
+                    </h4>
+                  </div>
+                  <p class="text-sm text-orange-600 mb-2">
+                    {{ t('subscriptionView.cancelScheduledDescription') }}
+                  </p>
+                  @if (subscription()?.cancellationReason) {
+                    <p class="text-sm text-orange-500 italic mb-3">
+                      {{
+                        t('subscriptionView.cancelScheduledReason', {
+                          reason: subscription()?.cancellationReason,
+                        })
+                      }}
+                    </p>
+                  }
+                  <p-button
+                    [label]="t('subscriptionView.undoCancellationButton')"
+                    icon="pi pi-undo"
+                    severity="warn"
+                    [outlined]="true"
+                    (onClick)="undoCancellation()"
+                  />
+                </div>
+              } @else {
+                <div class="p-4 border border-surface-200 rounded">
+                  <h4 class="font-semibold mb-2">{{ t('subscriptionView.cancelTitle') }}</h4>
+                  <p class="text-sm text-surface-600 mb-3">
+                    {{ t('subscriptionView.cancelDescription') }}
+                  </p>
+                  <p-button
+                    [label]="t('subscriptionView.cancelButton')"
+                    icon="pi pi-times"
+                    (onClick)="cancelSubscription()"
+                    severity="danger"
+                    [outlined]="true"
+                  />
+                </div>
+              }
             </p-tabpanel>
           }
         }

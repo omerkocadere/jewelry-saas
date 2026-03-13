@@ -48,7 +48,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // CRITICAL: Database constraint guarantees only one active subscription per tenant
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
-            .WhereActiveTenant(tenantId, PeriodIncludeStrategy.All)
+            .ForTenant(tenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -113,6 +113,9 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 CurrentPeriod = currentPeriodDto,
                 Usage = usage,
                 StandardPrice = standardPrice,
+                CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
+                // CancellationReason is an internal operator note — not disclosed to TenantAdmin.
+                CancellationReason = currentUser.IsSuperAdmin ? subscription.CancellationReason : null,
             }
         );
     }

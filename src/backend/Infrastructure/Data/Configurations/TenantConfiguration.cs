@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -94,13 +95,12 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasForeignKey(s => s.TenantId)
             .OnDelete(DeleteBehavior.Restrict); // Soft delete handles cascade
 
-        // Configure Subscriptions relationship
-        // CRITICAL: One tenant can have MULTIPLE subscriptions over time (reactivation)
-        // But only ONE ACTIVE subscription (EndedAt=null) at a time - enforced by partial unique index
+        // Configure Subscription relationship
+        // One tenant has exactly ONE subscription (enforced by unique index on TenantId in SubscriptionConfiguration)
         builder
-            .HasMany(t => t.Subscriptions)
+            .HasOne(t => t.Subscription)
             .WithOne()
-            .HasForeignKey(s => s.TenantId)
+            .HasForeignKey<Subscription>(s => s.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

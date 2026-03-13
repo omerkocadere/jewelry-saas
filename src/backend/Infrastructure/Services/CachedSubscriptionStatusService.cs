@@ -1,5 +1,4 @@
 using System.Text.Json;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
@@ -85,11 +84,11 @@ public sealed class CachedSubscriptionStatusService(
 
     private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId)
     {
-        // CRITICAL: Fetch ACTIVE subscription for specific tenant
-        // Database constraint IX_Subscriptions_TenantId_Active guarantees max 1 result
+        // CRITICAL: Fetch subscription for specific tenant.
+        // The unique constraint on Subscriptions(TenantId) guarantees at most 1 result.
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
-            .WhereActiveTenant(tenantId, PeriodIncludeStrategy.All)
+            .ForTenant(tenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync();
 
         if (subscription is null)

@@ -29,4 +29,10 @@ public sealed record SubscriptionDetailDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? StandardPrice { get; init; } // Standard monthly price for current plan
+
+    /// <summary>Scheduled cancellation — subscription will not renew at period end.</summary>
+    public bool CancelAtPeriodEnd { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CancellationReason { get; init; }
 }

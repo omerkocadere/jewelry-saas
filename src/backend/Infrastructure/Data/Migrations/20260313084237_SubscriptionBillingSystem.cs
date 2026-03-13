@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class SubscriptionBillingSystem : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -212,7 +212,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Plan = table.Column<int>(type: "int", nullable: false),
                     BillingCycle = table.Column<int>(type: "int", nullable: false),
                     StartedAt = table.Column<DateOnly>(type: "date", nullable: false),
-                    EndedAt = table.Column<DateOnly>(type: "date", nullable: true),
                     CancelAtPeriodEnd = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     CancellationReason = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -697,14 +696,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "IX_Subscriptions_TenantId",
                 table: "Subscriptions",
                 column: "TenantId",
-                unique: true,
-                filter: "[EndedAt] IS NULL");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Subscriptions_TenantId_EndedAt_StartedAt",
-                table: "Subscriptions",
-                columns: new[] { "TenantId", "EndedAt", "StartedAt" },
-                descending: new[] { false, false, true });
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantCategorySettings_CategoryId",

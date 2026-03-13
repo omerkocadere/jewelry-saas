@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Subscriptions.Common;
-using KuyumSmart.Application.Subscriptions.Events;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Subscriptions.Update;
@@ -29,14 +28,13 @@ public sealed record UpdateSubscriptionCommand(int TenantId, SubscriptionPlan Ne
 
 public sealed class UpdateSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
-    IPublisher publisher,
-    ILogger<UpdateSubscriptionCommandHandler> logger
+    ISubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<UpdateSubscriptionCommand>
 {
     public async Task<Result> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)
     {
         var subscription = await dbContext
-            .Subscriptions.WhereActiveTenant(request.TenantId, PeriodIncludeStrategy.None)
+            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (subscription is null)
@@ -56,19 +54,7 @@ public sealed class UpdateSubscriptionCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Best-effort: subscription update is already committed; publish failure must not surface as command failure.
-        try
-        {
-            await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(
-                ex,
-                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after updating subscription",
-                request.TenantId
-            );
-        }
+        await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 
         return Result.Success();
     }

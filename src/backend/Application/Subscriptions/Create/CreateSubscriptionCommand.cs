@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
-using KuyumSmart.Application.Subscriptions.Events;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;
@@ -17,7 +16,7 @@ public sealed record CreateSubscriptionCommand(
 public sealed class CreateSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> options,
-    IPublisher publisher,
+    ISubscriptionStatusChangeNotifier statusChangeNotifier,
     TimeProvider timeProvider
 ) : ICommandHandler<CreateSubscriptionCommand, int>
 {
@@ -25,19 +24,18 @@ public sealed class CreateSubscriptionCommandHandler(
 
     public async Task<Result<int>> Handle(CreateSubscriptionCommand request, CancellationToken cancellationToken)
     {
-        // CRITICAL: "Zombi Abonelik Yok" - Check if tenant already has an ACTIVE subscription
-        // Active = EndedAt is null (not cancelled)
-        // Database constraint IX_Subscriptions_TenantId_Active enforces single active subscription
-        var existingSubscription = await dbContext
-            .Subscriptions.WhereActiveTenant(request.TenantId, PeriodIncludeStrategy.None)
+        // The unique constraint on Subscriptions(TenantId) enforces one subscription per tenant.
+        // A second subscription must never be created for the same tenant.
+        var subscriptionExists = await dbContext
+            .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .AnyAsync(cancellationToken);
 
-        if (existingSubscription)
+        if (subscriptionExists)
         {
-            return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasActiveSubscription);
+            return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasSubscription);
         }
 
-        var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().Date);
+        var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
         var subscription = new Subscription
         {
@@ -71,8 +69,7 @@ public sealed class CreateSubscriptionCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Invalidate cache
-        await publisher.Publish(new SubscriptionStatusChangedEvent(request.TenantId), cancellationToken);
+        await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 
         return Result.Success(subscription.Id);
     }
