@@ -111,21 +111,26 @@ const KuyumPreset = definePreset(Aura, {
     },
   },
   semantic: {
+    // Monotonic gold scale anchored on brand color #F2B749 (H38°, S86%, L61%).
+    // 50–400: tints, selections, highlights. 500: primary actions. 600–950: hover, pressed, accents.
     primary: {
-      50: '#fffce8',
-      100: '#fdf5cc',
-      200: '#faeaa0',
-      300: '#F2D785',
-      400: '#e4c250',
-      500: '#D9AE30',
-      600: '#c49028',
-      700: '#BF751B',
-      800: '#A64F03',
-      900: '#7a3902',
-      950: '#3d1b01',
+      50: '#fffbf2',
+      100: '#fef2d6',
+      200: '#fde1a3',
+      300: '#faca6a',
+      400: '#f7bd50',
+      500: '#F2B749', // Brand Gold ✦
+      600: '#d9961e',
+      700: '#b87710',
+      800: '#8c590a',
+      900: '#5e3a06',
+      950: '#301d03',
     },
     colorScheme: {
       light: {
+        primary: {
+          contrastColor: '{primary.900}', // gold bg needs dark label (#F2B749 vs white = 1.80:1; vs 900 = 5.3:1)
+        },
         surface: {
           0: '#ffffff',
           50: '#f8fafc',
