@@ -1,6 +1,5 @@
 using Amazon.S3;
 using Amazon.S3.Model;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
@@ -16,7 +15,7 @@ namespace KuyumSmart.Infrastructure.Services;
 /// Manages product images in AWS S3: validates, resizes to 4 variants (max 100 / 400 / 800px longest-side + original),
 /// strips EXIF, converts to JPEG, uploads in parallel, and returns the key prefix.
 /// Aspect ratio is always preserved — no cropping or padding.
-/// Key pattern: <c>{tenantId}/products/{productId}/{imageId}_{size}.jpg</c>
+/// Key pattern: <c>product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
 /// </summary>
 public class S3ImageService(
     IAmazonS3 s3Client,
@@ -80,7 +79,7 @@ public class S3ImageService(
             image.Metadata.ExifProfile = null;
 
             // 5. Generate S3 key prefix
-            var keyPrefix = $"{tenantId}/products/{productId}/{imageId}";
+            var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";
 
             // 6. Create thumbnails and upload in parallel
             List<Task<Result>> uploadTasks =
@@ -227,7 +226,7 @@ public class S3ImageService(
 
     /// <summary>
     /// Extracts image key prefix from S3 object key.
-    /// Example: "5/products/123/abc_small.jpg" → "5/products/123/abc"
+    /// Example: "product-images/5/123/abc_small.jpg" → "product-images/5/123/abc"
     /// </summary>
     private static string ExtractImageKeyFromS3Key(string s3Key)
     {

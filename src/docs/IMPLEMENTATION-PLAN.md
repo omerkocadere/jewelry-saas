@@ -45,7 +45,7 @@
 
 ### Infrastructure
 
-- **AWS S3**: Image storage (`kuyumsmart-images` bucket)
+- **AWS S3**: Image storage (`kuyumsmart` bucket, `product-images/` folder)
 - **CloudFront**: Global CDN distribution
 - **Rate Limiting**: 100 req/min per IP (anonymous endpoints)
 
@@ -642,7 +642,7 @@ features/settings/
     "Profile": "default",
     "Region": "eu-central-1",
     "S3": {
-      "BucketName": "kuyumsmart-images",
+      "BucketName": "kuyumsmart",
       "AccessKey": "<FROM_USER_SECRETS>",
       "SecretKey": "<FROM_USER_SECRETS>"
     },
@@ -662,15 +662,15 @@ features/settings/
 ### S3 Bucket Structure
 
 ```
-kuyumsmart-images/
-  ├── 1/                     (tenantId)
-  │   ├── products/
-  │   │   ├── 1/             (productId)
-  │   │   │   ├── abc123_original.jpg
-  │   │   │   ├── abc123_medium.jpg
-  │   │   │   └── abc123_small.jpg
-  │   ├── logos/
-  │   │   └── logo.png
+kuyumsmart/
+  └── product-images/
+        ├── 1/                     (tenantId)
+        │   └── products/
+        │       └── 1/             (productId)
+        │           ├── abc123_original.jpg
+        │           ├── abc123_large.jpg
+        │           ├── abc123_medium.jpg
+        │           └── abc123_small.jpg
 ```
 
 ### CloudFront Configuration
@@ -747,17 +747,18 @@ The SuperAdmin Impersonation feature allows platform administrators to temporari
 
 Location: `Domain/Users/ImpersonationErrors.cs`
 
-```csharp
 public static class ImpersonationErrors
 {
-    // Authorization errors
-    public static readonly Error NotSuperAdmin = Error.Forbidden(
-        "Impersonation.NotSuperAdmin",
-        "Only SuperAdmin users can impersonate other users.");
+// Authorization errors
+public static readonly Error NotSuperAdmin = Error.Forbidden(
+"Impersonation.NotSuperAdmin",
+"Only SuperAdmin users can impersonate other users.");
 
     public static readonly Error CannotImpersonateSuperAdmin = Error.Forbidden(
         "Impersonation.CannotImpersonateSuperAdmin",
         "Cannot impersonate another SuperAdmin.");
+
+```
 
     // Validation errors
     public static readonly Error UserNotFound = Error.NotFound(
