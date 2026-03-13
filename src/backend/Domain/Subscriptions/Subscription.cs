@@ -31,10 +31,10 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// Other behavioral effects:
     /// <list type="bullet">
     ///   <item>UI: shows an "iptale planlandı" warning banner.</item>
-    ///   <item><see cref="RecordPaymentCommand" />: a new-period payment auto-resets this flag (pay-to-reactivate).</item>
+    ///   <item>RecordPayment command: a new-period payment auto-resets this flag (pay-to-reactivate).</item>
     ///   <item>Supplementary payments (top-ups for an existing period) are unaffected.</item>
     /// </list>
-    /// To undo without a payment: use <see cref="UndoCancellationCommand" />.
+    /// To undo without a payment: use the UndoCancellation command.
     /// </para>
     /// <para>
     /// When an automatic billing provider is integrated, this flag additionally signals the provider

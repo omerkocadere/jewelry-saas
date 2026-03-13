@@ -166,7 +166,7 @@ features/settings/
 - [x] Implement `S3ImageService` using AWSSDK.S3
   - Upload with ACL public-read
   - Generate 4 sizes: small (100x100), medium (400x400), large (800x800), original
-  - Store with keys: `{tenantId}/products/{productId}/{imageId}_{size}.jpg`
+  - Store with keys: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
   - Return S3 URLs
 - [x] Create `IShortCodeService` interface (Encode, Decode)
 - [x] Implement `ShortCodeService` using Sqids
@@ -664,14 +664,15 @@ features/settings/
 ```
 kuyumsmart/
   └── product-images/
-        ├── 1/                     (tenantId)
-        │   └── products/
-        │       └── 1/             (productId)
-        │           ├── abc123_original.jpg
-        │           ├── abc123_large.jpg
-        │           ├── abc123_medium.jpg
-        │           └── abc123_small.jpg
+        └── 1/                     (tenantId)
+            └── 1/                 (productId)
+                ├── abc123_original.jpg
+                ├── abc123_large.jpg
+                ├── abc123_medium.jpg
+                └── abc123_small.jpg
 ```
+
+> Key pattern: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
 
 ### CloudFront Configuration
 
@@ -747,18 +748,17 @@ The SuperAdmin Impersonation feature allows platform administrators to temporari
 
 Location: `Domain/Users/ImpersonationErrors.cs`
 
+```csharp
 public static class ImpersonationErrors
 {
-// Authorization errors
-public static readonly Error NotSuperAdmin = Error.Forbidden(
-"Impersonation.NotSuperAdmin",
-"Only SuperAdmin users can impersonate other users.");
+    // Authorization errors
+    public static readonly Error NotSuperAdmin = Error.Forbidden(
+        "Impersonation.NotSuperAdmin",
+        "Only SuperAdmin users can impersonate other users.");
 
     public static readonly Error CannotImpersonateSuperAdmin = Error.Forbidden(
         "Impersonation.CannotImpersonateSuperAdmin",
         "Cannot impersonate another SuperAdmin.");
-
-```
 
     // Validation errors
     public static readonly Error UserNotFound = Error.NotFound(

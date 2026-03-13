@@ -1685,7 +1685,7 @@ dbContext.Subscriptions
 
 // WRONG: Never create a second subscription for the same tenant
 dbContext.Subscriptions.Add(new Subscription { TenantId = existingTenantId, ... });
-// ❌ Will throw UniqueConstraintException — unique index on TenantId
+// ❌ Will fail with DbUpdateException (unique constraint violation on TenantId)
 ```
 
 ### Files with ForTenant (Implementation)

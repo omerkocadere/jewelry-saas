@@ -93,7 +93,7 @@ public sealed class Subscriptions : EndpointGroupBase
 
     [EndpointSummary("Create a new subscription for a tenant")]
     [EndpointDescription(
-        "Creates the tenant's subscription along with its first billing period. Fails with 409 if an active subscription already exists for the tenant. SuperAdmin only."
+        "Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already exists for the tenant. SuperAdmin only."
     )]
     private static async Task<IResult> CreateSubscription(CreateSubscriptionCommand command, IMediator mediator)
     {
@@ -139,7 +139,7 @@ public sealed class Subscriptions : EndpointGroupBase
 
     [EndpointSummary("Undo a pending subscription cancellation")]
     [EndpointDescription(
-        "Reverts a pending cancellation and re-enables auto-renewal for the subscription. Only valid while the subscription is still within its current billing period. SuperAdmin only."
+        "Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the subscription has CancelAtPeriodEnd set. SuperAdmin only."
     )]
     private static async Task<IResult> UndoCancellation(UndoCancellationCommand command, IMediator mediator)
     {
