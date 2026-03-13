@@ -27,7 +27,7 @@ public class GetAllTenantsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetUtcToday();
 
         // suspensionCutoff is N days in the past (today − N).
         // Business rule: "Suspended" if GracePeriodEnd < today AND today ≤ GracePeriodEnd + N
@@ -41,7 +41,7 @@ public class GetAllTenantsQueryHandler(
 
         // Build query with filtered eager loading
         var query = dbContext
-            .Tenants.Include(t => t.Subscription!)
+            .Tenants.Include(t => t.Subscription)
                 .ThenInclude(s => s.Periods.Where(p => p.PeriodStart <= today && p.GracePeriodEnd >= suspensionCutoff))
                     .ThenInclude(p => p.Payments)
             .WhereIf(
@@ -55,7 +55,7 @@ public class GetAllTenantsQueryHandler(
         // Filter by subscription plan
         if (request.SubscriptionPlan.HasValue)
         {
-            query = query.Where(t => t.Subscription != null && t.Subscription.Plan == request.SubscriptionPlan.Value);
+            query = query.Where(t => t.Subscription.Plan == request.SubscriptionPlan.Value);
         }
 
         // Filter by subscription status
@@ -96,11 +96,8 @@ public class GetAllTenantsQueryHandler(
         );
     }
 
-    private SubscriptionStatusDto? MapSubscriptionStatus(Subscription? subscription, DateOnly today)
+    private SubscriptionStatusDto MapSubscriptionStatus(Subscription subscription, DateOnly today)
     {
-        if (subscription is null)
-            return null;
-
         var snapshot = subscription.GetStatusSnapshot(_subscriptionOptions.SuspensionPeriodDays, today);
 
         return new SubscriptionStatusDto
@@ -140,8 +137,7 @@ public class GetAllTenantsQueryHandler(
     {
         // CancelAtPeriodEnd does not affect Active — tenant remains Active until PeriodEnd.
         return query.Where(t =>
-            t.Subscription != null
-            && t.Subscription.Periods.Any(p =>
+            t.Subscription.Periods.Any(p =>
                 p.PeriodStart <= today && today <= p.PeriodEnd && (p.IsTrial || p.Payments.Any())
             )
         );
@@ -151,8 +147,7 @@ public class GetAllTenantsQueryHandler(
     {
         // Cancelled tenants skip Overdue window (clean exit).
         return query.Where(t =>
-            t.Subscription != null
-            && !t.Subscription.CancelAtPeriodEnd
+            !t.Subscription.CancelAtPeriodEnd
             && t.Subscription.Periods.Any(p =>
                 p.PeriodEnd < today && today <= p.GracePeriodEnd && p.Payments.Any() && !p.IsTrial
             )
@@ -167,8 +162,7 @@ public class GetAllTenantsQueryHandler(
     {
         // Cancelled tenants skip Suspended window (clean exit).
         return query.Where(t =>
-            t.Subscription != null
-            && !t.Subscription.CancelAtPeriodEnd
+            !t.Subscription.CancelAtPeriodEnd
             && t.Subscription.Periods.Any(p =>
                 p.GracePeriodEnd < today
                 && p.GracePeriodEnd >= suspensionCutoff // ↔ today ≤ GracePeriodEnd + N
@@ -185,23 +179,19 @@ public class GetAllTenantsQueryHandler(
     )
     {
         return query.Where(t =>
-            // Inactive = no subscription, OR not in Active window AND not in Overdue/Suspended window.
-            t.Subscription == null
-            || (
-                // Not in Active coverage.
-                !t.Subscription.Periods.Any(p =>
-                    p.PeriodStart <= today && today <= p.PeriodEnd && (p.IsTrial || p.Payments.Any())
-                )
-                // AND either clean-cancelled, or outside Overdue/Suspended coverage too.
-                && (
-                    t.Subscription.CancelAtPeriodEnd
-                    || !t.Subscription.Periods.Any(p =>
-                        // p.PeriodStart <= today is implied by p.PeriodEnd < today (PeriodStart ≤ PeriodEnd)
-                        p.PeriodEnd < today
-                        && p.GracePeriodEnd >= suspensionCutoff // ↔ today ≤ GracePeriodEnd + N: still in window → NOT inactive
-                        && p.Payments.Any()
-                        && !p.IsTrial
-                    )
+            // Inactive = not in Active window AND not in Overdue/Suspended window.
+            !t.Subscription.Periods.Any(p =>
+                p.PeriodStart <= today && today <= p.PeriodEnd && (p.IsTrial || p.Payments.Any())
+            )
+            // AND either clean-cancelled, or outside Overdue/Suspended coverage too.
+            && (
+                t.Subscription.CancelAtPeriodEnd
+                || !t.Subscription.Periods.Any(p =>
+                    // p.PeriodStart <= today is implied by p.PeriodEnd < today (PeriodStart ≤ PeriodEnd)
+                    p.PeriodEnd < today
+                    && p.GracePeriodEnd >= suspensionCutoff // ↔ today ≤ GracePeriodEnd + N: still in window → NOT inactive
+                    && p.Payments.Any()
+                    && !p.IsTrial
                 )
             )
         );

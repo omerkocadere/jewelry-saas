@@ -35,7 +35,7 @@ public sealed class CreateSubscriptionCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasSubscription);
         }
 
-        var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var now = timeProvider.GetUtcToday();
 
         var subscription = new Subscription
         {

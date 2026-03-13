@@ -36,7 +36,11 @@ public static class SubscriptionQueryExtensions
             PeriodIncludeStrategy.All => filteredQuery
                 .Include(s => s.Periods.OrderBy(p => p.PeriodStart))
                     .ThenInclude(p => p.Payments),
-            _ => throw new ArgumentOutOfRangeException(nameof(includePeriods), includePeriods, null),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(includePeriods),
+                includePeriods,
+                "Unknown PeriodIncludeStrategy value."
+            ),
         };
     }
 }

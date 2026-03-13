@@ -1,4 +1,5 @@
 using System.Text.Json;
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
@@ -104,7 +105,7 @@ public sealed class CachedSubscriptionStatusService(
             };
         }
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = timeProvider.GetUtcToday();
         var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, today);
 
         return new SubscriptionStatusDto

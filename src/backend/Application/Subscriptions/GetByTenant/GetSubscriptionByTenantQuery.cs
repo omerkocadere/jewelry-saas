@@ -66,7 +66,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);
 
-        var now = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var now = timeProvider.GetUtcToday();
 
         // Compute status snapshot in single call - contains everything we need
         var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, now);

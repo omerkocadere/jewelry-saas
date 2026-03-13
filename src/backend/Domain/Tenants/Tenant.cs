@@ -43,5 +43,5 @@ public class Tenant : FullAuditableEntity<int>
     /// Each tenant has exactly ONE subscription for its entire lifetime (enforced by unique index).
     /// Status is computed from periods — never stored.
     /// </summary>
-    public virtual Subscription? Subscription { get; set; }
+    public virtual Subscription Subscription { get; set; } = null!;
 }

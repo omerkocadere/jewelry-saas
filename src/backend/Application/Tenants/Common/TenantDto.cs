@@ -17,7 +17,7 @@ public record TenantDto
     public int UserCount { get; init; }
 
     /// <summary>
-    /// Current active subscription (null if no subscription exists)
+    /// Subscription status snapshot. Every tenant has exactly one subscription.
     /// </summary>
-    public SubscriptionStatusDto? Subscription { get; init; }
+    public required SubscriptionStatusDto Subscription { get; init; }
 }
