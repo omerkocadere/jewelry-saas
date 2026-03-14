@@ -4,7 +4,7 @@
  */
 
 /** Demo product short codes */
-export const DEMO_SHORT_CODES: readonly string[] = ['1', '2', '3', '4', '5'];
+export const DEMO_SHORT_CODES: readonly string[] = ['wv6njn2umz', 'pnyndfn3yq'];
 
 /** Demo product type with label */
 export interface DemoProduct {

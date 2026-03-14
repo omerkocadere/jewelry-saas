@@ -26,7 +26,7 @@ export class Landing {
 
   /** Generate full URL for a demo product */
   getProductUrl(shortCode: string): string {
-    return `${this.baseUrl}/demo?sc=${shortCode}`;
+    return `${this.baseUrl}/product/${shortCode}`;
   }
 
   /**

@@ -15,9 +15,9 @@ Do this every time you are working with a language, framework, library etc. Neve
 
 After completing your implementation, you MUST invoke all four agents **simultaneously in parallel** — Opus, Sonnet, Codex, Gemini.
 
-Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Must NOT modify code.
+Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Focus on realistic, high-impact issues — avoid theoretical or highly unlikely scenarios. Must NOT modify code.
 
-Incorporate recommendations at your discretion. Be pragmatic, not dogmatic; if a recommendation conflicts with simplicity or introduces premature abstraction, reject it. Document what you accepted, what you rejected, and why. Final decision is yours.
+Incorporate recommendations at your discretion. Be pragmatic, not dogmatic — if a recommendation conflicts with simplicity or introduces premature abstraction, reject it. Document what you accepted, what you rejected, and why. Final decision is yours.
 
 ## Finish
 

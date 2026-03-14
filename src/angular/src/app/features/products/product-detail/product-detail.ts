@@ -58,7 +58,7 @@ export class ProductDetail {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
-  readonly themeService = inject(ThemeService);
+  protected readonly themeService = inject(ThemeService);
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity

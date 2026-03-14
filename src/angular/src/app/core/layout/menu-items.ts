@@ -46,6 +46,12 @@ export function getMenuItems(
       description: t('nav.desc.products'),
       routerLink: '/products',
     },
+    {
+      label: t('nav.kiosk'),
+      icon: 'pi pi-qrcode',
+      description: t('nav.desc.kiosk'),
+      routerLink: '/kiosk',
+    },
   ];
 
   // Tenant Management menu for Admin role (with nested children)
