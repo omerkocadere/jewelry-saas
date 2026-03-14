@@ -5,7 +5,6 @@ import { injectT } from '@core/i18n';
 import { ProblemDetails } from '@core/api/api-client';
 import { ErrorCodes } from '@core/constants';
 import { ToastHelper } from '@core/services';
-import { SessionStore } from '@core/state';
 import { GlobalDialogHelper, ErrorStore } from '@core/ui';
 
 @Injectable({ providedIn: 'root' })
@@ -13,12 +12,30 @@ export class ApiErrorHandlerService {
   private readonly msg = inject(ToastHelper);
   private readonly dialog = inject(GlobalDialogHelper);
   private readonly errorStore = inject(ErrorStore);
-  private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   readonly #t = injectT();
 
-  // Config for auth paths (can be taken from environment if needed)
-  private readonly AUTH_PATHS = ['/identity', '/register'] as const;
+  /**
+   * Returns true when the URL is a credential endpoint where errors must NOT
+   * show a toast — the caller (login/register form) handles the error itself.
+   *
+   *  /api/Users/identity/* → login, logout, security stamp (MapIdentityApi)
+   *  /api/Users/register   → user registration
+   *
+   * Uses URL parsing so substring matches like "/register-device" cannot cause
+   * false positives (same strategy as isIdentityEndpoint in auth.interceptor).
+   *
+   * NOTE: 401 redirect is NOT handled here — auth.interceptor owns that entirely
+   * via authService.logout(). This service only suppresses toasts for credential flows.
+   */
+  private isCredentialEndpoint(url: string): boolean {
+    try {
+      const path = new URL(url, location.origin).pathname;
+      return path.startsWith('/api/Users/identity/') || path === '/api/Users/register';
+    } catch {
+      return false;
+    }
+  }
 
   public handle(
     error: HttpErrorResponse,
@@ -26,7 +43,7 @@ export class ApiErrorHandlerService {
     url: string,
     suppressToast: boolean,
   ): void {
-    const isAccountRequest = this.AUTH_PATHS.some((path) => url.includes(path));
+    const isAccountRequest = this.isCredentialEndpoint(url);
     const title = parsedBody.title || 'Error';
     const detail = parsedBody.detail || error.message;
 
@@ -44,8 +61,11 @@ export class ApiErrorHandlerService {
         break;
 
       case HttpStatusCode.Unauthorized: // 401
-        this.session.clearSession();
-        this.router.navigate(['/login']);
+        // auth.interceptor is the sole owner of 401 → logout → redirect.
+        // It runs AFTER this interceptor in the response chain and calls
+        // authService.logout() which does the full: clearSession + navigate(['/login'])
+        // + apiClient.logout() + cross-tab broadcast.
+        // Doing anything here would be a double-action with an incomplete logout.
         break;
 
       case HttpStatusCode.PaymentRequired: // 402
@@ -60,10 +80,7 @@ export class ApiErrorHandlerService {
           // Suspended user tried to write (POST/PUT/DELETE)
           // DON'T redirect - user can still view data (GET requests allowed)
           // Show toast message explaining write operations are disabled
-          showToast(
-            this.#t('errors.suspendedWrite'),
-            this.#t('errors.restrictedAccess'),
-          );
+          showToast(this.#t('errors.suspendedWrite'), this.#t('errors.restrictedAccess'));
         } else {
           // Generic 403 - access denied (not subscription-related)
           showToast('Bu işlem için yetkiniz yok.', title);

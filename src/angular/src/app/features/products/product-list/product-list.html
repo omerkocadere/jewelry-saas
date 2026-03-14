@@ -463,10 +463,6 @@
     (saved)="onProductSaved()"
   />
 
-  <!-- Product Detail Modal -->
-  <app-product-detail
-    [shortCode]="selectedProductShortCode()"
-    [isModal]="true"
-    [(visible)]="detailDialogVisible"
-  />
+  <!-- Product Detail Drawer -->
+  <app-product-detail [shortCode]="selectedProductShortCode()" [(visible)]="detailDialogVisible" />
 </div>

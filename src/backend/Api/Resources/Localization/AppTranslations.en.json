@@ -1,4 +1,7 @@
 {
+  "Product.AccessWarning.Draft": "Product is in Draft status and not accessible to the public.",
+  "Product.AccessWarning.NotPublic": "Product is not marked as public.",
+  "Product.AccessWarning.TenantDisabled": "The store does not allow public products.",
   "Product.GetById.NotFound": "Product not found.",
   "Product.GetByShortCode.NotFound": "No product found for the specified short code.",
   "Product.GetByShortCodeDemo.NotFound": "No product found for the specified short code.",

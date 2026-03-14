@@ -247,6 +247,8 @@
   "productDetail.exchangeRate": "Exchange Rate",
   "productDetail.weight": "Weight",
   "productDetail.costPerGram": "Cost (per g)",
+  "productDetail.priceLabel": "Price",
+  "productDetail.noImage": "No image",
   "productTrash.title": "Trash",
   "productTrash.subtitle": "Deleted products can be restored within 30 days",
   "productTrash.searchPlaceholder": "Enter product code",

@@ -126,11 +126,12 @@ internal sealed class GetProductByShortCodeQueryHandler(
         );
 
         // Price calculation: TRY first, then convert to tenant's display currency
+        // ProfitMargin is guaranteed non-null here because dto is mapped from the entity (before security stripping)
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
             dto.Cost,
             dto.WeightInGrams,
             goldRate,
-            dto.ProfitMargin,
+            dto.ProfitMargin ?? 0,
             tenantCurrency,
             currencyRate
         );
@@ -144,6 +145,12 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // Security: never expose tenant name in public API responses
         dto.TenantName = null;
         dto.IsOwner = isOwner;
+
+        // Security: profit margin is commercially sensitive; expose only to product owner.
+        if (!isOwner && !isSuperAdmin)
+        {
+            dto.ProfitMargin = null;
+        }
 
         if (isOwner)
         {
@@ -179,18 +186,22 @@ internal sealed class GetProductByShortCodeQueryHandler(
         return product is { State: ProductState.Active, IsPublic: true, Tenant.AllowPublicProducts: true };
     }
 
-    private static List<string> GetOwnerWarnings(Product product)
+    private List<string> GetOwnerWarnings(Product product)
     {
-        var warnings = new List<string>();
+        List<string> warnings = [];
 
         if (product.State == ProductState.Draft)
-            warnings.Add("Ürün Taslak durumunda ve halka açık erişime kapalı.");
+            warnings.Add(
+                localizer["Product.AccessWarning.Draft", "Product is in Draft status and not accessible to the public."]
+            );
 
         if (!product.IsPublic)
-            warnings.Add("Ürün gizli olarak işaretlenmiş ve halka açık erişime kapalı.");
+            warnings.Add(localizer["Product.AccessWarning.NotPublic", "Product is not marked as public."]);
 
         if (product.Tenant is { AllowPublicProducts: false })
-            warnings.Add("Mağaza yönetimi halka açık ürün erişimini devre dışı bırakmış.");
+            warnings.Add(
+                localizer["Product.AccessWarning.TenantDisabled", "The store does not allow public products."]
+            );
 
         return warnings;
     }

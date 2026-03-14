@@ -9,14 +9,16 @@ import { LanguageService } from '@core/i18n';
 export class AppCurrencyPipe implements PipeTransform {
   private readonly locale = inject(LanguageService).currentLang;
 
-  transform(value: number | null | undefined, currencyCode?: string | null): string {
+  transform(value: string | number | null | undefined, currencyCode?: string | null): string {
     if (value == null) return '';
+    const num = typeof value === 'string' ? Number(value) : value;
+    if (Number.isNaN(num)) return '';
     return new Intl.NumberFormat(this.locale(), {
       style: 'currency',
       currency: currencyCode ?? 'TRY',
       currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }).format(value);
+    }).format(num);
   }
 }

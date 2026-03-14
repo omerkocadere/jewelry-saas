@@ -1,4 +1,7 @@
 {
+  "Product.AccessWarning.Draft": "Ürün Taslak durumunda ve herkese açık erişime kapalı.",
+  "Product.AccessWarning.NotPublic": "Ürün herkese açık olarak işaretlenmemiş.",
+  "Product.AccessWarning.TenantDisabled": "Mağaza herkese açık ürünlere izin vermiyor.",
   "Product.GetById.NotFound": "Ürün bulunamadı.",
   "Product.GetByShortCode.NotFound": "Belirtilen kısa kod için ürün bulunamadı.",
   "Product.GetByShortCodeDemo.NotFound": "Belirtilen kısa kod için ürün bulunamadı.",

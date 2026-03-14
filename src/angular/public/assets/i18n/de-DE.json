@@ -247,6 +247,8 @@
   "productDetail.exchangeRate": "Wechselkurs",
   "productDetail.weight": "Gewicht",
   "productDetail.costPerGram": "Kosten (pro g)",
+  "productDetail.priceLabel": "Preis",
+  "productDetail.noImage": "Kein Bild",
   "productTrash.title": "Papierkorb",
   "productTrash.subtitle": "Gelöschte Produkte können innerhalb von 30 Tagen wiederhergestellt werden",
   "productTrash.searchPlaceholder": "Produktcode eingeben",

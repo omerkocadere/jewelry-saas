@@ -39,7 +39,7 @@ internal sealed class GetProductByIdQueryHandler(
             product.Cost,
             product.WeightInGrams,
             goldRate,
-            product.ProfitMargin,
+            product.ProfitMargin ?? 0,
             displayCurrency,
             currencyRate
         );

@@ -247,6 +247,8 @@
   "productDetail.exchangeRate": "Kur",
   "productDetail.weight": "Ağırlık",
   "productDetail.costPerGram": "Maliyet (gr)",
+  "productDetail.priceLabel": "Fiyat",
+  "productDetail.noImage": "Görsel yok",
   "productTrash.title": "Çöp Kutusu",
   "productTrash.subtitle": "Silinen ürünler 30 gün boyunca geri yüklenebilir",
   "productTrash.searchPlaceholder": "Ürün kodu girin",
