@@ -8,8 +8,8 @@ import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
+import { ButtonModule } from 'primeng/button';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
 import { throwError } from 'rxjs';
@@ -170,9 +170,9 @@ export class ProductDetail {
    * also navigates back in browser history so the user is not left on a blank page.
    */
   /**
-   * Closes the drawer visually. PrimeNG's hide() fires onHide but doesn't animate;
-   * setting [visible]=false runs the leave animation correctly (calls hide(false) after).
-   * Navigation is handled here explicitly — onHide does not fire on this path.
+   * Closes the drawer by setting visible to false.
+   * hide() alone doesn't emit visibleChange, causing Angular to re-open the drawer.
+   * Backdrop animation is disabled via CSS so this is instant.
    */
   close(): void {
     this.visible.set(false);

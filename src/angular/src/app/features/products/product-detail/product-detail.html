@@ -8,7 +8,7 @@
   <ng-template #headless>
     <div class="flex flex-col h-full bg-neutral-950 overflow-hidden">
       <!-- ─── Header ─── -->
-      <header class="flex items-center justify-between px-6 h-18">
+      <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
         <div class="flex items-center gap-3 min-w-0">
           <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
           <svg
@@ -44,7 +44,7 @@
 
       <!-- ─── Gold Divider ─── -->
       <div
-        class="flex items-center justify-center h-10 shrink-0 text-center tracking-[0.25em] font-light text-3xl uppercase truncate"
+        class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
         style="
           background: linear-gradient(
             90deg,
@@ -195,7 +195,7 @@
         <div class="flex flex-col lg:flex-row min-h-full">
           <!-- ─── Left: Image Gallery ─── -->
           <div
-            class="lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-6 lg:p-10 bg-neutral-950"
+            class="lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10 bg-neutral-950"
           >
             @if (images().length > 0) {
               <p-galleria
@@ -263,13 +263,13 @@
           ></div>
 
           <!-- ─── Right: Product Info ─── -->
-          <div class="lg:w-1/2 flex flex-col p-6 lg:p-10 gap-4">
+          <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-3 xl:gap-4">
             <!-- Category + Code + Store -->
             <div>
-              <p class="text-xs text-primary-400/60 tracking-[0.3em] uppercase font-medium mb-2">
+              <p class="text-xs text-primary-400/60 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2">
                 {{ p.categoryName }}
               </p>
-              <h2 class="text-4xl lg:text-5xl font-light text-white leading-tight mb-1">
+              <h2 class="text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-tight mb-1">
                 {{ p.code }}
               </h2>
               <p class="text-xs text-white/30 tracking-widest uppercase mt-1">
@@ -281,7 +281,7 @@
             @if (p.description) {
               <div>
                 <p
-                  class="text-[10px] text-primary-400/60 uppercase tracking-[0.2em] font-medium mb-3"
+                  class="text-[10px] text-primary-400/60 uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3"
                 >
                   {{ t('productDetail.descriptionLabel') }}
                 </p>
@@ -290,8 +290,8 @@
             }
 
             <!-- Specs Grid -->
-            <div class="border-t border-b border-white/20 py-8">
-              <div class="grid grid-cols-2 gap-x-8 gap-y-6">
+            <div class="border-t border-b border-white/20 py-4 xl:py-8">
+              <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
                 @for (item of productDetails(); track item.label) {
                   <div>
                     <span
@@ -299,7 +299,7 @@
                     >
                       {{ item.label }}
                     </span>
-                    <span class="text-base text-white font-light">
+                    <span class="text-sm xl:text-base text-white font-light">
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
@@ -319,11 +319,11 @@
 
             <!-- Price -->
             <div>
-              <p class="text-[9px] text-white/30 uppercase tracking-[0.3em] mb-3 font-medium">
+              <p class="text-[9px] text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium">
                 {{ t('productDetail.priceLabel') }}
               </p>
               <div
-                class="text-5xl lg:text-6xl font-light leading-none"
+                class="text-4xl lg:text-5xl xl:text-6xl font-light leading-none"
                 style="
                   font-family: Georgia, 'Times New Roman', serif;
                   background: linear-gradient(90deg, #aa8c2c 0%, #d4af37 50%, #aa8c2c 100%);
