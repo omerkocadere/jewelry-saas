@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
@@ -54,6 +54,7 @@ export class ProductDetail {
   private readonly client = inject(ProductsClient);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -191,6 +192,11 @@ export class ProductDetail {
     if (this.activatedRoute.snapshot.params['shortCode'] != null) {
       this.location.back();
     }
+  }
+
+  goHome(): void {
+    this.visible.set(false);
+    this.router.navigate(['/home']);
   }
 
   openEditDialog(): void {

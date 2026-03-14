@@ -4,12 +4,18 @@
   (visibleChange)="visible.set($event)"
   (onHide)="onDrawerHide()"
   [fullScreen]="true"
+  [pt]="{ root: { style: { borderRight: 'none', boxShadow: 'none' } } }"
 >
   <ng-template #headless>
     <div class="flex flex-col h-full bg-neutral-950 overflow-hidden">
       <!-- ─── Header ─── -->
       <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
-        <div class="flex items-center gap-3 min-w-0">
+        <!-- Brand logo — click navigates home -->
+        <button
+          type="button"
+          class="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+          (click)="goHome()"
+        >
           <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
           <svg
             viewBox="0 0 24 24"
@@ -31,15 +37,42 @@
           >
             KUYUMSMART
           </span>
-        </div>
-        <button
-          type="button"
-          class="flex items-center gap-2 text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer"
-          (click)="this.close()"
-        >
-          <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
-          <i class="pi pi-times"></i>
         </button>
+
+        <!-- Right: action buttons -->
+        <div class="flex items-center gap-1">
+          <!-- Home icon button -->
+          <button
+            type="button"
+            class="size-9 flex items-center justify-center text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-white/5"
+            (click)="goHome()"
+            [title]="t('common.home')"
+          >
+            <i class="pi pi-home text"></i>
+          </button>
+
+          <!-- Edit icon button — admin only -->
+          @if (showAdminFeatures()) {
+            <button
+              type="button"
+              class="size-9 flex items-center justify-center text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-white/5"
+              (click)="openEditDialog()"
+              [title]="t('productDetail.editProduct')"
+            >
+              <i class="pi pi-pen-to-square text"></i>
+            </button>
+          }
+
+          <!-- Close button -->
+          <button
+            type="button"
+            class="flex items-center gap-2 text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+            (click)="this.close()"
+          >
+            <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
       </header>
 
       <!-- ─── Gold Divider ─── -->
@@ -211,7 +244,7 @@
                 <ng-template #item let-image>
                   <div
                     class="w-full flex items-center justify-center bg-neutral-900 rounded-2xl overflow-hidden"
-                    style="height: clamp(280px, 55vh, 540px)"
+                    style="height: clamp(280px, 67dvh, 740px)"
                   >
                     <img
                       [src]="image.largeUrl"
@@ -266,7 +299,9 @@
           <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-3 xl:gap-4">
             <!-- Category + Code + Store -->
             <div>
-              <p class="text-xs text-primary-400/60 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2">
+              <p
+                class="text-xs text-primary-400/60 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2"
+              >
                 {{ p.categoryName }}
               </p>
               <h2 class="text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-tight mb-1">
@@ -299,7 +334,7 @@
                     >
                       {{ item.label }}
                     </span>
-                    <span class="text-sm xl:text-base text-white font-light">
+                    <span class="text-white font-light tracking-widest">
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
@@ -319,13 +354,14 @@
 
             <!-- Price -->
             <div>
-              <p class="text-[9px] text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium">
+              <p
+                class="text-[9px] text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+              >
                 {{ t('productDetail.priceLabel') }}
               </p>
               <div
-                class="text-4xl lg:text-5xl xl:text-6xl font-light leading-none"
+                class="text-4xl lg:text-5xl xl:text-6xl font-light leading-none font-serif tracking-wider"
                 style="
-                  font-family: Georgia, 'Times New Roman', serif;
                   background: linear-gradient(90deg, #aa8c2c 0%, #d4af37 50%, #aa8c2c 100%);
                   -webkit-background-clip: text;
                   -webkit-text-fill-color: transparent;
