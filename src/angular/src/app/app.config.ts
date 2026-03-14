@@ -30,6 +30,7 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
+import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/auth/auth.service';
 import {
   languageInterceptor,
@@ -131,19 +132,10 @@ const KuyumPreset = definePreset(Aura, {
         primary: {
           contrastColor: '{primary.900}', // gold bg needs dark label (#F2B749 vs white = 1.80:1; vs 900 = 5.3:1)
         },
-        surface: {
-          0: '#ffffff',
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+      },
+      dark: {
+        primary: {
+          contrastColor: '{primary.900}',
         },
       },
     },
@@ -219,6 +211,10 @@ export const appConfig: ApplicationConfig = {
       theme: {
         preset: KuyumPreset,
         options: {
+          // PrimeNG dark mode is intentionally disabled globally.
+          // Dark mode is scoped to the product-detail page only via Tailwind's
+          // @custom-variant dark — the `.dark` class on <html> drives Tailwind dark: variants
+          // but PrimeNG's token system does not respond to it.
           darkModeSelector: 'none',
           cssLayer: {
             name: 'primeng',
@@ -255,7 +251,12 @@ export const appConfig: ApplicationConfig = {
     // 1. Load translations first — prevents flash of untranslated content (FOUC).
     provideAppInitializer(() => inject(LanguageService).init()),
 
-    // 2. Restore auth session.
+    // 2. Apply stored theme preference before any render to avoid flash.
+    provideAppInitializer(() => {
+      inject(ThemeService); // Constructor applies class synchronously.
+    }),
+
+    // 3. Restore auth session.
     provideAppInitializer(() => {
       const authService = inject(AuthService);
 

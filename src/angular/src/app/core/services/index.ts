@@ -5,4 +5,5 @@
  */
 
 export * from './confirm-dialog.helper';
+export * from './theme.service';
 export * from './toast.helper';

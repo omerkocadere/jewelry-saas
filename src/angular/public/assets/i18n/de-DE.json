@@ -1,5 +1,7 @@
 {
   "common.home": "Startseite",
+  "common.darkMode": "Dunkelmodus",
+  "common.lightMode": "Hellmodus",
   "common.save": "Speichern",
   "common.cancel": "Abbrechen",
   "common.delete": "Löschen",

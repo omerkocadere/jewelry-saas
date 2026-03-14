@@ -7,7 +7,7 @@
   [pt]="{ root: { style: { borderRight: 'none', boxShadow: 'none' } } }"
 >
   <ng-template #headless>
-    <div class="flex flex-col h-full bg-neutral-950 overflow-hidden">
+    <div class="flex flex-col h-full bg-white dark:bg-neutral-950 overflow-hidden">
       <!-- ─── Header ─── -->
       <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
         <!-- Brand logo — click navigates home -->
@@ -44,29 +44,39 @@
           <!-- Home icon button -->
           <button
             type="button"
-            class="size-9 flex items-center justify-center text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-white/5"
+            class="size-9 flex items-center justify-center text-neutral-400 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
             (click)="goHome()"
             [title]="t('common.home')"
           >
-            <i class="pi pi-home text"></i>
+            <i class="pi pi-home"></i>
+          </button>
+
+          <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
+          <button
+            type="button"
+            class="size-9 flex items-center justify-center text-neutral-400 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+            (click)="themeService.toggle()"
+            [title]="themeService.isDark() ? t('common.lightMode') : t('common.darkMode')"
+          >
+            <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
           </button>
 
           <!-- Edit icon button — admin only -->
           @if (showAdminFeatures()) {
             <button
               type="button"
-              class="size-9 flex items-center justify-center text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-white/5"
+              class="size-9 flex items-center justify-center text-neutral-400 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
               (click)="openEditDialog()"
               [title]="t('productDetail.editProduct')"
             >
-              <i class="pi pi-pen-to-square text"></i>
+              <i class="pi pi-pen-to-square"></i>
             </button>
           }
 
           <!-- Close button -->
           <button
             type="button"
-            class="flex items-center gap-2 text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+            class="flex items-center gap-2 text-neutral-400 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
             (click)="this.close()"
           >
             <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
@@ -95,7 +105,9 @@
       <!-- ─── Scrollable Content ─── -->
       <!-- min-h-0 is required: flex children default to min-height:auto which prevents
           the child from shrinking below its content size, causing overflow/scrollbar. -->
-      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-white">
+      <div
+        class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-neutral-900 dark:text-white"
+      >
         <div class="max-w-9xl mx-auto">
           <ng-container *ngTemplateOutlet="productContent" />
         </div>
@@ -147,10 +159,10 @@
             <i class="pi pi-exclamation-triangle text-3xl text-primary-500/70"></i>
           </div>
           <div>
-            <h2 class="text-2xl font-light text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
               {{ t('productDetail.notFound') }}
             </h2>
-            <p class="text-white/40 text-sm leading-relaxed">
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.notFoundMessage') }}
             </p>
           </div>
@@ -176,10 +188,10 @@
             <i class="pi pi-file-edit text-3xl text-primary-500/70"></i>
           </div>
           <div>
-            <h2 class="text-2xl font-light text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-white/40 text-sm leading-relaxed">
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.draftMessage') }}
             </p>
           </div>
@@ -198,15 +210,15 @@
       <div class="min-h-[60vh] flex items-center justify-center p-8">
         <div class="flex flex-col items-center gap-6 text-center max-w-sm">
           <div
-            class="w-20 h-20 rounded-full border border-white/10 flex items-center justify-center"
+            class="w-20 h-20 rounded-full border border-neutral-200 dark:border-white/10 flex items-center justify-center"
           >
-            <i class="pi pi-lock text-3xl text-white/30"></i>
+            <i class="pi pi-lock text-3xl text-neutral-400 dark:text-white/30"></i>
           </div>
           <div>
-            <h2 class="text-2xl font-light text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-white/40 text-sm leading-relaxed">
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.unpublished') }}
             </p>
           </div>
@@ -228,7 +240,7 @@
         <div class="flex flex-col lg:flex-row min-h-full">
           <!-- ─── Left: Image Gallery ─── -->
           <div
-            class="lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10 bg-neutral-950"
+            class="lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10 bg-neutral-50 dark:bg-neutral-950"
           >
             @if (images().length > 0) {
               <p-galleria
@@ -243,7 +255,7 @@
               >
                 <ng-template #item let-image>
                   <div
-                    class="w-full flex items-center justify-center bg-neutral-900 rounded-2xl overflow-hidden"
+                    class="w-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 rounded-2xl overflow-hidden"
                     style="height: clamp(280px, 67dvh, 740px)"
                   >
                     <img
@@ -255,7 +267,7 @@
                 </ng-template>
                 <ng-template #thumbnail let-image>
                   <div
-                    class="rounded-lg overflow-hidden border border-white/10 hover:border-primary-500/40 transition-colors"
+                    class="rounded-lg overflow-hidden border border-neutral-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
                   >
                     <img
                       [src]="image.mediumUrl ?? image.largeUrl"
@@ -267,10 +279,10 @@
               </p-galleria>
             } @else {
               <div
-                class="w-full flex items-center justify-center bg-neutral-900 rounded-2xl border border-white/5"
+                class="w-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 rounded-2xl border border-neutral-100 dark:border-white/5"
                 style="height: clamp(280px, 55vh, 540px)"
               >
-                <div class="flex flex-col items-center gap-3 text-white/20">
+                <div class="flex flex-col items-center gap-3 text-neutral-300 dark:text-white/20">
                   <i class="pi pi-image text-6xl"></i>
                   <span class="text-xs tracking-widest uppercase">{{
                     t('productDetail.noImage')
@@ -304,10 +316,12 @@
               >
                 {{ p.categoryName }}
               </p>
-              <h2 class="text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-tight mb-1">
+              <h2
+                class="text-3xl lg:text-4xl xl:text-5xl font-light text-neutral-900 dark:text-white leading-tight mb-1"
+              >
                 {{ p.code }}
               </h2>
-              <p class="text-xs text-white/30 tracking-widest uppercase mt-1">
+              <p class="text-xs text-neutral-400 dark:text-white/30 tracking-widest uppercase mt-1">
                 {{ p.storeName }}
               </p>
             </div>
@@ -320,12 +334,14 @@
                 >
                   {{ t('productDetail.descriptionLabel') }}
                 </p>
-                <p class="text-white/60 text-sm leading-relaxed">{{ p.description }}</p>
+                <p class="text-neutral-600 dark:text-white/60 text-sm leading-relaxed">
+                  {{ p.description }}
+                </p>
               </div>
             }
 
             <!-- Specs Grid -->
-            <div class="border-t border-b border-white/20 py-4 xl:py-8">
+            <div class="border-t border-b border-neutral-200 dark:border-white/20 py-4 xl:py-8">
               <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
                 @for (item of productDetails(); track item.label) {
                   <div>
@@ -334,7 +350,7 @@
                     >
                       {{ item.label }}
                     </span>
-                    <span class="text-white font-light tracking-widest">
+                    <span class="text-neutral-800 dark:text-white font-light tracking-widest">
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
@@ -355,7 +371,7 @@
             <!-- Price -->
             <div>
               <p
-                class="text-[9px] text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+                class="text-[9px] text-neutral-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
               >
                 {{ t('productDetail.priceLabel') }}
               </p>
@@ -371,20 +387,6 @@
                 {{ p.price | appCurrency: p.currencyCode }}
               </div>
             </div>
-
-            <!-- Admin Edit Action -->
-            @if (showAdminFeatures()) {
-              <div class="pt-2">
-                <button
-                  type="button"
-                  (click)="openEditDialog()"
-                  class="flex items-center gap-2 text-primary-400/70 hover:text-primary-400 transition-colors text-sm tracking-widest uppercase cursor-pointer"
-                >
-                  <i class="pi pi-pencil"></i>
-                  {{ t('productDetail.editProduct') }}
-                </button>
-              </div>
-            }
 
             <!-- Breathing room for mobile scroll -->
             <div class="h-8 lg:hidden"></div>

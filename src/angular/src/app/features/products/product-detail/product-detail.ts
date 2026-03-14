@@ -8,6 +8,7 @@ import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { ThemeService } from '@core/services/theme.service';
 import { DrawerModule } from 'primeng/drawer';
 import { ButtonModule } from 'primeng/button';
 import { GalleriaModule } from 'primeng/galleria';
@@ -57,6 +58,7 @@ export class ProductDetail {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly t = injectT();
+  readonly themeService = inject(ThemeService);
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity
@@ -137,18 +139,23 @@ export class ProductDetail {
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
-  // Stable passthrough config and numVisible — avoids new object allocation on each CD cycle
+  // Stable passthrough config and numVisible — avoids new object allocation on each CD cycle.
+  // Classes use Tailwind dark: variants so the galleria adapts to the active theme.
   readonly galleriaNumVisible = computed(() => Math.min(4, this.images().length));
   readonly galleriaPassThrough = computed(() => ({
-    root: { class: 'w-full rounded-2xl overflow-hidden border border-white/10' },
-    thumbnails: { class: 'bg-neutral-950' },
-    thumbnailContent: { class: 'bg-neutral-950 pt-2' },
+    root: {
+      class: 'w-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-white/10',
+    },
+    thumbnails: { class: 'bg-neutral-50 dark:bg-neutral-950' },
+    thumbnailContent: { class: 'bg-neutral-50 dark:bg-neutral-950 pt-2' },
     thumbnailItems: { class: this.images().length < 5 ? 'flex justify-center w-full' : '' },
     prevButton: {
-      class: 'text-primary-400/80 bg-black/40 hover:bg-black/60 hover:text-primary-400',
+      class:
+        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
     nextButton: {
-      class: 'text-primary-400/80 bg-black/40 hover:bg-black/60 hover:text-primary-400',
+      class:
+        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
   }));
 

@@ -1,5 +1,7 @@
 {
   "common.home": "Home",
+  "common.darkMode": "Dark Mode",
+  "common.lightMode": "Light Mode",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.delete": "Delete",

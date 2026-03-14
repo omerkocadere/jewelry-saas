@@ -1,5 +1,7 @@
 {
   "common.home": "Ana Sayfa",
+  "common.darkMode": "Karanlık Mod",
+  "common.lightMode": "Aydınlık Mod",
   "common.save": "Kaydet",
   "common.cancel": "İptal",
   "common.delete": "Sil",

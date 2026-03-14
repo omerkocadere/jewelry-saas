@@ -4,6 +4,13 @@
 @import 'tailwindcss-primeui';
 @import 'primeicons/primeicons.css';
 
+/*
+ * Enable class-based dark mode: Tailwind v4 `dark:` variants activate whenever
+ * a `.dark` class is present on any ancestor element — including <html>.
+ * This integrates with PrimeNG's `darkModeSelector: '.dark'` config.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tailwind 4 Custom Theme Configuration */
 @theme {
   /* Custom width values for extra-large layouts */
