@@ -1,5 +1,4 @@
 ﻿using KuyumSmart.Application.Common;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.Products;
 using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;

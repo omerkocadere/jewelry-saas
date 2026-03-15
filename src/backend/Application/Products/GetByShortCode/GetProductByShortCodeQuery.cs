@@ -146,7 +146,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         dto.TenantName = null;
         dto.IsOwner = isOwner;
 
-        // Security: profit margin is commercially sensitive; expose only to product owner.
+        // Security: profit margin is commercially sensitive; expose only to product owner or SuperAdmin.
         if (!isOwner && !isSuperAdmin)
         {
             dto.ProfitMargin = null;

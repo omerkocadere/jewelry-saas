@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Admin.ShortCodes;
+
 namespace KuyumSmart.Application.Admin.ShortCodes.Encode;
 
 /// <summary>
@@ -16,19 +18,13 @@ public class EncodeShortCodeCommandHandler(IShortCodeService shortCodeService)
             var shortCode = shortCodeService.Encode(request.TenantId, request.ProductId);
             return Task.FromResult(Result.Success(shortCode));
         }
-        catch (ArgumentOutOfRangeException ex)
+        catch (ArgumentOutOfRangeException)
         {
-            return Task.FromResult(
-                Result.Failure<string>(Error.Validation("ShortCode.Encode.InvalidInput", ex.Message))
-            );
+            return Task.FromResult(Result.Failure<string>(ShortCodeErrors.EncodeInvalidInput));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Task.FromResult(
-                Result.Failure<string>(
-                    Error.Failure("ShortCode.Encode.Failed", $"ShortCode oluşturma başarısız: {ex.Message}")
-                )
-            );
+            return Task.FromResult(Result.Failure<string>(ShortCodeErrors.EncodeFailed));
         }
     }
 }

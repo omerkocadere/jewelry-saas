@@ -2,6 +2,7 @@ using KuyumSmart.Application.Admin.ShortCodes;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Services;
+using KuyumSmart.Infrastructure.Services.Label;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Configuration;

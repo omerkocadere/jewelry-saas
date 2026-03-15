@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Admin.ShortCodes;
+
 namespace KuyumSmart.Application.Admin.ShortCodes.Decode;
 
 /// <summary>
@@ -21,19 +23,13 @@ public class DecodeShortCodeCommandHandler(IShortCodeService shortCodeService)
             var (tenantId, productId) = shortCodeService.Decode(request.ShortCode);
             return Task.FromResult(Result.Success(new DecodedShortCodeDto(tenantId, productId)));
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            return Task.FromResult(
-                Result.Failure<DecodedShortCodeDto>(Error.Validation("ShortCode.Decode.InvalidFormat", ex.Message))
-            );
+            return Task.FromResult(Result.Failure<DecodedShortCodeDto>(ShortCodeErrors.DecodeInvalidFormat));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Task.FromResult(
-                Result.Failure<DecodedShortCodeDto>(
-                    Error.Failure("ShortCode.Decode.Failed", $"ShortCode çözümleme başarısız: {ex.Message}")
-                )
-            );
+            return Task.FromResult(Result.Failure<DecodedShortCodeDto>(ShortCodeErrors.DecodeFailed));
         }
     }
 }

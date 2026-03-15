@@ -10,10 +10,10 @@ public interface ISubscriptionStatusService
     /// <summary>
     /// Get cached subscription status for a tenant
     /// </summary>
-    Task<SubscriptionStatusDto> GetStatusAsync(int tenantId);
+    Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default);
 
     /// <summary>
     /// Invalidate cached status for a tenant (call after subscription changes)
     /// </summary>
-    Task InvalidateCacheAsync(int tenantId);
+    Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default);
 }
