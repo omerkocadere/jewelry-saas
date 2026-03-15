@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Data.Interceptors;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +12,7 @@ public static class DatabaseServiceExtensions
     public static IServiceCollection AddDatabase(
         this IServiceCollection services,
         IConfiguration configuration,
-        IWebHostEnvironment env
+        IHostEnvironment env
     )
     {
         // Register interceptors

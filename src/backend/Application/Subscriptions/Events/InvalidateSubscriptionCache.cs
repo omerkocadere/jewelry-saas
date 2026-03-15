@@ -14,7 +14,7 @@ public sealed partial class InvalidateSubscriptionCache(
     {
         LogInvalidatingSubscriptionCache(logger, notification.TenantId);
 
-        await statusService.InvalidateCacheAsync(notification.TenantId);
+        await statusService.InvalidateCacheAsync(notification.TenantId, cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Invalidating subscription cache for tenant {TenantId}")]
