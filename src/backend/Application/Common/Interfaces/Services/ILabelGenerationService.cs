@@ -17,8 +17,8 @@ public interface ILabelGenerationService
     /// <param name="includePrice">When true the cost field is printed on each label.</param>
     /// <param name="labelType">Physical label format (Bone or Flag).</param>
     /// <param name="sheetSize">
-    /// When null generates individual thermal-printer pages (one per product).
-    /// When set, lays out all labels in a grid on the requested paper size.
+    /// <see cref="LabelSheetSize.None"/> generates individual thermal-printer pages (one per product).
+    /// Any other value lays out all labels in a grid on the requested paper size.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<Result<byte[]>> GenerateLabelsAsync(
@@ -26,7 +26,7 @@ public interface ILabelGenerationService
         string[] shortCodes,
         bool includePrice = false,
         LabelType labelType = LabelType.Bone,
-        LabelSheetSize? sheetSize = null,
+        LabelSheetSize sheetSize = LabelSheetSize.None,
         CancellationToken cancellationToken = default
     );
 }

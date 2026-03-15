@@ -66,7 +66,8 @@ public static class LabelDocumentFactory
         LabelType labelType,
         Product[] products,
         IReadOnlyList<byte[]> qrCodes,
-        bool includePrice)
+        bool includePrice
+    )
     {
         ArgumentNullException.ThrowIfNull(products);
         ArgumentNullException.ThrowIfNull(qrCodes);
@@ -84,7 +85,8 @@ public static class LabelDocumentFactory
         LabelSheetSize sheetSize,
         Product[] products,
         IReadOnlyList<byte[]> qrCodes,
-        bool includePrice)
+        bool includePrice
+    )
     {
         ArgumentNullException.ThrowIfNull(products);
         ArgumentNullException.ThrowIfNull(qrCodes);
@@ -120,12 +122,13 @@ public static class LabelDocumentFactory
         Product product,
         byte[] qrCode,
         bool includePrice
-    ) => labelType switch
-    {
-        LabelType.Bone => new BoneLabelComponent(product, qrCode, includePrice),
-        LabelType.Flag => new FlagLabelComponent(product, qrCode, includePrice),
-        _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
-    };
+    ) =>
+        labelType switch
+        {
+            LabelType.Bone => new BoneLabelComponent(product, qrCode, includePrice),
+            LabelType.Flag => new FlagLabelComponent(product, qrCode, includePrice),
+            _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+        };
 
     // ─── Documents ────────────────────────────────────────────────────────
 

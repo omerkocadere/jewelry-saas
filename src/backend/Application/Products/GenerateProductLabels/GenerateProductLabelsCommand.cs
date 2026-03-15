@@ -6,7 +6,7 @@ public sealed record GenerateProductLabelsCommand(
     int[] ProductIds,
     bool IncludePrice = false,
     LabelType LabelType = LabelType.Bone,
-    LabelSheetSize? SheetSize = null
+    LabelSheetSize SheetSize = LabelSheetSize.None
 ) : ICommand<byte[]>, ITenantScoped;
 
 internal sealed class GenerateProductLabelsCommandHandler(

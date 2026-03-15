@@ -18,8 +18,6 @@ public sealed class GenerateProductLabelsCommandValidator : AbstractValidator<Ge
 
         RuleFor(x => x.LabelType).Must(Enum.IsDefined).WithMessage("LabelType must be a valid value.");
 
-        RuleFor(x => x.SheetSize)
-            .Must(s => !s.HasValue || Enum.IsDefined(s.Value))
-            .WithMessage("SheetSize must be a valid value when provided.");
+        RuleFor(x => x.SheetSize).Must(Enum.IsDefined).WithMessage("SheetSize must be a valid value.");
     }
 }

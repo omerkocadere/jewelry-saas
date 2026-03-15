@@ -19,7 +19,7 @@ export interface IProductsClient {
      * Get product by short code (Public Access)
      * @return OK
      */
-    getProductByShortCode(shortCode: string): Observable<ProductDto>;
+    getByShortCode(shortCode: string): Observable<ProductDto>;
     /**
      * Get product list (paginated)
      * @param categoryId (optional) 
@@ -104,6 +104,11 @@ export interface IProductsClient {
      * @return OK
      */
     getCategories(): Observable<CategoryDto[]>;
+    /**
+     * Generate bulk thermal-label PDF for selected products
+     * @return OK
+     */
+    generateLabels(body: GenerateProductLabelsCommand): Observable<string>;
 }
 
 @Injectable({
@@ -123,7 +128,7 @@ export class ProductsClient implements IProductsClient {
      * Get product by short code (Public Access)
      * @return OK
      */
-    getProductByShortCode(shortCode: string, httpContext?: HttpContext): Observable<ProductDto> {
+    getByShortCode(shortCode: string, httpContext?: HttpContext): Observable<ProductDto> {
         let url_ = this.baseUrl + "/api/Products/short/{shortCode}";
         if (shortCode === undefined || shortCode === null)
             throw new globalThis.Error("The parameter 'shortCode' must be defined.");
@@ -140,11 +145,11 @@ export class ProductsClient implements IProductsClient {
         };
 
         return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetProductByShortCode(response_);
+            return this.processGetByShortCode(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processGetProductByShortCode(response_ as any);
+                    return this.processGetByShortCode(response_ as any);
                 } catch (e) {
                     return _observableThrow(e) as any as Observable<ProductDto>;
                 }
@@ -153,7 +158,7 @@ export class ProductsClient implements IProductsClient {
         }));
     }
 
-    protected processGetProductByShortCode(response: HttpResponseBase): Observable<ProductDto> {
+    protected processGetByShortCode(response: HttpResponseBase): Observable<ProductDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -172,11 +177,11 @@ export class ProductsClient implements IProductsClient {
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
             }));
-        } else if (status === 401) {
+        } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -289,9 +294,7 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -413,15 +416,17 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -486,9 +491,7 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -624,21 +627,23 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -700,15 +705,11 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -806,9 +807,7 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -874,9 +873,7 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -954,9 +951,7 @@ export class ProductsClient implements IProductsClient {
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
+            return throwException("Unauthorized", status, _responseText, _headers);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1033,6 +1028,78 @@ export class ProductsClient implements IProductsClient {
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Generate bulk thermal-label PDF for selected products
+     * @return OK
+     */
+    generateLabels(body: GenerateProductLabelsCommand, httpContext?: HttpContext): Observable<string> {
+        let url_ = this.baseUrl + "/api/Products/labels";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/pdf"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGenerateLabels(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGenerateLabels(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<string>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<string>;
+        }));
+    }
+
+    protected processGenerateLabels(response: HttpResponseBase): Observable<string> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result403: any = null;
+            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Forbidden", status, _responseText, _headers, result403);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1663,37 +1730,37 @@ export class StoresClient implements IStoresClient {
 
 export interface ISubscriptionsClient {
     /**
-     * Get subscription details for tenant (SuperAdmin: any tenant, Admin: own tenant)
+     * Get subscription details for a tenant
      * @return OK
      */
     getSubscriptionByTenant(tenantId: number): Observable<SubscriptionDetailDto>;
     /**
-     * Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)
+     * Get current usage and plan limits
      * @return OK
      */
     getUsage(tenantId: number): Observable<UsageInfoDto>;
     /**
-     * Create new subscription with first period (SuperAdmin only)
+     * Create a new subscription for a tenant
      * @return Created
      */
     createSubscription(body: CreateSubscriptionCommand): Observable<number>;
     /**
-     * Record manual payment (SuperAdmin only)
+     * Record a manual payment for a subscription
      * @return Created
      */
     recordPayment(body: RecordPaymentCommand): Observable<number>;
     /**
-     * Update subscription plan and/or billing cycle (SuperAdmin only)
+     * Update a subscription's plan or billing cycle
      * @return No Content
      */
     updateSubscription(body: UpdateSubscriptionCommand): Observable<void>;
     /**
-     * Cancel subscription auto-renewal (stops auto-renewal after current period)
+     * Cancel subscription auto-renewal
      * @return No Content
      */
     cancelSubscription(body: CancelSubscriptionCommand): Observable<void>;
     /**
-     * Undo a pending cancellation and resume auto-renewal (SuperAdmin only)
+     * Undo a pending subscription cancellation
      * @return No Content
      */
     undoCancellation(body: UndoCancellationCommand): Observable<void>;
@@ -1713,7 +1780,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Get subscription details for tenant (SuperAdmin: any tenant, Admin: own tenant)
+     * Get subscription details for a tenant
      * @return OK
      */
     getSubscriptionByTenant(tenantId: number, httpContext?: HttpContext): Observable<SubscriptionDetailDto> {
@@ -1788,7 +1855,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Get current usage and plan limits (SuperAdmin: specify tenantId, TenantAdmin: uses own tenant)
+     * Get current usage and plan limits
      * @return OK
      */
     getUsage(tenantId: number, httpContext?: HttpContext): Observable<UsageInfoDto> {
@@ -1857,7 +1924,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Create new subscription with first period (SuperAdmin only)
+     * Create a new subscription for a tenant
      * @return Created
      */
     createSubscription(body: CreateSubscriptionCommand, httpContext?: HttpContext): Observable<number> {
@@ -1933,7 +2000,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Record manual payment (SuperAdmin only)
+     * Record a manual payment for a subscription
      * @return Created
      */
     recordPayment(body: RecordPaymentCommand, httpContext?: HttpContext): Observable<number> {
@@ -2003,7 +2070,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Update subscription plan and/or billing cycle (SuperAdmin only)
+     * Update a subscription's plan or billing cycle
      * @return No Content
      */
     updateSubscription(body: UpdateSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
@@ -2070,7 +2137,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Cancel subscription auto-renewal (stops auto-renewal after current period)
+     * Cancel subscription auto-renewal
      * @return No Content
      */
     cancelSubscription(body: CancelSubscriptionCommand, httpContext?: HttpContext): Observable<void> {
@@ -2149,7 +2216,7 @@ export class SubscriptionsClient implements ISubscriptionsClient {
     }
 
     /**
-     * Undo a pending cancellation and resume auto-renewal (SuperAdmin only)
+     * Undo a pending subscription cancellation
      * @return No Content
      */
     undoCancellation(body: UndoCancellationCommand, httpContext?: HttpContext): Observable<void> {
@@ -5262,6 +5329,15 @@ export interface ForgotPasswordRequest {
     [key: string]: any;
 }
 
+export interface GenerateProductLabelsCommand {
+    productIds: number[];
+    includePrice: boolean;
+    labelType: LabelType;
+    sheetSize: LabelSheetSize;
+
+    [key: string]: any;
+}
+
 export interface HealthDto {
     status: HealthStatus;
     timestamp: string;
@@ -5300,6 +5376,10 @@ export interface InfoResponse {
 }
 
 export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K";
+
+export type LabelSheetSize = "None" | "A4" | "A5" | "Letter";
+
+export type LabelType = "Bone" | "Flag";
 
 export interface LoginRequest {
     email: string;
@@ -5415,7 +5495,7 @@ export interface ProductDto {
     categoryName: string;
     state: ProductState;
     isPublic: boolean;
-    profitMargin: number;
+    profitMargin?: number | null;
     price: number;
     currencyCode: DisplayCurrency;
     goldRateDisplay?: number | null;
@@ -5629,7 +5709,7 @@ export interface TenantDto {
     created: string;
     storeCount: number;
     userCount: number;
-    subscription?: SubscriptionStatusDto | null;
+    subscription: SubscriptionStatusDto;
 
     [key: string]: any;
 }

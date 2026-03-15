@@ -21,7 +21,7 @@ internal sealed class ThermalLabelService(
         string[] shortCodes,
         bool includePrice = false,
         LabelType labelType = LabelType.Bone,
-        LabelSheetSize? sheetSize = null,
+        LabelSheetSize sheetSize = LabelSheetSize.None,
         CancellationToken cancellationToken = default
     )
     {
@@ -60,9 +60,10 @@ internal sealed class ThermalLabelService(
             var qrCodes = qrResults.Select(r => r.Value).ToArray();
 
             // Delegate document creation to LabelDocumentFactory.
-            var document = sheetSize.HasValue
-                ? LabelDocumentFactory.CreateSheet(labelType, sheetSize.Value, products, qrCodes, includePrice)
-                : LabelDocumentFactory.Create(labelType, products, qrCodes, includePrice);
+            var document =
+                sheetSize != LabelSheetSize.None
+                    ? LabelDocumentFactory.CreateSheet(labelType, sheetSize, products, qrCodes, includePrice)
+                    : LabelDocumentFactory.Create(labelType, products, qrCodes, includePrice);
 
             var pdf = await Task.Run(() => document.GeneratePdf(), cancellationToken);
 
@@ -70,7 +71,7 @@ internal sealed class ThermalLabelService(
                 "Generated {Count} {Type} labels ({Mode})",
                 products.Length,
                 labelType,
-                sheetSize.HasValue ? $"sheet/{sheetSize}" : "thermal"
+                sheetSize != LabelSheetSize.None ? $"sheet/{sheetSize}" : "thermal"
             );
 
             return Result.Success(pdf);

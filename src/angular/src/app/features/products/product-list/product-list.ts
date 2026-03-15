@@ -1,4 +1,5 @@
-import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -9,28 +10,35 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  ProductSummaryDto,
+  API_BASE_URL,
+  GenerateProductLabelsCommand,
+  LabelSheetSize,
+  LabelType,
   ProductsClient,
   ProductState,
+  ProductSummaryDto,
   SubscriptionsClient,
   UsageInfoDto,
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
+import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -54,6 +62,7 @@ import {
   imports: [
     AppCurrencyPipe,
     ReactiveFormsModule,
+    FormsModule,
     RouterLink,
     TableModule,
     ButtonModule,
@@ -64,6 +73,7 @@ import {
     IconFieldModule,
     InputIconModule,
     ConfirmDialogModule,
+    DialogModule,
     FloatLabelModule,
     CardModule,
     PageHeaderComponent,
@@ -82,8 +92,12 @@ export class ProductListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly api = inject(ProductsClient);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly document = inject(DOCUMENT);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  private readonly toastHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -102,6 +116,24 @@ export class ProductListComponent implements OnInit {
   protected readonly skeletonItems = Array.from({ length: 10 });
   readonly dialogVisible = signal(false);
   readonly selectedProductId = signal<number | null>(null);
+
+  // Label printing signals
+  readonly showLabelDialog = signal(false);
+  readonly selectedLabelType = signal<LabelType>('Bone');
+  readonly selectedSheetSize = signal<LabelSheetSize>('None');
+  readonly labelLoading = signal(false);
+
+  readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
+    { label: this.t('labels.typeBone'), value: 'Bone' },
+    { label: this.t('labels.typeFlag'), value: 'Flag' },
+  ]);
+
+  readonly sheetSizeOptions = computed<{ label: string; value: LabelSheetSize }[]>(() => [
+    { label: this.t('labels.sheetThermal'), value: 'None' },
+    { label: 'A4', value: 'A4' },
+    { label: 'A5', value: 'A5' },
+    { label: 'Letter', value: 'Letter' },
+  ]);
 
   // Product detail modal signals
   readonly detailDialogVisible = signal(false);
@@ -202,6 +234,49 @@ export class ProductListComponent implements OnInit {
       message: this.t('productList.confirmDelete', { code: product.code }),
       onSuccess: () => this.productsTable.reload(),
     });
+  }
+
+  generateLabels() {
+    const ids = this.productsTable.items().map((p) => p.id);
+    if (!ids.length) return;
+
+    this.labelLoading.set(true);
+    // ProductsClient.generateLabels() cannot be used: NSwag's Angular template generates
+    // processGenerateLabels() which calls blobToText()→JSON.parse() on the binary PDF,
+    // corrupting it. Raw HttpClient with responseType:'blob' is the correct approach.
+    const body: GenerateProductLabelsCommand = {
+      productIds: ids,
+      includePrice: false,
+      labelType: this.selectedLabelType(),
+      sheetSize: this.selectedSheetSize(),
+    };
+
+    this.http
+      .post(`${this.baseUrl}/api/Products/labels`, body, {
+        responseType: 'blob',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = this.document.createElement('a');
+          a.href = url;
+          a.download = `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`;
+          // Anchor must be in the DOM for Safari to honour the download attribute on click().
+          this.document.body.appendChild(a);
+          a.click();
+          a.remove();
+          // Revoke after a short delay to ensure the browser has initiated the download.
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.labelLoading.set(false);
+          this.showLabelDialog.set(false);
+        },
+        error: () => {
+          this.toastHelper.error(this.t('labels.downloadError'));
+          this.labelLoading.set(false);
+        },
+      });
   }
 
   onGridPageChange(event: PaginatorState) {

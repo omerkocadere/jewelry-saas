@@ -6,6 +6,12 @@
     @if (sessionStore.isTenantAdmin()) {
       <ng-template #actions>
         <p-button
+          icon="pi pi-tag"
+          [label]="t('labels.printLabels')"
+          severity="secondary"
+          (onClick)="showLabelDialog.set(true)"
+        />
+        <p-button
           [label]="t('productList.newProduct')"
           severity="success"
           icon="pi pi-plus"
@@ -32,6 +38,8 @@
           type="text"
           formControlName="searchTerm"
           [placeholder]="t('productList.searchPlaceholder')"
+          [attr.aria-label]="t('productList.searchPlaceholder')"
+          title="Search products by code, name, category, price, or weight"
           class="w-full"
         />
       </p-iconfield>
@@ -44,6 +52,7 @@
         optionValue="id"
         [placeholder]="t('productList.categoryFilter')"
         [showClear]="true"
+        ariaLabel="Filter by category"
         class="w-full"
       />
 
@@ -54,6 +63,7 @@
         optionValue="value"
         [placeholder]="t('productList.statusFilter')"
         [showClear]="true"
+        ariaLabel="Filter by status"
         class="w-full"
       />
 
@@ -64,6 +74,7 @@
         optionValue="value"
         [placeholder]="t('productList.visibilityFilter')"
         [showClear]="true"
+        ariaLabel="Filter by visibility"
         class="w-full"
       />
 
@@ -74,6 +85,7 @@
         optionValue="id"
         [placeholder]="t('productList.storeFilter')"
         [showClear]="true"
+        ariaLabel="Filter by store"
         class="w-full"
       />
 
@@ -83,6 +95,8 @@
           pInputText
           formControlName="tenantName"
           [placeholder]="t('productList.tenantFilter')"
+          [attr.aria-label]="t('productList.tenantFilter')"
+          title="Filter results by tenant name (superadmin only)"
           class="w-full"
         />
       }
@@ -109,6 +123,7 @@
           [label]="t('productList.clearFilters')"
           severity="secondary"
           [text]="true"
+          [ariaLabel]="t('productList.clearFilters')"
           (onClick)="productsTable.reset()"
         />
 
@@ -273,6 +288,7 @@
                   [raised]="true"
                   size="small"
                   severity="secondary"
+                  [ariaLabel]="t('common.edit') + ' ' + product.code"
                   (onClick)="openEditDialog(product.id); $event.stopPropagation()"
                 />
                 <p-button
@@ -281,6 +297,7 @@
                   [raised]="true"
                   size="small"
                   severity="danger"
+                  [ariaLabel]="t('common.delete') + ' ' + product.code"
                   (onClick)="confirmDelete(product); $event.stopPropagation()"
                 />
               </div>
@@ -420,7 +437,8 @@
                   class="absolute bottom-4 right-4 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 z-10"
                 >
                   <button
-                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-slate-50 focus:bg-slate-50 focus:ring-2 focus:ring-amber-500 text-slate-700 transition-colors border border-slate-100 outline-none"
+                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-slate-50 focus:bg-slate-50 focus:ring-2 focus:ring-amber-500 text-slate-700 transition-colors border border-slate-100"
+                    [attr.aria-label]="t('common.edit') + ' ' + product.code"
                     [pTooltip]="t('common.edit')"
                     tooltipPosition="top"
                     (click)="openEditDialog(product.id)"
@@ -428,7 +446,8 @@
                     <i class="pi pi-pencil text-sm"></i>
                   </button>
                   <button
-                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-amber-500 text-red-600 transition-colors border border-slate-100 outline-none"
+                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-amber-500 text-red-600 transition-colors border border-slate-100"
+                    [attr.aria-label]="t('common.delete') + ' ' + product.code"
                     [pTooltip]="t('common.delete')"
                     tooltipPosition="top"
                     (click)="confirmDelete(product)"
@@ -469,4 +488,77 @@
     [drawerMode]="true"
     [(visible)]="detailDialogVisible"
   />
+
+  <!-- Label Print Dialog -->
+  @if (sessionStore.isTenantAdmin()) {
+    <p-dialog
+      [(visible)]="showLabelDialog"
+      [header]="t('labels.printLabels')"
+      [modal]="true"
+      [closable]="!labelLoading()"
+      [style]="{ width: '360px' }"
+    >
+      <div class="flex flex-col gap-4 pt-2">
+        <div class="flex flex-col gap-1">
+          <label
+            id="labelTypeLabel"
+            for="labelTypeSelect"
+            class="text-sm font-medium text-surface-700 dark:text-surface-200"
+          >
+            {{ t('labels.labelType') }}
+          </label>
+          <p-select
+            id="labelTypeSelect"
+            [options]="labelTypeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="selectedLabelType()"
+            (ngModelChange)="selectedLabelType.set($event)"
+            class="w-full"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label
+            id="sheetSizeLabel"
+            for="sheetSizeSelect"
+            class="text-sm font-medium text-surface-700 dark:text-surface-200"
+          >
+            {{ t('labels.sheetSize') }}
+          </label>
+          <p-select
+            id="sheetSizeSelect"
+            [options]="sheetSizeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="false"
+            [ngModel]="selectedSheetSize()"
+            (ngModelChange)="selectedSheetSize.set($event)"
+            class="w-full"
+          />
+        </div>
+
+        <p class="text-xs text-surface-500">
+          {{ t('labels.printHint', { count: productsTable.items().length }) }}
+        </p>
+      </div>
+
+      <ng-template #footer>
+        <p-button
+          [label]="t('common.cancel')"
+          severity="secondary"
+          [text]="true"
+          [disabled]="labelLoading()"
+          (onClick)="showLabelDialog.set(false)"
+        />
+        <p-button
+          icon="pi pi-download"
+          [label]="t('labels.generate')"
+          [loading]="labelLoading()"
+          [disabled]="!productsTable.items().length"
+          (onClick)="generateLabels()"
+        />
+      </ng-template>
+    </p-dialog>
+  }
 </div>
