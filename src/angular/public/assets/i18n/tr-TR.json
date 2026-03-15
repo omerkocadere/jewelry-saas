@@ -11,6 +11,8 @@
   "common.home": "Ana Sayfa",
   "common.ok": "Tamam",
   "common.save": "Kaydet",
+  "common.switchToDarkMode": "Karanlık moda geç",
+  "common.switchToLightMode": "Aydınlık moda geç",
   "common.total": "Toplam",
 
   "auth.logout": "Çıkış Yap",

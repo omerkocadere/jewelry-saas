@@ -57,7 +57,7 @@
           type="button"
           class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
           (click)="goHome()"
-          [title]="t('common.home')"
+          [attr.title]="t('common.home')"
         >
           <i class="pi pi-home"></i>
         </button>
@@ -77,7 +77,7 @@
             type="button"
             class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
             (click)="openEditDialog()"
-            [title]="t('productDetail.editProduct')"
+            [attr.title]="t('productDetail.editProduct')"
           >
             <i class="pi pi-pen-to-square"></i>
           </button>

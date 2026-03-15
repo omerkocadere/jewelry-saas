@@ -11,6 +11,8 @@
   "common.home": "Startseite",
   "common.ok": "OK",
   "common.save": "Speichern",
+  "common.switchToDarkMode": "Dunkelmodus aktivieren",
+  "common.switchToLightMode": "Hellmodus aktivieren",
   "common.total": "Gesamt",
 
   "auth.logout": "Abmelden",
