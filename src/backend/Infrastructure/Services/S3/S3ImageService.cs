@@ -9,7 +9,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.S3;
 
 /// <summary>
 /// Manages product images in AWS S3: validates, resizes to 4 variants (max 100 / 400 / 800px longest-side + original),
@@ -44,10 +44,14 @@ public class S3ImageService(
     {
         try
         {
+            // 0. Reject non-seekable streams early — Length and Position.Reset are required below.
+            if (!imageStream.CanSeek)
+                return Result.Failure<string>(S3ImageErrors.NonSeekableStream);
+
             // 1. Validate file size
             if (imageStream.Length > imageOptions.MaxFileSizeBytes)
             {
-                return Result.Failure<string>(ImageErrors.FileTooLarge(imageOptions.MaxFileSizeBytes / 1024 / 1024));
+                return Result.Failure<string>(S3ImageErrors.FileTooLarge(imageOptions.MaxFileSizeBytes / 1024 / 1024));
             }
 
             // 1a. Fast-fail format check via stream header signatures.
@@ -57,7 +61,7 @@ public class S3ImageService(
             var format = await Image.DetectFormatAsync(imageStream);
             imageStream.Position = 0; // DetectFormatAsync advances the stream; reset for LoadAsync
             if (format is not (JpegFormat or PngFormat or WebpFormat))
-                return Result.Failure<string>(ImageErrors.InvalidFormat);
+                return Result.Failure<string>(S3ImageErrors.InvalidFormat);
 
             // 2. Generate unique image ID
             var imageId = Guid.NewGuid().ToString("N");
@@ -67,16 +71,19 @@ public class S3ImageService(
 
             if (image.Width < imageOptions.MinResolution || image.Height < imageOptions.MinResolution)
             {
-                return Result.Failure<string>(ImageErrors.ResolutionTooLow(imageOptions.MinResolution));
+                return Result.Failure<string>(S3ImageErrors.ResolutionTooLow(imageOptions.MinResolution));
             }
 
             if (image.Width > imageOptions.MaxResolution || image.Height > imageOptions.MaxResolution)
             {
-                return Result.Failure<string>(ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
+                return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
             }
 
-            // 4. Strip EXIF metadata (privacy, smaller file size)
+            // 4. Strip all embedded metadata (privacy: removes GPS, camera info, author data, IPTC copyright fields; also reduces file size)
             image.Metadata.ExifProfile = null;
+            image.Metadata.XmpProfile = null;
+            image.Metadata.IccProfile = null;
+            image.Metadata.IptcProfile = null;
 
             // 5. Generate S3 key prefix
             var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";
@@ -96,8 +103,17 @@ public class S3ImageService(
             var failures = results.Where(r => r.IsFailure).ToList();
             if (failures.Count != 0)
             {
-                // Rollback: Delete successfully uploaded files
-                await DeleteProductImageAsync(keyPrefix);
+                // Rollback: Delete successfully uploaded files.
+                // Log rollback failure separately to surface orphaned objects for reconciliation.
+                var rollbackResult = await DeleteProductImageAsync(keyPrefix);
+                if (rollbackResult.IsFailure)
+                {
+                    logger.LogError(
+                        "S3 rollback deletion failed for {KeyPrefix}: {Error}. Orphaned objects may remain.",
+                        keyPrefix,
+                        rollbackResult.Error.DeveloperMessage
+                    );
+                }
 
                 var firstError = failures[0].Error;
                 logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.DeveloperMessage);
@@ -116,7 +132,7 @@ public class S3ImageService(
         }
         catch (UnknownImageFormatException)
         {
-            return Result.Failure<string>(ImageErrors.InvalidFormat);
+            return Result.Failure<string>(S3ImageErrors.InvalidFormat);
         }
         catch (Exception ex)
         {
@@ -126,7 +142,7 @@ public class S3ImageService(
                 tenantId,
                 productId
             );
-            return Result.Failure<string>(ImageErrors.ProcessingFailed(ex.Message));
+            return Result.Failure<string>(S3ImageErrors.ProcessingFailed);
         }
     }
 
@@ -158,7 +174,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to delete images for {ImageKey}", imageKey);
-            return Result.Failure(ImageErrors.DeletionFailed(ex.Message));
+            return Result.Failure(S3ImageErrors.DeletionFailed);
         }
     }
 
@@ -220,7 +236,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "S3 batch delete failed for {Count} images", imageKeys.Count);
-            return Result.Failure<S3BatchDeleteResult>(ImageErrors.DeletionFailed(ex.Message));
+            return Result.Failure<S3BatchDeleteResult>(S3ImageErrors.DeletionFailed);
         }
     }
 
@@ -240,8 +256,8 @@ public class S3ImageService(
         var region = awsOptions.Region;
         var bucket = awsOptions.S3.BucketName;
 
-        // Generate direct S3 URLs (no CloudFront for MVP)
-        var baseUrl = $"https://s3.{region}.amazonaws.com/{bucket}/{imageKey}";
+        // AWS virtual-hosted-style URLs (path-style is deprecated since September 2020).
+        var baseUrl = $"https://{bucket}.s3.{region}.amazonaws.com/{imageKey}";
 
         return new ProductImageUrls
         {
@@ -303,40 +319,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to upload {Key} to S3", key);
-            return Result.Failure(ImageErrors.UploadFailed(key, ex.Message));
+            return Result.Failure(S3ImageErrors.UploadFailed);
         }
     }
-}
-
-/// <summary>Domain errors for image operations. All errors are <c>static readonly</c> per project conventions.</summary>
-public static class ImageErrors
-{
-    public static readonly Error InvalidFormat = Error.Validation(
-        "Image.InvalidFormat",
-        "Geçersiz görsel formatı. Sadece JPEG, PNG ve WebP desteklenir."
-    );
-
-    public static Error FileTooLarge(long maxSizeMB) =>
-        Error.Validation("Image.FileTooLarge", $"Dosya boyutu {maxSizeMB}MB limitini aşıyor.");
-
-    public static Error ResolutionTooLow(int minResolution) =>
-        Error.Validation(
-            "Image.ResolutionTooLow",
-            $"Görsel çözünürlüğü çok düşük. Minimum {minResolution}x{minResolution}px gerekli."
-        );
-
-    public static Error ResolutionTooHigh(int maxResolution) =>
-        Error.Validation(
-            "Image.ResolutionTooHigh",
-            $"Görsel çözünürlüğü çok yüksek. Maksimum {maxResolution}x{maxResolution}px."
-        );
-
-    public static Error ProcessingFailed(string details) =>
-        Error.Problem("Image.ProcessingFailed", $"Görsel işleme başarısız: {details}");
-
-    public static Error UploadFailed(string key, string details) =>
-        Error.Problem("Image.UploadFailed", $"Görsel yükleme başarısız '{key}': {details}");
-
-    public static Error DeletionFailed(string details) =>
-        Error.Problem("Image.DeletionFailed", $"Görsel silme başarısız: {details}");
 }

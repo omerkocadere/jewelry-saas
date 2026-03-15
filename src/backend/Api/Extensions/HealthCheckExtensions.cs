@@ -1,5 +1,5 @@
 using KuyumSmart.Infrastructure.Data;
-using KuyumSmart.Infrastructure.Services;
+using KuyumSmart.Infrastructure.Services.S3;
 
 namespace KuyumSmart.Api.Extensions;
 

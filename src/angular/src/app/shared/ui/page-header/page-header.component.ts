@@ -10,5 +10,5 @@ import { CommonModule } from '@angular/common';
 export class PageHeaderComponent {
   title = input.required<string>();
   subtitle = input<string>();
-  actionsTemplate = contentChild<TemplateRef<any>>('actions');
+  actionsTemplate = contentChild<TemplateRef<unknown>>('actions');
 }

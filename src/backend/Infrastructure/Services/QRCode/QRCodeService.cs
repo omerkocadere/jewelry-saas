@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces;
 using QRCoder;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.QRCode;
 
 /// <summary>
 /// Service for generating QR codes as PNG images using the QRCoder library.
@@ -46,10 +46,9 @@ namespace KuyumSmart.Infrastructure.Services;
 /// <exception cref="ArgumentNullException">Thrown if logger is null.</exception>
 public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 {
-    private readonly ILogger<QRCodeService> logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-    // QR code capacity limits (Version 40, Error Correction Level M)
-    private const int MaxUrlLength = 2953; // Bytes
+    // QR code capacity limits: Version 40, ECCLevel.M (15% correction) — binary mode maximum.
+    // ECCLevel.L would be 2953; ECCLevel.M reduces capacity to 2331.
+    private const int MaxUrlLength = 2331;
 
     /// <inheritdoc />
     public Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 200)
@@ -64,7 +63,7 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 
             if (pixelSize <= 0)
             {
-                throw new ArgumentException("Pixel size must be greater than zero.", nameof(pixelSize));
+                return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.InvalidPixelSize));
             }
 
             // 2. Check URL length (QR codes have capacity limits)
@@ -93,7 +92,7 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to generate QR code for URL: {Url}", url);
-            return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed(ex.Message)));
+            return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed));
         }
     }
 
@@ -132,19 +131,4 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
         // Clamp to reasonable range (1-20 pixels per module)
         return Math.Clamp(pixelsPerModule, 1, 20);
     }
-}
-
-/// <summary>
-/// Static class containing domain errors for QR code operations.
-/// Follows the domain errors pattern - all errors defined as static readonly.
-/// </summary>
-public static class QRCodeErrors
-{
-    public static readonly Error EmptyUrl = Error.Validation("QRCode.EmptyUrl", "URL boş olamaz.");
-
-    public static Error UrlTooLong(int maxLength) =>
-        Error.Validation("QRCode.UrlTooLong", $"URL {maxLength} bayt limitini aşıyor.");
-
-    public static Error GenerationFailed(string details) =>
-        Error.Problem("QRCode.GenerationFailed", $"QR kod oluşturma başarısız: {details}");
 }

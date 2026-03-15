@@ -36,6 +36,7 @@
     <!-- QuestPDF: Modern PDF generation library using fluent API -->
     <!-- Creates 50x30mm thermal labels (continuous feed) for jewelry tags -->
     <!-- Supports precise mm-based layouts, image embedding, and custom fonts -->
+    <!-- ShowInCompanion() extension is built into the main package since v2024.10 (no separate package needed) -->
     <PackageVersion Include="QuestPDF" Version="2026.2.1" />
     <!-- SixLabors.ImageSharp: Cross-platform image processing library -->
     <!-- Handles: Magic bytes validation, JPEG conversion (92% quality), EXIF stripping -->

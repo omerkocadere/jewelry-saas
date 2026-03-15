@@ -1,305 +1,428 @@
-<!-- Modal Wrapper -->
-@if (isModal()) {
-  <p-dialog
-    [(visible)]="visible"
-    [modal]="true"
-    [draggable]="false"
-    [resizable]="false"
-    [style]="{ width: '90vw', maxWidth: '1400px', height: '95dvh' }"
+@if (drawerMode()) {
+  <p-drawer
+    #drawerRef
+    [visible]="visibleResolved()"
+    (visibleChange)="visible.set($event)"
+    (onHide)="onDrawerHide()"
+    [fullScreen]="true"
+    [pt]="{ root: { style: { borderRight: 'none', boxShadow: 'none' } } }"
   >
-    <ng-template pTemplate="header">
-      <app-dialog-header [title]="t('productDetail.title')" icon="pi-box" />
+    <ng-template #headless>
+      <ng-container *ngTemplateOutlet="shellContent" />
     </ng-template>
-    <ng-container *ngTemplateOutlet="productContent" />
-  </p-dialog>
+  </p-drawer>
 } @else {
-  <div class="min-h-dvh overflow-auto p-4 xl:p-8 flex items-center justify-center">
-    <ng-container *ngTemplateOutlet="productContent" />
+  <!-- Page mode: no PrimeNG drawer, no modal backdrop -->
+  <div class="fixed inset-0 flex flex-col overflow-hidden">
+    <ng-container *ngTemplateOutlet="shellContent" />
   </div>
 }
 
+<!-- Shell: header + gold divider + scrollable product content.
+    Shared between drawer mode (via headless template) and page mode. -->
+<ng-template #shellContent>
+  <div class="flex flex-col h-full bg-white dark:bg-neutral-950 overflow-hidden">
+    <!-- ─── Header ─── -->
+    <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
+      <!-- Brand logo — click navigates home -->
+      <button
+        type="button"
+        class="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+        (click)="goHome()"
+      >
+        <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="size-5 text-primary shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M6 3h12l4 6-10 12L2 9Z" />
+          <path d="M11 3 8 9l4 12 4-12-3-6" />
+          <path d="M2 9h20" />
+        </svg>
+        <span class="text-primary tracking-[0.25em] font-light uppercase truncate">
+          KUYUMSMART
+        </span>
+      </button>
+
+      <!-- Right: action buttons -->
+      <div class="flex items-center gap-1">
+        <!-- Home icon button -->
+        <button
+          type="button"
+          class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+          (click)="goHome()"
+          [attr.title]="t('common.home')"
+        >
+          <i class="pi pi-home"></i>
+        </button>
+
+        <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
+        <button
+          type="button"
+          class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+          (click)="themeService.toggle()"
+        >
+          <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
+        </button>
+
+        <!-- Edit icon button — admin only -->
+        @if (showAdminFeatures()) {
+          <button
+            type="button"
+            class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+            (click)="openEditDialog()"
+            [attr.title]="t('productDetail.editProduct')"
+          >
+            <i class="pi pi-pen-to-square"></i>
+          </button>
+        }
+
+        <!-- Close button -->
+        <button
+          type="button"
+          class="flex items-center gap-2 text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+          (click)="this.close()"
+        >
+          <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ─── Gold Divider ─── -->
+    <div
+      class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
+      style="
+        background: linear-gradient(
+          90deg,
+          #b8860b 10%,
+          #ffc107 30%,
+          #ffb300 60%,
+          #ffc107 90%,
+          #b8860b 100%
+        );
+      "
+    >
+      {{ product()?.storeName }}
+    </div>
+
+    <!-- ─── Scrollable Content ─── -->
+    <!-- min-h-0 is required: flex children default to min-height:auto which prevents
+          the child from shrinking below its content size, causing overflow/scrollbar. -->
+    <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-neutral-900 dark:text-white">
+      <div class="max-w-9xl mx-auto">
+        <ng-container *ngTemplateOutlet="productContent" />
+      </div>
+    </div>
+  </div>
+</ng-template>
+
 <!-- Product Content Template -->
 <ng-template #productContent>
-  <!-- State Machine: @switch instead of nested @if blocks -->
   @switch (viewState()) {
     <!-- LOADING STATE -->
     @case ('loading') {
-      <div class="max-w-7xl xl:max-w-9xl m-auto w-full">
-        <p-card class="bg-gray-100">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
-            <!-- Image Skeleton - Match active state -->
-            <div
-              class="rounded-xl overflow-hidden shadow-2xl w-full"
-              [class.h-[calc(95dvh-16rem)]]="isModal()"
-              [class.h-[70dvh]]="!isModal()"
-              [class.xl:h-[72dvh]]="!isModal()"
-            >
-              <p-skeleton width="100%" height="100%" borderRadius="" />
-            </div>
-
-            <!-- Details Skeleton -->
-            <div class="flex flex-col gap-2 lg:gap-4">
-              <!-- Header Skeleton - Removed fixed height for natural flow -->
-              <div
-                class="bg-white h-18 lg:h-36 rounded-xl overflow-hidden shadow-lg p-4 flex items-center justify-center"
-              >
-                <p-skeleton width="100%" height="90%" />
-              </div>
-
-              <!-- Details Card Skeleton -->
-              <div class="bg-white rounded-xl overflow-hidden shadow-lg p-4">
-                <div class="flex flex-col gap-4">
-                  <!-- Specs Grid Skeleton -->
-                  <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
-                    @for (item of [1, 2, 3, 4, 5, 6]; track item) {
-                      <div class="bg-slate-50 rounded-xl p-3 shadow-sm border border-slate-100">
-                        <p-skeleton width="50%" height="0.75rem" class="mb-2" />
-                        <p-skeleton width="80%" height="1rem" />
-                      </div>
-                    }
-                  </div>
-
-                  <div class="bg-slate-100 rounded-xl p-3 lg:p-4">
-                    <p-skeleton width="50%" height="0.75rem" class="mb-2" />
-                    <p-skeleton width="80%" height="1rem" />
-                  </div>
-
-                  <!-- Price Skeleton -->
-                  <div
-                    class="bg-slate-100 rounded-xl lg:rounded-2xl p-4 flex items-center justify-center"
-                  >
-                    <p-skeleton width="50%" height="2.5rem" />
-                  </div>
-                </div>
-              </div>
-            </div>
+      <div class="flex flex-col lg:flex-row min-h-full">
+        <div class="lg:w-1/2 flex items-center justify-center p-8 lg:p-10">
+          <p-skeleton
+            width="100%"
+            class="rounded-2xl bg-neutral-200 dark:bg-white/5"
+            height="clamp(280px, 55vh, 540px)"
+          />
+        </div>
+        <div class="lg:w-1/2 flex flex-col gap-6 p-8 lg:py-14 lg:px-16">
+          <p-skeleton
+            width="60%"
+            height="2.5rem"
+            class="rounded-xl bg-neutral-200 dark:bg-white/5"
+          />
+          <div class="flex flex-col gap-3">
+            @for (item of [1, 2, 3]; track item) {
+              <p-skeleton
+                width="100%"
+                height="1rem"
+                class="rounded-xl bg-neutral-200 dark:bg-white/5"
+              />
+            }
           </div>
-        </p-card>
+          <div class="grid grid-cols-2 gap-x-8 gap-y-6 mt-4">
+            @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+              <div class="flex flex-col gap-2">
+                <p-skeleton
+                  width="40%"
+                  height="0.7rem"
+                  class="rounded bg-neutral-200 dark:bg-white/5"
+                />
+                <p-skeleton
+                  width="70%"
+                  height="1.25rem"
+                  class="rounded-lg bg-neutral-200 dark:bg-white/5"
+                />
+              </div>
+            }
+          </div>
+          <p-skeleton
+            width="50%"
+            height="3.5rem"
+            class="rounded-2xl bg-neutral-200 dark:bg-white/5 mt-4"
+          />
+        </div>
       </div>
     }
 
     <!-- ERROR STATE -->
     @case ('error') {
-      <div class="m-auto flex items-center justify-center">
-        <p-card class="max-w-md w-full">
-          <div class="flex flex-col items-center gap-4">
-            <i class="pi pi-info-circle text-6xl text-primary"></i>
-            <h2 class="text-2xl font-bold text-slate-800">{{ t('productDetail.notFound') }}</h2>
-            <p class="text-slate-600">{{ t('productDetail.notFoundMessage') }}</p>
-            @if (!isModal()) {
-              <p-button
-                [label]="t('productDetail.goHome')"
-                icon="pi pi-home"
-                variant="outlined"
-                severity="secondary"
-                routerLink="/"
-              />
-            }
+      <div class="min-h-[60vh] flex items-center justify-center p-8">
+        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+          <div
+            class="w-20 h-20 rounded-full border border-primary-500/30 flex items-center justify-center"
+          >
+            <i class="pi pi-exclamation-triangle text-3xl text-primary-500/70"></i>
           </div>
-        </p-card>
+          <div>
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+              {{ t('productDetail.notFound') }}
+            </h2>
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
+              {{ t('productDetail.notFoundMessage') }}
+            </p>
+          </div>
+          <button
+            class="flex items-center gap-2 text-primary-400/70 hover:text-primary-400 transition-colors text-sm tracking-widest uppercase cursor-pointer"
+            (click)="close()"
+            type="button"
+          >
+            <i class="pi pi-arrow-left"></i>
+            {{ t('productDetail.goHome') }}
+          </button>
+        </div>
       </div>
     }
 
     <!-- DRAFT - EDITABLE (Admin/Owner) -->
     @case ('draft-editable') {
-      <div class="flex justify-center m-auto h-full p-4">
-        <p-card class="max-w-2xl w-full text-center shadow-2xl">
-          <div class="flex flex-col items-center gap-4">
-            <i class="pi pi-file-edit text-6xl text-amber-500"></i>
-            <h2 class="text-2xl font-bold text-slate-800">{{ t('productDetail.draftStatus') }}</h2>
-            <p class="text-slate-600">
+      <div class="min-h-[60vh] flex items-center justify-center p-8">
+        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+          <div
+            class="w-20 h-20 rounded-full border border-primary-500/30 flex items-center justify-center"
+          >
+            <i class="pi pi-file-edit text-3xl text-primary-500/70"></i>
+          </div>
+          <div>
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+              {{ t('productDetail.draftStatus') }}
+            </h2>
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.draftMessage') }}
             </p>
-            <p-button
-              [label]="t('productDetail.editProduct')"
-              icon="pi pi-pencil"
-              (onClick)="openEditDialog()"
-              size="large"
-            />
           </div>
-        </p-card>
+          <p-button
+            [label]="t('productDetail.editProduct')"
+            icon="pi pi-pencil"
+            (onClick)="openEditDialog()"
+            size="large"
+          />
+        </div>
       </div>
     }
 
     <!-- DRAFT - READONLY (Guest/Non-owner) -->
     @case ('draft-readonly') {
-      <div class="flex items-center justify-center h-full p-4">
-        <p-card class="max-w-2xl w-full text-center">
-          <div class="flex flex-col items-center gap-4">
-            <i class="pi pi-file-edit text-6xl text-amber-500"></i>
-            <h2 class="text-2xl font-bold text-slate-800">{{ t('productDetail.draftStatus') }}</h2>
-            <p class="text-slate-600">{{ t('productDetail.unpublished') }}</p>
-            @if (!isModal()) {
-              <p-button
-                [label]="t('productDetail.goHome')"
-                icon="pi pi-home"
-                variant="outlined"
-                severity="secondary"
-                routerLink="/"
-              />
-            }
+      <div class="min-h-[60vh] flex items-center justify-center p-8">
+        <div class="flex flex-col items-center gap-6 text-center max-w-sm">
+          <div
+            class="w-20 h-20 rounded-full border border-neutral-200 dark:border-white/10 flex items-center justify-center"
+          >
+            <i class="pi pi-lock text-3xl text-neutral-400 dark:text-white/30"></i>
           </div>
-        </p-card>
+          <div>
+            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+              {{ t('productDetail.draftStatus') }}
+            </h2>
+            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
+              {{ t('productDetail.unpublished') }}
+            </p>
+          </div>
+          <button
+            class="flex items-center gap-2 text-primary-400/70 hover:text-primary-400 transition-colors text-sm tracking-widest uppercase cursor-pointer"
+            (click)="close()"
+            type="button"
+          >
+            <i class="pi pi-arrow-left"></i>
+            {{ t('productDetail.goHome') }}
+          </button>
+        </div>
       </div>
     }
 
     <!-- ACTIVE STATE -->
     @case ('active') {
       @if (product(); as p) {
-        <div class="max-w-7xl xl:max-w-9xl w-full m-auto">
-          <!-- Main Container Card -->
-          <ng-template #mainGrid>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-4 items-start">
-              <!-- Image Gallery Section (height constrained to 500px) -->
-
-              @if (images().length > 0) {
-                <p-galleria
-                  [value]="images()"
-                  [numVisible]="Math.min(5, images().length - 1)"
-                  [circular]="true"
-                  [showItemNavigators]="true"
-                  [showThumbnails]="true"
-                  [responsiveOptions]="[
-                    { breakpoint: '1024px', numVisible: Math.min(3, images().length - 1) },
-                    { breakpoint: '768px', numVisible: Math.min(2, images().length - 1) },
-                  ]"
-                  class="shadow-lg"
-                  [pt]="{
-                    host: { class: 'rounded-2xl overflow-hidden' },
-                    root: { class: 'rounded-2xl overflow-hidden' },
-                    thumbnailItems: {
-                      class: images().length < 5 ? 'flex justify-center w-full' : '',
-                    },
-                    prevButton: {
-                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
-                    },
-                    nextButton: {
-                      class: 'text-slate-800 bg-white/30 hover:bg-white/50 hover:text-amber-600',
-                    },
-                  }"
-                >
-                  <ng-template #item let-image>
-                    <div
-                      class="w-full flex items-center justify-center bg-slate-100 min-h-120"
-                      [class.h-[calc(95dvh-16rem)]]="isModal()"
-                      [class.h-[70dvh]]="!isModal()"
-                      [class.xl:h-[72dvh]]="!isModal()"
-                    >
-                      <img
-                        [src]="image.largeUrl"
-                        [alt]="p.code"
-                        class="max-w-full max-h-full object-contain object-center"
-                      />
-                    </div>
-                  </ng-template>
-                  <ng-template #thumbnail let-image>
-                    <div class="rounded-xl overflow-hidden mx-auto">
-                      <img
-                        [src]="image.mediumUrl || image.largeUrl"
-                        [alt]="p.code"
-                        class="w-full h-16 object-cover object-center"
-                      />
-                    </div>
-                  </ng-template>
-                </p-galleria>
-              } @else {
-                <div
-                  class="w-full flex items-center justify-center bg-slate-100"
-                  [class.h-[calc(95dvh-16rem)]]="isModal()"
-                  [class.h-[70dvh]]="!isModal()"
-                  [class.xl:h-[72dvh]]="!isModal()"
-                >
-                  <i class="pi pi-image text-6xl text-slate-300"></i>
+        <div class="flex flex-col lg:flex-row min-h-full">
+          <!-- ─── Left: Image Gallery ─── -->
+          <div
+            class="lg:w-1/2 lg:sticky lg:top-0 lg:self-start flex flex-col items-center justify-center p-5 lg:p-7 xl:p-10"
+          >
+            @if (images().length > 0) {
+              <p-galleria
+                [value]="images()"
+                [numVisible]="galleriaNumVisible()"
+                [circular]="true"
+                [showItemNavigators]="images().length > 1"
+                [showThumbnails]="images().length > 1"
+                [showThumbnailNavigators]="false"
+                [responsiveOptions]="galleriaResponsiveOptions()"
+                class="w-full"
+                [pt]="galleriaPassThrough()"
+              >
+                <ng-template #item let-image>
+                  <div
+                    class="w-full flex items-center justify-center dark:bg-neutral-900 rounded-2xl overflow-hidden"
+                    style="height: clamp(280px, 67dvh, 740px)"
+                  >
+                    <img
+                      [src]="image.largeUrl"
+                      [alt]="p.code"
+                      class="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                </ng-template>
+                <ng-template #thumbnail let-image>
+                  <div
+                    class="rounded-lg overflow-hidden border border-neutral-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
+                  >
+                    <img
+                      [src]="image.mediumUrl ?? image.largeUrl"
+                      [alt]="p.code"
+                      class="w-full h-14 object-cover"
+                    />
+                  </div>
+                </ng-template>
+              </p-galleria>
+            } @else {
+              <div
+                class="w-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 rounded-2xl border border-neutral-100 dark:border-white/5"
+                style="height: clamp(280px, 55vh, 540px)"
+              >
+                <div class="flex flex-col items-center gap-3 text-neutral-300 dark:text-white/20">
+                  <i class="pi pi-image text-6xl"></i>
+                  <span class="text-xs tracking-widest uppercase">{{
+                    t('productDetail.noImage')
+                  }}</span>
                 </div>
-              }
+              </div>
+            }
+          </div>
 
-              <!-- Right Side: Details Card -->
-              <div class="flex flex-col gap-2 lg:gap-4">
-                <!-- Store Header -->
-                <div class="relative rounded-xl overflow-hidden shadow-lg">
-                  <img
-                    src="https://kuyumsmart.s3.eu-north-1.amazonaws.com/store-background.webp"
-                    alt="store-background"
-                    class="w-full h-18 lg:h-36 object-cover"
-                  />
-                  <div class="absolute inset-x-22 inset-y-0 flex items-center justify-center px-4">
+          <!-- ─── Vertical Gold Separator (desktop only) ─── -->
+          <div
+            class="hidden lg:block w-px shrink-0 self-stretch"
+            style="
+              background: linear-gradient(
+                180deg,
+                transparent 0%,
+                #b8952a 20%,
+                #d4af37 50%,
+                #b8952a 80%,
+                transparent 100%
+              );
+            "
+          ></div>
+
+          <!-- ─── Right: Product Info ─── -->
+          <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-8 xl:gap-4">
+            <!-- Category + Code + Store -->
+            <div>
+              <p class="text-xs text-primary tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2">
+                {{ p.categoryName }}
+              </p>
+              <h2
+                class="text-3xl lg:text-4xl xl:text-5xl font-light text-neutral-900 dark:text-white leading-tight mb-1"
+              >
+                {{ p.code }}
+              </h2>
+            </div>
+
+            <!-- Description -->
+            @if (p.description) {
+              <div>
+                <p
+                  class="text-[10px] text-primary uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3"
+                >
+                  {{ t('productDetail.descriptionLabel') }}
+                </p>
+                <p class="text-neutral-600 dark:text-white/60 text-sm leading-relaxed">
+                  {{ p.description }}
+                </p>
+              </div>
+            }
+
+            <!-- Specs Grid -->
+            <div class="border-t border-b border-neutral-200 dark:border-white/20 py-4 xl:py-8">
+              <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
+                @for (item of productDetails(); track item.label) {
+                  <div>
                     <span
-                      class="text-xl lg:text-3xl font-light uppercase tracking-[0.3em] text-center text-amber-800"
+                      class="block text-[9px] text-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
                     >
-                      {{ p.storeName }}
+                      {{ item.label }}
+                    </span>
+                    <span class="text-neutral-800 dark:text-white font-light tracking-widest">
+                      @switch (item.type) {
+                        @case ('currency') {
+                          {{ item.value | appCurrency: item.currencyCode }}
+                        }
+                        @case ('text') {
+                          {{ item.value ?? '—' }}
+                        }
+                        @default {
+                          {{ item.value | number: '1.3-3' }} gr
+                        }
+                      }
                     </span>
                   </div>
-                </div>
-
-                <!-- Details Card -->
-                <p-card class="shadow-lg">
-                  <div class="flex flex-col gap-4">
-                    <!-- Specifications Grid -->
-                    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2 lg:gap-4">
-                      @for (item of productDetails(); track item.label) {
-                        <div class="bg-slate-50 rounded-xl p-3 shadow-md border border-slate-100">
-                          <div class="text-xs text-slate-500 font-medium mb-1">
-                            {{ item.label }}
-                          </div>
-                          <div class="text-sm text-slate-800 font-semibold">
-                            @switch (item.type) {
-                              @case ('currency') {
-                                {{ $any(item.value) | appCurrency: item.currencyCode }}
-                              }
-                              @case ('weight') {
-                                {{ item.value | number: '1.3-3' }} gr
-                              }
-                              @case ('pure-gold') {
-                                {{ item.value | number: '1.3-3' }} gr
-                              }
-                              @default {
-                                {{ item.value }}
-                              }
-                            }
-                          </div>
-                        </div>
-                      }
-                    </div>
-
-                    <!-- Açıklama -->
-                    <div class="bg-slate-100 rounded-xl p-3 lg:p-4 shadow-md">
-                      <div class="text-xs text-slate-600 font-medium mb-1">
-                        {{ t('productDetail.descriptionLabel') }}
-                      </div>
-                      <div class="text-sm text-slate-900">{{ p.description }}</div>
-                    </div>
-
-                    <!-- Price Card -->
-                    <div
-                      class="bg-linear-to-br from-slate-50 via-slate-200 to-slate-50 rounded-xl lg:rounded-2xl p-4 border-amber-600 border-2 shadow-md"
-                    >
-                      <div
-                        class="text-2xl lg:text-4xl font-bold bg-linear-to-r from-amber-700 via-yellow-600 to-amber-700 bg-clip-text text-transparent text-center"
-                      >
-                        {{ p.price | appCurrency: p.currencyCode }}
-                      </div>
-                    </div>
-                  </div>
-                </p-card>
+                }
               </div>
             </div>
-          </ng-template>
-          @if (isModal()) {
-            <ng-container *ngTemplateOutlet="mainGrid" />
-          } @else {
-            <p-card class="bg-slate-100 shadow-2xl">
-              <ng-container *ngTemplateOutlet="mainGrid" />
-            </p-card>
-          }
+
+            <!-- Price -->
+            <div>
+              <p
+                class="text-[9px] text-neutral-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+              >
+                {{ t('productDetail.priceLabel') }}
+              </p>
+              <div
+                class="text-4xl lg:text-5xl xl:text-6xl font-light leading-none font-serif tracking-wider"
+                style="
+                  background: linear-gradient(90deg, #aa8c2c 0%, #d4af37 50%, #aa8c2c 100%);
+                  -webkit-background-clip: text;
+                  -webkit-text-fill-color: transparent;
+                  background-clip: text;
+                "
+              >
+                {{ p.price | appCurrency: p.currencyCode }}
+              </div>
+            </div>
+
+            <!-- Breathing room for mobile scroll -->
+            <div class="h-8 lg:hidden"></div>
+          </div>
         </div>
       }
     }
   }
-
-  <!-- Product Form Dialog (for editing) -->
-  <app-product-form-dialog
-    [(visible)]="dialogVisible"
-    [productId]="editProductId()"
-    (saved)="onProductSaved()"
-  />
 </ng-template>
+
+<!-- Product Form Dialog (for editing) -->
+<app-product-form-dialog
+  [(visible)]="createOrEditDialogVisible"
+  [productId]="editProductId()"
+  (saved)="onProductSaved()"
+/>

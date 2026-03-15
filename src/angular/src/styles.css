@@ -4,6 +4,14 @@
 @import 'tailwindcss-primeui';
 @import 'primeicons/primeicons.css';
 
+/*
+ * Enable class-based dark mode: Tailwind v4 `dark:` variants activate whenever
+ * a `.dark` class is present on any ancestor element — including <html>.
+ * Note: PrimeNG is configured with `darkModeSelector: 'none'` (PrimeNG tokens
+ * do not follow this selector); only Tailwind utility classes are toggled.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tailwind 4 Custom Theme Configuration */
 @theme {
   /* Custom width values for extra-large layouts */
@@ -42,23 +50,15 @@
 /* Luxury design utilities                                       */
 /* ============================================================ */
 @layer utilities {
+  /* Brand-tinted text selection — uses primary-200 from KuyumPreset */
+  ::selection {
+    background-color: var(--p-primary-200);
+    color: inherit;
+  }
+
   /* Luxury form input style — applied to PrimeNG inputs in auth forms */
   .child-input-luxury .p-inputtext,
   .child-input-luxury input {
     @apply px-4 py-3.5 rounded-xl border-surface-200 hover:border-primary-300 focus:border-primary-500 transition-all shadow-none bg-surface-50/50 focus:bg-surface-0 font-medium placeholder:font-normal;
-  }
-
-  /* Auth left panel: dot grid background */
-  .dot-grid {
-    background-image: radial-gradient(circle, rgba(217, 174, 48, 0.35) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  /* Auth left panel: gold gradient text */
-  .text-gold-gradient {
-    background: linear-gradient(135deg, #f2d785 0%, #d9ae30 45%, #bf751b 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
   }
 }

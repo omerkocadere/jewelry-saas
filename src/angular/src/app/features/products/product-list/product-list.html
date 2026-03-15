@@ -6,6 +6,12 @@
     @if (sessionStore.isTenantAdmin()) {
       <ng-template #actions>
         <p-button
+          icon="pi pi-tag"
+          [label]="t('labels.printLabels')"
+          severity="secondary"
+          (onClick)="showLabelDialog.set(true)"
+        />
+        <p-button
           [label]="t('productList.newProduct')"
           severity="success"
           icon="pi pi-plus"
@@ -17,14 +23,7 @@
 
   <!-- Compact Filter Bar: Fixed Grid Layout -->
   <form [formGroup]="filterForm">
-    <div
-      class="grid grid-cols-1 gap-2"
-      [class]="
-        gridCount() === 6
-          ? 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
-          : 'sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5'
-      "
-    >
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
       <p-iconfield iconPosition="left">
         <p-inputicon class="pi pi-search" />
         <input
@@ -32,6 +31,8 @@
           type="text"
           formControlName="searchTerm"
           [placeholder]="t('productList.searchPlaceholder')"
+          [attr.aria-label]="t('productList.searchPlaceholder')"
+          title="Search products by code, name, category, price, or weight"
           class="w-full"
         />
       </p-iconfield>
@@ -44,6 +45,7 @@
         optionValue="id"
         [placeholder]="t('productList.categoryFilter')"
         [showClear]="true"
+        ariaLabel="Filter by category"
         class="w-full"
       />
 
@@ -54,6 +56,7 @@
         optionValue="value"
         [placeholder]="t('productList.statusFilter')"
         [showClear]="true"
+        ariaLabel="Filter by status"
         class="w-full"
       />
 
@@ -64,6 +67,7 @@
         optionValue="value"
         [placeholder]="t('productList.visibilityFilter')"
         [showClear]="true"
+        ariaLabel="Filter by visibility"
         class="w-full"
       />
 
@@ -74,6 +78,7 @@
         optionValue="id"
         [placeholder]="t('productList.storeFilter')"
         [showClear]="true"
+        ariaLabel="Filter by store"
         class="w-full"
       />
 
@@ -83,6 +88,8 @@
           pInputText
           formControlName="tenantName"
           [placeholder]="t('productList.tenantFilter')"
+          [attr.aria-label]="t('productList.tenantFilter')"
+          title="Filter results by tenant name (superadmin only)"
           class="w-full"
         />
       }
@@ -109,6 +116,7 @@
           [label]="t('productList.clearFilters')"
           severity="secondary"
           [text]="true"
+          [ariaLabel]="t('productList.clearFilters')"
           (onClick)="productsTable.reset()"
         />
 
@@ -135,12 +143,43 @@
     </div>
   </form>
 
+  <!-- Selection Action Bar: appears when rows are checked in table mode -->
+  @if (selectedProducts().length > 0) {
+    <p-message severity="info" icon="pi pi-check-square" styleClass="w-full">
+      <div class="flex items-center gap-10 w-full">
+        <span class="text-sm font-medium">
+          {{ t('productList.selectionBar', { count: selectedProducts().length }) }}
+        </span>
+        <div class="ml-auto flex gap-2">
+          <p-button
+            icon="pi pi-times"
+            [label]="t('productList.clearSelection')"
+            severity="secondary"
+            size="small"
+            [outlined]="true"
+            (onClick)="selectedProducts.set([])"
+          />
+          @if (sessionStore.isTenantAdmin()) {
+            <p-button
+              icon="pi pi-tag"
+              [label]="t('labels.printLabels')"
+              severity="primary"
+              size="small"
+              (onClick)="showLabelDialog.set(true)"
+            />
+          }
+        </div>
+      </div>
+    </p-message>
+  }
+
   <!-- Data Table / Grid View -->
   @if (mode === 'table') {
     <p-card>
       <p-table
         [tableState]="productsTable"
         [value]="items"
+        [(selection)]="selectedProducts"
         [lazy]="true"
         [paginator]="true"
         [rows]="productsTable.pageSize()"
@@ -156,6 +195,9 @@
       >
         <ng-template #header>
           <tr>
+            <th style="width: 3rem" scope="col">
+              <p-tableHeaderCheckbox />
+            </th>
             <th scope="col" style="width: 60px">{{ t('productList.columnImage') }}</th>
             <th pSortableColumn="code" scope="col">
               <div class="flex items-center gap-2">
@@ -222,14 +264,20 @@
           <tr
             (click)="openDetailModal(product)"
             (keydown.enter)="openDetailModal(product)"
+            tabindex="0"
             class="cursor-pointer"
           >
+            <td (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+              <p-tableCheckbox [value]="product" />
+            </td>
             <td>
               @if (product.mainImage?.smallUrl; as imgUrl) {
                 <img [src]="imgUrl" [alt]="product.code" class="w-12 h-12 object-cover rounded" />
               } @else {
-                <div class="w-12 h-12 bg-gray-200 rounded flex items-center justify-center">
-                  <i class="pi pi-image text-gray-400"></i>
+                <div
+                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                >
+                  <i class="pi pi-image text-surface-400"></i>
                 </div>
               }
             </td>
@@ -245,6 +293,9 @@
                 [class.text-green-500]="product.isPublic"
                 [class.pi-times]="!product.isPublic"
                 [class.text-red-500]="!product.isPublic"
+                [attr.aria-label]="
+                  product.isPublic ? t('productList.public') : t('productList.private')
+                "
               ></i>
             </td>
             <td>{{ product.weightInGrams }}</td>
@@ -273,6 +324,7 @@
                   [raised]="true"
                   size="small"
                   severity="secondary"
+                  [ariaLabel]="t('common.edit') + ' ' + product.code"
                   (onClick)="openEditDialog(product.id); $event.stopPropagation()"
                 />
                 <p-button
@@ -281,6 +333,7 @@
                   [raised]="true"
                   size="small"
                   severity="danger"
+                  [ariaLabel]="t('common.delete') + ' ' + product.code"
                   (onClick)="confirmDelete(product); $event.stopPropagation()"
                 />
               </div>
@@ -290,10 +343,10 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 12 : 11" class="text-center">
+            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 13 : 12" class="text-center">
               <div class="p-4">
-                <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
-                <p class="text-gray-600">{{ t('productList.emptyMessage') }}</p>
+                <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
+                <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>
               </div>
             </td>
           </tr>
@@ -306,7 +359,9 @@
       @if (productsTable.status() === 'loading') {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           @for (_ of skeletonItems; track $index) {
-            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden p-2">
+            <div
+              class="bg-surface-0 rounded-xl border border-surface-200 shadow-sm overflow-hidden p-2"
+            >
               <p-skeleton height="12rem" class="rounded-xl mb-3" />
               <div class="flex flex-col gap-2 px-2">
                 <p-skeleton height="1.25rem" width="70%" />
@@ -319,20 +374,22 @@
       } @else if (items.length === 0) {
         <p-card>
           <div class="flex flex-col items-center justify-center py-20 text-center">
-            <div class="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center mb-4">
-              <i class="pi pi-inbox text-3xl text-slate-400"></i>
+            <div
+              class="w-16 h-16 rounded-full bg-surface-50 border border-surface-100 flex items-center justify-center mb-4"
+            >
+              <i class="pi pi-inbox text-3xl text-surface-400"></i>
             </div>
-            <h3 class="text-lg font-medium text-slate-700 mb-1">
+            <h3 class="text-lg font-medium text-surface-700 mb-1">
               {{ t('productList.emptyMessage') }}
             </h3>
-            <p class="text-sm text-slate-500">{{ t('productList.emptySubtitle') }}</p>
+            <p class="text-sm text-surface-500">{{ t('productList.emptySubtitle') }}</p>
           </div>
         </p-card>
       } @else {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           @for (product of items; track product.id) {
             <div
-              class="group relative flex flex-col bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-lg hover:border-slate-200 transition-all duration-300 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-amber-500"
+              class="group relative flex flex-col bg-surface-0 rounded-xl border border-surface-200 shadow-sm hover:shadow-md hover:border-primary-300 transition-all duration-200 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-primary-500"
             >
               <button
                 class="absolute inset-0 z-1 cursor-pointer w-full h-full opacity-0 border-none outline-none focus:outline-none"
@@ -342,17 +399,17 @@
 
               <!-- Product Image -->
               <div
-                class="aspect-square bg-slate-50 m-2 rounded-xl relative overflow-hidden shrink-0"
+                class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl relative overflow-hidden shrink-0"
               >
                 @if (product.mainImage?.mediumUrl; as imgUrl) {
                   <img
                     [src]="imgUrl"
                     [alt]="product.code"
-                    class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                   />
                 } @else {
                   <div
-                    class="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-400"
+                    class="w-full h-full flex flex-col items-center justify-center gap-2 text-surface-400"
                   >
                     <i class="pi pi-image text-4xl opacity-50"></i>
                     <span class="text-xs font-medium">{{ t('productList.columnImage') }}</span>
@@ -369,14 +426,14 @@
                 </div>
                 <div class="absolute top-3 right-3">
                   <span
-                    class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm shadow-sm transition-colors"
+                    class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-0/90 backdrop-blur-sm shadow-sm border border-surface-200 transition-colors"
                   >
                     <i
                       class="pi text-sm"
                       [class.pi-eye]="product.isPublic"
-                      [class.text-emerald-500]="product.isPublic"
+                      [class.text-green-600]="product.isPublic"
                       [class.pi-eye-slash]="!product.isPublic"
-                      [class.text-slate-400]="!product.isPublic"
+                      [class.text-surface-400]="!product.isPublic"
                     ></i>
                   </span>
                 </div>
@@ -386,14 +443,14 @@
               <div class="flex flex-col gap-1 p-4 pt-2 flex-1 justify-between">
                 <div>
                   <div class="flex items-start justify-between">
-                    <h3 class="font-mono font-bold text-slate-800 truncate text-sm">
+                    <h3 class="font-mono font-bold text-surface-800 truncate text-sm">
                       {{ product.code }}
                     </h3>
                   </div>
-                  <div class="flex items-center gap-2 text-xs text-slate-500">
+                  <div class="flex items-center gap-2 text-xs text-surface-500">
                     <span class="truncate font-medium">{{ product.categoryName || '-' }}</span>
                     @if (product.purity) {
-                      <span class="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
+                      <span class="w-1 h-1 rounded-full bg-surface-300 shrink-0"></span>
                       <span class="shrink-0">{{ product.purity }}</span>
                     }
                   </div>
@@ -402,9 +459,10 @@
                 <div class="flex items-end justify-between mt-auto">
                   <div class="font-bold text-primary-800">
                     @if (product.price === 0) {
-                      <span class="text-red-500 text-xs font-medium bg-red-50 px-2 py-1 rounded">{{
-                        t('productList.priceError')
-                      }}</span>
+                      <span
+                        class="text-red-600 text-xs font-medium bg-red-50 border border-red-100 px-2 py-1 rounded"
+                        >{{ t('productList.priceError') }}</span
+                      >
                     } @else {
                       <span class="text-base tracking-tight"
                         >{{ product.price | appCurrency: product.currencyCode }}
@@ -420,7 +478,8 @@
                   class="absolute bottom-4 right-4 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 z-10"
                 >
                   <button
-                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-slate-50 focus:bg-slate-50 focus:ring-2 focus:ring-amber-500 text-slate-700 transition-colors border border-slate-100 outline-none"
+                    class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-surface-50 focus:bg-surface-50 focus:ring-2 focus:ring-primary-500 text-surface-700 transition-colors border border-surface-200"
+                    [attr.aria-label]="t('common.edit') + ' ' + product.code"
                     [pTooltip]="t('common.edit')"
                     tooltipPosition="top"
                     (click)="openEditDialog(product.id)"
@@ -428,7 +487,8 @@
                     <i class="pi pi-pencil text-sm"></i>
                   </button>
                   <button
-                    class="w-8 h-8 flex items-center justify-center rounded-full shadow bg-white hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-amber-500 text-red-600 transition-colors border border-slate-100 outline-none"
+                    class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200"
+                    [attr.aria-label]="t('common.delete') + ' ' + product.code"
                     [pTooltip]="t('common.delete')"
                     tooltipPosition="top"
                     (click)="confirmDelete(product)"
@@ -463,10 +523,89 @@
     (saved)="onProductSaved()"
   />
 
-  <!-- Product Detail Modal -->
+  <!-- Product Detail Drawer -->
   <app-product-detail
     [shortCode]="selectedProductShortCode()"
-    [isModal]="true"
+    [drawerMode]="true"
     [(visible)]="detailDialogVisible"
   />
+
+  <!-- Label Print Dialog -->
+  @if (sessionStore.isTenantAdmin()) {
+    <p-dialog
+      [(visible)]="showLabelDialog"
+      [header]="t('labels.printLabels')"
+      [modal]="true"
+      [closable]="!labelLoading()"
+      [style]="{ width: '360px' }"
+    >
+      <div class="flex flex-col gap-4 pt-2">
+        <div class="flex flex-col gap-1">
+          <label
+            id="labelTypeLabel"
+            for="labelTypeSelect"
+            class="text-sm font-medium text-surface-700"
+          >
+            {{ t('labels.labelType') }}
+          </label>
+          <p-select
+            id="labelTypeSelect"
+            [options]="labelTypeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="selectedLabelType()"
+            (ngModelChange)="selectedLabelType.set($event)"
+            class="w-full"
+            appendTo="body"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label
+            id="sheetSizeLabel"
+            for="sheetSizeSelect"
+            class="text-sm font-medium text-surface-700"
+          >
+            {{ t('labels.sheetSize') }}
+          </label>
+          <p-select
+            id="sheetSizeSelect"
+            [options]="sheetSizeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="false"
+            [ngModel]="selectedSheetSize()"
+            (ngModelChange)="selectedSheetSize.set($event)"
+            class="w-full"
+            appendTo="body"
+          />
+        </div>
+
+        <p class="text-xs text-surface-500">
+          {{
+            selectedProducts().length > 0
+              ? t('labels.printHintSelected', { count: selectedProducts().length })
+              : t('labels.printHint', { count: productsTable.items().length })
+          }}
+        </p>
+      </div>
+
+      <ng-template #footer>
+        <p-button
+          [label]="t('common.cancel')"
+          severity="secondary"
+          [text]="true"
+          [disabled]="labelLoading()"
+          (onClick)="showLabelDialog.set(false)"
+        />
+        <p-button
+          icon="pi pi-download"
+          [label]="t('labels.generate')"
+          [loading]="labelLoading()"
+          [disabled]="effectiveLabelCount() === 0"
+          (onClick)="generateLabels()"
+        />
+      </ng-template>
+    </p-dialog>
+  }
 </div>

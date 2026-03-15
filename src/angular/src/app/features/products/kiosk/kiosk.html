@@ -1,0 +1,157 @@
+<!-- Full-screen kiosk container (no AppShell) -->
+<div
+  class="fixed inset-0 bg-neutral-950 flex flex-col overflow-hidden"
+  style="
+    background-image: radial-gradient(
+      ellipse 70% 60% at 50% 55%,
+      rgba(184, 134, 11, 0.07) 0%,
+      transparent 65%
+    );
+  "
+>
+  <!-- ─── Header ─── -->
+  <header
+    class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18 border-b border-white/5 shrink-0"
+  >
+    <!-- Brand (click exits kiosk) -->
+    <button
+      type="button"
+      class="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+      (click)="exitKiosk()"
+    >
+      <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-5 text-primary shrink-0"
+        aria-hidden="true"
+      >
+        <path d="M6 3h12l4 6-10 12L2 9Z" />
+        <path d="M11 3 8 9l4 12 4-12-3-6" />
+        <path d="M2 9h20" />
+      </svg>
+      <span class="text-primary tracking-[0.25em] font-light uppercase truncate"> KUYUMSMART </span>
+    </button>
+
+    <!-- Right actions -->
+    <div class="flex items-center gap-1">
+      <!-- Exit kiosk -->
+      <button
+        type="button"
+        class="flex items-center gap-2 text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+        (click)="exitKiosk()"
+      >
+        <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── Idle Content ─── -->
+  <div class="flex-1 flex flex-col items-center justify-center gap-8 lg:gap-12 min-h-0 p-6">
+    <!-- Animated QR scan frame -->
+    <div
+      class="relative w-48 h-48 lg:w-56 lg:h-56"
+      [class.kiosk-scan-received]="isScanning()"
+      aria-hidden="true"
+    >
+      <!-- Corner bracket: top-left -->
+      <div
+        class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400/60 rounded-tl-sm"
+      ></div>
+      <!-- Corner bracket: top-right -->
+      <div
+        class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400/60 rounded-tr-sm"
+      ></div>
+      <!-- Corner bracket: bottom-left -->
+      <div
+        class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400/60 rounded-bl-sm"
+      ></div>
+      <!-- Corner bracket: bottom-right -->
+      <div
+        class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400/60 rounded-br-sm"
+      ></div>
+
+      <!-- QR icon (subtle watermark behind beam) -->
+      <div class="absolute inset-0 flex items-center justify-center">
+        <i class="pi pi-qrcode text-7xl lg:text-8xl" style="color: rgba(255, 255, 255, 0.04)"></i>
+      </div>
+
+      <!-- Scanning beam: sweeps top → bottom → top -->
+      <div
+        class="kiosk-scan-beam absolute inset-x-3 h-px rounded-full"
+        style="
+          background: linear-gradient(
+            90deg,
+            transparent 0%,
+            rgba(255, 193, 7, 0.55) 20%,
+            #ffc107 50%,
+            rgba(255, 193, 7, 0.55) 80%,
+            transparent 100%
+          );
+        "
+      ></div>
+    </div>
+
+    <!-- Instruction text -->
+    <div class="text-center flex flex-col items-center gap-3">
+      <h1
+        class="text-white/85 text-xl lg:text-2xl xl:text-3xl font-light tracking-[0.2em] uppercase"
+      >
+        {{ t('kiosk.scanPrompt') }}
+      </h1>
+      <p
+        class="text-white/30 text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
+      >
+        {{ t('kiosk.scanSubtitle') }}
+      </p>
+    </div>
+
+    <!-- Last scanned code badge (appears after first scan) -->
+    @if (currentShortCode()) {
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-white/20 tracking-wider uppercase">{{ t('kiosk.lastScanned') }}</span>
+        <code
+          class="text-primary-400/50 font-mono bg-white/5 px-2 py-0.5 rounded border border-white/5"
+        >
+          {{ currentShortCode() }}
+        </code>
+      </div>
+    }
+  </div>
+
+  <!-- ─── Footer status bar ─── -->
+  <footer
+    class="flex items-center justify-between px-5 lg:px-8 h-10 border-t border-white/5 shrink-0"
+  >
+    <!-- Live / Ready indicator -->
+    <div class="flex items-center gap-2">
+      <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
+      <span class="text-white/30 text-xs tracking-[0.15em] uppercase">{{ t('kiosk.ready') }}</span>
+    </div>
+
+    <!-- Kiosk mode label -->
+    <span class="text-white/10 text-xs tracking-[0.15em] uppercase hidden sm:block">
+      {{ t('kiosk.modeLabel') }}
+    </span>
+  </footer>
+</div>
+
+<!--
+  ProductDetail drawer — mounted once after the first scan.
+  Changing [shortCode] updates the rxResource inside ProductDetail without
+  closing/reopening the drawer.  [(visible)] keeps kiosk's drawerVisible
+  in sync so closing the drawer returns to the idle screen.
+-->
+@if (currentShortCode()) {
+  <app-product-detail
+    [shortCode]="currentShortCode()"
+    [drawerMode]="true"
+    [visible]="drawerVisible()"
+    (visibleChange)="onDetailVisibleChange($event)"
+  />
+}

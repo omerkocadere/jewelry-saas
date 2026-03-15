@@ -1,17 +1,15 @@
-using System.Text.Json;
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Options;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.Subscriptions;
 
 /// <summary>
-/// Cached subscription status service using IDistributedCache
-/// Uses distributed memory cache in development, Redis-ready for production
+/// Cached subscription status service using HybridCache (L1 in-process + optional L2 distributed).
 /// </summary>
 /// <remarks>
 /// Cache invalidation strategy: Event-driven + midnight-boundary TTL
@@ -19,78 +17,57 @@ namespace KuyumSmart.Infrastructure.Services;
 /// - Events are published on: payment, upgrade, cancel, billing cycle change
 /// - TTL is capped at time-until-midnight-UTC to ensure date-boundary transitions
 ///   (Active → Overdue, Overdue → Suspended) are picked up without event triggers
-/// This ensures near-instant status updates while minimizing DB hits
+/// This ensures near-instant status updates while minimizing DB hits.
+/// HybridCache provides built-in stampede protection: concurrent requests for the
+/// same key coalesce into a single DB fetch whose result is shared to all callers.
 /// </remarks>
 public sealed class CachedSubscriptionStatusService(
     IApplicationDbContext dbContext,
-    IDistributedCache cache,
+    HybridCache cache,
     IOptions<SubscriptionOptions> subscriptionOptions,
     TimeProvider timeProvider,
     ILogger<CachedSubscriptionStatusService> logger
 ) : ISubscriptionStatusService
 {
     private static readonly TimeSpan MaxCacheDuration = TimeSpan.FromHours(24);
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
 
     private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
 
-    public async Task<SubscriptionStatusDto> GetStatusAsync(int tenantId)
+    public async Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default)
     {
-        var cacheKey = GetCacheKey(tenantId);
-
-        try
+        var ttl = ComputeCacheTtl();
+        var entryOptions = new HybridCacheEntryOptions
         {
-            // Try to get from cache
-            var cachedBytes = await cache.GetAsync(cacheKey);
-            if (cachedBytes is { Length: > 0 })
+            Expiration = ttl, // L2 TTL
+            LocalCacheExpiration = ttl, // L1 TTL — must match to honour midnight-boundary eviction
+        };
+
+        return await cache.GetOrCreateAsync(
+            GetCacheKey(tenantId),
+            async ct2 =>
             {
-                var cachedInfo = JsonSerializer.Deserialize<SubscriptionStatusDto>(cachedBytes, JsonOptions);
-                if (cachedInfo is not null)
-                {
-                    logger.LogDebug("Cache hit for tenant {TenantId}", tenantId);
-                    return cachedInfo;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Cache read failed for tenant {TenantId}. Falling back to Database.", tenantId);
-        }
-
-        logger.LogDebug("Cache miss for tenant {TenantId}, fetching from database", tenantId);
-        var info = await FetchFromDatabaseAsync(tenantId);
-
-        try
-        {
-            await SetCacheAsync(cacheKey, info);
-        }
-        catch (Exception ex)
-        {
-            // Cache write failures are not considered critical.
-            logger.LogWarning(ex, "Failed to update cache for tenant {TenantId}", tenantId);
-        }
-
-        return info;
+                logger.LogDebug("Cache miss for tenant {TenantId}, fetching from database", tenantId);
+                return await FetchFromDatabaseAsync(tenantId, ct2);
+            },
+            entryOptions,
+            cancellationToken: ct
+        );
     }
 
-    public async Task InvalidateCacheAsync(int tenantId)
+    public async Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default)
     {
-        var cacheKey = GetCacheKey(tenantId);
-        await cache.RemoveAsync(cacheKey);
+        await cache.RemoveAsync(GetCacheKey(tenantId), ct);
         logger.LogInformation("Cache invalidated for tenant {TenantId}", tenantId);
     }
 
-    private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId)
+    private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId, CancellationToken ct = default)
     {
         // CRITICAL: Fetch subscription for specific tenant.
         // The unique constraint on Subscriptions(TenantId) guarantees at most 1 result.
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync(ct);
 
         if (subscription is null)
         {
@@ -116,24 +93,6 @@ public sealed class CachedSubscriptionStatusService(
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
         };
-    }
-
-    private async Task SetCacheAsync(string key, SubscriptionStatusDto info)
-    {
-        try
-        {
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(info, JsonOptions);
-            var ttl = ComputeCacheTtl();
-            var options = new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl };
-
-            await cache.SetAsync(key, bytes, options);
-            logger.LogDebug("Cached subscription status with key {CacheKey}, TTL {Ttl}", key, ttl);
-        }
-        catch (Exception ex)
-        {
-            // Don't throw on cache write errors
-            logger.LogWarning(ex, "Failed to cache subscription status for key {CacheKey}", key);
-        }
     }
 
     /// <summary>

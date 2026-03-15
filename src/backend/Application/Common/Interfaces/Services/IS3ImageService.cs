@@ -10,8 +10,8 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// <b>S3 Key Structure:</b> <c>product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
 /// e.g. <c>product-images/5/123/abc-def-ghi_medium.jpg</c>
 ///
-/// <b>URL Format (direct S3):</b>
-/// <c>https://s3.{region}.amazonaws.com/kuyumsmart/product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
+/// <b>URL Format (direct S3, virtual-hosted-style):</b>
+/// <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
 ///
 /// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → convert to JPEG 92% → resize 4 variants → parallel S3 upload
 ///

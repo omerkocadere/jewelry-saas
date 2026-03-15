@@ -63,8 +63,10 @@ public class ProductDto
     /// <summary>
     /// Profit margin percentage applied to the product.
     /// Example: 15.00 means 15% markup.
+    /// Null when the caller is not the product owner (stripped for non-owner/non-admin requests
+    /// to avoid exposing sensitive pricing strategy to the public).
     /// </summary>
-    public decimal ProfitMargin { get; set; }
+    public decimal? ProfitMargin { get; set; }
 
     /// <summary>
     /// Final calculated selling price.

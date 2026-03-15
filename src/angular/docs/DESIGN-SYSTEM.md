@@ -29,16 +29,23 @@ All color references in code **must** use the design-token names below — never
 ### Primary — Luminous Gold
 
 The brand color. Applied to interactive elements, active states, and brand accents.
+Source palette: "Gold Jewelry" — warm amber-gold jewelry identity.
 
-| Token         | Hex       | Usage                                         |
-| ------------- | --------- | --------------------------------------------- |
-| `primary-50`  | `#fefdfa` | Subtle icon container background              |
-| `primary-100` | `#fdf9f1` | Icon container border, hover tints            |
-| `primary-300` | `#f4e4c2` | Secondary highlight, table row active         |
-| `primary-500` | `#e2ba6b` | **Base primary** — buttons, active nav, links |
-| `primary-600` | `#d79e3e` | Link hover, text accents                      |
-| `primary-700` | `#be812b` | Button hover/pressed, gradient endpoints      |
-| `primary-900` | `#825324` | Deep accent, rarely used                      |
+| Token         | Hex       | Usage                                            |
+| ------------- | --------- | ------------------------------------------------ |
+| `primary-50`  | `#fef8f0` | Subtle icon container background                 |
+| `primary-100` | `#fdefd9` | Icon container border, hover tints               |
+| `primary-200` | `#F2E3D5` | Soft warm bej tints (swatch 4)                   |
+| `primary-300` | `#D9B391` | Secondary highlight, table row active (swatch 3) |
+| `primary-400` | `#F8D08A` | Gradient lighter stop, subtle fills              |
+| `primary-500` | `#F2B749` | **Base primary** — buttons, active nav, links    |
+| `primary-600` | `#D99D55` | Link hover, text accents (swatch 2, darker)      |
+| `primary-700` | `#BF8A3A` | Button hover/pressed, gradient endpoints         |
+| `primary-800` | `#8C634A` | Dark amber-brown — deep accent (swatch 5)        |
+| `primary-900` | `#5f3e2e` | **Button label text** — contrast color on gold   |
+| `primary-950` | `#321f18` | Near-black brown, rarely used                    |
+
+> **Button contrast:** `primary-900` (`#5f3e2e`) is used as `contrastColor` on all primary buttons because `#F2B749` yields only 1.80:1 against white. Dark text achieves ≈5.3:1.
 
 ### Surface — Cool Slate
 
@@ -69,14 +76,15 @@ All layouts, cards, and text are built from this scale.
 
 ### Dark Luxury Panel (Auth Left Panel only)
 
-| Role           | Value                                                   |
-| -------------- | ------------------------------------------------------- |
-| Background     | `linear-gradient(150deg, #07091a, #0e1429, #07091a)`    |
-| Heading text   | `text-white/85`                                         |
-| Subtext        | `text-slate-400`                                        |
-| Muted features | `text-slate-500`                                        |
-| Gold bullet    | `rgba(226,186,107,0.50)`                                |
-| Ring borders   | `rgba(226,186,107, 0.04–0.25)` — innermost is strongest |
+| Role           | Value                                                  |
+| -------------- | ------------------------------------------------------ |
+| Background     | `#05060e` (brand dark — swatch 1)                      |
+| Overlay fade   | `from-[#05060e] via-[#05060e]/10 to-[#05060e]/10`      |
+| Heading text   | `text-white/85`                                        |
+| Subtext        | `text-slate-400`                                       |
+| Muted features | `text-slate-500`                                       |
+| Gold bullet    | `rgba(242,183,73,0.50)` — `primary-500` at 50% opacity |
+| Ring borders   | `rgba(242,183,73, 0.04–0.25)` — innermost is strongest |
 
 > **Rule:** This dark palette is **only for auth pages**. The app shell always uses the cool-white surface scale.
 
@@ -274,7 +282,7 @@ Auth pages (`/login`, `/register`) use the **split-screen Atelier layout** which
 ### Typography in Auth Left Panel
 
 - **Headline**: Playfair Display, `font-light`, white/85, tight tracking
-- **Gold text**: `.text-gold-gradient` utility (135° gradient: `#e2ba6b → #f4e4c2 → #be812b`)
+- **Gold text**: inline gradient or Tailwind color tokens from the primary scale
 - **Subtext**: Outfit, `font-light`, `text-slate-400`
 - **Features**: `text-slate-500`, `text-[0.73rem]`, bullet dot `rgba(226,186,107,0.50)`
 - **Copyright**: `text-slate-700`, `tracking-widest`, `uppercase`, micro size
@@ -285,11 +293,9 @@ Auth pages (`/login`, `/register`) use the **split-screen Atelier layout** which
 
 These CSS utilities are defined in `styles.css` and are available globally:
 
-| Class                 | Effect                                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `.dot-grid`           | Dot pattern background — used in auth panel. 28px grid.                                                   |
-| `.text-gold-gradient` | Gold shimmer gradient applied as text fill via `bg-clip-text`. **Requires `font-serif`** for best effect. |
-| `font-serif`          | Applies Playfair Display. Use only for luxury headline accents.                                           |
+| Class        | Effect                                                          |
+| ------------ | --------------------------------------------------------------- |
+| `font-serif` | Applies Playfair Display. Use only for luxury headline accents. |
 
 ### Scrollbar
 

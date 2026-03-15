@@ -25,12 +25,31 @@ export const routes: Routes = [
     canMatch: [guestGuard],
     title: 'register',
   },
+  // Landing page - public marketing page
+  {
+    path: 'landing',
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+    title: 'landing',
+  },
   // Product detail - public route (QR code accessible)
   {
     path: 'product/:shortCode',
     loadComponent: () =>
       import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     title: 'productDetail',
+  },
+  // Short alias route: backend-generated QR codes encode /p/{shortCode}.
+  // Redirect to the canonical /product/:shortCode route so printed QR codes continue to work.
+  {
+    path: 'p/:shortCode',
+    redirectTo: 'product/:shortCode',
+  },
+  // Kiosk mode - full-screen barcode-scan product viewer (no AppShell)
+  {
+    path: 'kiosk',
+    canMatch: [authGuard],
+    loadComponent: () => import('./features/products/kiosk/kiosk').then((m) => m.KioskComponent),
+    title: 'kiosk',
   },
 
   // Authenticated routes (with layout wrapper)
@@ -81,6 +100,6 @@ export const routes: Routes = [
       },
     ],
   },
-  // Catch-all: redirect unknown routes to landing
-  { path: '**', redirectTo: '' },
+  // Catch-all: redirect unknown routes to home
+  { path: '**', redirectTo: 'home' },
 ];

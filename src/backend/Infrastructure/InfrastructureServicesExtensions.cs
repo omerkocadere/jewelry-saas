@@ -1,0 +1,36 @@
+using Amazon.S3;
+using KuyumSmart.Infrastructure.Services;
+using KuyumSmart.Infrastructure.Services.Label;
+using KuyumSmart.Infrastructure.Services.QRCode;
+using KuyumSmart.Infrastructure.Services.S3;
+using KuyumSmart.Infrastructure.Services.ShortCode;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KuyumSmart.Infrastructure;
+
+internal static class InfrastructureServicesExtensions
+{
+    internal static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
+    {
+        // Exchange rate service (V_Rates business logic in C#)
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
+
+        // Short code encoding/decoding service (Sqids)
+        services.AddSingleton<IShortCodeService, ShortCodeService>();
+
+        // AWS S3 image service
+        services.AddAWSService<IAmazonS3>();
+        services.AddScoped<IS3ImageService, S3ImageService>();
+
+        // QR code generation service — stateless and thread-safe (see QRCodeService XML doc)
+        services.AddSingleton<IQRCodeService, QRCodeService>();
+
+        // QuestPDF license must be set once before any document is compiled.
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
+        // Thermal label generation service — stateless (injecting IQRCodeService, IOptions<LabelOptions> and ILogger only).
+        services.AddSingleton<ILabelGenerationService, ThermalLabelService>();
+
+        return services;
+    }
+}
