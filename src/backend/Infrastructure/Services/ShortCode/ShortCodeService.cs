@@ -89,12 +89,12 @@ public class ShortCodeService : IShortCodeService
     {
         if (tenantId <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(tenantId), "TenantId sıfırdan büyük olmalıdır.");
+            throw new ArgumentOutOfRangeException(nameof(tenantId), "TenantId must be greater than zero.");
         }
 
         if (productId <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(productId), "ProductId sıfırdan büyük olmalıdır.");
+            throw new ArgumentOutOfRangeException(nameof(productId), "ProductId must be greater than zero.");
         }
 
         return _sqids.Encode(tenantId, productId);
@@ -105,7 +105,7 @@ public class ShortCodeService : IShortCodeService
     {
         if (string.IsNullOrWhiteSpace(shortCode))
         {
-            throw new ArgumentException("Kısa kod boş olamaz.", nameof(shortCode));
+            throw new ArgumentException("Short code cannot be empty.", nameof(shortCode));
         }
 
         // Convert to lowercase for case-insensitive comparison
@@ -113,9 +113,11 @@ public class ShortCodeService : IShortCodeService
 
         var decoded = _sqids.Decode(normalizedCode);
 
-        if (decoded.Count != 2)
+        if (decoded.Count != 2 || decoded[0] <= 0 || decoded[1] <= 0)
         {
-            throw new ArgumentException($"Geçersiz kısa kod formatı. 2 sayı beklendi, {decoded.Count} alındı.");
+            throw new ArgumentException(
+                $"Invalid short code format. Expected 2 positive integers, got {decoded.Count} value(s)."
+            );
         }
 
         return (TenantId: decoded[0], ProductId: decoded[1]);

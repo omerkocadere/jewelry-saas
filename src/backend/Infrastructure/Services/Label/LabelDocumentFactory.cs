@@ -282,8 +282,11 @@ public static class LabelDocumentFactory
 
                         if (includePrice && product.Cost > 0)
                         {
+                            // product.Cost is the gold fineness coefficient (0–1, e.g. 0.585 for 14K).
+                            // Pure gold weight = Cost × total weight; shown as "Has" on the label.
+                            var hasWeight = product.Cost * product.WeightInGrams;
                             col.Item()
-                                .Text(product.Cost.ToString("N0", LabelCulture))
+                                .Text(hasWeight.ToString("0.###", LabelCulture) + "g")
                                 .Style(DefaultStyle.FontSize(DetailsFontSize));
                         }
                     });
@@ -318,8 +321,10 @@ public static class LabelDocumentFactory
 
     private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
 
-    private static string Truncate(string? value, int maxLength) =>
-        string.IsNullOrEmpty(value) ? string.Empty
-        : value.Length <= maxLength ? value
-        : value[..maxLength];
+    private static string Truncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
+        return value.Length <= maxLength ? value : value[..maxLength];
+    }
 }

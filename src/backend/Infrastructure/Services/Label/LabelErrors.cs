@@ -4,11 +4,6 @@ internal static class LabelErrors
 {
     public static readonly Error ProductNull = Error.Validation("Label.ProductNull", "Product cannot be null.");
 
-    public static readonly Error ProductNameMissing = Error.Validation(
-        "Label.ProductNameMissing",
-        "Product name is required for label generation."
-    );
-
     public static readonly Error ProductCodeMissing = Error.Validation(
         "Label.ProductCodeMissing",
         "Product code is required for label generation."

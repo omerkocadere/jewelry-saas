@@ -64,7 +64,7 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 
             if (pixelSize <= 0)
             {
-                throw new ArgumentException("Pixel size must be greater than zero.", nameof(pixelSize));
+                return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.InvalidPixelSize));
             }
 
             // 2. Check URL length (QR codes have capacity limits)
@@ -93,7 +93,7 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to generate QR code for URL: {Url}", url);
-            return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed(ex.Message)));
+            return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed));
         }
     }
 

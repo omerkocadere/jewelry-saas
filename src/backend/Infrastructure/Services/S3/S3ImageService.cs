@@ -44,6 +44,10 @@ public class S3ImageService(
     {
         try
         {
+            // 0. Reject non-seekable streams early — Length and Position.Reset are required below.
+            if (!imageStream.CanSeek)
+                return Result.Failure<string>(S3ImageErrors.NonSeekableStream);
+
             // 1. Validate file size
             if (imageStream.Length > imageOptions.MaxFileSizeBytes)
             {
@@ -75,8 +79,10 @@ public class S3ImageService(
                 return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
             }
 
-            // 4. Strip EXIF metadata (privacy, smaller file size)
+            // 4. Strip all embedded metadata (privacy: removes GPS, camera info, author data; also reduces file size)
             image.Metadata.ExifProfile = null;
+            image.Metadata.XmpProfile = null;
+            image.Metadata.IccProfile = null;
 
             // 5. Generate S3 key prefix
             var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";
@@ -96,8 +102,17 @@ public class S3ImageService(
             var failures = results.Where(r => r.IsFailure).ToList();
             if (failures.Count != 0)
             {
-                // Rollback: Delete successfully uploaded files
-                await DeleteProductImageAsync(keyPrefix);
+                // Rollback: Delete successfully uploaded files.
+                // Log rollback failure separately to surface orphaned objects for reconciliation.
+                var rollbackResult = await DeleteProductImageAsync(keyPrefix);
+                if (rollbackResult.IsFailure)
+                {
+                    logger.LogError(
+                        "S3 rollback deletion failed for {KeyPrefix}: {Error}. Orphaned objects may remain.",
+                        keyPrefix,
+                        rollbackResult.Error.DeveloperMessage
+                    );
+                }
 
                 var firstError = failures[0].Error;
                 logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.DeveloperMessage);
@@ -126,7 +141,7 @@ public class S3ImageService(
                 tenantId,
                 productId
             );
-            return Result.Failure<string>(S3ImageErrors.ProcessingFailed(ex.Message));
+            return Result.Failure<string>(S3ImageErrors.ProcessingFailed);
         }
     }
 
@@ -158,7 +173,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to delete images for {ImageKey}", imageKey);
-            return Result.Failure(S3ImageErrors.DeletionFailed(ex.Message));
+            return Result.Failure(S3ImageErrors.DeletionFailed);
         }
     }
 
@@ -220,7 +235,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "S3 batch delete failed for {Count} images", imageKeys.Count);
-            return Result.Failure<S3BatchDeleteResult>(S3ImageErrors.DeletionFailed(ex.Message));
+            return Result.Failure<S3BatchDeleteResult>(S3ImageErrors.DeletionFailed);
         }
     }
 
@@ -240,8 +255,8 @@ public class S3ImageService(
         var region = awsOptions.Region;
         var bucket = awsOptions.S3.BucketName;
 
-        // Generate direct S3 URLs (no CloudFront for MVP)
-        var baseUrl = $"https://s3.{region}.amazonaws.com/{bucket}/{imageKey}";
+        // AWS virtual-hosted-style URLs (path-style is deprecated since September 2020).
+        var baseUrl = $"https://{bucket}.s3.{region}.amazonaws.com/{imageKey}";
 
         return new ProductImageUrls
         {
@@ -303,7 +318,7 @@ public class S3ImageService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to upload {Key} to S3", key);
-            return Result.Failure(S3ImageErrors.UploadFailed(ex.Message));
+            return Result.Failure(S3ImageErrors.UploadFailed);
         }
     }
 }

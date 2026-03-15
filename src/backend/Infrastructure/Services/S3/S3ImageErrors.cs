@@ -22,12 +22,25 @@ internal static class S3ImageErrors
             $"Image resolution is too high. Maximum {maxResolution}x{maxResolution}px."
         );
 
-    public static Error ProcessingFailed(string details) =>
-        Error.Failure("Image.ProcessingFailed", $"Image processing failed: {details}");
+    public static readonly Error NonSeekableStream = Error.Validation(
+        "Image.NonSeekableStream",
+        "Image stream must be seekable. Ensure the stream supports Length and Position."
+    );
 
-    public static Error UploadFailed(string details) =>
-        Error.Failure("Image.UploadFailed", $"Image upload failed: {details}");
+    // Details omitted intentionally — ex.Message can expose AWS ARNs, bucket names, or internal SDK details.
+    // The full exception is captured by logger.LogError at the call site.
+    public static readonly Error ProcessingFailed = Error.Failure(
+        "Image.ProcessingFailed",
+        "Image processing failed. Please try again."
+    );
 
-    public static Error DeletionFailed(string details) =>
-        Error.Failure("Image.DeletionFailed", $"Image deletion failed: {details}");
+    public static readonly Error UploadFailed = Error.Failure(
+        "Image.UploadFailed",
+        "Image upload failed. Please try again."
+    );
+
+    public static readonly Error DeletionFailed = Error.Failure(
+        "Image.DeletionFailed",
+        "Image deletion failed. Please try again."
+    );
 }
