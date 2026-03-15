@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Common.Interfaces;
+﻿using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.Products;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;

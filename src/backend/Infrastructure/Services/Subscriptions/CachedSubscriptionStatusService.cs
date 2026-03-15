@@ -33,35 +33,41 @@ public sealed class CachedSubscriptionStatusService(
 
     private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
 
-    public async Task<SubscriptionStatusDto> GetStatusAsync(int tenantId)
+    public async Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default)
     {
-        var entryOptions = new HybridCacheEntryOptions { Expiration = ComputeCacheTtl() };
+        var ttl = ComputeCacheTtl();
+        var entryOptions = new HybridCacheEntryOptions
+        {
+            Expiration = ttl, // L2 TTL
+            LocalCacheExpiration = ttl, // L1 TTL — must match to honour midnight-boundary eviction
+        };
 
         return await cache.GetOrCreateAsync(
             GetCacheKey(tenantId),
-            async _ =>
+            async ct2 =>
             {
                 logger.LogDebug("Cache miss for tenant {TenantId}, fetching from database", tenantId);
-                return await FetchFromDatabaseAsync(tenantId);
+                return await FetchFromDatabaseAsync(tenantId, ct2);
             },
-            entryOptions
+            entryOptions,
+            cancellationToken: ct
         );
     }
 
-    public async Task InvalidateCacheAsync(int tenantId)
+    public async Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default)
     {
-        await cache.RemoveAsync(GetCacheKey(tenantId));
+        await cache.RemoveAsync(GetCacheKey(tenantId), ct);
         logger.LogInformation("Cache invalidated for tenant {TenantId}", tenantId);
     }
 
-    private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId)
+    private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId, CancellationToken ct = default)
     {
         // CRITICAL: Fetch subscription for specific tenant.
         // The unique constraint on Subscriptions(TenantId) guarantees at most 1 result.
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
-            .SingleOrDefaultAsync();
+            .SingleOrDefaultAsync(ct);
 
         if (subscription is null)
         {

@@ -4,7 +4,7 @@ using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.S3;
 
 /// <summary>
 /// Health check that verifies S3 bucket accessibility by sending a HEAD request

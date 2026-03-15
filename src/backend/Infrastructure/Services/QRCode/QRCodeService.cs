@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces;
 using QRCoder;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.QRCode;
 
 /// <summary>
 /// Service for generating QR codes as PNG images using the QRCoder library.
@@ -132,19 +132,4 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
         // Clamp to reasonable range (1-20 pixels per module)
         return Math.Clamp(pixelsPerModule, 1, 20);
     }
-}
-
-/// <summary>
-/// Static class containing domain errors for QR code operations.
-/// Follows the domain errors pattern - all errors defined as static readonly.
-/// </summary>
-public static class QRCodeErrors
-{
-    public static readonly Error EmptyUrl = Error.Validation("QRCode.EmptyUrl", "URL boş olamaz.");
-
-    public static Error UrlTooLong(int maxLength) =>
-        Error.Validation("QRCode.UrlTooLong", $"URL {maxLength} bayt limitini aşıyor.");
-
-    public static Error GenerationFailed(string details) =>
-        Error.Problem("QRCode.GenerationFailed", $"QR kod oluşturma başarısız: {details}");
 }

@@ -3,7 +3,7 @@ using KuyumSmart.Application.Common.Interfaces;
 using Microsoft.Extensions.Options;
 using Sqids;
 
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.ShortCode;
 
 /// <summary>
 /// Service for encoding/decoding (tenantId, productId) tuples into short alphanumeric codes using Sqids.
