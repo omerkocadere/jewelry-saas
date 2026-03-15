@@ -1,16 +1,17 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
+import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
+import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { ThemeService } from '@core/services/theme.service';
-import { DrawerModule } from 'primeng/drawer';
 import { ButtonModule } from 'primeng/button';
+import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
 import { throwError } from 'rxjs';
@@ -37,6 +38,7 @@ interface DetailItem {
   templateUrl: './product-detail.html',
   styleUrl: './product-detail.css',
   imports: [
+    NgTemplateOutlet,
     AppCurrencyPipe,
     SkeletonModule,
     ProductFormDialog,
@@ -51,19 +53,27 @@ export class ProductDetail {
   // In routed context, withComponentInputBinding passes undefined (not the model default),
   // so the HTML uses '[visible]="visible() !== false"' to handle that case.
   visible = model<boolean>(true);
+  /** Pass true from parent components (kiosk, product-list) to render as a PrimeNG Drawer.
+   *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
+   *  as a full page with no modal backdrop. */
+  drawerMode = input<boolean>(false);
 
+  private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
-  private readonly activatedRoute = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
+
+  // In page mode the QR scanner can override the route's short-code without re-routing.
+  private readonly scannedCode = signal<string | null>(null);
+  private readonly effectiveShortCode = computed(() => this.scannedCode() ?? this.shortCode());
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
   // rxResource for async product data loading (Angular v21 best practice)
   // Automatically manages loading state, error handling, and reactivity
   private readonly productResource = rxResource({
-    params: () => ({ code: this.shortCode() }),
+    params: () => ({ code: this.effectiveShortCode() }),
     stream: ({ params }) => {
       // Only fetch if shortCode is valid
       if (!params.code) {
@@ -82,7 +92,7 @@ export class ProductDetail {
   readonly error = computed(() => this.productResource.error()?.message ?? null);
 
   // Dialog state
-  readonly dialogVisible = signal(false);
+  readonly createOrEditDialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
 
   // Product details computation
@@ -139,16 +149,16 @@ export class ProductDetail {
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
-  // Stable passthrough config and numVisible — avoids new object allocation on each CD cycle.
-  // Classes use Tailwind dark: variants so the galleria adapts to the active theme.
-  readonly galleriaNumVisible = computed(() => Math.min(4, this.images().length));
+  // Always equal to images count so PrimeNG never enables the scroll pager.
+  readonly galleriaNumVisible = computed(() => this.images().length);
   readonly galleriaPassThrough = computed(() => ({
     root: {
       class: 'w-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-white/10',
     },
     thumbnails: { class: 'bg-neutral-50 dark:bg-neutral-950' },
     thumbnailContent: { class: 'bg-neutral-50 dark:bg-neutral-950 pt-2' },
-    thumbnailItems: { class: this.images().length < 5 ? 'flex justify-center w-full' : '' },
+    thumbnailItems: { class: 'flex justify-center w-full gap-10' },
+    thumbnailItem: { style: 'flex: none' },
     prevButton: {
       class:
         'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
@@ -159,11 +169,27 @@ export class ProductDetail {
     },
   }));
 
-  // Stable responsive options for galleria — avoids new array allocation on each CD cycle
+  // Responsive options also keep numVisible === images.length so scroll is never triggered.
   readonly galleriaResponsiveOptions = computed(() => [
-    { breakpoint: '1024px', numVisible: Math.min(3, this.images().length) },
-    { breakpoint: '768px', numVisible: Math.min(2, this.images().length) },
+    { breakpoint: '1024px', numVisible: this.images().length },
+    { breakpoint: '768px', numVisible: this.images().length },
   ]);
+
+  constructor() {
+    // Passively listen for barcode scanner input (HID keyboard: rapid single-char
+    // keydowns terminated by Enter). The active guard disables processing in drawer
+    // mode so embedded uses are not affected by scanner events.
+    this.barcodeScanner
+      .scans$(
+        false,
+        computed(() => !this.drawerMode() && !this.createOrEditDialogVisible()),
+      )
+      .pipe(takeUntilDestroyed())
+      .subscribe((code) => {
+        this.scannedCode.set(code);
+        this.location.replaceState('/product/' + code);
+      });
+  }
 
   /**
    * Public method to reload product data
@@ -183,7 +209,6 @@ export class ProductDetail {
    * Backdrop animation is disabled via CSS so this is instant.
    */
   close(): void {
-    this.visible.set(false);
     this.navigateOnClose();
   }
 
@@ -193,16 +218,26 @@ export class ProductDetail {
   }
 
   private navigateOnClose(): void {
-    // params['shortCode'] is set only when the component is activated as the
-    // standalone '/product/:shortCode' route. In embedded (product list) mode
-    // the parent route has no shortCode param so this is undefined.
-    if (this.activatedRoute.snapshot.params['shortCode'] != null) {
-      this.location.back();
+    if (!this.drawerMode()) {
+      // Page mode: navigate back if there is SPA history, otherwise go home.
+      if (globalThis.history.length > 1) {
+        this.location.back();
+      } else {
+        this.router.navigate(['/home']);
+      }
+    } else {
+      // Drawer mode: just hide — parent component controls the URL.
+      this.visible.set(false);
     }
   }
 
   goHome(): void {
-    this.visible.set(false);
+    // Do NOT set visible=false before navigating. PrimeNG Drawer's onDestroy()
+    // only calls destroyModal() — which removes the mask from document.body —
+    // when this.visible === true at destroy time. Setting visible=false first
+    // starts the leave-animation; the router then destroys the component before
+    // animationend fires, so destroyModal() is never called and the backdrop is
+    // permanently orphaned in the DOM.
     this.router.navigate(['/home']);
   }
 
@@ -211,11 +246,11 @@ export class ProductDetail {
     if (!productId) return;
 
     this.editProductId.set(productId);
-    this.dialogVisible.set(true);
+    this.createOrEditDialogVisible.set(true);
   }
 
   onProductSaved(): void {
-    this.dialogVisible.set(false);
+    this.createOrEditDialogVisible.set(false);
     // Reload product data after save
     this.productResource.reload();
   }

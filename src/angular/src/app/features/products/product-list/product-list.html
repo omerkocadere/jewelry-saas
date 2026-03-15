@@ -464,5 +464,9 @@
   />
 
   <!-- Product Detail Drawer -->
-  <app-product-detail [shortCode]="selectedProductShortCode()" [(visible)]="detailDialogVisible" />
+  <app-product-detail
+    [shortCode]="selectedProductShortCode()"
+    [drawerMode]="true"
+    [(visible)]="detailDialogVisible"
+  />
 </div>
