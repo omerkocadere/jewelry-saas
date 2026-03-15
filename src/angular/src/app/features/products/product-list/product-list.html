@@ -150,12 +150,44 @@
     </div>
   </form>
 
+  <!-- Selection Action Bar: appears when rows are checked in table mode -->
+  @if (selectedProducts().length > 0) {
+    <div
+      class="flex items-center gap-3 px-4 py-2.5 bg-primary-50 dark:bg-primary-950 border border-primary-200 dark:border-primary-800 rounded-lg"
+    >
+      <i class="pi pi-check-square text-primary-600 dark:text-primary-400"></i>
+      <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+        {{ t('productList.selectionBar', { count: selectedProducts().length }) }}
+      </span>
+      <div class="ml-auto flex gap-2">
+        <p-button
+          icon="pi pi-times"
+          [label]="t('productList.clearSelection')"
+          severity="secondary"
+          size="small"
+          [text]="true"
+          (onClick)="selectedProducts.set([])"
+        />
+        @if (sessionStore.isTenantAdmin()) {
+          <p-button
+            icon="pi pi-tag"
+            [label]="t('labels.printLabels')"
+            severity="primary"
+            size="small"
+            (onClick)="showLabelDialog.set(true)"
+          />
+        }
+      </div>
+    </div>
+  }
+
   <!-- Data Table / Grid View -->
   @if (mode === 'table') {
     <p-card>
       <p-table
         [tableState]="productsTable"
         [value]="items"
+        [(selection)]="selectedProducts"
         [lazy]="true"
         [paginator]="true"
         [rows]="productsTable.pageSize()"
@@ -171,6 +203,9 @@
       >
         <ng-template #header>
           <tr>
+            <th style="width: 3rem">
+              <p-tableHeaderCheckbox />
+            </th>
             <th scope="col" style="width: 60px">{{ t('productList.columnImage') }}</th>
             <th pSortableColumn="code" scope="col">
               <div class="flex items-center gap-2">
@@ -239,6 +274,9 @@
             (keydown.enter)="openDetailModal(product)"
             class="cursor-pointer"
           >
+            <td (click)="$event.stopPropagation()">
+              <p-tableCheckbox [value]="product" />
+            </td>
             <td>
               @if (product.mainImage?.smallUrl; as imgUrl) {
                 <img [src]="imgUrl" [alt]="product.code" class="w-12 h-12 object-cover rounded" />
@@ -307,7 +345,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 12 : 11" class="text-center">
+            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 13 : 12" class="text-center">
               <div class="p-4">
                 <i class="pi pi-inbox text-4xl text-gray-400 mb-2"></i>
                 <p class="text-gray-600">{{ t('productList.emptyMessage') }}</p>
@@ -515,6 +553,7 @@
             [ngModel]="selectedLabelType()"
             (ngModelChange)="selectedLabelType.set($event)"
             class="w-full"
+            appendTo="body"
           />
         </div>
 
@@ -535,11 +574,16 @@
             [ngModel]="selectedSheetSize()"
             (ngModelChange)="selectedSheetSize.set($event)"
             class="w-full"
+            appendTo="body"
           />
         </div>
 
         <p class="text-xs text-surface-500">
-          {{ t('labels.printHint', { count: productsTable.items().length }) }}
+          {{
+            selectedProducts().length > 0
+              ? t('labels.printHintSelected', { count: selectedProducts().length })
+              : t('labels.printHint', { count: productsTable.items().length })
+          }}
         </p>
       </div>
 
@@ -555,7 +599,7 @@
           icon="pi pi-download"
           [label]="t('labels.generate')"
           [loading]="labelLoading()"
-          [disabled]="!productsTable.items().length"
+          [disabled]="effectiveLabelCount() === 0"
           (onClick)="generateLabels()"
         />
       </ng-template>

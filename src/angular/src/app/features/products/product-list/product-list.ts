@@ -6,6 +6,7 @@ import {
   DestroyRef,
   inject,
   Injector,
+  linkedSignal,
   OnInit,
   signal,
   viewChild,
@@ -122,6 +123,18 @@ export class ProductListComponent implements OnInit {
   readonly selectedLabelType = signal<LabelType>('Bone');
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
   readonly labelLoading = signal(false);
+  // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
+  // WritableSignal — PrimeNG [(selection)] can still write to it directly.
+  readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
+    source: () => this.productsTable.items(),
+    computation: () => [],
+  });
+
+  readonly effectiveLabelCount = computed(() =>
+    this.selectedProducts().length > 0
+      ? this.selectedProducts().length
+      : this.productsTable.items().length,
+  );
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeBone'), value: 'Bone' },
@@ -237,7 +250,10 @@ export class ProductListComponent implements OnInit {
   }
 
   generateLabels() {
-    const ids = this.productsTable.items().map((p) => p.id);
+    const selected = this.selectedProducts();
+    const ids = selected.length
+      ? selected.map((p) => p.id)
+      : this.productsTable.items().map((p) => p.id);
     if (!ids.length) return;
 
     this.labelLoading.set(true);

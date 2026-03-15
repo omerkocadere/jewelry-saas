@@ -16,8 +16,8 @@ public sealed class GenerateProductLabelsCommandValidator : AbstractValidator<Ge
 
         RuleForEach(x => x.ProductIds).GreaterThan(0).WithMessage("Each product ID must be greater than zero.");
 
-        RuleFor(x => x.LabelType).Must(Enum.IsDefined).WithMessage("LabelType must be a valid value.");
+        RuleFor(x => x.LabelType).IsInEnum().WithMessage("LabelType must be a valid value.");
 
-        RuleFor(x => x.SheetSize).Must(Enum.IsDefined).WithMessage("SheetSize must be a valid value.");
+        RuleFor(x => x.SheetSize).IsInEnum().WithMessage("SheetSize must be a valid value.");
     }
 }

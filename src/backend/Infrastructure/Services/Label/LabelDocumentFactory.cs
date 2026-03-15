@@ -88,6 +88,12 @@ public static class LabelDocumentFactory
         bool includePrice
     )
     {
+        if (sheetSize == LabelSheetSize.None)
+            throw new ArgumentOutOfRangeException(
+                nameof(sheetSize),
+                sheetSize,
+                "LabelSheetSize.None is not valid for sheet layout."
+            );
         ArgumentNullException.ThrowIfNull(products);
         ArgumentNullException.ThrowIfNull(qrCodes);
         if (products.Length != qrCodes.Count)
@@ -155,7 +161,7 @@ public static class LabelDocumentFactory
                 container.Page(page =>
                 {
                     page.Size(new PageSize(widthMM, LabelHeightMM, Unit.Millimetre));
-                    page.Margin(0.5f, Unit.Millimetre);
+                    page.Margin(0);
                     page.DefaultTextStyle(BaseStyle);
 
                     page.Content().Component(CreateLabelComponent(labelType, product, qrCode, includePrice));
@@ -289,15 +295,18 @@ public static class LabelDocumentFactory
                 row.ConstantItem(BoneNeckWidthMM, Unit.Millimetre);
 
                 // Face₂ — large weight for quick identification at a glance.
+                // Content is right-aligned so it sits at the outer edge of the label.
                 row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
                     .Padding(1f, Unit.Millimetre)
                     .Column(col =>
                     {
                         col.Item()
+                            .AlignRight()
                             .Text(FormatWeight(product.WeightInGrams))
                             .Style(BaseStyle.FontSize(WeightFontSize).Bold());
 
                         col.Item()
+                            .AlignRight()
                             .Text(Truncate(product.Code, MaxLabelCodeLength))
                             .Style(BaseStyle.FontSize(ProductCodeFontSize));
                     });
@@ -320,6 +329,7 @@ public static class LabelDocumentFactory
                     .Component(new ProductFaceComponent(product, qrCode, includePrice));
 
                 // Tail — rotated so it wraps the wire and reads vertically when hanging.
+                // Content is right-aligned (= outer edge after RotateLeft).
                 row.ConstantItem(FlagTailWidthMM, Unit.Millimetre)
                     .RotateLeft()
                     .AlignCenter()
@@ -328,10 +338,14 @@ public static class LabelDocumentFactory
                     .Column(col =>
                     {
                         col.Item()
+                            .AlignRight()
                             .Text(Truncate(product.Code, MaxLabelCodeLength))
                             .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
 
-                        col.Item().Text(FormatWeight(product.WeightInGrams)).Style(BaseStyle.FontSize(DetailsFontSize));
+                        col.Item()
+                            .AlignRight()
+                            .Text(FormatWeight(product.WeightInGrams))
+                            .Style(BaseStyle.FontSize(DetailsFontSize));
                     });
             });
         }
