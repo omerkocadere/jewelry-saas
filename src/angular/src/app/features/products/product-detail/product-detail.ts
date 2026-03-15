@@ -50,9 +50,12 @@ interface DetailItem {
 export class ProductDetail {
   shortCode = input<string | null>(null);
   // Two-way binding: when embedded, parent controls visibility.
-  // In routed context, withComponentInputBinding passes undefined (not the model default),
-  // so the HTML uses '[visible]="visible() !== false"' to handle that case.
+  // withComponentInputBinding passes undefined (not the model default) in the routed context;
+  // visibleResolved normalises that so templates stay clean.
   visible = model<boolean>(true);
+  /** Resolved visibility — accounts for withComponentInputBinding passing undefined
+   *  instead of the model's default (true) in the routed page context. */
+  readonly visibleResolved = computed(() => this.visible() !== false);
   /** Pass true from parent components (kiosk, product-list) to render as a PrimeNG Drawer.
    *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
    *  as a full page with no modal backdrop. */

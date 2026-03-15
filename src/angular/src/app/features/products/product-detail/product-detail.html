@@ -1,7 +1,7 @@
 @if (drawerMode()) {
   <p-drawer
     #drawerRef
-    [visible]="visible() !== false"
+    [visible]="visibleResolved()"
     (visibleChange)="visible.set($event)"
     (onHide)="onDrawerHide()"
     [fullScreen]="true"

@@ -35,6 +35,8 @@ internal sealed class GetProductByIdQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
         }
 
+        // ProfitMargin is guaranteed non-null here: the entity field is non-nullable decimal
+        // and Mapster maps it to decimal? without ever producing null.
         (product.Price, product.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
             product.Cost,
             product.WeightInGrams,
