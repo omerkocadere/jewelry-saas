@@ -1,0 +1,100 @@
+import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  Injector,
+  linkedSignal,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  API_BASE_URL,
+  GenerateProductLabelsCommand,
+  LabelSheetSize,
+  LabelType,
+  ProductsClient,
+  ProductState,
+  ProductSummaryDto,
+  SubscriptionsClient,
+  UsageInfoDto,
+} from '@core/api/api-client';
+import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
+import { ToastHelper } from '@core/services/toast.helper';
+import { SessionStore } from '@core/state';
+import { TableState, TableStateDirective } from '@core/ui';
+import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { PageHeaderComponent } from '@shared/ui';
+import { ButtonModule } from 'primeng/button';
+import { ButtonGroup } from 'primeng/buttongroup';
+import { CardModule } from 'primeng/card';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
+import { FloatLabelModule } from 'primeng/floatlabel';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { PaginatorModule, PaginatorState } from 'primeng/paginator';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
+import { TooltipModule } from 'primeng/tooltip';
+import { EMPTY } from 'rxjs';
+import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
+import {
+  getProductStateLabel,
+  getProductStateOptions,
+  getProductStateSeverity,
+} from './product-helpers';
+
+@Component({
+  selector: 'app-products-list',
+  imports: [
+    AppCurrencyPipe,
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    TableModule,
+    ButtonModule,
+    ButtonGroup,
+    TagModule,
+    SelectModule,
+    InputTextModule,
+    IconFieldModule,
+    InputIconModule,
+    ConfirmDialogModule,
+    DialogModule,
+    FloatLabelModule,
+    CardModule,
+    PageHeaderComponent,
+    ProductFormDialog,
+    ProductDetail,
+    TableStateDirective,
+    PaginatorModule,
+    TooltipModule,
+    SkeletonModule,
+    MessageModule,
+  ],
+  providers: [TableState],
+  templateUrl: './product-list.html',
+})
+export class ProductListComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly api = inject(ProductsClient);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly document = inject(DOCUMENT);

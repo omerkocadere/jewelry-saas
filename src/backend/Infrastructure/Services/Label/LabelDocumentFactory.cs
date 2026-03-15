@@ -340,7 +340,7 @@ public static class LabelDocumentFactory
                         col.Item()
                             .AlignRight()
                             .Text(Truncate(product.Code, MaxLabelCodeLength))
-                            .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
+                            .Style(BaseStyle.FontSize(5).Bold());
 
                         col.Item()
                             .AlignRight()

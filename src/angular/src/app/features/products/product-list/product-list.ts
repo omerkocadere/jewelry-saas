@@ -44,6 +44,7 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -84,6 +85,7 @@ import {
     PaginatorModule,
     TooltipModule,
     SkeletonModule,
+    MessageModule,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
