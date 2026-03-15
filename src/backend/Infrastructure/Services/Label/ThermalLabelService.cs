@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 /// Generates PDF label documents for jewelry products using QuestPDF.
 /// All layout is delegated to <see cref="LabelDocumentFactory"/>.
 /// </summary>
-public class ThermalLabelService(
+internal sealed class ThermalLabelService(
     IQRCodeService qrCodeService,
     IOptions<LabelOptions> labelOptions,
     ILogger<ThermalLabelService> logger
@@ -39,7 +39,7 @@ public class ThermalLabelService(
             {
                 var v = ValidateProduct(products[i]);
                 if (v.IsFailure)
-                    return Result.Failure<byte[]>(LabelErrors.InvalidProductInArray(i, v.Error.DeveloperMessage));
+                    return Result.Failure<byte[]>(v.Error);
 
                 if (string.IsNullOrWhiteSpace(shortCodes[i]))
                     return Result.Failure<byte[]>(LabelErrors.InvalidShortCodeInArray(i));

@@ -82,7 +82,7 @@ export class ProductDetail {
       if (!params.code) {
         return throwError(() => new Error(this.t('productDetail.invalidCode')));
       }
-      return this.client.getProductByShortCode(params.code);
+      return this.client.getByShortCode(params.code);
     },
   });
 

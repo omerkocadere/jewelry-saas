@@ -45,7 +45,7 @@ export class KioskComponent {
         tap((code) => {
           if (isDevMode()) console.log('[Kiosk] scanned:', code);
           this.currentShortCode.set(code);
-          // this.drawerVisible.set(true);
+          this.drawerVisible.set(true);
           this.location.replaceState('/product/' + code);
         }),
         switchMap(() =>

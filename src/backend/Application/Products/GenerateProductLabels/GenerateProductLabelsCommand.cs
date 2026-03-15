@@ -18,12 +18,15 @@ internal sealed class GenerateProductLabelsCommandHandler(
     public async Task<Result<byte[]>> Handle(GenerateProductLabelsCommand request, CancellationToken cancellationToken)
     {
         // Tenant filtering is applied automatically via EF Core global query filter.
+        // AsNoTracking: products are consumed read-only for label rendering — no change tracking needed.
         var products = await context
-            .Products.Where(p => request.ProductIds.Contains(p.Id))
+            .Products.AsNoTracking()
+            .Where(p => request.ProductIds.Contains(p.Id))
             .ToArrayAsync(cancellationToken);
 
         // Report the first missing ID so the caller knows exactly what went wrong.
-        var missingId = request.ProductIds.FirstOrDefault(id => products.All(p => p.Id != id));
+        var productIdSet = products.Select(p => p.Id).ToHashSet();
+        var missingId = request.ProductIds.FirstOrDefault(id => !productIdSet.Contains(id));
         if (missingId != default)
         {
             return Result.Failure<byte[]>(ProductErrors.NotFound(missingId));

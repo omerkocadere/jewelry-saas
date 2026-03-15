@@ -79,10 +79,11 @@ public class S3ImageService(
                 return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
             }
 
-            // 4. Strip all embedded metadata (privacy: removes GPS, camera info, author data; also reduces file size)
+            // 4. Strip all embedded metadata (privacy: removes GPS, camera info, author data, IPTC copyright fields; also reduces file size)
             image.Metadata.ExifProfile = null;
             image.Metadata.XmpProfile = null;
             image.Metadata.IccProfile = null;
+            image.Metadata.IptcProfile = null;
 
             // 5. Generate S3 key prefix
             var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";

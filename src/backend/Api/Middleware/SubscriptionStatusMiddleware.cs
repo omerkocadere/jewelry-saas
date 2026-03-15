@@ -90,7 +90,11 @@ public sealed partial class SubscriptionStatusMiddleware(
         SubscriptionStatusDto? status = null;
         try
         {
-            status = await statusService.GetStatusAsync(tenantId);
+            status = await statusService.GetStatusAsync(tenantId, context.RequestAborted);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -144,13 +148,13 @@ public sealed partial class SubscriptionStatusMiddleware(
 
     private static void AppendCustomHeaders(HttpResponse response, SubscriptionStatusDto status)
     {
-        response.Headers.Append(HeaderSubscriptionStatus, status.Status.ToString());
-        response.Headers.Append(HeaderAccessLevel, status.AccessLevel.ToString());
-        response.Headers.Append(HeaderIsTrial, status.IsTrial.ToString().ToLowerInvariant());
+        response.Headers[HeaderSubscriptionStatus] = status.Status.ToString();
+        response.Headers[HeaderAccessLevel] = status.AccessLevel.ToString();
+        response.Headers[HeaderIsTrial] = status.IsTrial.ToString().ToLowerInvariant();
 
-        // Append days remaining (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
+        // Set days remaining (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
         if (status.DaysRemaining.HasValue)
-            response.Headers.Append(HeaderDaysRemaining, status.DaysRemaining.Value.ToString());
+            response.Headers[HeaderDaysRemaining] = status.DaysRemaining.Value.ToString();
     }
 
     private async Task EnforceAccessPolicyAsync(HttpContext context, AccessLevel accessLevel, int tenantId)
@@ -221,8 +225,10 @@ public sealed partial class SubscriptionStatusMiddleware(
 
     private static bool IsReadOnlyAllowed(HttpContext context)
     {
-        // Only GET requests are allowed for ReadOnly status, and only on specific paths
-        return HttpMethods.IsGet(context.Request.Method) && IsReadOnlyPath(context.Request.Path);
+        // GET and HEAD are safe/idempotent — HEAD is semantically identical to GET without a body.
+        // Blocking HEAD would break CDN revalidation, conditional request flows, and OpenAPI tooling.
+        return (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+            && IsReadOnlyPath(context.Request.Path);
     }
 
     private static bool IsWhitelisted(PathString path) =>

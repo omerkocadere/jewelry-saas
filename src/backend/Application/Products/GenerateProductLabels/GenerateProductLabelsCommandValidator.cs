@@ -11,7 +11,7 @@ public sealed class GenerateProductLabelsCommandValidator : AbstractValidator<Ge
             .NotEmpty()
             .Must(ids => ids.Length <= MaxLabelsPerRequest)
             .WithMessage($"Cannot generate more than {MaxLabelsPerRequest} labels per request.")
-            .Must(ids => ids.Distinct().Count() == ids.Length)
+            .Must(ids => ids.ToHashSet().Count == ids.Length)
             .WithMessage("ProductIds must not contain duplicates.");
 
         RuleForEach(x => x.ProductIds).GreaterThan(0).WithMessage("Each product ID must be greater than zero.");

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Domain.Products;
 using QuestPDF.Fluent;
@@ -8,21 +8,20 @@ using QuestPDF.Infrastructure;
 namespace KuyumSmart.Infrastructure.Services.Label;
 
 /// <summary>
-/// Builds QuestPDF <see cref="IDocument"/> objects for jewelry hang-tag labels.
+/// Thin factory that produces typed <see cref="IDocument"/> instances for jewelry hang-tag labels.
 /// Supports <strong>Bone</strong> (70 × 10 mm) and <strong>Flag</strong> (72 × 10 mm) formats,
 /// either as individual thermal-printer pages (one per product) or as a grid on standard paper.
 /// </summary>
 /// <remarks>
 /// <para><strong>Label anatomy:</strong></para>
 /// <list type="bullet">
-///   <item>Bone: [Face₁ 30mm | Neck 10mm | Face₂ 30mm]  — neck wraps the jewelry wire.</item>
-///   <item>Flag: [ContentFace 42mm | Tail 30mm]          — tail wraps the jewelry wire.</item>
+///   <item>Bone: [Face₁ 30mm | Neck 10mm | Face₂ 30mm] — neck wraps the jewelry wire.</item>
+///   <item>Flag: [ContentFace 42mm | Tail 30mm]         — tail wraps the jewelry wire.</item>
 /// </list>
-/// <para>Both types share the same <see cref="RenderProductFace"/> layout on the outward-facing side:
-/// QR code (8 mm) followed by product code, karat purity and optional price in a vertical stack.
-/// Face₂ / tail shows the weight large and the code small for quick identification.</para>
-/// <para><strong>Sheet mode</strong> uses <see cref="GetSheetDimensionsMM"/> for both the page-size
-/// declaration and the grid calculations, eliminating any intermediate unit conversion.</para>
+/// <para>Both formats share <see cref="ProductFaceComponent"/> on the outward face:
+/// QR code (8 mm) + product code + karat purity + optional price.</para>
+/// <para><strong>Sheet mode</strong> uses <see cref="PageSizes"/> built-in constants for
+/// the page-size declaration; dimensions are converted to millimetres for grid math.</para>
 /// </remarks>
 public static class LabelDocumentFactory
 {
@@ -49,275 +48,63 @@ public static class LabelDocumentFactory
     // ── Sheet layout ──────────────────────────────────────────────────────
     private const float SheetMarginMM = 5f;
     private const float SheetGapMM = 3f;
+    private const float SheetBorderWidthMM = 0.3f;
+
+    // QuestPDF stores PageSize.Width/Height in points (1 pt = 1/72 inch).
+    // Dividing by this constant converts points → millimetres for grid math.
+    private const float PointsPerMM = 72f / 25.4f;
 
     private static readonly CultureInfo LabelCulture = CultureInfo.GetCultureInfo("tr-TR");
 
-    private static readonly TextStyle DefaultStyle = TextStyle.Default.FontFamily("Arial").FontSize(DetailsFontSize);
+    // Applied via page.DefaultTextStyle() — all text inside a page inherits it.
+    private static readonly TextStyle BaseStyle = TextStyle.Default.FontFamily("Arial").FontSize(DetailsFontSize);
 
     // ─── Public API ───────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Creates an individual-label document: one thermal-printer page per product.
-    /// </summary>
+    /// <summary>Creates a thermal document: one page per product, sized to the physical label.</summary>
     public static IDocument Create(
         LabelType labelType,
         Product[] products,
         IReadOnlyList<byte[]> qrCodes,
-        bool includePrice
-    )
+        bool includePrice)
     {
-        float labelWidthMM = LabelWidthFor(labelType);
+        ArgumentNullException.ThrowIfNull(products);
+        ArgumentNullException.ThrowIfNull(qrCodes);
+        if (products.Length != qrCodes.Count)
+            throw new ArgumentException("products and qrCodes must have the same length.", nameof(qrCodes));
+        if (qrCodes.Any(q => q is null))
+            throw new ArgumentException("qrCodes must not contain null elements.", nameof(qrCodes));
 
-        return Document.Create(container =>
-        {
-            for (int i = 0; i < products.Length; i++)
-            {
-                int idx = i; // capture for lambda
-                container.Page(page =>
-                {
-                    page.Size(new PageSize(labelWidthMM, LabelHeightMM, Unit.Millimetre));
-                    page.Margin(0.5f, Unit.Millimetre);
-                    page.DefaultTextStyle(DefaultStyle);
-
-                    page.Content().Element(c => RenderLabel(c, labelType, products[idx], qrCodes[idx], includePrice));
-                });
-            }
-        });
+        return new ThermalLabelDocument(labelType, products, qrCodes, includePrice);
     }
 
-    /// <summary>
-    /// Creates a sheet document: labels arranged in a grid on standard paper.
-    /// Page size and grid geometry both derive from <see cref="GetSheetDimensionsMM"/>,
-    /// so there is no separate unit-conversion step.
-    /// </summary>
+    /// <summary>Creates a sheet document: labels arranged in a grid on standard paper.</summary>
     public static IDocument CreateSheet(
         LabelType labelType,
         LabelSheetSize sheetSize,
         Product[] products,
         IReadOnlyList<byte[]> qrCodes,
-        bool includePrice
-    )
+        bool includePrice)
     {
-        float labelWidthMM = LabelWidthFor(labelType);
-        var (paperWidthMM, paperHeightMM) = GetSheetDimensionsMM(sheetSize);
+        ArgumentNullException.ThrowIfNull(products);
+        ArgumentNullException.ThrowIfNull(qrCodes);
+        if (products.Length != qrCodes.Count)
+            throw new ArgumentException("products and qrCodes must have the same length.", nameof(qrCodes));
+        if (qrCodes.Any(q => q is null))
+            throw new ArgumentException("qrCodes must not contain null elements.", nameof(qrCodes));
 
-        float usableWidthMM = paperWidthMM - 2f * SheetMarginMM;
-        float usableHeightMM = paperHeightMM - 2f * SheetMarginMM;
-
-        int cols = CalculateGridCount(usableWidthMM, labelWidthMM, SheetGapMM);
-        int rows = CalculateGridCount(usableHeightMM, LabelHeightMM, SheetGapMM);
-        int perPage = cols * rows;
-
-        int totalPages = (int)Math.Ceiling((double)products.Length / perPage);
-
-        return Document.Create(container =>
-        {
-            for (int pi = 0; pi < totalPages; pi++)
-            {
-                int pageStart = pi * perPage;
-                int pageEnd = Math.Min(pageStart + perPage, products.Length);
-
-                container.Page(page =>
-                {
-                    // Use mm values directly — same pattern as individual thermal pages.
-                    page.Size(new PageSize(paperWidthMM, paperHeightMM, Unit.Millimetre));
-                    page.Margin(SheetMarginMM, Unit.Millimetre);
-                    page.DefaultTextStyle(DefaultStyle);
-
-                    page.Content()
-                        .Column(col =>
-                        {
-                            for (int r = 0; r < rows; r++)
-                            {
-                                int rowStart = pageStart + r * cols;
-                                if (rowStart >= pageEnd)
-                                    break;
-
-                                if (r > 0)
-                                    col.Item().Height(SheetGapMM, Unit.Millimetre);
-
-                                col.Item()
-                                    .Row(row =>
-                                    {
-                                        for (int c = 0; c < cols; c++)
-                                        {
-                                            int idx = rowStart + c;
-
-                                            if (c > 0)
-                                                row.ConstantItem(SheetGapMM, Unit.Millimetre);
-
-                                            if (idx < pageEnd)
-                                            {
-                                                int localIdx = idx; // capture for lambda
-                                                row.ConstantItem(labelWidthMM, Unit.Millimetre)
-                                                    .Height(LabelHeightMM, Unit.Millimetre)
-                                                    .Border(0.3f, Unit.Millimetre)
-                                                    .BorderColor(Colors.Grey.Darken1)
-                                                    .Element(c2 =>
-                                                        RenderLabel(
-                                                            c2,
-                                                            labelType,
-                                                            products[localIdx],
-                                                            qrCodes[localIdx],
-                                                            includePrice
-                                                        )
-                                                    );
-                                            }
-                                            else
-                                            {
-                                                // Empty placeholder — preserves grid alignment.
-                                                row.ConstantItem(labelWidthMM, Unit.Millimetre)
-                                                    .Height(LabelHeightMM, Unit.Millimetre);
-                                            }
-                                        }
-                                    });
-                            }
-                        });
-                });
-            }
-        });
-    }
-
-    // ─── Label renderers ──────────────────────────────────────────────────
-
-    private static void RenderLabel(
-        IContainer container,
-        LabelType labelType,
-        Product product,
-        byte[] qrCode,
-        bool includePrice
-    )
-    {
-        if (labelType == LabelType.Bone)
-            RenderBoneLabel(container, product, qrCode, includePrice);
-        else
-            RenderFlagLabel(container, product, qrCode, includePrice);
-    }
-
-    /// <summary>
-    /// Bone: [Face₁ (ProductFace 30mm) | Neck blank (10mm) | Face₂ weight+code (30mm)]
-    /// </summary>
-    private static void RenderBoneLabel(IContainer container, Product product, byte[] qrCode, bool includePrice)
-    {
-        container.Row(row =>
-        {
-            // Face₁ — shared product face with QR code.
-            row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
-                .Element(c => RenderProductFace(c, product, qrCode, includePrice));
-
-            // Neck — the fold/wrap zone; intentionally blank.
-            row.ConstantItem(BoneNeckWidthMM, Unit.Millimetre);
-
-            // Face₂ — large weight for quick identification at a glance.
-            row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
-                .Padding(1f, Unit.Millimetre)
-                .Column(col =>
-                {
-                    col.Item()
-                        .Text(FormatWeight(product.WeightInGrams))
-                        .Style(DefaultStyle.FontSize(WeightFontSize).Bold());
-
-                    col.Item()
-                        .Text(Truncate(product.Code, MaxLabelCodeLength))
-                        .Style(DefaultStyle.FontSize(ProductCodeFontSize));
-                });
-        });
-    }
-
-    /// <summary>
-    /// Flag: [ContentFace (ProductFace 42mm) | Tail rotated 90° (30mm)]
-    /// The tail is rotated left so that text reads bottom-to-top when the
-    /// label hangs on the jewelry wire.
-    /// </summary>
-    private static void RenderFlagLabel(IContainer container, Product product, byte[] qrCode, bool includePrice)
-    {
-        container.Row(row =>
-        {
-            // ContentFace — shared product face with QR code.
-            row.ConstantItem(FlagContentWidthMM, Unit.Millimetre)
-                .Element(c => RenderProductFace(c, product, qrCode, includePrice));
-
-            // Tail — rotated so it wraps the wire and reads vertically.
-            row.ConstantItem(FlagTailWidthMM, Unit.Millimetre)
-                .RotateLeft()
-                .AlignCenter()
-                .AlignMiddle()
-                .Padding(1f, Unit.Millimetre)
-                .Column(col =>
-                {
-                    col.Item()
-                        .Text(Truncate(product.Code, MaxLabelCodeLength))
-                        .Style(DefaultStyle.FontSize(ProductCodeFontSize).Bold());
-
-                    col.Item().Text(FormatWeight(product.WeightInGrams)).Style(DefaultStyle.FontSize(DetailsFontSize));
-                });
-        });
-    }
-
-    /// <summary>
-    /// Shared product face: QR code (8 mm) + code + karat + optional price.
-    /// Used on Bone Face₁ and Flag ContentFace.
-    /// </summary>
-    private static void RenderProductFace(IContainer container, Product product, byte[] qrCode, bool includePrice)
-    {
-        container
-            .Padding(0.5f, Unit.Millimetre)
-            .Row(row =>
-            {
-                // QR code.
-                row.ConstantItem(QRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
-
-                row.ConstantItem(1f, Unit.Millimetre); // gap
-
-                // Text stack.
-                row.RelativeItem()
-                    .AlignMiddle()
-                    .Column(col =>
-                    {
-                        col.Item()
-                            .Text(Truncate(product.Code, MaxLabelCodeLength))
-                            .Style(DefaultStyle.FontSize(ProductCodeFontSize).Bold());
-
-                        col.Item().Text($"{(int)product.Purity}K").Style(DefaultStyle.FontSize(DetailsFontSize));
-
-                        if (includePrice && product.Cost > 0)
-                        {
-                            // product.Cost is the gold fineness coefficient (0–1, e.g. 0.585 for 14K).
-                            // Pure gold weight = Cost × total weight; shown as "Has" on the label.
-                            var hasWeight = product.Cost * product.WeightInGrams;
-                            col.Item()
-                                .Text(hasWeight.ToString("0.###", LabelCulture) + "g")
-                                .Style(DefaultStyle.FontSize(DetailsFontSize));
-                        }
-                    });
-            });
+        return new SheetLabelDocument(labelType, sheetSize, products, qrCodes, includePrice);
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Maximum number of labels that fit along one axis of the sheet,
-    /// accounting for gap between labels.
-    /// </summary>
-    private static int CalculateGridCount(float usableMM, float itemMM, float gapMM) =>
-        Math.Max(1, (int)Math.Floor((usableMM + gapMM) / (itemMM + gapMM)));
-
-    /// <summary>
-    /// Returns the physical paper dimensions in millimetres.
-    /// Used for both the <see cref="PageSize"/> declaration and the grid-count calculation,
-    /// so there is no need for a separate unit-conversion step.
-    /// </summary>
-    private static (float widthMM, float heightMM) GetSheetDimensionsMM(LabelSheetSize sheetSize) =>
-        sheetSize switch
-        {
-            LabelSheetSize.A4 => (210f, 297f),
-            LabelSheetSize.A5 => (148f, 210f),
-            LabelSheetSize.Letter => (215.9f, 279.4f),
-            _ => throw new ArgumentOutOfRangeException(nameof(sheetSize)),
-        };
-
     private static float LabelWidthFor(LabelType labelType) =>
-        labelType == LabelType.Bone ? BoneTotalWidthMM : FlagTotalWidthMM;
+        labelType switch
+        {
+            LabelType.Bone => BoneTotalWidthMM,
+            LabelType.Flag => FlagTotalWidthMM,
+            _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+        };
 
     private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
 
@@ -326,5 +113,265 @@ public static class LabelDocumentFactory
         if (string.IsNullOrEmpty(value))
             return string.Empty;
         return value.Length <= maxLength ? value : value[..maxLength];
+    }
+
+    private static IComponent CreateLabelComponent(
+        LabelType labelType,
+        Product product,
+        byte[] qrCode,
+        bool includePrice
+    ) => labelType switch
+    {
+        LabelType.Bone => new BoneLabelComponent(product, qrCode, includePrice),
+        LabelType.Flag => new FlagLabelComponent(product, qrCode, includePrice),
+        _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+    };
+
+    // ─── Documents ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// One thermal-printer page per product; page size equals the physical label dimensions.
+    /// </summary>
+    private sealed class ThermalLabelDocument(
+        LabelType labelType,
+        Product[] products,
+        IReadOnlyList<byte[]> qrCodes,
+        bool includePrice
+    ) : IDocument
+    {
+        public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
+
+        public DocumentSettings GetSettings() => DocumentSettings.Default;
+
+        public void Compose(IDocumentContainer container)
+        {
+            float widthMM = LabelWidthFor(labelType);
+
+            foreach (var (product, qrCode) in products.Zip(qrCodes))
+            {
+                container.Page(page =>
+                {
+                    page.Size(new PageSize(widthMM, LabelHeightMM, Unit.Millimetre));
+                    page.Margin(0.5f, Unit.Millimetre);
+                    page.DefaultTextStyle(BaseStyle);
+
+                    page.Content().Component(CreateLabelComponent(labelType, product, qrCode, includePrice));
+                });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Labels arranged in a grid on standard paper.
+    /// Page size is sourced from <see cref="PageSizes"/> built-in constants.
+    /// </summary>
+    private sealed class SheetLabelDocument(
+        LabelType labelType,
+        LabelSheetSize sheetSize,
+        Product[] products,
+        IReadOnlyList<byte[]> qrCodes,
+        bool includePrice
+    ) : IDocument
+    {
+        public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
+
+        public DocumentSettings GetSettings() => DocumentSettings.Default;
+
+        public void Compose(IDocumentContainer container)
+        {
+            float labelWidthMM = LabelWidthFor(labelType);
+            PageSize pageSize = ResolvePageSize(sheetSize);
+
+            float usableWidthMM = pageSize.Width / PointsPerMM - 2f * SheetMarginMM;
+            float usableHeightMM = pageSize.Height / PointsPerMM - 2f * SheetMarginMM;
+
+            int cols = GridCount(usableWidthMM, labelWidthMM);
+            int rows = GridCount(usableHeightMM, LabelHeightMM);
+
+            foreach (var pageItems in products.Zip(qrCodes).Chunk(cols * rows))
+            {
+                container.Page(page =>
+                {
+                    page.Size(pageSize);
+                    page.Margin(SheetMarginMM, Unit.Millimetre);
+                    page.DefaultTextStyle(BaseStyle);
+                    page.Content().Column(col => RenderGrid(col, pageItems, labelWidthMM, cols, rows));
+                });
+            }
+        }
+
+        private void RenderGrid(
+            ColumnDescriptor col,
+            (Product product, byte[] qrCode)[] items,
+            float labelWidthMM,
+            int cols,
+            int rows
+        )
+        {
+            for (int r = 0; r < rows; r++)
+            {
+                int rowStart = r * cols;
+                if (rowStart >= items.Length)
+                    break;
+
+                if (r > 0)
+                    col.Item().Height(SheetGapMM, Unit.Millimetre);
+
+                col.Item().Row(rowDesc => RenderRow(rowDesc, items, rowStart, cols, labelWidthMM));
+            }
+        }
+
+        private void RenderRow(
+            RowDescriptor rowDesc,
+            (Product product, byte[] qrCode)[] items,
+            int rowStart,
+            int cols,
+            float labelWidthMM
+        )
+        {
+            for (int c = 0; c < cols; c++)
+            {
+                int idx = rowStart + c;
+
+                if (c > 0)
+                    rowDesc.ConstantItem(SheetGapMM, Unit.Millimetre);
+
+                if (idx < items.Length)
+                {
+                    var (product, qrCode) = items[idx];
+                    rowDesc
+                        .ConstantItem(labelWidthMM, Unit.Millimetre)
+                        .Height(LabelHeightMM, Unit.Millimetre)
+                        .Border(SheetBorderWidthMM, Unit.Millimetre)
+                        .BorderColor(Colors.Grey.Darken1)
+                        .Component(CreateLabelComponent(labelType, product, qrCode, includePrice));
+                }
+                else
+                {
+                    // Empty placeholder — preserves grid alignment.
+                    rowDesc.ConstantItem(labelWidthMM, Unit.Millimetre).Height(LabelHeightMM, Unit.Millimetre);
+                }
+            }
+        }
+
+        private static PageSize ResolvePageSize(LabelSheetSize size) =>
+            size switch
+            {
+                LabelSheetSize.A4 => PageSizes.A4,
+                LabelSheetSize.A5 => PageSizes.A5,
+                LabelSheetSize.Letter => PageSizes.Letter,
+                _ => throw new ArgumentOutOfRangeException(nameof(size)),
+            };
+
+        private static int GridCount(float usableMM, float itemMM) =>
+            Math.Max(1, (int)Math.Floor((usableMM + SheetGapMM) / (itemMM + SheetGapMM)));
+    }
+
+    // ─── Components ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Bone label: [Face₁ (ProductFace 30mm) | Neck blank (10mm) | Face₂ weight+code (30mm)]
+    /// </summary>
+    private sealed class BoneLabelComponent(Product product, byte[] qrCode, bool includePrice) : IComponent
+    {
+        public void Compose(IContainer container)
+        {
+            container.Row(row =>
+            {
+                // Face₁ — shared product face with QR code.
+                row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
+                    .Component(new ProductFaceComponent(product, qrCode, includePrice));
+
+                // Neck — intentionally blank; the fold zone that wraps the jewelry wire.
+                row.ConstantItem(BoneNeckWidthMM, Unit.Millimetre);
+
+                // Face₂ — large weight for quick identification at a glance.
+                row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
+                    .Padding(1f, Unit.Millimetre)
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .Text(FormatWeight(product.WeightInGrams))
+                            .Style(BaseStyle.FontSize(WeightFontSize).Bold());
+
+                        col.Item()
+                            .Text(Truncate(product.Code, MaxLabelCodeLength))
+                            .Style(BaseStyle.FontSize(ProductCodeFontSize));
+                    });
+            });
+        }
+    }
+
+    /// <summary>
+    /// Flag label: [ContentFace (ProductFace 42mm) | Tail rotated 90° (30mm)]
+    /// The tail is rotated left so text reads bottom-to-top when hanging on the jewelry wire.
+    /// </summary>
+    private sealed class FlagLabelComponent(Product product, byte[] qrCode, bool includePrice) : IComponent
+    {
+        public void Compose(IContainer container)
+        {
+            container.Row(row =>
+            {
+                // ContentFace — shared product face with QR code.
+                row.ConstantItem(FlagContentWidthMM, Unit.Millimetre)
+                    .Component(new ProductFaceComponent(product, qrCode, includePrice));
+
+                // Tail — rotated so it wraps the wire and reads vertically when hanging.
+                row.ConstantItem(FlagTailWidthMM, Unit.Millimetre)
+                    .RotateLeft()
+                    .AlignCenter()
+                    .AlignMiddle()
+                    .Padding(1f, Unit.Millimetre)
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .Text(Truncate(product.Code, MaxLabelCodeLength))
+                            .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
+
+                        col.Item().Text(FormatWeight(product.WeightInGrams)).Style(BaseStyle.FontSize(DetailsFontSize));
+                    });
+            });
+        }
+    }
+
+    /// <summary>
+    /// Shared outward face used by both <see cref="BoneLabelComponent"/> (Face₁)
+    /// and <see cref="FlagLabelComponent"/> (ContentFace):
+    /// QR code (8 mm) | product code | karat | optional has weight.
+    /// </summary>
+    private sealed class ProductFaceComponent(Product product, byte[] qrCode, bool includePrice) : IComponent
+    {
+        public void Compose(IContainer container)
+        {
+            container
+                .Padding(0.5f, Unit.Millimetre)
+                .Row(row =>
+                {
+                    row.ConstantItem(QRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
+
+                    row.ConstantItem(1f, Unit.Millimetre); // gap between QR and text
+
+                    row.RelativeItem()
+                        .AlignMiddle()
+                        .Column(col =>
+                        {
+                            col.Item()
+                                .Text(Truncate(product.Code, MaxLabelCodeLength))
+                                .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
+
+                            col.Item().Text($"{(int)product.Purity}K").Style(BaseStyle.FontSize(DetailsFontSize));
+
+                            if (includePrice && product.Cost > 0)
+                            {
+                                // product.Cost is the gold fineness coefficient (0-1, e.g. 0.585 for 14K).
+                                // Pure gold weight = fineness x total weight; displayed as "Has" on the label.
+                                var hasWeight = product.Cost * product.WeightInGrams;
+                                col.Item()
+                                    .Text(hasWeight.ToString("0.###", LabelCulture) + "g")
+                                    .Style(BaseStyle.FontSize(DetailsFontSize));
+                            }
+                        });
+                });
+        }
     }
 }

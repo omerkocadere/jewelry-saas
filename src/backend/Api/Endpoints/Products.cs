@@ -3,6 +3,7 @@ using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
+using KuyumSmart.Application.Products.GenerateProductLabels;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetByShortCode;
 using KuyumSmart.Application.Products.GetCategories;
@@ -17,122 +18,119 @@ namespace KuyumSmart.Api.Endpoints;
 
 public class Products : EndpointGroupBase
 {
+    private const string ApplicationPdf = "application/pdf";
+
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetByShortCode, "short/{shortCode}")
-            .WithName("GetProductByShortCode")
-            .WithSummary("Get product by short code (Public Access)")
-            .WithDescription(
-                "Public endpoint - For QR code access. Accessible if Product.IsPublic=true and Tenant.AllowPublicProducts=true, or if the user is the product owner."
-            )
-            .Produces<ProductDto>(200)
+            .Produces<ProductDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden) // Product not public or not accessible
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .AllowAnonymous();
 
         groupBuilder
             .MapGet(GetProducts, string.Empty)
-            .WithSummary("Get product list (paginated)")
-            .Produces<PaginatedList<ProductSummaryDto>>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces<PaginatedList<ProductSummaryDto>>(StatusCodes.Status200OK)
             .RequireAuthorization();
 
         groupBuilder
             .MapGet(GetProductById, "{id:int}")
-            .WithSummary("Get product details by ID")
-            .Produces<ProductDto>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces<ProductDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization();
 
         groupBuilder
             .MapPost(CreateProduct, string.Empty)
-            .WithSummary("Create a new product")
-            .Produces<int>(201)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures
+            .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
-            .WithSummary("Update an existing product (including images)")
-            .Produces(204)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(DeleteProduct, "{id:int}")
-            .WithSummary("Move product to trash (soft delete)")
-            .Produces(204)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Trash endpoints
         groupBuilder
             .MapGet(GetDeletedProducts, "trash")
-            .WithSummary("Get products in trash")
-            .Produces<PaginatedList<DeletedProductDto>>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces<PaginatedList<DeletedProductDto>>(StatusCodes.Status200OK)
             .RequireAuthorization();
 
         groupBuilder
             .MapPost(RestoreProduct, "trash/{id:int}/restore")
-            .WithSummary("Restore product from trash")
-            .Produces(204)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures (not in trash, expired)
+            .ProducesProblem(StatusCodes.Status404NotFound) // Product not found
+            .ProducesProblem(StatusCodes.Status409Conflict) // Already restored
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
-            .WithSummary("Permanently delete product (soft delete)")
-            .Produces(204)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound) // Product not in trash
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Helper endpoints for dropdown data
         groupBuilder
             .MapGet(GetCategories, "categories")
-            .WithSummary("Get all categories")
-            .Produces<List<CategoryDto>>(200)
+            .Produces<List<CategoryDto>>(StatusCodes.Status200OK)
             .RequireAuthorization();
+
+        groupBuilder
+            .MapPost(GenerateLabels, "labels")
+            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
+    [EndpointSummary("Get product by short code (Public Access)")]
+    [EndpointDescription(
+        "Public endpoint - For QR code access. Accessible if Product.IsPublic=true and Tenant.AllowPublicProducts=true, or if the user is the product owner."
+    )]
     private static async Task<IResult> GetByShortCode(ISender sender, string shortCode)
     {
         var result = await sender.Send(new GetProductByShortCodeQuery(shortCode));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Get product list (paginated)")]
     private static async Task<IResult> GetProducts(ISender sender, [AsParameters] GetProductsQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Get product details by ID")]
     private static async Task<IResult> GetProductById(ISender sender, int id)
     {
         var result = await sender.Send(new GetProductByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Create a new product")]
     private static async Task<IResult> CreateProduct(ISender sender, [FromForm] CreateProductCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/products/{id}", id), CustomResults.Problem);
     }
 
+    [EndpointSummary("Update an existing product (including images)")]
     private static async Task<IResult> UpdateProduct(ISender sender, int id, [FromForm] UpdateProductCommand command)
     {
         // Produce a new immutable command with the route Id applied (record `with` expression)
@@ -145,33 +143,52 @@ public class Products : EndpointGroupBase
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
+    [EndpointSummary("Move product to trash (soft delete)")]
     private static async Task<IResult> DeleteProduct(ISender sender, int id)
     {
         var result = await sender.Send(new DeleteProductCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
+    [EndpointSummary("Get products in trash")]
     private static async Task<IResult> GetDeletedProducts(ISender sender, [AsParameters] GetDeletedProductsQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
+    [EndpointSummary("Restore product from trash")]
     private static async Task<IResult> RestoreProduct(ISender sender, int id)
     {
         var result = await sender.Send(new RestoreProductCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
+    [EndpointSummary("Permanently delete product (soft delete)")]
     private static async Task<IResult> PermanentDeleteProduct(ISender sender, int id)
     {
         var result = await sender.Send(new PermanentDeleteProductCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
+    [EndpointSummary("Get all categories")]
     private static async Task<IResult> GetCategories(ISender sender)
     {
         var result = await sender.Send(new GetCategoriesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointName(nameof(GenerateLabels))]
+    [EndpointSummary("Generate bulk thermal-label PDF for selected products")]
+    [EndpointDescription(
+        "Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf."
+    )]
+    private static async Task<IResult> GenerateLabels(ISender sender, GenerateProductLabelsCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(
+            bytes => Results.File(bytes, ApplicationPdf, $"qr-labels-{DateTime.UtcNow:yyyyMMdd-HHmmss}.pdf"),
+            CustomResults.Problem
+        );
     }
 }

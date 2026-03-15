@@ -19,11 +19,6 @@ internal static class LabelErrors
         "Product weight must be greater than zero."
     );
 
-    public static readonly Error InvalidShortCode = Error.Validation(
-        "Label.InvalidShortCode",
-        "Short code cannot be empty."
-    );
-
     public static readonly Error EmptyArray = Error.Validation("Label.EmptyArray", "Product array cannot be empty.");
 
     public static Error ArrayLengthMismatch(int productsLength, int shortCodesLength) =>
@@ -31,9 +26,6 @@ internal static class LabelErrors
             "Label.ArrayLengthMismatch",
             $"Product array length ({productsLength}) must match short code array length ({shortCodesLength})."
         );
-
-    public static Error InvalidProductInArray(int index, string details) =>
-        Error.Validation("Label.InvalidProductInArray", $"Product at index {index} is invalid: {details}");
 
     public static Error InvalidShortCodeInArray(int index) =>
         Error.Validation("Label.InvalidShortCodeInArray", $"Short code at index {index} is invalid: cannot be empty.");

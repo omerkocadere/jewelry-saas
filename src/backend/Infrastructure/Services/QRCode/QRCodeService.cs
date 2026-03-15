@@ -46,10 +46,9 @@ namespace KuyumSmart.Infrastructure.Services.QRCode;
 /// <exception cref="ArgumentNullException">Thrown if logger is null.</exception>
 public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 {
-    private readonly ILogger<QRCodeService> logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-    // QR code capacity limits (Version 40, Error Correction Level M)
-    private const int MaxUrlLength = 2953; // Bytes
+    // QR code capacity limits: Version 40, ECCLevel.M (15% correction) — binary mode maximum.
+    // ECCLevel.L would be 2953; ECCLevel.M reduces capacity to 2331.
+    private const int MaxUrlLength = 2331;
 
     /// <inheritdoc />
     public Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 200)

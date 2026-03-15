@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace KuyumSmart.Infrastructure.Services.Label;
 
-public class LabelOptions
+public sealed class LabelOptions
 {
     public const string SectionName = "Label";
 
@@ -12,5 +12,5 @@ public class LabelOptions
     /// </summary>
     [Required]
     [Url]
-    public string PublicBaseUrl { get; set; } = "https://kuyumsmart.azurewebsites.net/";
+    public string PublicBaseUrl { get; set; } = string.Empty;
 }
