@@ -38,6 +38,12 @@ export const routes: Routes = [
       import('./features/products/product-detail/product-detail').then((m) => m.ProductDetail),
     title: 'productDetail',
   },
+  // Short alias route: backend-generated QR codes encode /p/{shortCode}.
+  // Redirect to the canonical /product/:shortCode route so printed QR codes continue to work.
+  {
+    path: 'p/:shortCode',
+    redirectTo: 'product/:shortCode',
+  },
   // Kiosk mode - full-screen barcode-scan product viewer (no AppShell)
   {
     path: 'kiosk',

@@ -46,7 +46,6 @@
           <path d="M2 9h20" />
         </svg>
         <span
-          id="product-detail-title"
           class="text-primary tracking-[0.25em] font-light uppercase truncate"
         >
           KUYUMSMART
@@ -71,7 +70,7 @@
           class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
           (click)="themeService.toggle()"
         >
-          <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true"></i>
+          <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
         </button>
 
         <!-- Edit icon button — admin only -->

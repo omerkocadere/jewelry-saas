@@ -2,9 +2,9 @@ import { Location } from '@angular/common';
 import { Component, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { map, startWith, switchMap, tap, timer } from 'rxjs';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
-import { ThemeService } from '@core/services/theme.service';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 
 /**
@@ -23,33 +23,40 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 })
 export class KioskComponent {
   protected readonly t = injectT();
-  protected readonly themeService = inject(ThemeService);
   private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
 
   protected readonly currentShortCode = signal<string | null>(null);
   protected readonly drawerVisible = signal(false);
-  /** Drives the scan-received flash animation for ~800 ms after each successful scan. */
   protected readonly isScanning = signal(false);
 
   constructor() {
     // Capture phase: swallows all non-Escape keystrokes before they reach any
     // child element. Escape is passed through so PrimeNG drawer can close on Esc.
+    //
+    // tap: handles the real work on every scan (signal updates, URL sync).
+    // switchMap: drives the flash animation — emits true immediately, then false
+    //   after 800 ms. If a new scan arrives before 800 ms, switchMap automatically
+    //   cancels the previous timer and restarts. No setTimeout tracking needed.
     this.barcodeScanner
       .scans$(true)
-      .pipe(takeUntilDestroyed())
-      .subscribe((code) => {
-        if (isDevMode()) console.log('[Kiosk] scanned:', code);
-        this.currentShortCode.set(code);
-        this.drawerVisible.set(true);
-        // Update the URL so users can copy the product link without triggering
-        // an actual route change (kiosk component stays alive).
-        this.location.replaceState('/product/' + code);
-        // Trigger the CSS flash animation, then reset it after 800 ms.
-        this.isScanning.set(true);
-        setTimeout(() => this.isScanning.set(false), 800);
-      });
+      .pipe(
+        tap((code) => {
+          if (isDevMode()) console.log('[Kiosk] scanned:', code);
+          this.currentShortCode.set(code);
+          // this.drawerVisible.set(true);
+          this.location.replaceState('/product/' + code);
+        }),
+        switchMap(() =>
+          timer(800).pipe(
+            map(() => false),
+            startWith(true),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((v) => this.isScanning.set(v));
   }
 
   /**

@@ -4,7 +4,8 @@ import { filter, fromEvent, map, Observable, scan, tap } from 'rxjs';
 /**
  * Extracts the 10-char alphanumeric product short-code from raw scanner output.
  * Short-codes always appear at the end — handles both full URLs and bare codes:
- *   - Full URL:  https://kuyumsmart.com/product/pnyndfn3yq
+ *   - Full URL:  https://kuyumsmart.com/p/pnyndfn3yq
+ *   - or:  https://kuyumsmart.com/product/pnyndfn3yq
  *   - Bare code: pnyndfn3yq
  */
 function extractShortCode(raw: string): string | null {

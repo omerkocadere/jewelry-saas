@@ -7,7 +7,8 @@
 /*
  * Enable class-based dark mode: Tailwind v4 `dark:` variants activate whenever
  * a `.dark` class is present on any ancestor element — including <html>.
- * This integrates with PrimeNG's `darkModeSelector: '.dark'` config.
+ * Note: PrimeNG is configured with `darkModeSelector: 'none'` (PrimeNG tokens
+ * do not follow this selector); only Tailwind utility classes are toggled.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
