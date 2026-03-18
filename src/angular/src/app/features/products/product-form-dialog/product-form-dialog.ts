@@ -26,6 +26,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { ToastHelper } from '@core/services';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -77,6 +78,7 @@ interface UploadState {
     FloatLabelModule,
     InputTextModule,
     InputNumberModule,
+    InputNumberLocaleDirective,
     OverlayBadgeModule,
     ProgressBarModule,
     ProgressSpinnerModule,
@@ -182,10 +184,13 @@ export class ProductFormDialog {
     code: [null as string | null, [Validators.maxLength(100)]],
     purity: [null as Karat | null, [Validators.required]],
     weightInGrams: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    cost: [null as number | null, [Validators.required, Validators.min(0), Validators.max(1)]],
+    cost: [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
     categoryId: [null as number | null, [Validators.required, Validators.min(1)]],
     storeId: [null as number | null, [Validators.required, Validators.min(1)]],
-    profitMargin: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    profitMargin: [
+      null as number | null,
+      [Validators.required, Validators.min(0), Validators.max(10000)],
+    ],
     description: ['', [Validators.maxLength(1000)]],
     state: ['Draft' as ProductState, [Validators.required]],
     isPublic: [false],
@@ -318,7 +323,7 @@ export class ProductFormDialog {
         const costControl = this.productForm.controls.cost;
 
         // Base validators
-        const validators = [Validators.required, Validators.min(0), Validators.max(1)];
+        const validators = [Validators.required, Validators.max(100)];
 
         // Add karat-specific minimum cost validator
         if (purity) {
