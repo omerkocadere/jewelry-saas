@@ -17,7 +17,7 @@ public class ProductSummaryDto
 
     /// <summary>
     /// Workmanship fee (işçilik) stored in the database.
-    /// Computed Cost = WorkmanshipFee + KaratPurity.GetFineness(Purity).
+    /// Computed Cost = WorkmanshipFee + KaratFineness.GetFineness(Purity).
     /// </summary>
     public decimal WorkmanshipFee { get; set; }
 

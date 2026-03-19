@@ -270,7 +270,7 @@
   "productForm.priceFormulaTitle": "Preisformel",
   "productForm.priceFormulaPerGram": "Pro Gramm",
   "productForm.priceFormulaTotal": "Gesamtfaktor",
-  "productForm.karatMultiplier": "Karat-Multiplikator",
+  "productForm.finenessCoefficient": "Feinheitskoeffizient",
   "productForm.goldRate": "Goldkurs",
 
   "kiosk.exit": "Beenden",

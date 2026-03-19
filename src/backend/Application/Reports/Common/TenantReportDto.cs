@@ -9,7 +9,7 @@ public record TenantReportDto
     public int TotalProducts { get; init; }
 
     /// <summary>
-    /// Total pure gold in grams (NetWeight × KaratPurity.GetFineness(Purity)).
+    /// Total pure gold in grams (NetWeight × KaratFineness.GetFineness(Purity)).
     /// Example: 14K 10gr product = 10 × 0.585 = 5.85gr pure gold.
     /// </summary>
     public decimal TotalPureGoldGrams { get; init; }
@@ -17,7 +17,7 @@ public record TenantReportDto
     /// <summary>Total number of active stores.</summary>
     public int TotalStores { get; init; }
 
-    /// <summary>Product distribution by purity (karat) level.</summary>
+    /// <summary>Product distribution by karat level.</summary>
     public List<PurityDistributionDto> PurityDistribution { get; init; } = [];
 
     /// <summary>Product distribution by category.</summary>
@@ -31,7 +31,7 @@ public record TenantReportDto
 }
 
 /// <summary>
-/// Product distribution statistics for a specific purity (karat) level.
+/// Product distribution statistics for a specific karat level.
 /// </summary>
 public record PurityDistributionDto
 {

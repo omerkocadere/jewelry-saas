@@ -49,13 +49,13 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
 
         // Price (conceptually) is a calculated field:
-        //   (WorkmanshipFee + KaratFineness) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
+        //   (WorkmanshipFee + FinenessCoefficient) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
         // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
         // GoldRate and CurrencyRate are constant multipliers for all products in this query,
         // so for sorting we can omit them and use:
-        //   (WorkmanshipFee + KaratFineness) * NetWeight * (1 + ProfitMargin / 100m)
+        //   (WorkmanshipFee + FinenessCoefficient) * NetWeight * (1 + ProfitMargin / 100m)
         // which yields the same relative ordering as the full formula above.
-        // KaratPurity.GetFineness() cannot be translated to SQL, so we inline the karat lookup.
+        // KaratFineness.GetFineness() cannot be translated to SQL, so we inline the karat lookup.
         // Switch expressions are not allowed in LINQ expression trees (CS8514), so we use ternary chains.
         var orderByClause = request.OrderBy ?? "Created desc";
         IQueryable<Product> query;
@@ -67,12 +67,12 @@ internal sealed class GetProductsQueryHandler(
                 (
                     p.WorkmanshipFee
                     + (
-                        p.Purity == Karat.Karat8 ? KaratPurity.Karat8Fineness
-                        : p.Purity == Karat.Karat10 ? KaratPurity.Karat10Fineness
-                        : p.Purity == Karat.Karat14 ? KaratPurity.Karat14Fineness
-                        : p.Purity == Karat.Karat18 ? KaratPurity.Karat18Fineness
-                        : p.Purity == Karat.Karat22 ? KaratPurity.Karat22Fineness
-                        : KaratPurity.Karat24Fineness
+                        p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
+                        : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
+                        : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
+                        : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
+                        : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
+                        : KaratFineness.Karat24Fineness
                     )
                 )
                 * p.NetWeight

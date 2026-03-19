@@ -34,10 +34,10 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal NetWeight { get; set; }
 
     /// <summary>
-    /// Workmanship fee (işçilik) added on top of the karat fineness.
+    /// Workmanship fee (işçilik) added on top of the fineness coefficient for the selected karat.
     /// This is the user-entered fee stored in the database. Range: 0 to &lt;100.
     /// Example: 15.001 for a 14K product.
-    /// Computed Cost = WorkmanshipFee + KaratPurity.GetFineness(Purity).
+    /// Computed Cost = WorkmanshipFee + KaratFineness.GetFineness(Purity).
     /// </summary>
     public decimal WorkmanshipFee { get; set; }
 
@@ -45,7 +45,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
-    /// Price = (WorkmanshipFee + KaratPurity.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100)
+    /// Price = (WorkmanshipFee + KaratFineness.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }
 

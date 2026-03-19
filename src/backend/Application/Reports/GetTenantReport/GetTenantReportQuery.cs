@@ -50,11 +50,11 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             })
             .ToListAsync(cancellationToken);
 
-        // Calculate pure gold grams in memory using KaratPurity helper
+        // Calculate pure gold grams in memory using KaratFineness helper
         var purityDistribution = purityData
             .Select(g =>
             {
-                var fineness = KaratPurity.GetFineness(g.Purity);
+                var fineness = KaratFineness.GetFineness(g.Purity);
                 return new PurityDistributionDto
                 {
                     Purity = (int)g.Purity,
@@ -91,7 +91,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 CategoryId = g.CategoryId,
                 CategoryName = g.Name,
                 ProductCount = g.ProductCount,
-                PureGoldGrams = Math.Round(g.Products.Sum(p => p.NetWeight * KaratPurity.GetFineness(p.Purity)), 3),
+                PureGoldGrams = Math.Round(g.Products.Sum(p => p.NetWeight * KaratFineness.GetFineness(p.Purity)), 3),
             })
             .OrderByDescending(c => c.ProductCount)
             .ToList();
@@ -121,7 +121,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                     StoreId = g.StoreId,
                     StoreName = g.Name,
                     ProductCount = g.ProductCount,
-                    PureGoldGrams = Math.Round(g.Products.Sum(p => p.NetWeight * KaratPurity.GetFineness(p.Purity)), 3),
+                    PureGoldGrams = Math.Round(g.Products.Sum(p => p.NetWeight * KaratFineness.GetFineness(p.Purity)), 3),
                 })
                 .OrderByDescending(s => s.ProductCount)
                 .ToList();

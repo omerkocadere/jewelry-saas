@@ -40,7 +40,7 @@ public static class ProductEnrichment
         if (!goldRate.HasValue)
             return (0m, DisplayCurrency.TRY);
 
-        var cost = workmanshipFee + KaratPurity.GetFineness(purity);
+        var cost = workmanshipFee + KaratFineness.GetFineness(purity);
         var tryPrice = Math.Round(cost * netWeight * goldRate.Value * (1 + profitMargin / 100m), 2);
         return ConvertToDisplayCurrency(tryPrice, currency, currencyRate);
     }

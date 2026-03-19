@@ -2,40 +2,38 @@ import { Karat, ProductState } from '@core/api/api-client';
 import type { TranslateFn } from '@core/i18n';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
-// Karat purity options for jewelry products
+// Karat options with fineness coefficients for jewelry products
 export const KARAT_OPTIONS = [
-  { label: '8K (333)', value: '8K', multiplier: 0.333 },
-  { label: '10K (417)', value: '10K', multiplier: 0.417 },
-  { label: '14K (585)', value: '14K', multiplier: 0.585 },
-  { label: '18K (750)', value: '18K', multiplier: 0.75 },
-  { label: '22K (916)', value: '22K', multiplier: 0.916 },
-  { label: '24K (999)', value: '24K', multiplier: 0.999 },
+  { label: '8K (333)', value: '8K', fineness: 0.333, numericValue: 8 },
+  { label: '10K (417)', value: '10K', fineness: 0.417, numericValue: 10 },
+  { label: '14K (585)', value: '14K', fineness: 0.585, numericValue: 14 },
+  { label: '18K (750)', value: '18K', fineness: 0.75, numericValue: 18 },
+  { label: '22K (916)', value: '22K', fineness: 0.916, numericValue: 22 },
+  { label: '24K (999)', value: '24K', fineness: 0.999, numericValue: 24 },
 ] as const satisfies readonly {
   label: string;
   value: Karat;
-  multiplier: number;
+  fineness: number;
+  numericValue: number;
 }[];
 
 /**
- * Gets the minimum cost (milyem) for a given karat value.
- * @param karat - Karat type value (e.g., 'K14')
- * @returns Minimum cost as decimal (e.g., 0.585 for 14K)
+ * Gets the fineness coefficient for a given karat value.
+ * @param karat - Karat type value (e.g., '14K')
+ * @returns Fineness coefficient as decimal (e.g., 0.585 for 14K)
  */
-export function getKaratMultiplier(karat: Karat): number {
+export function getKaratFineness(karat: Karat): number {
   const option = KARAT_OPTIONS.find((k) => k.value === karat);
-  return option?.multiplier ?? 0;
+  return option?.fineness ?? 0;
 }
 
 /**
- * Validates if cost is valid for the given karat.
- * Cost must be >= karat's minimum fineness.
- * @param karat - Karat type value
- * @param cost - Cost as decimal (0.000-1.000)
- * @returns True if cost is valid
+ * Validates if a workmanship fee is within the allowed range.
+ * @param fee - Workmanship fee (must be >= 0 and < 100)
+ * @returns True if fee is valid
  */
-export function isValidCostForKarat(karat: Karat, cost: number): boolean {
-  const minCost = getKaratMultiplier(karat);
-  return cost >= minCost && cost <= 1;
+export function isValidWorkmanshipFee(fee: number): boolean {
+  return fee >= 0 && fee < 100;
 }
 
 const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
@@ -83,21 +81,24 @@ export function generateProductCode(categoryCode = 'PRD'): string {
 }
 
 /**
- * Calculates product price based on cost, weight, gold price, and profit margin.
- * Formula: Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
- * @param cost - Product cost as milyem (0.000-1.000)
- * @param weightInGrams - Weight in grams
+ * Calculates product price based on workmanship fee, purity, weight, gold price, and profit margin.
+ * Formula: Cost = WorkmanshipFee + FinenessCoefficient(Purity); Price = Cost * NetWeight * GoldPrice * (1 + ProfitMargin/100)
+ * @param workmanshipFee - Fixed workmanship fee added on top of purity fineness coefficient
+ * @param purity - Karat purity (determines the fineness coefficient)
+ * @param netWeight - Net weight in grams (used for price calculations)
  * @param goldPrice - Current gold price (TRY per gram)
- * @param profitMargin - Profit margin percentage (0-100)
+ * @param profitMargin - Profit margin percentage (0-10000)
  * @returns Calculated price
  */
 export function calculateProductPrice(
-  cost: number,
-  weightInGrams: number,
+  workmanshipFee: number,
+  purity: Karat,
+  netWeight: number,
   goldPrice: number,
   profitMargin: number,
 ): number {
-  if (cost <= 0 || weightInGrams <= 0 || goldPrice <= 0 || profitMargin < 0) return 0;
-  const price = cost * weightInGrams * goldPrice * (1 + profitMargin / 100);
+  if (netWeight <= 0 || goldPrice <= 0 || profitMargin < 0) return 0;
+  const cost = workmanshipFee + getKaratFineness(purity);
+  const price = cost * netWeight * goldPrice * (1 + profitMargin / 100);
   return Number.parseFloat(price.toFixed(2));
 }

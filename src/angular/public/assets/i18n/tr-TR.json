@@ -270,7 +270,7 @@
   "productForm.priceFormulaTitle": "Fiyat Formülü",
   "productForm.priceFormulaPerGram": "Gram Başı",
   "productForm.priceFormulaTotal": "Toplam Çarpan",
-  "productForm.karatMultiplier": "Ayar Çarpanı",
+  "productForm.finenessCoefficient": "Ayar Katsayısı",
   "productForm.goldRate": "Altın Kuru",
 
   "kiosk.exit": "Çıkış",

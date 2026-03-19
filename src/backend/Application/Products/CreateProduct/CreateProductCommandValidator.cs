@@ -22,7 +22,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
         RuleFor(x => x.NetWeight).GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
 
         RuleFor(x => x.WorkmanshipFee)
-            .Must(KaratPurity.IsValidWorkmanshipFee)
+            .Must(KaratFineness.IsValidWorkmanshipFee)
             .WithMessage(localizer["Validation.Product.WorkmanshipFee.Range"])
             .PrecisionScale(5, 3, false)
             .WithName(localizer["PropertyName.WorkmanshipFee"]);

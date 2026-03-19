@@ -20,7 +20,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // NetWeight: used in all price / purity calculations
         builder.Property(p => p.NetWeight).HasPrecision(9, 3);
 
-        // WorkmanshipFee: user-entered workmanship cost added on top of karat fineness.
+        // WorkmanshipFee: user-entered workmanship cost added on top of the fineness coefficient for the selected karat.
         // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
         builder.Property(p => p.WorkmanshipFee).HasPrecision(5, 3).IsRequired();
 

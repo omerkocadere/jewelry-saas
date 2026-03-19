@@ -4,7 +4,7 @@ namespace KuyumSmart.Domain.Products;
 
 /// <summary>
 /// Gold karat values used in jewelry manufacturing.
-/// Each karat represents a specific level of gold purity (fineness).
+/// Each karat represents a classification level; fineness is its decimal coefficient.
 /// </summary>
 /// <remarks>
 /// [FromForm] binding works by sending the numeric value (e.g. "8" for 8K).
@@ -39,10 +39,10 @@ public enum Karat
 }
 
 /// <summary>
-/// Helper class for karat purity calculations and conversions.
+/// Helper class for karat-to-fineness calculations and conversions.
 /// Provides millesimal fineness constants and helpers for each karat value.
 /// </summary>
-public static class KaratPurity
+public static class KaratFineness
 {
     // Public constants for use in LINQ expression trees — GetFineness() cannot be translated to SQL.
     public const decimal Karat8Fineness = 0.333m;
@@ -56,7 +56,7 @@ public static class KaratPurity
     /// Dictionary mapping karat values to their millesimal fineness (decimal fraction).
     /// Each value represents the proportion of pure gold in the alloy.
     /// </summary>
-    private static readonly Dictionary<Karat, decimal> FinenessMap = new()
+    private static readonly Dictionary<Karat, decimal> FinenessByKarat = new()
     {
         { Karat.Karat8, Karat8Fineness },
         { Karat.Karat10, Karat10Fineness },
@@ -74,7 +74,7 @@ public static class KaratPurity
     /// <exception cref="ArgumentException">Thrown when karat value is not defined</exception>
     public static decimal GetFineness(Karat karat)
     {
-        if (!FinenessMap.TryGetValue(karat, out var fineness))
+        if (!FinenessByKarat.TryGetValue(karat, out var fineness))
         {
             throw new ArgumentException($"Unknown karat value: {karat}", nameof(karat));
         }
@@ -108,7 +108,7 @@ public static class KaratPurity
     /// </summary>
     public static IEnumerable<Karat> GetAllKarats()
     {
-        return FinenessMap.Keys.OrderBy(k => (int)k);
+        return FinenessByKarat.Keys.OrderBy(k => (int)k);
     }
 
     /// <summary>
