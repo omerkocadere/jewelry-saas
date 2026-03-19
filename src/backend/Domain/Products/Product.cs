@@ -20,22 +20,32 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public Karat Purity { get; set; }
 
     /// <summary>
-    /// Total weight in grams.
+    /// Scale (tartı) weight in grams — the physical weight shown on the jeweler's scale.
+    /// This is the informational weight: shown on labels, visible to customers.
+    /// All price and purity calculations use <see cref="NetWeight"/> instead.
     /// </summary>
-    public decimal WeightInGrams { get; set; }
+    public decimal GrossWeight { get; set; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Must be greater than or equal to the karat's minimum fineness.
-    /// Example: For 14K product, Cost must be >= 0.585
+    /// Net weight in grams used for all calculations (price, pure-gold grams, reports).
+    /// By default equals <see cref="GrossWeight"/>; can be overridden by the user when
+    /// the net billable weight differs from the scale reading (e.g. stone-subtracted weight).
     /// </summary>
-    public decimal Cost { get; set; }
+    public decimal NetWeight { get; set; }
+
+    /// <summary>
+    /// Workmanship fee (işçilik) added on top of the karat fineness.
+    /// This is the user-entered fee stored in the database. Range: 0 to &lt;100.
+    /// Example: 15.001 for a 14K product.
+    /// Computed Cost = WorkmanshipFee + KaratPurity.GetFineness(Purity).
+    /// </summary>
+    public decimal WorkmanshipFee { get; set; }
 
     /// <summary>
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
-    /// Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+    /// Price = (WorkmanshipFee + KaratPurity.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }
 

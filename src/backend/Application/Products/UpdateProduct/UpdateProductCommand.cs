@@ -14,13 +14,22 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
 
     public string Code { get; init; } = string.Empty;
     public Karat Purity { get; init; }
-    public decimal WeightInGrams { get; init; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Must be >= karat's minimum fineness (e.g., for 14K, Cost >= 0.585).
+    /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
     /// </summary>
-    public decimal Cost { get; init; }
+    public decimal GrossWeight { get; init; }
+
+    /// <summary>
+    /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
+    /// </summary>
+    public decimal NetWeight { get; init; }
+
+    /// <summary>
+    /// Workmanship fee (işçilik). Added on top of the karat fineness to compute the total cost.
+    /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// </summary>
+    public decimal WorkmanshipFee { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).
@@ -97,8 +106,9 @@ internal sealed class UpdateProductCommandHandler(
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
         product.Purity = request.Purity;
-        product.WeightInGrams = request.WeightInGrams;
-        product.Cost = request.Cost;
+        product.GrossWeight = request.GrossWeight;
+        product.NetWeight = request.NetWeight;
+        product.WorkmanshipFee = request.WorkmanshipFee;
         product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
         product.Description = request.Description;

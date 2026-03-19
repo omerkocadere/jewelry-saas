@@ -9,11 +9,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Data.Migrations
+namespace KuyumSmart.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260313084237_SubscriptionBillingSystem")]
-    partial class SubscriptionBillingSystem
+    [Migration("20260318234907_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -239,10 +239,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("Cost")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("decimal(18,3)");
-
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -300,6 +296,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<decimal>("WeightInGrams")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("WorkmanshipFee")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
 
@@ -1095,7 +1095,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.Navigation("Stores");
 
-                    b.Navigation("Subscription");
+                    b.Navigation("Subscription")
+                        .IsRequired();
 
                     b.Navigation("Users");
                 });

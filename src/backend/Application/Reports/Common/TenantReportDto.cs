@@ -9,7 +9,7 @@ public record TenantReportDto
     public int TotalProducts { get; init; }
 
     /// <summary>
-    /// Total pure gold in grams (WeightInGrams × KaratMultiplier).
+    /// Total pure gold in grams (NetWeight × KaratPurity.GetFineness(Purity)).
     /// Example: 14K 10gr product = 10 × 0.585 = 5.85gr pure gold.
     /// </summary>
     public decimal TotalPureGoldGrams { get; init; }

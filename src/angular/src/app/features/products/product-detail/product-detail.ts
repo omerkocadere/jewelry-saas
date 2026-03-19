@@ -8,7 +8,7 @@ import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
+import { KARAT_OPTIONS, getKaratMultiplier } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -115,15 +115,16 @@ export class ProductDetail {
         value: p.goldRateDisplay ?? null,
         currencyCode: p.currencyCode,
       },
-      { type: 'weight', label: this.t('productDetail.weight'), value: p.weightInGrams },
+      { type: 'weight', label: this.t('productDetail.weight'), value: p.grossWeight },
+      { type: 'weight', label: this.t('productDetail.netWeight'), value: p.netWeight },
     ];
 
     // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-    if (this.showAdminFeatures() && p.cost != null) {
+    if (this.showAdminFeatures()) {
       details.push({
         type: 'pure-gold',
-        label: this.t('productDetail.costPerGram'),
-        value: p.cost * p.weightInGrams,
+        label: this.t('productDetail.hasWeight'),
+        value: getKaratMultiplier(p.purity) * p.netWeight,
       });
     }
 

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Data.Migrations
+namespace KuyumSmart.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     partial class ApplicationDbContextModelSnapshot : ModelSnapshot
@@ -236,10 +236,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("Cost")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("decimal(18,3)");
-
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -256,6 +252,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<decimal>("GrossWeight")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -270,9 +270,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("NetWeight")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
                     b.Property<decimal>("ProfitMargin")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.Property<int>("Purity")
                         .HasColumnType("int");
@@ -296,9 +300,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("TrashedAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<decimal>("WeightInGrams")
-                        .HasPrecision(18, 3)
-                        .HasColumnType("decimal(18,3)");
+                    b.Property<decimal>("WorkmanshipFee")
+                        .HasPrecision(5, 3)
+                        .HasColumnType("decimal(5,3)");
 
                     b.HasKey("Id");
 
@@ -1092,7 +1096,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.Navigation("Stores");
 
-                    b.Navigation("Subscription");
+                    b.Navigation("Subscription")
+                        .IsRequired();
 
                     b.Navigation("Users");
                 });

@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Data.Migrations
+namespace KuyumSmart.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class SubscriptionBillingSystem : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -361,7 +361,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Code = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     Purity = table.Column<int>(type: "int", nullable: false),
                     WeightInGrams = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    Cost = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
+                    WorkmanshipFee = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
                     ProfitMargin = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
                     State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     TrashedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),

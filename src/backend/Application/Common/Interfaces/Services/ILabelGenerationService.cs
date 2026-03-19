@@ -4,8 +4,10 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Generates PDF label documents for jewelry products.
-/// Supports bone (70 x 10 mm) and flag (72 x 10 mm) formats,
+/// Supports bone (70 x 10 mm) and flag (94 x 10 mm) formats,
 /// either as individual thermal-printer pages or tiled on a standard paper sheet.
+/// Labels always display: product code, karat purity, gross weight, and store name.
+/// No pricing or cost information is ever included on labels.
 /// </summary>
 public interface ILabelGenerationService
 {
@@ -14,7 +16,6 @@ public interface ILabelGenerationService
     /// </summary>
     /// <param name="products">Products to label.</param>
     /// <param name="shortCodes">Short codes in the same order as products.</param>
-    /// <param name="includePrice">When true the cost field is printed on each label.</param>
     /// <param name="labelType">Physical label format (Bone or Flag).</param>
     /// <param name="sheetSize">
     /// <see cref="LabelSheetSize.None"/> generates individual thermal-printer pages (one per product).
@@ -24,7 +25,6 @@ public interface ILabelGenerationService
     Task<Result<byte[]>> GenerateLabelsAsync(
         Product[] products,
         string[] shortCodes,
-        bool includePrice = false,
         LabelType labelType = LabelType.Bone,
         LabelSheetSize sheetSize = LabelSheetSize.None,
         CancellationToken cancellationToken = default

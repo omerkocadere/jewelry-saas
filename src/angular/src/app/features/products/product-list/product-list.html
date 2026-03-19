@@ -223,16 +223,16 @@
                 <p-sortIcon field="isPublic" />
               </div>
             </th>
-            <th pSortableColumn="weightInGrams" scope="col">
+            <th pSortableColumn="grossWeight" scope="col">
               <div class="flex items-center gap-2">
                 {{ t('productList.columnWeight') }}
-                <p-sortIcon field="weightInGrams" />
+                <p-sortIcon field="grossWeight" />
               </div>
             </th>
-            <th pSortableColumn="sellingWeight" scope="col">
+            <th pSortableColumn="netWeight" scope="col">
               <div class="flex items-center gap-2">
                 {{ t('productList.columnSalesWeight') }}
-                <p-sortIcon field="sellingWeight" />
+                <p-sortIcon field="netWeight" />
               </div>
             </th>
             <th pSortableColumn="price" scope="col">
@@ -298,8 +298,8 @@
                 "
               ></i>
             </td>
-            <td>{{ product.weightInGrams }}</td>
-            <td>{{ product.sellingWeight }}</td>
+            <td>{{ product.grossWeight }}</td>
+            <td>{{ product.netWeight }}</td>
             <td>
               @if (product.price === 0) {
                 <span>{{ t('productList.priceError') }}</span>

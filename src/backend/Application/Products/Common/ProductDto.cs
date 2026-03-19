@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = Cost × WeightInGrams × GoldPrice × (1 + ProfitMargin/100)
+/// Price = (WorkmanshipFee + KaratPurity.GetFineness(Purity)) × NetWeight × GoldPrice × (1 + ProfitMargin/100)
 /// where ProfitMargin is percentage (e.g., 15 for 15%)
 /// </para>
 ///
@@ -28,16 +28,20 @@ public class ProductDto
     public Karat Purity { get; set; }
 
     /// <summary>
-    /// Total weight of the jewelry piece in grams (including alloys and stones).
+    /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
     /// </summary>
-    public decimal WeightInGrams { get; set; }
+    public decimal GrossWeight { get; set; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Example: 0.585 for 585 milyem (58.5% pure gold).
-    /// Used for price calculation: Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100).
+    /// Net weight in grams used for all calculations (price, pure-gold grams).
     /// </summary>
-    public decimal Cost { get; set; }
+    public decimal NetWeight { get; set; }
+
+    /// <summary>
+    /// Workmanship fee (işçilik) stored in the database.
+    /// Computed Cost = WorkmanshipFee + KaratPurity.GetFineness(Purity).
+    /// </summary>
+    public decimal WorkmanshipFee { get; set; }
     public int CategoryId { get; set; }
 
     /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
@@ -70,7 +74,7 @@ public class ProductDto
 
     /// <summary>
     /// Final calculated selling price.
-    /// Calculated at runtime: Cost * WeightInGrams * GoldPrice * ProfitMargin.
+    /// Calculated at runtime: (WorkmanshipFee + KaratPurity.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100).
     /// Set manually in CQRS query handlers after fetching current gold rates.
     /// </summary>
     /// <remarks>

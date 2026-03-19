@@ -19,24 +19,20 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .WithMessage(localizer["Validation.Purity.Invalid"])
             .WithName(localizer["PropertyName.Purity"]);
 
-        RuleFor(x => x.WeightInGrams).GreaterThan(0).WithName(localizer["PropertyName.WeightInGrams"]);
+        RuleFor(x => x.GrossWeight).GreaterThan(0).WithName(localizer["PropertyName.GrossWeight"]);
 
-        RuleFor(x => x.Cost)
-            .InclusiveBetween(0m, 1m)
-            .PrecisionScale(18, 3, false)
-            .Must((command, cost) => cost >= KaratPurity.GetMultiplier(command.Purity))
-            .When(command => Enum.IsDefined(command.Purity))
-            .WithMessage(
-                (command, _) =>
-                    localizer.Format(
-                        "Validation.Product.Cost.MinKarat",
-                        KaratPurity.GetMultiplier(command.Purity).ToString("F3"),
-                        KaratPurity.GetDisplayString(command.Purity)
-                    )
-            )
-            .WithName(localizer["PropertyName.Cost"]);
+        RuleFor(x => x.NetWeight).GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
 
-        RuleFor(x => x.ProfitMargin).GreaterThan(0).WithName(localizer["PropertyName.ProfitMargin"]);
+        RuleFor(x => x.WorkmanshipFee)
+            .Must(KaratPurity.IsValidWorkmanshipFee)
+            .WithMessage(localizer["Validation.Product.WorkmanshipFee.Range"])
+            .PrecisionScale(5, 3, false)
+            .WithName(localizer["PropertyName.WorkmanshipFee"]);
+
+        RuleFor(x => x.ProfitMargin)
+            .GreaterThanOrEqualTo(0m)
+            .LessThan(10000m)
+            .WithName(localizer["PropertyName.ProfitMargin"]);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 

@@ -8,12 +8,18 @@ public class ProductSummaryDto
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public Karat Purity { get; set; }
-    public decimal WeightInGrams { get; set; }
+
+    /// <summary>Physical scale weight in grams (tartı ağırlığı). Shown on labels.</summary>
+    public decimal GrossWeight { get; set; }
+
+    /// <summary>Net weight in grams used for all calculations (price, pure-gold grams).</summary>
+    public decimal NetWeight { get; set; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Workmanship fee (işçilik) stored in the database.
+    /// Computed Cost = WorkmanshipFee + KaratPurity.GetFineness(Purity).
     /// </summary>
-    public decimal Cost { get; set; }
+    public decimal WorkmanshipFee { get; set; }
 
     /// <summary>
     /// Profit margin percentage (e.g., 15.00 for 15% markup).

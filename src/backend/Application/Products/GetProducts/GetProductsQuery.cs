@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
@@ -48,20 +49,36 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
 
         // Price (conceptually) is a calculated field:
-        //   Cost * WeightInGrams * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
+        //   (WorkmanshipFee + KaratFineness) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
         // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
         // GoldRate and CurrencyRate are constant multipliers for all products in this query,
         // so for sorting we can omit them and use:
-        //   Cost * WeightInGrams * (1 + ProfitMargin / 100m)
+        //   (WorkmanshipFee + KaratFineness) * NetWeight * (1 + ProfitMargin / 100m)
         // which yields the same relative ordering as the full formula above.
+        // KaratPurity.GetFineness() cannot be translated to SQL, so we inline the karat lookup.
+        // Switch expressions are not allowed in LINQ expression trees (CS8514), so we use ternary chains.
         var orderByClause = request.OrderBy ?? "Created desc";
         IQueryable<Product> query;
         if (orderByClause.Contains("price", StringComparison.OrdinalIgnoreCase))
         {
             var descending = orderByClause.Contains("desc", StringComparison.OrdinalIgnoreCase);
-            query = descending
-                ? filteredQuery.OrderByDescending(p => p.Cost * p.WeightInGrams * (1 + p.ProfitMargin / 100m))
-                : filteredQuery.OrderBy(p => p.Cost * p.WeightInGrams * (1 + p.ProfitMargin / 100m));
+#pragma warning disable S3358 // EF LINQ expression trees don’t support switch; flat ternary required
+            Expression<Func<Product, decimal>> priceKey = p =>
+                (
+                    p.WorkmanshipFee
+                    + (
+                        p.Purity == Karat.Karat8 ? KaratPurity.Karat8Fineness
+                        : p.Purity == Karat.Karat10 ? KaratPurity.Karat10Fineness
+                        : p.Purity == Karat.Karat14 ? KaratPurity.Karat14Fineness
+                        : p.Purity == Karat.Karat18 ? KaratPurity.Karat18Fineness
+                        : p.Purity == Karat.Karat22 ? KaratPurity.Karat22Fineness
+                        : KaratPurity.Karat24Fineness
+                    )
+                )
+                * p.NetWeight
+                * (1 + p.ProfitMargin / 100m);
+#pragma warning restore S3358
+            query = descending ? filteredQuery.OrderByDescending(priceKey) : filteredQuery.OrderBy(priceKey);
         }
         else
         {
@@ -74,8 +91,9 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
-                dto.Cost,
-                dto.WeightInGrams,
+                dto.WorkmanshipFee,
+                dto.Purity,
+                dto.NetWeight,
                 goldRate,
                 dto.ProfitMargin,
                 displayCurrency,

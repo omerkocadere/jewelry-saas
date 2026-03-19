@@ -13,13 +13,20 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Purity is Karat enum, stored as int (8, 10, 14, 18, 22, 24)
         builder.Property(p => p.Purity).HasConversion<int>().IsRequired();
 
-        builder.Property(p => p.WeightInGrams).HasPrecision(18, 3);
+        // GrossWeight: physical scale weight, shown on labels (tartı ağırlığı)
+        // precision(9,3): up to 999,999.999 g — 6 integer + 3 decimal digits
+        builder.Property(p => p.GrossWeight).HasPrecision(9, 3);
 
-        // Cost: milyem as decimal (0.000-1.000), 3 decimal precision
-        builder.Property(p => p.Cost).HasPrecision(18, 3).IsRequired();
+        // NetWeight: used in all price / purity calculations
+        builder.Property(p => p.NetWeight).HasPrecision(9, 3);
+
+        // WorkmanshipFee: user-entered workmanship cost added on top of karat fineness.
+        // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
+        builder.Property(p => p.WorkmanshipFee).HasPrecision(5, 3).IsRequired();
 
         // ProfitMargin: percentage (e.g., 15.00 for 15%), 2 decimal precision
-        builder.Property(p => p.ProfitMargin).HasPrecision(18, 2).IsRequired();
+        // precision(6,2): up to 9999.99 — 4 integer + 2 decimal digits (validator: [0, 10000))
+        builder.Property(p => p.ProfitMargin).HasPrecision(6, 2).IsRequired();
 
         builder.Property(p => p.ShortCode).HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);

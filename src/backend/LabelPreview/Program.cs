@@ -12,47 +12,59 @@ byte[] fakePng = Convert.FromBase64String(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIABQ" + "AABjkB6QAAAABJRU5ErkJggg=="
 );
 
+// Each product has a Store for the store-name label rendering.
+// Using object initializer with a stub Store (not a real DB object).
 Product[] products =
 [
     new()
     {
         Code = "YZK-001",
         Purity = Karat.Karat14,
-        WeightInGrams = 3.50m,
-        Cost = 0.585m,
+        GrossWeight = 3.50m,
+        NetWeight = 3.50m,
+        WorkmanshipFee = 15.001m,
         ProfitMargin = 15m,
+        Store = new() { Name = "Altın Pınar" },
     },
     new()
     {
         Code = "KLY-002",
         Purity = Karat.Karat18,
-        WeightInGrams = 7.20m,
-        Cost = 0.750m,
+        GrossWeight = 7.20m,
+        NetWeight = 7.00m,
+        WorkmanshipFee = 20.500m,
         ProfitMargin = 20m,
+        Store = new() { Name = "Altın Pınar" },
     },
     new()
     {
         Code = "BLZ-003",
         Purity = Karat.Karat22,
-        WeightInGrams = 15.80m,
-        Cost = 0.916m,
+        GrossWeight = 15.80m,
+        NetWeight = 15.80m,
+        WorkmanshipFee = 12.000m,
         ProfitMargin = 12m,
+        Store = new() { Name = "Güneş Kuyumculuk" },
     },
     new()
     {
         Code = "KLP-004",
         Purity = Karat.Karat8,
-        WeightInGrams = 2.10m,
-        Cost = 0.333m,
+        GrossWeight = 2.10m,
+        NetWeight = 2.10m,
+        WorkmanshipFee = 8.250m,
         ProfitMargin = 25m,
+        Store = new() { Name = "Güneş Kuyumculuk" },
     },
     new()
     {
         Code = "KPE-005",
         Purity = Karat.Karat24,
-        WeightInGrams = 5.55m,
-        Cost = 0.999m,
+        GrossWeight = 5.55m,
+        NetWeight = 5.30m,
+        WorkmanshipFee = 5.000m,
         ProfitMargin = 10m,
+        Store = new() { Name = "Altın Pınar" },
     },
 ];
 
@@ -62,15 +74,14 @@ byte[][] qrCodes = Enumerable.Repeat(fakePng, products.Length).ToArray();
 // ÖNIZLEME MODU — aşağıdaki satırlardan istediğini yorumdan çıkar,
 // kaydet → dotnet watch otomatik yeniler → Companion güncellenir.
 // ─────────────────────────────────────────────────────────────────────────────
-var document = LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes, includePrice: false);
+var document = LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes);
 
-//  LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes, includePrice: true);
-//  LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes, includePrice: false);
-//  LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes, includePrice: true);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A4,     products, qrCodes, includePrice: false);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A5,     products, qrCodes, includePrice: false);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.Letter, products, qrCodes, includePrice: false);
-//  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A4,     products, qrCodes, includePrice: false);
-//  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A4,     products, qrCodes, includePrice: true);
+//  LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes);
+//  LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A4,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A5,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.Letter, products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A4,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A5,     products, qrCodes);
 
 await document.ShowInCompanionAsync();
