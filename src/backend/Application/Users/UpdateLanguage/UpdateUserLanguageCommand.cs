@@ -20,12 +20,18 @@ public class UpdateUserLanguageCommandHandler(IUserManager userManager, ICurrent
         if (user is null)
             return Result.Failure(UserErrors.NotFound);
 
+        // Email is the Identity username and is always required; a null value indicates data corruption.
+        // Guard here to avoid silently passing "" to UpdateUserProfileAsync, which would trigger
+        // an unintended email-change flow and fail Identity validation.
+        if (string.IsNullOrEmpty(user.Email))
+            return Result.Failure(UserErrors.UpdateFailed);
+
         var result = await userManager.UpdateUserProfileAsync(
             user,
             user.FirstName,
             user.LastName,
             user.PhoneNumber,
-            user.Email ?? string.Empty,
+            user.Email,
             request.Language
         );
 
