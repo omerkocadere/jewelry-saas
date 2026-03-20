@@ -16,10 +16,10 @@ public class ProductSummaryDto
     public decimal NetWeight { get; set; }
 
     /// <summary>
-    /// Workmanship fee (işçilik) stored in the database.
-    /// Computed Cost = WorkmanshipFee + KaratFineness.GetFineness(Purity).
+    /// Workmanship rate (işçilik katsayısı) stored in the database.
+    /// Computed Cost = WorkmanshipRate + KaratFineness.GetFineness(Purity).
     /// </summary>
-    public decimal WorkmanshipFee { get; set; }
+    public decimal WorkmanshipRate { get; set; }
 
     /// <summary>
     /// Profit margin percentage (e.g., 15.00 for 15% markup).

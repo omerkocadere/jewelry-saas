@@ -28,12 +28,12 @@ export function getKaratFineness(karat: Karat): number {
 }
 
 /**
- * Validates if a workmanship fee is within the allowed range.
- * @param fee - Workmanship fee (must be >= 0 and < 100)
- * @returns True if fee is valid
+ * Validates if a workmanship rate is within the allowed range.
+ * @param rate - Workmanship rate (must be >= 0 and < 100)
+ * @returns True if rate is valid
  */
-export function isValidWorkmanshipFee(fee: number): boolean {
-  return fee >= 0 && fee < 100;
+export function isValidWorkmanshipRate(rate: number): boolean {
+  return rate >= 0 && rate < 100;
 }
 
 const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
@@ -81,9 +81,9 @@ export function generateProductCode(categoryCode = 'PRD'): string {
 }
 
 /**
- * Calculates product price based on workmanship fee, purity, weight, gold price, and profit margin.
- * Formula: Cost = WorkmanshipFee + FinenessCoefficient(Purity); Price = Cost * NetWeight * GoldPrice * (1 + ProfitMargin/100)
- * @param workmanshipFee - Fixed workmanship fee added on top of purity fineness coefficient
+ * Calculates product price based on workmanship rate, purity, weight, gold price, and profit margin.
+ * Formula: Cost = WorkmanshipRate + FinenessCoefficient(Purity); Price = Cost * NetWeight * GoldPrice * (1 + ProfitMargin/100)
+ * @param workmanshipRate - Dimensionless workmanship rate added on top of purity fineness coefficient
  * @param purity - Karat purity (determines the fineness coefficient)
  * @param netWeight - Net weight in grams (used for price calculations)
  * @param goldPrice - Current gold price (TRY per gram)
@@ -91,14 +91,14 @@ export function generateProductCode(categoryCode = 'PRD'): string {
  * @returns Calculated price
  */
 export function calculateProductPrice(
-  workmanshipFee: number,
+  workmanshipRate: number,
   purity: Karat,
   netWeight: number,
   goldPrice: number,
   profitMargin: number,
 ): number {
   if (netWeight <= 0 || goldPrice <= 0 || profitMargin < 0) return 0;
-  const cost = workmanshipFee + getKaratFineness(purity);
+  const cost = workmanshipRate + getKaratFineness(purity);
   const price = cost * netWeight * goldPrice * (1 + profitMargin / 100);
   return Number.parseFloat(price.toFixed(2));
 }

@@ -23,11 +23,11 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.NetWeight).GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
 
-        RuleFor(x => x.WorkmanshipFee)
-            .Must(KaratFineness.IsValidWorkmanshipFee)
-            .WithMessage(localizer["Validation.Product.WorkmanshipFee.Range"])
+        RuleFor(x => x.WorkmanshipRate)
+            .Must(rate => rate >= 0m && rate < 100m)
+            .WithMessage(localizer["Validation.Product.WorkmanshipRate.Range"])
             .PrecisionScale(5, 3, false)
-            .WithName(localizer["PropertyName.WorkmanshipFee"]);
+            .WithName(localizer["PropertyName.WorkmanshipRate"]);
 
         RuleFor(x => x.ProfitMargin)
             .GreaterThanOrEqualTo(0m)

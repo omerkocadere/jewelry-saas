@@ -93,17 +93,6 @@ public static class KaratFineness
     }
 
     /// <summary>
-    /// Validates if a workmanship fee is valid.
-    /// The fee must be in the range [0, 100).
-    /// </summary>
-    /// <param name="fee">Workmanship fee (e.g., 15.001)</param>
-    /// <returns>True if the fee is valid</returns>
-    public static bool IsValidWorkmanshipFee(decimal fee)
-    {
-        return fee >= 0m && fee < 100m;
-    }
-
-    /// <summary>
     /// Gets all available karat values.
     /// </summary>
     public static IEnumerable<Karat> GetAllKarats()

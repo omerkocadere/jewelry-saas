@@ -29,7 +29,7 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// Workmanship fee (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
     /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
     /// </summary>
-    public decimal WorkmanshipFee { get; init; }
+    public decimal WorkmanshipRate { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).
@@ -108,7 +108,7 @@ internal sealed class UpdateProductCommandHandler(
         product.Purity = request.Purity;
         product.GrossWeight = request.GrossWeight;
         product.NetWeight = request.NetWeight;
-        product.WorkmanshipFee = request.WorkmanshipFee;
+        product.WorkmanshipRate = request.WorkmanshipRate;
         product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
         product.Description = request.Description;

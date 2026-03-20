@@ -38,7 +38,7 @@ internal sealed class GetProductByIdQueryHandler(
         // ProfitMargin is guaranteed non-null here: the entity field is non-nullable decimal
         // and Mapster maps it to decimal? without ever producing null.
         (product.Price, product.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
-            product.WorkmanshipFee,
+            product.WorkmanshipRate,
             product.Purity,
             product.NetWeight,
             goldRate,

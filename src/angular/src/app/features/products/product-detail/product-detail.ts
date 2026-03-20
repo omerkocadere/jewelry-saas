@@ -123,7 +123,7 @@ export class ProductDetail {
     if (this.showAdminFeatures()) {
       details.push({
         type: 'pure-gold',
-        label: this.t('productDetail.hasWeight'),
+        label: this.t('productDetail.fineGoldWeight'),
         value: getKaratFineness(p.purity) * p.netWeight,
       });
     }

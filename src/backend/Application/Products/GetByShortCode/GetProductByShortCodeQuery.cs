@@ -24,7 +24,7 @@ namespace KuyumSmart.Application.Products.GetByShortCode;
 /// <para>
 /// <b>Price Calculation:</b>
 /// - Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
-/// - Cost: fineness as decimal (e.g., 0.585 for 14K)
+/// - Cost = WorkmanshipRate + KaratFineness.GetFineness(Purity) (e.g., 15.001 + 0.585 for 14K)
 /// - GoldPrice: current exchange rate from IExchangeRateService
 /// - ProfitMargin: percentage (e.g., 15.00 for 15% markup)
 /// </para>
@@ -128,7 +128,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         // Price calculation: TRY first, then convert to tenant's display currency
         // ProfitMargin is guaranteed non-null here because dto is mapped from the entity (before security stripping)
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
-            dto.WorkmanshipFee,
+            dto.WorkmanshipRate,
             dto.Purity,
             dto.NetWeight,
             goldRate,
