@@ -21,6 +21,7 @@ import {
   InfoRequest,
   SettingsClient,
   UpdateTenantCurrencyCommand,
+  UpdateUserLanguageCommand,
   UpdateUserProfileCommand,
   UsersClient,
 } from '../../core/api/api-client';
@@ -56,6 +57,7 @@ export class UserProfile {
   readonly profileLoading = signal(false);
   readonly passwordResetLoading = signal(false);
   readonly pendingCurrency = signal<DisplayCurrency | null>(null);
+  readonly pendingLang = signal<SupportedLang | null>(null);
 
   /** Active language signal exposed for the template. */
   readonly currentLang = this.languageService.currentLang;
@@ -142,28 +144,17 @@ export class UserProfile {
       });
   }
 
-  /**
-   * Called when the user picks a language from the language selector.
-   * Persists to the backend first, then reloads the page via LanguageService.
-   * Saving first prevents syncFromProfile() from reverting the change after reload.
-   */
   onLanguageChange(lang: SupportedLang): void {
     if (lang === this.currentLang()) return;
 
-    const profile = this.userProfile();
-    // Backend expects full BCP47 language tags ('tr-TR', 'en-US', 'de-DE'); pass through as-is.
-    const command: UpdateUserProfileCommand = {
-      firstName: profile?.firstName ?? '',
-      lastName: profile?.lastName ?? '',
-      phoneNumber: profile?.phoneNumber ?? null,
-      email: profile?.email ?? '',
-      preferredLanguage: lang,
-    };
-    // Save to backend; reload on both success and error so localStorage always wins.
-    this.apiClient.updateProfile(command).subscribe({
-      next: () => this.languageService.setLanguage(lang),
-      error: () => this.languageService.setLanguage(lang),
-    });
+    this.pendingLang.set(lang);
+    const command: UpdateUserLanguageCommand = { language: lang };
+    this.apiClient
+      .updateLanguage(command)
+      .pipe(finalize(() => this.pendingLang.set(null)))
+      .subscribe({
+        next: () => this.languageService.setLanguage(lang),
+      });
   }
 
   /**
@@ -213,9 +204,9 @@ export class UserProfile {
       .subscribe({
         next: () => {
           this.messageHelper.success(this.t('profilePage.passwordChanged'));
-          // Logout user (SecurityStamp invalidated all tokens)
           this.authService.logout();
         },
+        error: () => this.messageHelper.error(this.t('profilePage.updateError')),
       });
   }
 }

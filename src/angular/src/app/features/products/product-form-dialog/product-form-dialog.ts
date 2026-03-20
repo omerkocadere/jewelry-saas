@@ -111,6 +111,7 @@ const UPLOAD_STATE_RESET: UploadState = {
     Message,
   ],
   templateUrl: './product-form-dialog.html',
+  styleUrl: './product-form-dialog.css',
 })
 export class ProductFormDialog {
   imageUpload = viewChild<ProductImageUploadComponent>('imageUpload');
@@ -163,7 +164,7 @@ export class ProductFormDialog {
   // ── Product Resource ──────────────────────────────────────────────────
   private readonly productResource = rxResource({
     params: () => ({ id: this.productId() }),
-    stream: ({ params }) => (!params.id ? of(null) : this.api.getProductById(params.id)),
+    stream: ({ params }) => (params.id ? this.api.getProductById(params.id) : of(null)),
   });
 
   readonly isLoadingProduct = computed(() => this.productResource.isLoading());
@@ -250,9 +251,11 @@ export class ProductFormDialog {
 
   // Cost = Workmanship + Fineness — never submitted to backend, drives costControl only.
   private readonly computedCost = computed(() => {
-    const wf = this.workmanship();
+    const workmanship = this.workmanship();
     const purity = this.purity();
-    return wf !== null && purity !== null ? +(wf + getKaratFineness(purity)).toFixed(3) : null;
+    return workmanship !== null && purity !== null
+      ? +(workmanship + getKaratFineness(purity)).toFixed(3)
+      : null;
   });
 
   // Per-field formula values — each field is independently nullable.
@@ -268,6 +271,11 @@ export class ProductFormDialog {
   // UI-only cost field — bidirectionally linked with workmanship (never submitted to backend).
   readonly costControl = new FormControl<number | null>(null);
 
+  // Tracks whether the user is currently focused on the cost input. While focused,
+  // computedCost → costControl direction is suppressed so keystrokes aren't overwritten.
+  // On blur, costControl is corrected to the exact computed value (shows user any clamping).
+  private isCostFocused = false;
+
   constructor() {
     this.destroyRef.onDestroy(() => this.stopProcessingSimulation());
     this.setupCostWorkmanshipSync();
@@ -279,13 +287,12 @@ export class ProductFormDialog {
 
   private setupCostWorkmanshipSync(): void {
     // workmanship/purity → costControl.
-    // toObservable is the correct Angular bridge from signal → imperative form side effect.
-    // Equality guard (3 dp) eliminates the need for a suppressCostUpdate flag:
-    // user types cost → workmanship back-derived → computedCost re-evaluates to the same
-    // rounded value → guard returns early → no setValue → no loop.
+    // Suppressed while the user is focused on the cost field so keystrokes aren't overwritten.
+    // Equality guard (3 dp) eliminates false-positive updates.
     toObservable(this.computedCost)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((cost) => {
+        if (this.isCostFocused) return; // user is actively typing — don't interrupt
         const current = this.costControl.value;
         if (cost === null && current !== null) return; // workmanship cleared — preserve typed cost
         if (current !== null && cost !== null && +current.toFixed(3) === cost) return; // already in sync
@@ -293,25 +300,33 @@ export class ProductFormDialog {
       });
 
     // costControl → workmanship (back-derive when user types in cost field directly).
-    // No suppressCostUpdate flag needed: direction 1's equality guard handles the loop.
+    // Formula: workmanship = cost − fineness.
+    // Clamped to [0, 99.999]: workmanship can never be negative (cost < fineness → workmanship = 0),
+    // and the validator rejects anything above 99.999. On blur, costControl is corrected to the
+    // actual computed value so the user sees the clamped result (e.g. typed 0.3 with 14k → shows 0.585).
     this.costControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((cost) => {
       const purity = this.purity();
       if (cost == null || purity == null) return;
-      const wf = Math.max(0, Math.min(99.999, +(cost - getKaratFineness(purity)).toFixed(3)));
-      this.productForm.controls.workmanship.setValue(wf);
+      const workmanshipPm = Math.max(
+        0, // floor: workmanship cannot be negative — cost below fineness clamps to 0
+        Math.min(99.999, +(cost - getKaratFineness(purity)).toFixed(3)), // ceiling: validator max
+      );
+      this.productForm.controls.workmanship.setValue(workmanshipPm);
     });
 
     // Cost typed before purity: when purity is selected AFTER cost, back-derive workmanship.
-    // Only acts when workmanship is still null. Clamps cost up to fineness (wf = 0) if needed.
+    // Only acts when workmanship is still null (first purity pick, not a change).
+    // If the typed cost is below the selected fineness (e.g. cost=0.3 with 14k fineness=0.585),
+    // cost is bumped up to fineness so that workmanship stays at its minimum of 0.
     toObservable(this.karatFineness)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((fineness) => {
         if (fineness === null) return;
         const cost = this.costControl.value;
         if (cost === null || this.productForm.controls.workmanship.value !== null) return;
-        const clampedCost = Math.max(fineness, cost);
-        const wf = Math.max(0, Math.min(99.999, +(clampedCost - fineness).toFixed(3)));
-        this.productForm.controls.workmanship.setValue(wf);
+        const clampedCost = Math.max(fineness, cost); // cost cannot be less than fineness
+        const workmanshipPm = Math.max(0, Math.min(99.999, +(clampedCost - fineness).toFixed(3)));
+        this.productForm.controls.workmanship.setValue(workmanshipPm);
         if (clampedCost !== cost) this.costControl.setValue(clampedCost, { emitEvent: false });
       });
   }
@@ -430,6 +445,21 @@ export class ProductFormDialog {
     this.productForm.patchValue(product, { emitEvent: true });
     // Mark dirty so that gross→net auto-sync ignores this value on subsequent gross changes.
     this.productForm.controls.netWeight.markAsDirty();
+  }
+
+  onCostFocus(): void {
+    this.isCostFocused = true;
+  }
+
+  onCostBlur(): void {
+    this.isCostFocused = false;
+    // Correct the displayed cost to match the actual clamped/computed value.
+    // This ensures the user sees exactly what will be saved (e.g. if they typed
+    // a value below fineness it snaps to fineness on leaving the field).
+    const computed = this.computedCost();
+    if (computed !== null) {
+      this.costControl.setValue(computed, { emitEvent: false });
+    }
   }
 
   resetForm(): void {

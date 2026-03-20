@@ -159,7 +159,10 @@
           <p-button
             [severity]="currentLang() === option.value ? 'primary' : 'secondary'"
             [variant]="currentLang() === option.value ? undefined : 'outlined'"
+            [loading]="pendingLang() === option.value"
+            [disabled]="pendingLang() !== null && pendingLang() !== option.value"
             (onClick)="onLanguageChange(option.value)"
+            size="small"
             styleClass="rounded-xl font-medium transition-all"
           >
             <div class="flex items-center gap-2">
@@ -195,6 +198,7 @@
             [disabled]="pendingCurrency() !== null && pendingCurrency() !== option.value"
             (onClick)="onCurrencyChange(option.value)"
             styleClass="rounded-xl font-medium transition-all"
+            size="small"
           >
             <div class="flex items-center gap-2">
               <img
