@@ -381,6 +381,7 @@
   "profilePage.email": "E-Mail",
   "profilePage.firstName": "Vorname",
   "profilePage.languageHint": "Die gewählte Sprache wird auf allen Seiten angewendet und in Ihrem Konto gespeichert",
+  "profilePage.languageSaveError": "Sprachpräferenz konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
   "profilePage.languageSection": "Spracheinstellungen",
   "profilePage.lastName": "Nachname",
   "profilePage.newPassword": "Neues Passwort",

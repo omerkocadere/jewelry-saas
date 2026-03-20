@@ -154,6 +154,7 @@ export class UserProfile {
       .pipe(finalize(() => this.pendingLang.set(null)))
       .subscribe({
         next: () => this.languageService.setLanguage(lang),
+        error: () => this.messageHelper.error(this.t('profilePage.languageSaveError')),
       });
   }
 

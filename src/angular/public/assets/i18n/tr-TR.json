@@ -381,6 +381,7 @@
   "profilePage.email": "E-posta",
   "profilePage.firstName": "Ad",
   "profilePage.languageHint": "Seçilen dil tüm sayfalara uygulanır ve hesabınıza kaydedilir",
+  "profilePage.languageSaveError": "Dil tercihi kaydedilemedi. Lütfen tekrar deneyin.",
   "profilePage.languageSection": "Dil Ayarları",
   "profilePage.lastName": "Soyad",
   "profilePage.newPassword": "Yeni Şifre",

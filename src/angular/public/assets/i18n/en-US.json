@@ -381,6 +381,7 @@
   "profilePage.email": "Email",
   "profilePage.firstName": "First Name",
   "profilePage.languageHint": "The selected language is applied to all pages and saved to your account",
+  "profilePage.languageSaveError": "Failed to save language preference. Please try again.",
   "profilePage.languageSection": "Language Settings",
   "profilePage.lastName": "Last Name",
   "profilePage.newPassword": "New Password",
