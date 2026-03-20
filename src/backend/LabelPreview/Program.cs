@@ -71,8 +71,8 @@ Product[] products =
 byte[][] qrCodes = Enumerable.Repeat(fakePng, products.Length).ToArray();
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ÖNIZLEME MODU — aşağıdaki satırlardan istediğini yorumdan çıkar,
-// kaydet → dotnet watch otomatik yeniler → Companion güncellenir.
+// PREVIEW MODE — uncomment the desired line below,
+// save → dotnet watch auto-reloads → Companion updates.
 // ─────────────────────────────────────────────────────────────────────────────
 var document = LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes);
 
