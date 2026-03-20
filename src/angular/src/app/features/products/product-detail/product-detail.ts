@@ -1,5 +1,5 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
@@ -60,6 +60,7 @@ export class ProductDetail {
    *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
    *  as a full page with no modal backdrop. */
   drawerMode = input<boolean>(false);
+  productSaved = output<void>();
 
   private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
@@ -257,5 +258,7 @@ export class ProductDetail {
     this.createOrEditDialogVisible.set(false);
     // Reload product data after save
     this.productResource.reload();
+    // Notify parent (e.g. product-list) so it can reload the table too
+    this.productSaved.emit();
   }
 }
