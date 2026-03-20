@@ -139,7 +139,6 @@
       <!-- Cost ↔ Workmanship  — linked inputs spanning both columns -->
       <div class="md:col-span-2">
         <div class="rounded-xl border border-primary-200 bg-primary-50/40 p-4 flex flex-col gap-3">
-
           <!-- Two inputs with visual connector -->
           <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
             <!-- Cost input -->
@@ -203,7 +202,7 @@
         </div>
       </div>
 
-      <!-- Price Formula Visualization (read-only, computed live from net weight + cost) -->
+      <!-- Price Formula Visualization (always visible; values appear as fields are filled) -->
       <div class="md:col-span-2">
         <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
           <div
@@ -212,40 +211,72 @@
             <i class="pi pi-calculator"></i>
             <span>{{ t('productForm.priceFormulaTitle') }}</span>
           </div>
-          @if (formulaValues(); as fv) {
-            <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
-              <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.netWeight') }}</span>
-                <span class="text-sm font-semibold text-surface-700">{{ fv.netWeight | number: '1.3-3' }} g</span>
-              </div>
-              <span class="text-sm font-bold text-surface-400">×</span>
-              <span class="text-sm text-surface-400">(</span>
-              <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaWorkmanshipTerm') }}</span>
-                <span class="text-sm font-semibold text-surface-700">{{ fv.workmanship | number: '1.3-3' }}</span>
-              </div>
-              <span class="text-sm font-bold text-surface-400">+</span>
-              <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaFinenessTerm') }}&nbsp;<span class="normal-case font-sans">({{ fv.karat }})</span></span>
-                <span class="text-sm font-semibold text-surface-700">{{ fv.fineness | number: '1.3-3' }}</span>
-              </div>
-              <span class="text-sm text-surface-400">)</span>
-              <span class="text-sm font-bold text-surface-400">×</span>
-              <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.goldRate') }}</span>
-                <span class="text-sm text-surface-400 italic">—</span>
-              </div>
-              <span class="text-sm font-bold text-surface-400">×</span>
-              <div class="flex flex-col items-center">
-                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaProfitTerm') }}</span>
-                @if (fv.profitMargin != null) {
-                  <span class="text-sm font-semibold text-surface-700">% {{ fv.profitMargin | number: '1.0-2' }}</span>
-                } @else {
-                  <span class="text-sm text-surface-400 italic">—</span>
-                }
-              </div>
+          @let fd = formulaDisplay();
+          <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
+                t('productForm.netWeight')
+              }}</span>
+              @if (fd.netWeight !== null && fd.netWeight > 0) {
+                <span class="text-sm font-semibold text-surface-700"
+                  >{{ fd.netWeight | number: '1.3-3' }} g</span
+                >
+              } @else {
+                <span class="text-sm text-surface-400">—</span>
+              }
             </div>
-          }
+            <span class="text-sm font-bold text-surface-400">×</span>
+            <span class="text-sm text-surface-400">(</span>
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
+                t('productForm.formulaWorkmanshipTerm')
+              }}</span>
+              @if (fd.workmanship !== null) {
+                <span class="text-sm font-semibold text-surface-700">{{
+                  fd.workmanship | number: '1.3-3'
+                }}</span>
+              } @else {
+                <span class="text-sm text-surface-400">—</span>
+              }
+            </div>
+            <span class="text-sm font-bold text-surface-400">+</span>
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">
+                {{ t('productForm.formulaFinenessTerm') }}
+                @if (fd.karat) {
+                  &nbsp;<span class="normal-case font-sans">({{ fd.karat }})</span>
+                }
+              </span>
+              @if (fd.fineness !== null) {
+                <span class="text-sm font-semibold text-surface-700">{{
+                  fd.fineness | number: '1.3-3'
+                }}</span>
+              } @else {
+                <span class="text-sm text-surface-400">—</span>
+              }
+            </div>
+            <span class="text-sm text-surface-400">)</span>
+            <span class="text-sm font-bold text-surface-400">×</span>
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
+                t('productForm.goldRate')
+              }}</span>
+              <span class="text-sm text-surface-400 italic">—</span>
+            </div>
+            <span class="text-sm font-bold text-surface-400">×</span>
+            <div class="flex flex-col items-center">
+              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
+                t('productForm.formulaProfitTerm')
+              }}</span>
+              @if (fd.profitMargin !== null) {
+                <span class="text-sm font-semibold text-surface-700"
+                  >% {{ fd.profitMargin | number: '1.0-2' }}</span
+                >
+              } @else {
+                <span class="text-sm text-surface-400 italic">—</span>
+              }
+            </div>
+          </div>
         </div>
       </div>
 
