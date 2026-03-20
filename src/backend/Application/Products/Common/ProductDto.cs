@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = (WorkmanshipRate + KaratFineness.GetFineness(Purity)) × NetWeight × GoldPrice × (1 + ProfitMargin/100)
+/// Price = (Workmanship + KaratFineness.GetFineness(Purity)) × NetWeight × GoldPrice × (1 + ProfitMargin/100)
 /// where ProfitMargin is percentage (e.g., 15 for 15%)
 /// </para>
 ///
@@ -38,10 +38,10 @@ public class ProductDto
     public decimal NetWeight { get; set; }
 
     /// <summary>
-    /// Workmanship rate (işçilik katsayısı) stored in the database.
-    /// Computed Cost = WorkmanshipRate + KaratFineness.GetFineness(Purity).
+    /// Workmanship (işçilik katsayısı) stored in the database.
+    /// Computed Cost = Workmanship + KaratFineness.GetFineness(Purity).
     /// </summary>
-    public decimal WorkmanshipRate { get; set; }
+    public decimal Workmanship { get; set; }
     public int CategoryId { get; set; }
 
     /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
@@ -74,7 +74,7 @@ public class ProductDto
 
     /// <summary>
     /// Final calculated selling price.
-    /// Calculated at runtime: (WorkmanshipRate + KaratFineness.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100).
+    /// Calculated at runtime: (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100).
     /// Set manually in CQRS query handlers after fetching current gold rates.
     /// </summary>
     /// <remarks>

@@ -21,11 +21,11 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.NetWeight).GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
 
-        RuleFor(x => x.WorkmanshipRate)
+        RuleFor(x => x.Workmanship)
             .Must(rate => rate >= 0m && rate < 100m)
-            .WithMessage(localizer["Validation.Product.WorkmanshipRate.Range"])
+            .WithMessage(localizer["Validation.Product.Workmanship.Range"])
             .PrecisionScale(5, 3, false)
-            .WithName(localizer["PropertyName.WorkmanshipRate"]);
+            .WithName(localizer["PropertyName.Workmanship"]);
 
         RuleFor(x => x.ProfitMargin)
             .GreaterThanOrEqualTo(0m)

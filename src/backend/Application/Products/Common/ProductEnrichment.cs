@@ -28,7 +28,7 @@ public static class ProductEnrichment
     /// Returns (0, TRY) when the gold rate is unavailable.
     /// </summary>
     public static (decimal Price, DisplayCurrency Currency) CalculateDisplayPrice(
-        decimal workmanshipRate,
+        decimal workmanship,
         Karat purity,
         decimal netWeight,
         decimal? goldRate,
@@ -40,7 +40,7 @@ public static class ProductEnrichment
         if (!goldRate.HasValue)
             return (0m, DisplayCurrency.TRY);
 
-        var cost = workmanshipRate + KaratFineness.GetFineness(purity);
+        var cost = workmanship + KaratFineness.GetFineness(purity);
         var tryPrice = Math.Round(cost * netWeight * goldRate.Value * (1 + profitMargin / 100m), 2);
         return ConvertToDisplayCurrency(tryPrice, currency, currencyRate);
     }

@@ -20,9 +20,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // NetWeight: used in all price / purity calculations
         builder.Property(p => p.NetWeight).HasPrecision(9, 3);
 
-        // WorkmanshipRate: dimensionless workmanship rate (coefficient) added on top of the fineness coefficient for the selected karat.
+        // Workmanship: dimensionless workmanship coefficient (işçilik katsayısı) added on top of the fineness coefficient for the selected karat.
         // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
-        builder.Property(p => p.WorkmanshipRate).HasPrecision(5, 3).IsRequired();
+        builder.Property(p => p.Workmanship).HasPrecision(5, 3).IsRequired();
 
         // ProfitMargin: percentage (e.g., 15.00 for 15%), 2 decimal precision
         // precision(6,2): up to 9999.99 — 4 integer + 2 decimal digits (validator: [0, 10000))

@@ -98,46 +98,155 @@
         <app-field-errors for="purity" [label]="t('productForm.purity')" />
       </div>
 
-      <!-- Weight in Grams -->
+      <!-- Gross Weight (scale / tartı ağırlığı — informational, shown on labels) -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputNumber
-            inputId="weightInGrams"
-            formControlName="weightInGrams"
+            inputId="grossWeight"
+            formControlName="grossWeight"
             [minFractionDigits]="1"
             [maxFractionDigits]="3"
-            [min]="0"
+            [min]="0.001"
+            [max]="99999"
             [step]="0.001"
             suffix=" g"
             class="w-full"
           />
-          <label for="weightInGrams">{{ t('productForm.weight') }}</label>
+          <label for="grossWeight">{{ t('productForm.grossWeight') }}</label>
         </p-floatlabel>
-        <app-field-errors for="weightInGrams" [label]="t('productForm.weight')" />
+        <app-field-errors for="grossWeight" [label]="t('productForm.grossWeight')" />
       </div>
 
-      <!-- Cost (Milyem) -->
+      <!-- Net Weight (used for ALL price calculations; auto-filled from gross weight) -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-inputNumber
-            inputId="cost"
-            formControlName="cost"
-            [minFractionDigits]="3"
+            inputId="netWeight"
+            formControlName="netWeight"
+            [minFractionDigits]="1"
             [maxFractionDigits]="3"
-            [min]="0"
-            [max]="100"
+            [min]="0.001"
+            [max]="99999"
             [step]="0.001"
+            suffix=" g"
             class="w-full"
           />
-          <label for="cost">{{ t('productForm.cost') }}</label>
+          <label for="netWeight">{{ t('productForm.netWeight') }}</label>
         </p-floatlabel>
-        @if (minimumCost() > 0) {
-          <div class="text-xs text-gray-600">
-            <i class="pi pi-info-circle"></i>
-            {{ t('productForm.costMin') }} {{ minimumCost() | number: '1.3-3' }}
+        <app-field-errors for="netWeight" [label]="t('productForm.netWeight')" />
+      </div>
+
+      <!-- Cost ↔ Workmanship  — linked inputs spanning both columns -->
+      <div class="md:col-span-2">
+        <div class="rounded-xl border border-primary-200 bg-primary-50/40 p-4 flex flex-col gap-3">
+
+          <!-- Two inputs with visual connector -->
+          <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
+            <!-- Cost input -->
+            <div class="flex flex-col gap-1.5">
+              <label for="costInput" class="text-xs font-semibold text-surface-600">
+                {{ t('productForm.cost') }}
+              </label>
+              <p-inputNumber
+                inputId="costInput"
+                [formControl]="costControl"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="3"
+                [min]="karatFineness() ?? 0"
+                [step]="0.001"
+                class="w-full"
+              />
+              @if (karatFineness() !== null) {
+                <span class="text-xs text-surface-400 font-mono">
+                  = {{ t('productForm.formulaCostHint') }}
+                </span>
+              } @else {
+                <span class="text-xs text-surface-400 italic">{{
+                  t('productForm.selectPurityFirst')
+                }}</span>
+              }
+            </div>
+
+            <!-- Visual connector -->
+            <div
+              class="flex flex-col items-center justify-center pt-5 gap-0.5 text-primary-400 select-none"
+            >
+              <i class="pi pi-arrow-right-arrow-left text-base"></i>
+              <span class="text-[10px] text-surface-400 whitespace-nowrap">{{
+                t('productForm.linkedHint')
+              }}</span>
+            </div>
+
+            <!-- Workmanship fee input -->
+            <div class="flex flex-col gap-1.5">
+              <label for="workmanship" class="text-xs font-semibold text-surface-600">
+                {{ t('productForm.workmanship') }}
+              </label>
+              <p-inputNumber
+                inputId="workmanship"
+                formControlName="workmanship"
+                [minFractionDigits]="3"
+                [maxFractionDigits]="3"
+                [min]="0"
+                [max]="99.999"
+                [step]="0.001"
+                class="w-full"
+              />
+              @if (karatFineness() !== null) {
+                <span class="text-xs text-surface-400 font-mono">
+                  = {{ t('productForm.formulaWorkmanshipHint') }}
+                </span>
+              }
+              <app-field-errors for="workmanship" [label]="t('productForm.workmanship')" />
+            </div>
           </div>
-        }
-        <app-field-errors for="cost" [label]="t('productForm.cost')" />
+        </div>
+      </div>
+
+      <!-- Price Formula Visualization (read-only, computed live from net weight + cost) -->
+      <div class="md:col-span-2">
+        <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+          <div
+            class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+          >
+            <i class="pi pi-calculator"></i>
+            <span>{{ t('productForm.priceFormulaTitle') }}</span>
+          </div>
+          @if (formulaValues(); as fv) {
+            <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.netWeight') }}</span>
+                <span class="text-sm font-semibold text-surface-700">{{ fv.netWeight | number: '1.3-3' }} g</span>
+              </div>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <span class="text-sm text-surface-400">(</span>
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaWorkmanshipTerm') }}</span>
+                <span class="text-sm font-semibold text-surface-700">{{ fv.workmanship | number: '1.3-3' }}</span>
+              </div>
+              <span class="text-sm font-bold text-surface-400">+</span>
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaFinenessTerm') }}&nbsp;<span class="normal-case font-sans">({{ fv.karat }})</span></span>
+                <span class="text-sm font-semibold text-surface-700">{{ fv.fineness | number: '1.3-3' }}</span>
+              </div>
+              <span class="text-sm text-surface-400">)</span>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.goldRate') }}</span>
+                <span class="text-sm text-surface-400 italic">—</span>
+              </div>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{ t('productForm.formulaProfitTerm') }}</span>
+                @if (fv.profitMargin != null) {
+                  <span class="text-sm font-semibold text-surface-700">% {{ fv.profitMargin | number: '1.0-2' }}</span>
+                } @else {
+                  <span class="text-sm text-surface-400 italic">—</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
       </div>
 
       <!-- Store -->

@@ -24,10 +24,10 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public decimal NetWeight { get; init; }
 
     /// <summary>
-    /// Workmanship fee (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
+    /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
     /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
     /// </summary>
-    public decimal WorkmanshipRate { get; init; }
+    public decimal Workmanship { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).

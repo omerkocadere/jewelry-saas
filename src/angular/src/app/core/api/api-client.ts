@@ -40,7 +40,7 @@ export interface IProductsClient {
      * @param purity (optional) 
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
-     * @param workmanshipRate (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -50,7 +50,7 @@ export interface IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanshipRate?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -62,7 +62,7 @@ export interface IProductsClient {
      * @param purity (optional) 
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
-     * @param workmanshipRate (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -74,7 +74,7 @@ export interface IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanshipRate?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
     /**
      * Move product to trash (soft delete)
      * @return No Content
@@ -316,7 +316,7 @@ export class ProductsClient implements IProductsClient {
      * @param purity (optional) 
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
-     * @param workmanshipRate (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -326,7 +326,7 @@ export class ProductsClient implements IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanshipRate?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -347,10 +347,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
         else if (netWeight !== undefined)
             content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
-        if (workmanshipRate === null)
-            throw new globalThis.Error("The parameter 'workmanshipRate' cannot be null.");
-        else if (workmanshipRate !== undefined)
-            content_ += encodeURIComponent("workmanshipRate") + "=" + encodeURIComponent("" + workmanshipRate) + "&";
+        if (workmanship === null)
+            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
+        else if (workmanship !== undefined)
+            content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -524,7 +524,7 @@ export class ProductsClient implements IProductsClient {
      * @param purity (optional) 
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
-     * @param workmanshipRate (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -536,7 +536,7 @@ export class ProductsClient implements IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanshipRate?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -560,10 +560,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
         else if (netWeight !== undefined)
             content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
-        if (workmanshipRate === null)
-            throw new globalThis.Error("The parameter 'workmanshipRate' cannot be null.");
-        else if (workmanshipRate !== undefined)
-            content_ += encodeURIComponent("workmanshipRate") + "=" + encodeURIComponent("" + workmanshipRate) + "&";
+        if (workmanship === null)
+            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
+        else if (workmanship !== undefined)
+            content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -5200,7 +5200,7 @@ export interface CreateProductCommand {
     purity: Karat;
     grossWeight: number;
     netWeight: number;
-    workmanshipRate: number;
+    workmanship: number;
     profitMargin: number;
     description?: string | null;
     categoryId: number;
@@ -5503,7 +5503,7 @@ export interface ProductDto {
     purity: Karat;
     grossWeight: number;
     netWeight: number;
-    workmanshipRate: number;
+    workmanship: number;
     categoryId: number;
     categoryName: string;
     state: ProductState;
@@ -5545,7 +5545,7 @@ export interface ProductSummaryDto {
     purity: Karat;
     grossWeight: number;
     netWeight: number;
-    workmanshipRate: number;
+    workmanship: number;
     profitMargin: number;
     categoryId: number;
     categoryName: string;
@@ -5770,7 +5770,7 @@ export interface UpdateProductCommand {
     purity: Karat;
     grossWeight: number;
     netWeight: number;
-    workmanshipRate: number;
+    workmanship: number;
     profitMargin: number;
     description?: string | null;
     categoryId: number;

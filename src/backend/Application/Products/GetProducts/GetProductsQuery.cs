@@ -49,11 +49,11 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
 
         // Price (conceptually) is a calculated field:
-        //   (WorkmanshipRate + FinenessCoefficient) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
+        //   (Workmanship + FinenessCoefficient) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
         // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
         // GoldRate and CurrencyRate are constant multipliers for all products in this query,
         // so for sorting we can omit them and use:
-        //   (WorkmanshipRate + FinenessCoefficient) * NetWeight * (1 + ProfitMargin / 100m)
+        //   (Workmanship + FinenessCoefficient) * NetWeight * (1 + ProfitMargin / 100m)
         // which yields the same relative ordering as the full formula above.
         // KaratFineness.GetFineness() cannot be translated to SQL, so we inline the karat lookup.
         // Switch expressions are not allowed in LINQ expression trees (CS8514), so we use ternary chains.
@@ -65,7 +65,7 @@ internal sealed class GetProductsQueryHandler(
 #pragma warning disable S3358 // EF LINQ expression trees don’t support switch; flat ternary required
             Expression<Func<Product, decimal>> priceKey = p =>
                 (
-                    p.WorkmanshipRate
+                    p.Workmanship
                     + (
                         p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
                         : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
@@ -91,7 +91,7 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
-                dto.WorkmanshipRate,
+                dto.Workmanship,
                 dto.Purity,
                 dto.NetWeight,
                 goldRate,

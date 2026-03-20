@@ -300,7 +300,7 @@ namespace KuyumSmart.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("TrashedAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<decimal>("WorkmanshipRate")
+                    b.Property<decimal>("Workmanship")
                         .HasPrecision(5, 3)
                         .HasColumnType("decimal(5,3)");
 

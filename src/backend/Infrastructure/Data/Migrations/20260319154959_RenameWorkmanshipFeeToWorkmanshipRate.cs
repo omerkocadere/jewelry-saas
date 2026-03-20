@@ -10,19 +10,13 @@ namespace KuyumSmart.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.RenameColumn(
-                name: "WorkmanshipFee",
-                table: "Products",
-                newName: "WorkmanshipRate");
+            migrationBuilder.RenameColumn(name: "WorkmanshipFee", table: "Products", newName: "WorkmanshipRate");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.RenameColumn(
-                name: "WorkmanshipRate",
-                table: "Products",
-                newName: "WorkmanshipFee");
+            migrationBuilder.RenameColumn(name: "WorkmanshipRate", table: "Products", newName: "WorkmanshipFee");
         }
     }
 }
