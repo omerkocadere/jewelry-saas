@@ -46,7 +46,7 @@
 │  │                                                     │    │
 │  │  Returns: DisplayRatesResult                       │    │
 │  │    ├─ MetalRates: IReadOnlyDictionary<MetalType,   │    │
-│  │    │      Result<decimal>>                         │    │
+│  │    │      decimal?>                                │    │
 │  │    │    ├─ [MetalType.Gold]   → XAU_TRY gram rate  │    │
 │  │    │    └─ [MetalType.Silver] → XAG_TRY gram rate  │    │
 │  │    └─ FiatRate: decimal?  (null for TRY or stale)  │    │
@@ -54,7 +54,7 @@
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
 │  │  GetFiatTryRatesAsync(IEnumerable<DisplayCurrency>)│    │
-│  │  → FixedPrice product list enrichment & price sort │    │
+│  │  → FixedCostInfo product list enrichment & price sort │    │
 │  │  Returns: Dictionary<DisplayCurrency, decimal?>    │    │
 │  │    ├─ TRY → 1.0m                                   │    │
 │  │    ├─ USD → USD_TRY selling rate (null if stale)   │    │

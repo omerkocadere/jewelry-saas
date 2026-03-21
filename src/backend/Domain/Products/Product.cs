@@ -63,25 +63,41 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal? Workmanship { get; set; }
 
     /// <summary>
-    /// Fixed cost basis in <see cref="FixedPriceCurrency"/> (maliyet fiyatı).
-    /// Selling price = FixedPrice × (1 + ProfitMargin%).
+    /// Fixed cost basis in <see cref="FixedCostCurrency"/> (maliyet fiyatı).
+    /// Selling price = FixedCost × (1 + ProfitMargin%).
     /// Snapshotted from user input at creation time. Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
     /// </summary>
-    public decimal? FixedPrice { get; set; }
+    public decimal? FixedCost { get; set; }
 
     /// <summary>
-    /// Currency in which <see cref="FixedPrice"/> is denominated.
-    /// Copied from the tenant's preferred currency at product creation time; never re-snapshotted on updates.
+    /// Currency in which <see cref="FixedCost"/> is denominated.
+    /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
     /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
     /// </summary>
-    public DisplayCurrency? FixedPriceCurrency { get; set; }
+    public DisplayCurrency? FixedCostCurrency { get; set; }
+
+    /// <summary>
+    /// Gets or sets the fixed cost as a value object, guaranteeing that cost and currency
+    /// are always present together. Setting this updates <see cref="FixedCost"/> and
+    /// <see cref="FixedCostCurrency"/>; setting to <c>null</c> clears both. Ignored by EF Core
+    /// — the underlying columns are the backing store.
+    /// </summary>
+    public FixedCostInfo? FixedCostInfo
+    {
+        get => FixedCost.HasValue && FixedCostCurrency.HasValue ? new(FixedCost.Value, FixedCostCurrency.Value) : null;
+        set
+        {
+            FixedCost = value?.Cost;
+            FixedCostCurrency = value?.Currency;
+        }
+    }
 
     /// <summary>
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
     /// MetalRate: Price = (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * MetalRate * (1 + ProfitMargin/100)
-    /// FixedCost:  Price = FixedPrice * (1 + ProfitMargin/100)
+    /// FixedCost:  Price = FixedCost * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }
 

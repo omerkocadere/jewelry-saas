@@ -25,23 +25,53 @@ public class ProductDto
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public Karat Purity { get; set; }
+
+    /// <summary>
+    /// Determines how the selling price is calculated for this product.
+    /// </summary>
+    public PricingMode PricingMode { get; set; }
+
+    /// <summary>
+    /// The precious metal used in this product (Gold or Silver).
+    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// </summary>
+    public MetalType MetalType { get; set; }
+
+    /// <summary>
+    /// Gold karat purity. Null for FixedCost products.
+    /// </summary>
+    public Karat? Purity { get; set; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
+    /// Null for FixedCost products.
     /// </summary>
-    public decimal GrossWeight { get; set; }
+    public decimal? GrossWeight { get; set; }
 
     /// <summary>
     /// Net weight in grams used for all calculations (price, pure-gold grams).
+    /// Null for FixedCost products.
     /// </summary>
-    public decimal NetWeight { get; set; }
+    public decimal? NetWeight { get; set; }
 
     /// <summary>
     /// Workmanship (işçilik katsayısı) stored in the database.
     /// Computed Cost = Workmanship + KaratFineness.GetFineness(Purity).
+    /// Null for FixedCost products.
     /// </summary>
-    public decimal Workmanship { get; set; }
+    public decimal? Workmanship { get; set; }
+
+    /// <summary>
+    /// Fixed cost basis (maliyet fiyatı) in <see cref="FixedCostCurrency"/>.
+    /// Null for MetalRate products, and null for public callers (confidential).
+    /// </summary>
+    public decimal? FixedCost { get; set; }
+
+    /// <summary>
+    /// Currency in which <see cref="FixedCost"/> is denominated.
+    /// Null for MetalRate products, and null for public callers (confidential).
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; set; }
     public int CategoryId { get; set; }
 
     /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
@@ -89,10 +119,11 @@ public class ProductDto
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// Gold spot rate per gram in the tenant's display currency (same as <see cref="CurrencyCode"/>).
-    /// Null when the rate service is unavailable.
+    /// Metal spot rate per gram in the tenant's display currency (same as <see cref="CurrencyCode"/>).
+    /// For gold products: XAU_TRY gram rate. For silver products: XAG_TRY gram rate.
+    /// Null when the rate service is unavailable or when PricingMode is FixedCost.
     /// </summary>
-    public decimal? GoldRateDisplay { get; set; }
+    public decimal? MetalRateDisplay { get; set; }
 
     /// <summary>
     /// Product description, notes, or special characteristics.

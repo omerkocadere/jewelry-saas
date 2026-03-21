@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Identity;
 
 /// <summary>
 /// Custom claims factory that adds additional claims to the user's ClaimsPrincipal.
-/// These claims are included in the JWT bearer token.
+/// These claims are included in the authentication cookie.
 ///
 /// Default Identity claims: NameIdentifier, Name, Email, SecurityStamp, Role
 /// Added by this factory: GivenName (FirstName), Surname (LastName), TenantId
@@ -39,7 +39,10 @@ public class ApplicationUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(ClaimTypes.MobilePhone, user.PhoneNumber));
         }
 
-        // Add tenant ID claim (null for SuperAdmin users)
+        // Add tenant ID claim for TenantAdmin users.
+        // PreferredCurrency is intentionally NOT stored in the cookie — it is a mutable
+        // tenant setting that must reflect immediately after a currency change. Query handlers
+        // read it fresh from the DB (one lightweight SELECT per request).
         if (user.TenantId.HasValue)
         {
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));

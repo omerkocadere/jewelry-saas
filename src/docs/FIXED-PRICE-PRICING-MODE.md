@@ -2,6 +2,7 @@
 
 **Created**: March 20, 2026  
 **Implemented**: March 21, 2026  
+**Refined**: March 21, 2026  
 **Status**: Implemented ✅
 
 ---
@@ -9,13 +10,14 @@
 ## TL;DR
 
 Add a `PricingMode` enum (`MetalRate` / `FixedCost`) and a `MetalType` enum (`Gold` / `Silver`)
-to `Product`. In `FixedCost` mode, purity/weight/workmanship are nullable and **not stored**; a
-fixed cost price (snapshotted in the tenant's current preferred currency at **creation time only**)
-drives the selling price via `FixedCost × (1 + ProfitMargin%)`. In `MetalRate` mode, `MetalType`
-determines which spot rate is used (`XAU_TRY` for gold, `XAG_TRY` for silver). `TenantCategorySettings`
-gains `DefaultPricingMode` to pre-fill the form when a category is selected — the user can still
-override it per product. No backward compatibility concerns — existing products default to `MetalRate`
-with `MetalType = Gold`.
+to `Product`. In `FixedCost` mode, purity/weight/workmanship are nullable and **not stored**; the
+user enters a fixed cost price **and explicitly selects a currency** (TRY, USD, or EUR) — the form
+defaults to the tenant's preferred currency but the user can change it freely on both create and
+update. Selling price is `FixedCost × (1 + ProfitMargin%)`, with FX conversion to the display
+currency at query time. In `MetalRate` mode, `MetalType` determines which spot rate is used
+(`XAU_TRY` for gold, `XAG_TRY` for silver). `TenantCategorySettings` gains `DefaultPricingMode`
+to pre-fill the form when a category is selected — the user can still override it per product.
+No backward compatibility concerns — existing products default to `MetalRate` with `MetalType = Gold`.
 
 Price sort is **DB-level `ORDER BY CASE WHEN`** with live rate parameters: at query time, the
 gold gram rate and FX rates (USD, EUR) are fetched, captured in local `decimal` variables, and
@@ -40,7 +42,7 @@ public enum PricingMode
     MetalRate = 0,
 
     /// <summary>Price from a fixed cost basis snapshotted at creation. No weight/purity fields.
-    /// Formula: FixedPrice × (1 + ProfitMargin%)</summary>
+    /// Formula: FixedCost × (1 + ProfitMargin%)</summary>
     FixedCost = 1,
 }
 ```
@@ -79,12 +81,13 @@ public enum MetalType
 - Add `PricingMode PricingMode { get; set; } = PricingMode.MetalRate`
 - Add `MetalType MetalType { get; set; } = MetalType.Gold` — determines spot rate for `MetalRate`
   products; gold uses `XAU_TRY`, silver uses `XAG_TRY`. Defaults to `Gold` for all existing products.
-- Add `decimal? FixedPrice { get; set; }` — user-entered **cost** price; selling price is derived via markup
-- Add `DisplayCurrency? FixedPriceCurrency { get; set; }` — copied from `tenant.PreferredCurrency`
-  **at creation time only**; never re-snapshotted on updates to prevent silent price corruption
+- Add `decimal? FixedCost { get; set; }` — user-entered **cost** price; selling price is derived via markup
+- Add `DisplayCurrency? FixedCostCurrency { get; set; }` — the currency chosen by the user when
+  entering the fixed price. Defaults to the tenant's preferred currency in the UI but can be set
+  to TRY, USD, or EUR freely on both create and update operations.
 - Update all XML doc comments accordingly
 
-> **Naming note:** `FixedPrice` is the **cost basis** (maliyet), not the final selling price.
+> **Naming note:** `FixedCost` is the **cost basis** (maliyet), not the final selling price.
 > The UI label should read "Maliyet Fiyatı" to prevent user confusion.
 
 ---
@@ -99,8 +102,8 @@ public enum MetalType
 **Step 4** — Add errors to `backend/Domain/Products/ProductErrors.cs`
 
 ```csharp
-public static readonly Error FixedPriceRequired = Error.Validation(
-    "Product.Pricing.FixedPriceRequired",
+public static readonly Error FixedCostRequired = Error.Validation(
+    "Product.Pricing.FixedCostRequired",
     "Fixed price is required when pricing mode is FixedCost.");
 
 public static readonly Error MetalRateFieldsRequired = Error.Validation(
@@ -110,7 +113,7 @@ public static readonly Error MetalRateFieldsRequired = Error.Validation(
 
 Add corresponding localized messages to `AppTranslations.{tr|en|de}.json`:
 
-- Key `"Product.Pricing.FixedPriceRequired"` → e.g. `"Sabit fiyat modu için maliyet fiyatı zorunludur."`
+- Key `"Product.Pricing.FixedCostRequired"` → e.g. `"Sabit fiyat modu için maliyet fiyatı zorunludur."`
 - Key `"Product.Pricing.MetalRateFieldsRequired"` → e.g. `"Metal hızı modu için saflık, ağırlık ve işçilik zorunludur."`
 
 ---
@@ -137,10 +140,10 @@ builder.Property(p => p.MetalType)
     .HasDefaultValue(MetalType.Gold)
     .IsRequired();
 
-builder.Property(p => p.FixedPrice)
+builder.Property(p => p.FixedCost)
     .HasPrecision(18, 2);  // nullable by default (no IsRequired)
 
-builder.Property(p => p.FixedPriceCurrency)
+builder.Property(p => p.FixedCostCurrency)
     .HasConversion<int>(); // nullable by default
 ```
 
@@ -178,12 +181,12 @@ migrationBuilder.Sql(@"
             AND GrossWeight IS NOT NULL
             AND NetWeight IS NOT NULL
             AND Workmanship IS NOT NULL
-            AND FixedPrice IS NULL
-            AND FixedPriceCurrency IS NULL)
+            AND FixedCost IS NULL
+            AND FixedCostCurrency IS NULL)
         OR
         (PricingMode = 1
-            AND FixedPrice IS NOT NULL
-            AND FixedPriceCurrency IS NOT NULL
+            AND FixedCost IS NOT NULL
+            AND FixedCostCurrency IS NOT NULL
             AND Purity IS NULL
             AND GrossWeight IS NULL
             AND NetWeight IS NULL
@@ -213,8 +216,8 @@ be caught at the DB layer rather than silently persisting bad data.
 - `decimal Workmanship` → `decimal? Workmanship`
 - Add `MetalType MetalType { get; set; }` (defaults to `MetalType.Gold` for backward compatibility)
 - Add `PricingMode PricingMode { get; set; }` (always serialized)
-- Add `decimal? FixedPrice { get; set; }` (confidential — null for public callers)
-- Add `DisplayCurrency? FixedPriceCurrency { get; set; }` (confidential — null for public callers)
+- Add `decimal? FixedCost { get; set; }` (confidential — null for public callers)
+- Add `DisplayCurrency? FixedCostCurrency { get; set; }` (confidential — null for public callers)
 - Rename `GoldRateDisplay` → `MetalRateDisplay` (`decimal?`); set to `null` for `FixedCost` products;
   for `MetalRate` products set to the appropriate spot rate (gold rate for gold, silver rate for silver)
 - Update all XML doc comments
@@ -233,8 +236,8 @@ Step 7 and must be updated separately:
 - `decimal ProfitMargin` stays **non-nullable** (always present in authenticated list)
 - Add `MetalType MetalType { get; set; }`
 - Add `PricingMode PricingMode { get; set; }`
-- Add `decimal? FixedPrice { get; set; }` (not confidential in authenticated list — owner is viewing)
-- Add `DisplayCurrency? FixedPriceCurrency { get; set; }`
+- Add `decimal? FixedCost { get; set; }` (not confidential in authenticated list — owner is viewing)
+- Add `DisplayCurrency? FixedCostCurrency { get; set; }`
 
 > `ProductSummaryDto.ProfitMargin` intentionally remains non-nullable because `GetProductsQuery`
 > is an authenticated owner-only endpoint. The `decimal?` nullability on `ProductDto.ProfitMargin`
@@ -248,24 +251,24 @@ Step 7 and must be updated separately:
 
 ```csharp
 /// <summary>
-/// Calculates the selling price for a FixedPrice-mode product.
-/// SellingPrice = FixedPrice × (1 + profitMargin / 100), then converted to the display currency via TRY.
+/// Calculates the selling price for a FixedCost-mode product.
+/// SellingPrice = FixedCost × (1 + profitMargin / 100), then converted to the display currency via TRY.
 /// Returns (0, TRY) when the fiat rate is unavailable (consistent with CalculateDisplayPrice behaviour).
 /// </summary>
 public static (decimal Price, DisplayCurrency Currency) CalculateFixedDisplayPrice(
-    decimal fixedPrice,
-    DisplayCurrency fixedPriceCurrency,
+    decimal fixedCost,
+    DisplayCurrency fixedCostCurrency,
     decimal profitMargin,
     DisplayCurrency displayCurrency,
     decimal? fixedCurrencyTryRate,
     decimal? displayCurrencyRate
 )
 {
-    // fixedCurrencyTryRate is 1.0 when fixedPriceCurrency == TRY
+    // fixedCurrencyTryRate is 1.0 when fixedCostCurrency == TRY
     if (fixedCurrencyTryRate is null or 0)
         return (0m, DisplayCurrency.TRY);
 
-    var sellingPrice = fixedPrice * (1 + profitMargin / 100m);
+    var sellingPrice = fixedCost * (1 + profitMargin / 100m);
     var tryPrice = Math.Round(sellingPrice * fixedCurrencyTryRate.Value, 2);
     return ConvertToDisplayCurrency(tryPrice, displayCurrency, displayCurrencyRate);
 }
@@ -288,15 +291,15 @@ public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
     decimal? goldRate,
     decimal? silverRate,
     // FixedCost parameters
-    decimal? fixedPrice, DisplayCurrency? fixedPriceCurrency, decimal? fixedCurrencyTryRate,
+    decimal? fixedCost, DisplayCurrency? fixedCostCurrency, decimal? fixedCurrencyTryRate,
     // Shared
     decimal profitMargin,
     DisplayCurrency displayCurrency, decimal? displayCurrencyRate
 ) => mode switch
 {
-    PricingMode.FixedCost when fixedPrice.HasValue && fixedPriceCurrency.HasValue =>
+    PricingMode.FixedCost when fixedCost.HasValue && fixedCostCurrency.HasValue =>
         CalculateFixedDisplayPrice(
-            fixedPrice.Value, fixedPriceCurrency.Value, profitMargin,
+            fixedCost.Value, fixedCostCurrency.Value, profitMargin,
             displayCurrency, fixedCurrencyTryRate, displayCurrencyRate),
 
     PricingMode.MetalRate when workmanship.HasValue && purity.HasValue && netWeight.HasValue =>
@@ -315,7 +318,7 @@ public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
 and `backend/Infrastructure/Services/ExchangeRate/ExchangeRateService.cs`
 
 **Replace the single-currency method with a multi-currency version** to support mixed-currency
-product lists (a page may contain products with `FixedPriceCurrency = USD` and `= EUR`):
+product lists (a page may contain products with `FixedCostCurrency = USD` and `= EUR`):
 
 ```csharp
 // IExchangeRateService.cs
@@ -348,10 +351,10 @@ Add a convenience extension in `backend/Application/Products/Common/ProductQuery
 
 ```csharp
 /// <summary>
-/// Fetches fiat TRY rates for all distinct FixedPriceCurrency values present in a product set.
-/// Returns an empty dictionary when no FixedPrice products are in the set.
+/// Fetches fiat TRY rates for all distinct FixedCostCurrency values present in a product set.
+/// Returns an empty dictionary when no FixedCost products are in the set.
 /// </summary>
-public static async Task<Dictionary<DisplayCurrency, decimal?>> GetFiatRatesForFixedPriceProductsAsync<T>(
+public static async Task<Dictionary<DisplayCurrency, decimal?>> GetFiatRatesForFixedCostProductsAsync<T>(
     this IExchangeRateService service,
     IEnumerable<T> products,
     Func<T, DisplayCurrency?> getCurrency,
@@ -379,12 +382,13 @@ public static async Task<Dictionary<DisplayCurrency, decimal?>> GetFiatRatesForF
 - `decimal Workmanship` → `decimal? Workmanship`
 - Add `MetalType MetalType { get; init; } = MetalType.Gold` — determines spot rate for MetalRate products
 - Add `PricingMode PricingMode { get; init; } = PricingMode.MetalRate`
-- Add `decimal? FixedPrice { get; init; }`
+- Add `decimal? FixedCost { get; init; }`
 
 **Handler changes:**
 
-Before creating the product, fetch the tenant's preferred currency (needed only in `FixedCost` mode,
-but always fetched to keep the handler simple and avoid conditional DB calls):
+Before creating the product, fetch the tenant's preferred currency as a **fallback** (used when
+the client omits `FixedCostCurrency`, e.g. legacy clients; the validator requires it for FixedCost
+mode so this path is normally unreachable):
 
 ```csharp
 var tenantCurrency = await context.Tenants
@@ -400,8 +404,8 @@ product.MetalType = request.MetalType;
 
 if (request.PricingMode == PricingMode.FixedCost)
 {
-    // Snapshot currency at creation — never changed by future updates
-    product.FixedPriceCurrency = tenantCurrency;
+    // Use the currency chosen by the user; tenant default is a safety net only.
+    product.FixedCostCurrency = request.FixedCostCurrency ?? tenantCurrency;
 
     // Explicitly null MetalRate fields (Mapster may have mapped non-null defaults)
     product.Purity = null;
@@ -412,8 +416,8 @@ if (request.PricingMode == PricingMode.FixedCost)
 else // MetalRate
 {
     // Explicitly null FixedCost fields
-    product.FixedPrice = null;
-    product.FixedPriceCurrency = null;
+    product.FixedCost = null;
+    product.FixedCostCurrency = null;
 }
 ```
 
@@ -453,7 +457,7 @@ When(x => x.PricingMode == PricingMode.MetalRate && x.Purity.HasValue, () =>
 
 When(x => x.PricingMode == PricingMode.FixedCost, () =>
 {
-    RuleFor(x => x.FixedPrice).NotNull().GreaterThan(0.01m);
+    RuleFor(x => x.FixedCost).NotNull().GreaterThan(0.01m);
     // Purity/GrossWeight/NetWeight/Workmanship must NOT have any rules here —
     // FluentValidation passes null through Must/GreaterThan by default (null-safe),
     // but IsInEnum() on a null nullable enum will throw.
@@ -472,7 +476,7 @@ and its validator _(mirrors Step 10–11)_
 
 **Handler changes:**
 
-Load tenant currency the same way as Step 10. After loading the product and verifying it exists,
+Load tenant currency the same way as Step 10 (fallback only). After loading the product and verifying it exists,
 apply the mode-transition clearing logic **before** mapping other fields:
 
 ```csharp
@@ -480,14 +484,14 @@ product.MetalType = request.MetalType;
 
 if (request.PricingMode == PricingMode.FixedCost)
 {
-    // Re-snapshot FixedPriceCurrency ONLY when switching to FixedCost for the first time.
-    // Never re-snapshot on unrelated field edits.
-    var isModeSwitching = product.PricingMode != PricingMode.FixedCost;
+    // Always honour the currency chosen by the user.
+    // Fall back to the existing saved currency (mode transition from MetalRate),
+    // and ultimately to the tenant default if both are absent.
+    product.FixedCostCurrency = request.FixedCostCurrency
+        ?? product.FixedCostCurrency
+        ?? tenantCurrency;
 
-    if (isModeSwitching)
-        product.FixedPriceCurrency = tenantCurrency; // snapshot currency only on mode switch
-
-    product.FixedPrice = request.FixedPrice;
+    product.FixedCost = request.FixedCost;
     product.Purity = null;
     product.GrossWeight = null;
     product.NetWeight = null;
@@ -499,8 +503,8 @@ else // MetalRate
     product.GrossWeight = request.GrossWeight!.Value;
     product.NetWeight = request.NetWeight!.Value;
     product.Workmanship = request.Workmanship!.Value;
-    product.FixedPrice = null;
-    product.FixedPriceCurrency = null;
+    product.FixedCost = null;
+    product.FixedCostCurrency = null;
 }
 
 product.PricingMode = request.PricingMode;
@@ -591,7 +595,7 @@ var eurParam    = fxRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
 // Ternary chain → EF Core emits CASE WHEN SQL. Switch expressions (CS8514) not allowed
 // in expression trees — flat ternaries required.
 // NULL propagation: MetalRate products always have non-null Workmanship/NetWeight (CHECK constraint);
-// FixedCost products always have non-null FixedPrice. Branch NULLs are architecturally impossible.
+// FixedCost products always have non-null FixedCost. Branch NULLs are architecturally impossible.
 // Any data-corruption NULL sorts last in DESC, first in ASC — acceptable.
 // EXHAUSTIVENESS: DisplayCurrency currently has TRY/USD/EUR only. The else branch = TRY (rate 1).
 // Adding a new currency requires adding a new ternary step here AND in GetFiatTryRatesAsync.
@@ -611,11 +615,11 @@ query = descending
                 : p.Purity == Karat.Silver925  ? KaratFineness.Silver925Fineness
                 : KaratFineness.Silver999Fineness
               )) * p.NetWeight * (p.MetalType == MetalType.Gold ? goldParam : silverParam) * (1 + p.ProfitMargin / 100m)
-            : p.FixedPriceCurrency == DisplayCurrency.USD
-                ? p.FixedPrice * usdParam * (1 + p.ProfitMargin / 100m)
-                : p.FixedPriceCurrency == DisplayCurrency.EUR
-                    ? p.FixedPrice * eurParam * (1 + p.ProfitMargin / 100m)
-                    : p.FixedPrice * (1 + p.ProfitMargin / 100m))   // TRY — rate = 1
+            : p.FixedCostCurrency == DisplayCurrency.USD
+                ? p.FixedCost * usdParam * (1 + p.ProfitMargin / 100m)
+                : p.FixedCostCurrency == DisplayCurrency.EUR
+                    ? p.FixedCost * eurParam * (1 + p.ProfitMargin / 100m)
+                    : p.FixedCost * (1 + p.ProfitMargin / 100m))   // TRY — rate = 1
     : filteredQuery.OrderBy(p =>
         p.PricingMode == PricingMode.MetalRate
             ? (p.Workmanship + (
@@ -630,11 +634,11 @@ query = descending
                 : p.Purity == Karat.Silver925  ? KaratFineness.Silver925Fineness
                 : KaratFineness.Silver999Fineness
               )) * p.NetWeight * (p.MetalType == MetalType.Gold ? goldParam : silverParam) * (1 + p.ProfitMargin / 100m)
-            : p.FixedPriceCurrency == DisplayCurrency.USD
-                ? p.FixedPrice * usdParam * (1 + p.ProfitMargin / 100m)
-                : p.FixedPriceCurrency == DisplayCurrency.EUR
-                    ? p.FixedPrice * eurParam * (1 + p.ProfitMargin / 100m)
-                    : p.FixedPrice * (1 + p.ProfitMargin / 100m));  // TRY — rate = 1
+            : p.FixedCostCurrency == DisplayCurrency.USD
+                ? p.FixedCost * usdParam * (1 + p.ProfitMargin / 100m)
+                : p.FixedCostCurrency == DisplayCurrency.EUR
+                    ? p.FixedCost * eurParam * (1 + p.ProfitMargin / 100m)
+                    : p.FixedCost * (1 + p.ProfitMargin / 100m));  // TRY — rate = 1
 #pragma warning restore S3358
 ```
 
@@ -657,23 +661,23 @@ Before the enrichment loop, fetch fiat rates for any FixedCost products in the r
 var (goldRate, silverRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
     displayCurrency, logger, cancellationToken);
 ...
-var fiatRates = await exchangeRateService.GetFiatRatesForFixedPriceProductsAsync(
+var fiatRates = await exchangeRateService.GetFiatRatesForFixedCostProductsAsync(
     paginatedProducts.Items,
-    dto => dto.PricingMode == PricingMode.FixedCost ? dto.FixedPriceCurrency : null,
+    dto => dto.PricingMode == PricingMode.FixedCost ? dto.FixedCostCurrency : null,
     cancellationToken
 );
 
 foreach (var dto in paginatedProducts.Items)
 {
-    var fixedCurrencyRate = dto.FixedPriceCurrency.HasValue
-        ? fiatRates.GetValueOrDefault(dto.FixedPriceCurrency.Value)
+    var fixedCurrencyRate = dto.FixedCostCurrency.HasValue
+        ? fiatRates.GetValueOrDefault(dto.FixedCostCurrency.Value)
         : null;
 
     (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
         dto.PricingMode,
         dto.MetalType, dto.Workmanship, dto.Purity, dto.NetWeight,
         goldRate, silverRate,
-        dto.FixedPrice, dto.FixedPriceCurrency, fixedCurrencyRate,
+        dto.FixedCost, dto.FixedCostCurrency, fixedCurrencyRate,
         dto.ProfitMargin, displayCurrency, currencyRate
     );
 
@@ -690,18 +694,18 @@ var (goldRate, silverRate, currencyRate) = await exchangeRateService.GetRatesFor
     displayCurrency, logger, cancellationToken);
 
 decimal? fixedCurrencyRate = null;
-if (product.PricingMode == PricingMode.FixedCost && product.FixedPriceCurrency.HasValue)
+if (product.PricingMode == PricingMode.FixedCost && product.FixedCostCurrency.HasValue)
 {
     var fiatRates = await exchangeRateService.GetFiatTryRatesAsync(
-        [product.FixedPriceCurrency.Value], cancellationToken);
-    fixedCurrencyRate = fiatRates.GetValueOrDefault(product.FixedPriceCurrency.Value);
+        [product.FixedCostCurrency.Value], cancellationToken);
+    fixedCurrencyRate = fiatRates.GetValueOrDefault(product.FixedCostCurrency.Value);
 }
 
 (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(
     product.PricingMode,
     product.MetalType, product.Workmanship, product.Purity, product.NetWeight,
     goldRate, silverRate,
-    product.FixedPrice, product.FixedPriceCurrency, fixedCurrencyRate,
+    product.FixedCost, product.FixedCostCurrency, fixedCurrencyRate,
     product.ProfitMargin ?? 0, displayCurrency, currencyRate
 );
 
@@ -711,12 +715,12 @@ product.MetalRateDisplay = product.PricingMode == PricingMode.MetalRate
     : null;
 ```
 
-All confidential fields (`ProfitMargin`, `FixedPrice`, `FixedPriceCurrency`) are populated via
+All confidential fields (`ProfitMargin`, `FixedCost`, `FixedCostCurrency`) are populated via
 Mapster projection — no manual stripping needed (authenticated endpoint).
 
 ### 14c — `GetProductByShortCodeQuery`
 
-After the DTO is assembled, **never assign** `ProfitMargin`, `FixedPrice`, `FixedPriceCurrency`
+After the DTO is assembled, **never assign** `ProfitMargin`, `FixedCost`, `FixedCostCurrency`
 regardless of `isOwner`. These are absent by design (structural absence). Remove any
 `isOwner`-gated assignment for pricing fields.
 
@@ -727,18 +731,18 @@ var (goldRate, silverRate, currencyRate) = await exchangeRateService.GetRatesFor
     displayCurrency, logger, cancellationToken);
 
 decimal? fixedCurrencyRate = null;
-if (product.PricingMode == PricingMode.FixedCost && product.FixedPriceCurrency.HasValue)
+if (product.PricingMode == PricingMode.FixedCost && product.FixedCostCurrency.HasValue)
 {
     var fiatRates = await exchangeRateService.GetFiatTryRatesAsync(
-        [product.FixedPriceCurrency.Value], cancellationToken);
-    fixedCurrencyRate = fiatRates.GetValueOrDefault(product.FixedPriceCurrency.Value);
+        [product.FixedCostCurrency.Value], cancellationToken);
+    fixedCurrencyRate = fiatRates.GetValueOrDefault(product.FixedCostCurrency.Value);
 }
 
 (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
     product.PricingMode,
     product.MetalType, product.Workmanship, product.Purity, product.NetWeight,
     goldRate, silverRate,
-    product.FixedPrice, product.FixedPriceCurrency, fixedCurrencyRate,
+    product.FixedCost, product.FixedCostCurrency, fixedCurrencyRate,
     profitMargin: 0m,   // ProfitMargin is never revealed; use 0 so selling price == cost display
     displayCurrency, currencyRate
 );
@@ -776,9 +780,9 @@ After regeneration, open `angular/src/app/core/api/api-client.ts` and verify:
    serialization.
 2. **`ProductDto.pricingMode` field**: Exists and has the `PricingMode` type.
 3. **`ProductDto.metalType` field**: Exists and has the `MetalType` type.
-4. **`ProductDto.fixedPrice`**: `number | null` or `number | undefined`.
+4. **`ProductDto.fixedCost`**: `number | null` or `number | undefined`.
 5. **`ProductDto.metalRateDisplay`**: Renamed from `goldRateDisplay` in the backend — verify.
-6. **`ProductSummaryDto`**: Has `pricingMode`, `metalType`, `fixedPrice`, `fixedPriceCurrency`.
+6. **`ProductSummaryDto`**: Has `pricingMode`, `metalType`, `fixedCost`, `fixedCostCurrency`.
 7. **`TenantCategorySettingDto.defaultPricingMode`**: Present.
 
 > If the backend uses `System.Text.Json` without `[JsonConverter(typeof(JsonStringEnumConverter))]`
@@ -797,7 +801,7 @@ After regeneration, open `angular/src/app/core/api/api-client.ts` and verify:
 // Inside the reactive form group definition
 metalType:   new FormControl<MetalType>(MetalType.Gold, { nonNullable: true }),
 pricingMode: new FormControl<PricingMode>(PricingMode.MetalRate, { nonNullable: true }),
-fixedPrice:  new FormControl<number | null>(null),
+fixedCost:  new FormControl<number | null>(null),
 ```
 
 **`isFixedCostMode` signal — must be reactive (use `toSignal`, NOT raw `.value`):**
@@ -825,19 +829,19 @@ protected readonly session = inject(SessionStore);
 
 ```ts
 effect(() => {
-  const fixedPrice = this.productForm.controls.fixedPrice;
+  const fixedCost = this.productForm.controls.fixedCost;
   if (this.isFixedCostMode()) {
-    fixedPrice.setValidators([Validators.required, Validators.min(0.01)]);
+    fixedCost.setValidators([Validators.required, Validators.min(0.01)]);
     this.productForm.controls.purity.clearValidators();
     this.productForm.controls.grossWeight.clearValidators();
     this.productForm.controls.netWeight.clearValidators();
     this.productForm.controls.workmanship.clearValidators();
   } else {
-    fixedPrice.clearValidators();
+    fixedCost.clearValidators();
     // restore MetalRate validators
   }
   untracked(() => {
-    fixedPrice.updateValueAndValidity({ emitEvent: false });
+    fixedCost.updateValueAndValidity({ emitEvent: false });
     // updateValueAndValidity on other controls too
   });
 });
@@ -872,7 +876,7 @@ this.productForm.reset({
   isPublic: false,
   metalType: MetalType.Gold, // ADD
   pricingMode: PricingMode.MetalRate, // ADD
-  fixedPrice: null, // ADD
+  fixedCost: null, // ADD
 });
 ```
 
@@ -882,7 +886,7 @@ this.productForm.reset({
 this.productForm.patchValue({
   metalType: product.metalType,
   pricingMode: product.pricingMode,
-  fixedPrice: product.fixedPrice ?? null,
+  fixedCost: product.fixedCost ?? null,
   // ... existing fields
 });
 ```
@@ -909,11 +913,11 @@ Mode-conditional field appending:
 
 ```ts
 if (this.isFixedCostMode()) {
-  formData.append("fixedPrice", String(this.productForm.value.fixedPrice));
+  formData.append("fixedCost", String(this.productForm.value.fixedCost));
   // Do NOT append purity, grossWeight, netWeight, workmanship
 } else {
   // Existing MetalRate field appends
-  // Do NOT append fixedPrice
+  // Do NOT append fixedCost
 }
 ```
 
@@ -957,14 +961,14 @@ if (this.isFixedCostMode()) {
   @if (isFixedCostMode()) {
   <div>
     <p-input-number
-      formControlName="fixedPrice"
+      formControlName="fixedCost"
       [prefix]="session.tenantCurrency() + ' '"
       [minFractionDigits]="2"
       [maxFractionDigits]="2"
       [min]="0.01"
       appInputNumberLocale
     />
-    <app-field-errors for="fixedPrice" [label]="'Product.FixedPrice' | translate" />
+    <app-field-errors for="fixedCost" [label]="'Product.FixedCost' | translate" />
   </div>
 
   <!-- Formula preview panel -->
@@ -1040,7 +1044,7 @@ Locate the component by searching `TenantCategorySettingDto`. The update must:
 
 **Step 20** — Update `angular/src/app/features/products/product-list/product-list.ts` + `.html`
 
-The product list table currently has a `Purity` (karat) column. For FixedPrice products,
+The product list table currently has a `Purity` (karat) column. For FixedCost products,
 `purity` is `null`. Add a display fallback:
 
 ```ts
@@ -1058,6 +1062,29 @@ In the template, the Purity column cell should render `—` for FixedCost produc
 > will sort before MetalRate products in ascending purity sort (SQL NULLs-first). This is
 > acceptable; document this as by-design in a template comment.
 
+**Fixed Cost column in the product list table** — A dedicated "Maliyet" / "Cost" column sits
+between the Net Weight and Price columns. It shows the DB-stored cost basis in the currency it was
+entered (e.g., $300), using the `appCurrency` pipe with `product.fixedCostCurrency`. MetalRate
+products display an em dash (`—`). The Price column remains unchanged: it always shows the
+FX-converted selling price in the tenant's display currency (`product.price | appCurrency: product.currencyCode`).
+
+```html
+<!-- Fixed Cost column header -->
+<th scope="col">{{ t('productList.columnFixedCost') }}</th>
+
+<!-- Fixed Cost column cell -->
+<td class="whitespace-nowrap">
+  @if (product.pricingMode === 'FixedCost' && product.fixedCost != null) { {{ product.fixedCost | appCurrency:
+  $any(product.fixedCostCurrency) }} } @else {
+  <span class="text-surface-400">—</span>
+  }
+</td>
+```
+
+`$any()` is used to cast `fixedCostCurrency` (NSwag nullable enum artifact `FixedCostCurrency2`)
+to satisfy the `appCurrency` pipe's `string | null` parameter. i18n keys:
+`productList.columnFixedCost` → TR: "Maliyet" / EN: "Cost" / DE: "Einstandspreis".
+
 ---
 
 **Step 21** — Add i18n translation keys
@@ -1069,9 +1096,9 @@ Add to `AppTranslations.tr.json`, `AppTranslations.en.json`, and `AppTranslation
 | `Product.PricingMode.MetalRate`             | Metal Hızı Bazlı                                                      | Metal Rate                                                               | Metallkurs-Basiert                                                                    |
 | `Product.PricingMode.FixedCost`             | Sabit Maliyet                                                         | Fixed Cost                                                               | Fester Preis                                                                          |
 | `Product.PricingMode.FixedCostInfo`         | Sabit maliyet modunda karat, ağırlık ve işçilik alanları kaydedilmez. | In fixed cost mode, karat, weight, and workmanship fields are not saved. | Im Festpreismodus werden Karat-, Gewichts- und Verarbeitungsfelder nicht gespeichert. |
-| `Product.FixedPrice`                        | Maliyet Fiyatı                                                        | Cost Price                                                               | Basispreis                                                                            |
+| `Product.FixedCost`                         | Maliyet Fiyatı                                                        | Cost Price                                                               | Basispreis                                                                            |
 | `Product.FixedCostFormula`                  | Maliyet × (1 + Kâr%) = Satış Fiyatı                                   | Cost × (1 + Margin%) = Selling Price                                     | Kosten × (1 + Marge%) = Verkaufspreis                                                 |
-| `Product.Pricing.FixedPriceRequired`        | Sabit maliyet modu için maliyet fiyatı zorunludur.                    | Fixed cost price is required in fixed cost mode.                         | Im Festkosten-Modus ist der Basispreis erforderlich.                                  |
+| `Product.Pricing.FixedCostRequired`         | Sabit maliyet modu için maliyet fiyatı zorunludur.                    | Fixed cost price is required in fixed cost mode.                         | Im Festkosten-Modus ist der Basispreis erforderlich.                                  |
 | `Product.Pricing.MetalRateFieldsRequired`   | Metal hızı modu için saflık, ağırlık ve işçilik zorunludur.           | Purity, weight, and workmanship are required in metal rate mode.         | Im Metallkurs-Modus sind Reinheit, Gewicht und Verarbeitung erforderlich.             |
 | `Product.MetalType.Gold`                    | Altın                                                                 | Gold                                                                     | Gold                                                                                  |
 | `Product.MetalType.Silver`                  | Gümüş                                                                 | Silver                                                                   | Silber                                                                                |
@@ -1083,30 +1110,33 @@ Add to `AppTranslations.tr.json`, `AppTranslations.en.json`, and `AppTranslation
 
 ### Backend
 
-| File                                                                                                                    | Change                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `backend/Domain/Products/PricingMode.cs`                                                                                | **NEW**                                                                                                 |
-| `backend/Domain/Products/MetalType.cs`                                                                                  | **NEW** — `Gold = 0`, `Silver = 1`                                                                      |
-| `backend/Domain/Products/Karat.cs`                                                                                      | Silver fineness constants added (`Silver800`, `Silver835`, `Silver925`, `Silver999`)                    |
-| `backend/Domain/Products/Product.cs`                                                                                    | Nullable fields + 3 new pricing fields (`PricingMode`, `MetalType`, `FixedPrice`, `FixedPriceCurrency`) |
-| `backend/Domain/Products/ProductErrors.cs`                                                                              | 2 new errors (`MetalRateFieldsRequired`, `FixedCostRequired`)                                           |
-| `backend/Domain/TenantCategorySettings/TenantCategorySetting.cs`                                                        | DefaultPricingMode                                                                                      |
-| `backend/Infrastructure/Data/Configurations/ProductConfiguration.cs`                                                    | Remove IsRequired + add 3 new columns (PricingMode, MetalType, FixedPrice/Currency)                     |
-| `backend/Infrastructure/Data/Configurations/TenantCategorySettingsConfiguration.cs`                                     | DefaultPricingMode                                                                                      |
-| `backend/Application/Products/Common/ProductDto.cs`                                                                     | Nullable fields + `MetalType` field + `MetalRateDisplay` (renamed from `GoldRateDisplay`)               |
-| `backend/Application/Products/Common/ProductSummaryDto.cs`                                                              | Nullable fields + `MetalType` field + pricing fields (**previously missing from plan**)                 |
-| `backend/Application/Products/Common/ProductEnrichment.cs`                                                              | `CalculateFixedDisplayPrice` + `CalculatePrice` unified method                                          |
-| `backend/Application/Products/Common/ProductQueryExtensions.cs`                                                         | `GetFiatRatesForFixedPriceProductsAsync` helper                                                         |
-| `backend/Application/Common/Interfaces/Services/IExchangeRateService.cs`                                                | `GetFiatTryRatesAsync`                                                                                  |
-| `backend/Infrastructure/Services/ExchangeRate/ExchangeRateService.cs`                                                   | Implement `GetFiatTryRatesAsync`                                                                        |
-| `backend/Application/Products/CreateProduct/CreateProductCommand.cs` + Validator                                        | Nullable fields + FixedPrice logic                                                                      |
-| `backend/Application/Products/UpdateProduct/UpdateProductCommand.cs` + Validator                                        | Same + mode-transition clearing                                                                         |
-| `backend/Application/Products/GetProducts/GetProductsQuery.cs`                                                          | Sort expression + enrichment rewrite                                                                    |
-| `backend/Application/Products/GetById/GetProductByIdQuery.cs`                                                           | PricingMode branch for price calculation                                                                |
-| `backend/Application/Products/GetByShortCode/GetProductByShortCodeQuery.cs`                                             | PricingMode branch; structural absence of confidential fields                                           |
-| `backend/Application/TenantCategorySettings/Common/TenantCategorySettingDto.cs`                                         | DefaultPricingMode                                                                                      |
-| `backend/Application/TenantCategorySettings/UpdateTenantCategorySetting/UpdateTenantCategorySettings.cs`                | DefaultPricingMode                                                                                      |
-| `backend/Application/TenantCategorySettings/UpdateTenantCategorySetting/UpdateTenantCategorySettingCommandValidator.cs` | IsInEnum                                                                                                |
+| File                                                                                                                    | Change                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `backend/Domain/Products/PricingMode.cs`                                                                                | **NEW**                                                                                                |
+| `backend/Domain/Products/MetalType.cs`                                                                                  | **NEW** — `Gold = 0`, `Silver = 1`                                                                     |
+| `backend/Domain/Products/Karat.cs`                                                                                      | Silver fineness constants added (`Silver800`, `Silver835`, `Silver925`, `Silver999`)                   |
+| `backend/Domain/Products/Product.cs`                                                                                    | Nullable fields + 3 new pricing fields (`PricingMode`, `MetalType`, `FixedCost`, `FixedCostCurrency`)  |
+| `backend/Domain/Products/ProductErrors.cs`                                                                              | 2 new errors (`MetalRateFieldsRequired`, `FixedCostRequired`)                                          |
+| `backend/Domain/TenantCategorySettings/TenantCategorySetting.cs`                                                        | DefaultPricingMode                                                                                     |
+| `backend/Infrastructure/Data/Configurations/ProductConfiguration.cs`                                                    | Remove IsRequired + add 3 new columns (PricingMode, MetalType, FixedCost/Currency)                     |
+| `backend/Infrastructure/Data/Configurations/ExchangeRateConfiguration.cs`                                               | Removed dead `(CurrencyCode, QueryDate)` index; added `IncludeProperties(BuyingPrice)` covering column |
+| `backend/Infrastructure/Data/Configurations/TenantCategorySettingsConfiguration.cs`                                     | DefaultPricingMode                                                                                     |
+| `backend/Application/Products/Common/ProductDto.cs`                                                                     | Nullable fields + `MetalType` field + `MetalRateDisplay` (renamed from `GoldRateDisplay`)              |
+| `backend/Application/Products/Common/ProductSummaryDto.cs`                                                              | Nullable fields + `MetalType` field + pricing fields (**previously missing from plan**)                |
+| `backend/Domain/Products/FixedCostInfo.cs`                                                                              | **NEW** — value object pairing `decimal Cost` + `DisplayCurrency Currency`                             |
+| `backend/Application/Products/Common/PriceCalculationContext.cs`                                                        | **NEW** — immutable rate snapshot for `CalculatePrice`; built once per query, shared across loop       |
+| `backend/Application/Products/Common/ProductEnrichment.cs`                                                              | `CalculateFixedDisplayPrice` + `CalculatePrice` unified 8-parameter method (was 13-param in design)    |
+| `backend/Application/Products/Common/ProductQueryExtensions.cs`                                                         | `GetFiatRatesForFixedCostProductsAsync` helper                                                         |
+| `backend/Application/Common/Interfaces/Services/IExchangeRateService.cs`                                                | `GetFiatTryRatesAsync` + `GetValidatedCurrencyRateAsync` renamed to `GetExchangeRateValidationAsync`   |
+| `backend/Infrastructure/Services/ExchangeRate/ExchangeRateService.cs`                                                   | Implement `GetFiatTryRatesAsync`                                                                       |
+| `backend/Application/Products/CreateProduct/CreateProductCommand.cs` + Validator                                        | Nullable fields + FixedCost logic                                                                      |
+| `backend/Application/Products/UpdateProduct/UpdateProductCommand.cs` + Validator                                        | Same + mode-transition clearing                                                                        |
+| `backend/Application/Products/GetProducts/GetProductsQuery.cs`                                                          | Sort expression + enrichment rewrite                                                                   |
+| `backend/Application/Products/GetById/GetProductByIdQuery.cs`                                                           | PricingMode branch for price calculation                                                               |
+| `backend/Application/Products/GetByShortCode/GetProductByShortCodeQuery.cs`                                             | PricingMode branch; structural absence of confidential fields                                          |
+| `backend/Application/TenantCategorySettings/Common/TenantCategorySettingDto.cs`                                         | DefaultPricingMode                                                                                     |
+| `backend/Application/TenantCategorySettings/UpdateTenantCategorySetting/UpdateTenantCategorySettings.cs`                | DefaultPricingMode                                                                                     |
+| `backend/Application/TenantCategorySettings/UpdateTenantCategorySetting/UpdateTenantCategorySettingCommandValidator.cs` | IsInEnum                                                                                               |
 
 ### Frontend
 
@@ -1125,6 +1155,156 @@ Add to `AppTranslations.tr.json`, `AppTranslations.en.json`, and `AppTranslation
 
 ---
 
+## Post-Implementation Refinements
+
+After the initial implementation, three targeted refactorings were applied to improve type safety,
+readability, and query performance. None of these changes alter behaviour or the API contract.
+
+---
+
+### Refinement 1 — `FixedCostInfo` Value Object
+
+**Problem:** `Product.FixedCost` (`decimal?`) and `Product.FixedCostCurrency` (`DisplayCurrency?`) are
+logically coupled — a monetary amount is meaningless without its currency — but stored as independent
+nullable properties. Command handlers assigned them separately, risking inconsistent state (cost set,
+currency null, or vice versa).
+
+**Solution:** Added `backend/Domain/Products/FixedCostInfo.cs`:
+
+```csharp
+namespace KuyumSmart.Domain.Products;
+
+/// <summary>A monetary amount paired with its currency. Enforces the invariant that
+/// a fixed cost cannot exist without both a value and a currency.</summary>
+public sealed record FixedCostInfo(decimal Cost, DisplayCurrency Currency);
+```
+
+Added a **computed property** on `Product`:
+
+```csharp
+/// <summary>Convenience accessor that combines FixedCost + FixedCostCurrency into a single
+/// value object. Backed by the existing DB columns — no schema change required.</summary>
+[NotMapped]
+public FixedCostInfo? FixedCostInfo
+{
+    get => FixedCost.HasValue && FixedCostCurrency.HasValue
+        ? new(FixedCost.Value, FixedCostCurrency.Value)
+        : null;
+    set { FixedCost = value?.Cost; FixedCostCurrency = value?.Currency; }
+}
+```
+
+- `builder.Ignore(p => p.FixedCostInfo)` added to `ProductConfiguration.cs`
+- `Product.FixedCost` and `Product.FixedCostCurrency` columns are **unchanged** — no migration needed
+- Command handlers now write `product.FixedCostInfo = new FixedCostInfo(cost, currency)` or `= null`
+- DTOs (`ProductDto`, `ProductSummaryDto`) have an `internal [JsonIgnore] FixedCostInfo? FixedCostInfo`
+  computed getter so query handlers can pass it to `CalculatePrice` without raw nullable access
+
+---
+
+### Refinement 2 — `PriceCalculationContext` Parameter Object
+
+**Problem:** `ProductEnrichment.CalculatePrice` had 13 parameters (per the design above in Step 8).
+Query handlers built the same rate variables for every loop iteration — `goldRate`, `silverRate`,
+`currencyRate`, `fxRates` — but passed them as individual scalars, making the call sites verbose
+and the method hard to extend.
+
+**Solution:** Added `backend/Application/Products/Common/PriceCalculationContext.cs`:
+
+```csharp
+namespace KuyumSmart.Application.Products.Common;
+
+/// <summary>Immutable snapshot of all exchange rates needed for price calculation.
+/// Built once per query and reused across all products in the result set.</summary>
+public sealed record PriceCalculationContext(
+    decimal? GoldRate,
+    decimal? SilverRate,
+    decimal? DisplayCurrencyRate,
+    DisplayCurrency DisplayCurrency,
+    IReadOnlyDictionary<DisplayCurrency, decimal?> FxRates
+);
+```
+
+Refactored `CalculatePrice` from 13 parameters down to 8:
+
+```csharp
+/// <summary>Unified price calculation. Branches on PricingMode and MetalType.
+/// FixedCost currency-to-TRY lookup is done internally using ctx.FxRates.</summary>
+public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
+    PricingMode mode,
+    MetalType metalType,
+    decimal? workmanship,
+    Karat? purity,
+    decimal? netWeight,
+    decimal profitMargin,
+    FixedCostInfo? fixedCostInfo,   // replaces: fixedCost, fixedCostCurrency, fixedCurrencyTryRate
+    PriceCalculationContext ctx   // replaces: goldRate, silverRate, displayCurrencyRate, displayCurrency
+)
+```
+
+Query handler call sites (all three handlers):
+
+```csharp
+// Build ONCE before the loop / before the call
+var priceCtx = new PriceCalculationContext(goldRate, silverRate, currencyRate, displayCurrency, fxRates);
+
+// Call site — 8 parameters instead of 13
+(dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
+    dto.PricingMode, dto.MetalType, dto.Workmanship, dto.Purity, dto.NetWeight,
+    dto.ProfitMargin, dto.FixedCostInfo, priceCtx
+);
+```
+
+---
+
+### Refinement 3 — `GetExchangeRateValidationAsync` Rename
+
+**Problem:** `IExchangeRateService.GetValidatedCurrencyRateAsync` was named as if it only worked
+with "currency" rates, but it is called with precious-metal codes (`XAU_TRY`, `XAG_TRY`) as well
+as fiat currency codes (`USD_TRY`). After an intermediate rename to `GetRateValidationAsync`,
+"rate" remained ambiguous in the context of a service that also exposes display-rate APIs.
+
+**Solution:** Renamed to `GetExchangeRateValidationAsync` — "exchange rate" unambiguously covers
+both precious-metal and fiat codes; "Validation" describes the dual-provider cross-validation
+pipeline it runs. Contrast with `GetDisplayRatesAsync` (aggregated UI-ready payload, no provider
+detail) — callers that need full provider/anomaly diagnostics use `GetExchangeRateValidationAsync`;
+callers that need a simple operative price use `GetDisplayRatesAsync`.
+
+Files changed: `IExchangeRateService.cs`, `ExchangeRateService.cs` (implementation + 2 internal
+call sites in `GetDisplayRatesAsync`), `GetHealthQuery.cs` (2 call sites for XAU_TRY and USD_TRY).
+
+---
+
+### Refinement 4 — ExchangeRate Covering Index
+
+**Problem:** `ExchangeRateConfiguration.cs` had **two** indexes:
+
+1. `(Provider, CurrencyCode, QueryDate)` — the primary composite index used by all queries
+2. `(CurrencyCode, QueryDate)` — a standalone index added speculatively; never used by any query
+
+Also, `GetHistoricalAverageAsync` runs an `AVG(BuyingPrice)` aggregate over the composite index
+columns, but `BuyingPrice` was a _key lookup_ column (required a separate RID lookup from the
+non-clustered index). This is a common covering-index oversight.
+
+**Solution:** In `ExchangeRateConfiguration.cs`:
+
+```csharp
+// Before:
+builder.HasIndex(r => new { r.Provider, r.CurrencyCode, r.QueryDate });
+builder.HasIndex(r => new { r.CurrencyCode, r.QueryDate }); // ← REMOVED (dead index)
+
+// After:
+builder
+    .HasIndex(r => new { r.Provider, r.CurrencyCode, r.QueryDate })
+    .IncludeProperties(r => r.BuyingPrice);  // ← covering column for AVG aggregate
+```
+
+Migration `20260321171940_RefactorPriceCalculation` drops the dead index and recreates the
+composite index with `IncludeProperties`. No application code change required — the query
+automatically benefits from the narrower index scan.
+
+---
+
 ## Verification Checklist
 
 - [ ] `dotnet build` → 0 errors
@@ -1132,26 +1312,26 @@ Add to `AppTranslations.tr.json`, `AppTranslations.en.json`, and `AppTranslation
 - [ ] MetalRate product (gold): formula calculates correctly; all fields stored in DB
 - [ ] MetalRate product (silver): formula uses XAG_TRY rate; silver fineness applied; all fields stored
 - [ ] FixedCost product: Purity/GrossWeight/NetWeight/Workmanship null in DB;
-      `FixedPrice` + `FixedPriceCurrency` stored; selling price = `FixedPrice × (1 + ProfitMargin%)`
+      `FixedCost` + `FixedCostCurrency` stored; selling price = `FixedCost × (1 + ProfitMargin%)`
 - [ ] DB CHECK constraint `CK_Products_PricingMode` exists and rejects invalid combinations
 - [ ] MetalRate → FixedCost mode switch on update: old purity/weight/workmanship nulled out in DB
-- [ ] FixedCost → MetalRate mode switch on update: `FixedPrice`/`FixedPriceCurrency` nulled out
-- [ ] Editing an existing FixedCost product's description (no price change) does NOT update `FixedPriceCurrency`
-- [ ] EUR tenant creates FixedCost product → `FixedPriceCurrency = EUR`; tenant switches to TRY →
-      correct TRY amount displayed via EUR_TRY rate; `FixedPriceCurrency` stays EUR
+- [ ] FixedCost → MetalRate mode switch on update: `FixedCost`/`FixedCostCurrency` nulled out
+- [ ] Editing an existing FixedCost product's description (no price change) does NOT update `FixedCostCurrency`
+- [ ] EUR tenant creates FixedCost product → `FixedCostCurrency = EUR`; tenant switches to TRY →
+      correct TRY amount displayed via EUR_TRY rate; `FixedCostCurrency` stays EUR
 - [ ] Product list page with mixed MetalRate + FixedCost items loads without errors
 - [ ] Price sort on product list: mixed MetalRate + FixedCost page sorted correctly by TRY-equivalent in SQL (verify via SQL Server Profiler — `ORDER BY CASE WHEN … END OFFSET/FETCH` visible, no in-memory sort)
 - [ ] `GetProductsQuery` fiat rate fetching handles a page with both USD and EUR FixedCost products
 - [ ] TenantCategorySettings `DefaultPricingMode = FixedCost` → selecting that category in product
       form auto-switches the pricing mode toggle (create mode only, not edit mode)
 - [ ] Pricing mode toggle auto-fill does NOT override existing mode in edit mode
-- [ ] Product form FixedCost mode: karat/weight/workmanship fields hidden; `fixedPrice` input shown
+- [ ] Product form FixedCost mode: karat/weight/workmanship fields hidden; `fixedCost` input shown
       with currency symbol; `computedCost` does not mutate hidden fields
 - [ ] Product form second-open (after close): `pricingMode` resets to `MetalRate`
 - [ ] `pricingMode` and `metalType` sent as numeric values in form data, not as strings
-- [ ] `GET /products/{shortCode}` (public): no `profitMargin`, `fixedPrice`, `fixedPriceCurrency`
+- [ ] `GET /products/{shortCode}` (public): no `profitMargin`, `fixedCost`, `fixedCostCurrency`
       in JSON response for both MetalRate and FixedCost products
-- [ ] `GET /products/{id}` (authenticated): `fixedPrice`, `fixedPriceCurrency`, `pricingMode`, `metalType` all present
+- [ ] `GET /products/{id}` (authenticated): `fixedCost`, `fixedCostCurrency`, `pricingMode`, `metalType` all present
 - [ ] Product list purity column shows `—` for FixedCost products, not `null` or `"0"`
 - [ ] Silver product `metalRateDisplay` shows XAG_TRY rate (not XAU_TRY)
 - [ ] Cross-field validator rejects gold karat (e.g. `Karat.K18`) with `MetalType.Silver` combination
@@ -1164,42 +1344,44 @@ Add to `AppTranslations.tr.json`, `AppTranslations.en.json`, and `AppTranslation
 
 ## Decisions
 
-| Decision                                     | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purity/weight/workmanship in FixedPrice mode | Nullable at DB level; cleared by handler on mode switch; enforced by DB CHECK constraint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `FixedPrice` field name                      | Kept as-is in code; UI label is **"Maliyet Fiyatı"** to clarify it is the cost basis, not the selling price                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `FixedPriceCurrency` snapshot timing         | **Creation only** + on mode-switch to FixedPrice. Never re-snapshotted on unrelated field edits to prevent silent price corruption.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Price sort strategy                          | **DB-level `ORDER BY CASE WHEN` with live rate parameters.** `goldRate` + `silverRate` (from `GetDisplayRatesAsync` 3-tuple) + `GetFiatTryRatesAsync([USD, EUR])` provide TRY conversion factors captured as local `decimal` variables. EF Core translates them as SQL `@parameters` inside a `CASE WHEN` expression — all modes/metal types produce a TRY-equivalent sort key. Full `OFFSET/FETCH` pagination stays in SQL Server. No schema migration, no in-memory loading. `else` branch = TRY (rate 1). Adding a new currency requires one new ternary step + one new rate in `GetFiatTryRatesAsync`. |
-| Multi-currency FixedPrice lists              | `GetFiatTryRatesAsync(IEnumerable)` fetches all needed rates in one call — used for **both** price sort (TRY sort key) and display enrichment (converting FixedPrice to display currency).                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| TenantCategorySettings extras                | `DefaultPricingMode` only — no default price amount                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `DefaultPricingMode` enforcement             | Pre-fill hint only — not enforced server-side. OpenAPI description should document this.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Silver support                               | `MetalType.Silver` uses XAG_TRY from `GetDisplayRatesAsync` 3-tuple; silver fineness constants in `KaratFineness` (`Silver800/835/925/999`); validator enforces MetalType/Karat cross-field consistency                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Backward compatibility                       | None needed — existing products default to `MetalRate` + `Gold` via migration column defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `ProfitMargin` requirement                   | Required for both modes; selling price always applies markup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Public endpoint confidential data            | Structural absence from `GetProductByShortCode`; pricing mode displayed publicly (acceptable — does not reveal cost data)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Public endpoint FixedPrice display price     | Use `profitMargin: 0` internally for public price calculation — cost basis only shown, no markup leaked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Decision                                    | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purity/weight/workmanship in FixedCost mode | Nullable at DB level; cleared by handler on mode switch; enforced by DB CHECK constraint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `FixedCost` field name                      | Kept as-is in code; UI label is **"Maliyet Fiyatı"** to clarify it is the cost basis, not the selling price                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `FixedCostCurrency` currency selection      | **User-selectable** on both create and update (TRY / USD / EUR). The form defaults to the tenant's preferred currency but the user can override it freely. There is no snapshot-only restriction. The tenant-currency fallback in the handler is a safety net for direct API calls that bypass the validator.                                                                                                                                                                                                                                                                                              |
+| Price sort strategy                         | **DB-level `ORDER BY CASE WHEN` with live rate parameters.** `goldRate` + `silverRate` (from `GetDisplayRatesAsync` 3-tuple) + `GetFiatTryRatesAsync([USD, EUR])` provide TRY conversion factors captured as local `decimal` variables. EF Core translates them as SQL `@parameters` inside a `CASE WHEN` expression — all modes/metal types produce a TRY-equivalent sort key. Full `OFFSET/FETCH` pagination stays in SQL Server. No schema migration, no in-memory loading. `else` branch = TRY (rate 1). Adding a new currency requires one new ternary step + one new rate in `GetFiatTryRatesAsync`. |
+| Multi-currency FixedCost lists              | `GetFiatTryRatesAsync(IEnumerable)` fetches all needed rates in one call — used for **both** price sort (TRY sort key) and display enrichment (converting FixedCost to display currency).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| TenantCategorySettings extras               | `DefaultPricingMode` only — no default price amount                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `DefaultPricingMode` enforcement            | Pre-fill hint only — not enforced server-side. OpenAPI description should document this.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Silver support                              | `MetalType.Silver` uses XAG_TRY from `GetDisplayRatesAsync` 3-tuple; silver fineness constants in `KaratFineness` (`Silver800/835/925/999`); validator enforces MetalType/Karat cross-field consistency                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Backward compatibility                      | None needed — existing products default to `MetalRate` + `Gold` via migration column defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `FixedCostInfo` as computed property        | Implemented as a computed getter/setter on `Product` backed by existing `FixedCost` + `FixedCostCurrency` columns. No EF owned-entity navigation, no schema migration. `builder.Ignore(p => p.FixedCostInfo)` in `ProductConfiguration` prevents EF from mapping the computed property itself.                                                                                                                                                                                                                                                                                                             |
+| `ProfitMargin` requirement                  | Required for both modes; selling price always applies markup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Public endpoint confidential data           | Structural absence from `GetProductByShortCode`; pricing mode displayed publicly (acceptable — does not reveal cost data)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Public endpoint FixedCost display price     | Use `profitMargin: 0` internally for public price calculation — cost basis only shown, no markup leaked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ---
 
 ## Notes
 
-- `GetProductByShortCode` public endpoint never populates `ProfitMargin`, `FixedPrice`, or
-  `FixedPriceCurrency` regardless of who the caller is. This is a design decision, not a runtime
+- `GetProductByShortCode` public endpoint never populates `ProfitMargin`, `FixedCost`, or
+  `FixedCostCurrency` regardless of who the caller is. This is a design decision, not a runtime
   filter — avoids exposing cost/margin data publicly.
 - The `isOwner` flag on `ProductDto` is retained for UI purposes (edit button visibility) but
   must not be used to gate confidential pricing fields.
-- `FixedPriceCurrency` is snapshotted **only at creation time** (or on mode transition to FixedPrice).
-  Updating an existing FixedPrice product's description or state does NOT change `FixedPriceCurrency`.
-  This protects against silent price corruption when the tenant's preferred currency changes between saves.
+- `FixedCostCurrency` is **user-selectable** on both create and update (TRY / USD / EUR). The
+  form defaults to the tenant's preferred currency but the user can change it. The backend validator
+  requires `FixedCostCurrency` for FixedCost mode; the handler also falls back to `product.FixedCostCurrency`
+  and then `tenant.PreferredCurrency` as a safety net.
 - Price sort is **DB-level `ORDER BY CASE WHEN`**: live `goldRate` (already fetched for display)
   and `GetFiatTryRatesAsync([USD, EUR])` rates are captured as local `decimal` variables before
   the EF query. EF Core translates them as SQL `@parameters` in a `CASE WHEN` expression —
   MetalRate/Gold products sort by `(Workmanship + KaratFineness) × NetWeight × goldRate × markup`
   converted to TRY; MetalRate/Silver products use `silverRate` instead; FixedCost products sort
-  by `FixedPrice × fxRate × markup` also in TRY. All modes/metal types share the same monetary
+  by `FixedCost × fxRate × markup` also in TRY. All modes/metal types share the same monetary
   unit in `ORDER BY`, so `OFFSET/FETCH` pagination stays in SQL Server. No in-memory loading,
   no schema migration. `GetFiatTryRatesAsync` is reused for the enrichment loop's display
   price calculation — a single fetch serves both purposes.
 - The DB CHECK constraint `CK_Products_PricingMode` is the last line of defence. It will reject
   any write that violates the field invariant (e.g., a MetalRate product with a non-null
-  `FixedPrice`), even if the handler logic has a bug.
+  `FixedCost`), even if the handler logic has a bug.

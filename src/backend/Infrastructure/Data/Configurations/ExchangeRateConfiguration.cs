@@ -8,8 +8,6 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
 {
     public void Configure(EntityTypeBuilder<ExchangeRate> builder)
     {
-        builder.ToTable("ExchangeRates");
-
         // Primary key - Identity column
         builder.Property(r => r.Id).ValueGeneratedOnAdd();
 
@@ -27,17 +25,18 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         builder.Property(r => r.RateDate).IsRequired();
         builder.Property(r => r.QueryDate).IsRequired();
 
-        // Composite index for GetLatestRateAsync query pattern:
-        // WHERE Provider = @p AND CurrencyCode = @c ORDER BY QueryDate DESC
-        // Column order matters: equality filters first, then sort column
-        builder.HasIndex(r => new
-        {
-            r.Provider,
-            r.CurrencyCode,
-            r.QueryDate,
-        });
-
-        // Individual index for potential CurrencyCode-only queries
-        builder.HasIndex(r => new { r.CurrencyCode, r.QueryDate });
+        // Composite covering index for all rate-lookup query patterns:
+        //   GetLatestRateAsync:       WHERE Provider = @p AND CurrencyCode = @c ORDER BY QueryDate DESC
+        //   GetHistoricalAverageAsync: WHERE Provider = @p AND CurrencyCode = @c AND QueryDate >= @cutoff
+        //                              → AVG(BuyingPrice) — BuyingPrice included to avoid key lookups
+        // Column order matters: equality filters first, then sort/range column.
+        builder
+            .HasIndex(r => new
+            {
+                r.Provider,
+                r.CurrencyCode,
+                r.QueryDate,
+            })
+            .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
     }
 }

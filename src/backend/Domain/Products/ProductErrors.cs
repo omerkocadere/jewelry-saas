@@ -48,9 +48,9 @@ public static class ProductErrors
         "SuperAdmin cannot update products. Only store managers can manage their own products."
     );
 
-    public static readonly Error FixedPriceRequired = Error.Validation(
-        "Product.Pricing.FixedPriceRequired",
-        "Fixed price is required when pricing mode is FixedPrice."
+    public static readonly Error FixedCostRequired = Error.Validation(
+        "Product.Pricing.FixedCostRequired",
+        "Fixed cost is required when pricing mode is FixedCost."
     );
 
     public static readonly Error MetalRateFieldsRequired = Error.Validation(

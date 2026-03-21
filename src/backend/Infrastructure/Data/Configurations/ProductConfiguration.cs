@@ -31,11 +31,14 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
         builder.Property(p => p.Workmanship).HasPrecision(5, 3).IsRequired(false);
 
-        // FixedPrice: cost basis in FixedPriceCurrency (maliyet fiyatı); null in WeightBased mode
-        builder.Property(p => p.FixedPrice).HasPrecision(18, 2);
+        // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in MetalRate mode
+        builder.Property(p => p.FixedCost).HasPrecision(18, 2).IsRequired(false);
 
-        // FixedPriceCurrency: currency of FixedPrice, copied from tenant at creation; null in WeightBased mode
-        builder.Property(p => p.FixedPriceCurrency).HasConversion<int>();
+        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in MetalRate mode
+        builder.Property(p => p.FixedCostCurrency).HasConversion<int>().IsRequired(false);
+
+        // FixedCostInfo is a computed domain property backed by FixedCost + FixedCostCurrency — not a column.
+        builder.Ignore(p => p.FixedCostInfo);
 
         // ProfitMargin: percentage (e.g., 15.00 for 15%), 2 decimal precision
         // precision(6,2): up to 9999.99 — 4 integer + 2 decimal digits (validator: [0, 10000))

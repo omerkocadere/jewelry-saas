@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Infrastructure.Services.Label;
 using QuestPDF.Companion;
@@ -71,7 +72,7 @@ Product[] products =
     {
         Code = "FXD-006",
         PricingMode = PricingMode.FixedCost,
-        FixedPrice = 4500m,
+        FixedCostInfo = new FixedCostInfo(4500m, DisplayCurrency.TRY),
         ProfitMargin = 20m,
         Store = new() { Name = "Güneş Kuyumculuk" },
     },

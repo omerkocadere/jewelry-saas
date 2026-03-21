@@ -35,7 +35,7 @@ public class ExchangeRateService(
 
     private ExchangeRateOptions Options => options.Value;
 
-    public async Task<Result<CurrencyValidationResult>> GetValidatedCurrencyRateAsync(
+    public async Task<Result<CurrencyValidationResult>> GetExchangeRateValidationAsync(
         CurrencyCode currencyCode,
         CancellationToken cancellationToken = default
     )
@@ -130,15 +130,19 @@ public class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        // Phase 1 — infrastructure: did the DB/provider call succeed at all?
-        var goldValidation = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
-        var silverValidation = await GetValidatedCurrencyRateAsync(CurrencyCode.XAG_TRY, cancellationToken);
+        var goldValidation = await GetExchangeRateValidationAsync(CurrencyCode.XAU_TRY, cancellationToken);
+        var silverValidation = await GetExchangeRateValidationAsync(CurrencyCode.XAG_TRY, cancellationToken);
 
-        // Phase 2 — business validity: IsValidForOperations=false means providers disagree, stale, or anomaly.
-        var metalRates = new Dictionary<MetalType, Result<decimal>>
+        var metalRates = new Dictionary<MetalType, decimal?>
         {
-            [MetalType.Gold] = ToMetalRate(goldValidation),
-            [MetalType.Silver] = ToMetalRate(silverValidation),
+            [MetalType.Gold] =
+                goldValidation.IsSuccess && goldValidation.Value.IsValidForOperations
+                    ? goldValidation.Value.Price
+                    : null,
+            [MetalType.Silver] =
+                silverValidation.IsSuccess && silverValidation.Value.IsValidForOperations
+                    ? silverValidation.Value.Price
+                    : null,
         };
 
         if (currency == DisplayCurrency.TRY)
@@ -148,7 +152,7 @@ public class ExchangeRateService(
         return new DisplayRatesResult(metalRates, FiatRate: currencyResult.IsSuccess ? currencyResult.Value : null);
     }
 
-    public async Task<Dictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
+    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
         IEnumerable<DisplayCurrency> currencies,
         CancellationToken cancellationToken = default
     )
@@ -186,23 +190,6 @@ public class ExchangeRateService(
         return fallbackRate is not null && fallbackRate.QueryDate >= freshnessThreshold
             ? Result.Success(fallbackRate.SellingPrice)
             : Result.Failure<decimal>(ExchangeRateErrors.CurrencyRateNotFound(currencyCode));
-    }
-
-    /// <summary>
-    /// Converts a validated <see cref="CurrencyValidationResult"/> wrapper to a scalar
-    /// <see cref="Result{T}"/> rate value. Extracts the validated buying price when
-    /// <see cref="CurrencyValidationResult.IsValidForOperations"/> is true, otherwise returns
-    /// <see cref="ExchangeRateErrors.InvalidData"/>.
-    /// </summary>
-    private static Result<decimal> ToMetalRate(Result<CurrencyValidationResult> validation)
-    {
-        if (validation.IsFailure)
-            return Result.Failure<decimal>(validation.Error);
-
-        if (validation.Value is { IsValidForOperations: true, Price: decimal price })
-            return Result.Success(price);
-
-        return Result.Failure<decimal>(ExchangeRateErrors.InvalidData);
     }
 
     /// <summary>

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260321070311_InitialCreate")]
+    [Migration("20260321122041_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -255,11 +255,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<decimal?>("FixedPrice")
+                    b.Property<decimal?>("FixedCost")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int?>("FixedPriceCurrency")
+                    b.Property<int?>("FixedCostCurrency")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("GrossWeight")
@@ -279,6 +279,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
+
+                    b.Property<int>("MetalType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal?>("NetWeight")
                         .HasPrecision(9, 3)

@@ -15,7 +15,7 @@ public enum PricingMode
     /// <summary>
     /// Price is derived from a fixed cost basis (maliyet fiyatı) in the tenant's preferred currency,
     /// snapshotted at product creation time. No metal rate or weight fields are used.
-    /// Formula: FixedPrice × (1 + ProfitMargin%)
+    /// Formula: FixedCost × (1 + ProfitMargin%)
     /// </summary>
     FixedCost = 1,
 }

@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260321084600_AddMetalTypeToProduct")]
-    partial class AddMetalTypeToProduct
+    [Migration("20260321173209_AddSellingPriceToExchangeRateIndex")]
+    partial class AddSellingPriceToExchangeRateIndex
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -117,11 +117,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CurrencyCode", "QueryDate");
-
                     b.HasIndex("Provider", "CurrencyCode", "QueryDate");
 
-                    b.ToTable("ExchangeRates", (string)null);
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Provider", "CurrencyCode", "QueryDate"), new[] { "BuyingPrice", "SellingPrice" });
+
+                    b.ToTable("ExchangeRates");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
@@ -255,11 +255,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<decimal?>("FixedPrice")
+                    b.Property<decimal?>("FixedCost")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int?>("FixedPriceCurrency")
+                    b.Property<int?>("FixedCostCurrency")
                         .HasColumnType("int");
 
                     b.Property<decimal?>("GrossWeight")
