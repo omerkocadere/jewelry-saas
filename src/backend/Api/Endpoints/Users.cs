@@ -10,6 +10,7 @@ using KuyumSmart.Application.Users.GetProfile;
 using KuyumSmart.Application.Users.Register;
 using KuyumSmart.Application.Users.ResetPassword;
 using KuyumSmart.Application.Users.Update;
+using KuyumSmart.Application.Users.UpdateLanguage;
 using KuyumSmart.Application.Users.UpdateProfile;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -57,6 +58,12 @@ public class Users : EndpointGroupBase
         groupBuilder.MapPost(Logout, "logout").AllowAnonymous();
 
         groupBuilder.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent).RequireAuthorization();
+
+        groupBuilder
+            .MapPatch(UpdateLanguage, "language")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization();
 
         groupBuilder
             .MapGet(GetUsersByTenant, "tenant/{tenantId}")
@@ -124,6 +131,15 @@ public class Users : EndpointGroupBase
     [EndpointSummary("Update current user profile")]
     [EndpointDescription("Updates the current user's profile information.")]
     private static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    [EndpointName(nameof(UpdateLanguage))]
+    [EndpointSummary("Update current user's preferred language")]
+    [EndpointDescription("Updates only the preferred display language without requiring full profile data.")]
+    private static async Task<IResult> UpdateLanguage(UpdateUserLanguageCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

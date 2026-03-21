@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
@@ -26,8 +28,9 @@ public static class ProductEnrichment
     /// Returns (0, TRY) when the gold rate is unavailable.
     /// </summary>
     public static (decimal Price, DisplayCurrency Currency) CalculateDisplayPrice(
-        decimal cost,
-        decimal weightInGrams,
+        decimal workmanship,
+        Karat purity,
+        decimal netWeight,
         decimal? goldRate,
         decimal profitMargin,
         DisplayCurrency currency,
@@ -37,7 +40,8 @@ public static class ProductEnrichment
         if (!goldRate.HasValue)
             return (0m, DisplayCurrency.TRY);
 
-        var tryPrice = Math.Round(cost * weightInGrams * goldRate.Value * (1 + profitMargin / 100m), 2);
+        var cost = workmanship + KaratFineness.GetFineness(purity);
+        var tryPrice = Math.Round(cost * netWeight * goldRate.Value * (1 + profitMargin / 100m), 2);
         return ConvertToDisplayCurrency(tryPrice, currency, currencyRate);
     }
 

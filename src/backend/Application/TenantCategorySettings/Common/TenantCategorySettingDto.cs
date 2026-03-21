@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Application.TenantCategorySettings.Common;
 
 /// <summary>
@@ -16,4 +18,9 @@ public sealed record TenantCategorySettingDto
     /// If null, the category's default profit margin should be used.
     /// </summary>
     public decimal? ProfitMargin { get; init; }
+
+    /// <summary>
+    /// The default pricing mode for products in this category.
+    /// </summary>
+    public PricingMode DefaultPricingMode { get; init; }
 }

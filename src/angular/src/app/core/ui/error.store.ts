@@ -1,6 +1,13 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { ProblemDetails } from '../api/api-client';
 
+/** Shape of each item in the custom ValidationError extensions array emitted by the backend. */
+interface ValidationErrorItem {
+  code?: string;
+  developerMessage?: string;
+  type?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -28,7 +35,7 @@ export class ErrorStore {
   /**
    * Set errors from already parsed error body (e.g., from Blob parsing in interceptor).
    * Parses top-level 'errors' property which can be:
-   * - Array format: [{ code, description, type }] (custom ValidationError)
+   * - Array format: [{ code, developerMessage, type }] (custom ValidationError)
    * - Dictionary format: { "FieldName": ["Error 1"] } (.NET ModelState)
    * Accepts Partial to handle incomplete error responses gracefully.
    */
@@ -60,26 +67,22 @@ export class ErrorStore {
     return [this.getFallbackMessage(problemDetails)];
   }
 
-  // Handles format: { errors: [{ code, description, type }] }
+  // Handles format: { errors: [{ code, developerMessage, type }] }
   private tryParseExtensionErrors(problemDetails: Partial<ProblemDetails>): string[] {
-    const errors = (problemDetails as any)?.errors;
-    if (!Array.isArray(errors)) {
-      return [];
-    }
+    const rawErrors = problemDetails['errors'] as unknown;
+    if (!Array.isArray(rawErrors)) return [];
 
-    return errors
-      .map((err: any) => err.description || err.code)
+    return (rawErrors as ValidationErrorItem[])
+      .map((err) => err.developerMessage || err.code)
       .filter((msg): msg is string => !!msg);
   }
 
   // Handles format: { "FieldName": ["Error 1", "Error 2"] } - .NET ModelState
   private tryParseDictionaryErrors(problemDetails: Partial<ProblemDetails>): string[] {
-    const errors = (problemDetails as any)?.errors;
-    if (!errors || Array.isArray(errors) || typeof errors !== 'object') {
-      return [];
-    }
+    const rawErrors = problemDetails['errors'] as unknown;
+    if (!rawErrors || Array.isArray(rawErrors) || typeof rawErrors !== 'object') return [];
 
-    return Object.values(errors)
+    return Object.values(rawErrors as Record<string, string[]>)
       .filter((val): val is string[] => Array.isArray(val))
       .flat();
   }

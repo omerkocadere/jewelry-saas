@@ -20,6 +20,17 @@
 
 ---
 
+## 📚 Terminology Standard (Products)
+
+- **Karat**: Product grade/classification (`8K`, `14K`, `22K`)
+- **Purity**: Existing domain/API field name that stores karat grade (`Product.Purity`)
+- **Fineness**: Decimal coefficient used in formulas (`0.333`, `0.585`, `0.916`)
+- **Fineness Mark (‰)**: Hallmark value in per-mille (`333`, `585`, `916`)
+
+Use these terms consistently in code identifiers, comments, and UI formula labels.
+
+---
+
 ## 📦 Technology Stack
 
 ### Backend

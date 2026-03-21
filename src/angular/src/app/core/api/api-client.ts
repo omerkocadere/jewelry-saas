@@ -38,8 +38,9 @@ export interface IProductsClient {
      * Create a new product
      * @param code (optional) 
      * @param purity (optional) 
-     * @param weightInGrams (optional) 
-     * @param cost (optional) 
+     * @param grossWeight (optional) 
+     * @param netWeight (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -49,7 +50,7 @@ export interface IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -59,8 +60,9 @@ export interface IProductsClient {
      * Update an existing product (including images)
      * @param code (optional) 
      * @param purity (optional) 
-     * @param weightInGrams (optional) 
-     * @param cost (optional) 
+     * @param grossWeight (optional) 
+     * @param netWeight (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -72,7 +74,7 @@ export interface IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
     /**
      * Move product to trash (soft delete)
      * @return No Content
@@ -312,8 +314,9 @@ export class ProductsClient implements IProductsClient {
      * Create a new product
      * @param code (optional) 
      * @param purity (optional) 
-     * @param weightInGrams (optional) 
-     * @param cost (optional) 
+     * @param grossWeight (optional) 
+     * @param netWeight (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -323,7 +326,7 @@ export class ProductsClient implements IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -336,14 +339,18 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'purity' cannot be null.");
         else if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
-        if (weightInGrams === null)
-            throw new globalThis.Error("The parameter 'weightInGrams' cannot be null.");
-        else if (weightInGrams !== undefined)
-            content_ += encodeURIComponent("weightInGrams") + "=" + encodeURIComponent("" + weightInGrams) + "&";
-        if (cost === null)
-            throw new globalThis.Error("The parameter 'cost' cannot be null.");
-        else if (cost !== undefined)
-            content_ += encodeURIComponent("cost") + "=" + encodeURIComponent("" + cost) + "&";
+        if (grossWeight === null)
+            throw new globalThis.Error("The parameter 'grossWeight' cannot be null.");
+        else if (grossWeight !== undefined)
+            content_ += encodeURIComponent("grossWeight") + "=" + encodeURIComponent("" + grossWeight) + "&";
+        if (netWeight === null)
+            throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
+        else if (netWeight !== undefined)
+            content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
+        if (workmanship === null)
+            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
+        else if (workmanship !== undefined)
+            content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -515,8 +522,9 @@ export class ProductsClient implements IProductsClient {
      * Update an existing product (including images)
      * @param code (optional) 
      * @param purity (optional) 
-     * @param weightInGrams (optional) 
-     * @param cost (optional) 
+     * @param grossWeight (optional) 
+     * @param netWeight (optional) 
+     * @param workmanship (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -528,7 +536,7 @@ export class ProductsClient implements IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, weightInGrams?: number | undefined, cost?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -544,14 +552,18 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'purity' cannot be null.");
         else if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
-        if (weightInGrams === null)
-            throw new globalThis.Error("The parameter 'weightInGrams' cannot be null.");
-        else if (weightInGrams !== undefined)
-            content_ += encodeURIComponent("weightInGrams") + "=" + encodeURIComponent("" + weightInGrams) + "&";
-        if (cost === null)
-            throw new globalThis.Error("The parameter 'cost' cannot be null.");
-        else if (cost !== undefined)
-            content_ += encodeURIComponent("cost") + "=" + encodeURIComponent("" + cost) + "&";
+        if (grossWeight === null)
+            throw new globalThis.Error("The parameter 'grossWeight' cannot be null.");
+        else if (grossWeight !== undefined)
+            content_ += encodeURIComponent("grossWeight") + "=" + encodeURIComponent("" + grossWeight) + "&";
+        if (netWeight === null)
+            throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
+        else if (netWeight !== undefined)
+            content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
+        if (workmanship === null)
+            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
+        else if (workmanship !== undefined)
+            content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -2595,6 +2607,11 @@ export interface IUsersClient {
      */
     logout(): Observable<void>;
     /**
+     * Update current user's preferred language
+     * @return No Content
+     */
+    updateLanguage(body: UpdateUserLanguageCommand): Observable<void>;
+    /**
      * Get users for specific tenant
      * @return OK
      */
@@ -3535,6 +3552,79 @@ export class UsersClient implements IUsersClient {
             let result400: any = null;
             result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Update current user's preferred language
+     * @return No Content
+     */
+    updateLanguage(body: UpdateUserLanguageCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Users/language";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("patch", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processUpdateLanguage(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processUpdateLanguage(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processUpdateLanguage(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -5186,8 +5276,9 @@ export interface CategoryDto {
 export interface CreateProductCommand {
     code: string;
     purity: Karat;
-    weightInGrams: number;
-    cost: number;
+    grossWeight: number;
+    netWeight: number;
+    workmanship: number;
     profitMargin: number;
     description?: string | null;
     categoryId: number;
@@ -5331,7 +5422,6 @@ export interface ForgotPasswordRequest {
 
 export interface GenerateProductLabelsCommand {
     productIds: number[];
-    includePrice: boolean;
     labelType: LabelType;
     sheetSize: LabelSheetSize;
 
@@ -5489,8 +5579,9 @@ export interface ProductDto {
     id: number;
     code: string;
     purity: Karat;
-    weightInGrams: number;
-    cost: number;
+    grossWeight: number;
+    netWeight: number;
+    workmanship: number;
     categoryId: number;
     categoryName: string;
     state: ProductState;
@@ -5530,8 +5621,9 @@ export interface ProductSummaryDto {
     id: number;
     code: string;
     purity: Karat;
-    weightInGrams: number;
-    cost: number;
+    grossWeight: number;
+    netWeight: number;
+    workmanship: number;
     profitMargin: number;
     categoryId: number;
     categoryName: string;
@@ -5754,8 +5846,9 @@ export interface UndoCancellationCommand {
 export interface UpdateProductCommand {
     code: string;
     purity: Karat;
-    weightInGrams: number;
-    cost: number;
+    grossWeight: number;
+    netWeight: number;
+    workmanship: number;
     profitMargin: number;
     description?: string | null;
     categoryId: number;
@@ -5814,6 +5907,12 @@ export interface UpdateUserCommand {
     phoneNumber: string | null;
     email: string;
     role: string;
+
+    [key: string]: any;
+}
+
+export interface UpdateUserLanguageCommand {
+    language: string;
 
     [key: string]: any;
 }

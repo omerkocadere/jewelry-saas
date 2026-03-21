@@ -7,13 +7,38 @@ public class ProductSummaryDto
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public Karat Purity { get; set; }
-    public decimal WeightInGrams { get; set; }
+
+    /// <summary>Determines how the selling price is calculated.</summary>
+    public PricingMode PricingMode { get; set; }
+    public MetalType MetalType { get; set; }
+
+    /// <summary>Gold karat purity. Null for FixedCost products.</summary>
+    public Karat? Purity { get; set; }
+
+    /// <summary>Physical scale weight in grams (tartı ağırlığı). Shown on labels. Null for FixedCost products.</summary>
+    public decimal? GrossWeight { get; set; }
+
+    /// <summary>Net weight in grams used for all calculations (price, pure-gold grams). Null for FixedCost products.</summary>
+    public decimal? NetWeight { get; set; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
+    /// Workmanship (işçilik katsayısı) stored in the database.
+    /// Computed Cost = Workmanship + KaratFineness.GetFineness(Purity).
+    /// Null for FixedCost products.
     /// </summary>
-    public decimal Cost { get; set; }
+    public decimal? Workmanship { get; set; }
+
+    /// <summary>
+    /// Fixed cost basis (maliyet fiyatı) in <see cref="FixedCostCurrency"/>.
+    /// Null for MetalRate products.
+    /// </summary>
+    public decimal? FixedCost { get; set; }
+
+    /// <summary>
+    /// Currency in which <see cref="FixedCost"/> is denominated.
+    /// Null for MetalRate products.
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; set; }
 
     /// <summary>
     /// Profit margin percentage (e.g., 15.00 for 15% markup).

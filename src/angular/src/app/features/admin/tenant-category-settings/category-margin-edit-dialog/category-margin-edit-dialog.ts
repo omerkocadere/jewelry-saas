@@ -8,6 +8,7 @@ import {
 } from '@core/api/api-client';
 import { ToastHelper } from '@core/services';
 import { injectT } from '@core/i18n';
+import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -22,6 +23,7 @@ import { combineLatest, finalize } from 'rxjs';
     DialogModule,
     ButtonModule,
     InputNumberModule,
+    InputNumberLocaleDirective,
     MessageModule,
     DialogHeaderComponent,
   ],

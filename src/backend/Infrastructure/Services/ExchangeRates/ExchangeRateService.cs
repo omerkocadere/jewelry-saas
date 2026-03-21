@@ -1,21 +1,11 @@
 using System.Diagnostics;
 using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace KuyumSmart.Infrastructure.Services;
-
-/// <summary>
-/// Internal result type for operational validity determination.
-/// </summary>
-internal record ValidationDecision(
-    bool IsValid,
-    decimal? Price,
-    Provider PreferredProvider,
-    bool FallbackMode,
-    string? RejectionReason
-);
+namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
 /// <summary>
 /// Exchange rate validation service with multi-provider cross-validation.
@@ -34,9 +24,18 @@ public class ExchangeRateService(
     IOptionsSnapshot<ExchangeRateOptions> options
 ) : IExchangeRateService
 {
+    /// <summary>Internal result type for operational validity determination.</summary>
+    private sealed record ValidationDecision(
+        bool IsValid,
+        decimal? Price,
+        Provider PreferredProvider,
+        bool FallbackMode,
+        string? RejectionReason
+    );
+
     private ExchangeRateOptions Options => options.Value;
 
-    public async Task<Result<CurrencyValidationResult>> GetValidatedCurrencyRateAsync(
+    public async Task<Result<CurrencyValidationResult>> GetExchangeRateValidationAsync(
         CurrencyCode currencyCode,
         CancellationToken cancellationToken = default
     )
@@ -48,11 +47,41 @@ public class ExchangeRateService(
         // Fetch raw data from both providers
         var haremRate = await GetLatestRateAsync(Provider.Harem, currencyCode, cancellationToken);
         var altinkaynakRate = await GetLatestRateAsync(Provider.Altinkaynak, currencyCode, cancellationToken);
-        var historicalAverage = await GetHistoricalAverageAsync(currencyCode, historicalCutoff, cancellationToken);
+
+        // Historical average baseline: each provider is evaluated against its OWN history
+        // (self-consistency check — "is this rate consistent with my own recent past?").
+        //
+        // Harem is the primary source. When Harem is fresh it is always used directly;
+        // Altinkaynak is strictly a fallback (used only when Harem is unavailable).
+        // Therefore:
+        //   - Harem history:      fetch when Harem rate is fresh (anomaly check needed to trust it).
+        //   - Altinkaynak history: fetch ONLY when Harem is NOT fresh — i.e., the fallback path.
+        //     When Harem is healthy, Altinkaynak's status never drives the operational decision,
+        //     so its history would be unused and is an unnecessary DB round-trip.
+        //
+        // priceDifference is still calculated below for dashboard telemetry but does NOT block
+        // operations when Harem is valid — an Altinkaynak glitch should not reject good Harem data.
+        bool haremIsFresh = haremRate is not null && haremRate.QueryDate >= freshnessThreshold;
+        bool altinkaynakIsFresh = altinkaynakRate is not null && altinkaynakRate.QueryDate >= freshnessThreshold;
+
+        decimal? haremHistoricalAvg = haremIsFresh
+            ? await GetHistoricalAverageAsync(Provider.Harem, currencyCode, historicalCutoff, cancellationToken)
+            : null;
+
+        // Only needed in the fallback scenario — skip in the common Harem-healthy path.
+        decimal? altinkaynakHistoricalAvg =
+            altinkaynakIsFresh && !haremIsFresh
+                ? await GetHistoricalAverageAsync(
+                    Provider.Altinkaynak,
+                    currencyCode,
+                    historicalCutoff,
+                    cancellationToken
+                )
+                : null;
 
         // Evaluate provider statuses
-        var haremStatus = EvaluateProviderStatus(haremRate, freshnessThreshold, historicalAverage);
-        var altinkaynakStatus = EvaluateProviderStatus(altinkaynakRate, freshnessThreshold, historicalAverage);
+        var haremStatus = EvaluateProviderStatus(haremRate, freshnessThreshold, haremHistoricalAvg);
+        var altinkaynakStatus = EvaluateProviderStatus(altinkaynakRate, freshnessThreshold, altinkaynakHistoricalAvg);
 
         logger.LogDebug(
             "Provider Status - Harem: {HaremStatus} ({HaremPrice}), Altinkaynak: {AltinStatus} ({AltinPrice})",
@@ -71,14 +100,7 @@ public class ExchangeRateService(
         bool providersAgree = priceDifference <= Options.MaxPriceDifferenceThreshold;
 
         // Determine operational validity
-        var decision = DetermineOperationalValidity(
-            haremStatus,
-            altinkaynakStatus,
-            haremRate,
-            altinkaynakRate,
-            providersAgree,
-            priceDifference
-        );
+        var decision = DetermineOperationalValidity(haremStatus, altinkaynakStatus, haremRate, altinkaynakRate);
 
         var result = new CurrencyValidationResult
         {
@@ -103,34 +125,51 @@ public class ExchangeRateService(
         return Result.Success(result);
     }
 
-    public async Task<(Result<decimal> Gold, decimal? CurrencyRate)> GetDisplayRatesAsync(
+    public async Task<DisplayRatesResult> GetDisplayRatesAsync(
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
     )
     {
-        // Phase 1 — infrastructure: did the DB/provider call succeed at all?
-        var goldValidation = await GetValidatedCurrencyRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
+        var goldValidation = await GetExchangeRateValidationAsync(CurrencyCode.XAU_TRY, cancellationToken);
+        var silverValidation = await GetExchangeRateValidationAsync(CurrencyCode.XAG_TRY, cancellationToken);
 
-        // Phase 2 — business validity: IsValidForOperations=false means providers disagree, stale, or anomaly.
-        Result<decimal> gold;
-        if (goldValidation.IsFailure)
-            gold = Result.Failure<decimal>(goldValidation.Error);
-        else
-            gold = goldValidation.Value is { IsValidForOperations: true, Price: decimal price }
-                ? Result.Success(price)
-                : Result.Failure<decimal>(ExchangeRateErrors.InvalidData);
+        var metalRates = new Dictionary<MetalType, decimal?>
+        {
+            [MetalType.Gold] =
+                goldValidation.IsSuccess && goldValidation.Value.IsValidForOperations
+                    ? goldValidation.Value.Price
+                    : null,
+            [MetalType.Silver] =
+                silverValidation.IsSuccess && silverValidation.Value.IsValidForOperations
+                    ? silverValidation.Value.Price
+                    : null,
+        };
 
         if (currency == DisplayCurrency.TRY)
-            return (gold, null);
+            return new DisplayRatesResult(metalRates, FiatRate: null);
 
-        var currencyCode = currency switch
+        var currencyResult = await GetCurrencyRateAsync(MapToFiatCurrencyCode(currency), cancellationToken);
+        return new DisplayRatesResult(metalRates, FiatRate: currencyResult.IsSuccess ? currencyResult.Value : null);
+    }
+
+    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
+        IEnumerable<DisplayCurrency> currencies,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = new Dictionary<DisplayCurrency, decimal?>();
+        foreach (var currency in currencies.Distinct())
         {
-            DisplayCurrency.USD => CurrencyCode.USD_TRY,
-            DisplayCurrency.EUR => CurrencyCode.EUR_TRY,
-            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
-        };
-        var currencyResult = await GetCurrencyRateAsync(currencyCode, cancellationToken);
-        return (gold, currencyResult.IsSuccess ? currencyResult.Value : null);
+            if (currency == DisplayCurrency.TRY)
+            {
+                result[currency] = 1.0m;
+                continue;
+            }
+
+            var rateResult = await GetCurrencyRateAsync(MapToFiatCurrencyCode(currency), cancellationToken);
+            result[currency] = rateResult.IsSuccess ? rateResult.Value : null;
+        }
+        return result;
     }
 
     private async Task<Result<decimal>> GetCurrencyRateAsync(
@@ -138,18 +177,33 @@ public class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
+        var freshnessThreshold = timeProvider.GetUtcNow().AddMinutes(-Options.MaxStaleMinutes);
+
         var haremRate = await GetLatestRateAsync(Provider.Harem, currencyCode, cancellationToken);
-        if (haremRate is not null)
+        if (haremRate is not null && haremRate.QueryDate >= freshnessThreshold)
             return Result.Success(haremRate.SellingPrice);
 
         if (!Options.UseFallbackProvider)
             return Result.Failure<decimal>(ExchangeRateErrors.CurrencyRateNotFound(currencyCode));
 
         var fallbackRate = await GetLatestRateAsync(Provider.Altinkaynak, currencyCode, cancellationToken);
-        return fallbackRate is not null
+        return fallbackRate is not null && fallbackRate.QueryDate >= freshnessThreshold
             ? Result.Success(fallbackRate.SellingPrice)
             : Result.Failure<decimal>(ExchangeRateErrors.CurrencyRateNotFound(currencyCode));
     }
+
+    /// <summary>
+    /// Maps a <see cref="DisplayCurrency"/> to its corresponding fiat <see cref="CurrencyCode"/>.
+    /// Throws <see cref="UnreachableException"/> for unsupported values — add a new case here
+    /// when a new display currency is introduced.
+    /// </summary>
+    private static CurrencyCode MapToFiatCurrencyCode(DisplayCurrency currency) =>
+        currency switch
+        {
+            DisplayCurrency.USD => CurrencyCode.USD_TRY,
+            DisplayCurrency.EUR => CurrencyCode.EUR_TRY,
+            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
+        };
 
     private async Task<ExchangeRate?> GetLatestRateAsync(
         Provider provider,
@@ -157,17 +211,27 @@ public class ExchangeRateService(
         CancellationToken cancellationToken
     ) =>
         await dbContext
-            .ExchangeRates.Where(r => r.Provider == provider && r.CurrencyCode == currencyCode)
+            .ExchangeRates.AsNoTracking()
+            .Where(r => r.Provider == provider && r.CurrencyCode == currencyCode)
             .OrderByDescending(r => r.QueryDate)
             .FirstOrDefaultAsync(cancellationToken);
 
+    /// <param name="provider">Provider whose history to aggregate. Each provider is evaluated against
+    /// its own history (self-consistency check). Call once per provider whose rate is not null.</param>
     private async Task<decimal?> GetHistoricalAverageAsync(
+        Provider provider,
         CurrencyCode currencyCode,
         DateTimeOffset cutoffTime,
         CancellationToken cancellationToken
     ) =>
         await dbContext
-            .ExchangeRates.Where(r => r.CurrencyCode == currencyCode && r.QueryDate >= cutoffTime)
+            .ExchangeRates.AsNoTracking()
+            .Where(r =>
+                r.Provider == provider
+                && r.CurrencyCode == currencyCode
+                && r.QueryDate >= cutoffTime
+                && r.BuyingPrice > 0
+            )
             .AverageAsync(r => (decimal?)r.BuyingPrice, cancellationToken);
 
     /// <summary>
@@ -207,42 +271,20 @@ public class ExchangeRateService(
 
     /// <summary>
     /// Determines if data can be used for operations based on Harem-centric logic.
-    /// CRITICAL: If both providers are valid but disagree on price, REJECT (suspicious).
+    /// Harem is the primary source: Valid Harem → always use it, no cross-provider rejection.
+    /// priceDifference is tracked in the result for dashboard telemetry only.
     /// </summary>
     private ValidationDecision DetermineOperationalValidity(
         ProviderStatus haremStatus,
         ProviderStatus altinkaynakStatus,
         ExchangeRate? haremRate,
-        ExchangeRate? altinkaynakRate,
-        bool providersAgree,
-        decimal? priceDifference
+        ExchangeRate? altinkaynakRate
     )
     {
-        // Harem valid → check cross-validation with Altinkaynak
+        // Harem valid → use it directly. Altinkaynak is a fallback, not a veto.
         if (haremStatus == ProviderStatus.Valid)
         {
-            // Both valid but price difference too high → SUSPICIOUS, reject
-            if (altinkaynakStatus == ProviderStatus.Valid && !providersAgree)
-            {
-                logger.LogError(
-                    "Price disagreement detected! Harem: {HaremPrice} ₺, Altınkaynak: {AltınPrice} ₺, Diff: {Diff:F2} ₺ (Threshold: {Threshold} ₺)",
-                    haremRate!.BuyingPrice,
-                    altinkaynakRate!.BuyingPrice,
-                    priceDifference,
-                    Options.MaxPriceDifferenceThreshold
-                );
-
-                return new ValidationDecision(
-                    IsValid: false,
-                    Price: null,
-                    PreferredProvider: Provider.None,
-                    FallbackMode: false,
-                    RejectionReason: $"Fiyat farkı çok yüksek. Harem: {haremRate.BuyingPrice:F2} ₺, Altınkaynak: {altinkaynakRate.BuyingPrice:F2} ₺, Fark: {priceDifference:F2} ₺)"
-                );
-            }
-
-            // Harem valid + (Altınkaynak yok VEYA agree) → use Harem
-            logger.LogDebug("Using Harem (valid, cross-validated)");
+            logger.LogDebug("Using Harem (valid)");
             return new ValidationDecision(
                 IsValid: true,
                 Price: haremRate!.BuyingPrice,
@@ -320,7 +362,7 @@ public class ExchangeRateService(
 
         // Both stale
         if (haremStatus == ProviderStatus.Stale && altinkaynakStatus == ProviderStatus.Stale)
-            return $"Her iki kaynak da güncel değil. Harem: {FormatTimeAgo(haremRate?.RateDate)}, Altınkaynak: {FormatTimeAgo(altinkaynakRate?.RateDate)}";
+            return $"Her iki kaynak da güncel değil. Harem: {FormatTimeAgo(haremRate?.QueryDate)}, Altınkaynak: {FormatTimeAgo(altinkaynakRate?.QueryDate)}";
 
         // Harem problems + fallback disabled
         if (!Options.UseFallbackProvider)
@@ -329,7 +371,7 @@ public class ExchangeRateService(
                 return "Harem veri göndermiyor, fallback kapalı";
 
             if (haremStatus == ProviderStatus.Stale)
-                return $"Harem güncel değil ({FormatTimeAgo(haremRate?.RateDate)}), fallback kapalı";
+                return $"Harem güncel değil ({FormatTimeAgo(haremRate?.QueryDate)}), fallback kapalı";
 
             if (haremStatus == ProviderStatus.Anomalous)
                 return $"Harem anomali tespit edildi, fallback kapalı";

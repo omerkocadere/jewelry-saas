@@ -4,7 +4,6 @@ namespace KuyumSmart.Application.Products.GenerateProductLabels;
 
 public sealed record GenerateProductLabelsCommand(
     int[] ProductIds,
-    bool IncludePrice = false,
     LabelType LabelType = LabelType.Bone,
     LabelSheetSize SheetSize = LabelSheetSize.None
 ) : ICommand<byte[]>, ITenantScoped;
@@ -21,6 +20,7 @@ internal sealed class GenerateProductLabelsCommandHandler(
         // AsNoTracking: products are consumed read-only for label rendering — no change tracking needed.
         var products = await context
             .Products.AsNoTracking()
+            .Include(p => p.Store)
             .Where(p => request.ProductIds.Contains(p.Id))
             .ToArrayAsync(cancellationToken);
 
@@ -37,7 +37,6 @@ internal sealed class GenerateProductLabelsCommandHandler(
         return await labelService.GenerateLabelsAsync(
             products,
             shortCodes,
-            request.IncludePrice,
             request.LabelType,
             request.SheetSize,
             cancellationToken

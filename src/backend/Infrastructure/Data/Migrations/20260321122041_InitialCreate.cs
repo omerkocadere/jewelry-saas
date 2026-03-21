@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class SubscriptionBillingSystem : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -239,6 +239,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     TenantId = table.Column<int>(type: "int", nullable: false),
                     CategoryId = table.Column<int>(type: "int", nullable: false),
                     ProfitMargin = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
+                    DefaultPricingMode = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     CreatedBy = table.Column<int>(type: "int", nullable: true),
                     LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
@@ -359,10 +360,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     Code = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    Purity = table.Column<int>(type: "int", nullable: false),
-                    WeightInGrams = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    Cost = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
-                    ProfitMargin = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+                    PricingMode = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    MetalType = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    Purity = table.Column<int>(type: "int", nullable: true),
+                    GrossWeight = table.Column<decimal>(type: "decimal(9,3)", precision: 9, scale: 3, nullable: true),
+                    NetWeight = table.Column<decimal>(type: "decimal(9,3)", precision: 9, scale: 3, nullable: true),
+                    Workmanship = table.Column<decimal>(type: "decimal(5,3)", precision: 5, scale: 3, nullable: true),
+                    FixedCost = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
+                    FixedCostCurrency = table.Column<int>(type: "int", nullable: true),
+                    ProfitMargin = table.Column<decimal>(type: "decimal(6,2)", precision: 6, scale: 2, nullable: false),
                     State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     TrashedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     IsPublic = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),

@@ -19,7 +19,6 @@ internal sealed class ThermalLabelService(
     public async Task<Result<byte[]>> GenerateLabelsAsync(
         Product[] products,
         string[] shortCodes,
-        bool includePrice = false,
         LabelType labelType = LabelType.Bone,
         LabelSheetSize sheetSize = LabelSheetSize.None,
         CancellationToken cancellationToken = default
@@ -62,8 +61,8 @@ internal sealed class ThermalLabelService(
             // Delegate document creation to LabelDocumentFactory.
             var document =
                 sheetSize != LabelSheetSize.None
-                    ? LabelDocumentFactory.CreateSheet(labelType, sheetSize, products, qrCodes, includePrice)
-                    : LabelDocumentFactory.Create(labelType, products, qrCodes, includePrice);
+                    ? LabelDocumentFactory.CreateSheet(labelType, sheetSize, products, qrCodes)
+                    : LabelDocumentFactory.Create(labelType, products, qrCodes);
 
             var pdf = await Task.Run(() => document.GeneratePdf(), cancellationToken);
 
@@ -95,11 +94,18 @@ internal sealed class ThermalLabelService(
         if (string.IsNullOrWhiteSpace(product.Code))
             return Result.Failure(LabelErrors.ProductCodeMissing);
 
-        if (!Enum.IsDefined(product.Purity))
-            return Result.Failure(LabelErrors.PurityMissing);
+        // FixedCost products do not store purity or weight — skip those checks.
+        if (product.PricingMode == PricingMode.MetalRate)
+        {
+            if (!product.Purity.HasValue)
+                return Result.Failure(LabelErrors.PurityMissing);
 
-        if (product.WeightInGrams <= 0)
-            return Result.Failure(LabelErrors.InvalidWeight);
+            if (!product.Purity.Value.IsValidFor(product.MetalType))
+                return Result.Failure(LabelErrors.PurityInvalidForMetal);
+
+            if (product.GrossWeight <= 0)
+                return Result.Failure(LabelErrors.InvalidWeight);
+        }
 
         return Result.Success();
     }

@@ -10,16 +10,39 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         builder.Property(p => p.Code).HasMaxLength(20).IsRequired();
 
-        // Purity is Karat enum, stored as int (8, 10, 14, 18, 22, 24)
-        builder.Property(p => p.Purity).HasConversion<int>().IsRequired();
+        // PricingMode: stored as int (0=MetalRate, 1=FixedCost); defaults to MetalRate for all existing rows
+        builder.Property(p => p.PricingMode).HasConversion<int>().HasDefaultValue(PricingMode.MetalRate).IsRequired();
 
-        builder.Property(p => p.WeightInGrams).HasPrecision(18, 3);
+        // MetalType: stored as int (0=Gold, 1=Silver); defaults to Gold for all existing rows
+        builder.Property(p => p.MetalType).HasConversion<int>().HasDefaultValue(MetalType.Gold).IsRequired();
 
-        // Cost: milyem as decimal (0.000-1.000), 3 decimal precision
-        builder.Property(p => p.Cost).HasPrecision(18, 3).IsRequired();
+        // Purity is Karat enum, stored as int; gold karats: 8,10,14,18,22,24; silver ayar: 800,835,925,999
+        // nullable when PricingMode is FixedCost
+        builder.Property(p => p.Purity).HasConversion<int>().IsRequired(false);
+
+        // GrossWeight: physical scale weight, shown on labels (tartı ağırlığı)
+        // precision(9,3): up to 999,999.999 g — 6 integer + 3 decimal digits
+        builder.Property(p => p.GrossWeight).HasPrecision(9, 3).IsRequired(false);
+
+        // NetWeight: used in all price / purity calculations
+        builder.Property(p => p.NetWeight).HasPrecision(9, 3).IsRequired(false);
+
+        // Workmanship: dimensionless workmanship coefficient (işçilik katsayısı) added on top of the fineness coefficient for the selected karat.
+        // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
+        builder.Property(p => p.Workmanship).HasPrecision(5, 3).IsRequired(false);
+
+        // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in MetalRate mode
+        builder.Property(p => p.FixedCost).HasPrecision(18, 2).IsRequired(false);
+
+        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in MetalRate mode
+        builder.Property(p => p.FixedCostCurrency).HasConversion<int>().IsRequired(false);
+
+        // FixedCostInfo is a computed domain property backed by FixedCost + FixedCostCurrency — not a column.
+        builder.Ignore(p => p.FixedCostInfo);
 
         // ProfitMargin: percentage (e.g., 15.00 for 15%), 2 decimal precision
-        builder.Property(p => p.ProfitMargin).HasPrecision(18, 2).IsRequired();
+        // precision(6,2): up to 9999.99 — 4 integer + 2 decimal digits (validator: [0, 10000))
+        builder.Property(p => p.ProfitMargin).HasPrecision(6, 2).IsRequired();
 
         builder.Property(p => p.ShortCode).HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);

@@ -13,5 +13,7 @@ public sealed class UpdateTenantCategorySettingCommandValidator : AbstractValida
             .GreaterThanOrEqualTo(0)
             .WithMessage(localizer["Validation.ProfitMargin.Invalid"])
             .WithName(localizer["PropertyName.ProfitMargin"]);
+
+        RuleFor(x => x.DefaultPricingMode).IsInEnum().WithName(localizer["PropertyName.PricingMode"]);
     }
 }

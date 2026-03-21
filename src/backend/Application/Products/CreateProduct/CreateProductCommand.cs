@@ -12,13 +12,22 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     /// </summary>
     public string Code { get; init; } = string.Empty;
     public Karat Purity { get; init; }
-    public decimal WeightInGrams { get; init; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Must be >= karat's minimum fineness (e.g., for 14K, Cost >= 0.585).
+    /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
     /// </summary>
-    public decimal Cost { get; init; }
+    public decimal GrossWeight { get; init; }
+
+    /// <summary>
+    /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
+    /// </summary>
+    public decimal NetWeight { get; init; }
+
+    /// <summary>
+    /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
+    /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// </summary>
+    public decimal Workmanship { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).

@@ -15,27 +15,89 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gold karat value (8K, 10K, 14K, 18K, 22K, 24K).
+    /// Determines how the selling price is calculated for this product.
+    /// Defaults to <see cref="PricingMode.MetalRate"/> for all existing products.
     /// </summary>
-    public Karat Purity { get; set; }
+    public PricingMode PricingMode { get; set; } = PricingMode.MetalRate;
 
     /// <summary>
-    /// Total weight in grams.
+    /// The precious metal used in this product.
+    /// Determines which gram rate (gold or silver) is applied in the price formula.
+    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// Defaults to <see cref="MetalType.Gold"/> for all existing products.
     /// </summary>
-    public decimal WeightInGrams { get; set; }
+    public MetalType MetalType { get; set; } = MetalType.Gold;
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Must be greater than or equal to the karat's minimum fineness.
-    /// Example: For 14K product, Cost must be >= 0.585
+    /// Gold or silver purity (ayar) value.
+    /// Gold: Karat8, Karat10, Karat14, Karat18, Karat22, Karat24.
+    /// Silver: Silver800, Silver835, Silver925, Silver999.
+    /// Must correspond to <see cref="MetalType"/>: gold karats for Gold, silver ayar values for Silver.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public decimal Cost { get; set; }
+    public Karat? Purity { get; set; }
+
+    /// <summary>
+    /// Scale (tartı) weight in grams — the physical weight shown on the jeweler's scale.
+    /// This is the informational weight: shown on labels, visible to customers.
+    /// All price and purity calculations use <see cref="NetWeight"/> instead.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// </summary>
+    public decimal? GrossWeight { get; set; }
+
+    /// <summary>
+    /// Net weight in grams used for all calculations (price, pure-gold grams, reports).
+    /// By default equals <see cref="GrossWeight"/>; can be overridden by the user when
+    /// the net billable weight differs from the scale reading (e.g. stone-subtracted weight).
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// </summary>
+    public decimal? NetWeight { get; set; }
+
+    /// <summary>
+    /// Workmanship (işçilik katsayısı) added on top of the fineness coefficient for price calculation.
+    /// Dimensionless coefficient stored in the database. Range: 0 to &lt;100.
+    /// Example: 15.001 for a 14K gold product.
+    /// Price = (Workmanship + Purity.Fineness) × NetWeight × MetalGramRate × (1 + ProfitMargin%).
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// </summary>
+    public decimal? Workmanship { get; set; }
+
+    /// <summary>
+    /// Fixed cost basis in <see cref="FixedCostCurrency"/> (maliyet fiyatı).
+    /// Selling price = FixedCost × (1 + ProfitMargin%).
+    /// Snapshotted from user input at creation time. Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// </summary>
+    public decimal? FixedCost { get; set; }
+
+    /// <summary>
+    /// Currency in which <see cref="FixedCost"/> is denominated.
+    /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; set; }
+
+    /// <summary>
+    /// Gets or sets the fixed cost as a value object, guaranteeing that cost and currency
+    /// are always present together. Setting this updates <see cref="FixedCost"/> and
+    /// <see cref="FixedCostCurrency"/>; setting to <c>null</c> clears both. Ignored by EF Core
+    /// — the underlying columns are the backing store.
+    /// </summary>
+    public FixedCostInfo? FixedCostInfo
+    {
+        get => FixedCost.HasValue && FixedCostCurrency.HasValue ? new(FixedCost.Value, FixedCostCurrency.Value) : null;
+        set
+        {
+            FixedCost = value?.Cost;
+            FixedCostCurrency = value?.Currency;
+        }
+    }
 
     /// <summary>
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
-    /// Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100)
+    /// MetalRate: Price = (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * MetalRate * (1 + ProfitMargin/100)
+    /// FixedCost:  Price = FixedCost * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }
 

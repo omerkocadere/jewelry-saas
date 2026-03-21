@@ -13,10 +13,12 @@
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    ExchangeRateService                       │
+│              namespace: Infrastructure.Services.ExchangeRates│
 │                  (IOptionsSnapshot-backed)                   │
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
 │  │  GetValidatedCurrencyRateAsync(CurrencyCode)       │    │
+│  │  → health dashboard & detailed diagnostics         │    │
 │  │                                                     │    │
 │  │  1. Fetch RAW DATA from both providers (always)    │    │
 │  │  2. Evaluate each provider's status independently   │    │
@@ -24,14 +26,14 @@
 │  │  4. Determine operational validity                  │    │
 │  │  5. Generate rejection reason (if invalid)          │    │
 │  │                                                     │    │
-│  │  Returns: CurrencyValidationResult                 │    │
+│  │  Returns: Result.Success(CurrencyValidationResult) │    │
 │  │    ├─ HaremRate: ExchangeRate? (always populated)  │    │
 │  │    ├─ AltinkaynakRate: ExchangeRate? (always)      │    │
 │  │    ├─ HaremStatus: ProviderStatus                  │    │
 │  │    ├─ AltinkaynakStatus: ProviderStatus            │    │
 │  │    ├─ IsValidForOperations: bool                   │    │
-│  │    ├─ BestPrice: decimal?                          │    │
-│  │    ├─ PreferredProvider: Provider?                 │    │
+│  │    ├─ Price: decimal?                              │    │
+│  │    ├─ PreferredProvider: Provider                  │    │
 │  │    ├─ ProvidersAgree: bool                         │    │
 │  │    ├─ PriceDifference: decimal?                    │    │
 │  │    ├─ FallbackModeEnabled: bool                    │    │
@@ -39,8 +41,24 @@
 │  └────────────────────────────────────────────────────┘    │
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │
-│  │  GetCurrentGoldRateAsync()                         │    │
-│  │  Convenience wrapper → returns only BestPrice      │    │
+│  │  GetDisplayRatesAsync(DisplayCurrency)             │    │
+│  │  → product query handlers (price display/sort)     │    │
+│  │                                                     │    │
+│  │  Returns: DisplayRatesResult                       │    │
+│  │    ├─ MetalRates: IReadOnlyDictionary<MetalType,   │    │
+│  │    │      decimal?>                                │    │
+│  │    │    ├─ [MetalType.Gold]   → XAU_TRY gram rate  │    │
+│  │    │    └─ [MetalType.Silver] → XAG_TRY gram rate  │    │
+│  │    └─ FiatRate: decimal?  (null for TRY or stale)  │    │
+│  └────────────────────────────────────────────────────┘    │
+│                                                              │
+│  ┌────────────────────────────────────────────────────┐    │
+│  │  GetFiatTryRatesAsync(IEnumerable<DisplayCurrency>)│    │
+│  │  → FixedCostInfo product list enrichment & price sort │    │
+│  │  Returns: Dictionary<DisplayCurrency, decimal?>    │    │
+│  │    ├─ TRY → 1.0m                                   │    │
+│  │    ├─ USD → USD_TRY selling rate (null if stale)   │    │
+│  │    └─ EUR → EUR_TRY selling rate (null if stale)   │    │
 │  └────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -95,11 +113,12 @@ Each provider's data is evaluated independently and assigned one of these status
 The service follows a **6-step validation process**:
 
 1. **Fetch Raw Data**: Always get latest data from both providers (no freshness filter)
-2. **Evaluate Provider Status**: Assign status (Valid/Stale/Anomalous/Missing) to each provider
-3. **Cross-Provider Metrics**: Calculate price difference and agreement status
-4. **Operational Validity**: Determine if data can be used for business operations
-5. **Rejection Reason**: Generate human-readable explanation if invalid
-6. **Return Comprehensive Result**: Include all raw data + validation details
+2. **Compute Historical Baselines**: Harem history fetched when Harem is fresh. Altinkaynak history fetched **only when Harem is NOT fresh** (fallback path). See [Anomaly Detection Baseline](#anomaly-detection-baseline).
+3. **Evaluate Provider Status**: Assign status (Valid/Stale/Anomalous/Missing) to each provider
+4. **Cross-Provider Metrics**: Calculate price difference and agreement status
+5. **Operational Validity**: Determine if data can be used for business operations
+6. **Rejection Reason**: Generate human-readable explanation if invalid
+7. **Return Comprehensive Result**: Include all raw data + validation details
 
 ### Data Freshness Check
 
@@ -108,15 +127,32 @@ The service follows a **6-step validation process**:
 - **Validation**: Only fresh data (≤15 min) can be marked as `Valid` status
 - Queries use optimized index: `(Provider, CurrencyCode, QueryDate DESC)`
 
+### Anomaly Detection Baseline
+
+Each provider is evaluated against its **own** historical average (self-consistency check).
+
+| Provider    | Baseline Used             | When Fetched                                     |
+| ----------- | ------------------------- | ------------------------------------------------ |
+| Harem       | Harem's own history       | Always when Harem rate is fresh                  |
+| Altinkaynak | Altinkaynak's own history | **Only when Harem is NOT fresh** (fallback path) |
+
+Altinkaynak history is NOT fetched in the normal Harem-healthy scenario because:
+
+- Harem valid → Harem is used directly; Altinkaynak status never drives the decision.
+- History fetch for Altinkaynak in the happy path is an unused DB round-trip.
+- `priceDifference` is still calculated and returned for **dashboard telemetry** but does not block operations when Harem is valid.
+
+**DB query strategy**: 3 DB calls in the common case (Harem healthy): 2 latest-rate reads + 1 Harem history. Altinkaynak history adds a 4th call only in the fallback scenario.
+
 ### Provider Status Evaluation (Individual)
 
-Each provider is evaluated independently:
+Each provider is evaluated independently against its assigned baseline:
 
 ```csharp
 ProviderStatus =
     rate == null             → Missing
     rate.Age > 15min         → Stale
-    deviation > 5%           → Anomalous
+    deviation > 5%           → Anomalous  (skipped when baseline is null)
     otherwise                → Valid
 ```
 
@@ -126,51 +162,28 @@ ProviderStatus =
 
 **CRITICAL: Harem-Centric Logic**
 
-- Harem is the PRIMARY source - if `HaremStatus == Valid`, Harem is preferred
-- **SECURITY CHECK**: If both providers are Valid but prices disagree significantly (diff > 20₺), data is REJECTED as suspicious
+- Harem is the PRIMARY source — if `HaremStatus == Valid`, Harem is **always** used. No cross-provider veto.
+- `priceDifference` between providers is tracked and logged for dashboard telemetry but does **not** reject valid Harem data.
 - Altinkaynak can only be used when Harem is not Valid AND `UseFallbackProvider == true`
 
-#### Scenario 1: Harem Valid + Agreement (Normal Operation)
+> **Why no "both valid disagree → reject"?**
+> An Altinkaynak glitch while Harem is healthy would produce a large `priceDifference` and reject good Harem data — false positive. Harem self-consistency (anomaly check vs. its own history) is the right gate for trusting Harem, not a secondary provider's opinion.
+
+#### Scenario 1: Harem Valid (Normal Operation)
 
 ```
 HaremStatus: Valid (3,500₺, 2min ago)
-AltinkaynakStatus: Valid (3,510₺, 1min ago)
-PriceDifference: 10₺ (≤ 20₺ threshold)
+AltinkaynakStatus: Valid (3,510₺, 1min ago) or any other status
+PriceDifference: 10₺ (tracked for telemetry, not used for gating)
 
 Result:
   ✅ IsValidForOperations = true
   ✅ BestPrice = 3,500₺
   ✅ PreferredProvider = Harem
-  ✅ ProvidersAgree = true
   ✅ FallbackModeEnabled = false
   ✅ RejectionReason = null
 
-Dashboard: 🟢 Normal - "Fiyat Farkı: 10₺"
-```
-
-#### Scenario 1b: Both Valid BUT Price Disagreement (NEW - SUSPICIOUS)
-
-```
-HaremStatus: Valid (3,500₺, 2min ago)
-AltinkaynakStatus: Valid (3,535₺, 1min ago)
-PriceDifference: 35₺ (> 20₺ threshold) ⚠️
-
-Result:
-  ❌ IsValidForOperations = false
-  ❌ BestPrice = null
-  ❌ PreferredProvider = null
-  ❌ ProvidersAgree = false
-  ❌ FallbackModeEnabled = false
-  ❌ RejectionReason = "Fiyat farkı çok yüksek (Harem: 3500.00 ₺, Altınkaynak: 3535.00 ₺, Fark: 35.00 ₺)"
-
-Dashboard: 🔴 İşlem Yapılamaz - Both providers shown with warning
-  - Harem: 3,500₺ [🟢 Geçerli]
-  - Altinkaynak: 3,535₺ [🟢 Geçerli]
-  - ⚠️ "Fiyat farkı çok yüksek - veri güvenilir değil"
-
-Logic: Even though both providers show "Valid" status individually, the large
-price difference indicates something is wrong (manipulation, API error, etc).
-Better to REJECT and investigate than use potentially incorrect data.
+Dashboard: 🟢 Normal - "Fiyat Farkı: 10₺" (informational only)
 ```
 
 #### Scenario 2: Harem Valid + Altinkaynak Absent
@@ -183,7 +196,7 @@ Result:
   ✅ IsValidForOperations = true
   ✅ BestPrice = 3,500₺
   ✅ PreferredProvider = Harem
-  ✅ ProvidersAgree = null (no cross-validation possible)
+  ✅ ProvidersAgree = false (no cross-validation possible — absent provider treated as disagreement)
   ✅ FallbackModeEnabled = false
   ✅ RejectionReason = null
 
@@ -397,10 +410,11 @@ function getSystemStatus(result: CurrencyValidationResult) {
 ## Performance Characteristics
 
 - **Provider Queries**: Sequential (DbContext not thread-safe), 2 index seeks
-- **Historical Average**: Single query, ~2400 rows (1 hour × 2 providers × 3 sec interval)
+- **Historical Average**: Harem history always when Harem is fresh; Altinkaynak history only in fallback scenario (~1200 rows each, 1 hour × 3 sec interval)
+- **Total DB Calls**: 2 (both absent/stale) / 3 (Harem fresh, normal case) / 4 (Harem stale, Altinkaynak fresh, fallback path)
 - **Index Usage**:
-  - `(Provider, CurrencyCode, QueryDate)` - provider queries
-  - `(CurrencyCode, QueryDate)` - historical average
+  - `(Provider, CurrencyCode, QueryDate DESC)` — provider latest-rate queries
+  - `(Provider, CurrencyCode, QueryDate)` — historical average aggregation
 
 ## Usage Examples
 
@@ -448,18 +462,18 @@ if (result.IsSuccess)
 
 ### Error Types
 
-| Error                                       | Cause                                      | Resolution                            |
-| ------------------------------------------- | ------------------------------------------ | ------------------------------------- |
-| `ExchangeRateErrors.RatesStale`             | No fresh data from any provider            | Check data ingestion pipeline         |
-| `ExchangeRateErrors.AnomalousPriceDetected` | Both providers deviate from historical avg | Manual investigation required         |
-| `ExchangeRateErrors.PriceDifferenceTooHigh` | Large price gap + no historical data       | Wait for more data or manual override |
+| Error                                    | Cause                                                   | Resolution                                    |
+| ---------------------------------------- | ------------------------------------------------------- | --------------------------------------------- |
+| `ExchangeRateErrors.InvalidData`         | Harem stale/anomalous and no valid Altinkaynak fallback | Check data ingestion pipeline; admin override |
+| `ExchangeRateErrors.GoldRateUnavailable` | Gold rate unavailable at sort-by-price query time       | Wait for data ingestion                       |
 
 ### Error Response Structure
 
 ```csharp
-Result.Failure<CurrencyValidationResult>(error)
-    → Error.Code: "ExchangeRate.RatesStale"
-    → Error.Description: "No fresh exchange rate data available"
+// Returned by GetFiatTryRatesAsync / ToMetalRate when no valid rate is available
+Result.Failure<decimal>(ExchangeRateErrors.InvalidData)
+    → Error.Code:        "ExchangeRate.Query.InvalidData"
+    → Error.Description: "No operationally valid gold exchange rate is available right now."
 ```
 
 ## Health Check Integration
@@ -555,14 +569,14 @@ CurrencyValidationResult → CurrencyStatusDto (per provider)
 ### 📊 Performance Characteristics
 
 - **Provider Queries**: 2 separate queries (no freshness filter), optimized index seeks
-- **Historical Average**: Single aggregation query (~2400 rows over 1 hour)
+- **Historical Average**: Harem history always when Harem is fresh; Altinkaynak history only in fallback scenario (~1200 rows each, 1 hour × 3 sec interval)
 - **Status Evaluation**: In-memory calculations, no additional DB calls
-- **Total DB Calls**: 3 per currency validation (Harem + Altinkaynak + Historical)
+- **Total DB Calls**: 2 (both absent/stale) / 3 (Harem fresh, normal case) / 4 (Harem stale, Altinkaynak fresh, fallback path)
 
 ### 🔒 Security Considerations
 
 - **Harem-Centric**: Primary source preference protects against price manipulation
-- **Anomaly Detection**: Historical average prevents sudden price spikes
+- **Anomaly Detection**: Each provider validated against its own history. Altinkaynak history fetched only in the fallback path (Harem not fresh).
 - **Fallback Control**: `UseFallbackProvider` flag allows strict mode
 - **Audit Trail**: Comprehensive logging of all validation decisions
 

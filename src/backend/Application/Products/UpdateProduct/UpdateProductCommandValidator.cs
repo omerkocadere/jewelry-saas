@@ -14,29 +14,62 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
 
-        RuleFor(x => x.Purity)
-            .IsInEnum()
-            .WithMessage(localizer["Validation.Purity.Invalid"])
-            .WithName(localizer["PropertyName.Purity"]);
+        RuleFor(x => x.PricingMode).IsInEnum().WithName(localizer["PropertyName.PricingMode"]);
 
-        RuleFor(x => x.WeightInGrams).GreaterThan(0).WithName(localizer["PropertyName.WeightInGrams"]);
+        RuleFor(x => x.MetalType).IsInEnum().WithName(localizer["PropertyName.MetalType"]);
 
-        RuleFor(x => x.Cost)
-            .InclusiveBetween(0m, 1m)
-            .PrecisionScale(18, 3, false)
-            .Must((command, cost) => cost >= KaratPurity.GetMultiplier(command.Purity))
-            .When(command => Enum.IsDefined(command.Purity))
-            .WithMessage(
-                (command, _) =>
-                    localizer.Format(
-                        "Validation.Product.Cost.MinKarat",
-                        KaratPurity.GetMultiplier(command.Purity).ToString("F3"),
-                        KaratPurity.GetDisplayString(command.Purity)
-                    )
-            )
-            .WithName(localizer["PropertyName.Cost"]);
+        When(
+            x => x.PricingMode == PricingMode.MetalRate,
+            () =>
+            {
+                RuleFor(x => x.Purity)
+                    .NotNull()
+                    .IsInEnum()
+                    .WithMessage(localizer["Validation.Purity.Invalid"])
+                    .WithName(localizer["PropertyName.Purity"]);
 
-        RuleFor(x => x.ProfitMargin).GreaterThan(0).WithName(localizer["PropertyName.ProfitMargin"]);
+                RuleFor(x => x.GrossWeight).NotNull().GreaterThan(0).WithName(localizer["PropertyName.GrossWeight"]);
+
+                RuleFor(x => x.NetWeight).NotNull().GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
+
+                RuleFor(x => x.Workmanship)
+                    .NotNull()
+                    .GreaterThanOrEqualTo(0m)
+                    .LessThan(100m)
+                    .WithMessage(localizer["Validation.Product.Workmanship.Range"])
+                    .WithName(localizer["PropertyName.Workmanship"]);
+            }
+        );
+
+        // Cross-field: purity values must be consistent with the selected metal type
+        When(
+            x => x.PricingMode == PricingMode.MetalRate && x.Purity.HasValue,
+            () =>
+            {
+                RuleFor(x => x.Purity!.Value)
+                    .Must((cmd, purity) => purity.IsValidFor(cmd.MetalType))
+                    .WithMessage(localizer["Validation.Purity.Invalid"])
+                    .WithName(localizer["PropertyName.Purity"]);
+            }
+        );
+
+        When(
+            x => x.PricingMode == PricingMode.FixedCost,
+            () =>
+            {
+                RuleFor(x => x.FixedCost).NotNull().GreaterThan(0.01m).WithName(localizer["PropertyName.FixedCost"]);
+
+                RuleFor(x => x.FixedCostCurrency)
+                    .NotNull()
+                    .IsInEnum()
+                    .WithName(localizer["PropertyName.FixedCostCurrency"]);
+            }
+        );
+
+        RuleFor(x => x.ProfitMargin)
+            .GreaterThanOrEqualTo(0m)
+            .LessThan(10000m)
+            .WithName(localizer["PropertyName.ProfitMargin"]);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 

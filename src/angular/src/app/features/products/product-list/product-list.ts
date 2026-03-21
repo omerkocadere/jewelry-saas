@@ -232,6 +232,13 @@ export class ProductListComponent implements OnInit {
     this.productDetailComponent()?.reloadProduct();
   }
 
+  onDetailProductSaved() {
+    // Detail component already reloaded its own resource before emitting.
+    // Only the table needs a refresh here — calling reloadProduct() again
+    // would trigger a redundant second HTTP request.
+    this.productsTable.reload();
+  }
+
   openDetailModal(product: ProductSummaryDto) {
     if (!product?.shortCode) return;
     if (this.detailDialogVisible()) {
@@ -264,7 +271,6 @@ export class ProductListComponent implements OnInit {
     // corrupting it. Raw HttpClient with responseType:'blob' is the correct approach.
     const body: GenerateProductLabelsCommand = {
       productIds: ids,
-      includePrice: false,
       labelType: this.selectedLabelType(),
       sheetSize: this.selectedSheetSize(),
     };

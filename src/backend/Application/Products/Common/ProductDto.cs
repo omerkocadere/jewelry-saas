@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <remarks>
 /// <para>
 /// <b>Price Calculation:</b>
-/// Price = Cost × WeightInGrams × GoldPrice × (1 + ProfitMargin/100)
+/// Price = (Workmanship + KaratFineness.GetFineness(Purity)) × NetWeight × GoldPrice × (1 + ProfitMargin/100)
 /// where ProfitMargin is percentage (e.g., 15 for 15%)
 /// </para>
 ///
@@ -25,19 +25,53 @@ public class ProductDto
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public Karat Purity { get; set; }
 
     /// <summary>
-    /// Total weight of the jewelry piece in grams (including alloys and stones).
+    /// Determines how the selling price is calculated for this product.
     /// </summary>
-    public decimal WeightInGrams { get; set; }
+    public PricingMode PricingMode { get; set; }
 
     /// <summary>
-    /// Product cost as milyem (fineness) in decimal format (0.000-1.000).
-    /// Example: 0.585 for 585 milyem (58.5% pure gold).
-    /// Used for price calculation: Price = Cost * WeightInGrams * GoldPrice * (1 + ProfitMargin/100).
+    /// The precious metal used in this product (Gold or Silver).
+    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
     /// </summary>
-    public decimal Cost { get; set; }
+    public MetalType MetalType { get; set; }
+
+    /// <summary>
+    /// Gold karat purity. Null for FixedCost products.
+    /// </summary>
+    public Karat? Purity { get; set; }
+
+    /// <summary>
+    /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
+    /// Null for FixedCost products.
+    /// </summary>
+    public decimal? GrossWeight { get; set; }
+
+    /// <summary>
+    /// Net weight in grams used for all calculations (price, pure-gold grams).
+    /// Null for FixedCost products.
+    /// </summary>
+    public decimal? NetWeight { get; set; }
+
+    /// <summary>
+    /// Workmanship (işçilik katsayısı) stored in the database.
+    /// Computed Cost = Workmanship + KaratFineness.GetFineness(Purity).
+    /// Null for FixedCost products.
+    /// </summary>
+    public decimal? Workmanship { get; set; }
+
+    /// <summary>
+    /// Fixed cost basis (maliyet fiyatı) in <see cref="FixedCostCurrency"/>.
+    /// Null for MetalRate products, and null for public callers (confidential).
+    /// </summary>
+    public decimal? FixedCost { get; set; }
+
+    /// <summary>
+    /// Currency in which <see cref="FixedCost"/> is denominated.
+    /// Null for MetalRate products, and null for public callers (confidential).
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; set; }
     public int CategoryId { get; set; }
 
     /// <summary>Category short code (e.g., "YZK", "KLY"). Used as localization key.</summary>
@@ -70,7 +104,7 @@ public class ProductDto
 
     /// <summary>
     /// Final calculated selling price.
-    /// Calculated at runtime: Cost * WeightInGrams * GoldPrice * ProfitMargin.
+    /// Calculated at runtime: (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * GoldPrice * (1 + ProfitMargin/100).
     /// Set manually in CQRS query handlers after fetching current gold rates.
     /// </summary>
     /// <remarks>
@@ -85,10 +119,11 @@ public class ProductDto
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// Gold spot rate per gram in the tenant's display currency (same as <see cref="CurrencyCode"/>).
-    /// Null when the rate service is unavailable.
+    /// Metal spot rate per gram in the tenant's display currency (same as <see cref="CurrencyCode"/>).
+    /// For gold products: XAU_TRY gram rate. For silver products: XAG_TRY gram rate.
+    /// Null when the rate service is unavailable or when PricingMode is FixedCost.
     /// </summary>
-    public decimal? GoldRateDisplay { get; set; }
+    public decimal? MetalRateDisplay { get; set; }
 
     /// <summary>
     /// Product description, notes, or special characteristics.

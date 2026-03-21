@@ -1,5 +1,5 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
@@ -8,7 +8,7 @@ import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
+import { KARAT_OPTIONS, getKaratFineness } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -60,6 +60,7 @@ export class ProductDetail {
    *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
    *  as a full page with no modal backdrop. */
   drawerMode = input<boolean>(false);
+  productSaved = output<void>();
 
   private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
@@ -115,15 +116,16 @@ export class ProductDetail {
         value: p.goldRateDisplay ?? null,
         currencyCode: p.currencyCode,
       },
-      { type: 'weight', label: this.t('productDetail.weight'), value: p.weightInGrams },
+      { type: 'weight', label: this.t('productDetail.weight'), value: p.grossWeight },
+      { type: 'weight', label: this.t('productDetail.netWeight'), value: p.netWeight },
     ];
 
     // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-    if (this.showAdminFeatures() && p.cost != null) {
+    if (this.showAdminFeatures()) {
       details.push({
         type: 'pure-gold',
-        label: this.t('productDetail.costPerGram'),
-        value: p.cost * p.weightInGrams,
+        label: this.t('productDetail.fineGoldWeight'),
+        value: getKaratFineness(p.purity) * p.netWeight,
       });
     }
 
@@ -256,5 +258,7 @@ export class ProductDetail {
     this.createOrEditDialogVisible.set(false);
     // Reload product data after save
     this.productResource.reload();
+    // Notify parent (e.g. product-list) so it can reload the table too
+    this.productSaved.emit();
   }
 }
