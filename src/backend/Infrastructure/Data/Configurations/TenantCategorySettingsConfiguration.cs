@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.TenantCategorySettings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -14,6 +15,13 @@ public class TenantCategorySettingsConfiguration : IEntityTypeConfiguration<Tena
     {
         // ProfitMargin: decimal(5,2) for percentage values
         builder.Property(tcs => tcs.ProfitMargin).HasPrecision(5, 2).IsRequired();
+
+        // DefaultPricingMode: stored as int (0=WeightBased, 1=FixedPrice); hint for new products in this category
+        builder
+            .Property(tcs => tcs.DefaultPricingMode)
+            .HasConversion<int>()
+            .HasDefaultValue(PricingMode.MetalRate)
+            .IsRequired();
 
         // Composite unique index on (TenantId, CategoryId)
         // Prevents duplicate tenant-category combinations

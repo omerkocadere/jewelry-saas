@@ -1,11 +1,13 @@
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.TenantCategorySettings;
 
 namespace KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySetting;
 
-public sealed record UpdateTenantCategorySettingCommand(int CategoryId, decimal ProfitMargin)
-    : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
+public sealed record UpdateTenantCategorySettingCommand(
+    int CategoryId,
+    decimal ProfitMargin,
+    PricingMode DefaultPricingMode
+) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantCategorySettings];
 }
@@ -36,6 +38,7 @@ internal sealed class UpdateTenantCategorySettingCommandHandler(IApplicationDbCo
             {
                 CategoryId = request.CategoryId,
                 ProfitMargin = request.ProfitMargin,
+                DefaultPricingMode = request.DefaultPricingMode,
             };
             context.TenantCategorySettings.Add(newSetting);
         }
@@ -43,6 +46,7 @@ internal sealed class UpdateTenantCategorySettingCommandHandler(IApplicationDbCo
         {
             // Update existing
             existing.ProfitMargin = request.ProfitMargin;
+            existing.DefaultPricingMode = request.DefaultPricingMode;
         }
 
         await context.SaveChangesAsync(cancellationToken);

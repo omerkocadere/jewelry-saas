@@ -1,5 +1,5 @@
 using Amazon.S3;
-using KuyumSmart.Infrastructure.Services;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
 using KuyumSmart.Infrastructure.Services.QRCode;
 using KuyumSmart.Infrastructure.Services.S3;

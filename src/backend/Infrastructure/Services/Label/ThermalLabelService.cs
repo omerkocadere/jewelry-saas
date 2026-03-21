@@ -94,11 +94,15 @@ internal sealed class ThermalLabelService(
         if (string.IsNullOrWhiteSpace(product.Code))
             return Result.Failure(LabelErrors.ProductCodeMissing);
 
-        if (!Enum.IsDefined(product.Purity))
-            return Result.Failure(LabelErrors.PurityMissing);
+        // FixedCost products do not store purity or weight — skip those checks.
+        if (product.PricingMode == PricingMode.MetalRate)
+        {
+            if (!product.Purity.HasValue || !Enum.IsDefined(product.Purity.Value))
+                return Result.Failure(LabelErrors.PurityMissing);
 
-        if (product.GrossWeight <= 0)
-            return Result.Failure(LabelErrors.InvalidWeight);
+            if (product.GrossWeight <= 0)
+                return Result.Failure(LabelErrors.InvalidWeight);
+        }
 
         return Result.Success();
     }

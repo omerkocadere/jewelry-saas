@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace KuyumSmart.Infrastructure.Migrations
+namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     partial class ApplicationDbContextModelSnapshot : ModelSnapshot
@@ -252,7 +252,14 @@ namespace KuyumSmart.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<decimal>("GrossWeight")
+                    b.Property<decimal?>("FixedPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("FixedPriceCurrency")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 3)
                         .HasColumnType("decimal(9,3)");
 
@@ -270,15 +277,25 @@ namespace KuyumSmart.Infrastructure.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("NetWeight")
+                    b.Property<int>("MetalType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<decimal?>("NetWeight")
                         .HasPrecision(9, 3)
                         .HasColumnType("decimal(9,3)");
+
+                    b.Property<int>("PricingMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal>("ProfitMargin")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
-                    b.Property<int>("Purity")
+                    b.Property<int?>("Purity")
                         .HasColumnType("int");
 
                     b.Property<string>("ShortCode")
@@ -300,7 +317,7 @@ namespace KuyumSmart.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("TrashedAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<decimal>("Workmanship")
+                    b.Property<decimal?>("Workmanship")
                         .HasPrecision(5, 3)
                         .HasColumnType("decimal(5,3)");
 
@@ -546,6 +563,11 @@ namespace KuyumSmart.Infrastructure.Migrations
 
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
+
+                    b.Property<int>("DefaultPricingMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");

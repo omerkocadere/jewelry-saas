@@ -1,4 +1,4 @@
-namespace KuyumSmart.Infrastructure.Services;
+namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
 /// <summary>
 /// Configuration options for ExchangeRateService validation thresholds.

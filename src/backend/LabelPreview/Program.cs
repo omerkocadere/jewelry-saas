@@ -66,9 +66,18 @@ Product[] products =
         ProfitMargin = 10m,
         Store = new() { Name = "Altın Pınar" },
     },
+    // FixedCost mode — purity and weight are not stored; labels must skip those fields.
+    new()
+    {
+        Code = "FXD-006",
+        PricingMode = PricingMode.FixedCost,
+        FixedPrice = 4500m,
+        ProfitMargin = 20m,
+        Store = new() { Name = "Güneş Kuyumculuk" },
+    },
 ];
 
-byte[][] qrCodes = Enumerable.Repeat(fakePng, products.Length).ToArray();
+byte[][] qrCodes = [.. Enumerable.Repeat(fakePng, products.Length)];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PREVIEW MODE — uncomment the desired line below,
