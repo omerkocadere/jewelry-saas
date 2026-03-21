@@ -13,23 +13,53 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public int Id { get; init; }
 
     public string Code { get; init; } = string.Empty;
-    public Karat Purity { get; init; }
+
+    /// <summary>
+    /// Required when PricingMode is MetalRate. Null for FixedCost products.
+    /// </summary>
+    public Karat? Purity { get; init; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
+    /// Required when PricingMode is MetalRate. Null for FixedCost products.
     /// </summary>
-    public decimal GrossWeight { get; init; }
+    public decimal? GrossWeight { get; init; }
 
     /// <summary>
     /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
+    /// Required when PricingMode is MetalRate. Null for FixedCost products.
     /// </summary>
-    public decimal NetWeight { get; init; }
+    public decimal? NetWeight { get; init; }
 
     /// <summary>
     /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
     /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// Required when PricingMode is MetalRate. Null for FixedCost products.
     /// </summary>
-    public decimal Workmanship { get; init; }
+    public decimal? Workmanship { get; init; }
+
+    /// <summary>
+    /// Pricing mode: MetalRate (weight × metal rate) or FixedCost (fixed cost basis).
+    /// </summary>
+    public PricingMode PricingMode { get; init; } = PricingMode.MetalRate;
+
+    /// <summary>
+    /// Precious metal type. Determines which gram rate is used for price calculation.
+    /// Required when PricingMode is MetalRate.
+    /// </summary>
+    public MetalType MetalType { get; init; } = MetalType.Gold;
+
+    /// <summary>
+    /// Fixed cost basis (maliyet fiyatı). Selling price = FixedCost × (1 + ProfitMargin%).
+    /// Required when PricingMode is FixedCost. Null for MetalRate products.
+    /// </summary>
+    public decimal? FixedCost { get; init; }
+
+    /// <summary>
+    /// Currency of the fixed cost. Required when PricingMode is FixedCost.
+    /// Can be changed freely during updates — there is no re-snapshot restriction.
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).
@@ -103,12 +133,38 @@ internal sealed class UpdateProductCommandHandler(
             }
         }
 
+        // Fetch tenant currency for FixedCost mode snapshot (always fetched to keep handler simple)
+        var tenantCurrency = await context
+            .Tenants.Where(t => t.Id == currentUser.TenantId!.Value)
+            .Select(t => t.PreferredCurrency)
+            .FirstOrDefaultAsync(cancellationToken);
+
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
-        product.Purity = request.Purity;
-        product.GrossWeight = request.GrossWeight;
-        product.NetWeight = request.NetWeight;
-        product.Workmanship = request.Workmanship;
+        // Apply mode-specific field assignment with mode-transition logic
+        if (request.PricingMode == PricingMode.FixedCost)
+        {
+            // Always honour the currency chosen by the user.
+            // Fall back to the existing saved currency (mode transition from MetalRate),
+            // and ultimately to the tenant default if both are absent.
+            var currency = request.FixedCostCurrency ?? product.FixedCostCurrency ?? tenantCurrency;
+            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, currency);
+            product.Purity = null;
+            product.GrossWeight = null;
+            product.NetWeight = null;
+            product.Workmanship = null;
+        }
+        else // MetalRate
+        {
+            product.Purity = request.Purity!.Value;
+            product.GrossWeight = request.GrossWeight!.Value;
+            product.NetWeight = request.NetWeight!.Value;
+            product.Workmanship = request.Workmanship!.Value;
+            product.FixedCostInfo = null;
+        }
+
+        product.MetalType = request.MetalType;
+        product.PricingMode = request.PricingMode;
         product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
         product.Description = request.Description;

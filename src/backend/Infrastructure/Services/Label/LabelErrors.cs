@@ -14,6 +14,11 @@ internal static class LabelErrors
         "Product purity is required for label generation."
     );
 
+    public static readonly Error PurityInvalidForMetal = Error.Validation(
+        "Label.PurityInvalidForMetal",
+        "Product purity does not match its metal type."
+    );
+
     public static readonly Error InvalidWeight = Error.Validation(
         "Label.InvalidWeight",
         "Product weight must be greater than zero."

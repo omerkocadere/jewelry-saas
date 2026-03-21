@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.GetProducts;
@@ -18,8 +19,7 @@ internal sealed class GetProductsQueryHandler(
     ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     IS3ImageService s3ImageService,
-    ILocalizer localizer,
-    ILogger<GetProductsQueryHandler> logger
+    ILocalizer localizer
 ) : IQueryHandler<GetProductsQuery, PaginatedList<ProductSummaryDto>>
 {
     public async Task<Result<PaginatedList<ProductSummaryDto>>> Handle(
@@ -27,20 +27,33 @@ internal sealed class GetProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Load tenant currency preference, then fetch gold + fiat (only the needed currency)
-        var displayCurrency = await context.GetDisplayCurrencyAsync(currentUser.TenantId, cancellationToken);
-        var (goldRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
-            displayCurrency,
-            logger,
+        // Fetch all rates at once — used for both price sorting and per-item enrichment.
+        // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
+        var displayCurrency = currentUser.TenantId.HasValue
+            ? await context
+                .Tenants.AsNoTracking()
+                .Where(t => t.Id == currentUser.TenantId.Value)
+                .Select(t => t.PreferredCurrency)
+                .FirstOrDefaultAsync(cancellationToken)
+            : DisplayCurrency.TRY;
+
+        var rates = await exchangeRateService.GetDisplayRatesAsync(displayCurrency, cancellationToken);
+
+        // TRY is included so FixedCost products denominated in TRY get a 1.0 rate from the dictionary
+        // without a DB call. Without it, fxRates.GetValueOrDefault(TRY) would be 0m and corrupt their price.
+        var fxRates = await exchangeRateService.GetFiatTryRatesAsync(
+            [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
             cancellationToken
         );
 
-        // Build query with filters
+        var goldRate = rates.MetalRates.GetValueOrDefault(MetalType.Gold);
+        var silverRate = rates.MetalRates.GetValueOrDefault(MetalType.Silver);
+        var currencyRate = rates.FiatRate;
+
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var filteredQuery = context
-            .Products // Separate queries: 1 for Products, 1 for Images
-            .ExcludeTrashed() // Centralized: Exclude Deleted products (see ProductQueryExtensions)
+            .Products.ExcludeTrashed()
             .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
@@ -48,37 +61,50 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
 
-        // Price (conceptually) is a calculated field:
-        //   (Workmanship + FinenessCoefficient) * NetWeight * GoldRate * CurrencyRate * (1 + ProfitMargin / 100)
-        // It is not stored in the database, so Dynamic LINQ cannot sort by "price" directly.
-        // GoldRate and CurrencyRate are constant multipliers for all products in this query,
-        // so for sorting we can omit them and use:
-        //   (Workmanship + FinenessCoefficient) * NetWeight * (1 + ProfitMargin / 100m)
-        // which yields the same relative ordering as the full formula above.
-        // KaratFineness.GetFineness() cannot be translated to SQL, so we inline the karat lookup.
-        // Switch expressions are not allowed in LINQ expression trees (CS8514), so we use ternary chains.
         var orderByClause = request.OrderBy ?? "Created desc";
         IQueryable<Product> query;
-        if (orderByClause.Contains("price", StringComparison.OrdinalIgnoreCase))
+        var isPriceSort =
+            orderByClause.Equals("price", StringComparison.OrdinalIgnoreCase)
+            || orderByClause.Equals("price desc", StringComparison.OrdinalIgnoreCase);
+        if (isPriceSort)
         {
-            var descending = orderByClause.Contains("desc", StringComparison.OrdinalIgnoreCase);
-#pragma warning disable S3358 // EF LINQ expression trees don’t support switch; flat ternary required
-            Expression<Func<Product, decimal>> priceKey = p =>
-                (
-                    p.Workmanship
-                    + (
-                        p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
-                        : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
-                        : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
-                        : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
-                        : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
-                        : KaratFineness.Karat24Fineness
+            var descending = orderByClause.Equals("price desc", StringComparison.OrdinalIgnoreCase);
+
+            if (!goldRate.HasValue)
+                return Result.Failure<PaginatedList<ProductSummaryDto>>(ExchangeRateErrors.GoldRateUnavailable);
+
+            var goldParam = goldRate.Value;
+            var silverParam = silverRate ?? 0m;
+            var usdParam = fxRates.GetValueOrDefault(DisplayCurrency.USD) ?? 0m;
+            var eurParam = fxRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
+
+#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
+            Expression<Func<Product, decimal?>> priceExpr = p =>
+                p.PricingMode == PricingMode.MetalRate
+                    ? (
+                        p.Workmanship
+                        + (
+                            p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
+                            : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
+                            : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
+                            : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
+                            : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
+                            : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
+                            : p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
+                            : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
+                            : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
+                            : KaratFineness.Silver999Fineness
+                        )
                     )
-                )
-                * p.NetWeight
-                * (1 + p.ProfitMargin / 100m);
+                        * p.NetWeight
+                        * (p.MetalType == MetalType.Gold ? goldParam : silverParam)
+                        * (1 + p.ProfitMargin / 100m)
+                : p.FixedCostCurrency == DisplayCurrency.USD ? p.FixedCost * usdParam * (1 + p.ProfitMargin / 100m)
+                : p.FixedCostCurrency == DisplayCurrency.EUR ? p.FixedCost * eurParam * (1 + p.ProfitMargin / 100m)
+                : p.FixedCost * (1 + p.ProfitMargin / 100m);
 #pragma warning restore S3358
-            query = descending ? filteredQuery.OrderByDescending(priceKey) : filteredQuery.OrderBy(priceKey);
+
+            query = descending ? filteredQuery.OrderByDescending(priceExpr) : filteredQuery.OrderBy(priceExpr);
         }
         else
         {
@@ -87,17 +113,21 @@ internal sealed class GetProductsQueryHandler(
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
-        // Enrich DTOs with calculated prices and S3 thumbnail URLs (in-memory, no DB calls)
+        // Build context once — reused for every item in the loop.
+        // fxRates (USD/EUR/TRY) were fetched above and are shared between price sort and enrichment.
+        var priceCtx = new PriceCalculationContext(goldRate, silverRate, currencyRate, displayCurrency, fxRates);
+
         foreach (var dto in paginatedProducts.Items)
         {
-            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
+            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
+                dto.PricingMode,
+                dto.MetalType,
                 dto.Workmanship,
                 dto.Purity,
                 dto.NetWeight,
-                goldRate,
                 dto.ProfitMargin,
-                displayCurrency,
-                currencyRate
+                dto.FixedCostInfo,
+                priceCtx
             );
             dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 

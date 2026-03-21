@@ -97,8 +97,11 @@ internal sealed class ThermalLabelService(
         // FixedCost products do not store purity or weight — skip those checks.
         if (product.PricingMode == PricingMode.MetalRate)
         {
-            if (!product.Purity.HasValue || !Enum.IsDefined(product.Purity.Value))
+            if (!product.Purity.HasValue)
                 return Result.Failure(LabelErrors.PurityMissing);
+
+            if (!product.Purity.Value.IsValidFor(product.MetalType))
+                return Result.Failure(LabelErrors.PurityInvalidForMetal);
 
             if (product.GrossWeight <= 0)
                 return Result.Failure(LabelErrors.InvalidWeight);
