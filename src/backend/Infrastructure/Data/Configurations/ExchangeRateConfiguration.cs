@@ -17,9 +17,9 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         // Provider - stored as int (enum)
         builder.Property(r => r.Provider).IsRequired();
 
-        // Decimal properties with precision (18, 6)
-        builder.Property(r => r.BuyingPrice).HasPrecision(18, 6).IsRequired();
-        builder.Property(r => r.SellingPrice).HasPrecision(18, 6).IsRequired();
+        // Decimal properties with precision (18, 3) — 3 decimal places sufficient for metal and FX rates
+        builder.Property(r => r.BuyingPrice).HasPrecision(18, 3).IsRequired();
+        builder.Property(r => r.SellingPrice).HasPrecision(18, 3).IsRequired();
 
         // DateTimeOffset properties
         builder.Property(r => r.RateDate).IsRequired();

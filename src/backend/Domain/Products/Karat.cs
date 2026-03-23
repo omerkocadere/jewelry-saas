@@ -173,13 +173,17 @@ public static class KaratFineness
     }
 
     /// <summary>
-    /// Gets a display string for a karat value (e.g., "14K (585)").
+    /// Gets a language-neutral display string for a karat value.
+    /// Gold karats use karat notation (e.g., "14K (585)"); silver uses the millesimal fineness mark (e.g., "925").
     /// </summary>
     /// <param name="karat">The karat value</param>
-    /// <returns>Formatted display string</returns>
+    /// <returns>Formatted display string — no locale-specific text</returns>
     public static string GetDisplayString(Karat karat)
     {
-        return $"{(int)karat}K ({GetFinenessMark(karat)})";
+        if (GoldKarats.Contains(karat))
+            return $"{(int)karat}K ({GetFinenessMark(karat)})";
+
+        return $"{GetFinenessMark(karat)}";
     }
 
     /// <summary>

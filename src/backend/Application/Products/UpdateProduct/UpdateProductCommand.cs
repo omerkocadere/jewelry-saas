@@ -133,22 +133,12 @@ internal sealed class UpdateProductCommandHandler(
             }
         }
 
-        // Fetch tenant currency for FixedCost mode snapshot (always fetched to keep handler simple)
-        var tenantCurrency = await context
-            .Tenants.Where(t => t.Id == currentUser.TenantId!.Value)
-            .Select(t => t.PreferredCurrency)
-            .FirstOrDefaultAsync(cancellationToken);
-
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
         // Apply mode-specific field assignment with mode-transition logic
         if (request.PricingMode == PricingMode.FixedCost)
         {
-            // Always honour the currency chosen by the user.
-            // Fall back to the existing saved currency (mode transition from MetalRate),
-            // and ultimately to the tenant default if both are absent.
-            var currency = request.FixedCostCurrency ?? product.FixedCostCurrency ?? tenantCurrency;
-            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, currency);
+            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
             product.Purity = null;
             product.GrossWeight = null;
             product.NetWeight = null;

@@ -28,8 +28,13 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.NetWeight).HasPrecision(9, 3).IsRequired(false);
 
         // Workmanship: dimensionless workmanship coefficient (işçilik katsayısı) added on top of the fineness coefficient for the selected karat.
-        // precision(5,3): up to 99.999 — 2 integer + 3 decimal digits (domain rule: [0, 100))
-        builder.Property(p => p.Workmanship).HasPrecision(5, 3).IsRequired(false);
+        // precision(8,3): up to 99999.999 — 5 integer + 3 decimal digits (domain rule: [0, 100), validated in application layer)
+        // NOTE: The 5 integer digits (ceiling = 99,999) are intentionally wider than the domain rule requires.
+        // EF Core 10 infers the SQL parameter type for goldParam/silverParam from the adjacent Workmanship column
+        // precision in the price-sort expression tree. The wider precision currently prevents an arithmetic
+        // overflow for gold rates up to ~99,999 TRY/gram (~12× today's rate). If this column's precision is
+        // ever tightened back to decimal(5,3), the overflow will recur in GetProductsQuery price sorting.
+        builder.Property(p => p.Workmanship).HasPrecision(8, 3).IsRequired(false);
 
         // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in MetalRate mode
         builder.Property(p => p.FixedCost).HasPrecision(18, 2).IsRequired(false);

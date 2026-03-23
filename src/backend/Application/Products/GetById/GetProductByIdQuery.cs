@@ -3,55 +3,64 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.GetById;
 
+/// <summary>
+/// Returns full product details for the authenticated owner by product ID.
+/// Applies the global tenant filter automatically — no cross-tenant access.
+/// </summary>
 public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
-    ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     IS3ImageService s3ImageService,
-    ILocalizer localizer,
-    ILogger<GetProductByIdQueryHandler> logger
+    ILocalizer localizer
 ) : IQueryHandler<GetProductByIdQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
-        var displayCurrency = await context.GetDisplayCurrencyAsync(currentUser.TenantId, cancellationToken);
-        var (goldRate, currencyRate) = await exchangeRateService.GetRatesForDisplayAsync(
-            displayCurrency,
-            logger,
-            cancellationToken
-        );
-
-        // Query product with all navigation properties
-        // Note: TenantId filtering handled by global query filter
+        // Note: TenantId filtering handled by global query filter.
+        // TenantPreferredCurrency is projected via Mapster from Tenant.PreferredCurrency (SQL JOIN) —
+        // no separate DB round-trip for the tenant's currency.
         var product = await context
             .Products.Where(p => p.Id == request.Id)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
         if (product is null)
-        {
             return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
-        }
 
-        // ProfitMargin is guaranteed non-null here: the entity field is non-nullable decimal
-        // and Mapster maps it to decimal? without ever producing null.
-        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculateDisplayPrice(
+        var displayCurrency = product.TenantPreferredCurrency;
+        var rates = await exchangeRateService.GetDisplayRatesAsync(displayCurrency, cancellationToken);
+        var goldRate = rates.MetalRates.GetValueOrDefault(MetalType.Gold);
+        var silverRate = rates.MetalRates.GetValueOrDefault(MetalType.Silver);
+
+        var fiatTryRates = await ProductQueryExtensions.FetchFixedCostFiatTryRatesAsync(
+            product.PricingMode,
+            product.FixedCostCurrency,
+            exchangeRateService,
+            cancellationToken
+        );
+
+        var priceCtx = new PriceCalculationContext(
+            goldRate,
+            silverRate,
+            rates.DisplayCurrencyRate,
+            displayCurrency,
+            fiatTryRates
+        );
+
+        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(
+            product.PricingMode,
+            product.MetalType,
             product.Workmanship,
             product.Purity,
             product.NetWeight,
-            goldRate,
             product.ProfitMargin ?? 0,
-            displayCurrency,
-            currencyRate
+            product.FixedCostInfo,
+            priceCtx
         );
-        product.GoldRateDisplay = goldRate.HasValue
-            ? ProductEnrichment.ConvertToDisplayCurrency(goldRate.Value, displayCurrency, currencyRate).Price
-            : null;
+        ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         product.CategoryName = localizer[$"Category.{product.CategoryCode}.Name", product.CategoryName];
-
-        // Enrich with S3 image URLs
         ProductEnrichment.EnrichDetailImages(product, s3ImageService);
 
         return Result.Success(product);

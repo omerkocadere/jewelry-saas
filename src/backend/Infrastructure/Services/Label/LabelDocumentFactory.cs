@@ -122,6 +122,13 @@ public static class LabelDocumentFactory
 
     private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
 
+    /// <summary>
+    /// Formats purity for physical jewelry labels.
+    /// Gold: "14K (585)" — international karat notation.
+    /// Silver: "925" — millesimal fineness, internationally understood.
+    /// </summary>
+    private static string FormatPurityForLabel(Karat purity) => KaratFineness.GetDisplayString(purity);
+
     private static string Truncate(string? value, int maxLength)
     {
         if (string.IsNullOrEmpty(value))
@@ -360,7 +367,7 @@ public static class LabelDocumentFactory
 
                         if (product is { Purity: { } flagPurity, GrossWeight: decimal flagWeight })
                             col.Item()
-                                .Text($"{(int)flagPurity}K  {FormatWeight(flagWeight)}")
+                                .Text($"{FormatPurityForLabel(flagPurity)}  {FormatWeight(flagWeight)}")
                                 .Style(BaseStyle.FontSize(DetailsFontSize));
                     });
 
@@ -398,7 +405,9 @@ public static class LabelDocumentFactory
 
                             if (product is { Purity: { } facePurity, GrossWeight: decimal faceWeight })
                             {
-                                col.Item().Text($"{(int)facePurity}K").Style(BaseStyle.FontSize(DetailsFontSize));
+                                col.Item()
+                                    .Text(FormatPurityForLabel(facePurity))
+                                    .Style(BaseStyle.FontSize(DetailsFontSize));
 
                                 col.Item().Text(FormatWeight(faceWeight)).Style(BaseStyle.FontSize(DetailsFontSize));
                             }

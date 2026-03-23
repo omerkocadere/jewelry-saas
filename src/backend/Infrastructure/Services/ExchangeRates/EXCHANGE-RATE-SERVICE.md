@@ -49,7 +49,7 @@
 │  │    │      decimal?>                                │    │
 │  │    │    ├─ [MetalType.Gold]   → XAU_TRY gram rate  │    │
 │  │    │    └─ [MetalType.Silver] → XAG_TRY gram rate  │    │
-│  │    └─ FiatRate: decimal?  (null for TRY or stale)  │    │
+│  │    └─ DisplayCurrencyRate: decimal?  (null for TRY or stale)  │    │
 │  └────────────────────────────────────────────────────┘    │
 │                                                              │
 │  ┌────────────────────────────────────────────────────┐    │

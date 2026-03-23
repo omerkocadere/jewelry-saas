@@ -146,10 +146,10 @@ public class ExchangeRateService(
         };
 
         if (currency == DisplayCurrency.TRY)
-            return new DisplayRatesResult(metalRates, FiatRate: null);
+            return new DisplayRatesResult(metalRates, DisplayCurrencyRate: null);
 
         var currencyResult = await GetCurrencyRateAsync(MapToFiatCurrencyCode(currency), cancellationToken);
-        return new DisplayRatesResult(metalRates, FiatRate: currencyResult.IsSuccess ? currencyResult.Value : null);
+        return new DisplayRatesResult(metalRates, currencyResult.IsSuccess ? currencyResult.Value : null);
     }
 
     public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(

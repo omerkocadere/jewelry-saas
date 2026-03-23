@@ -12,7 +12,7 @@ public record GetHealthQuery : IQuery<HealthDto>;
 /// Delegates all validation logic to ExchangeRateService and reports results.
 ///
 /// Responsibilities:
-/// - Call ExchangeRateService.GetValidatedCurrencyRateAsync() for each currency
+/// - Call ExchangeRateService.GetExchangeRateValidationAsync() for each currency
 /// - Map validation results to health status for both providers
 /// - Report cross-provider validation status (price agreement)
 ///
@@ -36,11 +36,11 @@ public class GetHealthQueryHandler(
         {
             // Get validated rates for both currencies
             // ExchangeRateService handles cross-provider validation + anomaly detection
-            var goldResult = await exchangeRateService.GetValidatedCurrencyRateAsync(
+            var goldResult = await exchangeRateService.GetExchangeRateValidationAsync(
                 CurrencyCode.XAU_TRY,
                 cancellationToken
             );
-            var usdResult = await exchangeRateService.GetValidatedCurrencyRateAsync(
+            var usdResult = await exchangeRateService.GetExchangeRateValidationAsync(
                 CurrencyCode.USD_TRY,
                 cancellationToken
             );
