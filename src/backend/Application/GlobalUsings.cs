@@ -1,3 +1,4 @@
+global using System.Diagnostics;
 global using FluentValidation;
 global using KuyumSmart.Application.Common;
 global using KuyumSmart.Application.Common.Extensions;

@@ -54,9 +54,10 @@ internal sealed class GetProductsQueryHandler(
             cancellationToken
         );
 
-        var goldRate = rates.MetalRates.GetValueOrDefault(MetalType.Gold);
-        var silverRate = rates.MetalRates.GetValueOrDefault(MetalType.Silver);
-        var displayCurrencyRate = rates.DisplayCurrencyRate;
+        var goldInfo = rates.Gold;
+        var silverInfo = rates.Silver;
+        var goldRate = goldInfo?.Price;
+        var silverRate = silverInfo?.Price;
 
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
@@ -128,26 +129,11 @@ internal sealed class GetProductsQueryHandler(
 
         // Build context once — reused for every item in the loop.
         // fiatTryRates (USD/EUR/TRY) were fetched above and are shared between price sort and enrichment.
-        var priceCtx = new PriceCalculationContext(
-            goldRate,
-            silverRate,
-            displayCurrencyRate,
-            displayCurrency,
-            fiatTryRates
-        );
+        var priceCtx = new PriceCalculationContext(goldInfo, silverInfo, displayCurrency, fiatTryRates);
 
         foreach (var dto in paginatedProducts.Items)
         {
-            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
-                dto.PricingMode,
-                dto.MetalType,
-                dto.Workmanship,
-                dto.Purity,
-                dto.NetWeight,
-                dto.ProfitMargin,
-                dto.FixedCostInfo,
-                priceCtx
-            );
+            (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin, priceCtx);
             dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
             if (dto.MainImageKey is { Length: > 0 })

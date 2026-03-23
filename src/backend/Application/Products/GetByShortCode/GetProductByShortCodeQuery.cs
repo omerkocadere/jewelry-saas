@@ -90,35 +90,14 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         var tenantCurrency = dto.TenantPreferredCurrency;
         var rates = await exchangeRateService.GetDisplayRatesAsync(tenantCurrency, cancellationToken);
-        var goldRate = rates.MetalRates.GetValueOrDefault(MetalType.Gold);
-        var silverRate = rates.MetalRates.GetValueOrDefault(MetalType.Silver);
-
-        IReadOnlyDictionary<DisplayCurrency, decimal?> fiatTryRates =
-            await ProductQueryExtensions.FetchFixedCostFiatTryRatesAsync(
-                dto.PricingMode,
-                dto.FixedCostCurrency,
-                exchangeRateService,
-                cancellationToken
-            );
-
-        var priceCtx = new PriceCalculationContext(
-            goldRate,
-            silverRate,
-            rates.DisplayCurrencyRate,
-            tenantCurrency,
-            fiatTryRates
+        var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
+            [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
+            cancellationToken
         );
 
-        (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(
-            dto.PricingMode,
-            dto.MetalType,
-            dto.Workmanship,
-            dto.Purity,
-            dto.NetWeight,
-            profitMargin: dto.ProfitMargin ?? 0,
-            dto.FixedCostInfo,
-            priceCtx
-        );
+        var priceCtx = new PriceCalculationContext(rates.Gold, rates.Silver, tenantCurrency, fiatTryRates);
+
+        (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
 
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
 
@@ -134,12 +113,15 @@ internal sealed class GetProductByShortCodeQueryHandler(
             // CalculatePrice) is a computed property derived from FixedCost + FixedCostCurrency.
             // Moving this block above the price calculation would silently produce a zero price
             // for all FixedCost products with no exception or log.
-            // Note: Workmanship is only non-null for MetalRate products; the assignment is a
-            // no-op for FixedCost products, but kept here for explicit parity.
+            // Note: Workmanship is only non-null for MetalRate products; the assignments below are
+            // no-ops for FixedCost products, but kept here for explicit parity.
             dto.ProfitMargin = null;
             dto.Workmanship = null;
             dto.FixedCost = null;
             dto.FixedCostCurrency = null;
+            // MetalRateProvider reveals the active upstream data source (Harem / Altinkaynak);
+            // this is operational telemetry and must not be surfaced to anonymous callers.
+            dto.MetalRateProvider = null;
         }
 
         if (isOwner)

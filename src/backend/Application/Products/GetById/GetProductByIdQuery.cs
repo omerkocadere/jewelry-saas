@@ -31,34 +31,14 @@ internal sealed class GetProductByIdQueryHandler(
 
         var displayCurrency = product.TenantPreferredCurrency;
         var rates = await exchangeRateService.GetDisplayRatesAsync(displayCurrency, cancellationToken);
-        var goldRate = rates.MetalRates.GetValueOrDefault(MetalType.Gold);
-        var silverRate = rates.MetalRates.GetValueOrDefault(MetalType.Silver);
-
-        var fiatTryRates = await ProductQueryExtensions.FetchFixedCostFiatTryRatesAsync(
-            product.PricingMode,
-            product.FixedCostCurrency,
-            exchangeRateService,
+        var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
+            [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
             cancellationToken
         );
 
-        var priceCtx = new PriceCalculationContext(
-            goldRate,
-            silverRate,
-            rates.DisplayCurrencyRate,
-            displayCurrency,
-            fiatTryRates
-        );
+        var priceCtx = new PriceCalculationContext(rates.Gold, rates.Silver, displayCurrency, fiatTryRates);
 
-        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(
-            product.PricingMode,
-            product.MetalType,
-            product.Workmanship,
-            product.Purity,
-            product.NetWeight,
-            product.ProfitMargin ?? 0,
-            product.FixedCostInfo,
-            priceCtx
-        );
+        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(product, product.ProfitMargin ?? 0, priceCtx);
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         product.CategoryName = localizer[$"Category.{product.CategoryCode}.Name", product.CategoryName];
         ProductEnrichment.EnrichDetailImages(product, s3ImageService);

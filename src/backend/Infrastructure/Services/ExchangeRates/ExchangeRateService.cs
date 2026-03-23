@@ -2,7 +2,6 @@ using System.Collections.Frozen;
 using System.Diagnostics;
 using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Domain.ExchangeRates;
-using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -63,17 +62,20 @@ public class ExchangeRateService(
         var goldRate = await GetPreferredRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
         var silverRate = await GetPreferredRateAsync(CurrencyCode.XAG_TRY, cancellationToken);
 
-        var metalRates = new Dictionary<MetalType, decimal?>
+        var rates = new Dictionary<CurrencyCode, RateInfo>(3)
         {
-            [MetalType.Gold] = goldRate?.BuyingPrice,
-            [MetalType.Silver] = silverRate?.BuyingPrice,
+            [CurrencyCode.XAU_TRY] = new(goldRate?.BuyingPrice, goldRate?.Provider),
+            [CurrencyCode.XAG_TRY] = new(silverRate?.BuyingPrice, silverRate?.Provider),
         };
 
-        if (currency == DisplayCurrency.TRY)
-            return new DisplayRatesResult(metalRates, DisplayCurrencyRate: null);
+        if (currency != DisplayCurrency.TRY)
+        {
+            var fiatCode = MapToFiatCurrencyCode(currency);
+            var fiatRate = await GetPreferredRateAsync(fiatCode, cancellationToken);
+            rates[fiatCode] = new(fiatRate?.SellingPrice, fiatRate?.Provider);
+        }
 
-        var currencyRate = await GetPreferredRateAsync(MapToFiatCurrencyCode(currency), cancellationToken);
-        return new DisplayRatesResult(metalRates, currencyRate?.SellingPrice);
+        return new DisplayRatesResult(rates);
     }
 
     public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
@@ -196,14 +198,27 @@ public class ExchangeRateService(
         // than enough for a stable deviation baseline (at 1 row/sec that's 30 seconds of history).
         // ThenByDescending(Id) provides a deterministic tie-breaker when two rows share the same
         // QueryDate (e.g. duplicate inserts or coarse timestamp resolution).
-        const int SnapshotRowsPerPair = 30;
+        //
+        // EF Core cannot translate GroupBy().SelectMany(g => g.Take(N)) to SQL (top-N-per-group).
+        // Use ROW_NUMBER() OVER (PARTITION BY ...) via FromSql — the correct SQL Server pattern.
+        // {cutoff} is parameterized by EF Core's FormattableString handling (@p0); no injection risk.
+        // 30 is inlined as a SQL literal (not a parameter) so the query optimizer sees a constant.
+        // [ExchangeRates] matches the EF convention name; ExchangeRateConfiguration has no explicit
+        // .ToTable() schema prefix — update here if that ever changes.
         var rows = await dbContext
-            .ExchangeRates.AsNoTracking()
-            .Where(r => r.QueryDate >= cutoff)
-            .GroupBy(r => new { r.Provider, r.CurrencyCode })
-            .SelectMany(g =>
-                g.OrderByDescending(r => r.QueryDate).ThenByDescending(r => r.Id).Take(SnapshotRowsPerPair)
+            .ExchangeRates.FromSql(
+                $"""
+                SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate]
+                FROM (
+                    SELECT [Id], [Provider], [CurrencyCode], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate],
+                        ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode] ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
+                    FROM [ExchangeRates]
+                    WHERE [QueryDate] >= {cutoff}
+                ) AS [ranked]
+                WHERE [_rn] <= 30
+                """
             )
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         _snapshot = rows.GroupBy(r => (r.Provider, r.CurrencyCode))

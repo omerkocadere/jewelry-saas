@@ -34,6 +34,9 @@ public class ProductDto : ProductBaseDto
     /// </summary>
     public decimal? ProfitMargin { get; set; }
 
+    /// <summary>Free-text product description, notes, or special characteristics.</summary>
+    public string? Description { get; set; }
+
     /// <summary>
     /// Metal spot rate per gram in the tenant's display currency (<see cref="ProductBaseDto.CurrencyCode"/>).
     /// Gold products: XAU/g in display currency; silver products: XAG/g in display currency.
@@ -42,8 +45,12 @@ public class ProductDto : ProductBaseDto
     /// </summary>
     public decimal? MetalRateDisplay { get; set; }
 
-    /// <summary>Free-text product description, notes, or special characteristics.</summary>
-    public string? Description { get; set; }
+    /// <summary>
+    /// Short label of the exchange-rate provider that supplied <see cref="MetalRateDisplay"/>.
+    /// <c>"Harem"</c> or <c>"AK"</c> (Altınkaynak). <c>null</c> for FixedCost products or when
+    /// the rate is unavailable.
+    /// </summary>
+    public string? MetalRateProvider { get; set; }
 
     /// <summary>
     /// Direct S3 URL for the main image at large size (≤800 px longest side, aspect ratio preserved).

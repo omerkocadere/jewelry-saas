@@ -18,11 +18,23 @@
 ## Architecture
 
 ```
-GetOrLoadSnapshotAsync()          ← one ToListAsync per request; groups by (Provider, CurrencyCode)
-        │                           WHERE QueryDate >= now - AnomalyWindowMinutes
-        │                           TOP SnapshotRowsPerPair rows per pair (ORDER BY QueryDate DESC)
+GetOrLoadSnapshotAsync()          ← one FromSql/ToListAsync per request
         │
-        ├── Latest          = row with max QueryDate in the window
+        │   SQL (parameterized, via EF Core FromSql FormattableString):
+        │     SELECT ... FROM (
+        │       SELECT ..., ROW_NUMBER() OVER (
+        │           PARTITION BY [Provider], [CurrencyCode]
+        │           ORDER BY [QueryDate] DESC, [Id] DESC) AS [_rn]
+        │       FROM [ExchangeRates]
+        │       WHERE [QueryDate] >= @cutoff               ← now - AnomalyWindowMinutes
+        │     ) AS [ranked]
+        │     WHERE [_rn] <= @snapshotRowsPerPair          ← 30
+        │
+        │   Why raw SQL: EF Core cannot translate GroupBy().SelectMany(g => g.Take(N))
+        │   (top-N-per-group) to SQL. ROW_NUMBER() OVER (PARTITION BY ...) is the
+        │   correct SQL Server pattern and runs entirely server-side.
+        │
+        ├── Latest          = row with max (QueryDate, Id) in the window per pair
         └── AnomalyBaseline = avg BuyingPrice of all rows in the window except the latest;
                               null when only one row exists in the window
 
@@ -32,6 +44,7 @@ Provider status — 2-tier model:
 
 Display path:   GetDisplayRatesAsync / GetFiatTryRatesAsync
                   → GetPreferredRateAsync → snapshot lookup + EvaluateProviderStatus
+                  → returns DisplayRatesResult (unified dict keyed by CurrencyCode)
                   Expected DB calls: 1  (snapshot load; all per-currency lookups are in-memory)
 
 Validation path: ValidateExchangeRateAsync
@@ -122,7 +135,69 @@ var baseline = g
 
 ---
 
-## Validation Scenarios
+## DisplayRatesResult and Provider Tracking
+
+### RateInfo record
+
+Every rate entry is wrapped in `RateInfo`, which bundles the validated price with its source:
+
+```csharp
+public sealed record RateInfo(decimal? Price, Provider? Source);
+```
+
+- `Price`: `BuyingPrice` for precious metals (XAU_TRY, XAG_TRY); `SellingPrice` for fiat (USD_TRY, EUR_TRY). `null` when unavailable.
+- `Source`: The `Provider` enum value (`Harem` or `Altinkaynak`) that supplied this rate. `null` when the rate is unavailable.
+
+### DisplayRatesResult — unified dictionary
+
+```csharp
+public sealed record DisplayRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
+{
+    public RateInfo? Gold   => Rates.GetValueOrDefault(CurrencyCode.XAU_TRY);
+    public RateInfo? Silver => Rates.GetValueOrDefault(CurrencyCode.XAG_TRY);
+    public RateInfo? GetFiat(DisplayCurrency currency) => currency switch { ... };
+}
+```
+
+All rates (metals + fiat) live in a single `IReadOnlyDictionary<CurrencyCode, RateInfo>`. Callers use the typed convenience properties (`Gold`, `Silver`, `GetFiat(...)`) instead of referencing `CurrencyCode` directly. Adding a new metal or fiat currency in the future requires no change to existing call sites.
+
+**Previous design** (replaced): two separate fields `MetalRates: IReadOnlyDictionary<MetalType, decimal?>` and `DisplayCurrencyRate: decimal?`. That forced callers to know about `MetalType` and carried no source information.
+
+### Provider flow through the application
+
+```
+GetPreferredRateAsync(CurrencyCode.XAU_TRY)
+  └── returns ExchangeRate with .Provider = Harem | Altinkaynak | null
+
+GetDisplayRatesAsync
+  └── builds: rates[CurrencyCode.XAU_TRY] = new RateInfo(goldRate?.BuyingPrice, goldRate?.Provider)
+                rates[CurrencyCode.XAG_TRY] = new RateInfo(silverRate?.BuyingPrice, silverRate?.Provider)
+                rates[CurrencyCode.USD_TRY] = new RateInfo(fiatRate?.SellingPrice, fiatRate?.Provider)  (when applicable)
+
+Query handlers (GetProducts, GetProductById, GetProductByShortCode)
+  └── PriceCalculationContext(
+        GoldRate:        rates.Gold?.Price,
+        GoldRateSource:  rates.Gold?.Source,       ← Provider?
+        SilverRate:      rates.Silver?.Price,
+        SilverRateSource: rates.Silver?.Source,    ← Provider?
+        ...
+      )
+
+ProductEnrichment.EnrichMetalRateDisplay
+  └── dto.MetalRateDisplay  = isGold ? ctx.GoldRate   : ctx.SilverRate
+  └── dto.MetalRateProvider = source switch
+        { Provider.Harem → "Harem", Provider.Altinkaynak → "AK", _ → null }
+
+ProductDto
+  └── MetalRateDisplay:  decimal?   — spot rate per gram
+  └── MetalRateProvider: string?    — "Harem" | "AK" | null
+
+Frontend (product-detail)
+  └── DetailItem.provider string? populated from p.metalRateProvider
+  └── Shows badge « (AK) » or « (Harem) » next to the rate value when provider is known
+```
+
+---
 
 ### Scenario 1: Harem Valid (Normal Operation)
 
@@ -195,11 +270,15 @@ Result:
 
 ## Key Source Files
 
-| File                          | Role                                     |
-| ----------------------------- | ---------------------------------------- |
-| `ExchangeRateService.cs`      | Service implementation                   |
-| `ExchangeRateOptions.cs`      | Configuration POCO with `[Range]` bounds |
-| `CurrencyValidationResult.cs` | Validation result DTO                    |
+| File                          | Role                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `ExchangeRateService.cs`      | Service implementation                                                            |
+| `ExchangeRateOptions.cs`      | Configuration POCO with `[Range]` bounds                                          |
+| `CurrencyValidationResult.cs` | Validation result DTO                                                             |
+| `IExchangeRateService.cs`     | `RateInfo`, `DisplayRatesResult` records + interface contract                     |
+| `PriceCalculationContext.cs`  | Immutable rate snapshot passed to enrichment (includes `Provider?` source fields) |
+| `ProductEnrichment.cs`        | `EnrichMetalRateDisplay` — sets `MetalRateDisplay` + `MetalRateProvider`          |
+| `ProductDto.cs`               | `MetalRateDisplay` + `MetalRateProvider` DTO fields                               |
 
 ---
 
@@ -215,4 +294,4 @@ Total rows per request: at most `SnapshotRowsPerPair × numPairs` = 30 × 8 = 24
 
 ---
 
-_Last updated: simplified to 2-tier model (Valid/Anomalous/Missing); removed MaxStaleMinutes and Stale status; added per-pair row cap (30 rows), deterministic Id tie-breaker, Range[1,1440] cap with Math.Clamp guard, and status-first provider card colors. Last revised: 2026._
+_Last updated: fixed `GetOrLoadSnapshotAsync` to use `ROW_NUMBER() OVER (PARTITION BY [Provider], [CurrencyCode])` raw SQL via `FromSql` — EF Core cannot translate `GroupBy().SelectMany(g => g.Take(N))` (top-N-per-group) to SQL; tightened `GetFiat` switch to `throw UnreachableException` on unknown `DisplayCurrency` values (previously silent `null`) — matches `MapToFiatCurrencyCode` behavior and forces both methods to be updated together when a new fiat currency is added; added `global using System.Diagnostics` to Application layer. Previously: unified `DisplayRatesResult` to a single `IReadOnlyDictionary<CurrencyCode, RateInfo>` + added per-rate `Provider?` tracking through `PriceCalculationContext` and `ProductDto.MetalRateProvider`; product-detail UI shows provider badge ("Harem" / "AK"). Last revised: 2026._

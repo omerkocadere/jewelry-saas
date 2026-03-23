@@ -4,27 +4,45 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
 
+/// <summary>A validated rate value with its provider source.</summary>
+/// <param name="Price">
+/// Validated price in TRY: <c>BuyingPrice</c> for precious metals, <c>SellingPrice</c> for fiat.
+/// <c>null</c> when the rate is unavailable or anomalous.
+/// </param>
+/// <param name="Source">Provider that supplied this rate. <c>null</c> when the rate is unavailable.</param>
+public sealed record RateInfo(decimal? Price, Provider? Source);
+
 /// <summary>
-/// Holds validated metal gram rates and the optional fiat conversion rate returned by
-/// <see cref="IExchangeRateService.GetDisplayRatesAsync"/>.
-/// <para>
-/// <see cref="MetalRates"/> is keyed by <see cref="MetalType"/>. Adding a new metal (e.g. Platinum)
-/// requires no change to this record — callers that only use existing keys continue to compile unmodified.
-/// </para>
+/// Unified rate snapshot returned by <see cref="IExchangeRateService.GetDisplayRatesAsync"/>.
+/// All entries are keyed by <see cref="CurrencyCode"/>. Convenience accessors (<see cref="Gold"/>,
+/// <see cref="Silver"/>, <see cref="GetFiat"/>) cover the common call patterns without
+/// callers needing to know the underlying currency codes.
 /// </summary>
-/// <param name="MetalRates">
-/// Validated gram buying rates per metal type. Null means the rate is unavailable or was
-/// rejected by cross-provider validation. A missing key means the service does not support
-/// that metal yet.
-/// </param>
-/// <param name="DisplayCurrencyRate">
-/// Selling rate of the requested display currency in TRY.
-/// Null when TRY was requested (no conversion needed) or when the fiat rate feed is unavailable.
-/// </param>
-public sealed record DisplayRatesResult(
-    IReadOnlyDictionary<MetalType, decimal?> MetalRates,
-    decimal? DisplayCurrencyRate
-);
+public sealed record DisplayRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
+{
+    /// <summary>Gold gram buying rate (XAU_TRY). <c>null</c> when unavailable.</summary>
+    public RateInfo? Gold => Rates.GetValueOrDefault(CurrencyCode.XAU_TRY);
+
+    /// <summary>Silver gram buying rate (XAG_TRY). <c>null</c> when unavailable.</summary>
+    public RateInfo? Silver => Rates.GetValueOrDefault(CurrencyCode.XAG_TRY);
+
+    /// <summary>
+    /// Fiat selling rate for <paramref name="currency"/> (e.g. USD_TRY, EUR_TRY).
+    /// Returns <c>null</c> for <see cref="DisplayCurrency.TRY"/> or when the rate is unavailable.
+    /// </summary>
+    /// <remarks>
+    /// Keep in sync with <c>ExchangeRateService.MapToFiatCurrencyCode</c> — add a new case
+    /// to both methods when a new fiat <see cref="DisplayCurrency"/> is introduced.
+    /// </remarks>
+    public RateInfo? GetFiat(DisplayCurrency currency) =>
+        currency switch
+        {
+            DisplayCurrency.USD => Rates.GetValueOrDefault(CurrencyCode.USD_TRY),
+            DisplayCurrency.EUR => Rates.GetValueOrDefault(CurrencyCode.EUR_TRY),
+            DisplayCurrency.TRY => null, // no conversion needed — TRY is the base currency
+            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
+        };
+}
 
 /// <summary>
 /// Service for retrieving current exchange rates with validation.
@@ -58,9 +76,9 @@ public interface IExchangeRateService
     /// <returns>
     /// A <see cref="DisplayRatesResult"/> containing:
     /// <list type="bullet">
-    ///   <item><see cref="DisplayRatesResult.MetalRates"/>: one entry per supported metal;
+    ///   <item><see cref="DisplayRatesResult.Gold"/> and <see cref="DisplayRatesResult.Silver"/>:
     ///     null value means the rate is unavailable or rejected by cross-provider validation.</item>
-    ///   <item><see cref="DisplayRatesResult.DisplayCurrencyRate"/>: null for TRY requests or when the fiat feed is stale/unavailable.</item>
+    ///   <item><see cref="DisplayRatesResult.GetFiat"/>: null for TRY requests or when the fiat feed is unavailable.</item>
     /// </list>
     /// </returns>
     Task<DisplayRatesResult> GetDisplayRatesAsync(
