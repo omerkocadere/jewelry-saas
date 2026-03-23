@@ -53,12 +53,11 @@ Status = switch (Harem Healthy, Altinkaynak Healthy)
 
 ## Validation Layers (ExchangeRateService)
 
-### Layer 1: Data Freshness
+### Layer 1: Anomaly Window Check
 
-- **Check**: Is data recent enough?
-- **Threshold**: `MaxStaleMinutes` (default: 15 minutes)
-- **Current Override**: 30 days (development mode)
-- **Failure**: `ExchangeRateErrors.RatesStale`
+- **Check**: Are there rows within `AnomalyWindowMinutes` for this provider?
+- **Missing**: No rows in window → provider status = Missing
+- **Present**: Rows found → proceed to anomaly/deviation check
 
 ### Layer 2: Cross-Provider Validation (Both Sources Available)
 
@@ -248,7 +247,6 @@ Result:
 interface CurrencyStatusDto {
   hasData: boolean; // Provider has validated data
   lastDataReceived?: Date; // Last update timestamp
-  isStale: boolean; // Data older than MaxStaleMinutes
   buyingPrice?: number; // Validated price
   sellingPrice?: number; // Validated price
   errorMessage?: string; // Validation error or price disagreement
@@ -362,15 +360,14 @@ Get-Content Api/Logs/log-*.txt | Select-String "ExchangeRateService|Health check
 
 ### When to Adjust Thresholds
 
-| Scenario                                                 | Action                    | Config Setting                    |
-| -------------------------------------------------------- | ------------------------- | --------------------------------- |
-| Frequent "price disagreement" warnings in stable market  | Decrease threshold        | `MaxPriceDifferenceThreshold: 15` |
-| Missing legitimate price changes during volatile market  | Increase threshold        | `MaxPriceDifferenceThreshold: 30` |
-| False anomaly alerts (market moved significantly)        | Increase deviation %      | `MaxDeviationPercentage: 8`       |
-| Want stricter anomaly detection                          | Decrease deviation %      | `MaxDeviationPercentage: 3`       |
-| Data fetcher delayed but operational                     | Increase staleness window | `MaxStaleMinutes: 20`             |
-| **Want system to fail when Harem is down (strict mode)** | **Disable fallback**      | **`UseFallbackProvider: false`**  |
-| **Want resilient system with Altinkaynak fallback**      | **Enable fallback**       | **`UseFallbackProvider: true`**   |
+| Scenario                                                 | Action               | Config Setting                    |
+| -------------------------------------------------------- | -------------------- | --------------------------------- |
+| Frequent "price disagreement" warnings in stable market  | Decrease threshold   | `MaxPriceDifferenceThreshold: 15` |
+| Missing legitimate price changes during volatile market  | Increase threshold   | `MaxPriceDifferenceThreshold: 30` |
+| False anomaly alerts (market moved significantly)        | Increase deviation % | `MaxDeviationPercentage: 8`       |
+| Want stricter anomaly detection                          | Decrease deviation % | `MaxDeviationPercentage: 3`       |
+| **Want system to fail when Harem is down (strict mode)** | **Disable fallback** | **`UseFallbackProvider: false`**  |
+| **Want resilient system with Altinkaynak fallback**      | **Enable fallback**  | **`UseFallbackProvider: true`**   |
 
 **Note**: All config changes in `appsettings.json` take effect immediately (no restart required).
 

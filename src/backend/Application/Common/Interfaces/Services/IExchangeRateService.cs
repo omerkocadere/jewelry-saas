@@ -44,7 +44,7 @@ public interface IExchangeRateService
     /// </summary>
     /// <param name="currencyCode">Currency to validate (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    Task<Result<CurrencyValidationResult>> GetExchangeRateValidationAsync(
+    Task<Result<CurrencyValidationResult>> ValidateExchangeRateAsync(
         CurrencyCode currencyCode,
         CancellationToken cancellationToken = default
     );

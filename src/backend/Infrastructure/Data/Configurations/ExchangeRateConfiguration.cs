@@ -25,10 +25,8 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         builder.Property(r => r.RateDate).IsRequired();
         builder.Property(r => r.QueryDate).IsRequired();
 
-        // Composite covering index for all rate-lookup query patterns:
-        //   GetLatestRateAsync:       WHERE Provider = @p AND CurrencyCode = @c ORDER BY QueryDate DESC
-        //   GetHistoricalAverageAsync: WHERE Provider = @p AND CurrencyCode = @c AND QueryDate >= @cutoff
-        //                              → AVG(BuyingPrice) — BuyingPrice included to avoid key lookups
+        // Composite covering index for per-provider/currency query patterns:
+        //   GetLatestRateAsync fallback: WHERE Provider = @p AND CurrencyCode = @c AND QueryDate >= @cutoff ORDER BY QueryDate DESC
         // Column order matters: equality filters first, then sort/range column.
         builder
             .HasIndex(r => new
@@ -38,5 +36,18 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
                 r.QueryDate,
             })
             .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
+
+        // Snapshot query index: WHERE QueryDate >= @cutoff (no leading equality filters).
+        // The composite index above cannot seek on QueryDate alone; this dedicated index
+        // enables a range seek for the batch load in GetOrLoadSnapshotAsync.
+        builder
+            .HasIndex(r => r.QueryDate)
+            .IncludeProperties(r => new
+            {
+                r.Provider,
+                r.CurrencyCode,
+                r.BuyingPrice,
+                r.SellingPrice,
+            });
     }
 }

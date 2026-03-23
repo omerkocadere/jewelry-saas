@@ -2,31 +2,28 @@ namespace KuyumSmart.Application.Admin.Health;
 
 /// <summary>
 /// Represents the validation status of a single exchange rate provider.
-/// Each provider is evaluated independently based on data freshness and anomaly detection.
+/// Each provider is evaluated independently based on snapshot presence and anomaly detection.
+/// Providers absent from the request-scoped snapshot (no data within AnomalyWindowMinutes) are Missing.
 /// </summary>
 public enum ProviderStatus
 {
     /// <summary>
-    /// Provider data is fresh (within MaxStaleMinutes) and passes anomaly detection.
+    /// Provider data is in the snapshot and passes anomaly detection.
     /// Can be safely used for operations.
     /// </summary>
     Valid,
 
     /// <summary>
-    /// Provider has data but it's too old (older than MaxStaleMinutes).
-    /// Should not be used for operations but can be displayed for informational purposes.
-    /// </summary>
-    Stale,
-
-    /// <summary>
-    /// Provider data is fresh but shows anomalous behavior (deviates significantly from historical average).
-    /// Cannot be trusted for operations without additional validation.
+    /// Provider data is in the snapshot but shows anomalous behavior:
+    /// either BuyingPrice/SellingPrice is zero/negative, or the price deviates from the
+    /// recent average by more than <c>MaxDeviationPercentage</c>.
+    /// Cannot be trusted for operations.
     /// </summary>
     Anomalous,
 
     /// <summary>
-    /// No data available from this provider.
-    /// Provider might be down or never fetched data.
+    /// No data available from this provider within the current snapshot window.
+    /// Provider may be down, delayed, or never configured.
     /// </summary>
     Missing,
 }

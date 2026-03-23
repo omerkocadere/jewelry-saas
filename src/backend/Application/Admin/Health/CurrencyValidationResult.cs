@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Admin.Health;
 
 /// <summary>
 /// Exchange rate validation result and API response model.
-/// Contains raw data from both providers, validation status, and cross-provider comparison.
+/// Contains raw provider data, per-provider status, and the operational validity decision.
 /// Serves both as service result (Application layer) and API DTO (serializable to frontend).
 /// </summary>
 public record CurrencyValidationResult
@@ -57,21 +57,6 @@ public record CurrencyValidationResult
     /// Provider.None when IsValidForOperations is false.
     /// </summary>
     public Provider PreferredProvider { get; init; } = Provider.None;
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    // CROSS-PROVIDER COMPARISON
-    // ═══════════════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Whether both providers agreed on price (within threshold).
-    /// </summary>
-    public bool ProvidersAgree { get; init; }
-
-    /// <summary>
-    /// Absolute price difference between providers (in TRY).
-    /// Null if only one provider has data.
-    /// </summary>
-    public decimal? PriceDifference { get; init; }
 
     // ═══════════════════════════════════════════════════════════════════════════════
     // OPERATIONAL FLAGS & REJECTION

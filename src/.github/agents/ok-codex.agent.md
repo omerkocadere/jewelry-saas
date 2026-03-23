@@ -1,5 +1,5 @@
 ---
-name: codex
+name: ok-codex
 model: GPT-5.4 (copilot)
 ---
 

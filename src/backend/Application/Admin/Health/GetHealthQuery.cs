@@ -12,15 +12,13 @@ public record GetHealthQuery : IQuery<HealthDto>;
 /// Delegates all validation logic to ExchangeRateService and reports results.
 ///
 /// Responsibilities:
-/// - Call ExchangeRateService.GetExchangeRateValidationAsync() for each currency
+/// - Call ExchangeRateService.ValidateExchangeRateAsync() for each currency
 /// - Map validation results to health status for both providers
-/// - Report cross-provider validation status (price agreement)
 ///
 /// Does NOT perform:
 /// - Price validation (ExchangeRateService does this)
 /// - Staleness detection (ExchangeRateService does this)
 /// - Anomaly detection (ExchangeRateService does this)
-/// - Cross-provider comparison (ExchangeRateService does this)
 /// </summary>
 public class GetHealthQueryHandler(
     IExchangeRateService exchangeRateService,
@@ -32,15 +30,28 @@ public class GetHealthQueryHandler(
     {
         var now = timeProvider.GetUtcNow();
 
+        var emptyValidation = new CurrencyValidationResult
+        {
+            HaremRate = null,
+            AltinkaynakRate = null,
+            HaremStatus = ProviderStatus.Missing,
+            AltinkaynakStatus = ProviderStatus.Missing,
+            IsValidForOperations = false,
+            Price = null,
+            PreferredProvider = Provider.None,
+            FallbackModeEnabled = false,
+            RejectionReason = "Service unavailable",
+        };
+
         try
         {
             // Get validated rates for both currencies
             // ExchangeRateService handles cross-provider validation + anomaly detection
-            var goldResult = await exchangeRateService.GetExchangeRateValidationAsync(
+            var goldResult = await exchangeRateService.ValidateExchangeRateAsync(
                 CurrencyCode.XAU_TRY,
                 cancellationToken
             );
-            var usdResult = await exchangeRateService.GetExchangeRateValidationAsync(
+            var usdResult = await exchangeRateService.ValidateExchangeRateAsync(
                 CurrencyCode.USD_TRY,
                 cancellationToken
             );
@@ -68,30 +79,18 @@ public class GetHealthQueryHandler(
                 {
                     Status = status,
                     Timestamp = now,
-                    Gold = goldValidation!,
+                    Gold = goldValidation ?? emptyValidation,
                     Usd = usdValidation,
                 }
             );
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Health check failed: Unexpected error during exchange rate validation");
-
-            // If service call fails, return empty validation results
-            var emptyValidation = new CurrencyValidationResult
-            {
-                HaremRate = null,
-                AltinkaynakRate = null,
-                HaremStatus = ProviderStatus.Missing,
-                AltinkaynakStatus = ProviderStatus.Missing,
-                IsValidForOperations = false,
-                Price = null,
-                PreferredProvider = Provider.None,
-                ProvidersAgree = false,
-                PriceDifference = null,
-                FallbackModeEnabled = false,
-                RejectionReason = "Service unavailable",
-            };
 
             return Result.Success(
                 new HealthDto

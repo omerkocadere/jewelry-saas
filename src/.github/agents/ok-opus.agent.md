@@ -1,5 +1,5 @@
 ---
-name: opus
+name: ok-opus
 model: Claude Opus 4.6 (copilot)
 ---
 
