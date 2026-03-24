@@ -13,12 +13,12 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 public sealed record RateInfo(decimal? Price, Provider? Source);
 
 /// <summary>
-/// Unified rate snapshot returned by <see cref="IExchangeRateService.GetDisplayRatesAsync"/>.
+/// Unified rate snapshot returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
 /// All entries are keyed by <see cref="CurrencyCode"/>. Convenience accessors (<see cref="Gold"/>,
 /// <see cref="Silver"/>, <see cref="GetFiat"/>) cover the common call patterns without
 /// callers needing to know the underlying currency codes.
 /// </summary>
-public sealed record DisplayRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
+public sealed record MetalRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
 {
     /// <summary>Gold gram buying rate (XAU_TRY). <c>null</c> when unavailable.</summary>
     public RateInfo? Gold => Rates.GetValueOrDefault(CurrencyCode.XAU_TRY);
@@ -54,16 +54,13 @@ public interface IExchangeRateService
     /// Runs dual-provider cross-validation with anomaly detection for the given <paramref name="currencyCode"/>.
     /// Returns a <see cref="RateItem"/> containing provider statuses, price agreement, and the resolved
     /// operational rate. Covers precious-metal codes (XAU_TRY, XAG_TRY) and fiat codes (USD_TRY, EUR_TRY).
-    /// For product display prices prefer <see cref="GetDisplayRatesAsync"/>.
+    /// For product display prices prefer <see cref="GetMetalRatesAsync"/>.
     /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
     /// <see cref="RateItem.IsValid"/> for business-level validity.
     /// </summary>
-    /// <param name="currencyCode">Currency to validate (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
+    /// <param name="currencyCode">Currency code to check (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    Task<Result<RateItem>> ValidateExchangeRateAsync(
-        CurrencyCode currencyCode,
-        CancellationToken cancellationToken = default
-    );
+    Task<Result<RateItem>> GetRateStatusAsync(CurrencyCode currencyCode, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Fetches validated metal gram rates for all supported metals and — when
@@ -72,23 +69,20 @@ public interface IExchangeRateService
     /// <param name="currency">Display currency requested by the caller.</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>
-    /// A <see cref="DisplayRatesResult"/> containing:
+    /// A <see cref="MetalRatesResult"/> containing:
     /// <list type="bullet">
-    ///   <item><see cref="DisplayRatesResult.Gold"/> and <see cref="DisplayRatesResult.Silver"/>:
+    ///   <item><see cref="MetalRatesResult.Gold"/> and <see cref="MetalRatesResult.Silver"/>:
     ///     null value means the rate is unavailable or rejected by cross-provider validation.</item>
-    ///   <item><see cref="DisplayRatesResult.GetFiat"/>: null for TRY requests or when the fiat feed is unavailable.</item>
+    ///   <item><see cref="MetalRatesResult.GetFiat"/>: null for TRY requests or when the fiat feed is unavailable.</item>
     /// </list>
     /// </returns>
-    Task<DisplayRatesResult> GetDisplayRatesAsync(
-        DisplayCurrency currency,
-        CancellationToken cancellationToken = default
-    );
+    Task<MetalRatesResult> GetMetalRatesAsync(DisplayCurrency currency, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns the TRY selling rate for each requested fiat currency.
     /// Returns 1.0m for TRY entries. Returns null for a currency if the rate is stale or unavailable.
     /// </summary>
-    Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
+    Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatConversionRatesAsync(
         IEnumerable<DisplayCurrency> currencies,
         CancellationToken cancellationToken = default
     );

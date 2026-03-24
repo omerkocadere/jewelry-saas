@@ -45,17 +45,17 @@ internal sealed class GetProductsQueryHandler(
                 .FirstOrDefaultAsync(cancellationToken)
             : DisplayCurrency.TRY;
 
-        var rates = await exchangeRateService.GetDisplayRatesAsync(displayCurrency, cancellationToken);
+        var metalRates = await exchangeRateService.GetMetalRatesAsync(displayCurrency, cancellationToken);
 
         // TRY is included so FixedCost products denominated in TRY get a 1.0 rate from the dictionary
-        // without a DB call. Without it, fiatTryRates.GetValueOrDefault(TRY) would be 0m and corrupt their price.
-        var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
+        // without a DB call. Without it, fiatConversionRates.GetValueOrDefault(TRY) would be 0m and corrupt their price.
+        var fiatConversionRates = await exchangeRateService.GetFiatConversionRatesAsync(
             [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
             cancellationToken
         );
 
-        var goldInfo = rates.Gold;
-        var silverInfo = rates.Silver;
+        var goldInfo = metalRates.Gold;
+        var silverInfo = metalRates.Silver;
         var goldRate = goldInfo?.Price;
         var silverRate = silverInfo?.Price;
 
@@ -86,8 +86,8 @@ internal sealed class GetProductsQueryHandler(
 
             var goldParam = goldRate.Value;
             var silverParam = silverRate ?? 0m;
-            var usdParam = fiatTryRates.GetValueOrDefault(DisplayCurrency.USD) ?? 0m;
-            var eurParam = fiatTryRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
+            var usdParam = fiatConversionRates.GetValueOrDefault(DisplayCurrency.USD) ?? 0m;
+            var eurParam = fiatConversionRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
 
             // IMPORTANT: goldParam/silverParam SQL types are inferred by EF Core 10 from the Workmanship column
             // precision (currently decimal(8,3) in ProductConfiguration → max 99,999). Do not tighten
@@ -129,7 +129,7 @@ internal sealed class GetProductsQueryHandler(
 
         // Build context once — reused for every item in the loop.
         // fiatTryRates (USD/EUR/TRY) were fetched above and are shared between price sort and enrichment.
-        var priceCtx = new PriceCalculationContext(goldInfo, silverInfo, displayCurrency, fiatTryRates);
+        var priceCtx = new PriceCalculationContext(goldInfo, silverInfo, displayCurrency, fiatConversionRates);
 
         foreach (var dto in paginatedProducts.Items)
         {

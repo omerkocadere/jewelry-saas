@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
 using KuyumSmart.Application.Admin.Health;
+using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -11,14 +12,14 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// Exchange rate service with two operating modes:
 /// <list type="bullet">
 ///   <item>
-///     <b>Display path</b> (<see cref="GetDisplayRatesAsync"/>, <see cref="GetFiatTryRatesAsync"/>):
+///     <b>Product pricing path</b> (<see cref="GetMetalRatesAsync"/>, <see cref="GetFiatConversionRatesAsync"/>):
 ///     One DB query per request loads the most recent rates into a request-scoped snapshot
 ///     (capped at <c>SnapshotRowsPerPair</c> rows per provider/currency pair).
 ///     Anomaly detection runs in-memory against the preloaded baseline.
 ///     Harem-first; Altinkaynak as opt-in fallback.
 ///   </item>
 ///   <item>
-///     <b>Validation path</b> (<see cref="ValidateExchangeRateAsync"/>):
+///     <b>Status check path</b> (<see cref="GetRateStatusAsync"/>):
 ///     Reuses the same snapshot — no extra DB queries. Providers absent from the snapshot
 ///     (no data within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>) are Missing.
 ///   </item>
@@ -50,15 +51,15 @@ public class ExchangeRateService(
     private FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>? _snapshot;
 
     // -------------------------------------------------------------------------
-    // Public API — Display path (most frequent: product list, display widgets)
+    // Public API — Product pricing path (most frequent: product list, display widgets)
     // -------------------------------------------------------------------------
 
-    public async Task<DisplayRatesResult> GetDisplayRatesAsync(
+    public async Task<MetalRatesResult> GetMetalRatesAsync(
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
     )
     {
-        // Fast display path: Harem-first, anomaly-checked via in-memory baseline, no extra DB queries.
+        // Harem-first, anomaly-checked via in-memory baseline, no extra DB queries.
         var goldRate = await GetPreferredRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
         var silverRate = await GetPreferredRateAsync(CurrencyCode.XAG_TRY, cancellationToken);
 
@@ -75,10 +76,10 @@ public class ExchangeRateService(
             rates[fiatCode] = new(fiatRate?.SellingPrice, fiatRate?.Provider);
         }
 
-        return new DisplayRatesResult(rates);
+        return new MetalRatesResult(rates);
     }
 
-    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatTryRatesAsync(
+    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatConversionRatesAsync(
         IEnumerable<DisplayCurrency> currencies,
         CancellationToken cancellationToken = default
     )
@@ -99,10 +100,10 @@ public class ExchangeRateService(
     }
 
     // -------------------------------------------------------------------------
-    // Public API — Validation path (admin health dashboard)
+    // Public API — Status check path (admin health dashboard)
     // -------------------------------------------------------------------------
 
-    public async Task<Result<CurrencyValidationResult>> ValidateExchangeRateAsync(
+    public async Task<Result<RateItem>> GetRateStatusAsync(
         CurrencyCode currencyCode,
         CancellationToken cancellationToken = default
     )
@@ -127,20 +128,36 @@ public class ExchangeRateService(
             );
 
         return Result.Success(
-            new CurrencyValidationResult
+            new RateItem
             {
-                HaremRate = haremRate,
-                AltinkaynakRate = altinkaynakRate,
-                HaremStatus = haremStatus,
-                AltinkaynakStatus = altinkaynakStatus,
-                IsValidForOperations = decision.IsValid,
                 Price = decision.Price,
-                PreferredProvider = decision.PreferredProvider,
-                FallbackModeEnabled = decision.FallbackMode,
+                IsValid = decision.IsValid,
+                IsFallback = decision.FallbackMode,
+                Provider = decision.PreferredProvider == Provider.None ? null : decision.PreferredProvider.ToString(),
                 RejectionReason = decision.RejectionReason,
+                Harem = new ProviderInfo
+                {
+                    Rate = haremRate,
+                    Status = haremStatus,
+                    DeviationPercent = ComputeDeviation(haremRate, haremEntry?.AnomalyBaseline),
+                },
+                Altinkaynak = new ProviderInfo
+                {
+                    Rate = altinkaynakRate,
+                    Status = altinkaynakStatus,
+                    DeviationPercent = ComputeDeviation(altinkaynakRate, altinkaynakEntry?.AnomalyBaseline),
+                },
             }
         );
     }
+
+    private static decimal DeviationPercent(decimal price, decimal baseline) =>
+        Math.Round(Math.Abs(price - baseline) / baseline * 100, 1);
+
+    private static decimal? ComputeDeviation(ExchangeRate? rate, decimal? anomalyBaseline) =>
+        rate is { BuyingPrice: > 0 } && anomalyBaseline is decimal avg and > 0
+            ? DeviationPercent(rate.BuyingPrice, avg)
+            : null;
 
     // -------------------------------------------------------------------------
     // Private Methods
@@ -259,7 +276,7 @@ public class ExchangeRateService(
 
         if (anomalyBaseline is decimal avg and > 0)
         {
-            var deviation = Math.Abs(rate.BuyingPrice - avg) / avg * 100;
+            var deviation = DeviationPercent(rate.BuyingPrice, avg);
 
             if (deviation > Options.MaxDeviationPercentage)
             {

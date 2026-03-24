@@ -87,13 +87,18 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Mapping & Enrichment
         var tenantCurrency = dto.TenantPreferredCurrency;
-        var rates = await exchangeRateService.GetDisplayRatesAsync(tenantCurrency, cancellationToken);
-        var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
+        var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
+        var fiatConversionRates = await exchangeRateService.GetFiatConversionRatesAsync(
             [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
             cancellationToken
         );
 
-        var priceCtx = new PriceCalculationContext(rates.Gold, rates.Silver, tenantCurrency, fiatTryRates);
+        var priceCtx = new PriceCalculationContext(
+            metalRates.Gold,
+            metalRates.Silver,
+            tenantCurrency,
+            fiatConversionRates
+        );
 
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
 
