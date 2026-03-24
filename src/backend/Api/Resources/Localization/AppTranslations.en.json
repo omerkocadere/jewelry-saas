@@ -24,7 +24,7 @@
   "Product.PermanentDelete.NotInTrash": "Product with ID {0} is not in the trash and cannot be permanently deleted.",
   "Product.Update.ImageDeletionPartialFailure": "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
   "Product.Pricing.FixedCostRequired": "Fixed cost price is required in fixed cost mode.",
-  "Product.Pricing.MetalRateFieldsRequired": "Purity, weight, and workmanship are required in weight-based mode.",
+  "Product.Pricing.GramBasedFieldsRequired": "Purity, weight, and workmanship are required in weight-based mode.",
 
   "User.Register.EmailAlreadyExists": "A user with this email address already exists.",
   "User.Register.UsernameAlreadyExists": "A user with this username already exists.",
@@ -103,7 +103,7 @@
   "TenantCategorySetting.NoTenantContext": "Session information is required to access category settings.",
   "TenantCategorySetting.Update.CategoryNotFound": "The specified category was not found.",
 
-  "ExchangeRate.Query.GoldRateUnavailable": "Gold rate is currently unavailable.",
+  "ExchangeRate.Query.GoldRateUnavailable": "Metal rate is currently unavailable.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Necklace",
@@ -182,6 +182,7 @@
   "Validation.Password.MinLength": "Password must be at least {0} characters.",
   "Validation.Product.State.Invalid": "Invalid product status.",
   "Validation.Product.Workmanship.Range": "Workmanship must be between 0 and 99.999.",
+  "Validation.Product.NetWeight.ExceedsGrossWeight": "Net weight cannot exceed gross weight.",
   "Validation.Product.Images.MaxCount": "A product can have at most {0} images.",
   "Validation.Product.Image.MaxSize": "Image size must be at most {0}MB.",
   "Validation.Product.Image.InvalidExtension": "Only the following image formats are allowed: {0}.",

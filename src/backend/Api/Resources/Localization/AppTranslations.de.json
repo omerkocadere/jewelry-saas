@@ -24,7 +24,7 @@
   "Product.PermanentDelete.NotInTrash": "Produkt mit ID {0} befindet sich nicht im Papierkorb und kann nicht dauerhaft gelöscht werden.",
   "Product.Update.ImageDeletionPartialFailure": "{0} von {1} Bild(ern) konnten nicht gelöscht werden. Vorgang abgebrochen.",
   "Product.Pricing.FixedCostRequired": "Im Festkostenmodus ist der Einstandspreis erforderlich.",
-  "Product.Pricing.MetalRateFieldsRequired": "Im gewichtsbasierten Modus sind Reinheit, Gewicht und Verarbeitung erforderlich.",
+  "Product.Pricing.GramBasedFieldsRequired": "Im gewichtsbasierten Modus sind Reinheit, Gewicht und Verarbeitung erforderlich.",
 
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
   "User.Register.UsernameAlreadyExists": "Ein Benutzer mit diesem Benutzernamen existiert bereits.",
@@ -103,7 +103,7 @@
   "TenantCategorySetting.NoTenantContext": "Sitzungsinformationen sind erforderlich, um auf Kategorieeinstellungen zuzugreifen.",
   "TenantCategorySetting.Update.CategoryNotFound": "Die angegebene Kategorie wurde nicht gefunden.",
 
-  "ExchangeRate.Query.GoldRateUnavailable": "Der Goldkurs ist derzeit nicht verfügbar.",
+  "ExchangeRate.Query.GoldRateUnavailable": "Der Metallkurs ist derzeit nicht verfügbar.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",
@@ -182,6 +182,7 @@
   "Validation.Password.MinLength": "Das Passwort muss mindestens {0} Zeichen lang sein.",
   "Validation.Product.State.Invalid": "Ungültiger Produktstatus.",
   "Validation.Product.Workmanship.Range": "Der Fertigungskoeffizient muss zwischen 0 und 99,999 liegen.",
+  "Validation.Product.NetWeight.ExceedsGrossWeight": "Das Nettogewicht darf das Bruttogewicht nicht überschreiten.",
   "Validation.Product.Images.MaxCount": "Ein Produkt kann höchstens {0} Bilder haben.",
   "Validation.Product.Image.MaxSize": "Bildgröße darf maximal {0}MB betragen.",
   "Validation.Product.Image.InvalidExtension": "Nur folgende Bildformate sind erlaubt: {0}.",

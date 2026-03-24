@@ -6,11 +6,11 @@ namespace KuyumSmart.Domain.Products;
 public enum PricingMode
 {
     /// <summary>
-    /// Price is derived from metal weight, purity coefficient, workmanship, and the live metal spot rate.
+    /// Price is derived from metal weight, purity coefficient, workmanship, and the live precious-metal gram rate.
     /// Formula: (Workmanship + MetalFineness) × NetWeight × MetalRate × (1 + ProfitMargin%)
     /// Works for any metal (gold, silver, platinum, etc.).
     /// </summary>
-    MetalRate = 0,
+    GramBased = 0,
 
     /// <summary>
     /// Price is derived from a fixed cost basis (maliyet fiyatı) in the tenant's preferred currency,

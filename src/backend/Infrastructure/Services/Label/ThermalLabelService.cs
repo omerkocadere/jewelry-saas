@@ -95,7 +95,7 @@ internal sealed class ThermalLabelService(
             return Result.Failure(LabelErrors.ProductCodeMissing);
 
         // FixedCost products do not store purity or weight — skip those checks.
-        if (product.PricingMode == PricingMode.MetalRate)
+        if (product.PricingMode == PricingMode.GramBased)
         {
             if (!product.Purity.HasValue)
                 return Result.Failure(LabelErrors.PurityMissing);

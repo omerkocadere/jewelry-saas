@@ -20,14 +20,14 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Determines how the selling price is calculated.
-    /// <see cref="PricingMode.MetalRate"/> — price tracks live gold/silver spot rates;
+    /// <see cref="PricingMode.GramBased"/> — price tracks live gold/silver spot rates;
     /// <see cref="PricingMode.FixedCost"/> — price derives from a fixed cost amount.
     /// </summary>
     public PricingMode PricingMode { get; set; }
 
     /// <summary>
     /// The precious metal this product is made from (Gold or Silver).
-    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
     public MetalType MetalType { get; set; }
 
@@ -53,7 +53,7 @@ public abstract class ProductBaseDto
     /// <summary>
     /// Workmanship coefficient (işçilik katsayısı) added to the karat fineness constant
     /// to form the total cost multiplier: <c>Cost = Workmanship + KaratFineness.GetFineness(Purity)</c>.
-    /// Used only for <see cref="PricingMode.MetalRate"/> products.
+    /// Used only for <see cref="PricingMode.GramBased"/> products.
     /// <c>null</c> for <see cref="PricingMode.FixedCost"/> products.
     /// <b>Confidential:</b> nulled for non-owner callers on the public short-code endpoint to
     /// prevent reverse-engineering of the store's cost structure.
@@ -63,14 +63,14 @@ public abstract class ProductBaseDto
     /// <summary>
     /// Fixed cost basis (maliyet fiyatı) denominated in <see cref="FixedCostCurrency"/>.
     /// Used only for <see cref="PricingMode.FixedCost"/> products.
-    /// <c>null</c> for <see cref="PricingMode.MetalRate"/> products.
+    /// <c>null</c> for <see cref="PricingMode.GramBased"/> products.
     /// <b>Confidential:</b> nulled for non-owner callers on the public short-code endpoint.
     /// </summary>
     public decimal? FixedCost { get; set; }
 
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated (TRY, USD, or EUR).
-    /// <c>null</c> for <see cref="PricingMode.MetalRate"/> products.
+    /// <c>null</c> for <see cref="PricingMode.GramBased"/> products.
     /// <b>Confidential:</b> nulled alongside <see cref="FixedCost"/> for non-owner callers.
     /// </summary>
     public DisplayCurrency? FixedCostCurrency { get; set; }

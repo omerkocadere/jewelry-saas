@@ -13,7 +13,7 @@ public class TenantCategorySetting : BaseAuditableEntity<int>, ITenantEntity
     /// Default pricing mode pre-filled when a product is created for this category.
     /// This is a hint only — users can override it per product.
     /// </summary>
-    public PricingMode DefaultPricingMode { get; set; } = PricingMode.MetalRate;
+    public PricingMode DefaultPricingMode { get; set; } = PricingMode.GramBased;
 
     // ============ NAVIGATION PROPERTIES ============
     public Tenant? Tenant { get; set; }

@@ -110,7 +110,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
             // CalculatePrice) is a computed property derived from FixedCost + FixedCostCurrency.
             // Moving this block above the price calculation would silently produce a zero price
             // for all FixedCost products with no exception or log.
-            // Note: Workmanship is only non-null for MetalRate products; the assignments below are
+            // Note: Workmanship is only non-null for GramBased (weight-based) products; the assignments below are
             // no-ops for FixedCost products, but kept here for explicit parity.
             dto.ProfitMargin = null;
             dto.Workmanship = null;

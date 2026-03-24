@@ -19,7 +19,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
         RuleFor(x => x.MetalType).IsInEnum().WithName(localizer["PropertyName.MetalType"]);
 
         When(
-            x => x.PricingMode == PricingMode.MetalRate,
+            x => x.PricingMode == PricingMode.GramBased,
             () =>
             {
                 RuleFor(x => x.Purity)
@@ -32,6 +32,18 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
                 RuleFor(x => x.NetWeight).NotNull().GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
 
+                // Cross-field: net weight cannot exceed gross weight
+                When(
+                    x => x.GrossWeight.HasValue && x.NetWeight.HasValue,
+                    () =>
+                    {
+                        RuleFor(x => x.NetWeight!.Value)
+                            .LessThanOrEqualTo(x => x.GrossWeight!.Value)
+                            .WithMessage(localizer["Validation.Product.NetWeight.ExceedsGrossWeight"])
+                            .WithName(localizer["PropertyName.NetWeight"]);
+                    }
+                );
+
                 RuleFor(x => x.Workmanship)
                     .NotNull()
                     .GreaterThanOrEqualTo(0m)
@@ -43,7 +55,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         // Cross-field: purity values must be consistent with the selected metal type
         When(
-            x => x.PricingMode == PricingMode.MetalRate && x.Purity.HasValue,
+            x => x.PricingMode == PricingMode.GramBased && x.Purity.HasValue,
             () =>
             {
                 RuleFor(x => x.Purity!.Value)

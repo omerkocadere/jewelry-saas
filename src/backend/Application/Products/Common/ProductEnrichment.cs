@@ -21,7 +21,7 @@ public static class ProductEnrichment
 
         decimal? baseTryPrice = product.PricingMode switch
         {
-            PricingMode.MetalRate
+            PricingMode.GramBased
                 when product.Workmanship.HasValue && product.Purity.HasValue && product.NetWeight.HasValue =>
                 GetMetalRate(product.MetalType, ctx) is decimal metalRate
                     ? (product.Workmanship.Value + KaratFineness.GetFineness(product.Purity.Value))
@@ -56,17 +56,30 @@ public static class ProductEnrichment
     /// Sets <see cref="ProductDto.MetalRateDisplay"/> and <see cref="ProductDto.MetalRateProvider"/>
     /// from context rates. No-op for FixedCost products (fields remain null).
     /// Both fields are set together — if the rate price is unavailable, neither is populated.
+    /// The rate is converted from TRY to the tenant's display currency so the value is
+    /// consistent with <see cref="ProductBaseDto.CurrencyCode"/>.
     /// </summary>
     public static void EnrichMetalRateDisplay(ProductDto dto, PriceCalculationContext ctx)
     {
-        if (dto.PricingMode != PricingMode.MetalRate)
+        if (dto.PricingMode != PricingMode.GramBased)
             return;
 
         var rateInfo = dto.MetalType == MetalType.Gold ? ctx.Gold : ctx.Silver;
-        if (rateInfo?.Price is null)
+        if (rateInfo is not { Price: { } tryPrice })
             return;
 
-        dto.MetalRateDisplay = rateInfo.Price;
+        // Metal rates are always sourced in TRY (XAU_TRY / XAG_TRY).
+        // Convert to the tenant's display currency so the frontend can display
+        // the rate with the correct symbol without any client-side conversion.
+        // Guard: only assign when the conversion actually succeeded for the
+        // requested currency — if the fiat rate is unavailable, ConvertToDisplayCurrency
+        // falls back to TRY while CurrencyCode may already be USD/EUR, which would
+        // recreate the original symbol-mismatch bug.
+        var (convertedPrice, actualCurrency) = ConvertToDisplayCurrency(tryPrice, ctx);
+        if (actualCurrency != ctx.DisplayCurrency)
+            return;
+
+        dto.MetalRateDisplay = convertedPrice;
         dto.MetalRateProvider = rateInfo.Source switch
         {
             Provider.Harem => "Harem",

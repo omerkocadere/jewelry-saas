@@ -10,8 +10,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         builder.Property(p => p.Code).HasMaxLength(20).IsRequired();
 
-        // PricingMode: stored as int (0=MetalRate, 1=FixedCost); defaults to MetalRate for all existing rows
-        builder.Property(p => p.PricingMode).HasConversion<int>().HasDefaultValue(PricingMode.MetalRate).IsRequired();
+        // PricingMode: stored as int (0=GramBased (weight-based), 1=FixedCost); defaults to GramBased for all existing rows
+        builder.Property(p => p.PricingMode).HasConversion<int>().HasDefaultValue(PricingMode.GramBased).IsRequired();
 
         // MetalType: stored as int (0=Gold, 1=Silver); defaults to Gold for all existing rows
         builder.Property(p => p.MetalType).HasConversion<int>().HasDefaultValue(MetalType.Gold).IsRequired();
@@ -36,10 +36,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // ever tightened back to decimal(5,3), the overflow will recur in GetProductsQuery price sorting.
         builder.Property(p => p.Workmanship).HasPrecision(8, 3).IsRequired(false);
 
-        // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in MetalRate mode
+        // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in weight-based (GramBased) mode
         builder.Property(p => p.FixedCost).HasPrecision(18, 2).IsRequired(false);
 
-        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in MetalRate mode
+        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in weight-based (GramBased) mode
         builder.Property(p => p.FixedCostCurrency).HasConversion<int>().IsRequired(false);
 
         // FixedCostInfo is a computed domain property backed by FixedCost + FixedCostCurrency — not a column.

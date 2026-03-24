@@ -16,14 +16,14 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Determines how the selling price is calculated for this product.
-    /// Defaults to <see cref="PricingMode.MetalRate"/> for all existing products.
+    /// Defaults to <see cref="PricingMode.GramBased"/> for all existing products.
     /// </summary>
-    public PricingMode PricingMode { get; set; } = PricingMode.MetalRate;
+    public PricingMode PricingMode { get; set; } = PricingMode.GramBased;
 
     /// <summary>
     /// The precious metal used in this product.
     /// Determines which gram rate (gold or silver) is applied in the price formula.
-    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// Defaults to <see cref="MetalType.Gold"/> for all existing products.
     /// </summary>
     public MetalType MetalType { get; set; } = MetalType.Gold;
@@ -57,7 +57,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// Workmanship (işçilik katsayısı) added on top of the fineness coefficient for price calculation.
     /// Dimensionless coefficient stored in the database. Range: 0 to &lt;100.
     /// Example: 15.001 for a 14K gold product.
-    /// Price = (Workmanship + Purity.Fineness) × NetWeight × MetalGramRate × (1 + ProfitMargin%).
+    /// Price = (Workmanship + Purity.Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%).
     /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
     public decimal? Workmanship { get; set; }
@@ -65,14 +65,14 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Fixed cost basis in <see cref="FixedCostCurrency"/> (maliyet fiyatı).
     /// Selling price = FixedCost × (1 + ProfitMargin%).
-    /// Snapshotted from user input at creation time. Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// Snapshotted from user input at creation time. Null when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
     public decimal? FixedCost { get; set; }
 
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated.
     /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
-    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.MetalRate"/>.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
     public DisplayCurrency? FixedCostCurrency { get; set; }
 
@@ -96,8 +96,8 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
-    /// MetalRate: Price = (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * MetalRate * (1 + ProfitMargin/100)
-    /// FixedCost:  Price = FixedCost * (1 + ProfitMargin/100)
+    /// GramBased: Price = (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * MetalRate * (1 + ProfitMargin/100)
+    /// FixedCost: Price = FixedCost * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }
 

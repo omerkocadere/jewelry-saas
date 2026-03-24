@@ -19,7 +19,7 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 ///   <item>Flag: [Face₁ (ProductFace) 27mm | Face₂ weight+code 27mm | Neck 40mm] — neck wraps the jewelry wire.</item>
 /// </list>
 /// <para>Labels always display: product code and store name.
-/// For <see cref="PricingMode.MetalRate"/> products, karat purity and gross weight are also shown.
+/// For <see cref="PricingMode.GramBased"/> products, karat purity and gross weight are also shown.
 /// <see cref="PricingMode.FixedCost"/> products omit purity and weight — these fields are not stored.
 /// No pricing or cost information is ever included.</para>
 /// <para><strong>Sheet mode</strong> uses <see cref="PageSizes"/> built-in constants for
@@ -301,7 +301,7 @@ public static class LabelDocumentFactory
                 // Neck — intentionally blank; the fold zone that wraps the jewelry wire.
                 row.ConstantItem(BoneNeckWidthMM, Unit.Millimetre);
 
-                // Face₂ — large gross weight for quick identification at a glance (MetalRate only);
+                // Face₂ — large gross weight for quick identification at a glance (weight-based);
                 // FixedCost products have no weight, so only the product code is shown.
                 // Content is right-aligned so it sits at the outer edge of the label.
                 row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
@@ -380,7 +380,7 @@ public static class LabelDocumentFactory
     /// <summary>
     /// Shared outward face used by both <see cref="BoneLabelComponent"/> (Face₁)
     /// and <see cref="FlagLabelComponent"/> (Face₁):
-    /// QR code (8 mm) | product code | karat (MetalRate only) | gross weight (MetalRate only) | store name.
+    /// QR code (8 mm) | product code | karat (weight-based) | gross weight (weight-based) | store name.
     /// <see cref="PricingMode.FixedCost"/> products skip karat and weight rows entirely.
     /// </summary>
     private sealed class ProductFaceComponent(Product product, byte[] qrCode) : IComponent

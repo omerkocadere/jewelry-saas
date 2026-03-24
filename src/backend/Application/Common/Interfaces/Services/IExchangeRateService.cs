@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Admin.Health;
+using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 
@@ -52,17 +52,15 @@ public interface IExchangeRateService
 {
     /// <summary>
     /// Runs dual-provider cross-validation with anomaly detection for the given <paramref name="currencyCode"/>.
-    /// Returns a full <see cref="CurrencyValidationResult"/> containing provider statuses, price agreement,
-    /// and the resolved operational rate. Covers both precious-metal codes (XAU_TRY, XAG_TRY) and fiat
-    /// codes (USD_TRY, EUR_TRY) — use this when you need the full validation detail (e.g. admin health
-    /// dashboard). For product display prices prefer <see cref="GetDisplayRatesAsync"/>.
-    /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — the inner
-    /// <see cref="CurrencyValidationResult.IsValidForOperations"/> signal encodes business-level validity.
-    /// Only infrastructure failures (e.g. DbContext errors) propagate as a <see cref="Result"/> failure.
+    /// Returns a <see cref="RateItem"/> containing provider statuses, price agreement, and the resolved
+    /// operational rate. Covers precious-metal codes (XAU_TRY, XAG_TRY) and fiat codes (USD_TRY, EUR_TRY).
+    /// For product display prices prefer <see cref="GetDisplayRatesAsync"/>.
+    /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
+    /// <see cref="RateItem.IsValid"/> for business-level validity.
     /// </summary>
     /// <param name="currencyCode">Currency to validate (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    Task<Result<CurrencyValidationResult>> ValidateExchangeRateAsync(
+    Task<Result<RateItem>> ValidateExchangeRateAsync(
         CurrencyCode currencyCode,
         CancellationToken cancellationToken = default
     );

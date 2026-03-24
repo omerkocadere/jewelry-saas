@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// Supports bone (70 x 10 mm) and flag (94 x 10 mm) formats,
 /// either as individual thermal-printer pages or tiled on a standard paper sheet.
 /// Labels always display product code and store name.
-/// Karat purity and gross weight are included for <see cref="PricingMode.MetalRate"/> products
+/// Karat purity and gross weight are included for <see cref="PricingMode.GramBased"/> products
 /// and are omitted for <see cref="PricingMode.FixedCost"/> products.
 /// No pricing or cost information is ever included on labels.
 /// </summary>

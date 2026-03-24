@@ -36,16 +36,16 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // Total stores count (all active stores, not filtered by StoreId)
         var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(cancellationToken);
 
-        // Gold MetalRate products only — excludes FixedCost and silver products from gold gram calculations.
-        var metalRateQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.MetalRate && p.MetalType == MetalType.Gold && p.Purity.HasValue
+        // Gold weight-based products only — excludes FixedCost and silver products from gold gram calculations.
+        var gramBasedQuery = baseQuery.Where(p =>
+            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity.HasValue
         );
 
         // ============================================================
         // Purity Distribution
         // ============================================================
 
-        var purityData = await metalRateQuery
+        var purityData = await gramBasedQuery
             .GroupBy(p => p.Purity)
             .Select(g => new
             {
@@ -80,7 +80,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         // Group by (category, purity) in SQL so the DB aggregates Sum(NetWeight) per purity.
         // KaratFineness.GetFineness() is not SQL-translatable, so fineness is applied after ToListAsync.
-        var categoryData = await metalRateQuery
+        var categoryData = await gramBasedQuery
             .GroupBy(p => new
             {
                 p.CategoryId,
@@ -120,7 +120,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         if (!request.StoreId.HasValue)
         {
-            var storeData = await metalRateQuery
+            var storeData = await gramBasedQuery
                 .GroupBy(p => new
                 {
                     p.StoreId,

@@ -24,7 +24,7 @@
   "Product.PermanentDelete.NotInTrash": "{0} numaralı ürün çöp kutusunda değil ve kalıcı olarak silinemez.",
   "Product.Update.ImageDeletionPartialFailure": "{1} resim(ler)den {0} tanesi silinemedi. İşlem iptal edildi.",
   "Product.Pricing.FixedCostRequired": "Sabit maliyet modu için maliyet fiyatı zorunludur.",
-  "Product.Pricing.MetalRateFieldsRequired": "Ağırlık bazlı mod için saflık, ağırlık ve işçilik zorunludur.",
+  "Product.Pricing.GramBasedFieldsRequired": "Ağırlık bazlı mod için saflık, ağırlık ve işçilik zorunludur.",
 
   "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut.",
   "User.Register.UsernameAlreadyExists": "Bu kullanıcı adıyla zaten bir kullanıcı mevcut.",
@@ -103,7 +103,7 @@
   "TenantCategorySetting.NoTenantContext": "Kategori ayarlarına erişmek için oturum bilgisi gereklidir.",
   "TenantCategorySetting.Update.CategoryNotFound": "Belirtilen kategori bulunamadı.",
 
-  "ExchangeRate.Query.GoldRateUnavailable": "Altın kuru şu anda kullanılamıyor.",
+  "ExchangeRate.Query.GoldRateUnavailable": "Kıymetli maden fiyatı şu anda kullanılamıyor.",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",
@@ -182,6 +182,7 @@
   "Validation.Password.MinLength": "Şifre en az {0} karakter olmalıdır.",
   "Validation.Product.State.Invalid": "Geçersiz ürün durumu.",
   "Validation.Product.Workmanship.Range": "İşçilik değeri 0 ile 99,999 arasında olmalıdır.",
+  "Validation.Product.NetWeight.ExceedsGrossWeight": "Net ağırlık, tartı ağırlığından fazla olamaz.",
   "Validation.Product.Images.MaxCount": "Bir ürün için en fazla {0} görsel yüklenebilir.",
   "Validation.Product.Image.MaxSize": "Görsel boyutu en fazla {0}MB olmalıdır.",
   "Validation.Product.Image.InvalidExtension": "Sadece şu formatlarda görseller yüklenebilir: {0}.",

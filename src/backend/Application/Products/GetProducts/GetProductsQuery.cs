@@ -94,7 +94,7 @@ internal sealed class GetProductsQueryHandler(
             // Workmanship precision below decimal(8,3) without also re-evaluating this expression.
 #pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
             Expression<Func<Product, decimal?>> priceExpr = p =>
-                p.PricingMode == PricingMode.MetalRate
+                p.PricingMode == PricingMode.GramBased
                     ? (
                         p.Workmanship
                         + (
