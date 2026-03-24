@@ -29,20 +29,24 @@ internal sealed class GetProductByIdQueryHandler(
         if (product is null)
             return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
 
-        var displayCurrency = product.TenantPreferredCurrency;
-        var rates = await exchangeRateService.GetDisplayRatesAsync(displayCurrency, cancellationToken);
+        var tenantCurrency = product.TenantPreferredCurrency;
+        var rates = await exchangeRateService.GetDisplayRatesAsync(tenantCurrency, cancellationToken);
         var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
             [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
             cancellationToken
         );
 
-        var priceCtx = new PriceCalculationContext(rates.Gold, rates.Silver, displayCurrency, fiatTryRates);
+        var priceCtx = new PriceCalculationContext(rates.Gold, rates.Silver, tenantCurrency, fiatTryRates);
 
-        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(product, product.ProfitMargin ?? 0, priceCtx);
+        (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(
+            product,
+            product.ProfitMargin ?? 0,
+            priceCtx
+        );
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
-        product.CategoryName = localizer[$"Category.{product.CategoryCode}.Name", product.CategoryName];
+        ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, s3ImageService);
 
-        return Result.Success(product);
+        return product;
     }
 }

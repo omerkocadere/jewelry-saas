@@ -134,7 +134,7 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin, priceCtx);
-            dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
+            ProductEnrichment.EnrichCategoryName(dto, localizer);
 
             if (dto.MainImageKey is { Length: > 0 })
             {

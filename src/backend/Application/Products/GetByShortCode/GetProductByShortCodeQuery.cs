@@ -86,8 +86,6 @@ internal sealed class GetProductByShortCodeQueryHandler(
         }
 
         // 5. Mapping & Enrichment
-        dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
-
         var tenantCurrency = dto.TenantPreferredCurrency;
         var rates = await exchangeRateService.GetDisplayRatesAsync(tenantCurrency, cancellationToken);
         var fiatTryRates = await exchangeRateService.GetFiatTryRatesAsync(
@@ -100,8 +98,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
 
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
-
-        // Image URL enrichment
+        ProductEnrichment.EnrichCategoryName(dto, localizer);
         ProductEnrichment.EnrichDetailImages(dto, s3ImageService);
 
         dto.IsOwner = isOwner;
