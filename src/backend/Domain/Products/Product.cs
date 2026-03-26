@@ -33,9 +33,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// Gold: Karat8, Karat10, Karat14, Karat18, Karat22, Karat24.
     /// Silver: Silver800, Silver835, Silver925, Silver999.
     /// Must correspond to <see cref="MetalType"/>: gold karats for Gold, silver ayar values for Silver.
-    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// <see cref="Karat.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public Karat? Purity { get; set; }
+    public Karat Purity { get; set; } = Karat.None;
 
     /// <summary>
     /// Scale (tartı) weight in grams — the physical weight shown on the jeweler's scale.
@@ -72,9 +72,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated.
     /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
-    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
+    /// <see cref="DisplayCurrency.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
-    public DisplayCurrency? FixedCostCurrency { get; set; }
+    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
 
     /// <summary>
     /// Gets or sets the fixed cost as a value object, guaranteeing that cost and currency
@@ -84,11 +84,14 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public FixedCostInfo? FixedCostInfo
     {
-        get => FixedCost.HasValue && FixedCostCurrency.HasValue ? new(FixedCost.Value, FixedCostCurrency.Value) : null;
+        get =>
+            FixedCost.HasValue && FixedCostCurrency != DisplayCurrency.None
+                ? new(FixedCost.Value, FixedCostCurrency)
+                : null;
         set
         {
             FixedCost = value?.Cost;
-            FixedCostCurrency = value?.Currency;
+            FixedCostCurrency = value?.Currency ?? DisplayCurrency.None;
         }
     }
 

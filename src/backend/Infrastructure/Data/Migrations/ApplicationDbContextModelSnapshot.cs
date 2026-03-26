@@ -260,8 +260,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int?>("FixedCostCurrency")
-                        .HasColumnType("int");
+                    b.Property<int>("FixedCostCurrency")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 3)
@@ -299,8 +301,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
-                    b.Property<int?>("Purity")
-                        .HasColumnType("int");
+                    b.Property<int>("Purity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ShortCode")
                         .IsRequired()
@@ -656,7 +660,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("PreferredCurrency")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasDefaultValue(1);
 
                     b.HasKey("Id");
 

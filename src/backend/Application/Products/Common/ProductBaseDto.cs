@@ -33,9 +33,9 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Karat purity of the metal (e.g. Karat14, Silver925).
-    /// <c>null</c> for <see cref="PricingMode.FixedCost"/> products.
+    /// <see cref="Karat.None"/> for <see cref="PricingMode.FixedCost"/> products.
     /// </summary>
-    public Karat? Purity { get; set; }
+    public Karat Purity { get; set; } = Karat.None;
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Printed on product labels.
@@ -70,10 +70,10 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated (TRY, USD, or EUR).
-    /// <c>null</c> for <see cref="PricingMode.GramBased"/> products.
-    /// <b>Confidential:</b> nulled alongside <see cref="FixedCost"/> for non-owner callers.
+    /// <see cref="DisplayCurrency.None"/> for <see cref="PricingMode.GramBased"/> products.
+    /// <b>Confidential:</b> set to <see cref="DisplayCurrency.None"/> alongside <see cref="FixedCost"/> for non-owner callers.
     /// </summary>
-    public DisplayCurrency? FixedCostCurrency { get; set; }
+    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
 
     /// <summary>
     /// Combines <see cref="FixedCost"/> and <see cref="FixedCostCurrency"/> into a single
@@ -83,7 +83,7 @@ public abstract class ProductBaseDto
     /// </summary>
     [JsonIgnore]
     internal FixedCostInfo? FixedCostInfo =>
-        FixedCost is { } cost && FixedCostCurrency is { } cur ? new(cost, cur) : null;
+        FixedCost is { } cost && FixedCostCurrency != DisplayCurrency.None ? new(cost, FixedCostCurrency) : null;
 
     /// <summary>Database FK to the product category.</summary>
     public int CategoryId { get; set; }

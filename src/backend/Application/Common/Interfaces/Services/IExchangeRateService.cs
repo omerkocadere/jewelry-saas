@@ -56,7 +56,7 @@ public interface IExchangeRateService
     /// operational rate. Covers precious-metal codes (XAU_TRY, XAG_TRY) and fiat codes (USD_TRY, EUR_TRY).
     /// For product display prices prefer <see cref="GetMetalRatesAsync"/>.
     /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
-    /// <see cref="RateItem.IsValid"/> for business-level validity.
+    /// <see cref="RateItem.Price"/> for business-level validity (null means unavailable).
     /// </summary>
     /// <param name="currencyCode">Currency code to check (e.g. XAU_TRY, XAG_TRY, USD_TRY, EUR_TRY)</param>
     /// <param name="cancellationToken">Cancellation token</param>

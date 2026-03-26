@@ -176,6 +176,7 @@
   "Validation.Payment.TransactionReference.Required": "Transaktionsreferenz ist für Banküberweisungen erforderlich.",
   "Validation.PaymentMethod.Invalid": "Eine gültige Zahlungsmethode muss ausgewählt werden.",
   "Validation.Purity.Invalid": "Ein gültiger Reinheitswert muss ausgewählt werden.",
+  "Validation.FixedCostCurrency.Required": "Eine gültige Währung muss ausgewählt werden (TRY, USD oder EUR).",
   "Validation.SearchTerm.MinLength": "Suchbegriff muss mindestens {0} Zeichen lang sein.",
   "Validation.SearchTerm.MaxLength": "Suchbegriff darf nicht mehr als {0} Zeichen enthalten.",
   "Validation.Password.Required": "Passwort ist erforderlich.",

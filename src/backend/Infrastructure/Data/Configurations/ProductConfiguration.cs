@@ -17,8 +17,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.MetalType).HasConversion<int>().HasDefaultValue(MetalType.Gold).IsRequired();
 
         // Purity is Karat enum, stored as int; gold karats: 8,10,14,18,22,24; silver ayar: 800,835,925,999
-        // nullable when PricingMode is FixedCost
-        builder.Property(p => p.Purity).HasConversion<int>().IsRequired(false);
+        // Karat.None (0) sentinel is used for FixedCost products instead of null.
+        builder.Property(p => p.Purity).HasConversion<int>().IsRequired(true).HasDefaultValue(Karat.None);
 
         // GrossWeight: physical scale weight, shown on labels (tartı ağırlığı)
         // precision(9,3): up to 999,999.999 g — 6 integer + 3 decimal digits
@@ -39,8 +39,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in weight-based (GramBased) mode
         builder.Property(p => p.FixedCost).HasPrecision(18, 2).IsRequired(false);
 
-        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in weight-based (GramBased) mode
-        builder.Property(p => p.FixedCostCurrency).HasConversion<int>().IsRequired(false);
+        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; DisplayCurrency.None (0) in GramBased mode
+        builder
+            .Property(p => p.FixedCostCurrency)
+            .HasConversion<int>()
+            .IsRequired(true)
+            .HasDefaultValue(DisplayCurrency.None);
 
         // FixedCostInfo is a computed domain property backed by FixedCost + FixedCostCurrency — not a column.
         builder.Ignore(p => p.FixedCostInfo);

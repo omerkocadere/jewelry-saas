@@ -176,6 +176,7 @@
   "Validation.Payment.TransactionReference.Required": "Transaction reference is required for bank transfer payments.",
   "Validation.PaymentMethod.Invalid": "A valid payment method must be selected.",
   "Validation.Purity.Invalid": "A valid purity value must be selected.",
+  "Validation.FixedCostCurrency.Required": "A valid currency must be selected (TRY, USD or EUR).",
   "Validation.SearchTerm.MinLength": "Search term must be at least {0} characters.",
   "Validation.SearchTerm.MaxLength": "Search term may not exceed {0} characters.",
   "Validation.Password.Required": "Password is required.",

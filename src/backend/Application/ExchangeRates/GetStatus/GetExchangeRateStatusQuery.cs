@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Domain.ExchangeRates;
 
@@ -42,15 +41,13 @@ public class GetExchangeRateStatusQueryHandler(
             var gold = goldTryResult.Value;
             var status = gold switch
             {
-                { IsValid: false } => HealthStatus.Unhealthy,
+                { Price: null } => HealthStatus.Unhealthy,
                 { IsFallback: true } => HealthStatus.Degraded,
                 _ => HealthStatus.Healthy,
             };
 
-            // SuperAdmin sees raw provider detail (Rate, Status, DeviationPercent).
-            // Tenant users receive an empty ProviderInfo — no provider health data is exposed.
             RateItem Mask(RateItem item) =>
-                isSuperAdmin ? item : item with { Harem = new ProviderInfo(), Altinkaynak = new ProviderInfo() };
+                isSuperAdmin ? item : item with { Harem = ProviderInfo.Empty, Altinkaynak = ProviderInfo.Empty };
 
             return Result.Success(
                 new ExchangeRateStatusDto
@@ -71,21 +68,15 @@ public class GetExchangeRateStatusQueryHandler(
         catch (Exception ex)
         {
             logger.LogError(ex, "Exchange rate status check failed");
-            var unavailable = new RateItem
-            {
-                IsValid = false,
-                Harem = new ProviderInfo { Status = ProviderStatus.Missing },
-                Altinkaynak = new ProviderInfo { Status = ProviderStatus.Missing },
-            };
             return Result.Success(
                 new ExchangeRateStatusDto
                 {
                     Status = HealthStatus.Unhealthy,
                     Timestamp = now,
-                    GoldTry = unavailable,
-                    SilverTry = unavailable,
-                    UsdTry = unavailable,
-                    EurTry = unavailable,
+                    GoldTry = RateItem.Unavailable,
+                    SilverTry = RateItem.Unavailable,
+                    UsdTry = RateItem.Unavailable,
+                    EurTry = RateItem.Unavailable,
                 }
             );
         }

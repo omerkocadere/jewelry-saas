@@ -52,6 +52,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY } from 'rxjs';
+import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -78,6 +79,7 @@ import {
     DialogModule,
     FloatLabelModule,
     CardModule,
+    ExchangeRateBarComponent,
     PageHeaderComponent,
     ProductFormDialog,
     ProductDetail,
@@ -295,10 +297,6 @@ export class ProductListComponent implements OnInit {
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           this.labelLoading.set(false);
           this.showLabelDialog.set(false);
-        },
-        error: () => {
-          this.toastHelper.error(this.t('labels.downloadError'));
-          this.labelLoading.set(false);
         },
       });
   }

@@ -105,16 +105,9 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="flex flex-col gap-4">
         @for (provider of providers(); track provider.name) {
-          <div
-            [class]="{
-              'lg:col-span-2': provider.colSpan === 2,
-              'lg:col-span-1': provider.colSpan === 1,
-            }"
-          >
-            <app-provider-currency-card [data]="provider" />
-          </div>
+          <app-provider-currency-card [data]="provider" />
         }
       </div>
     </div>
@@ -203,7 +196,7 @@
     }
 
     <!-- Charts Row -->
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-3">
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
       @if (tenantChartCard()) {
         <app-chart-card [config]="tenantChartCard()!" />
       }

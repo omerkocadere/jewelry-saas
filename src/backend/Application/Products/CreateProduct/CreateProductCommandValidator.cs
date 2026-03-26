@@ -72,6 +72,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                 RuleFor(x => x.FixedCostCurrency)
                     .NotNull()
                     .IsInEnum()
+                    .Must(c => c != DisplayCurrency.None)
+                    .WithMessage(localizer["Validation.FixedCostCurrency.Required"])
                     .WithName(localizer["PropertyName.FixedCostCurrency"]);
             }
         );

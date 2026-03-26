@@ -139,7 +139,7 @@ internal sealed class UpdateProductCommandHandler(
         if (request.PricingMode == PricingMode.FixedCost)
         {
             product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
-            product.Purity = null;
+            product.Purity = Karat.None;
             product.GrossWeight = null;
             product.NetWeight = null;
             product.Workmanship = null;

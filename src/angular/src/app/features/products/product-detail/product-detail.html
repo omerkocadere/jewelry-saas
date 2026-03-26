@@ -38,14 +38,14 @@
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          class="size-5 text-primary shrink-0"
+          class="size-5 text-primary-700 shrink-0"
           aria-hidden="true"
         >
           <path d="M6 3h12l4 6-10 12L2 9Z" />
           <path d="M11 3 8 9l4 12 4-12-3-6" />
           <path d="M2 9h20" />
         </svg>
-        <span class="text-primary tracking-[0.25em] font-light uppercase truncate">
+        <span class="text-primary-700 tracking-[0.25em] font-light uppercase truncate">
           KUYUMSMART
         </span>
       </button>
@@ -271,7 +271,7 @@
                 [showThumbnailNavigators]="false"
                 [responsiveOptions]="galleriaResponsiveOptions()"
                 class="w-full"
-                [pt]="galleriaPassThrough()"
+                [pt]="galleriaPassThrough"
               >
                 <ng-template #item let-image>
                   <div
@@ -331,7 +331,7 @@
           <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-8 xl:gap-4">
             <!-- Category + Code + Store -->
             <div>
-              <p class="text-xs text-primary tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2">
+              <p class="text-xs text-primary-700 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2">
                 {{ p.categoryName }}
               </p>
               <h2
@@ -361,7 +361,7 @@
                 @for (item of productDetails(); track item.label) {
                   <div>
                     <span
-                      class="block text-[9px] text-primary uppercase tracking-[0.25em] mb-1.5 font-medium"
+                      class="block text-[9px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
                     >
                       {{ item.label }}
                     </span>
@@ -369,6 +369,11 @@
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
+                          @if (item.provider) {
+                            <span class="text-[9px] text-neutral-400 dark:text-white/30 ml-1"
+                              >({{ item.provider }})</span
+                            >
+                          }
                         }
                         @case ('text') {
                           {{ item.value ?? '—' }}
@@ -391,13 +396,7 @@
                 {{ t('productDetail.priceLabel') }}
               </p>
               <div
-                class="text-4xl lg:text-5xl xl:text-6xl font-light leading-none font-serif tracking-wider"
-                style="
-                  background: linear-gradient(90deg, #aa8c2c 0%, #d4af37 50%, #aa8c2c 100%);
-                  -webkit-background-clip: text;
-                  -webkit-text-fill-color: transparent;
-                  background-clip: text;
-                "
+                class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-primary-600"
               >
                 {{ p.price | appCurrency: p.currencyCode }}
               </div>

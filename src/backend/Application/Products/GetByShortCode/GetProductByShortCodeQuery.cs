@@ -120,7 +120,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
             dto.ProfitMargin = null;
             dto.Workmanship = null;
             dto.FixedCost = null;
-            dto.FixedCostCurrency = null;
+            dto.FixedCostCurrency = DisplayCurrency.None;
             // MetalRateProvider reveals the active upstream data source (Harem / Altinkaynak);
             // this is operational telemetry and must not be surfaced to anonymous callers.
             dto.MetalRateProvider = null;

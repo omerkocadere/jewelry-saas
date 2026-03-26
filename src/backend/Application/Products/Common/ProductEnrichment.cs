@@ -22,9 +22,9 @@ public static class ProductEnrichment
         decimal? baseTryPrice = product.PricingMode switch
         {
             PricingMode.GramBased
-                when product.Workmanship.HasValue && product.Purity.HasValue && product.NetWeight.HasValue =>
+                when product.Workmanship.HasValue && product.Purity != Karat.None && product.NetWeight.HasValue =>
                 GetMetalRate(product.MetalType, ctx) is decimal metalRate
-                    ? (product.Workmanship.Value + KaratFineness.GetFineness(product.Purity.Value))
+                    ? (product.Workmanship.Value + KaratFineness.GetFineness(product.Purity))
                         * product.NetWeight.Value
                         * metalRate
                         * profitMultiplier

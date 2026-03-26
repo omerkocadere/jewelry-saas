@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
-using KuyumSmart.Application.Admin.Health;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.EntityFrameworkCore;
@@ -131,22 +130,19 @@ public class ExchangeRateService(
             new RateItem
             {
                 Price = decision.Price,
-                IsValid = decision.IsValid,
                 IsFallback = decision.FallbackMode,
                 Provider = decision.PreferredProvider == Provider.None ? null : decision.PreferredProvider.ToString(),
                 RejectionReason = decision.RejectionReason,
-                Harem = new ProviderInfo
-                {
-                    Rate = haremRate,
-                    Status = haremStatus,
-                    DeviationPercent = ComputeDeviation(haremRate, haremEntry?.AnomalyBaseline),
-                },
-                Altinkaynak = new ProviderInfo
-                {
-                    Rate = altinkaynakRate,
-                    Status = altinkaynakStatus,
-                    DeviationPercent = ComputeDeviation(altinkaynakRate, altinkaynakEntry?.AnomalyBaseline),
-                },
+                Harem = new ProviderInfo(
+                    haremRate,
+                    haremStatus,
+                    ComputeDeviation(haremRate, haremEntry?.AnomalyBaseline)
+                ),
+                Altinkaynak = new ProviderInfo(
+                    altinkaynakRate,
+                    altinkaynakStatus,
+                    ComputeDeviation(altinkaynakRate, altinkaynakEntry?.AnomalyBaseline)
+                ),
             }
         );
     }

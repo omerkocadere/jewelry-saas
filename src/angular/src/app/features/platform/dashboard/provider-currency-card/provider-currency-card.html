@@ -3,11 +3,9 @@
     <i [class]="'pi pi-building ' + data().iconColor"></i>
     {{ data().name }}
   </h3>
-  <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
     @for (currency of data().currencies; track currency.code) {
-    <div class="w-full sm:flex-1 min-w-0">
       <app-currency-status-card [data]="currency" />
-    </div>
     }
   </div>
 </div>

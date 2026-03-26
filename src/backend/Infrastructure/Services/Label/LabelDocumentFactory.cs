@@ -365,9 +365,9 @@ public static class LabelDocumentFactory
                             .Text(Truncate(product.Code, MaxLabelCodeLength))
                             .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
 
-                        if (product is { Purity: { } flagPurity, GrossWeight: decimal flagWeight })
+                        if (product is { Purity: not Karat.None, GrossWeight: decimal flagWeight })
                             col.Item()
-                                .Text($"{FormatPurityForLabel(flagPurity)}  {FormatWeight(flagWeight)}")
+                                .Text($"{FormatPurityForLabel(product.Purity)}  {FormatWeight(flagWeight)}")
                                 .Style(BaseStyle.FontSize(DetailsFontSize));
                     });
 
@@ -403,10 +403,10 @@ public static class LabelDocumentFactory
                                 .Text(Truncate(product.Code, MaxLabelCodeLength))
                                 .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
 
-                            if (product is { Purity: { } facePurity, GrossWeight: decimal faceWeight })
+                            if (product is { Purity: not Karat.None, GrossWeight: decimal faceWeight })
                             {
                                 col.Item()
-                                    .Text(FormatPurityForLabel(facePurity))
+                                    .Text(FormatPurityForLabel(product.Purity))
                                     .Style(BaseStyle.FontSize(DetailsFontSize));
 
                                 col.Item().Text(FormatWeight(faceWeight)).Style(BaseStyle.FontSize(DetailsFontSize));
