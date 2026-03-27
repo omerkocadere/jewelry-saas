@@ -36,16 +36,24 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // Total stores count (all active stores, not filtered by StoreId)
         var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(cancellationToken);
 
-        // Gold weight-based products only — excludes FixedCost and silver products from gold gram calculations.
-        var gramBasedQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity.HasValue
+        // FixedCost product count (no purity/weight — informational)
+        var totalFixedCostProducts = await baseQuery
+            .Where(p => p.PricingMode == PricingMode.FixedCost)
+            .CountAsync(cancellationToken);
+
+        // GramBased sub-queries by metal type
+        var goldGramBasedQuery = baseQuery.Where(p =>
+            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity != Karat.None
+        );
+        var silverGramBasedQuery = baseQuery.Where(p =>
+            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.Purity != Karat.None
         );
 
         // ============================================================
-        // Purity Distribution
+        // Purity Distributions
         // ============================================================
 
-        var purityData = await gramBasedQuery
+        var goldPurityData = await goldGramBasedQuery
             .GroupBy(p => p.Purity)
             .Select(g => new
             {
@@ -55,57 +63,101 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             })
             .ToListAsync(cancellationToken);
 
-        // Calculate pure gold grams in memory using KaratFineness helper
-        var purityDistribution = purityData
-            .Select(g =>
-            {
-                var fineness = KaratFineness.GetFineness(g.Purity!.Value);
-                return new PurityDistributionDto
-                {
-                    Purity = (int)g.Purity!.Value,
-                    PurityLabel = $"{(int)g.Purity!.Value} Ayar",
-                    ProductCount = g.ProductCount,
-                    PureGoldGrams = Math.Round((g.TotalWeight ?? 0m) * fineness, 3),
-                };
-            })
-            .OrderBy(p => p.Purity)
-            .ToList();
-
-        // Total pure gold grams (sum of all purity groups)
-        var totalPureGoldGrams = purityDistribution.Sum(p => p.PureGoldGrams);
-
-        // ============================================================
-        // Category Distribution
-        // ============================================================
-
-        // Group by (category, purity) in SQL so the DB aggregates Sum(NetWeight) per purity.
-        // KaratFineness.GetFineness() is not SQL-translatable, so fineness is applied after ToListAsync.
-        var categoryData = await gramBasedQuery
-            .GroupBy(p => new
-            {
-                p.CategoryId,
-                CategoryName = p.Category!.Name,
-                p.Purity,
-            })
+        var silverPurityData = await silverGramBasedQuery
+            .GroupBy(p => p.Purity)
             .Select(g => new
             {
-                g.Key.CategoryId,
-                g.Key.CategoryName,
-                g.Key.Purity,
+                Purity = g.Key,
                 ProductCount = g.Count(),
                 TotalWeight = g.Sum(p => p.NetWeight),
             })
             .ToListAsync(cancellationToken);
 
-        var categoryDistribution = categoryData
-            .GroupBy(g => new { g.CategoryId, g.CategoryName })
-            .Select(g => new CategoryDistributionDto
+        // Calculate pure metal grams in memory using KaratFineness helper
+        var goldPurityDistribution = goldPurityData
+            .Select(g => new PurityDistributionDto
             {
-                CategoryId = g.Key.CategoryId,
-                CategoryName = g.Key.CategoryName,
-                ProductCount = g.Sum(x => x.ProductCount),
+                Purity = (int)g.Purity,
+                PurityLabel = $"{(int)g.Purity} Ayar",
+                ProductCount = g.ProductCount,
+                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * KaratFineness.GetFineness(g.Purity), 3),
+            })
+            .OrderBy(p => p.Purity)
+            .ToList();
+
+        var silverPurityDistribution = silverPurityData
+            .Select(g => new PurityDistributionDto
+            {
+                Purity = (int)g.Purity,
+                PurityLabel = $"{(int)g.Purity} Ayar",
+                ProductCount = g.ProductCount,
+                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * KaratFineness.GetFineness(g.Purity), 3),
+            })
+            .OrderBy(p => p.Purity)
+            .ToList();
+
+        // Compute totals from raw purity data to avoid accumulated per-row rounding error
+        var totalPureGoldGrams = Math.Round(
+            goldPurityData.Sum(g => (g.TotalWeight ?? 0m) * KaratFineness.GetFineness(g.Purity)),
+            3
+        );
+        var totalPureSilverGrams = Math.Round(
+            silverPurityData.Sum(g => (g.TotalWeight ?? 0m) * KaratFineness.GetFineness(g.Purity)),
+            3
+        );
+
+        // ============================================================
+        // Category Distribution
+        // ============================================================
+
+        // All products grouped by category for ProductCount (includes FixedCost and all metal types)
+        var allCategoryCounts = await baseQuery
+            .GroupBy(p => new { p.CategoryId, CategoryName = p.Category!.Name ?? string.Empty })
+            .Select(g => new
+            {
+                g.Key.CategoryId,
+                g.Key.CategoryName,
+                ProductCount = g.Count(),
+            })
+            .ToListAsync(cancellationToken);
+
+        // Gold and silver gram data by (category, purity) — KaratFineness applied after ToListAsync
+        var categoryGoldData = await goldGramBasedQuery
+            .GroupBy(p => new { p.CategoryId, p.Purity })
+            .Select(g => new
+            {
+                g.Key.CategoryId,
+                g.Key.Purity,
+                TotalWeight = g.Sum(p => p.NetWeight),
+            })
+            .ToListAsync(cancellationToken);
+
+        var categorySilverData = await silverGramBasedQuery
+            .GroupBy(p => new { p.CategoryId, p.Purity })
+            .Select(g => new
+            {
+                g.Key.CategoryId,
+                g.Key.Purity,
+                TotalWeight = g.Sum(p => p.NetWeight),
+            })
+            .ToListAsync(cancellationToken);
+
+        var categoryDistribution = allCategoryCounts
+            .Select(cat => new CategoryDistributionDto
+            {
+                CategoryId = cat.CategoryId,
+                CategoryName = cat.CategoryName,
+                ProductCount = cat.ProductCount,
                 PureGoldGrams = Math.Round(
-                    g.Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity!.Value)),
+                    categoryGoldData
+                        .Where(x => x.CategoryId == cat.CategoryId)
+                        .Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity)),
+                    3
+                ),
+                PureSilverGrams = Math.Round(
+                    categorySilverData
+                        .Where(x => x.CategoryId == cat.CategoryId)
+                        .Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity)),
                     3
                 ),
             })
@@ -120,34 +172,54 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         if (!request.StoreId.HasValue)
         {
-            var storeData = await gramBasedQuery
-                .GroupBy(p => new
-                {
-                    p.StoreId,
-                    StoreName = p.Store!.Name,
-                    p.Purity,
-                })
+            var allStoreCounts = await baseQuery
+                .GroupBy(p => new { p.StoreId, StoreName = p.Store!.Name ?? string.Empty })
                 .Select(g => new
                 {
                     g.Key.StoreId,
                     g.Key.StoreName,
-                    g.Key.Purity,
                     ProductCount = g.Count(),
+                })
+                .ToListAsync(cancellationToken);
+
+            var storeGoldData = await goldGramBasedQuery
+                .GroupBy(p => new { p.StoreId, p.Purity })
+                .Select(g => new
+                {
+                    g.Key.StoreId,
+                    g.Key.Purity,
+                    TotalWeight = g.Sum(p => p.NetWeight),
+                })
+                .ToListAsync(cancellationToken);
+
+            var storeSilverData = await silverGramBasedQuery
+                .GroupBy(p => new { p.StoreId, p.Purity })
+                .Select(g => new
+                {
+                    g.Key.StoreId,
+                    g.Key.Purity,
                     TotalWeight = g.Sum(p => p.NetWeight),
                 })
                 .ToListAsync(cancellationToken);
 
             storeDistribution =
             [
-                .. storeData
-                    .GroupBy(g => new { g.StoreId, g.StoreName })
-                    .Select(g => new StoreDistributionDto
+                .. allStoreCounts
+                    .Select(store => new StoreDistributionDto
                     {
-                        StoreId = g.Key.StoreId,
-                        StoreName = g.Key.StoreName,
-                        ProductCount = g.Sum(x => x.ProductCount),
+                        StoreId = store.StoreId,
+                        StoreName = store.StoreName,
+                        ProductCount = store.ProductCount,
                         PureGoldGrams = Math.Round(
-                            g.Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity!.Value)),
+                            storeGoldData
+                                .Where(x => x.StoreId == store.StoreId)
+                                .Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity)),
+                            3
+                        ),
+                        PureSilverGrams = Math.Round(
+                            storeSilverData
+                                .Where(x => x.StoreId == store.StoreId)
+                                .Sum(x => (x.TotalWeight ?? 0m) * KaratFineness.GetFineness(x.Purity)),
                             3
                         ),
                     })
@@ -164,8 +236,11 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             {
                 TotalProducts = totalProducts,
                 TotalPureGoldGrams = totalPureGoldGrams,
+                TotalPureSilverGrams = totalPureSilverGrams,
+                TotalFixedCostProducts = totalFixedCostProducts,
                 TotalStores = totalStores,
-                PurityDistribution = purityDistribution,
+                GoldPurityDistribution = goldPurityDistribution,
+                SilverPurityDistribution = silverPurityDistribution,
                 CategoryDistribution = categoryDistribution,
                 StoreDistribution = storeDistribution,
             }

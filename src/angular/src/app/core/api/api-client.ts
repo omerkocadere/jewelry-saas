@@ -5273,6 +5273,7 @@ export interface CategoryDistributionDto {
     categoryName: string;
     productCount: number;
     pureGoldGrams: number;
+    pureSilverGrams: number;
 
     [key: string]: any;
 }
@@ -5672,7 +5673,7 @@ export interface PurityDistributionDto {
     purity: number;
     purityLabel: string;
     productCount: number;
-    pureGoldGrams: number;
+    pureMetalGrams: number;
 
     [key: string]: any;
 }
@@ -5761,6 +5762,7 @@ export interface StoreDistributionDto {
     storeName: string;
     productCount: number;
     pureGoldGrams: number;
+    pureSilverGrams: number;
 
     [key: string]: any;
 }
@@ -5847,8 +5849,11 @@ export interface TenantDto {
 export interface TenantReportDto {
     totalProducts: number;
     totalPureGoldGrams: number;
+    totalPureSilverGrams: number;
+    totalFixedCostProducts: number;
     totalStores: number;
-    purityDistribution: PurityDistributionDto[];
+    goldPurityDistribution: PurityDistributionDto[];
+    silverPurityDistribution: PurityDistributionDto[];
     categoryDistribution: CategoryDistributionDto[];
     storeDistribution: StoreDistributionDto[];
 

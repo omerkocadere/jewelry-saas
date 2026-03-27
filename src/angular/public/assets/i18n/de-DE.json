@@ -447,6 +447,13 @@
   "reports.title": "Berichte",
   "reports.totalProducts": "Gesamtprodukte",
   "reports.totalPureGold": "Gesamtes Feingold",
+  "reports.totalPureSilver": "Gesamtes Feinsilber",
+  "reports.totalFixedCost": "Festpreisprodukte",
+  "reports.columnPureSilver": "Feinsilber (g)",
+  "reports.goldPurityDistribution": "Goldreinheitsverteilung",
+  "reports.silverPurityDistribution": "Silberreinheitsverteilung",
+  "reports.tableByGoldPurity": "Nach Goldreinheit",
+  "reports.tableBySilverPurity": "Nach Silberreinheit",
 
   "categorySettings.columnMargin": "Aktuelle Marge (%)",
   "categorySettings.columnName": "Kategoriename",

@@ -447,6 +447,13 @@
   "reports.title": "Raporlar",
   "reports.totalProducts": "Toplam Ürün",
   "reports.totalPureGold": "Toplam Has Altın",
+  "reports.totalPureSilver": "Toplam Has Gümüş",
+  "reports.totalFixedCost": "Sabit Fiyatlı Ürünler",
+  "reports.columnPureSilver": "Has Gümüş (gr)",
+  "reports.goldPurityDistribution": "Altın Ayar Dağılımı",
+  "reports.silverPurityDistribution": "Gümüş Ayar Dağılımı",
+  "reports.tableByGoldPurity": "Altın Ayar Bazında",
+  "reports.tableBySilverPurity": "Gümüş Ayar Bazında",
 
   "categorySettings.columnMargin": "Geçerli Marj (%)",
   "categorySettings.columnName": "Kategori Adı",

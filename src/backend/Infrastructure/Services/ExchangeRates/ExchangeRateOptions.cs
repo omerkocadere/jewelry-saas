@@ -22,15 +22,33 @@ public class ExchangeRateOptions
     public int MaxDeviationPercentage { get; set; } = 5;
 
     /// <summary>
-    /// Time window (in minutes) that drives the single batch DB query and anomaly detection.
-    /// Only the most recent <c>SnapshotRowsPerPair</c> rows within this window are loaded into
-    /// the request-scoped snapshot. A provider with no data here is reported as Missing.
-    /// Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/> overflow from values
-    /// approaching <see cref="int.MaxValue"/>. Changes to this value require an app restart.
+    /// Freshness window (in minutes). A provider whose latest row is older than this is reported
+    /// as <c>Missing</c>. Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/>
+    /// overflow from values approaching <see cref="int.MaxValue"/>.
     /// Default: 5 minutes
     /// </summary>
     [Range(1, 43200, ErrorMessage = "AnomalyWindowMinutes must be between 1 and 43200 (30 days).")]
     public int AnomalyWindowMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Number of most-recent rows per (Provider, CurrencyCode) pair loaded into the request-scoped
+    /// snapshot. These rows supply the latest rate and the anomaly-detection baseline (N-1 older rows).
+    /// Higher values improve baseline stability at the cost of more DB rows per request.
+    /// Minimum 2: at least one row for the latest rate and one for the baseline.
+    /// Default: 10
+    /// </summary>
+    [Range(2, 100, ErrorMessage = "SnapshotRowsPerPair must be between 2 and 100.")]
+    public int SnapshotRowsPerPair { get; set; } = 10;
+
+    /// <summary>
+    /// How long the in-process (L1) HybridCache entry for the rate snapshot lives.
+    /// All HTTP requests that arrive within this window share one DB query.
+    /// Altinkaynak polls every ~3 s; a 5-second TTL means at most one missed update
+    /// per cache window — acceptable for a monitoring dashboard.
+    /// Default: 5 seconds
+    /// </summary>
+    [Range(1, 300, ErrorMessage = "SnapshotCacheTtlSeconds must be between 1 and 300.")]
+    public int SnapshotCacheTtlSeconds { get; set; } = 5;
 
     /// <summary>
     /// Whether to use Altinkaynak as fallback when Harem is unavailable.

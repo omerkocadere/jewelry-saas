@@ -5,47 +5,60 @@ namespace KuyumSmart.Application.Reports.Common;
 /// </summary>
 public record TenantReportDto
 {
-    /// <summary>Total number of active products.</summary>
+    /// <summary>Total number of active products (all pricing modes).</summary>
     public int TotalProducts { get; init; }
 
     /// <summary>
-    /// Total pure gold in grams (NetWeight × KaratFineness.GetFineness(Purity)).
+    /// Total pure gold in grams — sum over all gold GramBased products.
     /// Example: 14K 10gr product = 10 × 0.585 = 5.85gr pure gold.
     /// </summary>
     public decimal TotalPureGoldGrams { get; init; }
 
+    /// <summary>
+    /// Total pure silver in grams — sum over all silver GramBased products.
+    /// Example: 925 ayar 20gr product = 20 × 0.925 = 18.50gr pure silver.
+    /// </summary>
+    public decimal TotalPureSilverGrams { get; init; }
+
+    /// <summary>Number of active FixedCost products (no metal weight/purity).</summary>
+    public int TotalFixedCostProducts { get; init; }
+
     /// <summary>Total number of active stores.</summary>
     public int TotalStores { get; init; }
 
-    /// <summary>Product distribution by karat level.</summary>
-    public List<PurityDistributionDto> PurityDistribution { get; init; } = [];
+    /// <summary>Gold product distribution by karat level.</summary>
+    public List<PurityDistributionDto> GoldPurityDistribution { get; init; } = [];
 
-    /// <summary>Product distribution by category.</summary>
+    /// <summary>Silver product distribution by ayar level.</summary>
+    public List<PurityDistributionDto> SilverPurityDistribution { get; init; } = [];
+
+    /// <summary>Product distribution by category (all pricing modes).</summary>
     public List<CategoryDistributionDto> CategoryDistribution { get; init; } = [];
 
     /// <summary>
-    /// Product distribution by store.
+    /// Product distribution by store (all pricing modes).
     /// Only populated when querying all stores (StoreId filter = null).
     /// </summary>
     public List<StoreDistributionDto> StoreDistribution { get; init; } = [];
 }
 
 /// <summary>
-/// Product distribution statistics for a specific karat level.
+/// Product distribution statistics for a specific purity level (gold karat or silver ayar).
+/// Used for both <see cref="TenantReportDto.GoldPurityDistribution"/> and <see cref="TenantReportDto.SilverPurityDistribution"/>.
 /// </summary>
 public record PurityDistributionDto
 {
-    /// <summary>Purity level (8, 10, 14, 18, 22, 24).</summary>
+    /// <summary>Purity integer value (8/10/14/18/22/24 for gold; 800/835/925/999 for silver).</summary>
     public int Purity { get; init; }
 
-    /// <summary>Display label for purity (e.g., "14 Ayar").</summary>
+    /// <summary>Display label (e.g., "14 Ayar" for gold, "925 Ayar" for silver).</summary>
     public string PurityLabel { get; init; } = string.Empty;
 
     /// <summary>Number of products with this purity level.</summary>
     public int ProductCount { get; init; }
 
-    /// <summary>Total pure gold in grams for this purity level.</summary>
-    public decimal PureGoldGrams { get; init; }
+    /// <summary>Total pure metal in grams for this purity level (NetWeight × fineness).</summary>
+    public decimal PureMetalGrams { get; init; }
 }
 
 /// <summary>
@@ -59,11 +72,14 @@ public record CategoryDistributionDto
     /// <summary>Category name.</summary>
     public string CategoryName { get; init; } = string.Empty;
 
-    /// <summary>Number of products in this category.</summary>
+    /// <summary>Number of products in this category (all pricing modes).</summary>
     public int ProductCount { get; init; }
 
     /// <summary>Total pure gold in grams for this category.</summary>
     public decimal PureGoldGrams { get; init; }
+
+    /// <summary>Total pure silver in grams for this category.</summary>
+    public decimal PureSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -77,9 +93,12 @@ public record StoreDistributionDto
     /// <summary>Store name.</summary>
     public string StoreName { get; init; } = string.Empty;
 
-    /// <summary>Number of products in this store.</summary>
+    /// <summary>Number of products in this store (all pricing modes).</summary>
     public int ProductCount { get; init; }
 
     /// <summary>Total pure gold in grams for this store.</summary>
     public decimal PureGoldGrams { get; init; }
+
+    /// <summary>Total pure silver in grams for this store.</summary>
+    public decimal PureSilverGrams { get; init; }
 }

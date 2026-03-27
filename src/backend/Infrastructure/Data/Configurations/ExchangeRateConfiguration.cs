@@ -25,21 +25,12 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
         builder.Property(r => r.RateDate).IsRequired();
         builder.Property(r => r.QueryDate).IsRequired();
 
-        // Composite covering index for per-provider/currency query patterns:
-        //   GetLatestRateAsync fallback: WHERE Provider = @p AND CurrencyCode = @c AND QueryDate >= @cutoff ORDER BY QueryDate DESC
-        // Column order matters: equality filters first, then sort/range column.
-        builder
-            .HasIndex(r => new
-            {
-                r.Provider,
-                r.CurrencyCode,
-                r.QueryDate,
-            })
-            .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
-
-        // Snapshot query index: WHERE QueryDate >= @cutoff (no leading equality filters).
-        // The composite index above cannot seek on QueryDate alone; this dedicated index
-        // enables a range seek for the batch load in GetOrLoadSnapshotAsync.
+        // Standalone index for the snapshot window filter:
+        //   WHERE [QueryDate] >= {cutoff}
+        // QueryDate is the third key column on the composite index below, so the range predicate
+        // alone cannot use that index as a seek. This standalone index lets SQL Server seek
+        // directly to the cutoff boundary and scan only recent rows regardless of table size.
+        // Included columns cover the full SELECT list, avoiding heap lookups entirely.
         builder
             .HasIndex(r => r.QueryDate)
             .IncludeProperties(r => new
@@ -49,5 +40,18 @@ public class ExchangeRateConfiguration : IEntityTypeConfiguration<ExchangeRate>
                 r.BuyingPrice,
                 r.SellingPrice,
             });
+
+        // Composite covering index for the snapshot ROW_NUMBER query:
+        //   ROW_NUMBER() OVER (PARTITION BY Provider, CurrencyCode ORDER BY QueryDate DESC)
+        // Column order matches PARTITION BY + ORDER BY so SQL Server uses an index seek
+        // with row-goal early termination (top-N-per-partition without a full table scan).
+        builder
+            .HasIndex(r => new
+            {
+                r.Provider,
+                r.CurrencyCode,
+                r.QueryDate,
+            })
+            .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
     }
 }

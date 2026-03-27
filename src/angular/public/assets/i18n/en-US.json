@@ -447,6 +447,13 @@
   "reports.title": "Reports",
   "reports.totalProducts": "Total Products",
   "reports.totalPureGold": "Total Pure Gold",
+  "reports.totalPureSilver": "Total Pure Silver",
+  "reports.totalFixedCost": "Fixed-Price Products",
+  "reports.columnPureSilver": "Pure Silver (g)",
+  "reports.goldPurityDistribution": "Gold Purity Distribution",
+  "reports.silverPurityDistribution": "Silver Purity Distribution",
+  "reports.tableByGoldPurity": "By Gold Purity",
+  "reports.tableBySilverPurity": "By Silver Purity",
 
   "categorySettings.columnMargin": "Current Margin (%)",
   "categorySettings.columnName": "Category Name",
