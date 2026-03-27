@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Diagnostics;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -11,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// Exchange rate service with two operating modes:
 /// <list type="bullet">
 ///   <item>
-///     <b>Product pricing path</b> (<see cref="GetMetalRatesAsync"/>, <see cref="GetFiatConversionRatesAsync"/>):
+///     <b>Product pricing path</b> (<see cref="GetMetalRatesAsync"/>, <see cref="GetConversionRatesAsync"/>):
 ///     One DB query per request loads the most recent rates into a request-scoped snapshot
 ///     (capped at <c>SnapshotRowsPerPair</c> rows per provider/currency pair).
 ///     Anomaly detection runs in-memory against the preloaded baseline.
@@ -58,42 +59,34 @@ public class ExchangeRateService(
         CancellationToken cancellationToken = default
     )
     {
-        // Harem-first, anomaly-checked via in-memory baseline, no extra DB queries.
-        var goldRate = await GetPreferredRateAsync(CurrencyCode.XAU_TRY, cancellationToken);
-        var silverRate = await GetPreferredRateAsync(CurrencyCode.XAG_TRY, cancellationToken);
+        var goldCode = MapToMetalCurrencyCode(MetalType.Gold, currency);
+        var silverCode = MapToMetalCurrencyCode(MetalType.Silver, currency);
 
-        var rates = new Dictionary<CurrencyCode, RateInfo>(3)
-        {
-            [CurrencyCode.XAU_TRY] = new(goldRate?.BuyingPrice, goldRate?.Provider),
-            [CurrencyCode.XAG_TRY] = new(silverRate?.BuyingPrice, silverRate?.Provider),
-        };
+        var goldRate = await GetPreferredRateAsync(goldCode, cancellationToken);
+        var silverRate = await GetPreferredRateAsync(silverCode, cancellationToken);
 
-        if (currency != DisplayCurrency.TRY)
-        {
-            var fiatCode = MapToFiatCurrencyCode(currency);
-            var fiatRate = await GetPreferredRateAsync(fiatCode, cancellationToken);
-            rates[fiatCode] = new(fiatRate?.SellingPrice, fiatRate?.Provider);
-        }
-
-        return new MetalRatesResult(rates);
+        return new MetalRatesResult(
+            goldRate is not null ? new RateInfo(goldRate.BuyingPrice, goldRate.Provider) : null,
+            silverRate is not null ? new RateInfo(silverRate.BuyingPrice, silverRate.Provider) : null
+        );
     }
 
-    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatConversionRatesAsync(
-        IEnumerable<DisplayCurrency> currencies,
+    public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
+        DisplayCurrency target,
         CancellationToken cancellationToken = default
     )
     {
-        var result = new Dictionary<DisplayCurrency, decimal?>();
-        foreach (var currency in currencies.Distinct())
+        var result = new Dictionary<DisplayCurrency, decimal?>(3);
+        DisplayCurrency[] sources = [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR];
+        foreach (var source in sources)
         {
-            if (currency == DisplayCurrency.TRY)
+            if (source == target)
             {
-                result[currency] = 1.0m;
+                result[source] = 1.0m;
                 continue;
             }
 
-            var rate = await GetPreferredRateAsync(MapToFiatCurrencyCode(currency), cancellationToken);
-            result[currency] = rate?.SellingPrice;
+            result[source] = await GetConversionFactorAsync(source, target, cancellationToken);
         }
         return result;
     }
@@ -292,17 +285,62 @@ public class ExchangeRateService(
     }
 
     /// <summary>
-    /// Maps a <see cref="DisplayCurrency"/> to its corresponding fiat <see cref="CurrencyCode"/>.
-    /// Throws <see cref="UnreachableException"/> for unsupported values — add a new case here
-    /// when a new display currency is introduced.
+    /// Maps a <see cref="MetalType"/> + <see cref="DisplayCurrency"/> to the corresponding
+    /// direct metal <see cref="CurrencyCode"/> (e.g. Gold + USD → XAU_USD).
     /// </summary>
-    private static CurrencyCode MapToFiatCurrencyCode(DisplayCurrency currency) =>
-        currency switch
+    private static CurrencyCode MapToMetalCurrencyCode(MetalType metal, DisplayCurrency currency) =>
+        (metal, currency) switch
         {
-            DisplayCurrency.USD => CurrencyCode.USD_TRY,
-            DisplayCurrency.EUR => CurrencyCode.EUR_TRY,
-            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
+            (MetalType.Gold, DisplayCurrency.TRY) => CurrencyCode.XAU_TRY,
+            (MetalType.Gold, DisplayCurrency.USD) => CurrencyCode.XAU_USD,
+            (MetalType.Gold, DisplayCurrency.EUR) => CurrencyCode.XAU_EUR,
+            (MetalType.Silver, DisplayCurrency.TRY) => CurrencyCode.XAG_TRY,
+            (MetalType.Silver, DisplayCurrency.USD) => CurrencyCode.XAG_USD,
+            (MetalType.Silver, DisplayCurrency.EUR) => CurrencyCode.XAG_EUR,
+            _ => throw new UnreachableException($"No metal rate for {metal}/{currency}"),
         };
+
+    /// <summary>
+    /// Resolves the direct cross-rate pair and direction for a fiat conversion.
+    /// Returns the <see cref="CurrencyCode"/> and whether to invert (divide instead of multiply).
+    /// </summary>
+    private static (CurrencyCode Code, bool Invert) ResolveCrossPair(DisplayCurrency from, DisplayCurrency to) =>
+        (from, to) switch
+        {
+            // USD_TRY: 1 USD = X TRY — multiply to go USD→TRY, divide for TRY→USD
+            (DisplayCurrency.USD, DisplayCurrency.TRY) => (CurrencyCode.USD_TRY, false),
+            (DisplayCurrency.TRY, DisplayCurrency.USD) => (CurrencyCode.USD_TRY, true),
+
+            // EUR_TRY: 1 EUR = X TRY — multiply to go EUR→TRY, divide for TRY→EUR
+            (DisplayCurrency.EUR, DisplayCurrency.TRY) => (CurrencyCode.EUR_TRY, false),
+            (DisplayCurrency.TRY, DisplayCurrency.EUR) => (CurrencyCode.EUR_TRY, true),
+
+            // EUR_USD: 1 EUR = X USD — multiply to go EUR→USD, divide for USD→EUR
+            (DisplayCurrency.EUR, DisplayCurrency.USD) => (CurrencyCode.EUR_USD, false),
+            (DisplayCurrency.USD, DisplayCurrency.EUR) => (CurrencyCode.EUR_USD, true),
+
+            _ => throw new UnreachableException($"No cross-rate for {from} → {to}"),
+        };
+
+    /// <summary>
+    /// Returns the conversion multiplier from <paramref name="from"/> to <paramref name="to"/>.
+    /// Uses the direct cross-rate pair (e.g. EUR_USD for EUR→USD).
+    /// </summary>
+    private async Task<decimal?> GetConversionFactorAsync(
+        DisplayCurrency from,
+        DisplayCurrency to,
+        CancellationToken cancellationToken
+    )
+    {
+        var (code, invert) = ResolveCrossPair(from, to);
+        var rate = await GetPreferredRateAsync(code, cancellationToken);
+        var sellingPrice = rate?.SellingPrice;
+
+        if (sellingPrice is null or 0)
+            return null;
+
+        return invert ? 1 / sellingPrice.Value : sellingPrice.Value;
+    }
 
     /// <summary>
     /// Determines if data can be used for operations based on Harem-centric logic.

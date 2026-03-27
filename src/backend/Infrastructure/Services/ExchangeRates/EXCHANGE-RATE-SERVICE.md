@@ -42,14 +42,22 @@ Provider status — 2-tier model:
   In snapshot  → EvaluateProviderStatus → Valid or Anomalous
   Absent from snapshot (no data within AnomalyWindowMinutes) → Missing
 
-Display path:   GetDisplayRatesAsync / GetFiatTryRatesAsync
-                  → GetPreferredRateAsync → snapshot lookup + EvaluateProviderStatus
-                  → returns DisplayRatesResult (unified dict keyed by CurrencyCode)
-                  Expected DB calls: 1  (snapshot load; all per-currency lookups are in-memory)
+Product pricing path:
+  GetMetalRatesAsync(DisplayCurrency)
+    → MapToMetalCurrencyCode(metal, currency)  ← picks direct rate (e.g. XAU_USD for Gold+USD)
+    → GetPreferredRateAsync → snapshot lookup + EvaluateProviderStatus
+    → returns MetalRatesResult(Gold, Silver)   ← rates already in display currency
 
-Validation path: ValidateExchangeRateAsync
-                  → snapshot lookup only — no extra DB queries
-                  Expected DB calls: 1 (shared with display path when both run in the same request)
+  GetConversionRatesAsync(DisplayCurrency target)
+    → ResolveCrossPair(source, target)         ← picks direct cross-rate (e.g. EUR_USD)
+    → GetPreferredRateAsync → snapshot lookup
+    → returns Dictionary<source, multiplier>   ← sourcePrice × multiplier = targetPrice
+
+  Expected DB calls: 1  (snapshot load; all per-currency lookups are in-memory)
+
+Status check path:
+  GetRateStatusAsync → reuses same snapshot, no extra DB queries
+  Expected DB calls: 1 (shared with pricing path when both run in the same request)
 ```
 
 ---
@@ -135,7 +143,7 @@ var baseline = g
 
 ---
 
-## DisplayRatesResult and Provider Tracking
+## MetalRatesResult and Conversion Rates
 
 ### RateInfo record
 
@@ -145,56 +153,75 @@ Every rate entry is wrapped in `RateInfo`, which bundles the validated price wit
 public sealed record RateInfo(decimal? Price, Provider? Source);
 ```
 
-- `Price`: `BuyingPrice` for precious metals (XAU_TRY, XAG_TRY); `SellingPrice` for fiat (USD_TRY, EUR_TRY). `null` when unavailable.
+- `Price`: `BuyingPrice` for precious metals; `SellingPrice` for fiat. Denominated in the currency
+  pair that was queried (e.g. `XAU_USD.BuyingPrice` when display is USD). `null` when unavailable.
 - `Source`: The `Provider` enum value (`Harem` or `Altinkaynak`) that supplied this rate. `null` when the rate is unavailable.
 
-### DisplayRatesResult — unified dictionary
+### MetalRatesResult — direct rates in display currency
 
 ```csharp
-public sealed record DisplayRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
-{
-    public RateInfo? Gold   => Rates.GetValueOrDefault(CurrencyCode.XAU_TRY);
-    public RateInfo? Silver => Rates.GetValueOrDefault(CurrencyCode.XAG_TRY);
-    public RateInfo? GetFiat(DisplayCurrency currency) => currency switch { ... };
-}
+public sealed record MetalRatesResult(RateInfo? Gold, RateInfo? Silver);
 ```
 
-All rates (metals + fiat) live in a single `IReadOnlyDictionary<CurrencyCode, RateInfo>`. Callers use the typed convenience properties (`Gold`, `Silver`, `GetFiat(...)`) instead of referencing `CurrencyCode` directly. Adding a new metal or fiat currency in the future requires no change to existing call sites.
+`GetMetalRatesAsync(DisplayCurrency)` picks the direct metal/currency pair using `MapToMetalCurrencyCode`:
 
-**Previous design** (replaced): two separate fields `MetalRates: IReadOnlyDictionary<MetalType, decimal?>` and `DisplayCurrencyRate: decimal?`. That forced callers to know about `MetalType` and carried no source information.
+| MetalType | DisplayCurrency | CurrencyCode |
+| --------- | --------------- | ------------ |
+| Gold      | TRY             | XAU_TRY      |
+| Gold      | USD             | XAU_USD      |
+| Gold      | EUR             | XAU_EUR      |
+| Silver    | TRY             | XAG_TRY      |
+| Silver    | USD             | XAG_USD      |
+| Silver    | EUR             | XAG_EUR      |
+
+No intermediate TRY conversion — the rate is used directly in price calculation.
+
+### Conversion rates — direct cross-rate multipliers
+
+`GetConversionRatesAsync(DisplayCurrency target)` returns a `Dictionary<DisplayCurrency, decimal?>`
+where each value is a **multiplier**: `sourcePrice × multiplier = targetPrice`.
+
+Cross-rates are resolved via `ResolveCrossPair`:
+
+| From → To | CurrencyCode | Direction |
+| --------- | ------------ | --------- |
+| USD → TRY | USD_TRY      | multiply  |
+| TRY → USD | USD_TRY      | invert    |
+| EUR → TRY | EUR_TRY      | multiply  |
+| TRY → EUR | EUR_TRY      | invert    |
+| USD → EUR | EUR_USD      | invert    |
+| EUR → USD | EUR_USD      | multiply  |
+
+Self-conversion (e.g. USD→USD) always returns `1.0m`.
 
 ### Provider flow through the application
 
 ```
-GetPreferredRateAsync(CurrencyCode.XAU_TRY)
-  └── returns ExchangeRate with .Provider = Harem | Altinkaynak | null
+GetMetalRatesAsync(DisplayCurrency.USD)
+  └── MapToMetalCurrencyCode(Gold, USD) → XAU_USD
+  └── GetPreferredRateAsync(XAU_USD) → ExchangeRate with .Provider
+  └── RateInfo(rate.BuyingPrice, rate.Provider)
 
-GetDisplayRatesAsync
-  └── builds: rates[CurrencyCode.XAU_TRY] = new RateInfo(goldRate?.BuyingPrice, goldRate?.Provider)
-                rates[CurrencyCode.XAG_TRY] = new RateInfo(silverRate?.BuyingPrice, silverRate?.Provider)
-                rates[CurrencyCode.USD_TRY] = new RateInfo(fiatRate?.SellingPrice, fiatRate?.Provider)  (when applicable)
+GetConversionRatesAsync(DisplayCurrency.USD)
+  └── TRY→USD: ResolveCrossPair → (USD_TRY, invert=true)
+  └── USD→USD: 1.0m
+  └── EUR→USD: ResolveCrossPair → (EUR_USD, invert=false)
 
 Query handlers (GetProducts, GetProductById, GetProductByShortCode)
   └── PriceCalculationContext(
-        GoldRate:        rates.Gold?.Price,
-        GoldRateSource:  rates.Gold?.Source,       ← Provider?
-        SilverRate:      rates.Silver?.Price,
-        SilverRateSource: rates.Silver?.Source,    ← Provider?
-        ...
+        Gold:   metalRates.Gold,      ← already in display currency
+        Silver: metalRates.Silver,    ← already in display currency
+        DisplayCurrency,
+        ConversionRates               ← source→display multipliers
       )
 
+ProductEnrichment.CalculatePrice
+  └── GramBased: (W + F) × NW × metalRate × PM  ← no conversion step
+  └── FixedCost: cost × ConversionRates[sourceCurrency] × PM
+
 ProductEnrichment.EnrichMetalRateDisplay
-  └── dto.MetalRateDisplay  = isGold ? ctx.GoldRate   : ctx.SilverRate
-  └── dto.MetalRateProvider = source switch
-        { Provider.Harem → "Harem", Provider.Altinkaynak → "AK", _ → null }
-
-ProductDto
-  └── MetalRateDisplay:  decimal?   — spot rate per gram
-  └── MetalRateProvider: string?    — "Harem" | "AK" | null
-
-Frontend (product-detail)
-  └── DetailItem.provider string? populated from p.metalRateProvider
-  └── Shows badge « (AK) » or « (Harem) » next to the rate value when provider is known
+  └── dto.MetalRateDisplay  = ctx.Gold.Price or ctx.Silver.Price  ← already in display currency
+  └── dto.MetalRateProvider = source switch { Harem → "Harem", AK → "AK" }
 ```
 
 ---
@@ -270,15 +297,14 @@ Result:
 
 ## Key Source Files
 
-| File                          | Role                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `ExchangeRateService.cs`      | Service implementation                                                            |
-| `ExchangeRateOptions.cs`      | Configuration POCO with `[Range]` bounds                                          |
-| `CurrencyValidationResult.cs` | Validation result DTO                                                             |
-| `IExchangeRateService.cs`     | `RateInfo`, `DisplayRatesResult` records + interface contract                     |
-| `PriceCalculationContext.cs`  | Immutable rate snapshot passed to enrichment (includes `Provider?` source fields) |
-| `ProductEnrichment.cs`        | `EnrichMetalRateDisplay` — sets `MetalRateDisplay` + `MetalRateProvider`          |
-| `ProductDto.cs`               | `MetalRateDisplay` + `MetalRateProvider` DTO fields                               |
+| File                         | Role                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `ExchangeRateService.cs`     | Service implementation                                                            |
+| `ExchangeRateOptions.cs`     | Configuration POCO with `[Range]` bounds                                          |
+| `IExchangeRateService.cs`    | `RateInfo`, `MetalRatesResult` records + interface contract                       |
+| `PriceCalculationContext.cs` | Immutable rate snapshot passed to enrichment (includes `Provider?` source fields) |
+| `ProductEnrichment.cs`       | `EnrichMetalRateDisplay` — sets `MetalRateDisplay` + `MetalRateProvider`          |
+| `ProductDto.cs`              | `MetalRateDisplay` + `MetalRateProvider` DTO fields                               |
 
 ---
 

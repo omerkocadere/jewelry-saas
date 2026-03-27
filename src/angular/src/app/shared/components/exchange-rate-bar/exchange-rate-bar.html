@@ -8,7 +8,7 @@
   } @else if (hasError()) {
     <span class="text-xs text-red-500">{{ t('rateBar.errorMessage') }}</span>
   } @else {
-    @for (pill of pills(); track pill.code) {
+    @for (pill of pills(); track pill.pair) {
       <div
         class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-default select-none"
         [class]="pill.borderClass"
@@ -17,11 +17,10 @@
         appendTo="body"
       >
         <span class="w-2 h-2 rounded-full shrink-0" [class]="pill.dotClass"></span>
-        <span class="text-xs font-medium text-surface-500">{{ pill.label }}</span>
+        <span class="text-xs font-medium text-surface-500">{{ pill.pair }}</span>
         <span class="text-sm font-semibold tabular-nums" [class]="pill.valueClass">
           {{ pill.price !== undefined ? (pill.price | number: '1.3-3') : '—' }}
         </span>
-        <span class="text-xs text-surface-400">{{ pill.unit }}</span>
       </div>
     }
 

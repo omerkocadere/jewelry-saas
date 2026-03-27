@@ -3,15 +3,12 @@ import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ExchangeRateStatusDto, ExchangeRatesClient, RateItem } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state/session.store';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TooltipModule } from 'primeng/tooltip';
 
 interface RatePill {
-  code: string;
-  label: string;
+  pair: string;
   price: number | undefined;
-  unit: string;
   tooltip: string | null;
   dotClass: string;
   borderClass: string;
@@ -38,8 +35,9 @@ const PILL_STYLES = {
 
 /**
  * Compact exchange rate status bar for the product-list page.
- * Shows four rate pills based on the tenant's PreferredCurrency. Auto-refreshes every 5 min.
- * Providers supply only TRY-based pairs; USD/EUR rates are derived on the fly.
+ * Shows four rate pills in the tenant's display currency. Auto-refreshes every 5 min.
+ * All rates arrive pre-calculated from the backend — no client-side conversion.
+ * Pair labels follow market convention: base/quote (e.g. XAU/TRY, USD/TRY, EUR/USD).
  */
 @Component({
   selector: 'app-exchange-rate-bar',
@@ -48,7 +46,6 @@ const PILL_STYLES = {
 })
 export class ExchangeRateBarComponent {
   private readonly client = inject(ExchangeRatesClient);
-  private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
   private readonly rateResource = rxResource<ExchangeRateStatusDto, void>({
@@ -71,73 +68,17 @@ export class ExchangeRateBarComponent {
     const data = this.rateResource.value();
     if (!data) return [];
 
-    const { goldTry, silverTry, usdTry, eurTry } = data;
-    const currency = this.session.tenantCurrency();
-
-    if (currency === 'USD') {
-      return [
-        this.pill('XAU', this.t('rateBar.gold'), this.divide(goldTry, usdTry), 'g/$'),
-        this.pill('XAG', this.t('rateBar.silver'), this.divide(silverTry, usdTry), 'g/$'),
-        this.pill('TRY', this.t('rateBar.try'), this.invertRate(usdTry), '₺/$'),
-        this.pill('EUR', this.t('rateBar.eur'), this.divide(eurTry, usdTry), '€/$'),
-      ];
-    }
-
-    if (currency === 'EUR') {
-      return [
-        this.pill('XAU', this.t('rateBar.gold'), this.divide(goldTry, eurTry), 'g/€'),
-        this.pill('XAG', this.t('rateBar.silver'), this.divide(silverTry, eurTry), 'g/€'),
-        this.pill('TRY', this.t('rateBar.try'), this.invertRate(eurTry), '₺/€'),
-        this.pill('USD', this.t('rateBar.usd'), this.divide(usdTry, eurTry), '$/€'),
-      ];
-    }
-
-    return [
-      this.pill('XAU', this.t('rateBar.gold'), goldTry, 'g/₺'),
-      this.pill('XAG', this.t('rateBar.silver'), silverTry, 'g/₺'),
-      this.pill('USD', this.t('rateBar.usd'), usdTry, '$/₺'),
-      this.pill('EUR', this.t('rateBar.eur'), eurTry, '€/₺'),
-    ];
+    return [data.gold, data.silver, data.fiat1, data.fiat2]
+      .map(item => this.pill(item.pair, item));
   });
 
-  // "1 X = N TRY" → "1 TRY = 1/N X". Spreads source as-is; backend already masks provider
-  // info and deviation per caller role — no need to strip anything here.
-  private invertRate(source: RateItem): RateItem {
-    const valid = source.price != null && source.price !== 0;
-    return {
-      ...source,
-      isFallback: valid && source.isFallback,
-      price: valid ? 1 / source.price! : undefined,
-    };
-  }
-
-  // Derives a cross-rate (a ÷ b) — e.g. Gold/USD = GoldTRY ÷ USDTRY.
-  // No provider publishes this pair; propagates fallback provider from the fallback constituent.
-  private divide(a: RateItem, b: RateItem): RateItem {
-    const valid = a.price != null && b.price != null && b.price !== 0;
-    const isFallback = valid && (a.isFallback || b.isFallback);
-    const fallbackProvider = a.isFallback ? a.provider : b.provider;
-    return {
-      isFallback,
-      price: valid ? a.price! / b.price! : undefined,
-      rejectionReason: a.rejectionReason ?? b.rejectionReason,
-      provider: isFallback ? fallbackProvider : null,
-      harem: { status: 'Missing' as const },
-      altinkaynak: { status: 'Missing' as const },
-    };
-  }
-
-  private pill(code: string, label: string, item: RateItem, unit: string): RatePill {
+  private pill(pair: string, item: RateItem): RatePill {
     let state: keyof typeof PILL_STYLES;
-    if (item.price == null) {
-      state = 'invalid';
-    } else {
-      state = item.isFallback ? 'fallback' : 'healthy';
-    }
+    if (item.price == null) state = 'invalid';
+    else if (item.isFallback) state = 'fallback';
+    else state = 'healthy';
     return {
-      code,
-      label,
-      unit,
+      pair,
       price: item.price ?? undefined,
       tooltip: this.buildTooltip(item),
       ...PILL_STYLES[state],

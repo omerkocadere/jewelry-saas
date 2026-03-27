@@ -6,43 +6,18 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>A validated rate value with its provider source.</summary>
 /// <param name="Price">
-/// Validated price in TRY: <c>BuyingPrice</c> for precious metals, <c>SellingPrice</c> for fiat.
+/// Validated <c>BuyingPrice</c> in the currency determined by the query context.
 /// <c>null</c> when the rate is unavailable or anomalous.
 /// </param>
 /// <param name="Source">Provider that supplied this rate. <c>null</c> when the rate is unavailable.</param>
 public sealed record RateInfo(decimal? Price, Provider? Source);
 
 /// <summary>
-/// Unified rate snapshot returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
-/// All entries are keyed by <see cref="CurrencyCode"/>. Convenience accessors (<see cref="Gold"/>,
-/// <see cref="Silver"/>, <see cref="GetFiat"/>) cover the common call patterns without
-/// callers needing to know the underlying currency codes.
+/// Metal gram rates returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
+/// Rates are denominated in the <see cref="DisplayCurrency"/> requested by the caller
+/// (e.g. <c>XAU_USD</c> when <c>DisplayCurrency.USD</c> is requested).
 /// </summary>
-public sealed record MetalRatesResult(IReadOnlyDictionary<CurrencyCode, RateInfo> Rates)
-{
-    /// <summary>Gold gram buying rate (XAU_TRY). <c>null</c> when unavailable.</summary>
-    public RateInfo? Gold => Rates.GetValueOrDefault(CurrencyCode.XAU_TRY);
-
-    /// <summary>Silver gram buying rate (XAG_TRY). <c>null</c> when unavailable.</summary>
-    public RateInfo? Silver => Rates.GetValueOrDefault(CurrencyCode.XAG_TRY);
-
-    /// <summary>
-    /// Fiat selling rate for <paramref name="currency"/> (e.g. USD_TRY, EUR_TRY).
-    /// Returns <c>null</c> for <see cref="DisplayCurrency.TRY"/> or when the rate is unavailable.
-    /// </summary>
-    /// <remarks>
-    /// Keep in sync with <c>ExchangeRateService.MapToFiatCurrencyCode</c> — add a new case
-    /// to both methods when a new fiat <see cref="DisplayCurrency"/> is introduced.
-    /// </remarks>
-    public RateInfo? GetFiat(DisplayCurrency currency) =>
-        currency switch
-        {
-            DisplayCurrency.USD => Rates.GetValueOrDefault(CurrencyCode.USD_TRY),
-            DisplayCurrency.EUR => Rates.GetValueOrDefault(CurrencyCode.EUR_TRY),
-            DisplayCurrency.TRY => null, // no conversion needed — TRY is the base currency
-            _ => throw new UnreachableException($"Unexpected DisplayCurrency value: {currency}"),
-        };
-}
+public sealed record MetalRatesResult(RateInfo? Gold, RateInfo? Silver);
 
 /// <summary>
 /// Service for retrieving current exchange rates with validation.
@@ -53,7 +28,7 @@ public interface IExchangeRateService
     /// <summary>
     /// Runs dual-provider cross-validation with anomaly detection for the given <paramref name="currencyCode"/>.
     /// Returns a <see cref="RateItem"/> containing provider statuses, price agreement, and the resolved
-    /// operational rate. Covers precious-metal codes (XAU_TRY, XAG_TRY) and fiat codes (USD_TRY, EUR_TRY).
+    /// operational rate. Covers all <see cref="CurrencyCode"/> members (precious-metal and fiat pairs).
     /// For product display prices prefer <see cref="GetMetalRatesAsync"/>.
     /// Always returns <see cref="Result{T}.IsSuccess"/> = <see langword="true"/> — check
     /// <see cref="RateItem.Price"/> for business-level validity (null means unavailable).
@@ -63,27 +38,28 @@ public interface IExchangeRateService
     Task<Result<RateItem>> GetRateStatusAsync(CurrencyCode currencyCode, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetches validated metal gram rates for all supported metals and — when
-    /// <paramref name="currency"/> is not TRY — the corresponding fiat selling rate.
+    /// Fetches validated metal gram rates for gold and silver directly in the requested
+    /// <paramref name="currency"/> (e.g. <c>XAU_USD</c> + <c>XAG_USD</c> when <c>DisplayCurrency.USD</c>).
+    /// No intermediate TRY conversion — uses the direct provider rate for each metal/currency pair.
     /// </summary>
     /// <param name="currency">Display currency requested by the caller.</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>
-    /// A <see cref="MetalRatesResult"/> containing:
-    /// <list type="bullet">
-    ///   <item><see cref="MetalRatesResult.Gold"/> and <see cref="MetalRatesResult.Silver"/>:
-    ///     null value means the rate is unavailable or rejected by cross-provider validation.</item>
-    ///   <item><see cref="MetalRatesResult.GetFiat"/>: null for TRY requests or when the fiat feed is unavailable.</item>
-    /// </list>
+    /// A <see cref="MetalRatesResult"/> containing gold and silver gram rates
+    /// in the requested currency. Null values mean the rate is unavailable or anomalous.
     /// </returns>
     Task<MetalRatesResult> GetMetalRatesAsync(DisplayCurrency currency, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the TRY selling rate for each requested fiat currency.
-    /// Returns 1.0m for TRY entries. Returns null for a currency if the rate is stale or unavailable.
+    /// Returns conversion multipliers from each fiat currency to the specified <paramref name="target"/> currency.
+    /// Each value is a factor such that <c>sourcePrice × factor = targetPrice</c>.
+    /// Self-conversion (e.g. USD→USD) returns <c>1.0m</c>. Uses direct cross-rates (e.g. <c>EUR_USD</c>)
+    /// when available — no intermediate TRY conversion.
     /// </summary>
-    Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetFiatConversionRatesAsync(
-        IEnumerable<DisplayCurrency> currencies,
+    /// <param name="target">The display currency to convert into.</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
+        DisplayCurrency target,
         CancellationToken cancellationToken = default
     );
 }

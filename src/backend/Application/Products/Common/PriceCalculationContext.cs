@@ -8,18 +8,20 @@ namespace KuyumSmart.Application.Products.Common;
 /// Build once per query (before any per-item loop) and reuse across all items to avoid
 /// redundant allocations.
 /// </summary>
-/// <param name="Gold">Gold gram rate (price + provider). Null when unavailable or anomalous.</param>
-/// <param name="Silver">Silver gram rate (price + provider). Null when unavailable or anomalous.</param>
+/// <param name="Metals">Gold and silver gram rates in <paramref name="DisplayCurrency"/>. Either may be null when unavailable or anomalous.</param>
 /// <param name="DisplayCurrency">The currency the tenant wants prices shown in.</param>
-/// <param name="FiatTryRates">
-/// Fiat cross rates keyed by <see cref="Domain.Products.DisplayCurrency"/>.
-/// Used to convert <c>FixedCost</c> (which is denominated in an arbitrary currency)
-/// back to TRY before applying the display-currency conversion.
-/// Always contains TRY (1.0m), USD, and EUR — all supported <see cref="DisplayCurrency"/> values.
+/// <param name="ConversionRates">
+/// Multipliers from each source <see cref="Domain.Products.DisplayCurrency"/> to <paramref name="DisplayCurrency"/>.
+/// <c>sourcePrice × factor = displayPrice</c>. Self-conversion = <c>1.0m</c>.
+/// Used for <c>FixedCost</c> products whose cost may be denominated in any supported currency.
+/// Always contains TRY, USD, and EUR entries.
 /// </param>
 public sealed record PriceCalculationContext(
-    RateInfo? Gold,
-    RateInfo? Silver,
+    MetalRatesResult Metals,
     DisplayCurrency DisplayCurrency,
-    IReadOnlyDictionary<DisplayCurrency, decimal?> FiatTryRates
-);
+    IReadOnlyDictionary<DisplayCurrency, decimal?> ConversionRates
+)
+{
+    public RateInfo? Gold => Metals.Gold;
+    public RateInfo? Silver => Metals.Silver;
+}

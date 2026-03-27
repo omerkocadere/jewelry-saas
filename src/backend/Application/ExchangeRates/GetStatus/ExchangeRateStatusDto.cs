@@ -18,15 +18,26 @@ public enum ProviderStatus
     Missing,
 }
 
-/// <summary>Unified exchange rate snapshot for the status bar and SuperAdmin dashboard.</summary>
+/// <summary>
+/// Unified exchange rate snapshot for the status bar and SuperAdmin dashboard.
+/// All rates are denominated in the tenant's display currency.
+/// </summary>
 public record ExchangeRateStatusDto
 {
     public required HealthStatus Status { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
-    public required RateItem GoldTry { get; init; }
-    public required RateItem SilverTry { get; init; }
-    public required RateItem UsdTry { get; init; }
-    public required RateItem EurTry { get; init; }
+
+    /// <summary>Gold gram rate. <see cref="RateItem.Pair"/> = "XAU/{displayCurrency}" (e.g. "XAU/TRY").</summary>
+    public required RateItem Gold { get; init; }
+
+    /// <summary>Silver gram rate. <see cref="RateItem.Pair"/> = "XAG/{displayCurrency}" (e.g. "XAG/TRY").</summary>
+    public required RateItem Silver { get; init; }
+
+    /// <summary>First fiat cross-rate. Full pair label is in <see cref="RateItem.Pair"/>.</summary>
+    public required RateItem Fiat1 { get; init; }
+
+    /// <summary>Second fiat cross-rate. Full pair label is in <see cref="RateItem.Pair"/>.</summary>
+    public required RateItem Fiat2 { get; init; }
 }
 
 /// <summary>
@@ -35,6 +46,9 @@ public record ExchangeRateStatusDto
 /// </summary>
 public record RateItem
 {
+    /// <summary>Full pair label built by the backend (e.g. "XAU/TRY", "USD/TRY", "EUR/USD").</summary>
+    public string Pair { get; init; } = string.Empty;
+
     /// <summary>Validated operational price. Null when no provider is usable.</summary>
     public decimal? Price { get; init; }
 

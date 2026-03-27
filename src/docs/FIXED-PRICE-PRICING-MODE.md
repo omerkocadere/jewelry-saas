@@ -5,6 +5,12 @@
 **Refined**: March 21, 2026  
 **Status**: Implemented ✅
 
+> **⚠️ Note:** Code snippets and API signatures in this document reflect the original design.
+> The exchange rate layer has since been refactored to use **direct cross-rates** (e.g. `XAU_USD`)
+> instead of the TRY-intermediary approach described here. References to `GetFiatTryRatesAsync`,
+> `FiatTryRates`, `ConvertToDisplayCurrency`, and "TRY-equivalent sort key" are outdated.
+> See `Infrastructure/Services/ExchangeRates/EXCHANGE-RATE-SERVICE.md` for the current architecture.
+
 ---
 
 ## TL;DR

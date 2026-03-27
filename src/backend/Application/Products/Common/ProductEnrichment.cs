@@ -8,6 +8,8 @@ public static class ProductEnrichment
 {
     /// <summary>
     /// Calculates the display price based on pricing mode.
+    /// Metal rates and conversion factors in <paramref name="ctx"/> are already denominated in the
+    /// tenant's display currency — no intermediate TRY conversion is needed.
     /// Returns (0, ctx.DisplayCurrency) when required rates are unavailable.
     /// </summary>
     /// <param name="profitMargin">Passed separately: nullable in <see cref="ProductDto"/> (nulled for non-owners), non-nullable in <see cref="ProductSummaryDto"/>.</param>
@@ -19,7 +21,7 @@ public static class ProductEnrichment
     {
         var profitMultiplier = 1 + profitMargin / 100m;
 
-        decimal? baseTryPrice = product.PricingMode switch
+        decimal? displayPrice = product.PricingMode switch
         {
             PricingMode.GramBased
                 when product.Workmanship.HasValue && product.Purity != Karat.None && product.NetWeight.HasValue =>
@@ -30,18 +32,18 @@ public static class ProductEnrichment
                         * profitMultiplier
                     : null,
 
-            PricingMode.FixedCost when product.FixedCostInfo is { } info => ctx.FiatTryRates.GetValueOrDefault(
+            PricingMode.FixedCost when product.FixedCostInfo is { } info => ctx.ConversionRates.GetValueOrDefault(
                 info.Currency
             )
-                is decimal fixedRate
+                is decimal conversionRate
                     and > 0m
-                ? info.Cost * fixedRate * profitMultiplier
+                ? info.Cost * conversionRate * profitMultiplier
                 : null,
 
             _ => null,
         };
 
-        return baseTryPrice is { } price ? ConvertToDisplayCurrency(price, ctx) : (0m, ctx.DisplayCurrency);
+        return displayPrice is { } price ? (Math.Round(price, 2), ctx.DisplayCurrency) : (0m, ctx.DisplayCurrency);
     }
 
     /// <summary>
@@ -55,9 +57,8 @@ public static class ProductEnrichment
     /// <summary>
     /// Sets <see cref="ProductDto.MetalRateDisplay"/> and <see cref="ProductDto.MetalRateProvider"/>
     /// from context rates. No-op for FixedCost products (fields remain null).
-    /// Both fields are set together — if the rate price is unavailable, neither is populated.
-    /// The rate is converted from TRY to the tenant's display currency so the value is
-    /// consistent with <see cref="ProductBaseDto.CurrencyCode"/>.
+    /// The metal rate in the context is already in the tenant's display currency —
+    /// no conversion needed.
     /// </summary>
     public static void EnrichMetalRateDisplay(ProductDto dto, PriceCalculationContext ctx)
     {
@@ -65,21 +66,10 @@ public static class ProductEnrichment
             return;
 
         var rateInfo = dto.MetalType == MetalType.Gold ? ctx.Gold : ctx.Silver;
-        if (rateInfo is not { Price: { } tryPrice })
+        if (rateInfo is not { Price: { } price })
             return;
 
-        // Metal rates are always sourced in TRY (XAU_TRY / XAG_TRY).
-        // Convert to the tenant's display currency so the frontend can display
-        // the rate with the correct symbol without any client-side conversion.
-        // Guard: only assign when the conversion actually succeeded for the
-        // requested currency — if the fiat rate is unavailable, ConvertToDisplayCurrency
-        // falls back to TRY while CurrencyCode may already be USD/EUR, which would
-        // recreate the original symbol-mismatch bug.
-        var (convertedPrice, actualCurrency) = ConvertToDisplayCurrency(tryPrice, ctx);
-        if (actualCurrency != ctx.DisplayCurrency)
-            return;
-
-        dto.MetalRateDisplay = convertedPrice;
+        dto.MetalRateDisplay = Math.Round(price, 3);
         dto.MetalRateProvider = rateInfo.Source switch
         {
             Provider.Harem => "Harem",
@@ -115,31 +105,9 @@ public static class ProductEnrichment
     }
 
     /// <summary>
-    /// Returns the spot rate (gram price) for the given metal type from the context.
+    /// Returns the metal gram rate in the display currency from the context.
     /// Returns null if the rate is unavailable.
     /// </summary>
-    /// <param name="metalType">Gold or Silver</param>
-    /// <param name="ctx">Price calculation context containing rates</param>
-    /// <returns>Gram price for the metal, or null if unavailable</returns>
     private static decimal? GetMetalRate(MetalType metalType, PriceCalculationContext ctx) =>
         metalType == MetalType.Gold ? ctx.Gold?.Price : ctx.Silver?.Price;
-
-    /// <summary>
-    /// Converts a TRY price to the target display currency using the provided exchange rate context.
-    /// If the target currency is TRY or the rate is missing/zero, returns the price as TRY.
-    /// </summary>
-    /// <param name="tryPrice">Price in Turkish Lira (TRY)</param>
-    /// <param name="ctx">Price calculation context with currency and rates</param>
-    /// <returns>Tuple of (converted price, display currency)</returns>
-    private static (decimal Price, DisplayCurrency Currency) ConvertToDisplayCurrency(
-        decimal tryPrice,
-        PriceCalculationContext ctx
-    )
-    {
-        var rate = ctx.FiatTryRates.GetValueOrDefault(ctx.DisplayCurrency);
-        if (ctx.DisplayCurrency == DisplayCurrency.TRY || rate is null or 0)
-            return (Math.Round(tryPrice, 2), DisplayCurrency.TRY);
-
-        return (Math.Round(tryPrice / rate.Value, 2), ctx.DisplayCurrency);
-    }
 }

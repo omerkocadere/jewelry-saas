@@ -31,17 +31,9 @@ internal sealed class GetProductByIdQueryHandler(
 
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
-        var fiatConversionRates = await exchangeRateService.GetFiatConversionRatesAsync(
-            [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
-            cancellationToken
-        );
+        var conversionRates = await exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);
 
-        var priceCtx = new PriceCalculationContext(
-            metalRates.Gold,
-            metalRates.Silver,
-            tenantCurrency,
-            fiatConversionRates
-        );
+        var priceCtx = new PriceCalculationContext(metalRates, tenantCurrency, conversionRates);
 
         (product.Price, product.CurrencyCode) = ProductEnrichment.CalculatePrice(
             product,

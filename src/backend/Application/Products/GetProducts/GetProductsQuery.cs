@@ -36,28 +36,23 @@ internal sealed class GetProductsQueryHandler(
     )
     {
         // Fetch all rates at once — used for both price sorting and per-item enrichment.
+        // Metal rates are already in the display currency (e.g. XAU_USD when display=USD).
+        // Conversion rates are multipliers: sourcePrice × factor = displayPrice.
         // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
         var displayCurrency = currentUser.TenantId.HasValue
             ? await context
                 .Tenants.AsNoTracking()
                 .Where(t => t.Id == currentUser.TenantId.Value)
-                .Select(t => t.PreferredCurrency)
+                .Select(t => (DisplayCurrency?)t.PreferredCurrency)
                 .FirstOrDefaultAsync(cancellationToken)
+                ?? DisplayCurrency.TRY
             : DisplayCurrency.TRY;
 
         var metalRates = await exchangeRateService.GetMetalRatesAsync(displayCurrency, cancellationToken);
+        var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
 
-        // TRY is included so FixedCost products denominated in TRY get a 1.0 rate from the dictionary
-        // without a DB call. Without it, fiatConversionRates.GetValueOrDefault(TRY) would be 0m and corrupt their price.
-        var fiatConversionRates = await exchangeRateService.GetFiatConversionRatesAsync(
-            [DisplayCurrency.TRY, DisplayCurrency.USD, DisplayCurrency.EUR],
-            cancellationToken
-        );
-
-        var goldInfo = metalRates.Gold;
-        var silverInfo = metalRates.Silver;
-        var goldRate = goldInfo?.Price;
-        var silverRate = silverInfo?.Price;
+        var goldRate = metalRates.Gold?.Price;
+        var silverRate = metalRates.Silver?.Price;
 
         // Note: TenantId filtering handled by global query filter (ApplicationDbContext)
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
@@ -86,12 +81,14 @@ internal sealed class GetProductsQueryHandler(
 
             var goldParam = goldRate.Value;
             var silverParam = silverRate ?? 0m;
-            var usdParam = fiatConversionRates.GetValueOrDefault(DisplayCurrency.USD) ?? 0m;
-            var eurParam = fiatConversionRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
+            var tryParam = conversionRates.GetValueOrDefault(DisplayCurrency.TRY) ?? 0m;
+            var usdParam = conversionRates.GetValueOrDefault(DisplayCurrency.USD) ?? 0m;
+            var eurParam = conversionRates.GetValueOrDefault(DisplayCurrency.EUR) ?? 0m;
 
             // IMPORTANT: goldParam/silverParam SQL types are inferred by EF Core 10 from the Workmanship column
             // precision (currently decimal(8,3) in ProductConfiguration → max 99,999). Do not tighten
             // Workmanship precision below decimal(8,3) without also re-evaluating this expression.
+            // All values are in display currency — sort order matches displayed prices.
 #pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
             Expression<Func<Product, decimal?>> priceExpr = p =>
                 p.PricingMode == PricingMode.GramBased
@@ -113,9 +110,13 @@ internal sealed class GetProductsQueryHandler(
                         * p.NetWeight
                         * (p.MetalType == MetalType.Gold ? goldParam : silverParam)
                         * (1 + p.ProfitMargin / 100m)
-                : p.FixedCostCurrency == DisplayCurrency.USD ? p.FixedCost * usdParam * (1 + p.ProfitMargin / 100m)
-                : p.FixedCostCurrency == DisplayCurrency.EUR ? p.FixedCost * eurParam * (1 + p.ProfitMargin / 100m)
-                : p.FixedCost * (1 + p.ProfitMargin / 100m);
+                    : p.FixedCost
+                        * (
+                            p.FixedCostCurrency == DisplayCurrency.USD ? usdParam
+                            : p.FixedCostCurrency == DisplayCurrency.EUR ? eurParam
+                            : tryParam
+                        )
+                        * (1 + p.ProfitMargin / 100m);
 #pragma warning restore S3358
 
             query = descending ? filteredQuery.OrderByDescending(priceExpr) : filteredQuery.OrderBy(priceExpr);
@@ -128,8 +129,7 @@ internal sealed class GetProductsQueryHandler(
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
         // Build context once — reused for every item in the loop.
-        // fiatTryRates (USD/EUR/TRY) were fetched above and are shared between price sort and enrichment.
-        var priceCtx = new PriceCalculationContext(goldInfo, silverInfo, displayCurrency, fiatConversionRates);
+        var priceCtx = new PriceCalculationContext(metalRates, displayCurrency, conversionRates);
 
         foreach (var dto in paginatedProducts.Items)
         {
