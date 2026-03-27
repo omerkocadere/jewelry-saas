@@ -98,6 +98,24 @@
         <app-field-errors for="pricingMode" [label]="t('productForm.pricingMode')" />
       </div>
 
+      <!-- Metal Type (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="metalType"
+              formControlName="metalType"
+              [options]="metalTypeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full"
+            />
+            <label for="metalType">{{ t('productForm.metalType') }}</label>
+          </p-floatlabel>
+          <app-field-errors for="metalType" [label]="t('productForm.metalType')" />
+        </div>
+      }
+
       <!-- Purity (gram bazlı) -->
       @if (selectedPricingMode() === 'GramBased') {
         <div class="flex flex-col gap-2">
@@ -105,7 +123,7 @@
             <p-select
               inputId="purity"
               formControlName="purity"
-              [options]="purityOptions"
+              [options]="purityOptions()"
               optionLabel="label"
               optionValue="value"
               class="w-full"

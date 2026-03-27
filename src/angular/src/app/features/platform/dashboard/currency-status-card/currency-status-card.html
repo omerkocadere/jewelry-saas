@@ -2,7 +2,7 @@
   <div class="flex items-center justify-between mb-2">
     <div class="flex items-center gap-2">
       <i [class]="'pi pi-circle-fill text-xs ' + colors().icon"></i>
-      <span class="font-medium text-sm text-slate-700">{{ data().name }} ({{ data().code }})</span>
+      <span class="font-medium text-sm text-slate-700">{{ data().name }}</span>
     </div>
     <p-tag
       [value]="statusInfo().label"
@@ -48,7 +48,13 @@
             <i class="pi pi-chart-bar text-xs"></i>
             {{ t('dashboard.deviation') }}:
           </span>
-          <span [class]="devPct > 5 || devPct < -5 ? 'font-semibold text-amber-600' : 'font-semibold text-slate-700'">
+          <span
+            [class]="
+              devPct > 5 || devPct < -5
+                ? 'font-semibold text-amber-600'
+                : 'font-semibold text-slate-700'
+            "
+          >
             {{ (devPct >= 0 ? '+' : '') + devPct.toFixed(2) }}%
           </span>
         </div>

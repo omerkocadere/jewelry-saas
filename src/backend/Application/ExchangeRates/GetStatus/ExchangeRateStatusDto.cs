@@ -38,6 +38,13 @@ public record ExchangeRateStatusDto
 
     /// <summary>Second fiat cross-rate. Full pair label is in <see cref="RateItem.Pair"/>.</summary>
     public required RateItem Fiat2 { get; init; }
+
+    /// <summary>
+    /// All raw provider rates, one per <see cref="CurrencyCode"/> enum member, ordered by enum value.
+    /// Only populated for SuperAdmin callers. <see cref="RateItem.Pair"/> = "BASE/QUOTE"
+    /// derived from the enum name (e.g. "XAU/TRY", "EUR/USD"). Prices are unmodified provider values.
+    /// </summary>
+    public IReadOnlyList<RateItem> AllRates { get; init; } = [];
 }
 
 /// <summary>

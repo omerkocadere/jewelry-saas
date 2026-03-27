@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { CategoryDto, TenantCategorySettingsClient } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
+import { CategoryDto, PricingMode, TenantCategorySettingsClient } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { PageHeaderComponent } from '@shared/ui';
@@ -43,6 +43,7 @@ export class TenantCategorySettingsComponent {
   showDialog = signal(false);
   editingCategory = signal<CategoryDto | null>(null);
   editingMargin = signal<number>(0);
+  editingPricingMode = signal<PricingMode>('GramBased');
 
   // Combined data for table display
   categoryRows = computed<CategorySettingRow[]>(() => {
@@ -52,7 +53,7 @@ export class TenantCategorySettingsComponent {
     return cats.map((category) => {
       const setting = settings.find((s) => s.categoryId === category.id);
       const effectiveMargin = setting?.profitMargin ?? 0;
-      const hasOverride = setting?.profitMargin !== undefined;
+      const hasOverride = setting !== undefined;
 
       return {
         category,
@@ -72,6 +73,8 @@ export class TenantCategorySettingsComponent {
   openEditDialog(row: CategorySettingRow) {
     this.editingCategory.set(row.category);
     this.editingMargin.set(row.effectiveMargin);
+    const setting = this.lookup.tenantCategorySettings().find((s) => s.categoryId === row.category.id);
+    this.editingPricingMode.set(setting?.defaultPricingMode ?? 'GramBased');
     this.showDialog.set(true);
   }
 

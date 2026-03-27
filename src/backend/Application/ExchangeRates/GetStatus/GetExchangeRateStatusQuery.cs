@@ -1,6 +1,3 @@
-using System.Diagnostics;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 
@@ -62,6 +59,15 @@ public class GetExchangeRateStatusQueryHandler(
             RateItem Mask(RateItem item) =>
                 isSuperAdmin ? item : item with { Harem = ProviderInfo.Empty, Altinkaynak = ProviderInfo.Empty };
 
+            IReadOnlyList<RateItem> allRates = [];
+            if (isSuperAdmin)
+            {
+                var list = new List<RateItem>(9);
+                foreach (var code in Enum.GetValues<CurrencyCode>())
+                    list.Add((await FetchAsync(code)) with { Pair = code.ToString().Replace('_', '/') });
+                allRates = list;
+            }
+
             return Result.Success(
                 new ExchangeRateStatusDto
                 {
@@ -71,6 +77,7 @@ public class GetExchangeRateStatusQueryHandler(
                     Silver = Mask(silver) with { Pair = $"XAG/{displayCurrency}" },
                     Fiat1 = Mask(fiat1.Apply(await FetchAsync(fiat1.DbPair), displayCurrency)),
                     Fiat2 = Mask(fiat2.Apply(await FetchAsync(fiat2.DbPair), displayCurrency)),
+                    AllRates = allRates,
                 }
             );
         }
@@ -90,6 +97,13 @@ public class GetExchangeRateStatusQueryHandler(
                     Silver = RateItem.Unavailable with { Pair = $"XAG/{displayCurrency}" },
                     Fiat1 = RateItem.Unavailable with { Pair = $"{fiat1.Counter}/{displayCurrency}" },
                     Fiat2 = RateItem.Unavailable with { Pair = $"{fiat2.Counter}/{displayCurrency}" },
+                    AllRates = isSuperAdmin
+                        ?
+                        [
+                            .. Enum.GetValues<CurrencyCode>()
+                                .Select(code => RateItem.Unavailable with { Pair = code.ToString().Replace('_', '/') }),
+                        ]
+                        : [],
                 }
             );
         }

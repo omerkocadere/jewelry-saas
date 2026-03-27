@@ -2,7 +2,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { DisplayCurrency, Karat, ProductsClient } from '@core/api/api-client';
+import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ThemeService } from '@core/services/theme.service';
@@ -14,7 +14,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { filter, throwError } from 'rxjs';
+import { EMPTY, filter, switchMap, throwError } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -121,14 +121,14 @@ export class ProductDetail {
       );
 
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-      if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
+      if (this.showAdminFeatures() && p.purity !== 'None' && p.netWeight != null) {
         details.push({
           type: 'pure-metal',
           label:
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')
               : this.t('productDetail.fineSilverWeight'),
-          value: getKaratFineness(p.purity as unknown as Karat) * p.netWeight,
+          value: getKaratFineness(p.purity) * p.netWeight,
         });
       }
     }
@@ -195,14 +195,14 @@ export class ProductDetail {
       });
 
     // Passively listen for barcode scanner input (HID keyboard: rapid single-char
-    // keydowns terminated by Enter). The active guard disables processing in drawer
-    // mode so embedded uses are not affected by scanner events.
-    this.barcodeScanner
-      .scans$(
-        false,
-        computed(() => !this.drawerMode() && !this.createOrEditDialogVisible()),
+    // keydowns terminated by Enter). Suspended in drawer mode or while a dialog is
+    // open — switchMap re-subscribes on resume, so the scan buffer starts fresh.
+    const scanActive = computed(() => !this.drawerMode() && !this.createOrEditDialogVisible());
+    toObservable(scanActive)
+      .pipe(
+        switchMap((active) => (active ? this.barcodeScanner.scans$() : EMPTY)),
+        takeUntilDestroyed(),
       )
-      .pipe(takeUntilDestroyed())
       .subscribe((code) => {
         this.scannedCode.set(code);
         this.productResource.reload(); // force re-fetch even if same code was scanned again
@@ -231,13 +231,11 @@ export class ProductDetail {
     if (this.drawerMode()) {
       // Drawer mode: just hide — parent component controls the URL.
       this.visible.set(false);
-    } else {
+    } else if (globalThis.history.length > 1) {
       // Page mode: navigate back if there is SPA history, otherwise go home.
-      if (globalThis.history.length > 1) {
-        this.location.back();
-      } else {
-        this.router.navigate(['/home']);
-      }
+      this.location.back();
+    } else {
+      this.router.navigate(['/home']);
     }
   }
 

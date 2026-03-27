@@ -24,6 +24,7 @@ import {
   API_BASE_URL,
   DisplayCurrency,
   Karat,
+  MetalType,
   PricingMode,
   ProductImageDto,
   ProductsClient,
@@ -210,6 +211,7 @@ export class ProductFormDialog {
     {
       code: [null as string | null, [Validators.required, Validators.maxLength(20)]],
       pricingMode: ['GramBased' as PricingMode, [Validators.required]],
+      metalType: ['Gold' as MetalType, [Validators.required]],
       purity: [null as Karat | null, [Validators.required]],
       grossWeight: [null as number | null, [Validators.required, Validators.min(0.001)]],
       netWeight: [null as number | null, [Validators.required, Validators.min(0.001)]],
@@ -232,7 +234,15 @@ export class ProductFormDialog {
     { validators: netWeightExceedsGrossWeightValidator },
   );
 
-  readonly purityOptions = [...KARAT_OPTIONS];
+  readonly purityOptions = computed(() =>
+    KARAT_OPTIONS.filter((k) => k.metalType === this.selectedMetalType()),
+  );
+
+  readonly metalTypeOptions = computed(() => [
+    { label: this.t('productForm.metalTypeGold'), value: 'Gold' as MetalType },
+    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' as MetalType },
+  ]);
+
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
 
   /** Fixed currencies available for FixedCost pricing mode. */
@@ -248,6 +258,7 @@ export class ProductFormDialog {
   ]);
 
   readonly selectedPricingMode = controlSignal(this.productForm.controls.pricingMode);
+  readonly selectedMetalType = controlSignal(this.productForm.controls.metalType);
 
   // ── Form Control Signals ──────────────────────────────────────────────
   private readonly purity = controlSignal(this.productForm.controls.purity);
@@ -282,8 +293,6 @@ export class ProductFormDialog {
       : null;
   });
 
-  // Per-field formula values — each field is independently nullable.
-  // Used in the template to show individual values as fields are filled in.
   readonly formulaDisplay = computed(() => ({
     netWeight: this.netWeightValue(),
     workmanship: this.workmanship(),
@@ -298,13 +307,9 @@ export class ProductFormDialog {
     profitMargin: this.profitMarginValue(),
   }));
 
-  // UI-only cost field — bidirectionally linked with workmanship (never submitted to backend).
+  // UI-only display field bidirectionally linked with workmanship — never submitted to backend.
   readonly costControl = new FormControl<number | null>(null);
-
-  // Tracks whether the user is currently focused on the cost input. While focused,
-  // computedCost → costControl direction is suppressed so keystrokes aren't overwritten.
-  // On blur, costControl is corrected to the exact computed value (shows user any clamping).
-  private isCostFocused = false;
+  private isCostFocused = false; // suppresses sync from computedCost while user is actively typing
 
   constructor() {
     this.destroyRef.onDestroy(() => this.stopProcessingSimulation());
@@ -332,6 +337,7 @@ export class ProductFormDialog {
           ctrl.purity.setValue(null);
           ctrl.grossWeight.setValue(null);
           ctrl.netWeight.setValue(null);
+          ctrl.netWeight.markAsPristine(); // allows gross→net auto-fill to resume if user switches back
           ctrl.workmanship.setValue(null);
           this.costControl.setValue(null, { emitEvent: false });
           // Pre-select tenant currency in create mode only; edit mode uses patchFormFromProduct
@@ -364,64 +370,60 @@ export class ProductFormDialog {
   }
 
   private setupCostWorkmanshipSync(): void {
-    // workmanship/purity → costControl.
-    // Suppressed while the user is focused on the cost field so keystrokes aren't overwritten.
-    // Equality guard (3 dp) eliminates false-positive updates.
+    // Forward: workmanship + purity → costControl (suppressed while user is actively typing).
     toObservable(this.computedCost)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((cost) => {
-        if (this.isCostFocused) return; // user is actively typing — don't interrupt
+        if (this.isCostFocused) return;
         const current = this.costControl.value;
-        if (cost === null && current !== null) return; // workmanship cleared — preserve typed cost
-        if (current !== null && cost !== null && +current.toFixed(3) === cost) return; // already in sync
+        if (cost === null && current !== null) return;
+        if (current !== null && cost !== null && +current.toFixed(3) === cost) return;
         this.costControl.setValue(cost, { emitEvent: false });
       });
 
-    // costControl → workmanship (back-derive when user types in cost field directly).
-    // Formula: workmanship = cost − fineness.
-    // Clamped to [0, 99.999]: workmanship can never be negative (cost < fineness → workmanship = 0),
-    // and the validator rejects anything above 99.999. On blur, costControl is corrected to the
-    // actual computed value so the user sees the clamped result (e.g. typed 0.3 with 14k → shows 0.585).
+    // Reverse: costControl → workmanship (user typed cost, back-derive workmanship).
     this.costControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((cost) => {
       const purity = this.purity();
       if (cost == null || purity == null) return;
-      const workmanshipPm = Math.max(
-        0, // floor: workmanship cannot be negative — cost below fineness clamps to 0
-        Math.min(99.999, +(cost - getKaratFineness(purity)).toFixed(3)), // ceiling: validator max
-      );
-      this.productForm.controls.workmanship.setValue(workmanshipPm);
+      this.productForm.controls.workmanship.setValue(this.clampWorkmanship(cost, purity));
     });
 
-    // Cost typed before purity: when purity is selected AFTER cost, back-derive workmanship.
-    // Only acts when workmanship is still null (first purity pick, not a change).
-    // If the typed cost is below the selected fineness (e.g. cost=0.3 with 14k fineness=0.585),
-    // cost is bumped up to fineness so that workmanship stays at its minimum of 0.
+    // Purity selected after cost was already typed: back-derive workmanship on first purity pick.
     toObservable(this.karatFineness)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((fineness) => {
         if (fineness === null) return;
         const cost = this.costControl.value;
         if (cost === null || this.productForm.controls.workmanship.value !== null) return;
-        const clampedCost = Math.max(fineness, cost); // cost cannot be less than fineness
-        const workmanshipPm = Math.max(0, Math.min(99.999, +(clampedCost - fineness).toFixed(3)));
-        this.productForm.controls.workmanship.setValue(workmanshipPm);
-        if (clampedCost !== cost) this.costControl.setValue(clampedCost, { emitEvent: false });
+        const effectiveCost = Math.max(fineness, cost);
+        this.productForm.controls.workmanship.setValue(
+          this.clampWorkmanship(effectiveCost, this.purity()!),
+        );
+        if (effectiveCost !== cost) this.costControl.setValue(effectiveCost, { emitEvent: false });
       });
   }
 
+  private clampWorkmanship(cost: number, purity: Karat): number {
+    return Math.max(0, Math.min(99.999, +(cost - getKaratFineness(purity)).toFixed(3)));
+  }
+
   private setupAutoFillEffects(): void {
-    // Gross → net weight while pristine.
-    // emitEvent:true so netWeightValue signal stays updated for live formula display.
-    // patchFormFromProduct marks netWeight dirty, making this a no-op in edit mode.
+    this.productForm.controls.metalType.valueChanges
+      .pipe(
+        filter((m): m is MetalType => m !== null),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((metal) => this.ensurePurityCompatibility(metal));
+
+    // Mirror gross → net while net is pristine (patchFormFromProduct marks net dirty, making this a no-op in edit mode).
     toObservable(this.grossWeightValue)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((gw) => {
         if (gw !== null && !this.productForm.controls.netWeight.dirty) {
-          this.productForm.controls.netWeight.setValue(gw, { emitEvent: true });
+          this.productForm.controls.netWeight.setValue(gw);
         }
       });
 
-    // Default store auto-selection when exactly one store exists.
     toObservable(this.defaultStoreId)
       .pipe(
         filter((id) => id !== null),
@@ -433,8 +435,7 @@ export class ProductFormDialog {
         }
       });
 
-    // Category → code auto-generation + profit margin + pricingMode pre-fill (create mode only).
-    // In edit mode, profitMargin/pricingMode are intentionally stored values — never overwrite them.
+    // Category change: auto-generate code and pre-fill defaults (create mode only — edit preserves stored values).
     toObservable(this.categoryId)
       .pipe(
         filter((id) => id != null),
@@ -443,34 +444,45 @@ export class ProductFormDialog {
       .subscribe((categoryId) => {
         if (this.isCodeAutoGenerated()) {
           const category = this.lookup.getCategoryById(categoryId);
-          const newCode = generateProductCode(category?.code ?? 'PRD');
-          this.productForm.controls.code.setValue(newCode);
+          this.productForm.controls.code.setValue(generateProductCode(category?.code ?? 'PRD'));
         }
         if (!this.isEditMode()) {
-          const tenantMargin = this.lookup.getTenantCategoryMargin(categoryId) ?? 0;
-          this.productForm.controls.profitMargin.setValue(tenantMargin, { emitEvent: true });
-          const defaultMode = this.lookup.getTenantCategoryDefaultPricingMode(categoryId);
-          this.productForm.controls.pricingMode.setValue(defaultMode);
+          this.productForm.controls.profitMargin.setValue(
+            this.lookup.getTenantCategoryMargin(categoryId) ?? 0,
+          );
+          this.productForm.controls.pricingMode.setValue(
+            this.lookup.getTenantCategoryDefaultPricingMode(categoryId),
+          );
         }
       });
   }
 
+  private ensurePurityCompatibility(metal: MetalType): void {
+    if (this.selectedPricingMode() !== 'GramBased') return;
+    const purity = this.productForm.controls.purity.value;
+    const isCompatible =
+      purity && KARAT_OPTIONS.some((k) => k.value === purity && k.metalType === metal);
+    if (!isCompatible) {
+      this.productForm.controls.purity.setValue(metal === 'Gold' ? '14K' : '925');
+    }
+  }
+
   private setupFormStateEffects(): void {
-    // Loading → disable/enable form (edit mode only; costControl is standalone so disable it too).
+    // Disable while loading in edit mode (costControl is standalone so it needs separate handling).
     toObservable(this.isLoadingProduct)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((isLoading) => {
-        if (this.isEditMode() && isLoading) {
+        if (!this.isEditMode()) return;
+        if (isLoading) {
           this.productForm.disable();
           this.costControl.disable();
-        } else if (this.isEditMode()) {
+        } else {
           this.productForm.enable();
           this.costControl.enable();
         }
       });
 
-    // Product data arrives → patch form when dialog is open.
-    // visible() guard ensures imageUpload viewChild and form are in their open state.
+    // Patch form on data arrival — visible() guard ensures viewChild and form are in the open state.
     toObservable(this.productData)
       .pipe(
         filter((product) => product != null),
@@ -480,8 +492,6 @@ export class ProductFormDialog {
         if (this.visible()) this.patchFormFromProduct(product);
       });
 
-    // Dialog opens → trigger a reload for fresh exchange rates/prices.
-    // In create mode: pre-select the default store if there is exactly one.
     toObservable(this.visible)
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -492,7 +502,6 @@ export class ProductFormDialog {
           }
           return;
         }
-        // Guard against a params-change fetch already in flight (avoids redundant double request).
         if (!this.productResource.isLoading()) {
           this.productResource.reload();
         }
@@ -512,28 +521,25 @@ export class ProductFormDialog {
   // ── Form Initialization & Reset ───────────────────────────────────────
 
   private patchFormFromProduct(product: NonNullable<ReturnType<typeof this.productData>>): void {
-    // isCodeAutoGenerated=false prevents the category effect from overwriting product.code;
-    // isEditMode()=true prevents the category effect from overwriting profitMargin/pricingMode.
-    this.isCodeAutoGenerated.set(false);
+    this.isCodeAutoGenerated.set(false); // prevents category effect from overwriting stored code/margins
     this.imageUpload()?.loadExistingImages(product.images ?? []);
-    // Patch pricingMode first so validator setup runs before the rest of the fields are patched.
+    // Patch pricingMode first so the validator configuration runs before the remaining fields are patched.
     this.productForm.controls.pricingMode.setValue(product.pricingMode ?? 'GramBased', {
       emitEvent: true,
     });
-    // Use explicit mapping to avoid Purity3 (NSwag index-signature interface) ↔ Karat union incompatibility.
     this.productForm.patchValue(
       {
         code: product.code,
-        purity: product.purity as unknown as Karat | null,
+        metalType: product.metalType ?? 'Gold',
+        purity: product.purity === 'None' ? null : product.purity,
         grossWeight: product.grossWeight ?? null,
         netWeight: product.netWeight ?? null,
         workmanship: product.workmanship ?? null,
         fixedCost: product.fixedCost ?? null,
         fixedCostCurrency:
-          product.pricingMode === 'FixedCost'
-            ? ((product.fixedCostCurrency as unknown as DisplayCurrency) ??
-              this.sessionStore.tenantCurrency())
-            : null,
+          product.pricingMode !== 'FixedCost' && product.fixedCostCurrency === 'None'
+            ? this.sessionStore.tenantCurrency()
+            : product.fixedCostCurrency,
         categoryId: product.categoryId,
         storeId: product.storeId,
         profitMargin: product.profitMargin ?? null,
@@ -553,12 +559,10 @@ export class ProductFormDialog {
 
   onCostBlur(): void {
     this.isCostFocused = false;
-    // Correct the displayed cost to match the actual clamped/computed value.
-    // This ensures the user sees exactly what will be saved (e.g. if they typed
-    // a value below fineness it snaps to fineness on leaving the field).
-    const computed = this.computedCost();
-    if (computed !== null) {
-      this.costControl.setValue(computed, { emitEvent: false });
+    // Snap to exact computed value so the user sees the clamped result (e.g. cost below fineness snaps up).
+    const computedValue = this.computedCost();
+    if (computedValue !== null) {
+      this.costControl.setValue(computedValue, { emitEvent: false });
     }
   }
 
@@ -571,6 +575,7 @@ export class ProductFormDialog {
     this.productForm.reset({
       state: 'Draft' as ProductState,
       pricingMode: 'GramBased' as PricingMode,
+      metalType: 'Gold' as MetalType,
       isPublic: false,
       fixedCostCurrency: null,
     });
@@ -647,7 +652,7 @@ export class ProductFormDialog {
   private handleUploadEvent(event: HttpEvent<number | null>, isUpdate: boolean): void {
     if (event.type === HttpEventType.UploadProgress) {
       const loaded = event.loaded;
-      const total = event.total ?? event.loaded;
+      const total = event.total || event.loaded;
       // Cap at 90% during upload; 90–99% is used for server-side processing simulation.
       const visualPercent = Math.round((loaded / total) * 90);
       this.updateUploadState({ uploadedBytes: loaded, totalBytes: total, progress: visualPercent });
@@ -687,6 +692,7 @@ export class ProductFormDialog {
     if (isUpdate) append('id', this.productId());
     append('code', f.code);
     append('pricingMode', f.pricingMode ?? 'GramBased');
+    append('metalType', f.metalType);
 
     if (f.pricingMode === 'GramBased') {
       // Numeric karat (e.g. '8' for '8K') — Enum.TryParse needs numeric, not JsonStringEnumMemberName.

@@ -233,100 +233,31 @@ export class Dashboard {
     const data = this.health();
     if (!data) return [];
 
-    return [
-      {
-        name: this.t('dashboard.gold'),
-        code: 'XAU/TRY',
-        rate: data.goldTry.harem.rate ?? undefined,
-        status: data.goldTry.harem.status,
-        isActive: !data.goldTry.isFallback,
-        rejectionReason: data.goldTry.rejectionReason ?? undefined,
-        deviationPercent: data.goldTry.harem.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.silver'),
-        code: 'XAG/TRY',
-        rate: data.silverTry.harem.rate ?? undefined,
-        status: data.silverTry.harem.status,
-        isActive: !data.silverTry.isFallback,
-        rejectionReason: data.silverTry.rejectionReason ?? undefined,
-        deviationPercent: data.silverTry.harem.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.dollar'),
-        code: 'USD/TRY',
-        rate: data.usdTry.harem.rate ?? undefined,
-        status: data.usdTry.harem.status,
-        isActive: !data.usdTry.isFallback,
-        rejectionReason: data.usdTry.rejectionReason ?? undefined,
-        deviationPercent: data.usdTry.harem.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.euro'),
-        code: 'EUR/TRY',
-        rate: data.eurTry.harem.rate ?? undefined,
-        status: data.eurTry.harem.status,
-        isActive: !data.eurTry.isFallback,
-        rejectionReason: data.eurTry.rejectionReason ?? undefined,
-        deviationPercent: data.eurTry.harem.deviationPercent ?? undefined,
-      },
-    ];
+    return data.allRates.map((item) => ({
+      name: item.pair,
+      code: item.pair,
+      rate: item.harem.rate ?? undefined,
+      status: item.harem.status,
+      isActive: !item.isFallback,
+      rejectionReason: item.rejectionReason ?? undefined,
+      deviationPercent: item.harem.deviationPercent ?? undefined,
+    }));
   });
 
   readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
     const data = this.health();
     if (!data) return [];
 
-    return [
-      {
-        name: this.t('dashboard.gold'),
-        code: 'XAU/TRY',
-        rate: data.goldTry.altinkaynak.rate ?? undefined,
-        status: data.goldTry.altinkaynak.status,
-        isActive: data.goldTry.isFallback,
-        rejectionReason:
-          data.goldTry.altinkaynak.status === 'Valid'
-            ? undefined
-            : (data.goldTry.rejectionReason ?? undefined),
-        deviationPercent: data.goldTry.altinkaynak.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.silver'),
-        code: 'XAG/TRY',
-        rate: data.silverTry.altinkaynak.rate ?? undefined,
-        status: data.silverTry.altinkaynak.status,
-        isActive: data.silverTry.isFallback,
-        rejectionReason:
-          data.silverTry.altinkaynak.status === 'Valid'
-            ? undefined
-            : (data.silverTry.rejectionReason ?? undefined),
-        deviationPercent: data.silverTry.altinkaynak.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.dollar'),
-        code: 'USD/TRY',
-        rate: data.usdTry.altinkaynak.rate ?? undefined,
-        status: data.usdTry.altinkaynak.status,
-        isActive: data.usdTry.isFallback,
-        rejectionReason:
-          data.usdTry.altinkaynak.status === 'Valid'
-            ? undefined
-            : (data.usdTry.rejectionReason ?? undefined),
-        deviationPercent: data.usdTry.altinkaynak.deviationPercent ?? undefined,
-      },
-      {
-        name: this.t('dashboard.euro'),
-        code: 'EUR/TRY',
-        rate: data.eurTry.altinkaynak.rate ?? undefined,
-        status: data.eurTry.altinkaynak.status,
-        isActive: data.eurTry.isFallback,
-        rejectionReason:
-          data.eurTry.altinkaynak.status === 'Valid'
-            ? undefined
-            : (data.eurTry.rejectionReason ?? undefined),
-        deviationPercent: data.eurTry.altinkaynak.deviationPercent ?? undefined,
-      },
-    ];
+    return data.allRates.map((item) => ({
+      name: item.pair,
+      code: item.pair,
+      rate: item.altinkaynak.rate ?? undefined,
+      status: item.altinkaynak.status,
+      isActive: item.isFallback,
+      rejectionReason:
+        item.altinkaynak.status === 'Valid' ? undefined : (item.rejectionReason ?? undefined),
+      deviationPercent: item.altinkaynak.deviationPercent ?? undefined,
+    }));
   });
 
   readonly providers = computed<ProviderCurrencyData[]>(() => [

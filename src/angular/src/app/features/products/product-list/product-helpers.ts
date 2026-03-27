@@ -1,21 +1,42 @@
-import { Karat, ProductState } from '@core/api/api-client';
+import { Karat, MetalType, ProductState } from '@core/api/api-client';
 import type { TranslateFn } from '@core/i18n';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 
-// Karat options with fineness coefficients for jewelry products
-export const KARAT_OPTIONS = [
+export interface KaratOption {
+  label: string;
+  value: Karat;
+  fineness: number;
+  numericValue: number;
+  metalType: MetalType;
+}
+
+interface KaratDef {
+  label: string;
+  value: Karat;
+  fineness: number;
+  numericValue: number;
+}
+
+const GOLD_KARATS: readonly KaratDef[] = [
   { label: '8K (333)', value: '8K', fineness: 0.333, numericValue: 8 },
   { label: '10K (417)', value: '10K', fineness: 0.417, numericValue: 10 },
   { label: '14K (585)', value: '14K', fineness: 0.585, numericValue: 14 },
   { label: '18K (750)', value: '18K', fineness: 0.75, numericValue: 18 },
   { label: '22K (916)', value: '22K', fineness: 0.916, numericValue: 22 },
   { label: '24K (999)', value: '24K', fineness: 0.999, numericValue: 24 },
-] as const satisfies readonly {
-  label: string;
-  value: Karat;
-  fineness: number;
-  numericValue: number;
-}[];
+] satisfies readonly KaratDef[];
+
+const SILVER_KARATS: readonly KaratDef[] = [
+  { label: '800', value: '800', fineness: 0.8, numericValue: 800 },
+  { label: '835', value: '835', fineness: 0.835, numericValue: 835 },
+  { label: '925 (Sterling)', value: '925', fineness: 0.925, numericValue: 925 },
+  { label: '999 (Fine)', value: '999', fineness: 0.999, numericValue: 999 },
+] satisfies readonly KaratDef[];
+
+export const KARAT_OPTIONS: readonly KaratOption[] = [
+  ...GOLD_KARATS.map((k) => ({ ...k, metalType: 'Gold' as MetalType })),
+  ...SILVER_KARATS.map((k) => ({ ...k, metalType: 'Silver' as MetalType })),
+];
 
 /**
  * Gets the fineness coefficient for a given karat value.
@@ -25,6 +46,12 @@ export const KARAT_OPTIONS = [
 export function getKaratFineness(karat: Karat): number {
   const option = KARAT_OPTIONS.find((k) => k.value === karat);
   return option?.fineness ?? 0;
+}
+
+/** Returns the display label for a purity value (e.g. '14K (585)', '925 (Sterling)'). Returns '' for None/null/undefined. */
+export function getKaratLabel(purity: Karat | null | undefined): string {
+  if (purity == null || purity === 'None') return '';
+  return KARAT_OPTIONS.find((k) => k.value === purity)?.label ?? purity;
 }
 
 /**
@@ -78,27 +105,4 @@ export function getProductStateOptions(t: TranslateFn): { label: string; value: 
 export function generateProductCode(categoryCode = 'PRD'): string {
   const random = Math.floor(Math.random() * 90000) + 10000;
   return `${categoryCode}-${random}`;
-}
-
-/**
- * Calculates product price based on workmanship, purity, weight, gold price, and profit margin.
- * Formula: Cost = Workmanship + FinenessCoefficient(Purity); Price = Cost * NetWeight * GoldPrice * (1 + ProfitMargin/100)
- * @param workmanship - Dimensionless workmanship coefficient added on top of purity fineness coefficient
- * @param purity - Karat purity (determines the fineness coefficient)
- * @param netWeight - Net weight in grams (used for price calculations)
- * @param goldPrice - Current gold price (TRY per gram)
- * @param profitMargin - Profit margin percentage (0-10000)
- * @returns Calculated price
- */
-export function calculateProductPrice(
-  workmanship: number,
-  purity: Karat,
-  netWeight: number,
-  goldPrice: number,
-  profitMargin: number,
-): number {
-  if (netWeight <= 0 || goldPrice <= 0 || profitMargin < 0) return 0;
-  const cost = workmanship + getKaratFineness(purity);
-  const price = cost * netWeight * goldPrice * (1 + profitMargin / 100);
-  return Number.parseFloat(price.toFixed(2));
 }
