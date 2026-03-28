@@ -51,7 +51,11 @@ public class ExchangeRateService(
     // Loaded once per request by GetOrLoadSnapshotAsync. Null until first access.
     // No locking needed — DbContext is not thread-safe, so concurrent access to this Scoped
     // service instance is already prevented at the infrastructure level.
-    private FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>? _snapshot;
+    private FrozenDictionary<string, RateSnapshot>? _snapshot;
+
+    // HybridCache serializes the snapshot via System.Text.Json; ValueTuple keys are not
+    // supported as JSON property names, so we encode (Provider, CurrencyCode) as "<p>_<c>".
+    private static string SnapshotKey(Provider provider, CurrencyCode code) => $"{(int)provider}_{(int)code}";
 
     // -------------------------------------------------------------------------
     // Public API — Product pricing path (most frequent: product list, display widgets)
@@ -104,8 +108,8 @@ public class ExchangeRateService(
     )
     {
         var snapshot = await GetOrLoadSnapshotAsync(cancellationToken);
-        var haremEntry = snapshot.GetValueOrDefault((Provider.Harem, currencyCode));
-        var altinkaynakEntry = snapshot.GetValueOrDefault((Provider.Altinkaynak, currencyCode));
+        var haremEntry = snapshot.GetValueOrDefault(SnapshotKey(Provider.Harem, currencyCode));
+        var altinkaynakEntry = snapshot.GetValueOrDefault(SnapshotKey(Provider.Altinkaynak, currencyCode));
 
         var haremRate = haremEntry?.Latest;
         var altinkaynakRate = altinkaynakEntry?.Latest;
@@ -169,7 +173,7 @@ public class ExchangeRateService(
 
         ExchangeRate? TryGetValid(Provider provider)
         {
-            var entry = snapshot.GetValueOrDefault((provider, currencyCode));
+            var entry = snapshot.GetValueOrDefault(SnapshotKey(provider, currencyCode));
             if (entry is null)
                 return null;
             return EvaluateProviderStatus(entry.Latest, entry.AnomalyBaseline) == ProviderStatus.Valid
@@ -199,7 +203,7 @@ public class ExchangeRateService(
     ///     <c>null</c> when only one row exists (e.g. just after startup).</item>
     /// </list>
     /// </summary>
-    private async Task<FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>> GetOrLoadSnapshotAsync(
+    private async Task<FrozenDictionary<string, RateSnapshot>> GetOrLoadSnapshotAsync(
         CancellationToken cancellationToken
     )
     {
@@ -214,13 +218,16 @@ public class ExchangeRateService(
             Expiration = TimeSpan.FromSeconds(snapshotOptions.SnapshotCacheTtlSeconds),
         };
 
-        _snapshot = await hybridCache.GetOrCreateAsync(
+        // HybridCache serializes via STJ; FrozenDictionary cannot be deserialized because it
+        // is read-only (STJ needs new() + Add()). Store as Dictionary, convert after retrieval.
+        var dict = await hybridCache.GetOrCreateAsync(
             SnapshotCacheKey,
             async ct => await BuildSnapshotAsync(snapshotOptions, ct),
             entryOptions,
             cancellationToken: cancellationToken
         );
 
+        _snapshot = dict.ToFrozenDictionary();
         return _snapshot;
     }
 
@@ -228,7 +235,7 @@ public class ExchangeRateService(
     /// Executes the bounded DB query and projects rows into the immutable snapshot dictionary.
     /// Called by <see cref="HybridCache"/> only on a cache miss (first request in each TTL window).
     /// </summary>
-    private async ValueTask<FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>> BuildSnapshotAsync(
+    private async ValueTask<Dictionary<string, RateSnapshot>> BuildSnapshotAsync(
         ExchangeRateOptions snapshotOptions,
         CancellationToken cancellationToken
     )
@@ -262,8 +269,8 @@ public class ExchangeRateService(
             .ToListAsync(cancellationToken);
 
         return rows.GroupBy(r => (r.Provider, r.CurrencyCode))
-            .ToFrozenDictionary(
-                g => g.Key,
+            .ToDictionary(
+                g => SnapshotKey(g.Key.Provider, g.Key.CurrencyCode),
                 g =>
                 {
                     // Use (QueryDate, Id) for deterministic latest selection; Id is unique so
