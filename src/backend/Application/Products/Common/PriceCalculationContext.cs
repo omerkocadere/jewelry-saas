@@ -22,6 +22,6 @@ public sealed record PriceCalculationContext(
     IReadOnlyDictionary<DisplayCurrency, decimal?> ConversionRates
 )
 {
-    public RateInfo? Gold => Metals.Gold;
-    public RateInfo? Silver => Metals.Silver;
+    public MetalRate? Gold => Metals.Gold;
+    public MetalRate? Silver => Metals.Silver;
 }

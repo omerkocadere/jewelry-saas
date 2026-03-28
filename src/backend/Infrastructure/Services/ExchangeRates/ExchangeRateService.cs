@@ -73,8 +73,8 @@ public class ExchangeRateService(
         var silverRate = await GetPreferredRateAsync(silverCode, cancellationToken);
 
         return new MetalRatesResult(
-            goldRate is not null ? new RateInfo(goldRate.BuyingPrice, goldRate.Provider) : null,
-            silverRate is not null ? new RateInfo(silverRate.BuyingPrice, silverRate.Provider) : null
+            goldRate is not null ? new MetalRate(goldRate.BuyingPrice, goldRate.Provider) : null,
+            silverRate is not null ? new MetalRate(silverRate.BuyingPrice, silverRate.Provider) : null
         );
     }
 

@@ -1,23 +1,20 @@
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
-using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>A validated rate value with its provider source.</summary>
-/// <param name="Price">
-/// Validated <c>BuyingPrice</c> in the currency determined by the query context.
-/// <c>null</c> when the rate is unavailable or anomalous.
-/// </param>
-/// <param name="Source">Provider that supplied this rate. <c>null</c> when the rate is unavailable.</param>
-public sealed record RateInfo(decimal? Price, Provider? Source);
+/// <param name="Price">Validated <c>BuyingPrice</c> in the currency determined by the query context.</param>
+/// <param name="Source">Provider that supplied this rate.</param>
+/// <remarks>Unavailability is signalled by the outer nullable — when you have a <see cref="MetalRate"/>, both fields are always populated.</remarks>
+public sealed record MetalRate(decimal Price, Provider Source);
 
 /// <summary>
 /// Metal gram rates returned by <see cref="IExchangeRateService.GetMetalRatesAsync"/>.
 /// Rates are denominated in the <see cref="DisplayCurrency"/> requested by the caller
 /// (e.g. <c>XAU_USD</c> when <c>DisplayCurrency.USD</c> is requested).
 /// </summary>
-public sealed record MetalRatesResult(RateInfo? Gold, RateInfo? Silver);
+public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
 /// <summary>
 /// Service for retrieving current exchange rates with validation.

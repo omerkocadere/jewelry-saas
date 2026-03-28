@@ -66,15 +66,15 @@ public static class ProductEnrichment
             return;
 
         var rateInfo = dto.MetalType == MetalType.Gold ? ctx.Gold : ctx.Silver;
-        if (rateInfo is not { Price: { } price })
+        if (rateInfo is null)
             return;
 
-        dto.MetalRateDisplay = Math.Round(price, 3);
+        dto.MetalRateDisplay = Math.Round(rateInfo.Price, 3);
         dto.MetalRateProvider = rateInfo.Source switch
         {
             Provider.Harem => "Harem",
             Provider.Altinkaynak => "AK",
-            var s => s?.ToString(), // null-safe fallback for null or future Provider values
+            var s => s.ToString(),
         };
     }
 
