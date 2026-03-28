@@ -126,6 +126,7 @@
   "PropertyName.Id": "ID",
   "PropertyName.Role": "Role",
   "PropertyName.PreferredLanguage": "Preferred Language",
+  "PropertyName.PreferredCurrency": "Display Currency",
   "PropertyName.Code": "Product Code",
   "PropertyName.Purity": "Purity",
   "PropertyName.GrossWeight": "Gross Weight (g)",

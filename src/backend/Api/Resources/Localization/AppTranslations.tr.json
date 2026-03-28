@@ -126,6 +126,7 @@
   "PropertyName.Id": "ID",
   "PropertyName.Role": "Rol",
   "PropertyName.PreferredLanguage": "Tercih Edilen Dil",
+  "PropertyName.PreferredCurrency": "Fiyat Gösterim Para Birimi",
   "PropertyName.Code": "Ürün Kodu",
   "PropertyName.Purity": "Karat",
   "PropertyName.GrossWeight": "Tartı Ağırlığı (g)",

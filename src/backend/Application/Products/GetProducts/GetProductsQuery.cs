@@ -20,6 +20,8 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public bool? IsPublic { get; init; }
     public int? StoreId { get; init; }
     public string? TenantName { get; init; }
+    public PricingMode? PricingMode { get; init; }
+    public MetalType? MetalType { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -63,7 +65,12 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
-            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!));
+            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
+            .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
+            .WhereIf(
+                request.MetalType,
+                p => p.PricingMode == PricingMode.GramBased && p.MetalType == request.MetalType!.Value
+            );
 
         var orderByClause = request.OrderBy ?? "Created desc";
         // Translate DTO-level field names that don't map directly to entity properties.

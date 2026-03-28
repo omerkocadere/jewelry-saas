@@ -84,6 +84,28 @@
         class="w-full"
       />
 
+      <p-select
+        formControlName="pricingMode"
+        [options]="pricingModeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('productList.pricingModeFilter')"
+        [showClear]="true"
+        ariaLabel="Filter by pricing mode"
+        class="w-full"
+      />
+
+      <p-select
+        formControlName="metalType"
+        [options]="metalTypeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [placeholder]="t('productList.metalTypeFilter')"
+        [showClear]="true"
+        ariaLabel="Filter by metal type"
+        class="w-full"
+      />
+
       <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
       @if (sessionStore.isSuperAdmin()) {
         <input
@@ -213,6 +235,7 @@
                 <p-sortIcon field="purity" />
               </div>
             </th>
+            <th scope="col">{{ t('productList.columnMetalType') }}</th>
             <th pSortableColumn="state" scope="col">
               <div class="flex items-center gap-2">
                 {{ t('productList.columnStatus') }}
@@ -301,6 +324,19 @@
               }
             </td>
             <td>
+              @if (product.pricingMode === 'GramBased') {
+                @if (product.metalType === 'Gold') {
+                  <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
+                } @else if (product.metalType === 'Silver') {
+                  <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
+                } @else {
+                  <span>—</span>
+                }
+              } @else {
+                <span>—</span>
+              }
+            </td>
+            <td>
               <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
             </td>
             <td class="text-center">
@@ -370,7 +406,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 15 : 14" class="text-center">
+            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 16 : 15" class="text-center">
               <div class="p-4">
                 <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
                 <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>

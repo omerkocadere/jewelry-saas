@@ -19,6 +19,8 @@ import {
   GenerateProductLabelsCommand,
   LabelSheetSize,
   LabelType,
+  MetalType,
+  PricingMode,
   ProductsClient,
   ProductState,
   ProductSummaryDto,
@@ -115,6 +117,8 @@ export class ProductListComponent implements OnInit {
     isPublic: [null as boolean | null],
     storeId: [null as number | null],
     tenantName: [null as string | null],
+    pricingMode: [null as PricingMode | null],
+    metalType: [null as MetalType | null],
   });
 
   readonly viewMode = signal<'table' | 'grid'>('table');
@@ -183,6 +187,14 @@ export class ProductListComponent implements OnInit {
     { label: this.t('productList.public'), value: true },
     { label: this.t('productList.private'), value: false },
   ]);
+  readonly pricingModeOptions = computed<{ label: string; value: PricingMode }[]>(() => [
+    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
+    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' },
+  ]);
+  readonly metalTypeOptions = computed<{ label: string; value: MetalType }[]>(() => [
+    { label: this.t('productForm.metalTypeGold'), value: 'Gold' },
+    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
+  ]);
 
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
@@ -206,6 +218,25 @@ export class ProductListComponent implements OnInit {
   );
 
   ngOnInit() {
+    // MetalType is only meaningful for GramBased products.
+    // Disable the control (not just hide it) so the form value is excluded from API calls,
+    // and reset its value whenever the user moves away from GramBased.
+    const metalCtrl = this.filterForm.controls.metalType;
+    if (this.filterForm.controls.pricingMode.value !== 'GramBased') {
+      metalCtrl.disable({ emitEvent: false });
+    }
+
+    this.filterForm.controls.pricingMode.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((mode) => {
+        if (mode === 'GramBased') {
+          metalCtrl.enable({ emitEvent: false });
+        } else {
+          metalCtrl.setValue(null, { emitEvent: false });
+          metalCtrl.disable({ emitEvent: false });
+        }
+      });
+
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
       return this.api.getProducts(
         f.categoryId,
@@ -213,6 +244,8 @@ export class ProductListComponent implements OnInit {
         f.isPublic,
         f.storeId,
         f.tenantName,
+        f.pricingMode,
+        f.metalType,
         ...args,
       );
     });
