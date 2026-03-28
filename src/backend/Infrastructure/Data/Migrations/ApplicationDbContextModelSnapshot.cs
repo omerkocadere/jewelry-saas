@@ -114,8 +114,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("QueryDate")
-                        .HasDatabaseName("IX_ExchangeRates_QueryDate");
+                    b.HasIndex("QueryDate");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("QueryDate"), new[] { "Provider", "CurrencyCode", "BuyingPrice", "SellingPrice" });
 

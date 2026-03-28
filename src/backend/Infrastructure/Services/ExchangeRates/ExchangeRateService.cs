@@ -4,6 +4,7 @@ using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
@@ -13,15 +14,14 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <list type="bullet">
 ///   <item>
 ///     <b>Product pricing path</b> (<see cref="GetMetalRatesAsync"/>, <see cref="GetConversionRatesAsync"/>):
-///     One DB query per request loads the most recent rates into a request-scoped snapshot
-///     (capped at <c>SnapshotRowsPerPair</c> rows per provider/currency pair).
-///     Anomaly detection runs in-memory against the preloaded baseline.
-///     Harem-first; Altinkaynak as opt-in fallback.
+///     One DB query per request loads the <see cref="ExchangeRateOptions.SnapshotRowsPerPair"/> most-recent
+///     rows per provider/currency pair into a request-scoped snapshot. Anomaly detection runs in-memory
+///     against the preloaded baseline. Harem-first; Altinkaynak as opt-in fallback.
 ///   </item>
 ///   <item>
 ///     <b>Status check path</b> (<see cref="GetRateStatusAsync"/>):
-///     Reuses the same snapshot — no extra DB queries. Providers absent from the snapshot
-///     (no data within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>) are Missing.
+///     Reuses the same snapshot — no extra DB queries. Providers whose latest row is older than
+///     <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/> are reported as Missing.
 ///   </item>
 /// </list>
 /// </summary>
@@ -29,7 +29,8 @@ public class ExchangeRateService(
     IApplicationDbContext dbContext,
     TimeProvider timeProvider,
     ILogger<ExchangeRateService> logger,
-    IOptions<ExchangeRateOptions> options
+    IOptionsSnapshot<ExchangeRateOptions> options,
+    HybridCache hybridCache
 ) : IExchangeRateService
 {
     private sealed record ValidationDecision(
@@ -44,6 +45,8 @@ public class ExchangeRateService(
     private sealed record RateSnapshot(ExchangeRate Latest, decimal? AnomalyBaseline);
 
     private ExchangeRateOptions Options => options.Value;
+
+    private const string SnapshotCacheKey = "exchange-rate-snapshot";
 
     // Loaded once per request by GetOrLoadSnapshotAsync. Null until first access.
     // No locking needed — DbContext is not thread-safe, so concurrent access to this Scoped
@@ -178,17 +181,23 @@ public class ExchangeRateService(
     }
 
     /// <summary>
-    /// Loads all exchange rate rows within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/> in a
-    /// single batch query and caches the result for the lifetime of the request (Scoped service).
-    /// For each <c>(Provider, CurrencyCode)</c> pair the snapshot stores:
-    /// <list type="bullet">
-    ///   <item><b>Latest</b> — the most recently recorded rate in the window.</item>
-    ///   <item><b>AnomalyBaseline</b> — average buying price of all rows in the window excluding
-    ///     the latest rate; <c>null</c> when only one row exists in the window (e.g. just after
-    ///     startup or a brief gap).</item>
+    /// Returns the rate snapshot, loading it if needed.
+    /// <para>
+    /// Caching is two-layered:
+    /// </para>
+    /// <list type="number">
+    ///   <item><b>Per-request (_snapshot field):</b> After the first call within a Scoped lifetime
+    ///     subsequent calls return immediately without touching HybridCache.</item>
+    ///   <item><b>Process-wide (HybridCache):</b> All requests that arrive within
+    ///     <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/> share one DB query.
+    ///     HybridCache also prevents stampedes — only one factory executes on concurrent misses.</item>
     /// </list>
-    /// Providers absent from this snapshot have no data within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>
-    /// and are reported as <see cref="ProviderStatus.Missing"/>.
+    /// For each (Provider, CurrencyCode) pair the snapshot stores:
+    /// <list type="bullet">
+    ///   <item><b>Latest</b> — the most recently queried rate within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>.</item>
+    ///   <item><b>AnomalyBaseline</b> — average buying price of the other window rows;
+    ///     <c>null</c> when only one row exists (e.g. just after startup).</item>
+    /// </list>
     /// </summary>
     private async Task<FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>> GetOrLoadSnapshotAsync(
         CancellationToken cancellationToken
@@ -197,20 +206,45 @@ public class ExchangeRateService(
         if (_snapshot is not null)
             return _snapshot;
 
-        var cutoff = timeProvider.GetUtcNow().AddMinutes(-Options.AnomalyWindowMinutes);
+        // Read options once; the snapshot factory also reads them so that a hot-reload mid-flight
+        // uses the same values that were current when this request started.
+        var snapshotOptions = Options;
+        var entryOptions = new HybridCacheEntryOptions
+        {
+            Expiration = TimeSpan.FromSeconds(snapshotOptions.SnapshotCacheTtlSeconds),
+        };
 
-        // Cap rows per (Provider, CurrencyCode) pair so that a large AnomalyWindowMinutes
-        // value never results in thousands of rows per request. 30 rows is statistically more
-        // than enough for a stable deviation baseline (at 1 row/sec that's 30 seconds of history).
-        // ThenByDescending(Id) provides a deterministic tie-breaker when two rows share the same
-        // QueryDate (e.g. duplicate inserts or coarse timestamp resolution).
-        //
-        // EF Core cannot translate GroupBy().SelectMany(g => g.Take(N)) to SQL (top-N-per-group).
-        // Use ROW_NUMBER() OVER (PARTITION BY ...) via FromSql — the correct SQL Server pattern.
-        // {cutoff} is parameterized by EF Core's FormattableString handling (@p0); no injection risk.
-        // 30 is inlined as a SQL literal (not a parameter) so the query optimizer sees a constant.
-        // [ExchangeRates] matches the EF convention name; ExchangeRateConfiguration has no explicit
-        // .ToTable() schema prefix — update here if that ever changes.
+        _snapshot = await hybridCache.GetOrCreateAsync(
+            SnapshotCacheKey,
+            async ct => await BuildSnapshotAsync(snapshotOptions, ct),
+            entryOptions,
+            cancellationToken: cancellationToken
+        );
+
+        return _snapshot;
+    }
+
+    /// <summary>
+    /// Executes the bounded DB query and projects rows into the immutable snapshot dictionary.
+    /// Called by <see cref="HybridCache"/> only on a cache miss (first request in each TTL window).
+    /// </summary>
+    private async ValueTask<FrozenDictionary<(Provider, CurrencyCode), RateSnapshot>> BuildSnapshotAsync(
+        ExchangeRateOptions snapshotOptions,
+        CancellationToken cancellationToken
+    )
+    {
+        var cutoff = timeProvider.GetUtcNow().AddMinutes(-snapshotOptions.AnomalyWindowMinutes);
+        var n = snapshotOptions.SnapshotRowsPerPair;
+
+        // Top-N-per-group via ROW_NUMBER() OVER (PARTITION BY Provider, CurrencyCode).
+        // EF Core cannot translate GroupBy().Take(N) to SQL — raw SQL is required.
+        // {cutoff} and {n} are interpolated as DbParameters by FromSql's FormattableString
+        // handling (@p0, @p1) — no injection risk.
+        // WHERE [QueryDate] >= {cutoff} keeps the scan bounded: without it the ranked subquery
+        // would read the full [ExchangeRates] history as the table grows.
+        // The composite index IX_ExchangeRates_Provider_CurrencyCode_QueryDate covers the
+        // PARTITION sort key and the range predicate, enabling efficient per-partition seeks.
+        // [ExchangeRates] matches the EF convention table name; update here if ToTable() changes.
         var rows = await dbContext
             .ExchangeRates.FromSql(
                 $"""
@@ -221,13 +255,13 @@ public class ExchangeRateService(
                     FROM [ExchangeRates]
                     WHERE [QueryDate] >= {cutoff}
                 ) AS [ranked]
-                WHERE [_rn] <= 30
+                WHERE [_rn] <= {n}
                 """
             )
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        _snapshot = rows.GroupBy(r => (r.Provider, r.CurrencyCode))
+        return rows.GroupBy(r => (r.Provider, r.CurrencyCode))
             .ToFrozenDictionary(
                 g => g.Key,
                 g =>
@@ -235,22 +269,28 @@ public class ExchangeRateService(
                     // Use (QueryDate, Id) for deterministic latest selection; Id is unique so
                     // ties on QueryDate are broken by insertion order.
                     var latest = g.MaxBy(r => (r.QueryDate, r.Id))!;
-                    // Exclude exactly the selected latest row by Id (unique per row). This avoids
-                    // including peer rows that share the same QueryDate from the baseline average.
+                    // All rows from SQL are already within AnomalyWindowMinutes by the WHERE cutoff;
+                    // no redundant date re-filter needed. Exclude only the latest row from baseline.
                     var baseline = g.Where(r => r.Id != latest.Id && r.BuyingPrice > 0)
                         .Average(r => (decimal?)r.BuyingPrice);
                     return new RateSnapshot(latest, baseline);
                 }
             );
-
-        return _snapshot;
     }
 
     /// <summary>
     /// Evaluates provider status: Missing → Anomalous → Valid.
-    /// All entries in the snapshot are fresh by construction (loaded within
-    /// <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>); a provider with no snapshot
-    /// entry is reported as <see cref="ProviderStatus.Missing"/>.
+    /// A <c>null</c> rate means the provider had no rows within <see cref="ExchangeRateOptions.AnomalyWindowMinutes"/>.
+    /// <para>
+    /// Freshness is enforced by the SQL <c>WHERE [QueryDate] &gt;= {cutoff}</c> in
+    /// <see cref="BuildSnapshotAsync"/>: every row that enters the snapshot is guaranteed to be
+    /// within the anomaly window at build time. A secondary clock re-check here would cause
+    /// false-Missing responses when a provider sends new data while an older snapshot is still
+    /// cached — the new row exists in the DB but the in-memory snapshot holds the previous
+    /// (now near-expiry) row, making the check fire incorrectly. With
+    /// <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/> defaulting to 5 s the
+    /// maximum staleness window is already negligible.
+    /// </para>
     /// </summary>
     private ProviderStatus EvaluateProviderStatus(ExchangeRate? rate, decimal? anomalyBaseline)
     {

@@ -50,8 +50,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     Provider = table.Column<int>(type: "int", nullable: false),
                     CurrencyCode = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
-                    BuyingPrice = table.Column<decimal>(type: "decimal(18,6)", precision: 18, scale: 6, nullable: false),
-                    SellingPrice = table.Column<decimal>(type: "decimal(18,6)", precision: 18, scale: 6, nullable: false),
+                    BuyingPrice = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
+                    SellingPrice = table.Column<decimal>(type: "decimal(18,3)", precision: 18, scale: 3, nullable: false),
                     RateDate = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     QueryDate = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
                 },
@@ -95,7 +95,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     ContactPhone = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
                     AllowPublicProducts = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     LogoImageKey = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    PreferredCurrency = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    PreferredCurrency = table.Column<int>(type: "int", nullable: false, defaultValue: 1),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     CreatedBy = table.Column<int>(type: "int", nullable: true),
                     LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
@@ -362,12 +362,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     Code = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     PricingMode = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     MetalType = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
-                    Purity = table.Column<int>(type: "int", nullable: true),
+                    Purity = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     GrossWeight = table.Column<decimal>(type: "decimal(9,3)", precision: 9, scale: 3, nullable: true),
                     NetWeight = table.Column<decimal>(type: "decimal(9,3)", precision: 9, scale: 3, nullable: true),
-                    Workmanship = table.Column<decimal>(type: "decimal(5,3)", precision: 5, scale: 3, nullable: true),
+                    Workmanship = table.Column<decimal>(type: "decimal(8,3)", precision: 8, scale: 3, nullable: true),
                     FixedCost = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
-                    FixedCostCurrency = table.Column<int>(type: "int", nullable: true),
+                    FixedCostCurrency = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     ProfitMargin = table.Column<decimal>(type: "decimal(6,2)", precision: 6, scale: 2, nullable: false),
                     State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     TrashedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
@@ -565,14 +565,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExchangeRates_CurrencyCode_QueryDate",
-                table: "ExchangeRates",
-                columns: new[] { "CurrencyCode", "QueryDate" });
-
-            migrationBuilder.CreateIndex(
                 name: "IX_ExchangeRates_Provider_CurrencyCode_QueryDate",
                 table: "ExchangeRates",
-                columns: new[] { "Provider", "CurrencyCode", "QueryDate" });
+                columns: new[] { "Provider", "CurrencyCode", "QueryDate" })
+                .Annotation("SqlServer:Include", new[] { "BuyingPrice", "SellingPrice" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ExchangeRates_QueryDate",
+                table: "ExchangeRates",
+                column: "QueryDate")
+                .Annotation("SqlServer:Include", new[] { "Provider", "CurrencyCode", "BuyingPrice", "SellingPrice" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_OrphanedS3Images_ImageKey",
