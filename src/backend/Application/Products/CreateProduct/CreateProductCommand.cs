@@ -11,23 +11,53 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     /// If provided, must be unique within tenant.
     /// </summary>
     public string Code { get; init; } = string.Empty;
-    public Karat Purity { get; init; }
+
+    /// <summary>
+    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// </summary>
+    public Karat? Purity { get; init; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
+    /// Required when PricingMode is GramBased. Null for FixedCost products.
     /// </summary>
-    public decimal GrossWeight { get; init; }
+    public decimal? GrossWeight { get; init; }
 
     /// <summary>
     /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
+    /// Required when PricingMode is GramBased. Null for FixedCost products.
     /// </summary>
-    public decimal NetWeight { get; init; }
+    public decimal? NetWeight { get; init; }
 
     /// <summary>
     /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
     /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// Required when PricingMode is GramBased. Null for FixedCost products.
     /// </summary>
-    public decimal Workmanship { get; init; }
+    public decimal? Workmanship { get; init; }
+
+    /// <summary>
+    /// Pricing mode: GramBased (gram bazlı, weight-based) or FixedCost (fixed cost basis).
+    /// </summary>
+    public PricingMode PricingMode { get; init; } = PricingMode.GramBased;
+
+    /// <summary>
+    /// Precious metal type. Determines which gram rate is used for price calculation.
+    /// Required when PricingMode is GramBased.
+    /// </summary>
+    public MetalType MetalType { get; init; } = MetalType.Gold;
+
+    /// <summary>
+    /// Fixed cost basis (maliyet fiyatı). Selling price = FixedCost × (1 + ProfitMargin%).
+    /// Required when PricingMode is FixedCost. Null for GramBased products.
+    /// </summary>
+    public decimal? FixedCost { get; init; }
+
+    /// <summary>
+    /// Currency of the fixed cost. Required when PricingMode is FixedCost.
+    /// The user selects this explicitly; it is not automatically derived from the tenant's preferred currency.
+    /// </summary>
+    public DisplayCurrency? FixedCostCurrency { get; init; }
 
     /// <summary>
     /// Profit margin percentage (must be > 0).
@@ -88,6 +118,21 @@ internal sealed class CreateProductCommandHandler(
         // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
         var product = request.Adapt<Product>();
         product.Code = request.Code;
+
+        // Apply mode-specific field assignment — ensures opposing-mode fields are always null
+        if (request.PricingMode == PricingMode.FixedCost)
+        {
+            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
+            product.Purity = Karat.None;
+            product.GrossWeight = null;
+            product.NetWeight = null;
+            product.Workmanship = null;
+        }
+        else // GramBased
+        {
+            product.FixedCostInfo = null;
+        }
+
         // TenantId is automatically set by TenantEntityInterceptor
 
         // Use transaction to ensure atomicity (Product + Images)

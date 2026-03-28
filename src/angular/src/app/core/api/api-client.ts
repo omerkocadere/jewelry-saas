@@ -14,6 +14,94 @@ import { HttpClient, HttpHeaders, HttpResponse, HttpResponseBase, HttpContext } 
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 
+export interface IExchangeRatesClient {
+    /**
+     * Get current exchange rate status
+     * @return OK
+     */
+    getExchangeRateStatus(): Observable<ExchangeRateStatusDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ExchangeRatesClient implements IExchangeRatesClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * Get current exchange rate status
+     * @return OK
+     */
+    getExchangeRateStatus(httpContext?: HttpContext): Observable<ExchangeRateStatusDto> {
+        let url_ = this.baseUrl + "/api/ExchangeRates/status";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetExchangeRateStatus(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetExchangeRateStatus(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<ExchangeRateStatusDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<ExchangeRateStatusDto>;
+        }));
+    }
+
+    protected processGetExchangeRateStatus(response: HttpResponseBase): Observable<ExchangeRateStatusDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ExchangeRateStatusDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface IProductsClient {
     /**
      * Get product by short code (Public Access)
@@ -41,6 +129,10 @@ export interface IProductsClient {
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
      * @param workmanship (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param fixedCost (optional) 
+     * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -50,7 +142,7 @@ export interface IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -63,6 +155,10 @@ export interface IProductsClient {
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
      * @param workmanship (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param fixedCost (optional) 
+     * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -74,7 +170,7 @@ export interface IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
     /**
      * Move product to trash (soft delete)
      * @return No Content
@@ -317,6 +413,10 @@ export class ProductsClient implements IProductsClient {
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
      * @param workmanship (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param fixedCost (optional) 
+     * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -326,7 +426,7 @@ export class ProductsClient implements IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -335,22 +435,26 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'code' cannot be null.");
         else if (code !== undefined)
             content_ += encodeURIComponent("code") + "=" + encodeURIComponent("" + code) + "&";
-        if (purity === null)
-            throw new globalThis.Error("The parameter 'purity' cannot be null.");
-        else if (purity !== undefined)
+        if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
-        if (grossWeight === null)
-            throw new globalThis.Error("The parameter 'grossWeight' cannot be null.");
-        else if (grossWeight !== undefined)
+        if (grossWeight !== undefined)
             content_ += encodeURIComponent("grossWeight") + "=" + encodeURIComponent("" + grossWeight) + "&";
-        if (netWeight === null)
-            throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
-        else if (netWeight !== undefined)
+        if (netWeight !== undefined)
             content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
-        if (workmanship === null)
-            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
-        else if (workmanship !== undefined)
+        if (workmanship !== undefined)
             content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
+        if (pricingMode === null)
+            throw new globalThis.Error("The parameter 'pricingMode' cannot be null.");
+        else if (pricingMode !== undefined)
+            content_ += encodeURIComponent("pricingMode") + "=" + encodeURIComponent("" + pricingMode) + "&";
+        if (metalType === null)
+            throw new globalThis.Error("The parameter 'metalType' cannot be null.");
+        else if (metalType !== undefined)
+            content_ += encodeURIComponent("metalType") + "=" + encodeURIComponent("" + metalType) + "&";
+        if (fixedCost !== undefined)
+            content_ += encodeURIComponent("fixedCost") + "=" + encodeURIComponent("" + fixedCost) + "&";
+        if (fixedCostCurrency !== undefined)
+            content_ += encodeURIComponent("fixedCostCurrency") + "=" + encodeURIComponent("" + fixedCostCurrency) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -525,6 +629,10 @@ export class ProductsClient implements IProductsClient {
      * @param grossWeight (optional) 
      * @param netWeight (optional) 
      * @param workmanship (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param fixedCost (optional) 
+     * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
@@ -536,7 +644,7 @@ export class ProductsClient implements IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | undefined, grossWeight?: number | undefined, netWeight?: number | undefined, workmanship?: number | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -548,22 +656,26 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'code' cannot be null.");
         else if (code !== undefined)
             content_ += encodeURIComponent("code") + "=" + encodeURIComponent("" + code) + "&";
-        if (purity === null)
-            throw new globalThis.Error("The parameter 'purity' cannot be null.");
-        else if (purity !== undefined)
+        if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
-        if (grossWeight === null)
-            throw new globalThis.Error("The parameter 'grossWeight' cannot be null.");
-        else if (grossWeight !== undefined)
+        if (grossWeight !== undefined)
             content_ += encodeURIComponent("grossWeight") + "=" + encodeURIComponent("" + grossWeight) + "&";
-        if (netWeight === null)
-            throw new globalThis.Error("The parameter 'netWeight' cannot be null.");
-        else if (netWeight !== undefined)
+        if (netWeight !== undefined)
             content_ += encodeURIComponent("netWeight") + "=" + encodeURIComponent("" + netWeight) + "&";
-        if (workmanship === null)
-            throw new globalThis.Error("The parameter 'workmanship' cannot be null.");
-        else if (workmanship !== undefined)
+        if (workmanship !== undefined)
             content_ += encodeURIComponent("workmanship") + "=" + encodeURIComponent("" + workmanship) + "&";
+        if (pricingMode === null)
+            throw new globalThis.Error("The parameter 'pricingMode' cannot be null.");
+        else if (pricingMode !== undefined)
+            content_ += encodeURIComponent("pricingMode") + "=" + encodeURIComponent("" + pricingMode) + "&";
+        if (metalType === null)
+            throw new globalThis.Error("The parameter 'metalType' cannot be null.");
+        else if (metalType !== undefined)
+            content_ += encodeURIComponent("metalType") + "=" + encodeURIComponent("" + metalType) + "&";
+        if (fixedCost !== undefined)
+            content_ += encodeURIComponent("fixedCost") + "=" + encodeURIComponent("" + fixedCost) + "&";
+        if (fixedCostCurrency !== undefined)
+            content_ += encodeURIComponent("fixedCostCurrency") + "=" + encodeURIComponent("" + fixedCostCurrency) + "&";
         if (profitMargin === null)
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
@@ -4508,104 +4620,6 @@ export class DashboardClient implements IDashboardClient {
     }
 }
 
-export interface IHealthClient {
-    /**
-     * Get system health status
-     * @return OK
-     */
-    getHealth(): Observable<HealthDto>;
-}
-
-@Injectable({
-    providedIn: 'root'
-})
-export class HealthClient implements IHealthClient {
-    private http: HttpClient;
-    private baseUrl: string;
-    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
-
-    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
-        this.http = http;
-        this.baseUrl = baseUrl ?? "http://localhost:5122/";
-    }
-
-    /**
-     * Get system health status
-     * @return OK
-     */
-    getHealth(httpContext?: HttpContext): Observable<HealthDto> {
-        let url_ = this.baseUrl + "/api/Health";
-        url_ = url_.replace(/[?&]$/, "");
-
-        let options_ : any = {
-            observe: "response",
-            responseType: "blob",
-            context: httpContext,
-            headers: new HttpHeaders({
-                "Accept": "application/json"
-            })
-        };
-
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetHealth(response_);
-        })).pipe(_observableCatch((response_: any) => {
-            if (response_ instanceof HttpResponseBase) {
-                try {
-                    return this.processGetHealth(response_ as any);
-                } catch (e) {
-                    return _observableThrow(e) as any as Observable<HealthDto>;
-                }
-            } else
-                return _observableThrow(response_) as any as Observable<HealthDto>;
-        }));
-    }
-
-    protected processGetHealth(response: HttpResponseBase): Observable<HealthDto> {
-        const status = response.status;
-        const responseBlob =
-            response instanceof HttpResponse ? response.body :
-            (response as any).error instanceof Blob ? (response as any).error : undefined;
-
-        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as HealthDto;
-            return _observableOf(result200);
-            }));
-        } else if (status === 400) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
-            }));
-        } else if (status === 401) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result401: any = null;
-            result401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Unauthorized", status, _responseText, _headers, result401);
-            }));
-        } else if (status === 403) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
-            }));
-        } else if (status === 503) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result503: any = null;
-            result503 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as HealthDto;
-            return throwException("Service Unavailable", status, _responseText, _headers, result503);
-            }));
-        } else if (status !== 200 && status !== 204) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
-            }));
-        }
-        return _observableOf(null as any);
-    }
-}
-
 export interface IImpersonationClient {
     /**
      * Login as another user — sets impersonated cookie with impersonator_id claim
@@ -5259,6 +5273,7 @@ export interface CategoryDistributionDto {
     categoryName: string;
     productCount: number;
     pureGoldGrams: number;
+    pureSilverGrams: number;
 
     [key: string]: any;
 }
@@ -5275,10 +5290,14 @@ export interface CategoryDto {
 
 export interface CreateProductCommand {
     code: string;
-    purity: Karat;
-    grossWeight: number;
-    netWeight: number;
-    workmanship: number;
+    purity?: Karat | null;
+    grossWeight?: number | null;
+    netWeight?: number | null;
+    workmanship?: number | null;
+    pricingMode: PricingMode;
+    metalType: MetalType;
+    fixedCost?: number | null;
+    fixedCostCurrency?: DisplayCurrency | null;
     profitMargin: number;
     description?: string | null;
     categoryId: number;
@@ -5326,23 +5345,7 @@ export interface CreateUserCommand {
     [key: string]: any;
 }
 
-export type CurrencyCode = "XAU_TRY" | "XAU_USD" | "XAG_TRY" | "XAG_USD" | "USD_TRY" | "EUR_TRY";
-
-export interface CurrencyValidationResult {
-    haremRate?: ExchangeRate | null;
-    altinkaynakRate?: ExchangeRate | null;
-    haremStatus: ProviderStatus;
-    altinkaynakStatus: ProviderStatus;
-    isValidForOperations: boolean;
-    price?: number | null;
-    preferredProvider: Provider;
-    providersAgree: boolean;
-    priceDifference?: number | null;
-    fallbackModeEnabled: boolean;
-    rejectionReason?: string | null;
-
-    [key: string]: any;
-}
+export type CurrencyCode = "XAU_TRY" | "XAU_USD" | "XAU_EUR" | "XAG_TRY" | "XAG_USD" | "XAG_EUR" | "USD_TRY" | "EUR_TRY" | "EUR_USD";
 
 export interface DashboardStatisticsDto {
     totalTenants: number;
@@ -5393,7 +5396,7 @@ export interface DeletedProductDto {
     [key: string]: any;
 }
 
-export type DisplayCurrency = "TRY" | "USD" | "EUR";
+export type DisplayCurrency = "None" | "TRY" | "USD" | "EUR";
 
 export interface EncodeShortCodeCommand {
     tenantId: number;
@@ -5414,6 +5417,18 @@ export interface ExchangeRate {
     [key: string]: any;
 }
 
+export interface ExchangeRateStatusDto {
+    status: HealthStatus;
+    timestamp: string;
+    gold: RateItem;
+    silver: RateItem;
+    fiat1: RateItem;
+    fiat2: RateItem;
+    allRates: RateItem[];
+
+    [key: string]: any;
+}
+
 export interface ForgotPasswordRequest {
     email: string;
 
@@ -5424,15 +5439,6 @@ export interface GenerateProductLabelsCommand {
     productIds: number[];
     labelType: LabelType;
     sheetSize: LabelSheetSize;
-
-    [key: string]: any;
-}
-
-export interface HealthDto {
-    status: HealthStatus;
-    timestamp: string;
-    gold: CurrencyValidationResult;
-    usd?: CurrencyValidationResult | null;
 
     [key: string]: any;
 }
@@ -5465,7 +5471,7 @@ export interface InfoResponse {
     [key: string]: any;
 }
 
-export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K";
+export type Karat = "None" | "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835" | "925" | "999";
 
 export type LabelSheetSize = "None" | "A4" | "A5" | "Letter";
 
@@ -5479,6 +5485,8 @@ export interface LoginRequest {
 
     [key: string]: any;
 }
+
+export type MetalType = "Gold" | "Silver";
 
 export interface MonthlyStatDto {
     month: string;
@@ -5565,6 +5573,8 @@ export interface PlanLimitsDto {
     [key: string]: any;
 }
 
+export type PricingMode = "GramBased" | "FixedCost";
+
 export interface ProblemDetails {
     type?: string | null;
     title?: string | null;
@@ -5576,27 +5586,31 @@ export interface ProblemDetails {
 }
 
 export interface ProductDto {
+    profitMargin?: number | null;
+    description?: string | null;
+    metalRateDisplay?: number | null;
+    metalRateProvider?: string | null;
+    mainImageUrl?: string | null;
+    images: ProductImageDto[];
+    isOwner: boolean;
+    accessWarnings: string[];
     id: number;
     code: string;
+    pricingMode: PricingMode;
+    metalType: MetalType;
     purity: Karat;
-    grossWeight: number;
-    netWeight: number;
-    workmanship: number;
+    grossWeight?: number | null;
+    netWeight?: number | null;
+    workmanship?: number | null;
+    fixedCost?: number | null;
+    fixedCostCurrency: DisplayCurrency;
     categoryId: number;
     categoryName: string;
     state: ProductState;
     isPublic: boolean;
-    profitMargin?: number | null;
     price: number;
     currencyCode: DisplayCurrency;
-    goldRateDisplay?: number | null;
-    description?: string | null;
-    mainImageUrl?: string | null;
-    images: ProductImageDto[];
     shortCode: string;
-    tenantName?: string | null;
-    isOwner: boolean;
-    accessWarnings: string[];
     storeId: number;
     storeName: string;
 
@@ -5618,36 +5632,60 @@ export interface ProductImageDto {
 export type ProductState = "Draft" | "Active" | "Archived" | "Deleted";
 
 export interface ProductSummaryDto {
+    profitMargin: number;
+    mainImage?: ProductImageDto | null;
     id: number;
     code: string;
+    pricingMode: PricingMode;
+    metalType: MetalType;
     purity: Karat;
-    grossWeight: number;
-    netWeight: number;
-    workmanship: number;
-    profitMargin: number;
+    grossWeight?: number | null;
+    netWeight?: number | null;
+    workmanship?: number | null;
+    fixedCost?: number | null;
+    fixedCostCurrency: DisplayCurrency;
     categoryId: number;
     categoryName: string;
     state: ProductState;
     isPublic: boolean;
     price: number;
+    currencyCode: DisplayCurrency;
     shortCode: string;
-    mainImage?: ProductImageDto | null;
     storeId: number;
     storeName: string;
-    currencyCode: DisplayCurrency;
 
     [key: string]: any;
 }
 
 export type Provider = "None" | "Harem" | "Altinkaynak";
 
-export type ProviderStatus = "Valid" | "Stale" | "Anomalous" | "Missing";
+export interface ProviderInfo {
+    rate?: ExchangeRate | null;
+    status: ProviderStatus;
+    deviationPercent?: number | null;
+
+    [key: string]: any;
+}
+
+export type ProviderStatus = "Valid" | "Anomalous" | "Missing";
 
 export interface PurityDistributionDto {
     purity: number;
     purityLabel: string;
     productCount: number;
-    pureGoldGrams: number;
+    pureMetalGrams: number;
+
+    [key: string]: any;
+}
+
+export interface RateItem {
+    pair: string;
+    price?: number | null;
+    isFallback: boolean;
+    provider?: string | null;
+    rejectionReason?: string | null;
+    harem: ProviderInfo;
+    altinkaynak: ProviderInfo;
 
     [key: string]: any;
 }
@@ -5724,6 +5762,7 @@ export interface StoreDistributionDto {
     storeName: string;
     productCount: number;
     pureGoldGrams: number;
+    pureSilverGrams: number;
 
     [key: string]: any;
 }
@@ -5788,6 +5827,7 @@ export interface SubscriptionStatusDto {
 export interface TenantCategorySettingDto {
     categoryId: number;
     profitMargin?: number | null;
+    defaultPricingMode: PricingMode;
 
     [key: string]: any;
 }
@@ -5809,8 +5849,11 @@ export interface TenantDto {
 export interface TenantReportDto {
     totalProducts: number;
     totalPureGoldGrams: number;
+    totalPureSilverGrams: number;
+    totalFixedCostProducts: number;
     totalStores: number;
-    purityDistribution: PurityDistributionDto[];
+    goldPurityDistribution: PurityDistributionDto[];
+    silverPurityDistribution: PurityDistributionDto[];
     categoryDistribution: CategoryDistributionDto[];
     storeDistribution: StoreDistributionDto[];
 
@@ -5845,10 +5888,14 @@ export interface UndoCancellationCommand {
 
 export interface UpdateProductCommand {
     code: string;
-    purity: Karat;
-    grossWeight: number;
-    netWeight: number;
-    workmanship: number;
+    purity?: Karat | null;
+    grossWeight?: number | null;
+    netWeight?: number | null;
+    workmanship?: number | null;
+    pricingMode: PricingMode;
+    metalType: MetalType;
+    fixedCost?: number | null;
+    fixedCostCurrency?: DisplayCurrency | null;
     profitMargin: number;
     description?: string | null;
     categoryId: number;
@@ -5881,6 +5928,7 @@ export interface UpdateSubscriptionCommand {
 export interface UpdateTenantCategorySettingCommand {
     categoryId: number;
     profitMargin: number;
+    defaultPricingMode: PricingMode;
 
     [key: string]: any;
 }

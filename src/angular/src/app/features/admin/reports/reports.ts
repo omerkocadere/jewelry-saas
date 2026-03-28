@@ -104,6 +104,20 @@ export class Reports {
         icon: 'pi-chart-bar',
         iconColor: 'emerald',
       },
+      {
+        title: this.t('reports.totalPureSilver'),
+        value: Number.parseFloat(r.totalPureSilverGrams.toFixed(3)),
+        subtitle: this.t('reports.inGrams'),
+        icon: 'pi-chart-bar',
+        iconColor: 'sky',
+      },
+      {
+        title: this.t('reports.totalFixedCost'),
+        value: r.totalFixedCostProducts,
+        subtitle: this.t('reports.activeProducts'),
+        icon: 'pi-tag',
+        iconColor: 'violet',
+      },
     ];
   });
 
@@ -111,17 +125,33 @@ export class Reports {
   // Chart Configurations
   // ============================================================
 
-  purityChartConfig = computed<ChartCardConfig | null>(() => {
+  goldPurityChartConfig = computed<ChartCardConfig | null>(() => {
     const r = this.report();
-    if (!r || r.purityDistribution.length === 0) return null;
+    if (!r || r.goldPurityDistribution.length === 0) return null;
 
     return {
-      title: this.t('reports.purityDistribution'),
+      title: this.t('reports.goldPurityDistribution'),
       subtitle: this.t('reports.purityDistSubtitle'),
-      data: r.purityDistribution.map((p) => ({
+      data: r.goldPurityDistribution.map((p) => ({
         label: p.purityLabel,
         value: p.productCount,
       })),
+      type: 'doughnut',
+    };
+  });
+
+  silverPurityChartConfig = computed<ChartCardConfig | null>(() => {
+    const r = this.report();
+    if (!r || r.silverPurityDistribution.length === 0) return null;
+
+    return {
+      title: this.t('reports.silverPurityDistribution'),
+      subtitle: this.t('reports.purityDistSubtitle'),
+      data: r.silverPurityDistribution.map((p) => ({
+        label: p.purityLabel,
+        value: p.productCount,
+      })),
+      color: 'sky',
       type: 'doughnut',
     };
   });
@@ -164,8 +194,20 @@ export class Reports {
   // Table Data (sorted alphabetically by default)
   // ============================================================
 
-  purityTableData = computed(() =>
-    [...(this.report()?.purityDistribution ?? [])].sort((a, b) => a.purity - b.purity),
+  goldPurityTableData = computed(() =>
+    [...(this.report()?.goldPurityDistribution ?? [])].sort((a, b) => a.purity - b.purity),
+  );
+
+  silverPurityTableData = computed(() =>
+    [...(this.report()?.silverPurityDistribution ?? [])].sort((a, b) => a.purity - b.purity),
+  );
+
+  goldPurityTotalProducts = computed(
+    () => this.report()?.goldPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
+  );
+
+  silverPurityTotalProducts = computed(
+    () => this.report()?.silverPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
   );
 
   categoryTableData = computed(() =>

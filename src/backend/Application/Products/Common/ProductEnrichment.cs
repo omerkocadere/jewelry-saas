@@ -1,67 +1,113 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.Common;
 
-/// <summary>
-/// Static helper for product price calculation and enrichment shared across query handlers.
-/// </summary>
+/// <summary>Static helpers for product price calculation and DTO enrichment, shared across query handlers.</summary>
 public static class ProductEnrichment
 {
     /// <summary>
-    /// Converts a TRY amount to the tenant's display currency.
-    /// Falls back to TRY when currency is TRY or the exchange rate is unavailable.
+    /// Calculates the display price based on pricing mode.
+    /// Metal rates and conversion factors in <paramref name="ctx"/> are already denominated in the
+    /// tenant's display currency — no intermediate TRY conversion is needed.
+    /// Returns (0, ctx.DisplayCurrency) when required rates are unavailable.
     /// </summary>
-    public static (decimal Price, DisplayCurrency Currency) ConvertToDisplayCurrency(
-        decimal tryPrice,
-        DisplayCurrency currency,
-        decimal? currencyRate
-    )
-    {
-        if (currency == DisplayCurrency.TRY || currencyRate is null or 0)
-            return (tryPrice, DisplayCurrency.TRY);
-
-        return (Math.Round(tryPrice / currencyRate.Value, 2), currency);
-    }
-
-    /// <summary>
-    /// Calculates the product price in the tenant's display currency.
-    /// Returns (0, TRY) when the gold rate is unavailable.
-    /// </summary>
-    public static (decimal Price, DisplayCurrency Currency) CalculateDisplayPrice(
-        decimal workmanship,
-        Karat purity,
-        decimal netWeight,
-        decimal? goldRate,
+    /// <param name="profitMargin">Passed separately: nullable in <see cref="ProductDto"/> (nulled for non-owners), non-nullable in <see cref="ProductSummaryDto"/>.</param>
+    public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
+        ProductBaseDto product,
         decimal profitMargin,
-        DisplayCurrency currency,
-        decimal? currencyRate
+        PriceCalculationContext ctx
     )
     {
-        if (!goldRate.HasValue)
-            return (0m, DisplayCurrency.TRY);
+        var profitMultiplier = 1 + profitMargin / 100m;
 
-        var cost = workmanship + KaratFineness.GetFineness(purity);
-        var tryPrice = Math.Round(cost * netWeight * goldRate.Value * (1 + profitMargin / 100m), 2);
-        return ConvertToDisplayCurrency(tryPrice, currency, currencyRate);
+        decimal? displayPrice = product.PricingMode switch
+        {
+            PricingMode.GramBased
+                when product.Workmanship.HasValue && product.Purity != Karat.None && product.NetWeight.HasValue =>
+                GetMetalRate(product.MetalType, ctx) is decimal metalRate
+                    ? (product.Workmanship.Value + KaratFineness.GetFineness(product.Purity))
+                        * product.NetWeight.Value
+                        * metalRate
+                        * profitMultiplier
+                    : null,
+
+            PricingMode.FixedCost when product.FixedCostInfo is { } info => ctx.ConversionRates.GetValueOrDefault(
+                info.Currency
+            )
+                is decimal conversionRate
+                    and > 0m
+                ? info.Cost * conversionRate * profitMultiplier
+                : null,
+
+            _ => null,
+        };
+
+        return displayPrice is { } price ? (Math.Round(price, 2), ctx.DisplayCurrency) : (0m, ctx.DisplayCurrency);
     }
 
     /// <summary>
-    /// Enriches ProductDto with S3 image URLs for detail views.
+    /// Localizes <see cref="ProductBaseDto.CategoryName"/> using <see cref="ProductBaseDto.CategoryCode"/>.
     /// </summary>
+    public static void EnrichCategoryName(ProductBaseDto dto, ILocalizer localizer)
+    {
+        dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
+    }
+
+    /// <summary>
+    /// Sets <see cref="ProductDto.MetalRateDisplay"/> and <see cref="ProductDto.MetalRateProvider"/>
+    /// from context rates. No-op for FixedCost products (fields remain null).
+    /// The metal rate in the context is already in the tenant's display currency —
+    /// no conversion needed.
+    /// </summary>
+    public static void EnrichMetalRateDisplay(ProductDto dto, PriceCalculationContext ctx)
+    {
+        if (dto.PricingMode != PricingMode.GramBased)
+            return;
+
+        var rateInfo = dto.MetalType == MetalType.Gold ? ctx.Gold : ctx.Silver;
+        if (rateInfo is null)
+            return;
+
+        dto.MetalRateDisplay = Math.Round(rateInfo.Price, 3);
+        dto.MetalRateProvider = rateInfo.Source switch
+        {
+            Provider.Harem => "Harem",
+            Provider.Altinkaynak => "AK",
+            var s => s.ToString(),
+        };
+    }
+
+    /// <summary>Enriches <see cref="ProductDto"/> with S3 image URLs for detail views.</summary>
+    /// <remarks>
+    /// Images arrive pre-sorted by <c>DisplayOrder</c> (ascending) from Mapster projection.
+    /// The first image in the sorted collection becomes the main image.
+    /// </remarks>
     public static void EnrichDetailImages(ProductDto dto, IS3ImageService s3ImageService)
     {
         if (dto.Images is not { Count: > 0 })
             return;
 
-        if (dto.Images.Find(i => i.DisplayOrder == 1)?.ImageKey is { } mainKey)
-            dto.MainImageUrl = s3ImageService.GetImageUrls(mainKey).Large;
-
+        var mainImageSet = false;
         foreach (var img in dto.Images)
         {
             var urls = s3ImageService.GetImageUrls(img.ImageKey);
             img.SmallUrl = urls.Small;
             img.MediumUrl = urls.Medium;
             img.LargeUrl = urls.Large;
+
+            if (!mainImageSet)
+            {
+                dto.MainImageUrl = urls.Large;
+                mainImageSet = true;
+            }
         }
     }
+
+    /// <summary>
+    /// Returns the metal gram rate in the display currency from the context.
+    /// Returns null if the rate is unavailable.
+    /// </summary>
+    private static decimal? GetMetalRate(MetalType metalType, PriceCalculationContext ctx) =>
+        metalType == MetalType.Gold ? ctx.Gold?.Price : ctx.Silver?.Price;
 }

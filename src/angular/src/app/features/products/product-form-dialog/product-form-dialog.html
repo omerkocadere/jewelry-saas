@@ -82,200 +82,361 @@
         <app-field-errors for="categoryId" [label]="t('productForm.category')" />
       </div>
 
-      <!-- Purity -->
+      <!-- Pricing Mode -->
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            inputId="purity"
-            formControlName="purity"
-            [options]="purityOptions"
+            inputId="pricingMode"
+            formControlName="pricingMode"
+            [options]="pricingModeOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
           />
-          <label for="purity">{{ t('productForm.purity') }}</label>
+          <label for="pricingMode">{{ t('productForm.pricingMode') }}</label>
         </p-floatlabel>
-        <app-field-errors for="purity" [label]="t('productForm.purity')" />
+        <app-field-errors for="pricingMode" [label]="t('productForm.pricingMode')" />
       </div>
 
-      <!-- Gross Weight (scale / tartı ağırlığı — informational, shown on labels) -->
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputNumber
-            inputId="grossWeight"
-            formControlName="grossWeight"
-            [minFractionDigits]="1"
-            [maxFractionDigits]="3"
-            [min]="0.001"
-            [max]="99999"
-            [step]="0.001"
-            suffix=" g"
-            class="w-full"
-          />
-          <label for="grossWeight">{{ t('productForm.grossWeight') }}</label>
-        </p-floatlabel>
-        <app-field-errors for="grossWeight" [label]="t('productForm.grossWeight')" />
-      </div>
-
-      <!-- Net Weight (used for ALL price calculations; auto-filled from gross weight) -->
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputNumber
-            inputId="netWeight"
-            formControlName="netWeight"
-            [minFractionDigits]="1"
-            [maxFractionDigits]="3"
-            [min]="0.001"
-            [max]="99999"
-            [step]="0.001"
-            suffix=" g"
-            class="w-full"
-          />
-          <label for="netWeight">{{ t('productForm.netWeight') }}</label>
-        </p-floatlabel>
-        <app-field-errors for="netWeight" [label]="t('productForm.netWeight')" />
-      </div>
-
-      <!-- Cost ↔ Workmanship  — linked inputs spanning both columns -->
-      <div class="md:col-span-2">
-        <div class="rounded-xl border border-primary-200 bg-primary-50/40 p-4 flex flex-col gap-3">
-          <!-- Two inputs with visual connector -->
-          <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
-            <!-- Cost input -->
-            <div class="flex flex-col gap-1.5">
-              <label for="costInput" class="text-xs font-semibold text-surface-600">
-                {{ t('productForm.cost') }}
-              </label>
-              <p-inputNumber
-                inputId="costInput"
-                [formControl]="costControl"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="3"
-                [step]="0.001"
-                class="w-full"
-                (onFocus)="onCostFocus()"
-                (onBlur)="onCostBlur()"
-              />
-              @if (karatFineness() !== null) {
-                <span class="text-xs text-surface-400 font-mono">
-                  = {{ t('productForm.formulaCostHint') }}
-                </span>
-              }
-            </div>
-
-            <!-- Visual connector -->
-            <div
-              class="flex flex-col items-center justify-center pt-5 gap-0.5 text-primary-400 select-none"
-            >
-              <i class="pi pi-arrow-right-arrow-left text-base"></i>
-              <span class="text-[10px] text-surface-400 whitespace-nowrap">{{
-                t('productForm.linkedHint')
-              }}</span>
-            </div>
-
-            <!-- Workmanship fee input -->
-            <div class="flex flex-col gap-1.5">
-              <label for="workmanship" class="text-xs font-semibold text-surface-600">
-                {{ t('productForm.workmanship') }}
-              </label>
-              <p-inputNumber
-                inputId="workmanship"
-                formControlName="workmanship"
-                [minFractionDigits]="3"
-                [maxFractionDigits]="3"
-                [min]="0"
-                [max]="99.999"
-                [step]="0.001"
-                class="w-full"
-              />
-              @if (karatFineness() !== null) {
-                <span class="text-xs text-surface-400 font-mono">
-                  = {{ t('productForm.formulaWorkmanshipHint') }}
-                </span>
-              }
-              <app-field-errors for="workmanship" [label]="t('productForm.workmanship')" />
-            </div>
-          </div>
+      <!-- Metal Type (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="metalType"
+              formControlName="metalType"
+              [options]="metalTypeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full"
+            />
+            <label for="metalType">{{ t('productForm.metalType') }}</label>
+          </p-floatlabel>
+          <app-field-errors for="metalType" [label]="t('productForm.metalType')" />
         </div>
-      </div>
+      }
 
-      <!-- Price Formula Visualization (always visible; values appear as fields are filled) -->
-      <div class="md:col-span-2">
-        <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+      <!-- Purity (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="purity"
+              formControlName="purity"
+              [options]="purityOptions()"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full"
+            />
+            <label for="purity">{{ t('productForm.purity') }}</label>
+          </p-floatlabel>
+          <app-field-errors for="purity" [label]="t('productForm.purity')" />
+        </div>
+      }
+
+      <!-- Gross Weight (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-inputNumber
+              inputId="grossWeight"
+              formControlName="grossWeight"
+              [minFractionDigits]="1"
+              [maxFractionDigits]="3"
+              [min]="0.001"
+              [max]="99999"
+              [step]="0.001"
+              suffix=" g"
+              class="w-full"
+            />
+            <label for="grossWeight">{{ t('productForm.grossWeight') }}</label>
+          </p-floatlabel>
+          <app-field-errors
+            for="grossWeight"
+            [label]="t('productForm.grossWeight')"
+            [formErrorKeys]="['netWeightExceedsGrossWeight']"
+            [fieldConfig]="{
+              messages: {
+                netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
+              },
+            }"
+          />
+        </div>
+
+        <!-- Net Weight (gram bazlı) -->
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-inputNumber
+              inputId="netWeight"
+              formControlName="netWeight"
+              [minFractionDigits]="1"
+              [maxFractionDigits]="3"
+              [min]="0.001"
+              [max]="99999"
+              [step]="0.001"
+              suffix=" g"
+              class="w-full"
+            />
+            <label for="netWeight">{{ t('productForm.netWeight') }}</label>
+          </p-floatlabel>
+          <app-field-errors
+            for="netWeight"
+            [label]="t('productForm.netWeight')"
+            [formErrorKeys]="['netWeightExceedsGrossWeight']"
+            [fieldConfig]="{
+              messages: {
+                netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
+              },
+            }"
+          />
+        </div>
+      }
+
+      <!-- Cost ↔ Workmanship — linked inputs spanning both columns (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="md:col-span-2 min-w-0">
           <div
-            class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+            class="rounded-xl border border-primary-200 bg-primary-50/40 p-4 flex flex-col gap-3"
           >
-            <i class="pi pi-calculator"></i>
-            <span>{{ t('productForm.priceFormulaTitle') }}</span>
-          </div>
-          @let fd = formulaDisplay();
-          <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
-                t('productForm.netWeight')
-              }}</span>
-              @if (fd.netWeight !== null && fd.netWeight > 0) {
-                <span class="text-sm font-semibold text-surface-700 formula-value-appear"
-                  >{{ fd.netWeight | number: '1.3-3' }} g</span
-                >
-              } @else {
-                <span class="text-sm text-surface-400">—</span>
-              }
-            </div>
-            <span class="text-sm font-bold text-surface-400">×</span>
-            <span class="text-sm text-surface-400">(</span>
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
-                t('productForm.formulaWorkmanshipTerm')
-              }}</span>
-              @if (fd.workmanship !== null) {
-                <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
-                  fd.workmanship | number: '1.3-3'
-                }}</span>
-              } @else {
-                <span class="text-sm text-surface-400">—</span>
-              }
-            </div>
-            <span class="text-sm font-bold text-surface-400">+</span>
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">
-                {{ t('productForm.formulaFinenessTerm') }}
-                @if (fd.karat) {
-                  &nbsp;<span class="normal-case font-sans">({{ fd.karat }})</span>
+            <!-- Two inputs with visual connector -->
+            <div class="flex items-start gap-3">
+              <!-- Cost input -->
+              <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+                <label for="costInput" class="text-xs font-semibold text-surface-600">
+                  {{ t('productForm.cost') }}
+                </label>
+                <p-inputNumber
+                  inputId="costInput"
+                  [formControl]="costControl"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="3"
+                  [step]="0.001"
+                  class="w-full"
+                  inputStyleClass="w-full"
+                  (onFocus)="onCostFocus()"
+                  (onBlur)="onCostBlur()"
+                />
+                @if (karatFineness() !== null) {
+                  <span class="text-xs text-surface-400 font-mono">
+                    = {{ t('productForm.formulaCostHint') }}
+                  </span>
                 }
-              </span>
-              @if (fd.fineness !== null) {
-                <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
-                  fd.fineness | number: '1.3-3'
+              </div>
+
+              <!-- Visual connector -->
+              <div
+                class="shrink-0 flex flex-col items-center justify-center pt-5 gap-0.5 text-primary-400 select-none"
+              >
+                <i class="pi pi-arrow-right-arrow-left text-base"></i>
+                <span class="text-[10px] text-surface-400 whitespace-nowrap">{{
+                  t('productForm.linkedHint')
                 }}</span>
-              } @else {
-                <span class="text-sm text-surface-400">—</span>
-              }
-            </div>
-            <span class="text-sm text-surface-400">)</span>
-            <span class="text-sm font-bold text-surface-400">×</span>
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
-                t('productForm.goldRate')
-              }}</span>
-              <span class="text-sm text-surface-400 italic">—</span>
-            </div>
-            <span class="text-sm font-bold text-surface-400">×</span>
-            <div class="flex flex-col items-center">
-              <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">{{
-                t('productForm.formulaProfitTerm')
-              }}</span>
-              @if (fd.profitMargin !== null) {
-                <span class="text-sm font-semibold text-surface-700 formula-value-appear"
-                  >% {{ fd.profitMargin | number: '1.0-2' }}</span
-                >
-              } @else {
-                <span class="text-sm text-surface-400 italic">—</span>
-              }
+              </div>
+
+              <!-- Workmanship fee input -->
+              <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+                <label for="workmanship" class="text-xs font-semibold text-surface-600">
+                  {{ t('productForm.workmanship') }}
+                </label>
+                <p-inputNumber
+                  inputId="workmanship"
+                  formControlName="workmanship"
+                  [minFractionDigits]="3"
+                  [maxFractionDigits]="3"
+                  [min]="0"
+                  [max]="99.999"
+                  [step]="0.001"
+                  class="w-full"
+                  inputStyleClass="w-full"
+                />
+                @if (karatFineness() !== null) {
+                  <span class="text-xs text-surface-400 font-mono">
+                    = {{ t('productForm.formulaWorkmanshipHint') }}
+                  </span>
+                }
+                <app-field-errors for="workmanship" [label]="t('productForm.workmanship')" />
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      }
+
+      <!-- Price Formula Visualization (gram bazlı) -->
+      @if (selectedPricingMode() === 'GramBased') {
+        <div class="md:col-span-2 min-w-0">
+          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+            <div
+              class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+            >
+              <i class="pi pi-calculator" aria-hidden="true"></i>
+              <span>{{ t('productForm.priceFormulaTitle') }}</span>
+            </div>
+            @let fd = formulaDisplay();
+            <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.netWeight') }}</span
+                >
+                @if (fd.netWeight !== null && fd.netWeight > 0) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                    >{{ fd.netWeight | number: '1.3-3' }} g</span
+                  >
+                } @else {
+                  <span class="text-sm text-surface-400">—</span>
+                }
+              </div>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <span class="text-sm text-surface-400">(</span>
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.formulaWorkmanshipTerm') }}</span
+                >
+                @if (fd.workmanship !== null) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
+                    fd.workmanship | number: '1.3-3'
+                  }}</span>
+                } @else {
+                  <span class="text-sm text-surface-400">—</span>
+                }
+              </div>
+              <span class="text-sm font-bold text-surface-400">+</span>
+              <div class="flex flex-col items-center">
+                <span class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap">
+                  {{ t('productForm.formulaFinenessTerm') }}
+                  @if (fd.karat) {
+                    &nbsp;<span class="normal-case font-sans">({{ fd.karat }})</span>
+                  }
+                </span>
+                @if (fd.fineness !== null) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">{{
+                    fd.fineness | number: '1.3-3'
+                  }}</span>
+                } @else {
+                  <span class="text-sm text-surface-400">—</span>
+                }
+              </div>
+              <span class="text-sm text-surface-400">)</span>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.goldRate') }}</span
+                >
+                <span class="text-sm text-surface-400 italic">—</span>
+              </div>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.formulaProfitTerm') }}</span
+                >
+                @if (fd.profitMargin !== null) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                    >% {{ fd.profitMargin | number: '1.0-2' }}</span
+                  >
+                } @else {
+                  <span class="text-sm text-surface-400 italic">—</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Fixed Price + Currency (FixedCost mode only) -->
+      @if (selectedPricingMode() === 'FixedCost') {
+        <div class="md:col-span-2 min-w-0 flex flex-col gap-2">
+          <div class="flex gap-2 items-start">
+            <!-- Currency selector -->
+            <div class="w-32 shrink-0 flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-select
+                  inputId="fixedCostCurrency"
+                  formControlName="fixedCostCurrency"
+                  [options]="currencyOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  class="w-full"
+                  appendTo="body"
+                />
+                <label for="fixedCostCurrency">{{ t('productForm.fixedCostCurrency') }}</label>
+              </p-floatlabel>
+              <app-field-errors
+                for="fixedCostCurrency"
+                [label]="t('productForm.fixedCostCurrency')"
+              />
+            </div>
+
+            <!-- Amount input -->
+            <div class="flex-1 flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-inputNumber
+                  inputId="fixedCost"
+                  formControlName="fixedCost"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
+                  [min]="0.001"
+                  [step]="1"
+                  class="w-full"
+                />
+                <label for="fixedCost">{{ t('productForm.fixedCost') }}</label>
+              </p-floatlabel>
+              <app-field-errors for="fixedCost" [label]="t('productForm.fixedCost')" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Price Formula Visualization (FixedCost) -->
+        <div class="md:col-span-2 min-w-0">
+          <div class="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col gap-2">
+            <div
+              class="flex items-center gap-2 text-xs font-semibold text-amber-700 uppercase tracking-wider"
+            >
+              <i class="pi pi-calculator" aria-hidden="true"></i>
+              <span>{{ t('productForm.priceFormulaTitle') }}</span>
+            </div>
+            @let ffd = fixedCostFormulaDisplay();
+            <div class="flex flex-wrap items-end gap-x-2 gap-y-1.5 font-mono mt-1">
+              <!-- Fixed Cost amount -->
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.fixedCost') }}</span
+                >
+                @if (ffd.fixedCost !== null && ffd.fixedCost > 0) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear">
+                    {{ ffd.fixedCost | number: '1.2-2' }}
+                    @if (ffd.currency) {
+                      <span class="font-sans text-xs font-normal text-surface-500">
+                        {{ ffd.currency }}
+                      </span>
+                    }
+                  </span>
+                } @else {
+                  <span class="text-sm text-surface-400">—</span>
+                }
+              </div>
+              <span class="text-sm font-bold text-surface-400">×</span>
+              <!-- Profit Margin -->
+              <div class="flex flex-col items-center">
+                <span
+                  class="text-[9px] text-surface-400 uppercase tracking-wide whitespace-nowrap"
+                  >{{ t('productForm.formulaProfitTerm') }}</span
+                >
+                @if (ffd.profitMargin !== null) {
+                  <span class="text-sm font-semibold text-surface-700 formula-value-appear"
+                    >% {{ ffd.profitMargin | number: '1.0-2' }}</span
+                  >
+                } @else {
+                  <span class="text-sm text-surface-400 italic">—</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- Store -->
       <div class="flex flex-col gap-2">
@@ -287,6 +448,7 @@
             optionLabel="name"
             optionValue="id"
             class="w-full"
+            appendTo="body"
           />
           <label for="storeId">{{ t('productForm.store') }}</label>
         </p-floatlabel>
@@ -323,6 +485,7 @@
             optionLabel="label"
             optionValue="value"
             class="w-full"
+            appendTo="body"
           />
           <label for="state">{{ t('productForm.status') }}</label>
         </p-floatlabel>

@@ -1,12 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import {
   CategoryDto,
+  PricingMode,
   ProductsClient,
+  StoreDto,
   StoresClient,
   TenantCategorySettingsClient,
-  StoreDto,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
@@ -128,5 +128,14 @@ export class LookupDataService {
   getTenantCategoryMargin(categoryId: number): number | null {
     const setting = this.tenantCategorySettings().find((s) => s.categoryId === categoryId);
     return setting?.profitMargin ?? null;
+  }
+
+  /**
+   * Get the default pricing mode for a category from tenant settings.
+   * Returns 'GramBased' if no setting exists.
+   */
+  getTenantCategoryDefaultPricingMode(categoryId: number): PricingMode {
+    const setting = this.tenantCategorySettings().find((s) => s.categoryId === categoryId);
+    return setting?.defaultPricingMode ?? 'GramBased';
   }
 }

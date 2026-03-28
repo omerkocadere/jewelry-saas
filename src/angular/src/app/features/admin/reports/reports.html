@@ -55,8 +55,13 @@
 
     <!-- Charts (2 Column Grid on Large Screens) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-      <!-- Purity Distribution Chart -->
-      @if (purityChartConfig(); as config) {
+      <!-- Gold Purity Distribution Chart -->
+      @if (goldPurityChartConfig(); as config) {
+        <app-chart-card [config]="config" />
+      }
+
+      <!-- Silver Purity Distribution Chart -->
+      @if (silverPurityChartConfig(); as config) {
         <app-chart-card [config]="config" />
       }
 
@@ -83,16 +88,16 @@
 
       <!-- All Tables (Side by Side on Large Screens) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Purity Table -->
+        <!-- Gold Purity Table -->
         <p-card>
           <ng-template #header>
             <div class="p-4 pb-0">
               <h4 class="text-base font-semibold text-slate-700 m-0">
-                {{ t('reports.tableByPurity') }}
+                {{ t('reports.tableByGoldPurity') }}
               </h4>
             </div>
           </ng-template>
-          <p-table [value]="purityTableData()" sortField="purity" [sortOrder]="1">
+          <p-table [value]="goldPurityTableData()" sortField="purity" [sortOrder]="1">
             <ng-template #header>
               <tr>
                 <th scope="col" pSortableColumn="purity">
@@ -101,8 +106,8 @@
                 <th scope="col" class="text-right" pSortableColumn="productCount">
                   {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
                 </th>
-                <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-                  {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
+                <th scope="col" class="text-right" pSortableColumn="pureMetalGrams">
+                  {{ t('reports.columnPureGold') }} <p-sortIcon field="pureMetalGrams" />
                 </th>
               </tr>
             </ng-template>
@@ -110,13 +115,13 @@
               <tr>
                 <td>{{ item.purityLabel }}</td>
                 <td class="text-right">{{ item.productCount }}</td>
-                <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
+                <td class="text-right">{{ item.pureMetalGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #footer>
               <tr class="font-bold bg-slate-50">
                 <td>{{ t('common.total') }}</td>
-                <td class="text-right">{{ report()!.totalProducts }}</td>
+                <td class="text-right">{{ goldPurityTotalProducts() }}</td>
                 <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
@@ -129,6 +134,55 @@
             </ng-template>
           </p-table>
         </p-card>
+
+        <!-- Silver Purity Table (only shown when silver products exist) -->
+        @if (silverPurityTableData().length > 0) {
+          <p-card>
+            <ng-template #header>
+              <div class="p-4 pb-0">
+                <h4 class="text-base font-semibold text-slate-700 m-0">
+                  {{ t('reports.tableBySilverPurity') }}
+                </h4>
+              </div>
+            </ng-template>
+            <p-table [value]="silverPurityTableData()" sortField="purity" [sortOrder]="1">
+              <ng-template #header>
+                <tr>
+                  <th scope="col" pSortableColumn="purity">
+                    {{ t('reports.columnPurity') }} <p-sortIcon field="purity" />
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="productCount">
+                    {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="pureMetalGrams">
+                    {{ t('reports.columnPureSilver') }} <p-sortIcon field="pureMetalGrams" />
+                  </th>
+                </tr>
+              </ng-template>
+              <ng-template #body let-item>
+                <tr>
+                  <td>{{ item.purityLabel }}</td>
+                  <td class="text-right">{{ item.productCount }}</td>
+                  <td class="text-right">{{ item.pureMetalGrams | number: '1.3-3' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #footer>
+                <tr class="font-bold bg-slate-50">
+                  <td>{{ t('common.total') }}</td>
+                  <td class="text-right">{{ silverPurityTotalProducts() }}</td>
+                  <td class="text-right">{{ report()!.totalPureSilverGrams | number: '1.3-3' }}</td>
+                </tr>
+              </ng-template>
+              <ng-template #emptymessage>
+                <tr>
+                  <td colspan="3" class="text-center text-slate-500 py-4">
+                    {{ t('reports.noDataFound') }}
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </p-card>
+        }
 
         <!-- Category Table -->
         <p-card>
@@ -151,6 +205,9 @@
                 <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
                   {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
                 </th>
+                <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
+                  {{ t('reports.columnPureSilver') }} <p-sortIcon field="pureSilverGrams" />
+                </th>
               </tr>
             </ng-template>
             <ng-template #body let-item>
@@ -158,6 +215,7 @@
                 <td>{{ item.categoryName }}</td>
                 <td class="text-right">{{ item.productCount }}</td>
                 <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
+                <td class="text-right">{{ item.pureSilverGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #footer>
@@ -165,11 +223,12 @@
                 <td>{{ t('common.total') }}</td>
                 <td class="text-right">{{ report()!.totalProducts }}</td>
                 <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
+                <td class="text-right">{{ report()!.totalPureSilverGrams | number: '1.3-3' }}</td>
               </tr>
             </ng-template>
             <ng-template #emptymessage>
               <tr>
-                <td colspan="3" class="text-center text-slate-500 py-4">
+                <td colspan="4" class="text-center text-slate-500 py-4">
                   {{ t('reports.noDataFound') }}
                 </td>
               </tr>
@@ -199,6 +258,9 @@
                   <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
                     {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
                   </th>
+                  <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
+                    {{ t('reports.columnPureSilver') }} <p-sortIcon field="pureSilverGrams" />
+                  </th>
                 </tr>
               </ng-template>
               <ng-template #body let-item>
@@ -206,6 +268,7 @@
                   <td>{{ item.storeName }}</td>
                   <td class="text-right">{{ item.productCount }}</td>
                   <td class="text-right">{{ item.pureGoldGrams | number: '1.3-3' }}</td>
+                  <td class="text-right">{{ item.pureSilverGrams | number: '1.3-3' }}</td>
                 </tr>
               </ng-template>
               <ng-template #footer>
@@ -213,11 +276,12 @@
                   <td>{{ t('common.total') }}</td>
                   <td class="text-right">{{ report()!.totalProducts }}</td>
                   <td class="text-right">{{ report()!.totalPureGoldGrams | number: '1.3-3' }}</td>
+                  <td class="text-right">{{ report()!.totalPureSilverGrams | number: '1.3-3' }}</td>
                 </tr>
               </ng-template>
               <ng-template #emptymessage>
                 <tr>
-                  <td colspan="3" class="text-center text-slate-500 py-4">
+                  <td colspan="4" class="text-center text-slate-500 py-4">
                     {{ t('reports.noDataFound') }}
                   </td>
                 </tr>

@@ -21,6 +21,8 @@
     }
   </app-page-header>
 
+  <app-exchange-rate-bar />
+
   <!-- Compact Filter Bar: Fixed Grid Layout -->
   <form [formGroup]="filterForm">
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
@@ -235,6 +237,15 @@
                 <p-sortIcon field="netWeight" />
               </div>
             </th>
+            <th scope="col">
+              {{ t('productList.columnFixedCost') }}
+            </th>
+            <th pSortableColumn="profitMargin" scope="col">
+              <div class="flex items-center gap-2">
+                {{ t('productList.columnProfitMargin') }}
+                <p-sortIcon field="profitMargin" />
+              </div>
+            </th>
             <th pSortableColumn="price" scope="col">
               <div class="flex items-center gap-2">
                 {{ t('productList.columnPrice') }}
@@ -282,7 +293,13 @@
               }
             </td>
             <td class="font-mono font-semibold">{{ product.code }}</td>
-            <td>{{ product.purity }}</td>
+            <td>
+              @if (product.pricingMode === 'FixedCost') {
+                <p-tag [value]="t('productForm.pricingModeFixedCost')" severity="warn" />
+              } @else {
+                {{ product.purity ?? '—' }}
+              }
+            </td>
             <td>
               <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
             </td>
@@ -300,6 +317,16 @@
             </td>
             <td>{{ product.grossWeight }}</td>
             <td>{{ product.netWeight }}</td>
+            <td>
+              @if (product.fixedCost != null) {
+                <span class="whitespace-nowrap">{{
+                  product.fixedCost | appCurrency: $any(product.fixedCostCurrency)
+                }}</span>
+              } @else {
+                <span>—</span>
+              }
+            </td>
+            <td>{{ product.profitMargin }}%</td>
             <td>
               @if (product.price === 0) {
                 <span>{{ t('productList.priceError') }}</span>
@@ -343,7 +370,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 13 : 12" class="text-center">
+            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 15 : 14" class="text-center">
               <div class="p-4">
                 <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
                 <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>
@@ -449,7 +476,14 @@
                   </div>
                   <div class="flex items-center gap-2 text-xs text-surface-500">
                     <span class="truncate font-medium">{{ product.categoryName || '-' }}</span>
-                    @if (product.purity) {
+                    @if (product.pricingMode === 'FixedCost') {
+                      <span class="w-1 h-1 rounded-full bg-surface-300 shrink-0"></span>
+                      <p-tag
+                        [value]="t('productForm.pricingModeFixedCost')"
+                        severity="warn"
+                        styleClass="text-[10px] py-0 px-1"
+                      />
+                    } @else if (product.purity) {
                       <span class="w-1 h-1 rounded-full bg-surface-300 shrink-0"></span>
                       <span class="shrink-0">{{ product.purity }}</span>
                     }

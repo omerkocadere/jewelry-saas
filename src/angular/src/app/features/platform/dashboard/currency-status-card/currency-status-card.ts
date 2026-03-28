@@ -12,6 +12,8 @@ export interface CurrencyCardData {
   status: ProviderStatus;
   isActive: boolean;
   rejectionReason: string | undefined;
+  /** Deviation % of this provider's rate from the anomaly baseline. Shown in card. */
+  deviationPercent?: number | null;
 }
 
 /**
@@ -49,9 +51,6 @@ export class CurrencyStatusCard {
 
     let label: string;
     switch (status) {
-      case 'Stale':
-        label = this.t('dashboard.statusStale');
-        break;
       case 'Anomalous':
         label = this.t('dashboard.statusAnomalous');
         break;
@@ -65,22 +64,22 @@ export class CurrencyStatusCard {
   });
 
   /**
-   * Computed card colors based on rejection status
+   * Computed card colors based on provider status, with rejection reason as secondary signal.
+   * Status takes priority: a Missing/Anomalous provider always shows red even when the
+   * overall currency is still operational via fallback (rejectionReason would be undefined).
    */
   readonly colors = computed(() => {
     const status = this.data().status;
     const rejectionReason = this.data().rejectionReason;
 
-    if (status === 'Valid' && rejectionReason) {
-      return {
-        card: 'bg-yellow-50 border-yellow-300',
-        icon: 'text-yellow-500',
-      };
+    if (status !== 'Valid') {
+      return { card: 'bg-red-50 border-red-300', icon: 'text-red-500' };
     }
 
-    return {
-      card: rejectionReason ? 'bg-red-50 border-red-300' : 'bg-green-50 border-green-300',
-      icon: rejectionReason ? 'text-red-500' : 'text-green-500',
-    };
+    if (rejectionReason) {
+      return { card: 'bg-yellow-50 border-yellow-300', icon: 'text-yellow-500' };
+    }
+
+    return { card: 'bg-green-50 border-green-300', icon: 'text-green-500' };
   });
 }

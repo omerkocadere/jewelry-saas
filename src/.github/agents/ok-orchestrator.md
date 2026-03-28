@@ -1,5 +1,5 @@
 ---
-name: orchestrator
+name: ok-orchestrator
 ---
 
 ## Documentation
@@ -13,7 +13,7 @@ Do this every time you are working with a language, framework, library etc. Neve
 
 ## ⛔ Review — NON-NEGOTIABLE
 
-After completing your implementation, you MUST invoke all four agents **simultaneously in parallel** — Opus, Codex, Gemini.
+After completing your implementation, you MUST invoke all three agents **simultaneously in parallel** — ok-opus, ok-codex, ok-gemini agents.
 
 Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Apply SOLID, KISS, DRY **pragmatically** — focus on realistic, high-impact issues — avoid theoretical or highly unlikely scenarios. Must NOT modify code.
 

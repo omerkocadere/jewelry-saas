@@ -91,8 +91,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("BuyingPrice")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("decimal(18,6)");
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
@@ -109,10 +109,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<decimal>("SellingPrice")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("decimal(18,6)");
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("QueryDate");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("QueryDate"), new[] { "Provider", "CurrencyCode", "BuyingPrice", "SellingPrice" });
 
                     b.HasIndex("Provider", "CurrencyCode", "QueryDate");
 
@@ -256,8 +260,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int?>("FixedCostCurrency")
-                        .HasColumnType("int");
+                    b.Property<int>("FixedCostCurrency")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 3)
@@ -295,8 +301,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
-                    b.Property<int?>("Purity")
-                        .HasColumnType("int");
+                    b.Property<int>("Purity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ShortCode")
                         .IsRequired()
@@ -318,8 +326,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<decimal?>("Workmanship")
-                        .HasPrecision(5, 3)
-                        .HasColumnType("decimal(5,3)");
+                        .HasPrecision(8, 3)
+                        .HasColumnType("decimal(8,3)");
 
                     b.HasKey("Id");
 
@@ -652,7 +660,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("PreferredCurrency")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasDefaultValue(1);
 
                     b.HasKey("Id");
 

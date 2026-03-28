@@ -1,12 +1,11 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { HttpStatusCode } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   DashboardClient,
-  HealthClient,
   DashboardStatisticsDto,
-  HealthDto,
+  ExchangeRatesClient,
+  ExchangeRateStatusDto,
   HealthStatus,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -27,8 +26,7 @@ import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { interval, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { interval } from 'rxjs';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
   ProviderCurrencyCardComponent,
@@ -70,7 +68,7 @@ interface HealthStatusDisplay {
 })
 export class Dashboard {
   private readonly dashboardClient = inject(DashboardClient);
-  private readonly healthClient = inject(HealthClient);
+  private readonly exchangeRatesClient = inject(ExchangeRatesClient);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
@@ -87,25 +85,10 @@ export class Dashboard {
     stream: () => this.dashboardClient.getDashboardStatistics(),
   });
 
-  // Health monitoring - rxResource (simplified, no unnecessary params wrapper)
-  private readonly healthResource = rxResource<HealthDto | null, number>({
+  // Exchange rate status (health + rates) - always returns 200
+  private readonly healthResource = rxResource<ExchangeRateStatusDto, number>({
     params: () => this.refreshHealthTrigger(),
-    stream: () =>
-      this.healthClient.getHealth().pipe(
-        catchError((err) => {
-          // Backend may return 503 with valid HealthDto (Degraded status)
-          if (
-            err.status === HttpStatusCode.ServiceUnavailable &&
-            err.result &&
-            typeof err.result === 'object'
-          ) {
-            return of(err.result as HealthDto);
-          }
-          // For other errors, return null (skeleton shown)
-          console.warn('Health check failed:', err);
-          return of(null);
-        }),
-      ),
+    stream: () => this.exchangeRatesClient.getExchangeRateStatus(),
   });
 
   // Expose resource data as computed signals
@@ -247,44 +230,34 @@ export class Dashboard {
   });
 
   readonly haremCurrencies = computed<CurrencyCardData[]>(() => {
-    const health = this.health();
-    if (!health?.gold) return [];
+    const data = this.health();
+    if (!data) return [];
 
-    return [
-      {
-        name: this.t('dashboard.gold'),
-        code: 'XAU/TRY',
-        rate: health.gold.haremRate ?? undefined,
-        status: health.gold.haremStatus,
-        isActive: health.gold.preferredProvider === 'Harem',
-        rejectionReason: health.gold.rejectionReason ?? undefined,
-      },
-      {
-        name: this.t('dashboard.dollar'),
-        code: 'USD/TRY',
-        rate: health.usd?.haremRate ?? undefined,
-        status: health.usd?.haremStatus ?? 'Missing',
-        isActive: health.usd?.preferredProvider === 'Harem',
-        rejectionReason: health.usd?.rejectionReason ?? undefined,
-      },
-    ];
+    return data.allRates.map((item) => ({
+      name: item.pair,
+      code: item.pair,
+      rate: item.harem.rate ?? undefined,
+      status: item.harem.status,
+      isActive: !item.isFallback,
+      rejectionReason: item.rejectionReason ?? undefined,
+      deviationPercent: item.harem.deviationPercent ?? undefined,
+    }));
   });
 
   readonly altinkaynakCurrencies = computed<CurrencyCardData[]>(() => {
-    const health = this.health();
-    if (!health?.gold) return [];
+    const data = this.health();
+    if (!data) return [];
 
-    // Altinkaynak only provides Gold (XAU/TRY), not USD
-    return [
-      {
-        name: this.t('dashboard.gold'),
-        code: 'XAU/TRY',
-        rate: health.gold.altinkaynakRate ?? undefined,
-        status: health.gold.altinkaynakStatus,
-        isActive: health.gold.preferredProvider === 'Altinkaynak',
-        rejectionReason: health.gold.rejectionReason ?? undefined,
-      },
-    ];
+    return data.allRates.map((item) => ({
+      name: item.pair,
+      code: item.pair,
+      rate: item.altinkaynak.rate ?? undefined,
+      status: item.altinkaynak.status,
+      isActive: item.isFallback,
+      rejectionReason:
+        item.altinkaynak.status === 'Valid' ? undefined : (item.rejectionReason ?? undefined),
+      deviationPercent: item.altinkaynak.deviationPercent ?? undefined,
+    }));
   });
 
   readonly providers = computed<ProviderCurrencyData[]>(() => [
@@ -293,14 +266,12 @@ export class Dashboard {
       icon: 'pi-building',
       iconColor: 'text-amber-600',
       currencies: this.haremCurrencies(),
-      colSpan: 2,
     },
     {
       name: 'Altınkaynak',
       icon: 'pi-building',
       iconColor: 'text-blue-600',
       currencies: this.altinkaynakCurrencies(),
-      colSpan: 1,
     },
   ]);
 

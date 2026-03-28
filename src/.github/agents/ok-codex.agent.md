@@ -1,6 +1,6 @@
 ---
-name: sonnet
-model: Claude Sonnet 4.6 (copilot)
+name: ok-codex
+model: GPT-5.4 (copilot)
 ---
 
 Make sure the code applies the latest syntax and best practices for .NET 10, C# 14, and Angular v21.

@@ -1,6 +1,6 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -8,13 +8,13 @@ import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
-import { KARAT_OPTIONS, getKaratFineness } from '@features/products/product-list/product-helpers';
+import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { throwError } from 'rxjs';
+import { EMPTY, filter, switchMap, throwError } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -27,10 +27,11 @@ import { throwError } from 'rxjs';
 type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly' | 'active';
 
 interface DetailItem {
-  type: 'text' | 'currency' | 'weight' | 'pure-gold';
+  type: 'text' | 'currency' | 'weight' | 'pure-metal';
   label: string;
   value: string | number | null;
   currencyCode?: DisplayCurrency;
+  provider?: string | null;
 }
 
 @Component({
@@ -74,17 +75,12 @@ export class ProductDetail {
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
-  // rxResource for async product data loading (Angular v21 best practice)
-  // Automatically manages loading state, error handling, and reactivity
   private readonly productResource = rxResource({
-    params: () => ({ code: this.effectiveShortCode() }),
-    stream: ({ params }) => {
-      // Only fetch if shortCode is valid
-      if (!params.code) {
-        return throwError(() => new Error(this.t('productDetail.invalidCode')));
-      }
-      return this.client.getByShortCode(params.code);
-    },
+    params: () => this.effectiveShortCode(),
+    stream: ({ params }) =>
+      params
+        ? this.client.getByShortCode(params)
+        : throwError(() => new Error(this.t('productDetail.invalidCode'))),
   });
 
   // Exposed reactive state from resource
@@ -104,29 +100,37 @@ export class ProductDetail {
     const p = this.product();
     if (!p) return [];
 
-    const karatLabel = KARAT_OPTIONS.find((k) => k.value === p.purity)?.label ?? `${p.purity}`;
-
     const details: DetailItem[] = [
       { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
       { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
-      { type: 'text', label: this.t('productDetail.purity'), value: karatLabel },
-      {
-        type: 'currency',
-        label: this.t('productDetail.exchangeRate'),
-        value: p.goldRateDisplay ?? null,
-        currencyCode: p.currencyCode,
-      },
-      { type: 'weight', label: this.t('productDetail.weight'), value: p.grossWeight },
-      { type: 'weight', label: this.t('productDetail.netWeight'), value: p.netWeight },
     ];
 
-    // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-    if (this.showAdminFeatures()) {
-      details.push({
-        type: 'pure-gold',
-        label: this.t('productDetail.fineGoldWeight'),
-        value: getKaratFineness(p.purity) * p.netWeight,
-      });
+    if (p.pricingMode !== 'FixedCost') {
+      const karatLabel = getKaratLabel(p.purity);
+      details.push(
+        { type: 'text', label: this.t('productDetail.purity'), value: karatLabel },
+        {
+          type: 'currency',
+          label: this.t('productDetail.exchangeRate'),
+          value: p.metalRateDisplay ?? null,
+          currencyCode: p.currencyCode ?? undefined,
+          provider: p.metalRateProvider ?? null,
+        },
+        { type: 'weight', label: this.t('productDetail.weight'), value: p.grossWeight ?? null },
+        { type: 'weight', label: this.t('productDetail.netWeight'), value: p.netWeight ?? null },
+      );
+
+      // Show pure gold content only to the product owner admin; do not expose raw material data to customers
+      if (this.showAdminFeatures() && p.purity !== 'None' && p.netWeight != null) {
+        details.push({
+          type: 'pure-metal',
+          label:
+            p.metalType === 'Gold'
+              ? this.t('productDetail.fineGoldWeight')
+              : this.t('productDetail.fineSilverWeight'),
+          value: getKaratFineness(p.purity) * p.netWeight,
+        });
+      }
     }
 
     return details;
@@ -156,7 +160,7 @@ export class ProductDetail {
 
   // Always equal to images count so PrimeNG never enables the scroll pager.
   readonly galleriaNumVisible = computed(() => this.images().length);
-  readonly galleriaPassThrough = computed(() => ({
+  readonly galleriaPassThrough = {
     root: {
       class: 'w-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-white/10',
     },
@@ -172,7 +176,7 @@ export class ProductDetail {
       class:
         'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
-  }));
+  };
 
   // Responsive options also keep numVisible === images.length so scroll is never triggered.
   readonly galleriaResponsiveOptions = computed(() => [
@@ -181,17 +185,27 @@ export class ProductDetail {
   ]);
 
   constructor() {
+    // Re-fetch on reopen when shortCode hasn't changed (params-change fetches are handled
+    // automatically by rxResource; isLoading() guard prevents double-fetching when both
+    // shortCode and visible change simultaneously).
+    toObservable(this.visibleResolved)
+      .pipe(filter(Boolean), takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.productResource.isLoading()) this.productResource.reload();
+      });
+
     // Passively listen for barcode scanner input (HID keyboard: rapid single-char
-    // keydowns terminated by Enter). The active guard disables processing in drawer
-    // mode so embedded uses are not affected by scanner events.
-    this.barcodeScanner
-      .scans$(
-        false,
-        computed(() => !this.drawerMode() && !this.createOrEditDialogVisible()),
+    // keydowns terminated by Enter). Suspended in drawer mode or while a dialog is
+    // open — switchMap re-subscribes on resume, so the scan buffer starts fresh.
+    const scanActive = computed(() => !this.drawerMode() && !this.createOrEditDialogVisible());
+    toObservable(scanActive)
+      .pipe(
+        switchMap((active) => (active ? this.barcodeScanner.scans$() : EMPTY)),
+        takeUntilDestroyed(),
       )
-      .pipe(takeUntilDestroyed())
       .subscribe((code) => {
         this.scannedCode.set(code);
+        this.productResource.reload(); // force re-fetch even if same code was scanned again
         this.location.replaceState('/product/' + code);
       });
   }
@@ -204,15 +218,6 @@ export class ProductDetail {
     this.productResource.reload();
   }
 
-  /**
-   * Closes the drawer. When used as a standalone route (e.g. /product/:shortCode),
-   * also navigates back in browser history so the user is not left on a blank page.
-   */
-  /**
-   * Closes the drawer by setting visible to false.
-   * hide() alone doesn't emit visibleChange, causing Angular to re-open the drawer.
-   * Backdrop animation is disabled via CSS so this is instant.
-   */
   close(): void {
     this.navigateOnClose();
   }
@@ -223,16 +228,14 @@ export class ProductDetail {
   }
 
   private navigateOnClose(): void {
-    if (!this.drawerMode()) {
-      // Page mode: navigate back if there is SPA history, otherwise go home.
-      if (globalThis.history.length > 1) {
-        this.location.back();
-      } else {
-        this.router.navigate(['/home']);
-      }
-    } else {
+    if (this.drawerMode()) {
       // Drawer mode: just hide — parent component controls the URL.
       this.visible.set(false);
+    } else if (globalThis.history.length > 1) {
+      // Page mode: navigate back if there is SPA history, otherwise go home.
+      this.location.back();
+    } else {
+      this.router.navigate(['/home']);
     }
   }
 

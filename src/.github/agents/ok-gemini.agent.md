@@ -1,5 +1,5 @@
 ---
-name: gemini
+name: ok-gemini
 model: Gemini 3.1 Pro (Preview) (copilot)
 ---
 

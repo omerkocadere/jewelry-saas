@@ -8,7 +8,7 @@ public static class ExchangeRateErrors
     /// <summary>
     /// Gold rate validation succeeded technically, but the result was rejected for business use
     /// (Harem data is stale or anomalous, and no valid Altinkaynak fallback is available —
-    /// <see cref="CurrencyValidationResult.IsValidForOperations"/> is false).
+    /// <see cref="KuyumSmart.Application.ExchangeRates.GetStatus.RateItem.Price"/> is null).
     /// </summary>
     public static readonly Error InvalidData = Error.Problem(
         "ExchangeRate.Query.InvalidData",

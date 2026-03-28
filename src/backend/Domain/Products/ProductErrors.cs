@@ -53,9 +53,9 @@ public static class ProductErrors
         "Fixed cost is required when pricing mode is FixedCost."
     );
 
-    public static readonly Error MetalRateFieldsRequired = Error.Validation(
-        "Product.Pricing.MetalRateFieldsRequired",
-        "Purity, gross weight, net weight, and workmanship are required when pricing mode is MetalRate."
+    public static readonly Error GramBasedFieldsRequired = Error.Validation(
+        "Product.Pricing.GramBasedFieldsRequired",
+        "Purity, gross weight, net weight, and workmanship are required when pricing mode is GramBased."
     );
 
     public static readonly Error CategoryNotFound = Error.NotFound(

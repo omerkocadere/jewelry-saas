@@ -13,6 +13,9 @@ internal static class InfrastructureServicesExtensions
     internal static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
         // Exchange rate service (V_Rates business logic in C#)
+        // HybridCache deduplicates concurrent DB queries: all requests within SnapshotCacheTtlSeconds
+        // share one snapshot. The service stays Scoped (DbContext dependency); HybridCache is Singleton.
+        services.AddHybridCache();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
         // Short code encoding/decoding service (Sqids)

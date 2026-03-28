@@ -21,7 +21,7 @@ public class Settings : EndpointGroupBase
     [EndpointName(nameof(UpdateCurrency))]
     [EndpointSummary("Update the tenant's preferred display currency")]
     [EndpointDescription(
-        "Sets the currency in which product prices are displayed to this tenant's users. Prices are always calculated internally in TRY; this setting controls display conversion."
+        "Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly in the chosen currency using direct exchange rates."
     )]
     private static async Task<IResult> UpdateCurrency(ISender sender, UpdateTenantCurrencyCommand request)
     {

@@ -40,7 +40,7 @@ export class KioskComponent {
     //   after 800 ms. If a new scan arrives before 800 ms, switchMap automatically
     //   cancels the previous timer and restarts. No setTimeout tracking needed.
     this.barcodeScanner
-      .scans$(true)
+      .scans$({ intercept: true })
       .pipe(
         tap((code) => {
           if (isDevMode()) console.log('[Kiosk] scanned:', code);

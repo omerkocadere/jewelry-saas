@@ -2,12 +2,18 @@
   <div class="flex items-center justify-between mb-2">
     <div class="flex items-center gap-2">
       <i [class]="'pi pi-circle-fill text-xs ' + colors().icon"></i>
-      <span class="font-medium text-sm text-slate-700">{{ data().name }} ({{ data().code }})</span>
+      <span class="font-medium text-sm text-slate-700">{{ data().name }}</span>
     </div>
     <p-tag
       [value]="statusInfo().label"
       [severity]="statusInfo().severity"
-      [icon]="data().rejectionReason ? 'pi pi-times-circle' : 'pi pi-check-circle'"
+      [icon]="
+        data().status !== 'Valid'
+          ? 'pi pi-times-circle'
+          : data().rejectionReason
+            ? 'pi pi-exclamation-circle'
+            : 'pi pi-check-circle'
+      "
       class="text-xs"
     />
   </div>
@@ -34,19 +40,30 @@
         </div>
       }
 
+      <!-- Deviation Percent -->
+      @let devPct = data().deviationPercent;
+      @if (devPct != null) {
+        <div class="flex items-center justify-between text-slate-600">
+          <span class="font-medium flex items-center gap-1">
+            <i class="pi pi-chart-bar text-xs"></i>
+            {{ t('dashboard.deviation') }}:
+          </span>
+          <span
+            [class]="
+              devPct > 5 || devPct < -5
+                ? 'font-semibold text-amber-600'
+                : 'font-semibold text-slate-700'
+            "
+          >
+            {{ (devPct >= 0 ? '+' : '') + devPct.toFixed(2) }}%
+          </span>
+        </div>
+      }
+
       <!-- Last Query Time -->
-      <div
-        class="flex justify-between pt-1 border-t border-slate-200 text-slate-700"
-        [class.text-amber-600]="data().status === 'Stale'"
-        [class.font-semibold]="data().status === 'Stale'"
-      >
-        <span class="font-medium flex items-center gap-1">
-          @if (data().status === 'Stale') {
-            <i class="pi pi-exclamation-triangle text-xs"></i>
-          }
-          {{ t('dashboard.queryTime') }}:
-        </span>
-        <span>{{ data().rate!.queryDate | date: 'medium' }}</span>
+      <div class="flex justify-between gap-x-2 pt-1 border-t border-slate-200 text-slate-700">
+        <span class="font-medium flex items-center"> {{ t('dashboard.queryTime') }}: </span>
+        <span class="ms-auto text-right">{{ data().rate!.queryDate | date: 'medium' }}</span>
       </div>
     } @else {
       <p class="text-slate-500 font-medium italic">{{ t('dashboard.dataWaiting') }}</p>

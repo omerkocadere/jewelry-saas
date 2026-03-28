@@ -17,22 +17,38 @@
   </ng-template>
 
   <form [formGroup]="editForm" (ngSubmit)="onSave()">
-    <div class="flex flex-col gap-2">
-      <label for="profitMargin" class="text-surface-900">
-        {{ t('categorySettings.editLabel') }}
-      </label>
-      <p-inputNumber
-        id="profitMargin"
-        formControlName="profitMargin"
-        [min]="0"
-        [minFractionDigits]="2"
-        [maxFractionDigits]="2"
-        suffix="%"
-        placeholder="0.00"
-        [showButtons]="true"
-        [step]="0.5"
-        inputStyleClass="w-full"
-      />
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
+        <label for="profitMargin" class="text-surface-900">
+          {{ t('categorySettings.editLabel') }}
+        </label>
+        <p-inputNumber
+          id="profitMargin"
+          formControlName="profitMargin"
+          [min]="0"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          suffix="%"
+          placeholder="0.00"
+          [showButtons]="true"
+          [step]="0.5"
+          inputStyleClass="w-full"
+        />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label for="defaultPricingMode" class="text-surface-900">
+          {{ t('categorySettings.defaultPricingMode') }}
+        </label>
+        <p-select
+          inputId="defaultPricingMode"
+          formControlName="defaultPricingMode"
+          [options]="pricingModeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+        />
+      </div>
     </div>
 
     <p-message severity="warn" icon="pi pi-exclamation-triangle" class="mt-4">
