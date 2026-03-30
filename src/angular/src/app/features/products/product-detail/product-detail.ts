@@ -4,6 +4,7 @@ import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
@@ -65,6 +66,7 @@ export class ProductDetail {
 
   private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
+  private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
@@ -263,5 +265,45 @@ export class ProductDetail {
     this.productResource.reload();
     // Notify parent (e.g. product-list) so it can reload the table too
     this.productSaved.emit();
+  }
+
+  confirmMarkAsSold(): void {
+    const p = this.product();
+    if (!p) return;
+
+    this.confirmationHelper.confirmAction(() => this.client.markAsSold(p.id), {
+      header: this.t('productDetail.markAsSold'),
+      message: this.t('productDetail.confirmMarkAsSold'),
+      severity: 'success',
+      acceptLabel: this.t('productDetail.markAsSold'),
+      acceptIcon: 'pi pi-tag',
+      acceptSeverity: 'success',
+      successMessage: this.t('productDetail.markAsSoldSuccess'),
+      messageHeader: this.t('productDetail.markAsSold'),
+      onSuccess: () => {
+        this.productResource.reload();
+        this.productSaved.emit();
+      },
+    });
+  }
+
+  confirmMarkAsAvailable(): void {
+    const p = this.product();
+    if (!p) return;
+
+    this.confirmationHelper.confirmAction(() => this.client.markAsAvailable(p.id), {
+      header: this.t('productDetail.markAsAvailable'),
+      message: this.t('productDetail.confirmMarkAsAvailable'),
+      severity: 'warn',
+      acceptLabel: this.t('productDetail.markAsAvailable'),
+      acceptIcon: 'pi pi-replay',
+      acceptSeverity: 'warn',
+      successMessage: this.t('productDetail.markAsAvailableSuccess'),
+      messageHeader: this.t('productDetail.markAsAvailable'),
+      onSuccess: () => {
+        this.productResource.reload();
+        this.productSaved.emit();
+      },
+    });
   }
 }

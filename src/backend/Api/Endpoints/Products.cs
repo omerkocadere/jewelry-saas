@@ -9,6 +9,8 @@ using KuyumSmart.Application.Products.GetByShortCode;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
 using KuyumSmart.Application.Products.GetProducts;
+using KuyumSmart.Application.Products.MarkAsAvailable;
+using KuyumSmart.Application.Products.MarkAsSold;
 using KuyumSmart.Application.Products.PermanentDeleteProduct;
 using KuyumSmart.Application.Products.RestoreProduct;
 using KuyumSmart.Application.Products.UpdateProduct;
@@ -96,6 +98,21 @@ public class Products : EndpointGroupBase
             .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        // State transition endpoints
+        groupBuilder
+            .MapPatch(MarkAsSold, "{id:int}/sold")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in Active state
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPatch(MarkAsAvailable, "{id:int}/available")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in Sold state
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
@@ -190,5 +207,23 @@ public class Products : EndpointGroupBase
             bytes => Results.File(bytes, ApplicationPdf, $"qr-labels-{DateTime.UtcNow:yyyyMMdd-HHmmss}.pdf"),
             CustomResults.Problem
         );
+    }
+
+    [EndpointSummary("Mark product as sold")]
+    [EndpointDescription("Transitions an Active product to Sold state. Only applicable to Active products.")]
+    private static async Task<IResult> MarkAsSold(ISender sender, int id)
+    {
+        var result = await sender.Send(new MarkAsSoldCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Mark sold product as available again")]
+    [EndpointDescription(
+        "Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned."
+    )]
+    private static async Task<IResult> MarkAsAvailable(ISender sender, int id)
+    {
+        var result = await sender.Send(new MarkAsAvailableCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 }

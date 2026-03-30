@@ -238,7 +238,7 @@ export const appConfig: ApplicationConfig = {
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
         missingHandler: {
-          useFallbackTranslation: true,
+          useFallbackTranslation: false,
         },
       },
       loader: TranslocoHttpLoader,

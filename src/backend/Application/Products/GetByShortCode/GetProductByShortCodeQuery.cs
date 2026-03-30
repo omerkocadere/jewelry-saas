@@ -55,8 +55,9 @@ internal sealed class GetProductByShortCodeQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
         }
 
-        // 3. State Validation: Only Draft and Active products can be returned to frontend
-        if (dto.State is not (ProductState.Draft or ProductState.Active))
+        // 3. State Validation: Draft, Active, and Sold products can be returned to frontend.
+        // Archived and Deleted products are not accessible via QR code.
+        if (dto.State is not (ProductState.Draft or ProductState.Active or ProductState.Sold))
         {
             logger.LogInformation(
                 "Product {ProductId} in state {State} cannot be accessed via QR code. ShortCode: {ShortCode}",
@@ -149,7 +150,9 @@ internal sealed class GetProductByShortCodeQueryHandler(
             return true;
 
         // More readable logic with pattern matching
-        return dto is { State: ProductState.Active, IsPublic: true, TenantAllowPublicProducts: true };
+        // Both Active and Sold products are publicly accessible (customers can scan sold items to verify)
+        return dto
+            is { State: ProductState.Active or ProductState.Sold, IsPublic: true, TenantAllowPublicProducts: true };
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

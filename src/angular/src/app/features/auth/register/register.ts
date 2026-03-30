@@ -1,7 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ApiException, LoginRequest, RegisterUserCommand, UsersClient } from '@core/api/api-client';
+import {
+  ApiException,
+  DisplayCurrency,
+  LoginRequest,
+  RegisterUserCommand,
+  UsersClient,
+} from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
@@ -13,6 +19,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
+import { SelectButton } from 'primeng/selectbutton';
 import { switchMap } from 'rxjs';
 import { AuthCard } from '../auth-card/auth-card';
 
@@ -28,6 +35,7 @@ import { AuthCard } from '../auth-card/auth-card';
     Password,
     AuthCard,
     FieldErrors,
+    SelectButton,
   ],
   templateUrl: './register.html',
   styleUrl: './register.css',
@@ -44,6 +52,12 @@ export class Register {
   // Form state
   readonly loading = signal(false);
 
+  readonly currencyOptions: { label: string; value: DisplayCurrency }[] = [
+    { label: '₺ TRY', value: 'TRY' },
+    { label: '$ USD', value: 'USD' },
+    { label: '€ EUR', value: 'EUR' },
+  ];
+
   // Reactive form with validation
   readonly registerForm = this.fb.group(
     {
@@ -51,6 +65,7 @@ export class Register {
       email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required]],
+      preferredCurrency: ['TRY' as DisplayCurrency, [Validators.required]],
     },
     { validators: matchValidator('password', 'confirmPassword', 'passwordMismatch') },
   );
@@ -76,6 +91,7 @@ export class Register {
       storeName: formValue.storeName!,
       email: formValue.email!,
       password: formValue.password!,
+      preferredCurrency: formValue.preferredCurrency!,
       tenantName: formValue.storeName!,
       firstName: undefined,
       lastName: undefined,

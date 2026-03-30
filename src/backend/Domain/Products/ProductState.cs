@@ -5,14 +5,16 @@ namespace KuyumSmart.Domain.Products;
 /// Controls product visibility, editability, and availability for sale.
 /// </summary>
 /// <remarks>
-/// State transitions are typically linear: Draft → Active → Archived
-/// However, products can move back to Active from Archived state if needed (reactivation).
+/// State transitions are typically linear: Draft → Active → Sold/Archived
+/// Products can move back to Active from Sold or Archived state if needed.
 ///
 /// <para>
 /// <b>State Transition Rules:</b>
 /// <list type="bullet">
 ///   <item><description>Draft → Active: Product is ready for sale after completing all required fields</description></item>
-///   <item><description>Active → Archived: Product is sold, discontinued, or temporarily removed from inventory</description></item>
+///   <item><description>Active → Sold: Product has been sold to a customer (MarkAsSold)</description></item>
+///   <item><description>Sold → Active: Sale was cancelled or product returned (MarkAsAvailable)</description></item>
+///   <item><description>Active → Archived: Product is discontinued or temporarily removed from inventory</description></item>
 ///   <item><description>Archived → Active: Product is restocked or made available again</description></item>
 ///   <item><description>Draft can be soft-deleted without moving to Archived</description></item>
 /// </list>
@@ -98,7 +100,6 @@ public enum ProductState
     ///
     /// <b>Use Cases:</b>
     /// <list type="bullet">
-    ///   <item><description>Sold products that are now owned by customers</description></item>
     ///   <item><description>Discontinued product models no longer manufactured</description></item>
     ///   <item><description>Seasonal items removed from active catalog</description></item>
     ///   <item><description>Products temporarily out of stock but may return</description></item>
@@ -145,4 +146,29 @@ public enum ProductState
     /// Deleted products have 30-day retention; Archived products have no time limit.
     /// </remarks>
     Deleted = 3,
+
+    /// <summary>
+    /// Product has been sold to a customer and is no longer available for purchase.
+    /// </summary>
+    /// <remarks>
+    /// <b>Characteristics:</b>
+    /// <list type="bullet">
+    ///   <item><description>Product is no longer available for sale</description></item>
+    ///   <item><description>Visible to the store owner in admin panel with "Sold" badge</description></item>
+    ///   <item><description>QR code URL remains accessible and displays a "This item has been sold" indicator</description></item>
+    ///   <item><description>Retained in database for sales history and reporting</description></item>
+    ///   <item><description>Can be reverted to Active state if the sale is cancelled or the product is returned</description></item>
+    /// </list>
+    ///
+    /// <b>Use Cases:</b>
+    /// <list type="bullet">
+    ///   <item><description>Staff marks a product as sold after a customer purchase</description></item>
+    ///   <item><description>Sold items remain scannable via QR code to confirm ownership or reference pricing</description></item>
+    ///   <item><description>Provides a clear distinction between items intentionally removed (Archived) and items sold</description></item>
+    /// </list>
+    ///
+    /// <b>Transitions:</b>
+    /// Active → Sold (MarkAsSold) | Sold → Active (MarkAsAvailable, e.g. when sale is cancelled)
+    /// </remarks>
+    Sold = 4,
 }

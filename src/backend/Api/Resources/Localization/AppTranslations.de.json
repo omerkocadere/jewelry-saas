@@ -25,6 +25,8 @@
   "Product.Update.ImageDeletionPartialFailure": "{0} von {1} Bild(ern) konnten nicht gelöscht werden. Vorgang abgebrochen.",
   "Product.Pricing.FixedCostRequired": "Im Festkostenmodus ist der Einstandspreis erforderlich.",
   "Product.Pricing.GramBasedFieldsRequired": "Im gewichtsbasierten Modus sind Reinheit, Gewicht und Verarbeitung erforderlich.",
+  "Product.MarkAsSold.NotActive": "Produkt mit ID {0} muss den Status Aktiv haben, um als verkauft markiert zu werden.",
+  "Product.MarkAsAvailable.NotSold": "Produkt mit ID {0} muss den Status Verkauft haben, um als verfügbar markiert zu werden.",
 
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
   "User.Register.UsernameAlreadyExists": "Ein Benutzer mit diesem Benutzernamen existiert bereits.",
@@ -126,6 +128,7 @@
   "PropertyName.Id": "ID",
   "PropertyName.Role": "Rolle",
   "PropertyName.PreferredLanguage": "Bevorzugte Sprache",
+  "PropertyName.PreferredCurrency": "Anzeigewährung",
   "PropertyName.Code": "Produktcode",
   "PropertyName.Purity": "Reinheit",
   "PropertyName.GrossWeight": "Bruttogewicht (g)",

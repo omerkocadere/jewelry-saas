@@ -67,6 +67,7 @@ const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
   Draft: 'info',
   Active: 'success',
   Archived: 'warn',
+  Sold: 'secondary',
   Deleted: 'danger',
 };
 
@@ -74,6 +75,7 @@ const PRODUCT_STATE_KEY: Record<ProductState, string> = {
   Draft: 'products.state.draft',
   Active: 'products.state.active',
   Archived: 'products.state.archived',
+  Sold: 'products.state.sold',
   Deleted: 'products.state.deleted',
 };
 
@@ -89,7 +91,9 @@ export function getProductStateSeverity(state: ProductState): PrimeNGTagSeverity
 export function getProductStateOptions(t: TranslateFn): { label: string; value: ProductState }[] {
   return (
     (Object.keys(PRODUCT_STATE_KEY) as ProductState[])
-      // We do not show the 'Deleted' state in the filter dropdown; deleted products are managed in a separate trash view.
+      // We do not show 'Deleted' in the main filter dropdown;
+      // deleted products are managed in a separate trash view.
+      // 'Sold' IS included so admins can filter by sold state.
       .filter((key) => key !== 'Deleted')
       .map((key) => ({
         label: t(PRODUCT_STATE_KEY[key]),

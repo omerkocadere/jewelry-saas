@@ -12,5 +12,10 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256).WithName(localizer["PropertyName.Email"]);
 
         RuleFor(x => x.Password).NotEmpty().MinimumLength(6).WithName(localizer["PropertyName.Password"]);
+
+        RuleFor(x => x.PreferredCurrency)
+            .IsInEnum()
+            .Must(c => c != DisplayCurrency.None)
+            .WithName(localizer["PropertyName.PreferredCurrency"]);
     }
 }

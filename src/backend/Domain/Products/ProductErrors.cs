@@ -130,4 +130,18 @@ public static class ProductErrors
             failedCount,
             totalCount
         );
+
+    public static Error MarkAsSoldNotActive(int id) =>
+        Error.Validation(
+            "Product.MarkAsSold.NotActive",
+            "Product with ID {0} must be in Active state to be marked as sold.",
+            id
+        );
+
+    public static Error MarkAsAvailableNotSold(int id) =>
+        Error.Validation(
+            "Product.MarkAsAvailable.NotSold",
+            "Product with ID {0} must be in Sold state to be marked as available.",
+            id
+        );
 }

@@ -113,10 +113,6 @@ export class ProductTrashComponent implements OnInit {
       message: this.t('productTrash.permanentDeleteConfirm', { code: product.code }),
       header: this.t('productTrash.permanentDeleteHeader'),
       onSuccess: () => {
-        this.messageHelper.success(
-          this.t('productTrash.permanentDeleteSuccess', { code: product.code }),
-          this.t('productTrash.permanentDeleteSuccessHeader'),
-        );
         this.trashTable.reload();
       },
     });

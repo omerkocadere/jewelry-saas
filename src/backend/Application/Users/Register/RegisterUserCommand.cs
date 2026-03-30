@@ -14,6 +14,7 @@ public sealed record RegisterUserCommand(
     string StoreName,
     string Email,
     string Password,
+    DisplayCurrency PreferredCurrency = DisplayCurrency.TRY,
     string? FirstName = null,
     string? LastName = null,
     string? TenantName = null
@@ -53,7 +54,12 @@ public sealed class RegisterUserCommandHandler(
             await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
 
             // 1. Create Tenant first
-            var tenant = new Tenant { Name = tenantName, ContactEmail = request.Email };
+            var tenant = new Tenant
+            {
+                Name = tenantName,
+                ContactEmail = request.Email,
+                PreferredCurrency = request.PreferredCurrency,
+            };
 
             dbContext.Tenants.Add(tenant);
             await dbContext.SaveChangesAsync(cancellationToken);
