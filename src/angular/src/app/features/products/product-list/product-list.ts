@@ -197,10 +197,11 @@ export class ProductListComponent implements OnInit {
   ]);
 
   // Non-SuperAdmin users do not see the tenantName filter, so subtract it from the grid count.
-  readonly gridCount = computed(() =>
-    this.sessionStore.isSuperAdmin()
-      ? Object.keys(this.filterForm.controls).length
-      : Object.keys(this.filterForm.controls).length - 1, // -1 = tenantName excluded
+  readonly gridCount = computed(
+    () =>
+      this.sessionStore.isSuperAdmin()
+        ? Object.keys(this.filterForm.controls).length
+        : Object.keys(this.filterForm.controls).length - 1, // -1 = tenantName excluded
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({
@@ -220,8 +221,10 @@ export class ProductListComponent implements OnInit {
 
   ngOnInit() {
     // MetalType is only meaningful for GramBased products.
-    // Disable the control (not just hide it) so the form value is excluded from API calls,
-    // and reset its value whenever the user moves away from GramBased.
+    // Disable the control to prevent user interaction when not applicable,
+    // and reset its value to null whenever the user moves away from GramBased.
+    // Note: TableState uses getRawValue() which includes disabled controls,
+    // but the null value is stripped by removeNulls() so no metalType filter reaches the API.
     const metalCtrl = this.filterForm.controls.metalType;
     if (this.filterForm.controls.pricingMode.value !== 'GramBased') {
       metalCtrl.disable({ emitEvent: false });
