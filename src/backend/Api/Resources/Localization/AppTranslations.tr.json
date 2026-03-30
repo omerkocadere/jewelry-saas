@@ -25,6 +25,8 @@
   "Product.Update.ImageDeletionPartialFailure": "{1} resim(ler)den {0} tanesi silinemedi. İşlem iptal edildi.",
   "Product.Pricing.FixedCostRequired": "Sabit maliyet modu için maliyet fiyatı zorunludur.",
   "Product.Pricing.GramBasedFieldsRequired": "Ağırlık bazlı mod için saflık, ağırlık ve işçilik zorunludur.",
+  "Product.MarkAsSold.NotActive": "{0} numaralı ürün satıldı olarak işaretlemek için Aktif durumda olmalıdır.",
+  "Product.MarkAsAvailable.NotSold": "{0} numaralı ürün müsait olarak işaretlemek için Satıldı durumunda olmalıdır.",
 
   "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut.",
   "User.Register.UsernameAlreadyExists": "Bu kullanıcı adıyla zaten bir kullanıcı mevcut.",

@@ -108,6 +108,7 @@
   "products.state.archived": "Arşivlendi",
   "products.state.deleted": "Silindi",
   "products.state.draft": "Taslak",
+  "products.state.sold": "Satıldı",
   "products.state.unknown": "Bilinmeyen",
   "products.title": "Ürünler",
 
@@ -332,6 +333,13 @@
   "productDetail.unpublished": "Bu ürün henüz yayınlanmamış.",
   "productDetail.weight": "Tartı Ağırlığı",
   "productDetail.netWeight": "Net Ağırlık",
+  "productDetail.markAsSold": "Sat",
+  "productDetail.markAsAvailable": "Müsait Yap",
+  "productDetail.soldBadge": "SATILDI",
+  "productDetail.confirmMarkAsSold": "Bu ürünü satıldı olarak işaretlemek istediğinizden emin misiniz?",
+  "productDetail.confirmMarkAsAvailable": "Bu ürünü tekrar müsait olarak işaretlemek istediğinizden emin misiniz?",
+  "productDetail.markAsSoldSuccess": "Ürün satıldı olarak işaretlendi.",
+  "productDetail.markAsAvailableSuccess": "Ürün tekrar müsait olarak işaretlendi.",
 
   "productTrash.allStores": "Bütün Mağazalar",
   "productTrash.cannotRestore": "Bu ürün geri yüklenemez",
