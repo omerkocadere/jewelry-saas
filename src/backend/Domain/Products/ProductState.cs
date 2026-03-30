@@ -100,7 +100,6 @@ public enum ProductState
     ///
     /// <b>Use Cases:</b>
     /// <list type="bullet">
-    ///   <item><description>Sold products that are now owned by customers</description></item>
     ///   <item><description>Discontinued product models no longer manufactured</description></item>
     ///   <item><description>Seasonal items removed from active catalog</description></item>
     ///   <item><description>Products temporarily out of stock but may return</description></item>

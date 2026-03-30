@@ -196,10 +196,11 @@ export class ProductListComponent implements OnInit {
     { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
   ]);
 
+  // Non-SuperAdmin users do not see the tenantName filter, so subtract it from the grid count.
   readonly gridCount = computed(() =>
     this.sessionStore.isSuperAdmin()
       ? Object.keys(this.filterForm.controls).length
-      : Object.keys(this.filterForm.controls).length - 1,
+      : Object.keys(this.filterForm.controls).length - 1, // -1 = tenantName excluded
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({

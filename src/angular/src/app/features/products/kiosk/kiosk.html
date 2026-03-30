@@ -61,31 +61,31 @@
     >
       <!-- Corner bracket: top-left -->
       <div
-        class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400/60 rounded-tl-sm"
+        class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400 rounded-tl-sm"
       ></div>
       <!-- Corner bracket: top-right -->
       <div
-        class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400/60 rounded-tr-sm"
+        class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400 rounded-tr-sm"
       ></div>
       <!-- Corner bracket: bottom-left -->
       <div
-        class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400/60 rounded-bl-sm"
+        class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400 rounded-bl-sm"
       ></div>
       <!-- Corner bracket: bottom-right -->
       <div
-        class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400/60 rounded-br-sm"
+        class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400 rounded-br-sm"
       ></div>
 
       <!-- QR icon (subtle watermark behind beam) -->
       <div class="absolute inset-0 flex items-center justify-center">
-        <i class="pi pi-qrcode text-7xl lg:text-8xl" style="color: rgba(255, 255, 255, 0.04)"></i>
+        <i class="pi pi-qrcode text-7xl lg:text-8xl" style="color: rgba(255, 255, 255, 0.8)"></i>
       </div>
 
       <!-- Scanning beam: sweeps top → bottom → top -->
       <div
         class="kiosk-scan-beam absolute inset-x-3 h-px rounded-full"
         style="
-          background: linear-gradient(
+          background: linear-gradient( 
             90deg,
             transparent 0%,
             rgba(255, 193, 7, 0.55) 20%,
@@ -105,7 +105,7 @@
         {{ t('kiosk.scanPrompt') }}
       </h1>
       <p
-        class="text-white/30 text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
+        class="text-white/60 text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
       >
         {{ t('kiosk.scanSubtitle') }}
       </p>
