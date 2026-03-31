@@ -63,7 +63,7 @@ export class ConfirmDialogHelper {
   readonly canAccept = computed(() => {
     const phrase = this.#config()?.confirmPhrase;
     if (!phrase) return true;
-    return this.#confirmPhraseInput().trim().toLowerCase() === phrase.toLowerCase();
+    return this.#confirmPhraseInput().trim().localeCompare(phrase, undefined, { sensitivity: 'base' }) === 0;
   });
 
   // ============ PUBLIC METHODS ============

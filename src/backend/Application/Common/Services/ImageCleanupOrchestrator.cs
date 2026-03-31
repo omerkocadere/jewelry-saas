@@ -110,6 +110,6 @@ internal sealed class ImageCleanupOrchestrator(
     private static int ExtractProductIdFromKey(string imageKey)
     {
         var segments = imageKey.Split('/');
-        return segments.Length >= 3 && int.TryParse(segments[2], out var productId) ? productId : 0;
+        return segments.Length >= 4 && int.TryParse(segments[2], out var productId) ? productId : 0;
     }
 }
