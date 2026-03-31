@@ -36,12 +36,6 @@ public interface IS3ImageService
     Task<Result<string>> UploadProductImageAsync(int tenantId, int productId, Stream imageStream, string fileName);
 
     /// <summary>
-    /// Deletes all 4 size variants of a product image from S3. Idempotent — succeeds if objects don't exist.
-    /// </summary>
-    /// <param name="imageKey">S3 key prefix without size suffix (e.g., <c>product-images/5/123/abc-def-ghi</c>).</param>
-    Task<Result> DeleteProductImageAsync(string imageKey);
-
-    /// <summary>
     /// Batch-deletes multiple product images using S3 DeleteObjects API. Returns partial success/failure per image key.
     /// </summary>
     /// <param name="imageKeys">S3 key prefixes without size suffix.</param>

@@ -200,6 +200,16 @@ export interface IProductsClient {
      */
     permanentDeleteProduct(id: number): Observable<void>;
     /**
+     * Bulk permanently delete products from trash
+     * @return OK
+     */
+    bulkPermanentDeleteProducts(body: BulkPermanentDeleteProductsCommand): Observable<BulkDeleteResultDto>;
+    /**
+     * Empty trash — permanently delete all trashed products
+     * @return OK
+     */
+    emptyTrash(body: EmptyTrashCommand): Observable<BulkDeleteResultDto>;
+    /**
      * Get all categories
      * @return OK
      */
@@ -1108,6 +1118,146 @@ export class ProductsClient implements IProductsClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Bulk permanently delete products from trash
+     * @return OK
+     */
+    bulkPermanentDeleteProducts(body: BulkPermanentDeleteProductsCommand, httpContext?: HttpContext): Observable<BulkDeleteResultDto> {
+        let url_ = this.baseUrl + "/api/Products/trash/bulk-delete";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processBulkPermanentDeleteProducts(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processBulkPermanentDeleteProducts(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BulkDeleteResultDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BulkDeleteResultDto>;
+        }));
+    }
+
+    protected processBulkPermanentDeleteProducts(response: HttpResponseBase): Observable<BulkDeleteResultDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as BulkDeleteResultDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Empty trash — permanently delete all trashed products
+     * @return OK
+     */
+    emptyTrash(body: EmptyTrashCommand, httpContext?: HttpContext): Observable<BulkDeleteResultDto> {
+        let url_ = this.baseUrl + "/api/Products/trash/empty";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processEmptyTrash(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processEmptyTrash(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BulkDeleteResultDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BulkDeleteResultDto>;
+        }));
+    }
+
+    protected processEmptyTrash(response: HttpResponseBase): Observable<BulkDeleteResultDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as BulkDeleteResultDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -5420,6 +5570,18 @@ export interface AccessTokenResponse {
 
 export type BillingCycle = "Monthly" | "Yearly";
 
+export interface BulkDeleteResultDto {
+    deletedCount: number;
+
+    [key: string]: any;
+}
+
+export interface BulkPermanentDeleteProductsCommand {
+    productIds: number[];
+
+    [key: string]: any;
+}
+
 export interface CacheTagInfo {
     tag: string;
     isTenantScoped: boolean;
@@ -5563,6 +5725,12 @@ export interface DeletedProductDto {
 }
 
 export type DisplayCurrency = "None" | "TRY" | "USD" | "EUR";
+
+export interface EmptyTrashCommand {
+    storeId?: number | null;
+
+    [key: string]: any;
+}
 
 export interface EncodeShortCodeCommand {
     tenantId: number;

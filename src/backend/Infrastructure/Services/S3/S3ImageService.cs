@@ -105,7 +105,7 @@ public class S3ImageService(
             {
                 // Rollback: Delete successfully uploaded files.
                 // Log rollback failure separately to surface orphaned objects for reconciliation.
-                var rollbackResult = await DeleteProductImageAsync(keyPrefix);
+                var rollbackResult = await DeleteProductImagesAsync([keyPrefix]);
                 if (rollbackResult.IsFailure)
                 {
                     logger.LogError(
@@ -146,37 +146,11 @@ public class S3ImageService(
         }
     }
 
-    /// <inheritdoc />
-    public async Task<Result> DeleteProductImageAsync(string imageKey)
-    {
-        try
-        {
-            // Generate keys for all 4 sizes
-            string[] keys =
-            [
-                $"{imageKey}_small.jpg",
-                $"{imageKey}_medium.jpg",
-                $"{imageKey}_large.jpg",
-                $"{imageKey}_original.jpg",
-            ];
-
-            // Delete all objects in parallel
-            var deleteTasks = keys.Select(key =>
-                s3Client.DeleteObjectAsync(new() { BucketName = awsOptions.S3.BucketName, Key = key })
-            );
-
-            await Task.WhenAll(deleteTasks);
-
-            logger.LogInformation("Successfully deleted 4 image sizes for Key: {ImageKey}", imageKey);
-
-            return Result.Success();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to delete images for {ImageKey}", imageKey);
-            return Result.Failure(S3ImageErrors.DeletionFailed);
-        }
-    }
+    /// <summary>
+    /// AWS DeleteObjects API hard limit: 1000 objects per request.
+    /// With 4 size variants per image key, 250 keys = 1000 S3 objects per chunk.
+    /// </summary>
+    private const int MaxImageKeysPerChunk = 250;
 
     /// <inheritdoc />
     public async Task<Result<S3BatchDeleteResult>> DeleteProductImagesAsync(List<string> imageKeys)
@@ -188,56 +162,79 @@ public class S3ImageService(
 
         try
         {
-            // Generate S3 keys for all 4 sizes (small, medium, large, original)
-            var allS3Keys = imageKeys
-                .SelectMany(key =>
-                    new[] { $"{key}_small.jpg", $"{key}_medium.jpg", $"{key}_large.jpg", $"{key}_original.jpg" }
-                )
-                .ToList();
+            var allSuccessfulKeys = new List<string>();
+            var allFailedKeys = new List<S3DeleteError>();
 
-            var deleteRequest = new DeleteObjectsRequest
+            // Chunk image keys to stay within the AWS DeleteObjects 1000-object limit.
+            // Each image key expands to 4 S3 objects (small, medium, large, original),
+            // so 250 keys × 4 = 1000 objects per request — exactly at the limit.
+            foreach (var chunk in imageKeys.Chunk(MaxImageKeysPerChunk))
             {
-                BucketName = awsOptions.S3.BucketName,
-                Objects = [.. allS3Keys.Select(key => new KeyVersion { Key = key })], // KeyVersion lacks parameterless ctor; explicit type required
-                Quiet = false, // Return both deleted and error objects
-            };
+                var chunkResult = await DeleteImageKeyChunkAsync(chunk);
+                allSuccessfulKeys.AddRange(chunkResult.SuccessfulKeys);
+                allFailedKeys.AddRange(chunkResult.FailedKeys);
+            }
 
-            var response = await s3Client.DeleteObjectsAsync(deleteRequest);
-
-            // Track successful deletions
-            var successfulS3Keys = response.DeletedObjects.Select(d => d.Key).ToHashSet();
-
-            // Check each image: all 4 sizes must be deleted successfully
-            var successfulKeys = imageKeys
-                .Where(imageKey =>
-                    new[]
-                    {
-                        $"{imageKey}_small.jpg",
-                        $"{imageKey}_medium.jpg",
-                        $"{imageKey}_large.jpg",
-                        $"{imageKey}_original.jpg",
-                    }.All(successfulS3Keys.Contains)
-                )
-                .ToList();
-
-            // Track failed deletions (handle null DeleteErrors when all succeed)
-            var failedKeys = (response.DeleteErrors ?? [])
-                .Select(error => new S3DeleteError
-                {
-                    ImageKey = ExtractImageKeyFromS3Key(error.Key),
-                    ErrorCode = error.Code,
-                    ErrorMessage = error.Message,
-                })
-                .DistinctBy(e => e.ImageKey)
-                .ToList();
-
-            return Result.Success(new S3BatchDeleteResult { SuccessfulKeys = successfulKeys, FailedKeys = failedKeys });
+            return Result.Success(
+                new S3BatchDeleteResult { SuccessfulKeys = allSuccessfulKeys, FailedKeys = allFailedKeys }
+            );
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "S3 batch delete failed for {Count} images", imageKeys.Count);
             return Result.Failure<S3BatchDeleteResult>(S3ImageErrors.DeletionFailed);
         }
+    }
+
+    /// <summary>
+    /// Deletes a single chunk of image keys (max <see cref="MaxImageKeysPerChunk"/>) via one S3 DeleteObjects call.
+    /// </summary>
+    private async Task<S3BatchDeleteResult> DeleteImageKeyChunkAsync(string[] imageKeys)
+    {
+        // Generate S3 keys for all 4 sizes (small, medium, large, original)
+        var allS3Keys = new List<KeyVersion>(imageKeys.Length * 4);
+        foreach (var key in imageKeys)
+        {
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_small.jpg" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_medium.jpg" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_large.jpg" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_original.jpg" });
+        }
+
+        var deleteRequest = new DeleteObjectsRequest
+        {
+            BucketName = awsOptions.S3.BucketName,
+            Objects = allS3Keys,
+            Quiet = false, // Return both deleted and error objects
+        };
+
+        var response = await s3Client.DeleteObjectsAsync(deleteRequest);
+
+        // Track successful deletions
+        var successfulS3Keys = response.DeletedObjects.Select(d => d.Key).ToHashSet();
+
+        // Check each image: all 4 sizes must be deleted successfully
+        var successfulKeys = imageKeys
+            .Where(imageKey =>
+                successfulS3Keys.Contains($"{imageKey}_small.jpg")
+                && successfulS3Keys.Contains($"{imageKey}_medium.jpg")
+                && successfulS3Keys.Contains($"{imageKey}_large.jpg")
+                && successfulS3Keys.Contains($"{imageKey}_original.jpg")
+            )
+            .ToList();
+
+        // Track failed deletions (handle null DeleteErrors when all succeed)
+        var failedKeys = (response.DeleteErrors ?? [])
+            .Select(error => new S3DeleteError
+            {
+                ImageKey = ExtractImageKeyFromS3Key(error.Key),
+                ErrorCode = error.Code,
+                ErrorMessage = error.Message,
+            })
+            .DistinctBy(e => e.ImageKey)
+            .ToList();
+
+        return new S3BatchDeleteResult { SuccessfulKeys = successfulKeys, FailedKeys = failedKeys };
     }
 
     /// <summary>

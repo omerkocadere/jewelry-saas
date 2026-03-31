@@ -1,8 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, linkedSignal, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ProductsClient, DeletedProductDto } from '@core/api/api-client';
+import {
+  ProductsClient,
+  DeletedProductDto,
+  BulkPermanentDeleteProductsCommand,
+  EmptyTrashCommand,
+} from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
@@ -21,6 +26,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
@@ -41,6 +47,7 @@ import { TooltipModule } from 'primeng/tooltip';
     ToastModule,
     FloatLabelModule,
     CardModule,
+    MessageModule,
     PageHeaderComponent,
     TableStateDirective,
     TooltipModule,
@@ -79,6 +86,13 @@ export class ProductTrashComponent implements OnInit {
       : Object.keys(this.filterForm.controls).length,
   );
 
+  // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
+  // WritableSignal — PrimeNG [(selection)] can still write to it directly.
+  readonly selectedProducts = linkedSignal<DeletedProductDto[], DeletedProductDto[]>({
+    source: () => this.trashTable.items(),
+    computation: () => [],
+  });
+
   ngOnInit(): void {
     this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
       return this.api.getDeletedProducts(f.storeId, f.tenantName, ...args);
@@ -113,6 +127,41 @@ export class ProductTrashComponent implements OnInit {
       message: this.t('productTrash.permanentDeleteConfirm', { code: product.code }),
       header: this.t('productTrash.permanentDeleteHeader'),
       onSuccess: () => {
+        this.trashTable.reload();
+      },
+    });
+  }
+
+  bulkPermanentDelete(): void {
+    const selected = this.selectedProducts();
+    if (selected.length === 0) return;
+
+    const command: BulkPermanentDeleteProductsCommand = {
+      productIds: selected.map((p) => p.id),
+    };
+
+    this.confirmationHelper.confirmDelete(() => this.api.bulkPermanentDeleteProducts(command), {
+      message: this.t('productTrash.bulkDeleteConfirm', { count: selected.length }),
+      header: this.t('productTrash.bulkDeleteHeader'),
+      onSuccess: () => {
+        this.messageHelper.success(
+          this.t('productTrash.bulkDeleteSuccess', { count: selected.length }),
+        );
+        this.trashTable.reload();
+      },
+    });
+  }
+
+  emptyTrash(): void {
+    const command: EmptyTrashCommand = {
+      storeId: this.filterForm.value.storeId ?? undefined,
+    };
+
+    this.confirmationHelper.confirmDelete(() => this.api.emptyTrash(command), {
+      message: this.t('productTrash.emptyTrashConfirm'),
+      header: this.t('productTrash.emptyTrashHeader'),
+      onSuccess: () => {
+        this.messageHelper.success(this.t('productTrash.emptyTrashSuccess'));
         this.trashTable.reload();
       },
     });

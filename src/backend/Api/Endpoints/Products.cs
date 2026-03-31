@@ -1,8 +1,10 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
+using KuyumSmart.Application.Products.EmptyTrash;
 using KuyumSmart.Application.Products.GenerateProductLabels;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetByShortCode;
@@ -85,6 +87,16 @@ public class Products : EndpointGroupBase
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound) // Product not in trash
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPost(BulkPermanentDeleteProducts, "trash/bulk-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPost(EmptyTrash, "trash/empty")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Helper endpoints for dropdown data
@@ -186,6 +198,26 @@ public class Products : EndpointGroupBase
     {
         var result = await sender.Send(new PermanentDeleteProductCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Bulk permanently delete products from trash")]
+    [EndpointDescription(
+        "Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies."
+    )]
+    private static async Task<IResult> BulkPermanentDeleteProducts(
+        ISender sender,
+        BulkPermanentDeleteProductsCommand command
+    )
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Empty trash — permanently delete all trashed products")]
+    private static async Task<IResult> EmptyTrash(ISender sender, EmptyTrashCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointSummary("Get all categories")]
