@@ -1,257 +1,405 @@
-# SuperAdmin "Login As" Impersonation Feature
+# SuperAdmin Impersonation
 
-**Branch:** `feature/superadmin-impersonation` → merged; cookie auth refactored in `cookie` branch (PR #92)
-**Description:** Enable SuperAdmin users to impersonate tenant users for support and debugging purposes
-**Status:** ✅ COMPLETED (Feb 2026: Refactored to cookie-based auth — no bearer tokens)
+SuperAdmin users can temporarily assume any tenant user's identity to see the application exactly as that user does — same roles, permissions, tenant data, and UI. The entire session lifecycle is managed server-side via cookie claims; the frontend stores no tokens, no sessionStorage, and no impersonation-specific client state.
 
-## Goal
+---
 
-Allow SuperAdmin users to temporarily "Login As" any tenant user, experiencing the system exactly as that user would. This is critical for customer support scenarios where SuperAdmin needs to troubleshoot issues or verify user experiences.
+## Table of Contents
 
-## Implementation Summary
+- [Design Decisions](#design-decisions)
+- [Session Lifecycle](#session-lifecycle)
+- [Backend](#backend)
+  - [File Map](#file-map)
+  - [Starting an Impersonation](#starting-an-impersonation)
+  - [Cookie Creation](#cookie-creation)
+  - [Exiting an Impersonation](#exiting-an-impersonation)
+  - [Restoring the SuperAdmin Session](#restoring-the-superadmin-session)
+  - [SecurityStamp Claim Preservation](#securitystamp-claim-preservation)
+  - [User Profile Enrichment](#user-profile-enrichment)
+  - [Tenant Isolation During Impersonation](#tenant-isolation-during-impersonation)
+  - [Endpoint Authorization](#endpoint-authorization)
+  - [Domain Errors](#domain-errors)
+- [Frontend](#frontend)
+  - [ImpersonationService](#impersonationservice)
+  - [SessionStore](#sessionstore)
+  - [Login As UI](#login-as-ui)
+  - [Impersonation Banner](#impersonation-banner)
+  - [Cross-Tab Synchronization](#cross-tab-synchronization)
+- [Security Model](#security-model)
+- [API Reference](#api-reference)
+- [Future Considerations](#future-considerations)
 
-### Backend Changes
+---
 
-1. **ImpersonationErrors.cs** - Domain error definitions
-2. **ClaimsPrincipalExtensions** - Added `impersonator_id` claim type and helpers
-3. **ImpersonateUserCommand** - CQRS command for impersonation (uses `SignInManager.SignInAsync`)
-4. **ExitImpersonationCommand** - CQRS command for exit (re-signs SuperAdmin via `IgnoreQueryFilters`)
-5. **Impersonation.cs** - API endpoints `POST /api/admin/impersonate/{userId}` and `POST /api/admin/exit-impersonation`
+## Design Decisions
 
-### Frontend Changes
+### Why full user impersonation instead of tenant switching?
 
-1. **ImpersonationService** - Calls impersonate/exit API; server manages cookie
-2. **ImpersonationBannerComponent** - Yellow warning banner with tenant/user info
-3. **App integration** - Banner added to root component
-4. **UserManagement** - "Login As" button for SuperAdmin
+A simple `X-Tenant-Id` header approach only switches the tenant context — the active user's roles, permissions, and user-specific data remain those of the SuperAdmin. In real support scenarios, the SuperAdmin needs to see things exactly as that user does: the difference between TenantAdmin and TenantStaff roles, user-specific settings, and the complete UI experience.
 
-## How It Works
+### Why a cookie claim instead of a separate impersonation token?
 
-1. SuperAdmin clicks "Login As" button on a user in UserManagement
-2. Frontend calls `POST /api/admin/impersonate/{userId}`
-3. Backend validates SuperAdmin, calls `SignInManager.SignInAsync` for the target user with an extra `ImpersonatorId` claim (original SuperAdmin's id) — this overwrites the auth cookie
-4. Frontend calls `/api/Users/identity/me` to refresh session state; `SessionStore` detects `impersonatorId` claim → `isImpersonating` becomes `true`
-5. Yellow banner shows: "Şu anda {TenantName} - {UserName} (ID: X) olarak görüntülüyorsunuz"
-6. "Çıkış" button calls `POST /api/admin/exit-impersonation`
-7. Backend reads `ImpersonatorId` claim, fetches original SuperAdmin via `IgnoreQueryFilters(["TenantFilter"])`, calls `SignInManager.SignInAsync` for SuperAdmin — cookie is restored
-8. Frontend refreshes session; banner disappears; redirects to `/platform/tenants`
+| Concern              | Cookie Claim Approach                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| **XSS resistance**   | `impersonator_id` is embedded in an HttpOnly cookie — JavaScript cannot access it          |
+| **State management** | No sessionStorage, no localStorage, no client-side duplication                             |
+| **Session expiry**   | `IsPersistent = false` — impersonation ends when the browser closes                        |
+| **Exit mechanism**   | Server-side only — the frontend does not need to know how to restore the previous session  |
+| **Page refresh**     | `AuthService.initialize()` re-fetches the profile → all state is restored from the backend |
 
-## Architecture Decision
+---
 
-**Chosen Approach:** Full User Impersonation via Cookie Claim (refactored Feb 2026)
+## Session Lifecycle
 
-**Why not X-Tenant-Id header approach?**
+```
+SuperAdmin                  Frontend                    Backend
+    │                           │                           │
+    │── Click "Login As" ──────►│                           │
+    │                           │── POST /api/Impersonation/{userId} ──►│
+    │                           │                           │ Validate target user
+    │                           │                           │ Build ClaimsPrincipal
+    │                           │                           │ Inject impersonator_id claim
+    │                           │                           │ SignInAsync (session cookie)
+    │                           │◄── 204 + Set-Cookie ──────│
+    │                           │                           │
+    │                           │── GET /api/Users/identity/me ──►│
+    │                           │◄── UserProfileDto (isImpersonating=true) ──│
+    │                           │                           │
+    │◄── BroadcastChannel sync ─│ (other tabs updated)      │
+    │                           │                           │
+    │── Click "Exit" ──────────►│                           │
+    │                           │── POST /api/Impersonation/exit ──►│
+    │                           │                           │ Read impersonator_id claim
+    │                           │                           │ Fetch SuperAdmin (IgnoreQueryFilters)
+    │                           │                           │ SignInAsync (persistent cookie)
+    │                           │◄── 204 + Set-Cookie ──────│
+    │                           │── GET /api/Users/identity/me ──►│
+    │                           │◄── UserProfileDto (isImpersonating=false) ──│
+    │                           │                           │
+    │                           │── navigate /platform/tenants ──►│
+```
 
-- X-Tenant-Id only provides tenant-level context switching
-- Does not give the actual user's experience (roles, permissions, user-specific data)
-- SuperAdmin identity remains visible in logs and actions
+### State at each phase
 
-**Why Full Impersonation via Cookie?**
+| Phase                     | `ICurrentUser.TenantId` | `ICurrentUser.ImpersonatorId` | Cookie Persistence       |
+| ------------------------- | ----------------------- | ----------------------------- | ------------------------ |
+| Normal SuperAdmin session | `null`                  | `null`                        | Persistent               |
+| During impersonation      | Target user's tenant ID | SuperAdmin's user ID          | Session (non-persistent) |
+| After exit                | `null`                  | `null`                        | Persistent (restored)    |
 
-- Exact user experience for accurate troubleshooting
-- Proper audit trail with `ImpersonatorId` claim inside the HttpOnly auth cookie
-- Can impersonate specific users (TenantAdmin vs TenantStaff)
-- User-specific features (profile, settings) work correctly
-- No frontend token storage — XSS cannot steal the impersonation session
-- No sessionStorage needed — `ImpersonatorId` claim travels with the server-managed cookie
+---
 
-**Why not Bearer token swap (original approach)?**
+## Backend
 
-- ~~Required sessionStorage to preserve original SuperAdmin tokens~~ — eliminated
-- ~~Frontend responsible for token lifecycle~~ — now fully server-controlled
-- Cookie approach is safer and simpler (server signs new cookie on impersonate/exit)
+### File Map
 
-## Security Considerations
+```
+Domain/
+  Users/
+    ImpersonationErrors.cs                — Static readonly error definitions
 
-1. **Audit Trail**: Every impersonation session logged with:
-   - SuperAdmin ID (impersonator)
-   - Target user ID
-   - Timestamp
-   - Session duration
+Application/
+  Admin/
+    Impersonate/
+      ImpersonateUserCommand.cs           — Start command + handler (same file)
+      ImpersonateUserCommandValidator.cs  — FluentValidation rules
+      ExitImpersonationCommand.cs         — Exit command + handler (same file)
+  Users/
+    GetProfile/
+      GetUserProfileQuery.cs              — Populates IsImpersonating and ImpersonatorName
 
-2. **Cookie Claims**: The auth cookie during impersonation includes:
-   - `ImpersonatorId` claim — original SuperAdmin's user ID
-   - Standard user claims for the impersonated user (tenant_id, role, email, etc.)
-   - Cookie is `HttpOnly` + `Secure` — inaccessible to JavaScript
+Infrastructure/
+  Authentication/
+    ClaimsPrincipalExtensions.cs          — Claim type constants + C# 14 extension members
+    CurrentUser.cs                        — ICurrentUser implementation (reads ImpersonatorId)
+    UserManagerService.cs                 — SignInAsImpersonatedUserAsync, SignInWithIdAsync
+  Identity/
+    IdentityServiceExtensions.cs          — OnRefreshingPrincipal callback
 
-3. **Restrictions**:
-   - Only SuperAdmin can impersonate
-   - Cannot impersonate other SuperAdmins
-   - Cannot impersonate deleted users
+Api/
+  Endpoints/
+    Admin/
+      Impersonation.cs                    — POST /{userId} and POST /exit
 
-4. **Session Management**:
-   - Original SuperAdmin session is restored by re-calling `SignInManager.SignInAsync` on exit (no stored tokens)
-   - `IgnoreQueryFilters(["TenantFilter"])` used when fetching SuperAdmin on exit (SuperAdmin has `TenantId = null`)
-   - Cookie expiry / logout automatically ends the impersonation session
+Frontend/
+  core/
+    auth/
+      impersonation.service.ts            — Impersonate / exit API calls + navigation
+    state/
+      session.store.ts                    — isImpersonating computed signal
+    layout/
+      app-shell.ts / app-shell.html       — Impersonation warning banner (topbar + sidebar)
+  features/
+    admin/user-management/                — "Login As" button (tenant scope)
+    platform/users/                       — "Login As" button (platform scope)
+```
 
-## Implementation Steps
+### Starting an Impersonation
 
-### Step 1: Backend - Impersonation Infrastructure
-
-**Files:**
-
-- `backend/Application/Admin/Impersonate/ImpersonateUserCommand.cs` (NEW)
-- `backend/Application/Admin/Impersonate/ImpersonateUserCommandValidator.cs` (NEW)
-- `backend/Domain/Common/Errors/ImpersonationErrors.cs` (NEW)
-- `backend/Api/Endpoints/Admin/Impersonation.cs` (NEW)
-
-**What:**
-Create the backend impersonation endpoint that:
-
-1. Validates SuperAdmin permission
-2. Fetches target user from database (using `IgnoreQueryFilters` to safely access across tenants)
-3. Builds additional claims: `ImpersonatorId = currentUser.Id`
-4. Calls `SignInManager.SignInAsync(targetUser, additionalClaims)` — overwrites auth cookie in HttpContext
-5. Returns `200 OK` with impersonated user info (no tokens — cookie is set via `Set-Cookie` header)
-
-**Backend Code Structure:**
+`ImpersonateUserCommand` handler validates business rules in this exact order:
 
 ```csharp
-// ImpersonateUserCommand.cs
-public record ImpersonateUserCommand(int UserId) : ICommand<ImpersonationDto>;
+public record ImpersonateUserCommand(int UserId) : ICommand;
+```
 
-public record ImpersonationDto(
-    int ImpersonatedUserId,
-    string ImpersonatedUserName,
-    string ImpersonatedUserEmail,
-    int TenantId,
-    string TenantName
+| Step | Check                                       | Error on failure                          |
+| ---- | ------------------------------------------- | ----------------------------------------- |
+| 1    | `currentUser.IsSuperAdmin`                  | `Impersonation.Auth.NotSuperAdmin` (403)  |
+| 2    | `userManager.FindByIdAsync(request.UserId)` | `Impersonation.Target.NotFound` (404)     |
+| 3    | Target's roles contain `SuperAdmin`?        | `Impersonation.Target.IsSuperAdmin` (403) |
+| 4    | `targetUser.TenantId is null`?              | `Impersonation.Target.NoTenant` (400)     |
+| 5    | `currentUser.UserId` is null?               | `Impersonation.Auth.NotSuperAdmin` (403)  |
+
+> **Note on soft-deleted users:** Step 2 uses `UserManager<T>.FindByIdAsync()` which goes through EF Core and respects the global `SoftDelete` filter. Soft-deleted users are automatically excluded — the handler never sees them and returns `Target.NotFound`. The `ImpersonationErrors.UserDeleted` error is defined as a domain safety net but is not triggered by this flow.
+
+After all checks pass, `IUserManager.SignInAsImpersonatedUserAsync(targetUserId, currentAdminId)` is called.
+
+A separate `ImpersonateUserCommandValidator` runs before the handler via the `ValidationBehaviour` pipeline:
+
+```csharp
+public sealed class ImpersonateUserCommandValidator : AbstractValidator<ImpersonateUserCommand>
+{
+    public ImpersonateUserCommandValidator(ILocalizer localizer)
+    {
+        RuleFor(x => x.UserId)
+            .GreaterThan(0)
+            .WithMessage(localizer["Validation.User.Id.Invalid"])
+            .WithName(localizer["PropertyName.UserId"]);
+    }
+}
+```
+
+### Cookie Creation
+
+`SignInAsImpersonatedUserAsync` in `UserManagerService`:
+
+```csharp
+// 1. Build the target user's full ClaimsPrincipal (roles, security stamp, tenant_id, etc.)
+var principal = await claimsPrincipalFactory.CreateAsync(user);
+
+// 2. Inject impersonator_id — this claim is runtime-only, never stored in the DB
+if (principal.Identity is not ClaimsIdentity identity)
+    return Result.Failure(ImpersonationErrors.PrincipalCreationFailed);
+
+identity.AddClaim(new Claim(
+    ClaimsPrincipalExtensions.ImpersonatorIdClaimType,
+    impersonatorId.ToString()));
+
+// 3. Write session cookie (IsPersistent = false → expires on browser close)
+await signInManager.Context.SignInAsync(
+    IdentityConstants.ApplicationScheme,
+    principal,
+    new AuthenticationProperties { IsPersistent = false });
+```
+
+The `impersonator_id` claim is **never produced** by `ApplicationUserClaimsPrincipalFactory`. It is not a stored entity property — it exists only in the cookie for the duration of the impersonation session. This is intentional: the factory builds claims from the user entity, and `impersonator_id` is a session-level concept that does not belong on the user.
+
+### Exiting an Impersonation
+
+`ExitImpersonationCommand` handler:
+
+```csharp
+public record ExitImpersonationCommand : ICommand;
+```
+
+The handler reads `ICurrentUser.ImpersonatorId`. If absent, returns `Impersonation.Exit.NotImpersonating` (400). If present, calls `userManager.SignInWithIdAsync(impersonatorId, isPersistent: true)` to restore the SuperAdmin's persistent session.
+
+### Restoring the SuperAdmin Session
+
+`SignInWithIdAsync` in `UserManagerService`:
+
+```csharp
+var user = await userManager.Users
+    .IgnoreQueryFilters(["TenantFilter"])
+    .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+```
+
+**Why `IgnoreQueryFilters(["TenantFilter"])`?**
+
+At this point `ICurrentUser.TenantId` equals the impersonated user's tenant ID. The global tenant filter:
+
+```
+CurrentTenantId == null || e.TenantId == CurrentTenantId
+```
+
+...would exclude the SuperAdmin because their `TenantId` is `null` (they don't belong to any tenant). `IgnoreQueryFilters(["TenantFilter"])` bypasses only the named `TenantFilter` — the `SoftDelete` filter remains active, so deleted admins cannot be restored.
+
+After finding the SuperAdmin, `signInManager.SignInAsync(user, isPersistent: true)` writes a new persistent cookie without the `impersonator_id` claim, completing the exit.
+
+### SecurityStamp Claim Preservation
+
+ASP.NET Core's `SecurityStampValidator` re-validates the cookie periodically (configured to 5 minutes). During re-validation, it rebuilds the `ClaimsPrincipal` via `ApplicationUserClaimsPrincipalFactory` — which does **not** produce `impersonator_id` (it's runtime-only). Without intervention, the claim silently disappears after the first re-validation, breaking impersonation detection.
+
+The `OnRefreshingPrincipal` callback in `IdentityServiceExtensions.cs` prevents this:
+
+```csharp
+options.ValidationInterval = TimeSpan.FromMinutes(5);
+
+options.OnRefreshingPrincipal = context =>
+{
+    var impersonatorClaim = context.CurrentPrincipal?
+        .FindFirst(ClaimsPrincipalExtensions.ImpersonatorIdClaimType);
+
+    if (impersonatorClaim is not null && context.NewPrincipal?.Identity is ClaimsIdentity identity)
+        identity.AddClaim(new Claim(impersonatorClaim.Type, impersonatorClaim.Value));
+
+    return Task.CompletedTask;
+};
+```
+
+This copies the `impersonator_id` claim from the old principal to the new one during every stamp refresh, keeping the impersonation session intact for its entire lifetime.
+
+### User Profile Enrichment
+
+`GetUserProfileQuery` handler populates the impersonation fields returned to the frontend:
+
+```csharp
+// Resolve impersonator's name (IgnoreQueryFilters for the same tenant-filter reason)
+string? impersonatorName = null;
+if (currentUser.ImpersonatorId is { } impersonatorId)
+{
+    impersonatorName = await dbContext.Users
+        .IgnoreQueryFilters(["TenantFilter"])
+        .Where(u => u.Id == impersonatorId && u.TenantId == null)
+        .Select(u => (u.FirstName + " " + u.LastName).Trim())
+        .FirstOrDefaultAsync(cancellationToken);
+}
+
+return Result.Success(
+    user with
+    {
+        FullName = $"{user.FirstName} {user.LastName}".Trim(),
+        Roles = [.. roles],
+        IsImpersonating = currentUser.ImpersonatorId is not null,
+        ImpersonatorName = impersonatorName,
+        PreferredCurrency = preferredCurrency,
+    }
 );
 ```
 
-**Testing:**
+The extra `u.TenantId == null` filter ensures only actual SuperAdmin records can be resolved — an additional safety layer beyond the `impersonator_id` claim itself. The `PreferredCurrency` is loaded from the impersonated user's tenant, so the SuperAdmin sees prices in the tenant's currency during impersonation.
 
-- Call POST `/api/admin/impersonate/{userId}` as SuperAdmin
-- Verify `Set-Cookie` header is present in response (new auth cookie)
-- Verify `ImpersonatorId` claim exists when cookie is decoded
-- Verify non-SuperAdmin gets 403 Forbidden
+### Tenant Isolation During Impersonation
 
----
-
-### Step 2: Backend - Claims Factory Update
-
-**Files:**
-
-- `backend/Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` (MODIFY)
-- `backend/Infrastructure/Authentication/ClaimsPrincipalExtensions.cs` (MODIFY)
-
-**What:**
-
-1. Add `ImpersonatorId` custom claim type constant (`"impersonator_id"`)
-2. Add `GetImpersonatorId()` extension method — reads claim from `ClaimsPrincipal`
-3. Add `IsImpersonating()` extension method — returns `true` if `ImpersonatorId` claim exists
-4. Claims are injected into the cookie via `additionalClaims` parameter in `SignInManager.SignInAsync`
-
-**Testing:**
-
-- Impersonate → decode cookie → verify `impersonator_id` claim present with SuperAdmin's ID
-- Normal login → verify no `impersonator_id` claim
-- Call `IsImpersonating()` → returns correct boolean
-
----
-
-### Step 3: Frontend - Impersonation Service & State
-
-**Files:**
-
-- `angular/src/app/core/auth/impersonation.service.ts` (NEW)
-- `angular/src/app/core/state/session.store.ts` (MODIFY)
-
-**What:**
-
-1. Create `ImpersonationService`:
-   - `impersonate(userId: number)` → calls `POST /api/admin/impersonate/{userId}`; on success, calls `authService.refreshSession()` to reload profile from cookie
-   - `exitImpersonation()` → calls `POST /api/admin/exit-impersonation`; on success, calls `authService.refreshSession()`
-
-2. Update `SessionStore`:
-   - `impersonatorId` — read from `me` response (populated from `ImpersonatorId` claim via backend)
-   - `isImpersonating` — `computed(() => !!session()?.impersonatorId)`
-
-3. No sessionStorage — original SuperAdmin identity is restored server-side by re-signing the cookie
-
-**Testing:**
-
-- Call impersonate → `refreshSession()` → `isImpersonating` becomes `true`
-- Cookie holds impersonated user's claims + `ImpersonatorId`
-- Call exitImpersonation → `refreshSession()` → `isImpersonating` becomes `false`, session is SuperAdmin again
-
----
-
-### Step 4: Frontend - Impersonation Banner Component
-
-**Files:**
-
-- `angular/src/app/shared/ui/impersonation-banner/impersonation-banner.ts` (NEW)
-- `angular/src/app/shared/ui/impersonation-banner/impersonation-banner.html` (NEW)
-- `angular/src/app/shared/ui/index.ts` (MODIFY)
-
-**What:**
-Create a sticky banner component that shows when impersonating:
-
-- Yellow/orange warning background (severity: warn)
-- Text: "Şu anda {TenantName} - {UserName} (ID: {UserId}) olarak görüntülüyorsunuz"
-- "Çıkış" (Exit) button to end impersonation
-- Fixed position at top of viewport
-
-**UI Design:**
+`ICurrentUser` reads the `ClaimsPrincipal` via `IHttpContextAccessor`. During impersonation, the principal belongs to the impersonated user:
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ ⚠️ Şu anda "Altın Mücevherat" - Ahmet Yılmaz (ID: 42) olarak        │
-│    görüntülüyorsunuz                                    [Çıkış]     │
-└──────────────────────────────────────────────────────────────────────┘
+Normal session:       ICurrentUser.TenantId = null,              ImpersonatorId = null
+Impersonation:        ICurrentUser.TenantId = <target_tenant>,   ImpersonatorId = <superadmin_id>
 ```
 
-**Testing:**
+`ApplicationDbContext` applies the global tenant filter:
 
-- Banner visible only when `isImpersonating` is true
-- Shows correct tenant name and user info
-- Exit button calls `exitImpersonation()`
-- Banner hidden after exit
+```csharp
+CurrentTenantId == null || e.TenantId == CurrentTenantId
+```
+
+- **Normal SuperAdmin session:** `CurrentTenantId = null` → filter evaluates to `true` → all tenants visible
+- **During impersonation:** `CurrentTenantId = <target_tenant>` → only the target tenant's data is visible
+
+All Application layer query handlers automatically scope to the impersonated tenant's data without any impersonation-specific logic.
+
+### Endpoint Authorization
+
+| Endpoint                           | Policy                   | Reason                                                                                                                                                                          |
+| ---------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/Impersonation/{userId}` | `SuperAdminPolicy`       | Only SuperAdmin can initiate                                                                                                                                                    |
+| `POST /api/Impersonation/exit`     | `RequireAuthorization()` | During impersonation, the active identity is the impersonated user (no SuperAdmin role). Authorization is enforced inside the handler by checking `ICurrentUser.ImpersonatorId` |
+
+### Domain Errors
+
+All errors are defined as `static readonly` in `ImpersonationErrors.cs`:
+
+| Code                                     | Type       | Used By                                                                               |
+| ---------------------------------------- | ---------- | ------------------------------------------------------------------------------------- |
+| `Impersonation.Auth.NotSuperAdmin`       | Forbidden  | `ImpersonateUserCommandHandler`                                                       |
+| `Impersonation.Target.IsSuperAdmin`      | Forbidden  | `ImpersonateUserCommandHandler`                                                       |
+| `Impersonation.Target.NotFound`          | NotFound   | `ImpersonateUserCommandHandler`, `SignInAsImpersonatedUserAsync`, `SignInWithIdAsync` |
+| `Impersonation.Target.NoTenant`          | Validation | `ImpersonateUserCommandHandler`                                                       |
+| `Impersonation.Target.Deleted`           | Forbidden  | Not actively triggered (soft-delete filter returns `NotFound` instead)                |
+| `Impersonation.Token.GenerationFailed`   | Problem    | Not actively triggered (retained from earlier design)                                 |
+| `Impersonation.Exit.NotImpersonating`    | Validation | `ExitImpersonationCommandHandler`                                                     |
+| `Impersonation.Principal.CreationFailed` | Problem    | `SignInAsImpersonatedUserAsync`                                                       |
 
 ---
 
-### Step 5: Frontend - App Layout Integration
+## Frontend
 
-**Files:**
+### ImpersonationService
 
-- `angular/src/app/app.ts` (MODIFY)
-- `angular/src/app/app.html` (MODIFY)
+`core/auth/impersonation.service.ts` — Injectable singleton. Uses the NSwag-generated `ImpersonationClient` for API calls. No client-side state.
 
-**What:**
+```typescript
+@Injectable({ providedIn: "root" })
+export class ImpersonationService {
+  private readonly apiClient = inject(ImpersonationClient);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly sessionStore = inject(SessionStore);
 
-1. Add `ImpersonationBanner` to app root
-2. Show banner at top when impersonating
-3. Ensure banner is above all other content
+  readonly isImpersonating = this.sessionStore.isImpersonating;
 
-**Testing:**
+  impersonate(userId: number): Observable<void> {
+    return this.apiClient.impersonateUser(userId).pipe(
+      switchMap(() => this.authService.fetchCurrentUserProfile()),
+      tap(() => {
+        this.authService.broadcastSessionUpdate();
+        this.router.navigate(["/"]);
+      }),
+      map(() => void 0),
+    );
+  }
 
-- Navigate app while impersonating → banner always visible
-- Banner doesn't overlap with content
-- Banner scrolls with page or stays fixed
+  exitImpersonation(): void {
+    this.apiClient
+      .exitImpersonation()
+      .pipe(switchMap(() => this.authService.fetchCurrentUserProfile()))
+      .subscribe({
+        next: () => {
+          this.authService.broadcastSessionUpdate();
+          this.router.navigate(["/platform/tenants"]);
+        },
+        error: () => this.authService.logout(),
+      });
+  }
+}
+```
 
----
+Both methods follow the same pattern:
 
-### Step 6: Frontend - User Management "Login As" Button
+1. **API call** → server replaces the cookie
+2. **`fetchCurrentUserProfile()`** → `SessionStore` is updated with the new identity
+3. **`broadcastSessionUpdate()`** → other tabs are synchronized via `BroadcastChannel`
+4. **Router navigate** → `impersonate` goes to `/`, `exit` goes to `/platform/tenants`
 
-**Files:**
+`exitImpersonation` calls `authService.logout()` on error to clear an inconsistent session (e.g., cookie was replaced but profile fetch failed).
 
-- `angular/src/app/features/admin/user-management/user-management.ts` (MODIFY)
-- `angular/src/app/features/admin/user-management/user-management.html` (MODIFY)
+### SessionStore
 
-**What:**
+`core/state/session.store.ts` — `isImpersonating` is a `computed` signal derived from the user profile:
 
-1. Inject `ImpersonationService` and `SessionStore`
-2. Add "Login As" button to user actions (only visible to SuperAdmin)
-3. Button icon: `pi-sign-in` or `pi-user`
-4. Tooltip: "Bu kullanıcı olarak giriş yap"
-5. On click: call `impersonationService.impersonate(user.id)`
-6. After impersonation: close modal, redirect to home
+```typescript
+readonly isImpersonating = computed(() => this.#user()?.isImpersonating ?? false);
+```
 
-**Button Placement:**
+No client-side state is stored for impersonation. On page reload, `AuthService.initialize()` re-fetches the profile from the backend, and all impersonation state is naturally restored.
+
+`SessionStore` uses `linkedSignal` for `#roles` and `#permissions` — both automatically reset to `[]` whenever `#user` changes. This means when the cookie is swapped during impersonation and `fetchCurrentUserProfile()` updates the user, stale roles/permissions from the previous identity are immediately discarded before the new values are written.
+
+**Backend `UserProfileDto` exposes two impersonation fields:**
+
+| Field              | Type             | Description                                                 |
+| ------------------ | ---------------- | ----------------------------------------------------------- |
+| `isImpersonating`  | `boolean`        | `true` when `ImpersonatorId` claim is present in the cookie |
+| `impersonatorName` | `string \| null` | SuperAdmin's full name; `null` during normal sessions       |
+
+### Login As UI
+
+The "Login As" button appears in two locations:
+
+**1. Tenant User Management** (`features/admin/user-management/`) — visible when `sessionStore.isSuperAdmin()`:
 
 ```html
-<!-- In user actions column, before edit button -->
 @if (sessionStore.isSuperAdmin()) {
 <p-button
   icon="pi pi-sign-in"
@@ -259,102 +407,142 @@ Create a sticky banner component that shows when impersonating:
   [text]="true"
   severity="success"
   (onClick)="loginAs(user)"
-  pTooltip="Bu kullanıcı olarak giriş yap"
+  pTooltip="{{ t('users.loginAs') }}"
 />
 }
 ```
 
-**Testing:**
+**2. Platform User Management** (`features/platform/users/`) — visible for non-SuperAdmin target users:
 
-- Button visible only for SuperAdmin
-- Click triggers impersonation
-- Success → modal closes, redirected to home
-- Banner appears showing impersonation active
-
----
-
-### Step 7: Backend - Audit Logging [NEEDS CLARIFICATION]
-
-**Files:**
-
-- `backend/Domain/Common/Audit/ImpersonationAuditLog.cs` (NEW)
-- `backend/Infrastructure/Data/Configurations/ImpersonationAuditLogConfiguration.cs` (NEW)
-- `backend/Application/Common/Interfaces/IAuditService.cs` (NEW or MODIFY)
-
-**What:**
-Create audit logging for impersonation events:
-
-- Entity: ImpersonationAuditLog
-- Fields: Id, ImpersonatorId, TargetUserId, TargetTenantId, StartedAt, EndedAt, IpAddress
-- Log on: impersonate start, impersonate end
-
-**[NEEDS CLARIFICATION]:**
-
-- Should audit logs be queryable by SuperAdmin? (e.g., "Show all impersonation history")
-- Should we notify the impersonated user? (e.g., email notification)
-- Retention policy for audit logs?
-
-**Testing:**
-
-- Impersonate user → audit record created
-- Exit impersonation → EndedAt updated
-- Query audit logs → shows all impersonation history
-
----
-
-## API Contract
-
-### POST `/api/admin/impersonate/{userId}`
-
-**Authorization:** SuperAdmin only
-
-**Response:** `200 OK` — auth cookie replaced via `Set-Cookie` header
-
-```json
-{
-  "impersonatedUserId": 42,
-  "impersonatedUserName": "Ahmet Yılmaz",
-  "impersonatedUserEmail": "ahmet@example.com",
-  "tenantId": 5,
-  "tenantName": "Altın Mücevherat"
+```html
+@if (!user.isSuperAdmin) {
+<p-button
+  icon="pi pi-sign-in"
+  variant="text"
+  [raised]="true"
+  size="small"
+  severity="success"
+  (onClick)="loginAs(user)"
+  [ariaLabel]="t('users.loginAs')"
+  pTooltip="{{ t('users.loginAs') }}"
+  tooltipPosition="bottom"
+/>
 }
 ```
 
-> No tokens in response body. The new session is delivered as an `HttpOnly` auth cookie.
+Both call `impersonationService.impersonate(user.id)` and show success/error messages via `MessageHelper`.
 
-**Errors:**
+### Impersonation Banner
 
-- 401 Unauthorized - Not authenticated
-- 403 Forbidden - Not SuperAdmin
-- 404 Not Found - User not found
-- 400 Bad Request - Cannot impersonate SuperAdmin
+A persistent warning banner is rendered in the `AppShellComponent` (`core/layout/app-shell`) during impersonation sessions. It appears in two layout variants:
+
+**Topbar mode** (default) — centered in the top navigation bar:
+
+```html
+@if (impersonationService.isImpersonating()) {
+<div class="flex items-center gap-2.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-1.5 shadow-sm">
+  <i class="pi pi-eye text-orange-600"></i>
+  <span>{{ t('app.viewingAsTenant', { tenantName: currentUser?.tenantName }) }}</span>
+  @if (impersonatorName(); as name) {
+  <span>{{ t('app.impersonatedBy', { name }) }}</span>
+  }
+  <p-button icon="pi pi-sign-out" severity="warn" variant="text" (onClick)="exitImpersonation()" />
+</div>
+}
+```
+
+**Compact sidebar mode** (when topbar is hidden) — rendered in the sidebar footer with a collapsible variant that shows only the eye icon when the sidebar is collapsed.
+
+The banner:
+
+- Shows the tenant name being viewed (`app.viewingAsTenant`)
+- Shows the SuperAdmin's name who initiated impersonation (`app.impersonatedBy`)
+- Provides a one-click "Exit" button that calls `impersonationService.exitImpersonation()`
+- Is driven entirely by `SessionStore` signals — no additional client state
+- Uses orange theming (`bg-orange-50`, `border-orange-200`) to distinguish from normal UI
+
+### Cross-Tab Synchronization
+
+Both impersonation start and exit publish a `SESSION_UPDATED` message via `broadcastSessionUpdate()`. Other browser tabs receive this message and call `fetchCurrentUserProfile()` to update their own `SessionStore`. See [CROSS-TAB-AUTH-SYNC.md](./CROSS-TAB-AUTH-SYNC.md) for details.
 
 ---
 
-### POST `/api/admin/exit-impersonation`
+## Security Model
 
-**Authorization:** Any authenticated user with `ImpersonatorId` claim
+### Cookie Properties
 
-**Response:** `200 OK` — auth cookie replaced (SuperAdmin's session restored)
+| Property         | Value                                   | Purpose                                                          |
+| ---------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| **HttpOnly**     | `true`                                  | JavaScript cannot access the `impersonator_id` claim             |
+| **Secure**       | `true` (production)                     | Transmitted over HTTPS only                                      |
+| **IsPersistent** | `false` (impersonation) / `true` (exit) | Impersonation ends on browser close; SuperAdmin session survives |
+| **SameSite**     | Configured                              | CSRF protection                                                  |
 
-**Errors:**
+### Tenant Isolation
 
-- 401 Unauthorized - Not authenticated
-- 404 Not Found - Original SuperAdmin not found (`ImpersonatorId` claim points to deleted/missing user)
+During impersonation, all Application query handlers automatically scope to the target tenant's data via the global EF Core tenant filter. Without impersonation, a SuperAdmin's `TenantId = null` would disable the filter and expose all tenants. Impersonation reverses this: the SuperAdmin sees only what the impersonated user sees.
+
+### Restrictions
+
+- Only SuperAdmin can start an impersonation session
+- SuperAdmin cannot impersonate another SuperAdmin
+- Users without a tenant cannot be impersonated
+- Soft-deleted users are invisible (EF Core filter) — impersonation against them returns 404
+- Exit endpoint uses `RequireAuthorization()` without the SuperAdmin role — because the active identity during impersonation is the impersonated user, not the SuperAdmin
+
+### Audit
+
+There is currently no structured audit log. The `ImpersonateUserCommand` and `ExitImpersonationCommand` handlers are automatically logged by `LoggingBehaviour` (Application pipeline). See [Future Considerations](#future-considerations) for planned audit improvements.
 
 ---
 
-## Open Questions for User Feedback
+## API Reference
 
-1. **Audit Logging Scope**: Should we create a full audit logging system, or is console/file logging sufficient for MVP?
+### `POST /api/Impersonation/{userId}`
 
-2. **Impersonation from Tenants Page**: Should there also be a quick "Login as Admin" button directly on the tenants list (to login as the tenant's admin user)?
+**Authorization:** `SuperAdminPolicy`
 
-3. **User Notification**: Should we notify the user when their account was impersonated?
+**Success:** `204 No Content` + `Set-Cookie` header (new impersonation session cookie)
 
-4. **Session Duration**: Should impersonation sessions have a maximum duration (auto-expire)?
+| HTTP | Condition                                                    |
+| ---- | ------------------------------------------------------------ |
+| 400  | `userId ≤ 0` (FluentValidation) or target user has no tenant |
+| 403  | Caller is not SuperAdmin, or target is a SuperAdmin          |
+| 404  | Target user not found (including soft-deleted users)         |
 
-5. **Exit Behavior**: After exiting impersonation, should the user be redirected to:
-   - The tenants management page?
-   - The home page?
-   - Stay on current page?
+### `POST /api/Impersonation/exit`
+
+**Authorization:** `RequireAuthorization()` (impersonated identity is sufficient)
+
+**Success:** `204 No Content` + `Set-Cookie` header (SuperAdmin persistent session restored)
+
+> **Note:** The endpoint's OpenAPI metadata currently declares `.Produces(StatusCodes.Status200OK)` but the handler returns `Results.NoContent` (204). The doc reflects actual runtime behavior. NSwag-generated clients may expect 200.
+
+| HTTP | Condition                                         |
+| ---- | ------------------------------------------------- |
+| 400  | No `impersonator_id` claim in the current session |
+| 404  | Original SuperAdmin not found (edge case)         |
+
+---
+
+## Future Considerations
+
+### Structured Audit Log
+
+Persist impersonation events for compliance and traceability:
+
+- `ImpersonationAuditLog` entity with `ImpersonatorId`, `TargetUserId`, `TargetTenantId`, `StartedAt`, `EndedAt`, `IpAddress`
+- Queryable audit history UI in the SuperAdmin platform panel
+- Configurable retention policy (e.g., 90 days, 1 year)
+
+### Impersonation Duration Limit
+
+Consider enforcing a maximum impersonation session duration (e.g., 1 hour) to prevent forgotten sessions. Could be implemented via a claim with an expiry timestamp checked by middleware, or a background job that invalidates stale impersonation cookies.
+
+### Read-Only Impersonation Mode
+
+A "view-only" mode where the SuperAdmin can see the user's experience but cannot perform mutations (create, update, delete). Would prevent accidental data changes during support sessions. Could use a claim flag checked in a global action filter or middleware.
+
+### Cleanup of Unused Domain Errors
+
+`ImpersonationErrors.UserDeleted` and `ImpersonationErrors.TokenGenerationFailed` are defined but never triggered by current handlers. They can be removed in a future cleanup pass, or kept as domain safety nets if future flows are expected to use them.
