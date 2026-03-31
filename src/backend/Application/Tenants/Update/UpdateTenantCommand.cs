@@ -12,7 +12,10 @@ public record UpdateTenantCommand(
     string? Description,
     string? ContactEmail,
     string? ContactPhone
-) : ICommand;
+) : ICommand, ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Tenants];
+}
 
 public class UpdateTenantCommandHandler(IApplicationDbContext dbContext) : ICommandHandler<UpdateTenantCommand>
 {

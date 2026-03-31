@@ -5,6 +5,7 @@ import { injectT } from '@core/i18n';
 import { ErrorStore } from '@core/ui';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
+import { InputText } from 'primeng/inputtext';
 import { Toast } from 'primeng/toast';
 import { filter } from 'rxjs';
 import { ConfirmDialogHelper } from './core/services/confirm-dialog.helper';
@@ -30,7 +31,7 @@ const SEVERITY_ICON_MAP: Record<string, string> = {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, Button, Toast, Dialog, DecorativeLine],
+  imports: [RouterOutlet, Button, Toast, Dialog, DecorativeLine, InputText],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

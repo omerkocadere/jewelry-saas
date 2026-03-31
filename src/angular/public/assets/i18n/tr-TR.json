@@ -1,5 +1,6 @@
 {
   "common.actions": "İşlemler",
+  "tenantAutocomplete.placeholder": "Kiracı Adı",
   "common.back": "Geri",
   "common.cancel": "İptal",
   "common.close": "Kapat",
@@ -75,6 +76,7 @@
   "confirm.updateMessage": "Bu değişiklikleri uygulamak istediğinize emin misiniz?",
   "confirm.updateSuccess": "Kayıt başarıyla güncellendi.",
   "confirm.updateTitle": "Güncelleme Onayı",
+  "confirm.typeToConfirm": "Onaylamak için aşağıya \"{{phrase}}\" yazın:",
 
   "toast.error": "Hata",
   "toast.info": "Bilgi",
@@ -359,6 +361,7 @@
   "productTrash.emptyMessage": "Silinen ürünler burada görünecektir",
   "productTrash.emptyTrash": "Çöpü Boşalt",
   "productTrash.emptyTrashConfirm": "Çöp kutusundaki tüm ürünleri kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!",
+  "productTrash.emptyTrashConfirmPhrase": "çöp kutusunu boşalt",
   "productTrash.emptyTrashHeader": "Çöpü Boşalt Onayı",
   "productTrash.emptyTrashSuccess": "Çöp kutusu başarıyla boşaltıldı.",
   "productTrash.emptyTitle": "Çöp kutusu boş",

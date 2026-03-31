@@ -40,7 +40,6 @@ public static class ProductErrors
         "Invalid image order format. Format must be 'existing:X' or 'new:X'."
     );
 
-    // Restore errors
     public static Error RestoreNotInTrash(int id) =>
         Error.Validation(
             "Product.Restore.NotInTrash",
@@ -55,15 +54,6 @@ public static class ProductErrors
             id
         );
 
-    // Permanent delete errors
-    public static Error PermanentDeleteNotInTrash(int id) =>
-        Error.Validation(
-            "Product.PermanentDelete.NotInTrash",
-            "Product with ID {0} is not in the trash and cannot be permanently deleted.",
-            id
-        );
-
-    // Image deletion errors
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
         Error.Problem(
             "Product.Update.ImageDeletionPartialFailure",
@@ -86,11 +76,15 @@ public static class ProductErrors
             id
         );
 
-    // Bulk permanent delete errors
     public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
         Error.Validation(
             "Product.BulkPermanentDelete.NotAllInTrash",
             "The following product IDs are not in the trash: {0}.",
             string.Join(", ", missingIds)
         );
+
+    public static readonly Error EmptyTrashRequiresTenantSelection = Error.Validation(
+        "Product.EmptyTrash.RequiresTenantSelection",
+        "SuperAdmin must select a tenant before emptying trash."
+    );
 }

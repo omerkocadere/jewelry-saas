@@ -6,7 +6,10 @@ namespace KuyumSmart.Application.Tenants.Delete;
 /// Command to soft-delete a tenant (SuperAdmin only).
 /// This will cascade soft-delete to all related entities (users, stores, products).
 /// </summary>
-public record DeleteTenantCommand(int Id) : ICommand;
+public record DeleteTenantCommand(int Id) : ICommand, ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Tenants];
+}
 
 public class DeleteTenantCommandHandler(IApplicationDbContext dbContext) : ICommandHandler<DeleteTenantCommand>
 {

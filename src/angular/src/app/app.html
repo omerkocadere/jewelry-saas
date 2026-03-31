@@ -89,6 +89,24 @@
       <p class="text-slate-500">
         {{ config?.message }}
       </p>
+
+      <!-- Type-to-Confirm Input -->
+      @if (config?.confirmPhrase) {
+        <div class="mt-6 w-full text-left">
+          <p class="text-sm text-slate-500 mb-2">
+            {{ t('confirm.typeToConfirm', { phrase: config!.confirmPhrase! }) }}
+          </p>
+          <input
+            #phraseInput
+            pInputText
+            class="w-full"
+            [value]="confirmDialogHelper.confirmPhraseInput()"
+            (input)="confirmDialogHelper.setConfirmPhraseInput(phraseInput.value)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+      }
     </div>
   </div>
 
@@ -106,6 +124,7 @@
       [icon]="config?.acceptIcon || 'pi pi-check'"
       [severity]="config?.acceptSeverity || 'primary'"
       [loading]="confirmDialogHelper.loading()"
+      [disabled]="!confirmDialogHelper.canAccept()"
       (onClick)="confirmDialogHelper.onAccept()"
     />
   </ng-template>

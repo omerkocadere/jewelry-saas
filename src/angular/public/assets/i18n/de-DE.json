@@ -1,5 +1,6 @@
 {
   "common.actions": "Aktionen",
+  "tenantAutocomplete.placeholder": "Mandantenname",
   "common.back": "Zurück",
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
@@ -75,6 +76,7 @@
   "confirm.updateMessage": "Möchten Sie diese Änderungen wirklich anwenden?",
   "confirm.updateSuccess": "Eintrag erfolgreich aktualisiert.",
   "confirm.updateTitle": "Aktualisierung bestätigen",
+  "confirm.typeToConfirm": "Bestätigen Sie, indem Sie \"{{phrase}}\" eingeben:",
 
   "toast.error": "Fehler",
   "toast.info": "Info",
@@ -359,6 +361,7 @@
   "productTrash.emptyMessage": "Gelöschte Produkte werden hier angezeigt",
   "productTrash.emptyTrash": "Papierkorb leeren",
   "productTrash.emptyTrashConfirm": "Möchten Sie wirklich alle Produkte im Papierkorb endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden!",
+  "productTrash.emptyTrashConfirmPhrase": "papierkorb leeren",
   "productTrash.emptyTrashHeader": "Papierkorb leeren bestätigen",
   "productTrash.emptyTrashSuccess": "Papierkorb wurde erfolgreich geleert.",
   "productTrash.emptyTitle": "Papierkorb ist leer",

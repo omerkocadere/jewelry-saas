@@ -71,6 +71,9 @@ export class SessionStore {
   );
   readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes(AppRoles.SuperAdmin));
 
+  /** True when the user is TenantAdmin or SuperAdmin — used for admin-only UI guards. */
+  readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());
+
   /**
    * True when the current session is an impersonation (SuperAdmin acting as this user).
    * Derived directly from the backend profile — no client-side state management needed.

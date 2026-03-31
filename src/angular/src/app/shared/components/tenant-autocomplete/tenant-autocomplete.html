@@ -1,0 +1,12 @@
+<p-autocomplete
+  [(ngModel)]="selectedTenant"
+  (completeMethod)="search($event)"
+  [suggestions]="suggestions()"
+  optionLabel="name"
+  [forceSelection]="true"
+  [showClear]="true"
+  minQueryLength="1"
+  [delay]="300"
+  [placeholder]="t('tenantAutocomplete.placeholder')"
+  fluid
+/>

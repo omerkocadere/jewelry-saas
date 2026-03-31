@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
@@ -20,6 +20,8 @@ type ConfirmationConfig = {
   icon?: string;
   messageHeader?: string;
   onSuccess?: () => void;
+  /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
+  confirmPhrase?: string;
 };
 
 /** Options for actions that support an onSuccess callback (delete, remove). */
@@ -27,6 +29,8 @@ type ConfirmActionOptions = {
   header?: string;
   message?: string;
   onSuccess?: () => void;
+  /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
+  confirmPhrase?: string;
 };
 
 /** Options for actions without an onSuccess callback (update, create). */
@@ -47,11 +51,20 @@ export class ConfirmDialogHelper {
   readonly #visible = signal(false);
   readonly #loading = signal(false);
   readonly #config = signal<ConfirmationConfig | null>(null);
+  readonly #confirmPhraseInput = signal('');
 
   // ============ PUBLIC READ-ONLY SIGNALS ============
   readonly visible = this.#visible.asReadonly();
   readonly loading = this.#loading.asReadonly();
   readonly config = this.#config.asReadonly();
+  readonly confirmPhraseInput = this.#confirmPhraseInput.asReadonly();
+
+  /** True when no confirmPhrase is required, or the user's input matches it (case-insensitive). */
+  readonly canAccept = computed(() => {
+    const phrase = this.#config()?.confirmPhrase;
+    if (!phrase) return true;
+    return this.#confirmPhraseInput().trim().toLocaleLowerCase() === phrase.toLocaleLowerCase();
+  });
 
   // ============ PUBLIC METHODS ============
 
@@ -67,6 +80,7 @@ export class ConfirmDialogHelper {
       successMessage: this.#t('confirm.deleteSuccess'),
       operation,
       onSuccess: options?.onSuccess,
+      confirmPhrase: options?.confirmPhrase,
     });
   }
 
@@ -149,7 +163,7 @@ export class ConfirmDialogHelper {
   /** Called when user clicks the accept button. */
   onAccept(): void {
     const currentConfig = this.#config();
-    if (!currentConfig || this.#loading()) return;
+    if (!currentConfig || this.#loading() || !this.canAccept()) return;
 
     this.#loading.set(true);
 
@@ -165,6 +179,7 @@ export class ConfirmDialogHelper {
       .subscribe({
         next: () => {
           this.#visible.set(false);
+          this.#confirmPhraseInput.set('');
           this.toastHelper.success(currentConfig.successMessage, currentConfig.messageHeader);
           currentConfig.onSuccess?.();
         },
@@ -179,13 +194,20 @@ export class ConfirmDialogHelper {
   /** Called when user clicks the reject button. */
   onReject(): void {
     if (this.#loading()) return;
+    this.#confirmPhraseInput.set('');
     this.#visible.set(false);
+  }
+
+  /** Called from the template input event for type-to-confirm. */
+  setConfirmPhraseInput(value: string): void {
+    this.#confirmPhraseInput.set(value);
   }
 
   // ============ PRIVATE ============
 
   private showDialog(config: ConfirmationConfig): void {
     this.#config.set(config);
+    this.#confirmPhraseInput.set('');
     this.#visible.set(true);
   }
 }

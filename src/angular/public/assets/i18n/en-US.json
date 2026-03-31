@@ -1,5 +1,6 @@
 {
   "common.actions": "Actions",
+  "tenantAutocomplete.placeholder": "Tenant Name",
   "common.back": "Back",
   "common.cancel": "Cancel",
   "common.close": "Close",
@@ -75,6 +76,7 @@
   "confirm.updateMessage": "Are you sure you want to apply these changes?",
   "confirm.updateSuccess": "Record updated successfully.",
   "confirm.updateTitle": "Confirm Update",
+  "confirm.typeToConfirm": "To confirm, type \"{{phrase}}\" below:",
 
   "toast.error": "Error",
   "toast.info": "Info",
@@ -359,6 +361,7 @@
   "productTrash.emptyMessage": "Deleted products will appear here",
   "productTrash.emptyTrash": "Empty Trash",
   "productTrash.emptyTrashConfirm": "Are you sure you want to permanently delete all products in the trash? This action cannot be undone!",
+  "productTrash.emptyTrashConfirmPhrase": "empty trash",
   "productTrash.emptyTrashHeader": "Empty Trash Confirmation",
   "productTrash.emptyTrashSuccess": "Trash has been emptied successfully.",
   "productTrash.emptyTitle": "Trash is empty",
