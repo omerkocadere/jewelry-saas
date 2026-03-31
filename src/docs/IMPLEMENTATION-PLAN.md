@@ -1089,7 +1089,6 @@ Location: `angular/src/app/shared/ui/impersonation-banner/`
 ```typescript
 @Component({
   selector: "app-impersonation-banner",
-  standalone: true,
   imports: [CommonModule, ButtonModule],
   templateUrl: "./impersonation-banner.html",
   styleUrl: "./impersonation-banner.css",
@@ -1148,7 +1147,6 @@ Location: `angular/src/app/app.ts` and `app.html`
 ```typescript
 @Component({
   selector: "app-root",
-  standalone: true,
   imports: [
     RouterOutlet,
     ImpersonationBannerComponent, // Added

@@ -23,7 +23,6 @@ import { SubscriptionStore } from '@core/state/subscription.store';
  */
 @Directive({
   selector: '[appSubscriptionRequired]',
-  standalone: true,
 })
 export class SubscriptionRequiredDirective {
   private readonly el = inject(ElementRef);

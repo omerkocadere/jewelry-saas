@@ -44,7 +44,6 @@ export interface ImageChangeEvent {
 
 @Component({
   selector: 'app-product-image-upload',
-  standalone: true,
   imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
   templateUrl: './product-image-upload.html',
 })

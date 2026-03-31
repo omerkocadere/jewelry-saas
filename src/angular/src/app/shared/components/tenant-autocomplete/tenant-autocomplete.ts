@@ -15,7 +15,6 @@ import { catchError, of } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-autocomplete',
-  standalone: true,
   imports: [AutoCompleteModule, FormsModule],
   templateUrl: './tenant-autocomplete.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,11 +33,10 @@ export class TenantAutocompleteComponent implements ControlValueAccessor {
   protected readonly selectedTenant = signal<TenantSearchDto | null>(null);
   private readonly query = signal<string | undefined>(undefined);
 
-  readonly isDisabled = signal(false);
+  protected readonly isDisabled = signal(false);
 
   private onChange: (value: number | null) => void = () => {};
   protected onTouched: () => void = () => {};
-  private currentValue: number | null = null;
 
   private readonly searchResource = rxResource({
     params: () => this.query(),
@@ -54,9 +52,8 @@ export class TenantAutocompleteComponent implements ControlValueAccessor {
 
   onSelectionChange(tenant: TenantSearchDto | null): void {
     const newId = tenant?.id ?? null;
-    this.selectedTenant.set(tenant);
-    if (newId !== this.currentValue) {
-      this.currentValue = newId;
+    if (newId !== (this.selectedTenant()?.id ?? null)) {
+      this.selectedTenant.set(tenant);
       this.onChange(newId);
     }
   }
@@ -67,7 +64,6 @@ export class TenantAutocompleteComponent implements ControlValueAccessor {
   // with a pre-existing id). If that requirement changes, a by-id lookup must be added here.
   writeValue(id: number | null): void {
     if (id == null) {
-      this.currentValue = null;
       this.selectedTenant.set(null);
     }
   }

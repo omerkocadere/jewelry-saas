@@ -24,7 +24,6 @@ export interface ChartCardConfig {
  */
 @Component({
   selector: 'app-chart-card',
-  standalone: true,
   imports: [ChartModule],
   templateUrl: './chart-card.html',
 })

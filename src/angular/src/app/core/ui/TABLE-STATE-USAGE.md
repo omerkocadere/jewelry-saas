@@ -20,7 +20,6 @@ import { Client } from '@core/api/api-client';
 
 @Component({
   selector: 'app-tenants',
-  standalone: true,
   template: `
     <form [formGroup]="filterForm">
       <input formControlName="searchTerm" placeholder="Search" />

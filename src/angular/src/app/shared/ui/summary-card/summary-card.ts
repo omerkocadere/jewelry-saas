@@ -19,7 +19,6 @@ export interface SummaryCardData {
  */
 @Component({
   selector: 'app-summary-card',
-  standalone: true,
   imports: [],
   templateUrl: './summary-card.html',
 })

@@ -8,7 +8,6 @@ import { SessionStore } from '../../core/state';
 
 @Component({
   selector: 'app-landing',
-  standalone: true,
   imports: [QRCodeComponent, Button, RouterLink],
   templateUrl: './landing.html',
   styleUrl: './landing.css',

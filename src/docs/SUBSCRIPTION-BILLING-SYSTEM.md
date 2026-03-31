@@ -1118,7 +1118,6 @@ paidUntilDate = computed(() => {
 // core/components/subscription-banner/subscription-banner.ts
 @Component({
   selector: "app-subscription-banner",
-  standalone: true,
   imports: [CommonModule, MessageModule, ButtonModule],
   template: `
     @if (store.showPaymentBanner()) {
@@ -1213,7 +1212,6 @@ readonly productUsage = computed(() => this.usageResource.value());
 // Shared directive for disabling forms in read-only mode
 @Directive({
   selector: '[appSubscriptionRequired]',
-  standalone: true
 })
 export class SubscriptionRequiredDirective implements OnInit {
   private el = inject(ElementRef);
@@ -1241,7 +1239,6 @@ export class SubscriptionRequiredDirective implements OnInit {
 // features/subscription/payment/payment.ts
 @Component({
   selector: "app-subscription-payment",
-  standalone: true,
   imports: [
     /* ... */
   ],
