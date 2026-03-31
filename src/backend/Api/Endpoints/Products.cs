@@ -77,14 +77,12 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(RestoreProduct, "trash/{id:int}/restore")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound) // Product not found
-            .ProducesProblem(StatusCodes.Status409Conflict) // Already restored
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound) // Product not in trash
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in trash
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder

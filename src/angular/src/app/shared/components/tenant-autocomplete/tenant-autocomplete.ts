@@ -56,6 +56,12 @@ export class TenantAutocompleteComponent implements ControlValueAccessor {
       this.selectedTenant.set(tenant);
       this.onChange(newId);
     }
+    // When cleared (X button), reset query so the next search triggers a fresh rxResource call.
+    // Without this, query stays at the previous value and rxResource skips the re-execution
+    // (same params = no-op), leaving PrimeNG's internal searching flag stuck as true.
+    if (tenant === null) {
+      this.query.set(undefined);
+    }
   }
 
   // ControlValueAccessor: called by Angular when host form control value changes.

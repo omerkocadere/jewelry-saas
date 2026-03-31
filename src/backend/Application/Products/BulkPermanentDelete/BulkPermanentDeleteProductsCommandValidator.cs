@@ -7,6 +7,7 @@ public class BulkPermanentDeleteProductsCommandValidator : AbstractValidator<Bul
     public BulkPermanentDeleteProductsCommandValidator()
     {
         RuleFor(x => x.ProductIds)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .Must(ids => ids.Count <= MaxProductIds)
             .WithMessage($"Cannot delete more than {MaxProductIds} products at once.")

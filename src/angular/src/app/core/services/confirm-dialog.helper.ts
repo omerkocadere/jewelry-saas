@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { injectT } from '@core/i18n';
+import { LanguageService, injectT } from '@core/i18n';
 import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
@@ -45,6 +45,7 @@ type ConfirmBasicOptions = {
 export class ConfirmDialogHelper {
   // ============ INJECTIONS ============
   private readonly toastHelper = inject(ToastHelper);
+  private readonly languageService = inject(LanguageService);
   readonly #t = injectT();
 
   // ============ PRIVATE STATE ============
@@ -59,11 +60,15 @@ export class ConfirmDialogHelper {
   readonly config = this.#config.asReadonly();
   readonly confirmPhraseInput = this.#confirmPhraseInput.asReadonly();
 
-  /** True when no confirmPhrase is required, or the user's input matches it (case-insensitive). */
+  /** True when no confirmPhrase is required, or the user's input matches it (case-insensitive, accent-sensitive). */
   readonly canAccept = computed(() => {
     const phrase = this.#config()?.confirmPhrase;
     if (!phrase) return true;
-    return this.#confirmPhraseInput().trim().localeCompare(phrase, undefined, { sensitivity: 'base' }) === 0;
+    return (
+      this.#confirmPhraseInput()
+        .trim()
+        .localeCompare(phrase, this.languageService.currentLang(), { sensitivity: 'accent' }) === 0
+    );
   });
 
   // ============ PUBLIC METHODS ============
