@@ -17,7 +17,6 @@ import { catchError, of } from 'rxjs';
   selector: 'app-tenant-autocomplete',
   imports: [AutoCompleteModule, FormsModule],
   templateUrl: './tenant-autocomplete.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
