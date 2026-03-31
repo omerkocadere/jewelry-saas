@@ -43,13 +43,11 @@ public sealed class Subscriptions : EndpointGroupBase
         groupBuilder
             .MapPost(RecordPayment, "record-payment")
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder
             .MapPost(UpdateSubscription, "update")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder

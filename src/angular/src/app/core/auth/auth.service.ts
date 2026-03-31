@@ -15,7 +15,7 @@ import { CrossTabAuthChannel } from './cross-tab-auth.channel';
  * Authentication Service — Cookie-based
  *
  * Token management is completely removed. Browser + backend manage the cookie automatically.
- * - Sliding expiration (14 days) replaces the refresh token mechanism.
+ * - Sliding expiration (7 days) replaces the refresh token mechanism.
  * - No token is stored in the frontend, no header is added, refresh endpoint is not called.
  * - 401 = cookie expired or SecurityStamp changed → interceptor logs out.
  */
@@ -87,7 +87,7 @@ export class AuthService {
   /**
    * Logout — first clears local state (responsive UX), then fire-and-forget to backend.
    * Backend clears the HttpOnly cookie.
-   * If backend is unreachable, the cookie will expire in 14 days via sliding expiration.
+   * If backend is unreachable, the cookie will expire in 7 days via sliding expiration.
    */
   logout(): void {
     if (this.#loggingOut()) return;

@@ -34,7 +34,7 @@ public static class PaymentErrors
 
     public static readonly Error DuplicatePayment = Error.Conflict(
         "Payment.Duplicate",
-        "Bu dönem için ödeme zaten alınmış."
+        "Payment has already been recorded for this period."
     );
 
     public static readonly Error AmountMismatch = Error.Validation(

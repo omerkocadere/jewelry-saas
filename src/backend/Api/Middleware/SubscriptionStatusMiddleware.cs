@@ -46,7 +46,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/profile",
         "/api/users/logout",
         "/api/users/identity/logout",
-        "/api/admin/impersonation",
+        "/api/impersonation",
         "/swagger/",
     ];
 

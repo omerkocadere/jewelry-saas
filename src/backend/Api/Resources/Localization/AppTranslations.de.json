@@ -87,6 +87,7 @@
   "Subscription.Cancel.AlreadyCancelled": "Abonnement wurde bereits gekündigt.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Abonnement ist nicht zur Kündigung vorgemerkt. Nur Abonnements, die zum Periodenende kündigen, können die Kündigung rückgängig machen.",
   "Subscription.Payment.DuplicateReference": "Eine Zahlung mit dieser Transaktionsreferenz existiert bereits. Die gleiche Belegnummer kann nicht erneut verwendet werden.",
+  "Payment.Duplicate": "Für diesen Zeitraum wurde bereits eine Zahlung erfasst.",
   "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.NotFound": "Abonnement nicht gefunden.",
   "Subscription.Update.NoChange": "Mindestens eine Änderung ist erforderlich (Plan oder Abrechnungszyklus).",

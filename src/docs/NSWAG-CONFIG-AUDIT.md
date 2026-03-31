@@ -1,415 +1,77 @@
-# NSwag Konfigürasyon Denetim Raporu
+# NSwag TypeScript Client Generation — Reference Guide
 
-**Proje**: KuyumSmart  
-**Analiz Tarihi**: 22 Şubat 2026  
-**Metodoloji**: 3 bağımsız AI agent (Claude, Gemini, Codex) paralel analiz → çapraz doğrulama turu → hakem kararları  
+**Proje**: KuyumSmart
 **NSwag Sürümü**: 14.6.3 · **TypeScript**: 5.9 · **Angular**: 21 · **.NET**: 10
 
 ---
 
-## Yönetici Özeti
+## Genel Bakış
 
-`backend/Api/nswag.json` dosyajının `openApiToTypeScriptClient` bölümünde, ikisi **kritik** ve biri **yüksek** öncelik olmak üzere toplam **10 sorun** tespit edildi. Ayrıca dosyada hiç kullanılmayan 2 ölü kod üretici bölümü mevcut.
+NSwag, backend'in OpenAPI spec'inden Angular için TypeScript HTTP client sınıfları üretir. Tüm konfigürasyon `backend/Api/nswag.json` dosyasındadır. Üretilen dosya `angular/src/app/core/api/api-client.ts`'dir ve **asla manuel düzenlenmemelidir**.
 
-| Öncelik                   | Sayı | Düzeltme Gerekiyor mu? |
-| ------------------------- | ---- | ---------------------- |
-| 🔴 Kritik                 | 2    | Hemen                  |
-| 🟠 Yüksek                 | 1    | Yakın vadede           |
-| 🟡 Orta                   | 4    | Planlı sprint          |
-| ⚪ Düşük (No-op temizlik) | 3    | İsteğe bağlı           |
+### Akış
+
+```
+Backend OpenAPI Spec ──► NSwag ──► api-client.ts
+(localhost:5122/openapi/v1.json)    (nswag.json)    (angular/src/app/core/api/)
+```
 
 ---
 
-## Sorun Detayları
+## Üretilen Client Mimarisi
 
-### 🔴 SORUN 1 — `dateTimeType: "Date"` + `typeStyle: "Interface"` Kombinasyonu (KRİTİK)
+NSwag, her backend endpoint grubunu (tag) ayrı bir Angular service olarak üretir. Şu anda **13 client** mevcuttur:
 
-**Mevcut değer:** `"dateTimeType": "Date"` + `"typeStyle": "Interface"`
+| Client Sınıfı                  | Interface                       | Tag Kaynağı               |
+| ------------------------------ | ------------------------------- | ------------------------- |
+| `ExchangeRatesClient`          | `IExchangeRatesClient`          | `ExchangeRates`           |
+| `ProductsClient`               | `IProductsClient`               | `Products`                |
+| `ReportsClient`                | `IReportsClient`                | `Reports`                 |
+| `SettingsClient`               | `ISettingsClient`               | `Settings`                |
+| `StoresClient`                 | `IStoresClient`                 | `Stores`                  |
+| `SubscriptionsClient`          | `ISubscriptionsClient`          | `Subscriptions`           |
+| `TenantCategorySettingsClient` | `ITenantCategorySettingsClient` | `TenantCategorySettings`  |
+| `UsersClient`                  | `IUsersClient`                  | `Users`                   |
+| `CacheManagementClient`        | `ICacheManagementClient`        | `CacheManagement` (Admin) |
+| `DashboardClient`              | `IDashboardClient`              | `Dashboard` (Admin)       |
+| `ImpersonationClient`          | `IImpersonationClient`          | `Impersonation` (Admin)   |
+| `ShortCodesClient`             | `IShortCodesClient`             | `ShortCodes` (Admin)      |
+| `TenantsClient`                | `ITenantsClient`                | `Tenants` (Admin)         |
 
-**Problem:**  
-`typeStyle: "Interface"` kullanıldığında NSwag, JSON parse sırasında string'leri `Date` nesnesine dönüştürecek `jsonParseReviver` fonksiyonu _üretmez_. `jsonParseReviver: undefined` olarak kalır. Dolayısıyla TypeScript derleyicisi alanları `Date` tipi sanır, ama `HttpClient` JSON'ı parse ettikten sonra runtime'da o alanlar ISO 8601 formatında **string** olarak kalır.
+> **Not:** `UsersClient` içinde ASP.NET Core Identity endpoint'leri de bulunur (`/api/Users/identity/login`, `/api/Users/identity/refresh` vb.). Bunlar `MapIdentityApi<ApplicationUser>()` ile `/identity` sub-group altında eklenir. Custom endpoint'ler (register, getProfile vb.) ile birlikte aynı client içinde yer alır.
 
-**Tüm 3 ajan bu bulgu üzerinde hemfikir. Çapraz doğrulama: ✅ Onaylandı.**
-
-**Etkilenen alanlar (api-client.ts):**
-
-```typescript
-// Şu an üretilen (YANLIŞ):
-export interface SubscriptionPeriodDto {
-  periodStart: Date; // ← tip: Date
-  periodEnd: Date; // ← tip: Date
-  paidAt: Date; // ← tip: Date
-}
-export interface UserProfileDto {
-  lastLoginAt: Date | undefined; // ← tip: Date
-}
-// Daha fazlası: trashedAt, rateDate, queryDate, timestamp, created... (toplam ~10 alan)
-```
-
-**Runtime'da olan:**
-
-```json
-// API'den gelen JSON:
-{ "periodStart": "2026-01-01T00:00:00Z", "lastLoginAt": null }
-// HTTP Client JSON.parse sonrası:
-// dto.periodStart === "2026-01-01T00:00:00Z"  ← string!  tip: Date demişti
-// dto.periodStart.getFullYear()  ← CRASH: "string.getFullYear is not a function"
-```
-
-**Angular template'inde sessiz bozulma:**
-
-```html
-<!-- Bu çalışıyor gibi görünür ama "2026-01-01T00:00:00Z" string'ini format pipe'ına veriyor -->
-{{ dto.periodStart | date:'dd.MM.yyyy' }}
-<!-- Angular DatePipe string'i kabul eder ama bu tesadüfi bir uyum.          -->
-<!-- dto.periodStart.getMonth() çağrısı yapılan herhangi bir TypeScript      -->
-<!-- kodunda "TypeError: dto.periodStart.getMonth is not a function" alınır. -->
-```
-
-**Düzeltme:**  
-İki seçenek var. **Seçenek A** (önerilir, Interface mimarisi korunur):
-
-```json
-"dateTimeType": "String"
-```
-
-Angular'da tarih gösterimi için `DatePipe` veya `date-fns` kütüphanesi ISO string üzerinde çalışır:
-
-```typescript
-// TypeScript kodunda:
-const displayDate = new Date(dto.periodStart).toLocaleDateString('tr-TR');
-// Angular template'inde:
-{{ dto.periodStart | date:'dd.MM.yyyy' }}
-```
-
-**Seçenek B** (Class mimarisine geçiş — büyük kırılma değişikliği):
-
-```json
-"typeStyle": "Class",
-"generateConstructorInterface": true,
-"convertConstructorInterfaceData": true
-```
-
-Bu, NSwag'a `fromJS()` constructor ürettirerek ISO string'leri gerçek `Date` nesnesine dönüştürür. Ancak tüm DTO kullanım yerlerinin gözden geçirilmesi gerekir.
+Her client `@Injectable({ providedIn: 'root' })` olarak üretilir. `app.config.ts`'de tek tek listelemek gerekmez — sadece `API_BASE_URL` token'ı sağlanır.
 
 ---
 
-### 🔴 SORUN 2 — Tek Devasa `Client` Sınıfı (KRİTİK)
+## Tag Sistemi — Client Ayrışımı Nasıl Çalışır
 
-**Mevcut değer:** `"operationGenerationMode": "MultipleClientsFromOperationId"`  
-**Mevcut className:** `"{controller}Client"`
-
-**Problem:**  
-Bu iki ayarın kombinasyonu, Minimal API mimarisinde her zaman **tek büyük bir `Client` sınıfı** üretir. `MultipleClientsFromOperationId` modu, operation ID'sini alt çizgiyle bölerek client adını çıkarmaya çalışır (örn. `Products_GetProduct` → `ProductsClient`). Ancak .NET 10 Minimal API + OpenAPI'de operation ID'ler bu formatta üretilmez; hepsi aynı grup altına düşer.
-
-**Sonuç:** 4304 satır, tüm endpointlerin tek bir sınıfta toplandığı dev bir `Client`.
-
-**Tüm 3 ajan bu bulgu üzerinde hemfikir. Çapraz doğrulama: ✅ Onaylandı.**
-
-**Mevcut üretilen (YANLIŞ):**
-
-```typescript
-@Injectable()
-export class Client {
-    getProductByShortCode(...) { ... }
-    getProducts(...) { ... }
-    createProduct(...) { ... }
-    // + tüm Users, Stores, Subscriptions, Reports, Admin metodları...
-    // 4304 satır, tek dosya, tek sınıf
-}
-```
-
-**Sorunları:**
-
-- Tree-shaking çalışmaz (tüm API tek bundle'da gelir)
-- Bir ürün sayfasında stores metodlarına erişilebilir (yanlış sınır)
-- 1 metot değişince tüm dosya regenerate edilir, diff anlamsız olur
-- Angular lazy loading ile uyumsuz
-
-**Düzeltme:**  
-Backend'de her endpoint grubuna `.WithTags()` eklenmelidir (çoğunlukla zaten vardır):
+Backend'de her endpoint grubu `EndpointGroupBase`'den türer. `WebApplicationExtensions.MapGroup()` metodu, her grubun `GroupName` property'sini (yoksa sınıf adını) alır ve otomatik olarak `.WithTags()` ekler:
 
 ```csharp
-// Api/Endpoints/Products.cs — WithTags eklenmeli
-group.MapGet(GetProduct, "{id}").WithTags("Products");
-// veya EndpointGroupBase class seviyesinde:
-public override string GroupName => "Products"; // Bu WithTags kaynağı olabilir
-```
-
-nswag.json'da:
-
-```json
-"operationGenerationMode": "MultipleClientsFromFirstTagAndPathSegments"
-```
-
-**Beklenen sonuç:**
-
-```typescript
-@Injectable({ providedIn: 'root' })
-export class ProductsClient {
-    getProduct(...) { ... }
-    getProducts(...) { ... }
-    createProduct(...) { ... }
-}
-
-@Injectable({ providedIn: 'root' })
-export class UsersClient { ... }
-
-@Injectable({ providedIn: 'root' })
-export class StoresClient { ... }
-// ...
-```
-
----
-
-### 🟠 SORUN 3 — `markOptionalProperties: false` (YÜKSEK)
-
-**Mevcut değer:** `"markOptionalProperties": false`
-
-**Problem:**  
-Bu ayar `false` olduğunda, backend'de nullable (`string?`, `DateTime?`) olan veya opsiyonel olan alanlar TypeScript interface'lerinde **zorunlu alan gibi** görünür (soru işareti `?` olmadan). Geliştirici bu alana güvenle erişir; runtime'da `undefined` veya `null` alarak anlamsız bir exception ile karşılaşır.
-
-**Tüm 3 ajan bu bulgu üzerinde hemfikir. Çapraz doğrulama: ✅ Onaylandı.**
-
-**Mevcut üretilen (YANLIŞ):**
-
-```typescript
-export interface UserProfileDto {
-  lastLoginAt: Date | undefined; // soru işareti yok, zorunlu gibi görünüyor
-  phoneNumber: string | undefined; // aynı sorun
-}
-
-// Geliştirici şöyle kod yazar (HATALI):
-const year = dto.lastLoginAt.getFullYear(); // lastLoginAt undefined ise CRASH
-```
-
-**Olması gereken:**
-
-```typescript
-export interface UserProfileDto {
-  lastLoginAt?: Date | undefined; // opsiyonel olduğu belli
-  phoneNumber?: string | undefined;
-}
-
-// TypeScript compiler uyarır:
-const year = dto.lastLoginAt?.getFullYear(); // optional chaining zorunlu hale gelir
-```
-
-**Düzeltme:**
-
-```json
-"markOptionalProperties": true
-```
-
----
-
-### 🟡 SORUN 4 — `nullValue: "Undefined"` Runtime Tip Uyumsuzluğu (ORTA)
-
-**Mevcut değer:** `"nullValue": "Undefined"`
-
-**Problem:**  
-System.Text.Json null değerleri JSON'a `null` olarak serialize eder. JavaScript `JSON.parse` bunu `null` döndürür, `undefined` döndürmez. Ancak `nullValue: "Undefined"` ayarıyla NSwag, nullable alanları TypeScript tipinde `| null` yerine `| undefined` olarak işaretler. Bu, tip sisteminde sessiz bir yalan oluşturur.
-
-**Hakem kararı:** Gemini haklı (`"Null"` teknik olarak daha doğru). Çapraz doğrulama: ✅ Onaylandı.
-
-**Mevcut durum:**
-
-```typescript
-// TypeScript tip (NSwag üretimi):
-lastLoginAt: Date | undefined; // | null yok
-
-// Runtime gerçeği (System.Text.Json + JSON.parse):
-// API { "lastLoginAt": null } gönderdiğinde:
-dto.lastLoginAt === null; // true  (gerçek değer)
-dto.lastLoginAt === undefined; // false (TypeScript beklentisi)
-
-// Geliştirici şöyle yazarsa gizli bug:
-if (dto.lastLoginAt !== undefined) {
-  // BU BLOK null için de çalışır! null bilinçli olarak "atlandı" sanılıyor
+// backend/Api/Extensions/WebApplicationExtensions.cs
+public static RouteGroupBuilder MapGroup(this WebApplication app, EndpointGroupBase group)
+{
+    var groupName = group.GroupName ?? group.GetType().Name;
+    return app.MapGroup($"/api/{groupName}").WithTags(groupName).ProducesProblem(StatusCodes.Status400BadRequest);
 }
 ```
 
-**Düzeltme:**
+NSwag'ın `operationGenerationMode: "MultipleClientsFromFirstTagAndOperationId"` ayarı bu tag'i kullanarak her tag için ayrı bir client sınıfı üretir.
 
-```json
-"nullValue": "Null"
-```
+**Yeni endpoint grubu eklerken:** `EndpointGroupBase`'den türetmek yeterlidir — tag otomatik uygulanır. NSwag regenerasyonunda yeni client otomatik oluşur.
 
 ---
 
-### 🟡 SORUN 5 — `useSingletonProvider: false` Manuel DI Yükü (ORTA)
+## Konfigürasyon Referansı
 
-**Mevcut değer:** `"useSingletonProvider": false`
-
-**Problem:**  
-Bu ayar `false` olduğunda üretilen client sınıfları `@Injectable()` (parametresiz) ile işaretlenir; `providedIn: 'root'` olmaz. Bu durumda her client'ı ve `API_BASE_URL` token'ını `app.config.ts`'de manuel olarak sağlamak gerekir.
-
-**Tüm 3 ajan bu bulgu üzerinde hemfikir. Çapraz doğrulama: ✅ Onaylandı.**
-
-**Mevcut `app.config.ts` (GEREKSIZ YÜK):**
-
-```typescript
-providers: [
-  // ...
-  { provide: API_BASE_URL, useValue: environment.apiUrl },
-  Client, // ← her nswag regenerasyonundan sonra GÜNCELLENMESI gerekiyor
-  // Sorun 2 düzeltilince ProductsClient, UsersClient, StoresClient... buraya eklenecek
-];
-```
-
-**Sorunlar:**
-
-- nswag regenerasyonundan sonra app.config.ts manuel güncellenmezse `NullInjectorError` alınır
-- Lazy-loaded module'lerde client tekrar provide edilirse birden fazla instance oluşur
-- Angular 21 standalone mimarisiyle uyumsuz (best practice ihlali)
-
-**Düzeltme:**
-
-```json
-"useSingletonProvider": true
-```
-
-Üretilen kod:
-
-```typescript
-@Injectable({ providedIn: 'root' })  // ← artık app.config.ts'e eklenmesi gerekmez
-export class ProductsClient { ... }
-```
-
-`app.config.ts`'den kaldırılacak:
-
-```typescript
-// KALDIRILACAK:
-{ provide: API_BASE_URL, useValue: environment.apiUrl },
-Client,
-// API_BASE_URL token'ı ayrı bir yerde provide edilmeye devam eder,
-// ama Client/ProductsClient manuel olarak eklenmez
-```
-
----
-
-### 🟡 SORUN 6 — `generateClientInterfaces: false` Test Edilebilirlik Sorunu (ORTA)
-
-**Mevcut değer:** `"generateClientInterfaces": false`
-
-**Problem:**  
-Client sınıfları için interface üretilmediğinden (`IProductsClient`, `IUsersClient` vb.), Angular birim testlerinde bu servisleri mock'lamak için ekstra boilerplate yazmak gerekir.
-
-**Tüm 3 ajan bu bulgu üzerinde hemfikir. Çapraz doğrulama: ✅ Onaylandı (özellikle Sorun 2 ile birlikte).**
-
-**Mevcut test kodu (ZAMAN KAYBI):**
-
-```typescript
-// Her test dosyasında manuel mock interface yazmak gerekiyor:
-const mockClient = jasmine.createSpyObj('Client', ['getProducts', 'createProduct', ...]);
-// Tip güvenliği yok, method imzaları yanlış olabilir
-```
-
-**Düzeltme:**
-
-```json
-"generateClientInterfaces": true
-```
-
-Üretilen:
-
-```typescript
-export interface IProductsClient {
-    getProduct(id: number): Observable<ProductDto>;
-    getProducts(...): Observable<PaginatedListOfProductDto>;
-}
-
-// Test:
-const mockClient: IProductsClient = { getProduct: () => of(mockProduct) };
-// Mock için tam tip güvenliği
-```
-
----
-
-### 🟡 SORUN 7 — Ölü C# Generator Bölümleri (ORTA)
-
-**Mevcut durum:** `openApiToCSharpClient` ve `openApiToCSharpController` bölümleri `"output": null` ile dosyada duruyor.
-
-**Problem:**
-
-1. Her iki bölüm de `"jsonLibrary": "NewtonsoftJson"` içeriyor, oysa proje **System.Text.Json** kullanıyor. Birisi şimdi `output` değerini yanlışlıkla ayarlarsa Newtonsoft tabanlı C# client kodu üretilir.
-2. `openApiToCSharpController.arrayType: "System.Collections.Generic.List"` — bu Minimal API mimarisiyle çelişiyor.
-3. Dosya gereksiz yere büyüyor (~150 satır dead config).
-
-**Düzeltme:**  
-Her iki bölümü dosyadan tamamen kaldırın:
-
-```json
-// KALDIRILACAK:
-"openApiToCSharpClient": { ... },
-"openApiToCSharpController": { ... }
-```
-
----
-
-### ⚪ SORUN 8 — `generateDefaultValues: true` + Interface Uyumsuzluğu (DÜŞÜK / NO-OP)
-
-**Problem:**  
-`typeStyle: "Interface"` ile bu ayar tamamen etkisizdir. Interface'lerin runtime değeri yoktur; default değer ataması ancak class style'da anlamlıdır.
-
-**Çapraz doğrulama:** Claude + Codex hemfikir. ✅
-
-**Düzeltme (isteğe bağlı temizlik):**
-
-```json
-"generateDefaultValues": false
-```
-
----
-
-### ⚪ SORUN 9 — `generateConstructorInterface: true` + Interface No-Op (DÜŞÜK / NO-OP)
-
-**Problem:**  
-`typeStyle: "Interface"` ile `generateConstructorInterface: true` ve `convertConstructorInterfaceData: false` ayarları tamamen etkisizdir. Companion interface, sadece class tabanlı üretimde bir anlam taşır.
-
-**Hakem kararı:** Claude + Codex hemfikir — Interface style'da her ikisi de no-op. ✅
-
-**Düzeltme (isteğe bağlı temizlik):**
-
-```json
-"generateConstructorInterface": false,
-"convertConstructorInterfaceData": false
-```
-
----
-
-### ⚪ SORUN 10 — `promiseType: "Promise"` Angular Template Çelişkisi (DÜŞÜK / KAFAKARIŞTıRICI)
-
-**Problem:**  
-`template: "Angular"` kullanıldığında üretilen metodlar her zaman `Observable<T>` döndürür; `promiseType` ayarının etkisi yoktur (sadece Fetch/Aurelia/Axios template'leri için geçerli). Ayar yanıltıcıdır.
-
-**Düzeltme (isteğe bağlı belgeleme):**  
-Değeri koruyun ama bir yorum ekleyin (veya değiştirin — çalışmayı etkilemez):
-
-```json
-"promiseType": "Promise"  // Angular template'de etkisiz — Observables üretilir
-```
-
----
-
-## Kesinleşen Kararlar (Çapraz Doğrulama)
-
-| Konu                           | Soru                           | Karar                                                                                        |
-| ------------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| `nullValue`                    | "Undefined" mi "Null" mu?      | **"Null"** — System.Text.Json null yollar, JSON.parse `null` döndürür                        |
-| `useAbortSignal`               | `true` faydalı mı?             | **false kalmalı** — Angular template`de implement edilmemiş, no-op                           |
-| `includeHttpContext`           | `true` mu `false` mu?          | **true kalabilir** — zararsız; projedeki interceptorlar HttpContext token kullanmıyor        |
-| `generateAdditionalProperties` | NSwag ayarı mı?                | **HALLÜSINASYON** — böyle bir NSwag ayarı yok; `[key: string]: any` backend şemasından gelir |
-| `generateConstructorInterface` | Interface style'da anlamlı mı? | **No-op** — false yapılabilir                                                                |
-
----
-
-## Önerilen Final Konfigürasyon
+### `nswag.json` — Tam Dosya
 
 ```json
 {
-  "$schema": "http://json.schemastore.org/nswag",
+  "$schema": "https://json.schemastore.org/nswag",
   "runtime": "Net100",
+  "defaultVariables": null,
   "documentGenerator": {
     "fromDocument": {
       "url": "http://localhost:5122/openapi/v1.json",
@@ -420,6 +82,8 @@ Değeri koruyun ama bir yorum ekleyin (veya değiştirin — çalışmayı etkil
   "codeGenerators": {
     "openApiToTypeScriptClient": {
       "className": "{controller}Client",
+      "moduleName": "",
+      "namespace": "",
       "typeScriptVersion": 5.9,
       "template": "Angular",
       "promiseType": "Promise",
@@ -436,15 +100,29 @@ Değeri koruyun ama bir yorum ekleyin (veya değiştirin — çalışmayı etkil
       "exportTypes": true,
       "wrapDtoExceptions": true,
       "exceptionClass": "ApiException",
+      "clientBaseClass": null,
       "wrapResponses": false,
+      "wrapResponseMethods": [],
+      "generateResponseClasses": false,
+      "protectedMethods": [],
+      "configurationClass": null,
+      "useTransformOptionsMethod": false,
+      "useTransformResultMethod": false,
       "generateDtoTypes": true,
-      "operationGenerationMode": "MultipleClientsFromFirstTagAndPathSegments",
+      "operationGenerationMode": "MultipleClientsFromFirstTagAndOperationId",
+      "includedOperationIds": [],
+      "excludedOperationIds": [],
       "markOptionalProperties": true,
       "generateCloneMethod": false,
       "typeStyle": "Interface",
       "enumStyle": "StringLiteral",
       "useLeafType": false,
+      "classTypes": [],
+      "extendedClasses": [],
+      "extensionCode": null,
       "generateDefaultValues": false,
+      "excludedTypeNames": [],
+      "excludedParameterNames": [],
       "handleReferences": false,
       "generateTypeCheckFunctions": false,
       "generateConstructorInterface": false,
@@ -457,6 +135,9 @@ Değeri koruyun ama bir yorum ekleyin (veya değiştirin — çalışmayı etkil
       "inlineNamedDictionaries": false,
       "inlineNamedAny": false,
       "includeHttpContext": true,
+      "templateDirectory": null,
+      "serviceHost": null,
+      "serviceSchemes": null,
       "output": "../../angular/src/app/core/api/api-client.ts",
       "newLineBehavior": "Auto"
     }
@@ -464,124 +145,311 @@ Değeri koruyun ama bir yorum ekleyin (veya değiştirin — çalışmayı etkil
 }
 ```
 
-> **Not:** `openApiToCSharpClient` ve `openApiToCSharpController` bölümleri tamamen kaldırıldı.
+### Ayar Bazlı Açıklamalar
+
+#### Tip Üretimi
+
+| Ayar                              | Değer             | Açıklama                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typeStyle`                       | `"Interface"`     | DTO'lar TypeScript `interface` olarak üretilir. Class'a göre daha hafif (runtime overhead yok), tree-shaking uyumlu, immutability dostu.                                                                                                                                                                                                                                                                      |
+| `dateTimeType`                    | `"String"`        | C# `DateTime`/`DateTimeOffset` alanları TypeScript `string` olarak üretilir. Interface style'da `jsonParseReviver` alanı `undefined` kalır — tarih dönüşüm mantığı eklenmez. HTTP response'taki ISO 8601 string'ler zaten string olarak kalır, tip sistemiyle runtime uyumu sağlanmış olur. Angular `DatePipe` ISO string'lerle doğrudan çalışır.                                                             |
+| `nullValue`                       | `"Null"`          | C# nullable alanlar TypeScript'te `\| null` olarak üretilir. `System.Text.Json` null'ı JSON'a `null` olarak serialize eder, `JSON.parse` bunu `null` döndürür — `\| undefined` ile uyumsuzluk olurdu.                                                                                                                                                                                                         |
+| `markOptionalProperties`          | `true`            | Backend'de nullable/opsiyonel alanlar TypeScript'te `?:` ile işaretlenir. TypeScript compiler, erişimde optional chaining (`?.`) kullanılmasını zorunlu kılar. **Not:** Bu ayarın doğru çalışması için backend'de `OpenApiExtensions.MarkRequiredProperties` schema transformer'ı non-nullable C# property'lerini OpenAPI `required` olarak işaretler. Bu transformer olmadan tüm alanlar opsiyonel üretilir. |
+| `enumStyle`                       | `"StringLiteral"` | Enum'lar string literal union olarak üretilir (`"Monthly" \| "Yearly"`). Backend `JsonStringEnumConverter` ile uyumlu.                                                                                                                                                                                                                                                                                        |
+| `generateDefaultValues`           | `false`           | Interface style'da etkisiz — interface'lerin runtime değeri yoktur.                                                                                                                                                                                                                                                                                                                                           |
+| `generateConstructorInterface`    | `false`           | Interface style'da etkisiz — constructor interface sadece class style için geçerlidir.                                                                                                                                                                                                                                                                                                                        |
+| `convertConstructorInterfaceData` | `false`           | Yukarıdakiyle birlikte etkisiz.                                                                                                                                                                                                                                                                                                                                                                               |
+
+#### Client Üretimi
+
+| Ayar                         | Değer                                         | Açıklama                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operationGenerationMode`    | `"MultipleClientsFromFirstTagAndOperationId"` | Her OpenAPI tag'i (endpoint grubu) için ayrı bir client sınıfı üretir. Operation ID'ler `IEndpointRouteBuilderExtensions`'daki custom `MapGet/Post/Put/Patch/Delete` metodları tarafından `.WithName(handler.Method.Name)` ile her endpoint'e ayrı ayrı verilir. Tag'ler ise `WebApplicationExtensions.MapGroup`'taki `.WithTags(groupName)` ile uygulanır. |
+| `className`                  | `"{controller}Client"`                        | Client sınıf adı tag'den türetilir: `Products` tag → `ProductsClient`.                                                                                                                                                                                                                                                                                      |
+| `generateClientClasses`      | `true`                                        | Concrete client sınıflarını üretir.                                                                                                                                                                                                                                                                                                                         |
+| `generateClientInterfaces`   | `true`                                        | Her client için eşleşen interface üretir (`IProductsClient`). Birim testlerde mock'lama için tam tip güvenliği sağlar.                                                                                                                                                                                                                                      |
+| `useSingletonProvider`       | `true`                                        | `@Injectable({ providedIn: 'root' })` üretir. `app.config.ts`'de her client'ı tek tek listelemek gerekmez.                                                                                                                                                                                                                                                  |
+| `generateOptionalParameters` | `true`                                        | Opsiyonel API parametreleri TypeScript'te de opsiyonel üretilir.                                                                                                                                                                                                                                                                                            |
+
+#### HTTP & Angular Entegrasyonu
+
+| Ayar                 | Değer              | Açıklama                                                                                                                                                                                                                                              |
+| -------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`           | `"Angular"`        | Angular `HttpClient` kullanan client kodu üretir. Metodlar `Observable<T>` döndürür.                                                                                                                                                                  |
+| `httpClass`          | `"HttpClient"`     | Angular'ın native `HttpClient` servisi.                                                                                                                                                                                                               |
+| `injectionTokenType` | `"InjectionToken"` | Base URL için Angular `InjectionToken` kullanır.                                                                                                                                                                                                      |
+| `baseUrlTokenName`   | `"API_BASE_URL"`   | Client'ların inject ettiği token adı. `app.config.ts`'de sağlanır.                                                                                                                                                                                    |
+| `rxJsVersion`        | `7.8`              | Angular 21 ile uyumlu RxJS sürümü.                                                                                                                                                                                                                    |
+| `withCredentials`    | `false`            | NSwag `false` olduğunda üretilen kodda `withCredentials` hiç yer almaz. Runtime'da `credentialsInterceptor` tüm isteklere `withCredentials: true` ekler (cookie-based auth). Bu ayar NSwag'da değiştirilmese bile interceptor doğru davranışı sağlar. |
+| `includeHttpContext` | `true`             | Metodlara opsiyonel `httpContext` parametresi ekler. Interceptor'larda bağlam ayırt etmek için kullanılabilir.                                                                                                                                        |
+| `promiseType`        | `"Promise"`        | Angular template'de etkisiz — sadece Fetch/Axios template'leri için geçerli. Angular her zaman `Observable` üretir.                                                                                                                                   |
+
+#### Diğer
+
+| Ayar                | Değer   | Açıklama                                                                                                                             |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `wrapDtoExceptions` | `true`  | API hatalarını `ApiException` class'ı ile wrap eder. Structured error handling (status code, message, response body).                |
+| `wrapResponses`     | `false` | Yanıtları ekstra wrapper'a sarmaz — direkt DTO döndürülür.                                                                           |
+| `handleReferences`  | `false` | API yanıtlarında JSON `$ref`/`$id` referans formatı kullanılmıyor. `false` olması doğru — aktifleştirilmesi gereksiz overhead ekler. |
+| `useAbortSignal`    | `false` | Angular template'de implement edilmemiş — aktifleştirilse bile etkisiz.                                                              |
+| `queryNullValue`    | `""`    | `null` olan query parametreleri `throw` ile reddedilir, `undefined` olanlar URL'den tamamen çıkarılır.                               |
+| `exportTypes`       | `true`  | DTO interface'leri ve type'lar `export` edilir.                                                                                      |
 
 ---
 
-## Değişiklik Özeti
+## Üretilen Kod Yapısı
 
-| Ayar                           | Eski                               | Yeni                                           | Öncelik   | Neden                                                                 |
-| ------------------------------ | ---------------------------------- | ---------------------------------------------- | --------- | --------------------------------------------------------------------- |
-| `dateTimeType`                 | `"Date"`                           | `"String"`                                     | 🔴 Kritik | Interface style'da Date dönüşümü yapılmıyor; runtime string geliyor   |
-| `operationGenerationMode`      | `"MultipleClientsFromOperationId"` | `"MultipleClientsFromFirstTagAndPathSegments"` | 🔴 Kritik | Minimal API'de tek büyük Client üretiyor; ayrılmış client'lar gerekli |
-| `markOptionalProperties`       | `false`                            | `true`                                         | 🟠 Yüksek | Nullable alanlar `?` olmadan zorunlu gibi görünüyor                   |
-| `nullValue`                    | `"Undefined"`                      | `"Null"`                                       | 🟡 Orta   | System.Text.Json null yollar; tip uyumsuzluğu var                     |
-| `useSingletonProvider`         | `false`                            | `true`                                         | 🟡 Orta   | Standalone Angular'da manuel providers gereksinimi ortadan kalkar     |
-| `generateClientInterfaces`     | `false`                            | `true`                                         | 🟡 Orta   | Client'ların mock'lanması için interface gerekli                      |
-| `openApiToCSharpClient`        | (var)                              | (kaldırıldı)                                   | 🟡 Orta   | Kullanılmayan ölü config; yanlış `jsonLibrary:Newtonsoft` tuzağı      |
-| `openApiToCSharpController`    | (var)                              | (kaldırıldı)                                   | 🟡 Orta   | Kullanılmayan ölü config                                              |
-| `generateDefaultValues`        | `true`                             | `false`                                        | ⚪ Düşük  | Interface style'da tamamen etkisiz                                    |
-| `generateConstructorInterface` | `true`                             | `false`                                        | ⚪ Düşük  | Interface style'da tamamen etkisiz (no-op)                            |
+### Client Sınıfı
+
+```typescript
+@Injectable({ providedIn: 'root' })
+export class ProductsClient implements IProductsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(
+        @Inject(HttpClient) http: HttpClient,
+        @Optional() @Inject(API_BASE_URL) baseUrl?: string
+    ) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    getProducts(...): Observable<PaginatedListOfProductSummaryDto> { ... }
+    createProduct(...): Observable<number> { ... }
+    // ...
+}
+```
+
+### DTO Interface
+
+```typescript
+// Basitleştirilmiş gösterim değil — aşağıdaki gerçek üretilen ProductDto'nun bire bir kopyasıdır:
+export interface ProductDto {
+  profitMargin?: number | null; // nullable → ?: ... | null
+  description?: string | null;
+  metalRateDisplay?: number | null;
+  metalRateProvider?: string | null;
+  mainImageUrl?: string | null;
+  images: ProductImageDto[]; // required typed array
+  isOwner: boolean;
+  accessWarnings: string[];
+  id: number;
+  code: string;
+  pricingMode: PricingMode; // required enum → string literal union
+  metalType: MetalType;
+  purity: Karat; // required enum (not nullable)
+  grossWeight?: number | null;
+  netWeight?: number | null;
+  workmanship?: number | null;
+  fixedCost?: number | null;
+  fixedCostCurrency: DisplayCurrency;
+  categoryId: number;
+  categoryName: string;
+  state: ProductState;
+  isPublic: boolean;
+  price: number;
+  currencyCode: DisplayCurrency;
+  shortCode: string;
+  storeId: number;
+  storeName: string;
+
+  [key: string]: any; // index signature (additionalProperties)
+}
+```
+
+### Enum (String Literal)
+
+```typescript
+export type PricingMode = "GramBased" | "FixedCost";
+export type Karat = "None" | "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835" | "925" | "999";
+export type BillingCycle = "Monthly" | "Yearly";
+```
+
+### Exception Handling
+
+```typescript
+export class ApiException extends Error {
+  status: number;
+  response: string;
+  headers: { [key: string]: any };
+  result: any;
+  // ...
+}
+```
 
 ---
 
-## Değişiklik Sırası ve Dikkat Noktaları
+## Angular Entegrasyonu
 
-Değişiklikler belirli bir sıraya göre uygulanmalıdır:
+### `app.config.ts`'de Gereken Tek Şey
 
-### Adım 1 — Backend tag'lerini kontrol et (Sorun 2 için ön koşul)
+```typescript
+import { API_BASE_URL } from "./core/api/api-client";
 
-`backend/Api/Endpoints/` altındaki her endpoint grubunun `.WithTags()` veya `GroupName` ile doğru tag'e sahip olduğunu doğrula:
+providers: [
+  // API Base URL (clients are providedIn: 'root' via NSwag useSingletonProvider)
+  { provide: API_BASE_URL, useValue: environment.apiUrl },
+];
+```
+
+Client'lar `providedIn: 'root'` olduğundan ayrıca listelenmeye gerek yoktur.
+
+### Component'lerde Kullanım
+
+```typescript
+// Signal-based (rxResource — veri yükleme)
+private productsClient = inject(ProductsClient);
+
+products = rxResource({
+    loader: () => this.productsClient.getProducts()
+});
+
+// Mutasyon (subscribe)
+this.productsClient.createProduct(code, purity, ...)
+    .subscribe({ next: (id) => { ... }, error: (err) => { ... } });
+```
+
+### Testlerde Mock'lama
+
+```typescript
+// Interface sayesinde tip güvenli mock:
+const mockClient: IProductsClient = {
+  getProducts: () => of(mockPaginatedResult),
+  createProduct: () => of(42),
+  // ...
+};
+
+TestBed.configureTestingModule({
+  providers: [{ provide: ProductsClient, useValue: mockClient }],
+});
+```
+
+---
+
+## Regenerasyon
+
+### Komut
+
+```powershell
+# Terminal 1 — backend çalışıyor olmalı:
+cd backend/Api && dotnet run
+
+# Terminal 2 — ayrı terminalde:
+cd angular && npm run nswag
+```
+
+`npm run nswag` şu komutu çalıştırır:
+
+```
+cd ../backend/Api && dotnet nswag run nswag.json && cd ../../angular
+```
+
+### ⚠️ Önemli Kurallar
+
+1. **Backend çalışır durumda olmalıdır** — NSwag `http://localhost:5122/openapi/v1.json` adresinden spec'i çeker.
+2. **Ayrı terminalde çalıştırın** — `npm run nswag` aynı terminalde çalıştırılırsa `dotnet run` process'ini öldürebilir.
+3. **`api-client.ts` asla manuel düzenlenmez** — her regenerasyonda üzerine yazılır.
+4. **Backend API değişikliğinden sonra** mutlaka `npm run nswag` çalıştırılmalıdır.
+
+---
+
+## Tarih (DateTime) Alanları Kullanımı
+
+Backend `DateTime` alanları TypeScript'te `string` olarak üretilir (ISO 8601 formatında):
+
+```typescript
+// DTO'daki tip:
+trashedAt: string;        // "2026-01-15T10:30:00Z"
+periodStart: string;      // "2026-03-01T00:00:00Z"
+lastLoginAt?: string | null; // "2026-04-01T08:22:15Z" veya null
+
+// Angular template'de DatePipe ile kullanım (string kabul eder):
+{{ dto.trashedAt | date:'dd.MM.yyyy' }}
+{{ dto.periodStart | date:'dd.MM.yyyy HH:mm' }}
+
+// TypeScript'te Date nesnesine çevirme (gerekirse):
+const date = new Date(dto.periodStart);
+const year = date.getFullYear();
+```
+
+---
+
+## Nullable Alan Kullanımı
+
+Nullable alanlar `?: ... | null` olarak üretilir. TypeScript strict mode'da optional chaining zorunlu hale gelir:
+
+```typescript
+// Doğru ✅
+const phone = dto.phoneNumber ?? "N/A";
+const year = dto.lastLoginAt ? new Date(dto.lastLoginAt).getFullYear() : null;
+
+// Yanlış ❌ — TypeScript hata verir
+const phone = dto.phoneNumber.toUpperCase(); // TS2532: Object is possibly 'null'
+```
+
+---
+
+## Yeni Endpoint Grubu Ekleme
+
+1. `backend/Api/Endpoints/` altında `EndpointGroupBase`'den türeyen bir sınıf oluşturun:
 
 ```csharp
-// Örnek: Api/Endpoints/Products.cs
-public override string GroupName => "Products";
-// Bu genellikle OpenAPI tag'i olarak kullanılır
+public class Notifications : EndpointGroupBase
+{
+    public override void Map(RouteGroupBuilder groupBuilder)
+    {
+        groupBuilder
+            .MapGet(GetNotifications, string.Empty)
+            .Produces<NotificationDto[]>(StatusCodes.Status200OK)
+            .RequireAuthorization();
+    }
+
+    static async Task<IResult> GetNotifications(IMediator mediator) { ... }
+}
 ```
 
-### Adım 2 — nswag.json'ı güncelle
+2. `MapEndpoints()` otomatik keşfeder — tag `"Notifications"` otomatik uygulanır.
+3. Backend'i çalıştırıp `npm run nswag` ile yeniden üretin.
+4. Angular tarafında `NotificationsClient` ve `INotificationsClient` otomatik oluşur.
 
-Yukarıdaki "Önerilen Final Konfigürasyon"u uygula.
-
-### Adım 3 — Backend çalışırken nswag çalıştır
-
-```powershell
-# Terminal 1 (çalışmaya devam eder):
-cd backend/Api
-dotnet run
-
-# Terminal 2 (yeni terminal!):
-cd angular
-npm run nswag
-```
-
-### Adım 4 — app.config.ts güncelle
-
-`useSingletonProvider: true` sonrası ve çoklu client'lar üretildiğinde:
-
-```typescript
-// KALDIRILACAK:
-Client,  // artık 'root'ta kendisi sağlıyor
-
-// API_BASE_URL hâlâ gerekli (her client bunu kullanır):
-{ provide: API_BASE_URL, useValue: environment.apiUrl },
-```
-
-### Adım 5 — Tüm import'ları güncelle
-
-`Client` → `ProductsClient`, `UsersClient` vb. olacak. Tüm component'lerde:
-
-```typescript
-// Önce:
-constructor(private client: Client) {}
-// Sonra:
-constructor(private productsClient: ProductsClient) {}
-```
-
-> `grep -r "Client" angular/src --include="*.ts" | grep -v api-client.ts` komutuyla tüm kullanım yerlerini bul.
-
-### Adım 6 — `Date` → `string` olan tip değişikliklerini güncelle
-
-`dateTimeType: "String"` sonrası tüm `Date` olan DTO alanları `string` olacak:
-
-```typescript
-// Önce:
-const year = dto.periodStart.getFullYear(); // CRASH oluyordu
-// Sonra (doğru):
-const year = new Date(dto.periodStart).getFullYear(); // veya:
-const year = parseInt(dto.periodStart.substring(0, 4));
-// Angular template'de date pipe değişmiyor:
-{{ dto.periodStart | date:'dd.MM.yyyy' }}  // zaten string kabul eder
-```
-
-### Adım 7 — Derlemeyi doğrula
-
-```powershell
-# Backend:
-cd backend/Api
-dotnet build
-
-# Frontend:
-cd angular
-npm run build
-```
+Admin endpoint'leri `Endpoints/Admin/` altına konulur. `GroupName` override edilmezse sınıf adı kullanılır.
 
 ---
 
-## Korunan / Değiştirilmeyen Ayarlar ve Gerekçeleri
+## Korunan Ayarlar ve Gerekçeleri
 
-| Ayar                 | Değer                           | Korunma Gerekçesi                                                   |
-| -------------------- | ------------------------------- | ------------------------------------------------------------------- |
-| `typeStyle`          | `"Interface"`                   | Hafif, immutable-friendly, Angular patterns uyumlu                  |
-| `enumStyle`          | `"StringLiteral"`               | Backend `JsonStringEnumConverter` kullanıyor; uyumlu                |
-| `withCredentials`    | `false`                         | Bearer token header'da gönderiliyor, cookie değil                   |
-| `wrapDtoExceptions`  | `true` + `wrapResponses: false` | Doğru asimetri: exception'lar wrap'li, response'lar değil           |
-| `includeHttpContext` | `true`                          | Zararsız; gelecekte interceptor token ihtiyacı olabilir             |
-| `queryNullValue`     | `""`                            | Mevcut metodlarda null query param'lar zaten throw ile engelleniyor |
-| `handleReferences`   | `false`                         | Backend `ReferenceHandler.IgnoreCycles` kullanıyor                  |
-| `useAbortSignal`     | `false`                         | Angular template'de implement edilmemiş; no-op olurdu               |
-| `typeScriptVersion`  | `5.9`                           | Proje ~5.9.3 kullanıyor; uyumlu                                     |
+| Ayar                                               | Değer             | Gerekçe                                                                                                                                                   |
+| -------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typeStyle`                                        | `"Interface"`     | Hafif, immutable-friendly, tree-shaking uyumlu. Angular data model best practice.                                                                         |
+| `enumStyle`                                        | `"StringLiteral"` | Backend `JsonStringEnumConverter` kullanıyor — birebir uyumlu.                                                                                            |
+| `withCredentials`                                  | `false`           | NSwag `false` olduğunda üretilen kodda `withCredentials` hiç yer almaz; runtime'da `credentialsInterceptor` bunu `true` olarak ekler (cookie-based auth). |
+| `wrapDtoExceptions: true` + `wrapResponses: false` | —                 | Exception'lar structured (`ApiException`), normal response'lar direkt DTO.                                                                                |
+| `handleReferences`                                 | `false`           | API'de JSON `$ref`/`$id` referans formatı kullanılmıyor; gereksiz.                                                                                        |
+| `useAbortSignal`                                   | `false`           | Angular template'de implement edilmemiş; aktifleştirilse bile no-op.                                                                                      |
+| `queryNullValue`                                   | `""`              | `null` → throw, `undefined` → parametre URL'den çıkarılır.                                                                                                |
 
 ---
 
-_Bu rapor Claude, Gemini ve Codex AI ajanları tarafından üretilen analizlerin çapraz doğrulama sürecinden geçirilmesiyle oluşturulmuştur._
+## Future Considerations
+
+### `typeStyle: "Class"` Geçişi
+
+Interface style `jsonParseReviver` alanını üretir ancak `undefined` olarak bırakır — tarih dönüşüm mantığı eklenmez. Eğer gelecekte DTO'larda computed property veya `fromJS()`/`toJSON()` dönüşümü gerekirse, class style'a geçiş değerlendirilebilir. Bu büyük bir kırılma değişikliğidir — tüm DTO kullanım yerleri gözden geçirilmelidir.
+
+### `useAbortSignal`
+
+Angular `HttpClient` zaten `takeUntilDestroyed()` ve `unsubscribe` ile cancellation destekler. NSwag Angular template'de `AbortSignal` implement edildiğinde, uzun süren istekleri cancel etmek için kullanılabilir.
+
+### `wrapResponses`
+
+Şu an `false`. Eğer gelecekte response headers'a (pagination metadata, rate limiting bilgisi vb.) client tarafında erişim gerekiyorsa, `wrapResponses: true` yapılıp spesifik metodlar `wrapResponseMethods`'a eklenebilir.
+
+### Dosya Bölme
+
+Tüm client'lar ve DTO'lar tek `api-client.ts` dosyasında üretilir (~5900 satır). NSwag'ın mevcut sürümü dosya bazlı bölme desteklemiyor. Eğer dosya boyutu sorun olursa, NSwag yerine farklı bir code generator (örn. `openapi-typescript-codegen`, `@hey-api/openapi-ts`) değerlendirilebilir.
+
+### Index Signature (`[key: string]: any`)
+
+Üretilen DTO interface'lerinde `[key: string]: any` index signature bulunur. Bu, OpenAPI spec'in `additionalProperties` desteğinden kaynaklanır. Strict tip güvenliği için backend'de `[JsonExtensionData]` attribute veya schema'da `additionalProperties: false` ayarlanması değerlendirilebilir.
