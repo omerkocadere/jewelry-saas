@@ -61,16 +61,14 @@ internal sealed class ImageCleanupOrchestrator(
                     imageKeys.Count
                 );
 
-                await QueueForRetryAsync(
-                    imageKeys
-                        .Select(key => new S3DeleteError
-                        {
-                            ImageKey = key,
-                            ErrorCode = "BatchOperationFailed",
-                            ErrorMessage = batchResult.Error.DeveloperMessage,
-                        })
-                        .ToList()
-                );
+                await QueueForRetryAsync([
+                    .. imageKeys.Select(key => new S3DeleteError
+                    {
+                        ImageKey = key,
+                        ErrorCode = "BatchOperationFailed",
+                        ErrorMessage = batchResult.Error.DeveloperMessage,
+                    }),
+                ]);
             }
         }
         catch (Exception ex)
@@ -93,7 +91,7 @@ internal sealed class ImageCleanupOrchestrator(
             .Select(f => new OrphanedS3Image
             {
                 ImageKey = f.ImageKey,
-                ProductId = 0, // Product ID is embedded in the image key path
+                ProductId = ExtractProductIdFromKey(f.ImageKey),
                 ErrorCode = f.ErrorCode,
                 ErrorMessage = f.ErrorMessage,
                 RetryCount = 0,
@@ -103,5 +101,15 @@ internal sealed class ImageCleanupOrchestrator(
 
         context.OrphanedS3Images.AddRange(orphanedImages);
         await context.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Extracts product ID from S3 key path: "product-images/{tenantId}/{productId}/{imageId}".
+    /// Returns 0 if the key doesn't match the expected format.
+    /// </summary>
+    private static int ExtractProductIdFromKey(string imageKey)
+    {
+        var segments = imageKey.Split('/');
+        return segments.Length >= 3 && int.TryParse(segments[2], out var productId) ? productId : 0;
     }
 }
