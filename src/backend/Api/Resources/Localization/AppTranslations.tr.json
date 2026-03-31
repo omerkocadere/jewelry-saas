@@ -87,6 +87,7 @@
   "Subscription.Cancel.AlreadyCancelled": "Abonelik zaten iptal edilmiş.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Bu abonelikte planlanmış bir iptal bulunmuyor. Yalnızca dönem sonunda iptal edilecek abonelikler için iptal kararı geri alınabilir.",
   "Subscription.Payment.DuplicateReference": "Bu işlem referansıyla zaten bir ödeme kaydedilmiş. Aynı dekont numarası tekrar kullanılamaz.",
+  "Payment.Duplicate": "Bu dönem için ödeme zaten kaydedilmiş.",
   "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.NotFound": "Abonelik bulunamadı.",
   "Subscription.Update.NoChange": "En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü).",

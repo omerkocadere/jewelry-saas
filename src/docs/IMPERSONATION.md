@@ -516,7 +516,7 @@ There is currently no structured audit log. The `ImpersonateUserCommand` and `Ex
 
 **Success:** `204 No Content` + `Set-Cookie` header (SuperAdmin persistent session restored)
 
-> **Note:** The endpoint's OpenAPI metadata currently declares `.Produces(StatusCodes.Status200OK)` but the handler returns `Results.NoContent` (204). The doc reflects actual runtime behavior. NSwag-generated clients may expect 200.
+> **Note:** The endpoint's OpenAPI metadata and handler both return `204 No Content`.
 
 | HTTP | Condition                                         |
 | ---- | ------------------------------------------------- |

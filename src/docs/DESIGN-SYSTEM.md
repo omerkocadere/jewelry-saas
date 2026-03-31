@@ -31,6 +31,8 @@ Colors are defined in two places and must stay in sync:
 
 All color references in code **must** use design-token names — never raw Tailwind palette names (e.g. `text-slate-700`, `bg-yellow-500`).
 
+> **Known exceptions:** The `DecorativeLine` component's default gold gradient uses raw `amber-*`/`yellow-*` stops (close to the brand gold), and its semantic variants use the state color families (`red-*`, `green-*`, `blue-*`, `purple-*`). These are intentional — gradient stops for decorative elements are an accepted exception to the token rule.
+
 ### Primary — Monotonic Gold
 
 Anchored on brand color `#F2B749` (H38°, S86%, L61%). 50–400 are tints; 500 is the base; 600–950 are shades.
@@ -424,8 +426,8 @@ Used inside PrimeNG dialogs. Located in `shared/ui/dialog-header/`.
 
 - Icon: gradient container `bg-linear-to-tr from-primary-600 to-primary-400` with `shadow-lg shadow-primary-500/20 ring-1 ring-white/40`
 - Icon auto-selects: `pi-plus` for create, `pi-pencil` for edit (via `editMode` input)
-- Title: `text-xl font-bold text-slate-900 tracking-tight` ⚠️ uses raw `slate` — should be `text-surface-900`
-- Subtitle: `text-sm font-medium text-slate-500` ⚠️ uses raw `slate` — should be `text-surface-500`
+- Title: `text-xl font-bold text-slate-900 tracking-tight` ⚠️ Known deviation: uses raw `slate` instead of `text-surface-900` (see [Future Considerations](#17-future-considerations))
+- Subtitle: `text-sm font-medium text-slate-500` ⚠️ Known deviation: uses raw `slate` instead of `text-surface-500` (see [Future Considerations](#17-future-considerations))
 
 ### Summary Card — `<app-summary-card>`
 
@@ -446,9 +448,9 @@ Metric cards for dashboards. Located in `shared/ui/summary-card/`.
 Wraps PrimeNG `<p-chart>` with consistent styling. Located in `shared/ui/chart-card/`.
 
 - Supports line, bar, doughnut, pie chart types
-- Container: `bg-white rounded-xl shadow-sm border border-slate-200` ⚠️ uses raw `white`/`slate` — should be `bg-surface-0 border-surface-200`
-- Title: `text-base sm:text-lg font-semibold text-slate-800` ⚠️ should be `text-surface-800`
-- Subtitle: `text-slate-500 text-xs sm:text-sm` ⚠️ should be `text-surface-500`
+- Container: `bg-white rounded-xl shadow-sm border border-slate-200` ⚠️ Known deviation: uses raw `white`/`slate` instead of `bg-surface-0 border-surface-200` (see [Future Considerations](#17-future-considerations))
+- Title: `text-base sm:text-lg font-semibold text-slate-800` ⚠️ Known deviation: uses raw `slate` instead of `text-surface-800` (see [Future Considerations](#17-future-considerations))
+- Subtitle: `text-slate-500 text-xs sm:text-sm` ⚠️ Known deviation: uses raw `slate` instead of `text-surface-500` (see [Future Considerations](#17-future-considerations))
 - Chart area: `h-64 sm:h-80 p-3 sm:p-4`
 
 ### Decorative Line — `<app-decorative-line>`

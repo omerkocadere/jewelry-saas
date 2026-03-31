@@ -26,8 +26,8 @@ public class Impersonation : EndpointGroupBase
         groupBuilder
             .MapPost(ExitImpersonation, "exit")
             .WithSummary("Exit impersonation — restore SuperAdmin session via impersonator_id claim")
-            .Produces(StatusCodes.Status200OK)
-            .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .RequireAuthorization();
     }
 

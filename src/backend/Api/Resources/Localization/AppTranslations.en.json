@@ -87,6 +87,7 @@
   "Subscription.Cancel.AlreadyCancelled": "Subscription has already been cancelled.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Subscription is not scheduled for cancellation. Only subscriptions marked to cancel at period end can have their cancellation undone.",
   "Subscription.Payment.DuplicateReference": "A payment with this transaction reference already exists. The same receipt number cannot be used again.",
+  "Payment.Duplicate": "Payment has already been recorded for this period.",
   "Subscription.Payment.NoPeriodToSupplement": "No existing billing period found to attach a supplementary payment to.",
   "Subscription.NotFound": "Subscription not found.",
   "Subscription.Update.NoChange": "At least one change is required (Plan or Billing Cycle).",

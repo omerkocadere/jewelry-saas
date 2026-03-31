@@ -46,7 +46,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(CreateProduct, string.Empty)
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
@@ -55,7 +54,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
@@ -82,7 +80,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in trash
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
