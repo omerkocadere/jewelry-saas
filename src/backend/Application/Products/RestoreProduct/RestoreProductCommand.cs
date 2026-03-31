@@ -19,13 +19,13 @@ namespace KuyumSmart.Application.Products.RestoreProduct;
 /// - Images remain in S3 (already preserved)
 /// </para>
 /// </remarks>
-public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
-}
+public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped;
 
-internal sealed class RestoreProductCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<RestoreProductCommand>
+internal sealed class RestoreProductCommandHandler(
+    IApplicationDbContext context,
+    ICacheService cacheService,
+    TimeProvider timeProvider
+) : ICommandHandler<RestoreProductCommand>
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
@@ -58,6 +58,14 @@ internal sealed class RestoreProductCommandHandler(IApplicationDbContext context
         product.TrashedAt = null;
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // Invalidate the product's tenant cache directly using product.TenantId.
+        // ICacheInvalidatingBehaviour is NOT used here because it derives TenantId from
+        // the current user — which is null for SuperAdmin, causing invalidation to be skipped.
+        await cacheService.RemoveByTagAsync(
+            CacheTags.ForTenant(product.TenantId, CacheTags.TenantReport),
+            cancellationToken
+        );
 
         return Result.Success();
     }

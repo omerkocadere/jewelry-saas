@@ -19,7 +19,7 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
     public int? StoreId { get; init; }
-    public string? TenantName { get; init; }
+    public int? TenantId { get; init; }
     public PricingMode? PricingMode { get; init; }
     public MetalType? MetalType { get; init; }
 }
@@ -64,7 +64,7 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.State, p => p.State == request.State!.Value)
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(request.TenantName, p => p.Tenant!.Name.StartsWith(request.TenantName!))
+            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value)
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
             .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
             .WhereIf(

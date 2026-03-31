@@ -19,7 +19,6 @@ import { InputNumber } from 'primeng/inputnumber';
 @Directive({
   // eslint-disable-next-line @angular-eslint/directive-selector
   selector: 'p-inputNumber, p-inputnumber, p-input-number',
-  standalone: true,
 })
 export class InputNumberLocaleDirective {
   constructor() {

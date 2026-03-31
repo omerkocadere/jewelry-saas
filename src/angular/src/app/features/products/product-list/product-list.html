@@ -108,14 +108,7 @@
 
       <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
       @if (sessionStore.isSuperAdmin()) {
-        <input
-          pInputText
-          formControlName="tenantName"
-          [placeholder]="t('productList.tenantFilter')"
-          [attr.aria-label]="t('productList.tenantFilter')"
-          title="Filter results by tenant name (superadmin only)"
-          class="w-full"
-        />
+        <app-tenant-autocomplete formControlName="tenantId" />
       }
 
       <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
@@ -141,7 +134,7 @@
           severity="secondary"
           [text]="true"
           [ariaLabel]="t('productList.clearFilters')"
-          (onClick)="productsTable.reset()"
+          (onClick)="clearFilters()"
         />
 
         <!-- View Mode Toggle -->

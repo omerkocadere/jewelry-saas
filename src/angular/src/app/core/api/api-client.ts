@@ -114,7 +114,7 @@ export interface IProductsClient {
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
      * @param pageNumber (optional) 
@@ -123,7 +123,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -181,24 +181,34 @@ export interface IProductsClient {
     /**
      * Get products in trash
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
     /**
      * Restore product from trash
      * @return No Content
      */
     restoreProduct(id: number): Observable<void>;
     /**
-     * Permanently delete product (soft delete)
+     * Permanently delete product from trash
      * @return No Content
      */
     permanentDeleteProduct(id: number): Observable<void>;
+    /**
+     * Bulk permanently delete products from trash
+     * @return OK
+     */
+    bulkPermanentDeleteProducts(body: BulkPermanentDeleteProductsCommand): Observable<BulkDeleteResultDto>;
+    /**
+     * Empty trash — permanently delete all trashed products
+     * @return OK
+     */
+    emptyTrash(body: EmptyTrashCommand): Observable<BulkDeleteResultDto>;
     /**
      * Get all categories
      * @return OK
@@ -313,7 +323,7 @@ export class ProductsClient implements IProductsClient {
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
      * @param pageNumber (optional) 
@@ -322,7 +332,7 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -340,10 +350,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
-        if (tenantName === null)
-            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
-        else if (tenantName !== undefined)
-            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        if (tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
+        else if (tenantId !== undefined)
+            url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
         if (pricingMode === null)
             throw new globalThis.Error("The parameter 'pricingMode' cannot be null.");
         else if (pricingMode !== undefined)
@@ -874,23 +884,23 @@ export class ProductsClient implements IProductsClient {
     /**
      * Get products in trash
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
-        if (tenantName === null)
-            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
-        else if (tenantName !== undefined)
-            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        if (tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
+        else if (tenantId !== undefined)
+            url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -1046,7 +1056,7 @@ export class ProductsClient implements IProductsClient {
     }
 
     /**
-     * Permanently delete product (soft delete)
+     * Permanently delete product from trash
      * @return No Content
      */
     permanentDeleteProduct(id: number, httpContext?: HttpContext): Observable<void> {
@@ -1108,6 +1118,146 @@ export class ProductsClient implements IProductsClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Bulk permanently delete products from trash
+     * @return OK
+     */
+    bulkPermanentDeleteProducts(body: BulkPermanentDeleteProductsCommand, httpContext?: HttpContext): Observable<BulkDeleteResultDto> {
+        let url_ = this.baseUrl + "/api/Products/trash/bulk-delete";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processBulkPermanentDeleteProducts(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processBulkPermanentDeleteProducts(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BulkDeleteResultDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BulkDeleteResultDto>;
+        }));
+    }
+
+    protected processBulkPermanentDeleteProducts(response: HttpResponseBase): Observable<BulkDeleteResultDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as BulkDeleteResultDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Empty trash — permanently delete all trashed products
+     * @return OK
+     */
+    emptyTrash(body: EmptyTrashCommand, httpContext?: HttpContext): Observable<BulkDeleteResultDto> {
+        let url_ = this.baseUrl + "/api/Products/trash/empty";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processEmptyTrash(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processEmptyTrash(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<BulkDeleteResultDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<BulkDeleteResultDto>;
+        }));
+    }
+
+    protected processEmptyTrash(response: HttpResponseBase): Observable<BulkDeleteResultDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as BulkDeleteResultDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -5138,6 +5288,12 @@ export interface ITenantsClient {
      */
     getAllTenants(subscriptionPlan?: SubscriptionPlan | undefined, subscriptionStatus?: SubscriptionStatus | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfTenantDto>;
     /**
+     * Search tenants by name
+     * @param tenantName (optional) 
+     * @return OK
+     */
+    searchTenants(tenantName?: string | undefined): Observable<TenantSearchDto[]>;
+    /**
      * Update tenant
      * @return No Content
      */
@@ -5234,6 +5390,77 @@ export class TenantsClient implements ITenantsClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfTenantDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Search tenants by name
+     * @param tenantName (optional) 
+     * @return OK
+     */
+    searchTenants(tenantName?: string | undefined, httpContext?: HttpContext): Observable<TenantSearchDto[]> {
+        let url_ = this.baseUrl + "/api/Tenants/search?";
+        if (tenantName === null)
+            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
+        else if (tenantName !== undefined)
+            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processSearchTenants(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processSearchTenants(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<TenantSearchDto[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<TenantSearchDto[]>;
+        }));
+    }
+
+    protected processSearchTenants(response: HttpResponseBase): Observable<TenantSearchDto[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantSearchDto[];
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -5420,6 +5647,18 @@ export interface AccessTokenResponse {
 
 export type BillingCycle = "Monthly" | "Yearly";
 
+export interface BulkDeleteResultDto {
+    deletedCount: number;
+
+    [key: string]: any;
+}
+
+export interface BulkPermanentDeleteProductsCommand {
+    productIds: number[];
+
+    [key: string]: any;
+}
+
 export interface CacheTagInfo {
     tag: string;
     isTenantScoped: boolean;
@@ -5563,6 +5802,13 @@ export interface DeletedProductDto {
 }
 
 export type DisplayCurrency = "None" | "TRY" | "USD" | "EUR";
+
+export interface EmptyTrashCommand {
+    storeId?: number | null;
+    tenantId?: number | null;
+
+    [key: string]: any;
+}
 
 export interface EncodeShortCodeCommand {
     tenantId: number;
@@ -6023,6 +6269,13 @@ export interface TenantReportDto {
     silverPurityDistribution: PurityDistributionDto[];
     categoryDistribution: CategoryDistributionDto[];
     storeDistribution: StoreDistributionDto[];
+
+    [key: string]: any;
+}
+
+export interface TenantSearchDto {
+    id: number;
+    name: string;
 
     [key: string]: any;
 }

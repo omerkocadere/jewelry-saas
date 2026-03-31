@@ -1,0 +1,15 @@
+<p-autocomplete
+  [ngModel]="selectedTenant()"
+  (ngModelChange)="onSelectionChange($event)"
+  (onBlur)="onTouched()"
+  (completeMethod)="search($event)"
+  [suggestions]="suggestions()"
+  optionLabel="name"
+  [forceSelection]="true"
+  [showClear]="true"
+  [minQueryLength]="1"
+  [delay]="300"
+  [disabled]="isDisabled()"
+  [placeholder]="t('tenantAutocomplete.placeholder')"
+  fluid
+/>

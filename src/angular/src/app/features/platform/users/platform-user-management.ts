@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { UserProfileDto, UsersClient } from '@core/api/api-client';
 import { ImpersonationService } from '@core/auth';
@@ -55,7 +48,6 @@ type EnrichedUser = UserProfileDto & {
     Card,
   ],
   providers: [TableState],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-user-management.html',
 })
 export class PlatformUserManagement implements OnInit {

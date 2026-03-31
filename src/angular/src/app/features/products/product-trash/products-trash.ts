@@ -1,15 +1,21 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, linkedSignal, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ProductsClient, DeletedProductDto } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
+import {
+  BulkPermanentDeleteProductsCommand,
+  DeletedProductDto,
+  EmptyTrashCommand,
+  ProductsClient,
+} from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
+import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -19,6 +25,7 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -41,9 +48,11 @@ import { TooltipModule } from 'primeng/tooltip';
     ToastModule,
     FloatLabelModule,
     CardModule,
+    MessageModule,
     PageHeaderComponent,
     TableStateDirective,
     TooltipModule,
+    TenantAutocompleteComponent,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
@@ -62,7 +71,7 @@ export class ProductTrashComponent implements OnInit {
   readonly filterForm = this.fb.group({
     searchTerm: [null],
     storeId: [null as number | null],
-    tenantName: [null as string | null],
+    tenantId: [null as number | null],
   });
 
   readonly displayItems = computed(() =>
@@ -73,16 +82,30 @@ export class ProductTrashComponent implements OnInit {
     })),
   );
 
-  readonly gridCount = computed(() =>
-    this.sessionStore.isSuperAdmin()
-      ? Object.keys(this.filterForm.controls).length + 1
-      : Object.keys(this.filterForm.controls).length,
-  );
+  readonly gridCount = computed(() => (this.sessionStore.isSuperAdmin() ? 4 : 3));
+
+  /** Dynamic colspan for the empty message row (adjusts for conditional checkbox and store columns). */
+  readonly tableColspan = computed(() => {
+    let cols = 6; // image + code + category + deletedAt + remaining + actions
+    if (this.sessionStore.isAnyAdmin()) cols += 2; // checkbox + store column
+    return cols;
+  });
+
+  // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
+  // WritableSignal — PrimeNG [(selection)] can still write to it directly.
+  readonly selectedProducts = linkedSignal<DeletedProductDto[], DeletedProductDto[]>({
+    source: () => this.trashTable.items(),
+    computation: () => [],
+  });
 
   ngOnInit(): void {
     this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getDeletedProducts(f.storeId, f.tenantName, ...args);
+      return this.api.getDeletedProducts(f.storeId, f.tenantId, ...args);
     });
+  }
+
+  clearFilters(): void {
+    this.trashTable.reset();
   }
 
   backToProducts(): void {
@@ -115,6 +138,35 @@ export class ProductTrashComponent implements OnInit {
       onSuccess: () => {
         this.trashTable.reload();
       },
+    });
+  }
+
+  bulkPermanentDelete(): void {
+    const selected = this.selectedProducts();
+    if (selected.length === 0) return;
+
+    const command: BulkPermanentDeleteProductsCommand = {
+      productIds: selected.map((p) => p.id),
+    };
+
+    this.confirmationHelper.confirmDelete(() => this.api.bulkPermanentDeleteProducts(command), {
+      message: this.t('productTrash.bulkDeleteConfirm', { count: selected.length }),
+      header: this.t('productTrash.bulkDeleteHeader'),
+      onSuccess: () => this.trashTable.reload(),
+    });
+  }
+
+  emptyTrash(): void {
+    const command: EmptyTrashCommand = {
+      storeId: this.filterForm.value.storeId ?? undefined,
+      tenantId: this.filterForm.value.tenantId ?? undefined,
+    };
+
+    this.confirmationHelper.confirmDelete(() => this.api.emptyTrash(command), {
+      message: this.t('productTrash.emptyTrashConfirm'),
+      header: this.t('productTrash.emptyTrashHeader'),
+      confirmPhrase: this.t('productTrash.emptyTrashConfirmPhrase'),
+      onSuccess: () => this.trashTable.reload(),
     });
   }
 

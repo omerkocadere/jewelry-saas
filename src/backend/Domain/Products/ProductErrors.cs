@@ -4,26 +4,6 @@ public static class ProductErrors
 {
     public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Product not found.");
 
-    public static readonly Error GetByShortCodeNotFound = Error.NotFound(
-        "Product.GetByShortCode.NotFound",
-        "No product found for the specified short code."
-    );
-
-    public static readonly Error GetByShortCodeDemoNotFound = Error.NotFound(
-        "Product.GetByShortCodeDemo.NotFound",
-        "No product found for the specified short code."
-    );
-
-    public static readonly Error NotPublic = Error.Forbidden(
-        "Product.GetByShortCode.NotPublic",
-        "This product is not publicly accessible. Please contact the store owner."
-    );
-
-    /// <summary>
-    /// Generic "not found" error for QR code access.
-    /// Used for security purposes to prevent information disclosure.
-    /// Detailed information is logged server-side.
-    /// </summary>
     public static readonly Error QrCodeProductNotFound = Error.NotFound(
         "Product.GetByShortCode.QrCodeNotFound",
         "Product not found."
@@ -38,33 +18,8 @@ public static class ProductErrors
     public static Error UpdateCodeAlreadyExists(string code) =>
         Error.Conflict("Product.Update.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
 
-    public static readonly Error SuperAdminCannotCreateProduct = Error.Forbidden(
-        "Product.Create.SuperAdminCannotCreate",
-        "SuperAdmin cannot create products. Only store managers can add products for their own stores."
-    );
-
-    public static readonly Error SuperAdminCannotUpdateProduct = Error.Forbidden(
-        "Product.Update.SuperAdminCannotUpdate",
-        "SuperAdmin cannot update products. Only store managers can manage their own products."
-    );
-
-    public static readonly Error FixedCostRequired = Error.Validation(
-        "Product.Pricing.FixedCostRequired",
-        "Fixed cost is required when pricing mode is FixedCost."
-    );
-
-    public static readonly Error GramBasedFieldsRequired = Error.Validation(
-        "Product.Pricing.GramBasedFieldsRequired",
-        "Purity, gross weight, net weight, and workmanship are required when pricing mode is GramBased."
-    );
-
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",
-        "Category not found."
-    );
-
-    public static readonly Error CreateCategoryNotFound = Error.NotFound(
-        "Product.Create.CategoryNotFound",
         "Category not found."
     );
 
@@ -85,14 +40,6 @@ public static class ProductErrors
         "Invalid image order format. Format must be 'existing:X' or 'new:X'."
     );
 
-    // Restore errors
-    public static Error RestoreAlreadyPermanentlyDeleted(int id) =>
-        Error.Validation(
-            "Product.Restore.AlreadyPermanentlyDeleted",
-            "Product with ID {0} has been permanently deleted and cannot be restored.",
-            id
-        );
-
     public static Error RestoreNotInTrash(int id) =>
         Error.Validation(
             "Product.Restore.NotInTrash",
@@ -107,22 +54,6 @@ public static class ProductErrors
             id
         );
 
-    // Permanent delete errors
-    public static Error PermanentDeleteAlreadyDeleted(int id) =>
-        Error.Validation(
-            "Product.PermanentDelete.AlreadyDeleted",
-            "Product with ID {0} has already been permanently deleted.",
-            id
-        );
-
-    public static Error PermanentDeleteNotInTrash(int id) =>
-        Error.Validation(
-            "Product.PermanentDelete.NotInTrash",
-            "Product with ID {0} is not in the trash and cannot be permanently deleted.",
-            id
-        );
-
-    // Image deletion errors
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
         Error.Problem(
             "Product.Update.ImageDeletionPartialFailure",
@@ -144,4 +75,16 @@ public static class ProductErrors
             "Product with ID {0} must be in Sold state to be marked as available.",
             id
         );
+
+    public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
+        Error.Validation(
+            "Product.BulkPermanentDelete.NotAllInTrash",
+            "The following product IDs are not in the trash: {0}.",
+            string.Join(", ", missingIds)
+        );
+
+    public static readonly Error EmptyTrashRequiresTenantSelection = Error.Validation(
+        "Product.EmptyTrash.RequiresTenantSelection",
+        "SuperAdmin must select a tenant before emptying trash."
+    );
 }

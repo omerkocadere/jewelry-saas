@@ -30,6 +30,9 @@ public static class CacheTags
     /// <summary>Tenant report/dashboard cache (tenant-scoped).</summary>
     public const string TenantReport = "tenant-report";
 
+    /// <summary>Tenant list/search cache (global — SuperAdmin only).</summary>
+    public const string Tenants = "tenants";
+
     /// <summary>SuperAdmin dashboard statistics cache (global).</summary>
     public const string Dashboard = "dashboard";
 

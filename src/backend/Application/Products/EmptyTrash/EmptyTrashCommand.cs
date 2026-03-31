@@ -1,0 +1,80 @@
+using KuyumSmart.Application.Products.BulkPermanentDelete;
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Application.Products.EmptyTrash;
+
+public sealed record EmptyTrashCommand(int? StoreId = null, int? TenantId = null)
+    : ICommand<BulkDeleteResultDto>,
+        ITenantScoped;
+
+internal sealed class EmptyTrashCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    ICacheService cacheService,
+    ImageCleanupOrchestrator imageCleanup
+) : ICommandHandler<EmptyTrashCommand, BulkDeleteResultDto>
+{
+    public async Task<Result<BulkDeleteResultDto>> Handle(
+        EmptyTrashCommand request,
+        CancellationToken cancellationToken
+    )
+    {
+        // SuperAdmin bypasses the global tenant query filter (CurrentTenantId == null → all rows pass).
+        // Require an explicit TenantId to prevent accidental cross-tenant deletion.
+        if (currentUser.IsSuperAdmin && !request.TenantId.HasValue)
+        {
+            return Result.Failure<BulkDeleteResultDto>(ProductErrors.EmptyTrashRequiresTenantSelection);
+        }
+
+        // Load all trashed products for the tenant, optionally filtered by store.
+        // Products in trash have State == Deleted but IsDeleted == false,
+        // so they pass the soft-delete filter naturally.
+        var query = context.Products.Include(p => p.Images).Where(p => p.State == ProductState.Deleted);
+
+        // For SuperAdmin the global tenant filter is bypassed, so we apply it explicitly.
+        if (currentUser.IsSuperAdmin && request.TenantId.HasValue)
+        {
+            query = query.Where(p => p.TenantId == request.TenantId.Value);
+        }
+
+        if (request.StoreId.HasValue)
+        {
+            query = query.Where(p => p.StoreId == request.StoreId.Value);
+        }
+
+        var products = await query.ToListAsync(cancellationToken);
+
+        if (products.Count == 0)
+        {
+            return Result.Success(new BulkDeleteResultDto(0));
+        }
+
+        // Collect ALL image keys before clearing collections
+        var allImageKeys = products.SelectMany(p => p.Images.Select(i => i.ImageKey)).ToList();
+
+        // Clear images and remove products in a single transaction
+        foreach (var product in products)
+        {
+            product.Images.Clear();
+        }
+
+        context.Products.RemoveRange(products);
+
+        // Commit DB transaction FIRST
+        await context.SaveChangesAsync(cancellationToken);
+
+        // Delete images from S3 AFTER successful DB transaction
+        await imageCleanup.DeleteAndQueueFailuresAsync(allImageKeys, "EmptyTrash", cancellationToken);
+
+        // Invalidate the tenant's cache using the request or user TenantId \u2014 deterministic
+        // and decoupled from DB payload state. For SuperAdmin the guard above ensures
+        // request.TenantId.HasValue; for regular users currentUser.TenantId is always set.
+        var targetTenantId = request.TenantId ?? currentUser.TenantId!.Value;
+        await cacheService.RemoveByTagAsync(
+            CacheTags.ForTenant(targetTenantId, CacheTags.TenantReport),
+            cancellationToken
+        );
+
+        return Result.Success(new BulkDeleteResultDto(products.Count));
+    }
+}

@@ -22,7 +22,6 @@ export interface CurrencyCardData {
  */
 @Component({
   selector: 'app-currency-status-card',
-  standalone: true,
   imports: [AppCurrencyPipe, CommonModule, TagModule, DatePipe],
   templateUrl: './currency-status-card.html',
 })

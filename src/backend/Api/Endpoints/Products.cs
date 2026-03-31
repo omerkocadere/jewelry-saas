@@ -1,8 +1,10 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
+using KuyumSmart.Application.Products.EmptyTrash;
 using KuyumSmart.Application.Products.GenerateProductLabels;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetByShortCode;
@@ -11,7 +13,6 @@ using KuyumSmart.Application.Products.GetDeletedProducts;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
 using KuyumSmart.Application.Products.MarkAsSold;
-using KuyumSmart.Application.Products.PermanentDeleteProduct;
 using KuyumSmart.Application.Products.RestoreProduct;
 using KuyumSmart.Application.Products.UpdateProduct;
 using Microsoft.AspNetCore.Mvc;
@@ -76,16 +77,23 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(RestoreProduct, "trash/{id:int}/restore")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Validation failures (not in trash, expired)
-            .ProducesProblem(StatusCodes.Status404NotFound) // Product not found
-            .ProducesProblem(StatusCodes.Status409Conflict) // Already restored
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound) // Product not in trash
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in trash
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        groupBuilder
+            .MapPost(BulkPermanentDeleteProducts, "trash/bulk-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        groupBuilder
+            .MapPost(EmptyTrash, "trash/empty")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // Helper endpoints for dropdown data
         groupBuilder
@@ -96,7 +104,6 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(GenerateLabels, "labels")
             .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
@@ -104,14 +111,12 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPatch(MarkAsSold, "{id:int}/sold")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in Active state
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapPatch(MarkAsAvailable, "{id:int}/available")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest) // Product not in Sold state
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
@@ -178,14 +183,34 @@ public class Products : EndpointGroupBase
     private static async Task<IResult> RestoreProduct(ISender sender, int id)
     {
         var result = await sender.Send(new RestoreProductCommand(id));
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Permanently delete product (soft delete)")]
+    [EndpointSummary("Permanently delete product from trash")]
     private static async Task<IResult> PermanentDeleteProduct(ISender sender, int id)
     {
-        var result = await sender.Send(new PermanentDeleteProductCommand(id));
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        var result = await sender.Send(new BulkPermanentDeleteProductsCommand([id]));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Bulk permanently delete products from trash")]
+    [EndpointDescription(
+        "Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies."
+    )]
+    private static async Task<IResult> BulkPermanentDeleteProducts(
+        ISender sender,
+        BulkPermanentDeleteProductsCommand command
+    )
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Empty trash — permanently delete all trashed products")]
+    private static async Task<IResult> EmptyTrash(ISender sender, EmptyTrashCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointSummary("Get all categories")]

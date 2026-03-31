@@ -20,7 +20,6 @@ import { Client } from '@core/api/api-client';
 
 @Component({
   selector: 'app-tenants',
-  standalone: true,
   template: `
     <form [formGroup]="filterForm">
       <input formControlName="searchTerm" placeholder="Search" />
@@ -308,7 +307,6 @@ this.usersTable.connectSource(api.bind(this.api), {
 ## Performance Tips
 
 - Debounce filter inputs (prevents excessive API calls)
-- Use OnPush change detection (works perfectly with signals)
 - Server-side sorting/filtering (TableState is designed for this)
 
 ---

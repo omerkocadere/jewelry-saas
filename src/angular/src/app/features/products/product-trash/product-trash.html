@@ -1,6 +1,15 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('productTrash.title')" [subtitle]="t('productTrash.subtitle')">
     <ng-template #actions>
+      @if (sessionStore.isAnyAdmin()) {
+        <p-button
+          icon="pi pi-trash"
+          [label]="t('productTrash.emptyTrash')"
+          severity="danger"
+          [outlined]="true"
+          (onClick)="emptyTrash()"
+        />
+      }
       <p-button [label]="t('common.back')" icon="pi pi-arrow-left" (onClick)="backToProducts()" />
     </ng-template>
   </app-page-header>
@@ -33,14 +42,9 @@
         class="w-full"
       />
 
-      <!-- Tenant Filter (SuperAdmin only) - Simple InputText -->
+      <!-- Tenant Filter (SuperAdmin only) - Autocomplete -->
       @if (sessionStore.isSuperAdmin()) {
-        <input
-          pInputText
-          formControlName="tenantName"
-          [placeholder]="t('productTrash.tenantFilter')"
-          class="w-full"
-        />
+        <app-tenant-autocomplete formControlName="tenantId" />
       }
 
       <!-- Actions - right-aligned on all screens -->
@@ -50,17 +54,46 @@
           [label]="t('productTrash.clearFilters')"
           severity="secondary"
           [text]="true"
-          (onClick)="trashTable.reset()"
+          (onClick)="clearFilters()"
         />
       </div>
     </div>
   </form>
+
+  <!-- Selection Action Bar: appears when rows are checked (admin only) -->
+  @if (sessionStore.isAnyAdmin() && selectedProducts().length > 0) {
+    <p-message severity="info" icon="pi pi-check-square" styleClass="w-full">
+      <div class="flex items-center gap-10 w-full">
+        <span class="text-sm font-medium">
+          {{ t('productTrash.selectionBar', { count: selectedProducts().length }) }}
+        </span>
+        <div class="ml-auto flex gap-2">
+          <p-button
+            icon="pi pi-times"
+            [label]="t('productTrash.clearSelection')"
+            severity="secondary"
+            size="small"
+            [outlined]="true"
+            (onClick)="selectedProducts.set([])"
+          />
+          <p-button
+            icon="pi pi-trash"
+            [label]="t('productTrash.deleteSelected')"
+            severity="danger"
+            size="small"
+            (onClick)="bulkPermanentDelete()"
+          />
+        </div>
+      </div>
+    </p-message>
+  }
 
   <p-card>
     <!-- Trash Table -->
     <p-table
       [tableState]="trashTable"
       [value]="displayItems()"
+      [(selection)]="selectedProducts"
       [lazy]="true"
       [paginator]="true"
       [rows]="trashTable.pageSize()"
@@ -72,16 +105,22 @@
       [showCurrentPageReport]="true"
       [currentPageReportTemplate]="t('productTrash.pageReport')"
       [rowHover]="true"
+      dataKey="id"
     >
       <ng-template pTemplate="header">
         <tr>
+          @if (sessionStore.isAnyAdmin()) {
+            <th style="width: 3rem" scope="col">
+              <p-tableHeaderCheckbox />
+            </th>
+          }
           <th scope="col" style="width: 60px">{{ t('productTrash.columnImage') }}</th>
           <th pSortableColumn="code" scope="col">
             {{ t('productTrash.columnCode') }} <p-sortIcon field="code"></p-sortIcon>
           </th>
 
           <th scope="col">{{ t('productTrash.columnCategory') }}</th>
-          @if (sessionStore.isTenantAdmin()) {
+          @if (sessionStore.isAnyAdmin()) {
             <th scope="col">{{ t('productTrash.columnStore') }}</th>
           }
           <th pSortableColumn="trashedAt" scope="col">
@@ -96,6 +135,11 @@
 
       <ng-template pTemplate="body" let-product>
         <tr>
+          @if (sessionStore.isAnyAdmin()) {
+            <td>
+              <p-tableCheckbox [value]="product" />
+            </td>
+          }
           <td>
             @if (product.mainImageUrl) {
               <img
@@ -113,7 +157,9 @@
             <span class="font-mono font-semibold">{{ product.code }}</span>
           </td>
           <td>{{ product.categoryName }}</td>
-          <td>{{ product.storeName }}</td>
+          @if (sessionStore.isAnyAdmin()) {
+            <td>{{ product.storeName }}</td>
+          }
           <td>
             {{ product.trashedAt | date: 'dd.MM.yyyy HH:mm' }}
           </td>
@@ -123,7 +169,7 @@
           </td>
           <td class="text-center">
             <div class="flex justify-center gap-2">
-              @if (product.canRestore) {
+              @if (sessionStore.isAnyAdmin() && product.canRestore) {
                 <p-button
                   icon="pi pi-replay"
                   severity="success"
@@ -135,16 +181,18 @@
                   tooltipPosition="top"
                 />
               }
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                size="small"
-                [text]="true"
-                [raised]="true"
-                (onClick)="permanentDeleteProduct(product)"
-                [pTooltip]="t('productTrash.permanentDeleteTooltip')"
-                tooltipPosition="top"
-              />
+              @if (sessionStore.isAnyAdmin()) {
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  size="small"
+                  [text]="true"
+                  [raised]="true"
+                  (onClick)="permanentDeleteProduct(product)"
+                  [pTooltip]="t('productTrash.permanentDeleteTooltip')"
+                  tooltipPosition="top"
+                />
+              }
             </div>
           </td>
         </tr>
@@ -152,7 +200,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td [attr.colspan]="sessionStore.isTenantAdmin() ? 8 : 7">
+          <td [attr.colspan]="tableColspan()">
             <div class="flex flex-col items-center justify-center py-12">
               <i class="pi pi-trash mb-4 text-6xl text-surface-400"></i>
               <p class="text-xl font-medium text-surface-600">{{ t('productTrash.emptyTitle') }}</p>

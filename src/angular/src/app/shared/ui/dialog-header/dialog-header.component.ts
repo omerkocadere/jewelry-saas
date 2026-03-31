@@ -2,7 +2,6 @@ import { Component, input, computed } from '@angular/core';
 
 @Component({
   selector: 'app-dialog-header',
-  standalone: true,
   imports: [],
   templateUrl: './dialog-header.component.html',
 })

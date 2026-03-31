@@ -20,7 +20,6 @@ export interface QuickAction {
  */
 @Component({
   selector: 'app-home',
-  standalone: true,
   imports: [RouterLink, Ripple],
   templateUrl: './home.html',
 })
