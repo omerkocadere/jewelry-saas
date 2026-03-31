@@ -114,7 +114,7 @@ export interface IProductsClient {
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
      * @param pageNumber (optional) 
@@ -123,7 +123,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -181,14 +181,14 @@ export interface IProductsClient {
     /**
      * Get products in trash
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
     /**
      * Restore product from trash
      * @return No Content
@@ -323,7 +323,7 @@ export class ProductsClient implements IProductsClient {
      * @param state (optional) 
      * @param isPublic (optional) 
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
      * @param pageNumber (optional) 
@@ -332,7 +332,7 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantName?: string | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -350,10 +350,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
-        if (tenantName === null)
-            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
-        else if (tenantName !== undefined)
-            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        if (tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
+        else if (tenantId !== undefined)
+            url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
         if (pricingMode === null)
             throw new globalThis.Error("The parameter 'pricingMode' cannot be null.");
         else if (pricingMode !== undefined)
@@ -884,23 +884,23 @@ export class ProductsClient implements IProductsClient {
     /**
      * Get products in trash
      * @param storeId (optional) 
-     * @param tenantName (optional) 
+     * @param tenantId (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantName?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
-        if (tenantName === null)
-            throw new globalThis.Error("The parameter 'tenantName' cannot be null.");
-        else if (tenantName !== undefined)
-            url_ += "TenantName=" + encodeURIComponent("" + tenantName) + "&";
+        if (tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
+        else if (tenantId !== undefined)
+            url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)

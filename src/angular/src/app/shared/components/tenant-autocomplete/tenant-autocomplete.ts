@@ -1,6 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, model, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { TenantSearchDto, TenantsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
@@ -12,17 +19,27 @@ import { catchError, of } from 'rxjs';
   imports: [AutoCompleteModule, FormsModule],
   templateUrl: './tenant-autocomplete.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => TenantAutocompleteComponent),
+      multi: true,
+    },
+  ],
 })
-export class TenantAutocompleteComponent {
+export class TenantAutocompleteComponent implements ControlValueAccessor {
   private readonly tenantsClient = inject(TenantsClient);
   protected readonly t = injectT();
 
-  readonly selectedTenant = model<TenantSearchDto | null>(null);
-
+  protected readonly selectedTenant = signal<TenantSearchDto | null>(null);
   private readonly query = signal<string | undefined>(undefined);
 
-  // rxResource replaces Subject + switchMap: auto-cancels in-flight requests on query change.
-  // When query() is undefined (user hasn't typed yet), the resource stays idle — no HTTP call.
+  readonly isDisabled = signal(false);
+
+  private onChange: (value: number | null) => void = () => {};
+  protected onTouched: () => void = () => {};
+  private currentValue: number | null = null;
+
   private readonly searchResource = rxResource({
     params: () => this.query(),
     stream: ({ params }) =>
@@ -33,5 +50,37 @@ export class TenantAutocompleteComponent {
 
   search(event: AutoCompleteCompleteEvent): void {
     this.query.set(event.query.trim() || undefined);
+  }
+
+  onSelectionChange(tenant: TenantSearchDto | null): void {
+    const newId = tenant?.id ?? null;
+    this.selectedTenant.set(tenant);
+    if (newId !== this.currentValue) {
+      this.currentValue = newId;
+      this.onChange(newId);
+    }
+  }
+
+  // ControlValueAccessor: called by Angular when host form control value changes.
+  // We only handle null (form.reset) — non-null ids are intentionally not resolved to a
+  // TenantSearchDto because this component is a filter-only control (never patchValue'd
+  // with a pre-existing id). If that requirement changes, a by-id lookup must be added here.
+  writeValue(id: number | null): void {
+    if (id == null) {
+      this.currentValue = null;
+      this.selectedTenant.set(null);
+    }
+  }
+
+  setDisabledState(isDisabled: boolean): void {
+    this.isDisabled.set(isDisabled);
+  }
+
+  registerOnChange(fn: (value: number | null) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
   }
 }

@@ -55,7 +55,6 @@ type EnrichedUser = UserProfileDto & {
     Card,
   ],
   providers: [TableState],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-user-management.html',
 })
 export class PlatformUserManagement implements OnInit {

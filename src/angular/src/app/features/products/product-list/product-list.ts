@@ -35,6 +35,8 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
+import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -54,7 +56,6 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY } from 'rxjs';
-import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -90,6 +91,7 @@ import {
     TooltipModule,
     SkeletonModule,
     MessageModule,
+    TenantAutocompleteComponent,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
@@ -116,7 +118,7 @@ export class ProductListComponent implements OnInit {
     state: [null as ProductState | null],
     isPublic: [null as boolean | null],
     storeId: [null as number | null],
-    tenantName: [null as string | null],
+    tenantId: [null as number | null],
     pricingMode: [null as PricingMode | null],
     metalType: [null as MetalType | null],
   });
@@ -196,12 +198,12 @@ export class ProductListComponent implements OnInit {
     { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
   ]);
 
-  // Non-SuperAdmin users do not see the tenantName filter, so subtract it from the grid count.
+  // SuperAdmin sees all 8 filters (tenantId is visible). Non-SuperAdmin sees 7 (tenantId hidden).
   readonly gridCount = computed(
     () =>
       this.sessionStore.isSuperAdmin()
-        ? Object.keys(this.filterForm.controls).length
-        : Object.keys(this.filterForm.controls).length - 1, // -1 = tenantName excluded
+        ? Object.keys(this.filterForm.controls).length // 8: all filters visible for SuperAdmin
+        : Object.keys(this.filterForm.controls).length - 1, // 7: tenantId hidden for non-SuperAdmin
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, void>({
@@ -247,7 +249,7 @@ export class ProductListComponent implements OnInit {
         f.state,
         f.isPublic,
         f.storeId,
-        f.tenantName,
+        f.tenantId,
         f.pricingMode,
         f.metalType,
         ...args,
@@ -263,6 +265,10 @@ export class ProductListComponent implements OnInit {
   openEditDialog(id: number) {
     this.selectedProductId.set(id);
     this.dialogVisible.set(true);
+  }
+
+  clearFilters(): void {
+    this.productsTable.reset();
   }
 
   onProductSaved() {
