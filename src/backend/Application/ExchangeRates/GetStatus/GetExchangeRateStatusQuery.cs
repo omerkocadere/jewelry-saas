@@ -131,10 +131,10 @@ public class GetExchangeRateStatusQueryHandler(
     /// Each <see cref="FiatRate"/> names the counter currency, the DB pair to fetch, and
     /// whether the stored rate must be reciprocated to get the counter/display direction.
     ///
-    /// Inversion rules:
-    ///   USD_TRY = "1 USD = X TRY" — direct for TRY tenants, inverted for USD tenants.
-    ///   EUR_TRY = "1 EUR = X TRY" — direct for TRY tenants, inverted for EUR tenants.
-    ///   EUR_USD = "1 EUR = X USD" — direct for USD tenants, inverted for EUR tenants.
+    /// Pair display (all use Invert:false — base/quote naming follows the DB pair name):
+    ///   TRY tenant: USD/TRY ("1 USD = X TRY") + EUR/TRY ("1 EUR = X TRY")
+    ///   USD tenant: USD/TRY ("1 USD = X TRY") + EUR/USD ("1 EUR = X USD")
+    ///   EUR tenant: EUR/TRY ("1 EUR = X TRY") + EUR/USD ("1 EUR = X USD")
     /// </summary>
     private static (FiatRate First, FiatRate Second) FiatRates(DisplayCurrency display) =>
         display switch
@@ -148,7 +148,7 @@ public class GetExchangeRateStatusQueryHandler(
                 new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
             ),
             DisplayCurrency.EUR => (
-                new(CurrencyCode.EUR_TRY, Invert: false), // TRY/EUR
+                new(CurrencyCode.EUR_TRY, Invert: false), // EUR/TRY
                 new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
             ),
             _ => throw new UnreachableException($"No fiat rates for {display}"),

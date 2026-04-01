@@ -185,7 +185,7 @@ openssl rsa -check -in cf_private.pem
 
 ## Infrastructure (CloudFormation)
 
-Template: `infrastructure/cloudformation/s3-cloudfront.yaml`
+Template: `src/infrastructure/cloudformation/s3-cloudfront.yaml`
 
 ### Resources
 
@@ -203,7 +203,7 @@ Template: `infrastructure/cloudformation/s3-cloudfront.yaml`
 
 ```bash
 aws cloudformation deploy \
-  --template-file infrastructure/cloudformation/s3-cloudfront.yaml \
+  --template-file src/infrastructure/cloudformation/s3-cloudfront.yaml \
   --stack-name kuyumsmart-images \
   --parameter-overrides \
       BucketName=kuyumsmart \

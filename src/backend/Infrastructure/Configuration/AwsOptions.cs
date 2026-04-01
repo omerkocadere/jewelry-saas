@@ -69,7 +69,9 @@ public class CloudFrontOptions
     /// RSA-2048 private key in PEM format used for URL signing.
     /// Use <c>dotnet user-secrets</c> in development, environment variable in production.
     /// Example env var: <c>AWS__CloudFront__PrivateKeyPem</c>
-    /// Optional: when null or empty, <see cref="ICloudFrontSigningService"/> falls back to direct S3 URLs.
+    /// Required when <see cref="DomainName"/> or <see cref="KeyPairId"/> are set —
+    /// the signing service throws <see cref="InvalidOperationException"/> on partial config.
+    /// When the entire <see cref="CloudFrontOptions"/> section is absent, the service falls back to direct S3 URLs.
     /// </summary>
     public string? PrivateKeyPem { get; init; }
 }
