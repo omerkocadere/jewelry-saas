@@ -1,4 +1,5 @@
 using Amazon.S3;
+using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
 using KuyumSmart.Infrastructure.Services.QRCode;
@@ -24,6 +25,10 @@ internal static class InfrastructureServicesExtensions
         // AWS S3 image service
         services.AddAWSService<IAmazonS3>();
         services.AddScoped<IS3ImageService, S3ImageService>();
+
+        // CloudFront signed URL service — Singleton: RSA key is imported once at startup.
+        // Falls back to direct S3 URLs when AWS:CloudFront is not configured (local development).
+        services.AddSingleton<ICloudFrontSigningService, CloudFrontSigningService>();
 
         // QR code generation service — stateless and thread-safe (see QRCodeService XML doc)
         services.AddSingleton<IQRCodeService, QRCodeService>();

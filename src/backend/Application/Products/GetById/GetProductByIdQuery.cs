@@ -12,7 +12,7 @@ public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,
     IExchangeRateService exchangeRateService,
-    IS3ImageService s3ImageService,
+    ICloudFrontSigningService cfSigningService,
     ILocalizer localizer
 ) : IQueryHandler<GetProductByIdQuery, ProductDto>
 {
@@ -42,7 +42,7 @@ internal sealed class GetProductByIdQueryHandler(
         );
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         ProductEnrichment.EnrichCategoryName(product, localizer);
-        ProductEnrichment.EnrichDetailImages(product, s3ImageService);
+        ProductEnrichment.EnrichDetailImages(product, cfSigningService);
 
         return product;
     }

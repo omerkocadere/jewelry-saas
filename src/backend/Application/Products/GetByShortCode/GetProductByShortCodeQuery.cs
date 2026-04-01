@@ -17,7 +17,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
     IApplicationDbContext context,
     IExchangeRateService exchangeRateService,
     IShortCodeService shortCodeService,
-    IS3ImageService s3ImageService,
+    ICloudFrontSigningService cfSigningService,
     ICurrentUser currentUser,
     ILocalizer localizer,
     ILogger<GetProductByShortCodeQueryHandler> logger
@@ -97,7 +97,7 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
         ProductEnrichment.EnrichCategoryName(dto, localizer);
-        ProductEnrichment.EnrichDetailImages(dto, s3ImageService);
+        ProductEnrichment.EnrichDetailImages(dto, cfSigningService);
 
         dto.IsOwner = isOwner;
 
