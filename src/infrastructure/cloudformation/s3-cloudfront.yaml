@@ -54,7 +54,7 @@ Resources:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256 # veya "aws:kms" kullanabilirsiniz
+              SSEAlgorithm: AES256 # or "aws:kms" for KMS-managed keys
 
       Tags:
         - Key: Application

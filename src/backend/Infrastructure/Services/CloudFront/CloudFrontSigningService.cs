@@ -25,19 +25,27 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService, IDispo
         _awsOptions = awsOptions.Value;
         var cf = _awsOptions.CloudFront;
 
-        // CloudFront is optional. An absent section or empty placeholder values both mean "not configured".
-        // In development, the app falls back to direct S3 URLs.
-        if (
-            cf is not null
-            && !string.IsNullOrWhiteSpace(cf.DomainName)
-            && !string.IsNullOrWhiteSpace(cf.KeyPairId)
-            && !string.IsNullOrWhiteSpace(cf.PrivateKeyPem)
-        )
+        // CloudFront is optional: an absent section means development fallback to direct S3 URLs.
+        // Partial configuration (DomainName/KeyPairId present but PrivateKeyPem missing) is always
+        // a misconfiguration — fail fast rather than silently serving unsigned S3 URLs in production.
+        if (cf is not null)
         {
-            _cfOptions = cf;
-            _rsa = RSA.Create();
-            // Throws CryptographicException at startup if the PEM is malformed — intentional fast-fail.
-            _rsa.ImportFromPem(cf.PrivateKeyPem.AsSpan());
+            var hasEndpoint = !string.IsNullOrWhiteSpace(cf.DomainName) || !string.IsNullOrWhiteSpace(cf.KeyPairId);
+            var hasKey = !string.IsNullOrWhiteSpace(cf.PrivateKeyPem);
+
+            if (hasEndpoint && !hasKey)
+                throw new InvalidOperationException(
+                    "CloudFront is partially configured: DomainName or KeyPairId is set but PrivateKeyPem is missing. "
+                        + "Set AWS__CloudFront__PrivateKeyPem via user-secrets (development) or environment variable (production)."
+                );
+
+            if (hasEndpoint)
+            {
+                _cfOptions = cf;
+                _rsa = RSA.Create();
+                // Throws CryptographicException at startup if the PEM is malformed — intentional fast-fail.
+                _rsa.ImportFromPem(cf.PrivateKeyPem!.AsSpan());
+            }
         }
     }
 
