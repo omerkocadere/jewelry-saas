@@ -28,7 +28,7 @@ internal sealed class GetProductsQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
-    IS3ImageService s3ImageService,
+    ICloudFrontSigningService cfSigningService,
     ILocalizer localizer
 ) : IQueryHandler<GetProductsQuery, PaginatedList<ProductSummaryDto>>
 {
@@ -145,7 +145,7 @@ internal sealed class GetProductsQueryHandler(
 
             if (dto.MainImageKey is { Length: > 0 })
             {
-                var urls = s3ImageService.GetImageUrls(dto.MainImageKey);
+                var urls = cfSigningService.GetSignedImageUrls(dto.MainImageKey);
                 dto.MainImage = new() { SmallUrl = urls.Small, MediumUrl = urls.Medium };
             }
         }

@@ -75,8 +75,8 @@ public class GetExchangeRateStatusQueryHandler(
                     Timestamp = now,
                     Gold = Mask(gold) with { Pair = $"XAU/{displayCurrency}" },
                     Silver = Mask(silver) with { Pair = $"XAG/{displayCurrency}" },
-                    Fiat1 = Mask(fiat1.Apply(await FetchAsync(fiat1.DbPair), displayCurrency)),
-                    Fiat2 = Mask(fiat2.Apply(await FetchAsync(fiat2.DbPair), displayCurrency)),
+                    Fiat1 = Mask(fiat1.Apply(await FetchAsync(fiat1.DbPair))),
+                    Fiat2 = Mask(fiat2.Apply(await FetchAsync(fiat2.DbPair))),
                     AllRates = allRates,
                 }
             );
@@ -95,8 +95,8 @@ public class GetExchangeRateStatusQueryHandler(
                     Timestamp = now,
                     Gold = RateItem.Unavailable with { Pair = $"XAU/{displayCurrency}" },
                     Silver = RateItem.Unavailable with { Pair = $"XAG/{displayCurrency}" },
-                    Fiat1 = RateItem.Unavailable with { Pair = $"{fiat1.Counter}/{displayCurrency}" },
-                    Fiat2 = RateItem.Unavailable with { Pair = $"{fiat2.Counter}/{displayCurrency}" },
+                    Fiat1 = RateItem.Unavailable with { Pair = fiat1.Pair },
+                    Fiat2 = RateItem.Unavailable with { Pair = fiat2.Pair },
                     AllRates = isSuperAdmin
                         ?
                         [
@@ -131,52 +131,59 @@ public class GetExchangeRateStatusQueryHandler(
     /// Each <see cref="FiatRate"/> names the counter currency, the DB pair to fetch, and
     /// whether the stored rate must be reciprocated to get the counter/display direction.
     ///
-    /// Inversion rules:
-    ///   USD_TRY = "1 USD = X TRY" — direct for TRY tenants, inverted for USD tenants.
-    ///   EUR_TRY = "1 EUR = X TRY" — direct for TRY tenants, inverted for EUR tenants.
-    ///   EUR_USD = "1 EUR = X USD" — direct for USD tenants, inverted for EUR tenants.
+    /// Pair display (all use Invert:false — base/quote naming follows the DB pair name):
+    ///   TRY tenant: USD/TRY ("1 USD = X TRY") + EUR/TRY ("1 EUR = X TRY")
+    ///   USD tenant: USD/TRY ("1 USD = X TRY") + EUR/USD ("1 EUR = X USD")
+    ///   EUR tenant: EUR/TRY ("1 EUR = X TRY") + EUR/USD ("1 EUR = X USD")
     /// </summary>
     private static (FiatRate First, FiatRate Second) FiatRates(DisplayCurrency display) =>
         display switch
         {
             DisplayCurrency.TRY => (
-                new(DisplayCurrency.USD, CurrencyCode.USD_TRY, Invert: false),
-                new(DisplayCurrency.EUR, CurrencyCode.EUR_TRY, Invert: false)
+                new(CurrencyCode.USD_TRY, Invert: false), // USD/TRY
+                new(CurrencyCode.EUR_TRY, Invert: false) // EUR/TRY
             ),
             DisplayCurrency.USD => (
-                new(DisplayCurrency.TRY, CurrencyCode.USD_TRY, Invert: false),
-                new(DisplayCurrency.EUR, CurrencyCode.EUR_USD, Invert: false)
+                new(CurrencyCode.USD_TRY, Invert: false), // USD/TRY
+                new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
             ),
             DisplayCurrency.EUR => (
-                new(DisplayCurrency.TRY, CurrencyCode.EUR_TRY, Invert: false),
-                new(DisplayCurrency.USD, CurrencyCode.EUR_USD, Invert: false)
+                new(CurrencyCode.EUR_TRY, Invert: false), // EUR/TRY
+                new(CurrencyCode.EUR_USD, Invert: false) // EUR/USD
             ),
             _ => throw new UnreachableException($"No fiat rates for {display}"),
         };
 
     /// <summary>
     /// Configuration for one fiat cross-rate.
-    /// <para><see cref="Counter"/> — the currency shown as the base in the rate bar (left side of pair label).</para>
     /// <para><see cref="DbPair"/> — the CurrencyCode as stored in the database (named BASE_QUOTE).</para>
     /// <para>
-    /// <see cref="Invert"/> — DB pairs are stored as "1 BASE = X QUOTE". Set true when the tenant's
-    /// display currency is the BASE of the DB pair, because you need to flip the fraction to get
-    /// "1 Counter = X Display". Examples:
+    /// <see cref="Invert"/> — DB pairs are stored as "1 BASE = X QUOTE". Set true when the rate
+    /// and pair label need to be flipped (divide price, reverse label). Examples:
     /// <list type="bullet">
-    ///   <item>USD_TRY stores "1 USD = X TRY". TRY tenant wants USD/TRY → USD is BASE → false.</item>
-    ///   <item>USD_TRY stores "1 USD = X TRY". USD tenant wants TRY/USD → must flip → true.</item>
-    ///   <item>EUR_USD stores "1 EUR = X USD". USD tenant wants EUR/USD → EUR is BASE → false.</item>
-    ///   <item>EUR_USD stores "1 EUR = X USD". EUR tenant wants USD/EUR → must flip → true.</item>
+    ///   <item>USD_TRY, Invert:false → USD/TRY (TRY tenant)</item>
+    ///   <item>USD_TRY, Invert:true  → TRY/USD (USD tenant)</item>
+    ///   <item>EUR_USD, Invert:false → EUR/USD (USD tenant)</item>
+    ///   <item>EUR_USD, Invert:true  → USD/EUR (EUR tenant)</item>
     /// </list>
     /// </para>
     /// </summary>
-    private readonly record struct FiatRate(DisplayCurrency Counter, CurrencyCode DbPair, bool Invert)
+    private readonly record struct FiatRate(CurrencyCode DbPair, bool Invert)
     {
+        public string Pair
+        {
+            get
+            {
+                var parts = DbPair.ToString().Split('_');
+                return Invert ? $"{parts[1]}/{parts[0]}" : $"{parts[0]}/{parts[1]}";
+            }
+        }
+
         /// <summary>Stamps <see cref="RateItem.Pair"/> and applies inversion when needed.</summary>
-        public RateItem Apply(RateItem item, DisplayCurrency display) =>
+        public RateItem Apply(RateItem item) =>
             item with
             {
-                Pair = $"{Counter}/{display}",
+                Pair = Pair,
                 Price = Invert && item.Price is > 0 ? Math.Round(1 / item.Price.Value, 6) : item.Price,
             };
     }

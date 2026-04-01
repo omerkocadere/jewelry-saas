@@ -38,9 +38,11 @@ builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();
 
-// Configure CustomResults with the singleton ILocalizer so all endpoint handlers
-// get localized error responses without needing ILocalizer injected per-handler.
+// Eagerly resolve singletons that perform startup validation in their constructor.
+// ILocalizer: configures CustomResults for localized error responses.
+// ICloudFrontSigningService: validates PEM format and partial CloudFront config.
 CustomResults.Configure(app.Services.GetRequiredService<ILocalizer>());
+app.Services.GetRequiredService<ICloudFrontSigningService>();
 
 // Seed database (roles and SuperAdmin)
 await DatabaseSeeder.SeedAsync(app.Services);

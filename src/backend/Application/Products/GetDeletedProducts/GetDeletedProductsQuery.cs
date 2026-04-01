@@ -22,7 +22,7 @@ public sealed record GetDeletedProductsQuery : QueryParamsBase, IQuery<Paginated
 internal sealed class GetDeletedProductsQueryHandler(
     IApplicationDbContext context,
     TimeProvider timeProvider,
-    IS3ImageService s3ImageService,
+    ICloudFrontSigningService cfSigningService,
     ILocalizer localizer
 ) : IQueryHandler<GetDeletedProductsQuery, PaginatedList<DeletedProductDto>>
 {
@@ -72,7 +72,7 @@ internal sealed class GetDeletedProductsQueryHandler(
             dto.CategoryName = localizer[$"Category.{dto.CategoryCode}.Name", dto.CategoryName];
 
             if (!string.IsNullOrEmpty(dto.MainImageUrl))
-                dto.MainImageUrl = s3ImageService.GetImageUrls(dto.MainImageUrl).Small;
+                dto.MainImageUrl = cfSigningService.GetSignedImageUrls(dto.MainImageUrl).Small;
         }
 
         return Result.Success(paginatedResult);

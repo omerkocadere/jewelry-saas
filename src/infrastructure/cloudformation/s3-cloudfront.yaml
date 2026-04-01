@@ -1,0 +1,216 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  KuyumSmart CloudFront + S3 image delivery stack.
+  Provisions a private S3 bucket, an Origin Access Control (OAC), a CloudFront distribution
+  with signed URL enforcement, a PublicKey, and a KeyGroup.
+  After deployment, set the CloudFront domain and key pair ID in appsettings or user-secrets,
+  and place the private key PEM in AWS__CloudFront__PrivateKeyPem.
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: kuyumsmart
+    Description: >
+      S3 bucket name for product images. Must match the value in appsettings.json AWS:S3:BucketName.
+
+  PublicKeyPem:
+    Type: String
+    NoEcho: true
+    Description: >
+      RSA-2048 public key in PEM format (the pair for the private key stored in app config).
+      Generate with: openssl genrsa -out cf_private.pem 2048 && openssl rsa -pubout -in cf_private.pem -out cf_public.pem
+      Paste the contents of cf_public.pem here, including BEGIN/END headers.
+
+  Environment:
+    Type: String
+    Default: production
+    AllowedValues: [production, staging]
+    Description: Environment tag applied to all resources.
+
+Resources:
+  # ─────────────────────────────────────────────────────
+  # S3 Bucket — private, no public-read ACL.
+  # All public access is blocked; CloudFront OAC is the only access path.
+  # ─────────────────────────────────────────────────────
+  ImageBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Suspended
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+      # Bucket Encryption - Server-side encryption configuration
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256 # or "aws:kms" for KMS-managed keys
+
+      Tags:
+        - Key: Application
+          Value: KuyumSmart
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Bucket policy: allow CloudFront service principal to GET objects via OAC.
+  # The condition pins the grant to this specific distribution (SourceArn).
+  ImageBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ImageBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOACAccess
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}"
+
+  # ─────────────────────────────────────────────────────
+  # CloudFront Origin Access Control (OAC)
+  # Replaces the legacy OAI. Uses SigV4, always signs origin requests.
+  # ─────────────────────────────────────────────────────
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${BucketName}-oac"
+        Description: OAC for KuyumSmart product images S3 bucket
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # ─────────────────────────────────────────────────────
+  # CloudFront PublicKey — used to validate signed URL signatures from the backend.
+  # The matching RSA-2048 private key is held by the .NET API and never stored in AWS.
+  # ─────────────────────────────────────────────────────
+  SigningPublicKey:
+    Type: AWS::CloudFront::PublicKey
+    Properties:
+      PublicKeyConfig:
+        # CallerReference is a required unique idempotency token. Changing it forces key replacement.
+        CallerReference: !Sub "kuyumsmart-${Environment}-signing-key-v1"
+        Comment: !Sub "KuyumSmart ${Environment} signing key"
+        EncodedKey: !Ref PublicKeyPem
+        Name: !Sub "kuyumsmart-${Environment}-signing-key"
+
+  # ─────────────────────────────────────────────────────
+  # CloudFront KeyGroup — groups the public key(s) used for signed URL verification.
+  # The TrustedKeyGroups on the distribution references this group.
+  # ─────────────────────────────────────────────────────
+  SigningKeyGroup:
+    Type: AWS::CloudFront::KeyGroup
+    Properties:
+      KeyGroupConfig:
+        Comment: !Sub "KuyumSmart ${Environment} key group"
+        Items:
+          - !Ref SigningPublicKey
+        Name: !Sub "kuyumsmart-${Environment}-key-group"
+
+  # ─────────────────────────────────────────────────────
+  # CloudFront Response Headers Policy
+  # Instructs browsers to cache images for 24 hours.
+  # ─────────────────────────────────────────────────────
+  ImageResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "kuyumsmart-${Environment}-image-headers"
+        Comment: Cache-Control header for product images
+        CustomHeadersConfig:
+          Items:
+            - Header: Cache-Control
+              Value: public, max-age=86400
+              Override: true
+
+  # ─────────────────────────────────────────────────────
+  # CloudFront Distribution
+  # ─────────────────────────────────────────────────────
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub "KuyumSmart ${Environment} product images"
+        Enabled: true
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100 # US, Europe, Israel — adjust to PriceClass_All if needed
+
+        Origins:
+          - Id: S3Origin
+            DomainName: !Sub "${BucketName}.s3.${AWS::Region}.amazonaws.com"
+            S3OriginConfig:
+              OriginAccessIdentity: "" # Empty string is required when using OAC instead of OAI
+            OriginAccessControlId: !Ref OriginAccessControl
+
+        DefaultCacheBehavior:
+          TargetOriginId: S3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD, OPTIONS]
+          Compress: true
+
+          # TrustedKeyGroups enforces signed URL validation on every request.
+          # Unsigned or expired requests receive a 403 from CloudFront edge — before hitting S3.
+          TrustedKeyGroups:
+            - !Ref SigningKeyGroup
+
+          # Managed-CachingOptimized: Query strings = None.
+          # CloudFront validates Expires/Signature/Key-Pair-Id at the edge, then strips them
+          # from the cache key — the cache key is the URL path only. Default TTL = 86400s.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          ResponseHeadersPolicyId: !Ref ImageResponseHeadersPolicy
+
+          # ForwardedValues is intentionally omitted — it is incompatible with CachePolicyId.
+          # The Managed-CachingOptimized policy handles cache key construction (Expires, Signature, Key-Pair-Id).
+
+      Tags:
+        - Key: Application
+          Value: KuyumSmart
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  DistributionId:
+    Value: !Ref CloudFrontDistribution
+    Description: >
+      CloudFront Distribution ID. Used for cache invalidations:
+      aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"
+
+  DistributionDomainName:
+    Value: !GetAtt CloudFrontDistribution.DomainName
+    Description: >
+      CloudFront domain name to set in appsettings → AWS:CloudFront:DomainName
+      Example: d1234abcd.cloudfront.net
+
+  KeyPairId:
+    Value: !GetAtt SigningPublicKey.Id
+    Description: >
+      CloudFront public key ID to set in appsettings → AWS:CloudFront:KeyPairId
+
+  BucketName:
+    Value: !Ref ImageBucket
+    Description: S3 bucket name for product images
+
+  BucketArn:
+    Value: !GetAtt ImageBucket.Arn
+    Description: S3 bucket ARN

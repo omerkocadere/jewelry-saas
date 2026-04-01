@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Domain-->
+    <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.0.32" />
     <PackageVersion Include="MediatR.Contracts" Version="2.0.1" />
     <!-- Application-->
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />

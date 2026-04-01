@@ -26,6 +26,14 @@ public class AwsOptions
     [Required]
     [ValidateObjectMembers]
     public required S3Options S3 { get; init; }
+
+    /// <summary>
+    /// CloudFront signed URL configuration.
+    /// Optional: when null, <see cref="ICloudFrontSigningService"/> falls back to direct S3 URLs.
+    /// Required in production where the S3 bucket is private (OAC-only access).
+    /// </summary>
+    [ValidateObjectMembers]
+    public CloudFrontOptions? CloudFront { get; init; }
 }
 
 /// <summary>
@@ -38,4 +46,32 @@ public class S3Options
     /// </summary>
     [Required]
     public required string BucketName { get; init; }
+}
+
+/// <summary>
+/// CloudFront signed URL configuration for private content delivery.
+/// </summary>
+public class CloudFrontOptions
+{
+    /// <summary>
+    /// CloudFront distribution domain name (e.g., "d1234abcd.cloudfront.net").
+    /// </summary>
+    [Required]
+    public required string DomainName { get; init; }
+
+    /// <summary>
+    /// CloudFront public key pair ID. Created when uploading the public key to CloudFront.
+    /// </summary>
+    [Required]
+    public required string KeyPairId { get; init; }
+
+    /// <summary>
+    /// RSA-2048 private key in PEM format used for URL signing.
+    /// Use <c>dotnet user-secrets</c> in development, environment variable in production.
+    /// Example env var: <c>AWS__CloudFront__PrivateKeyPem</c>
+    /// Required when <see cref="DomainName"/> or <see cref="KeyPairId"/> are set —
+    /// the signing service throws <see cref="InvalidOperationException"/> on partial config.
+    /// When the entire <see cref="CloudFrontOptions"/> section is absent, the service falls back to direct S3 URLs.
+    /// </summary>
+    public string? PrivateKeyPem { get; init; }
 }
