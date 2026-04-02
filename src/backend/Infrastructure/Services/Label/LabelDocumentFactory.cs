@@ -291,6 +291,7 @@ public static class LabelDocumentFactory
                 // Face₂ — store name (top) | code | purity + gross weight (bottom).
                 row.ConstantItem(FlagFace2WidthMM, Unit.Millimetre)
                     .Padding(1f, Unit.Millimetre)
+                    .AlignMiddle()
                     .Column(col =>
                     {
                         col.Item()
