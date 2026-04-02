@@ -833,7 +833,6 @@
   "labels.printHintSelected": "Seçili {{count}} ürün için etiket oluşturulacak.",
   "labels.printLabels": "Etiket Yazdır",
   "labels.sheetSize": "Sayfa Boyutu",
-  "labels.typeBone": "Kemik",
   "labels.typeFlag": "Bayrak",
   "labels.sheetThermal": "Termal (Bireysel)"
 }

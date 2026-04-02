@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Products.GenerateProductLabels;
 
 public sealed record GenerateProductLabelsCommand(
     int[] ProductIds,
-    LabelType LabelType = LabelType.Bone,
+    LabelType LabelType = LabelType.Flag,
     LabelSheetSize SheetSize = LabelSheetSize.None
 ) : ICommand<byte[]>, ITenantScoped;
 

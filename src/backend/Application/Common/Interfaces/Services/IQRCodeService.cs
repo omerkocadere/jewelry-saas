@@ -103,5 +103,5 @@ public interface IQRCodeService
     /// For bulk label generation (100+ labels), consider parallel processing.
     /// </remarks>
     /// <exception cref="ArgumentException">Thrown if pixelSize &lt;= 0.</exception>
-    Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 200);
+    Task<Result<byte[]>> GenerateQRCodeAsync(string url, int pixelSize = 600);
 }

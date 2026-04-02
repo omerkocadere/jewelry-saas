@@ -833,7 +833,6 @@
   "labels.printHintSelected": "Labels will be generated for {{count}} selected products.",
   "labels.printLabels": "Print Labels",
   "labels.sheetSize": "Sheet Size",
-  "labels.typeBone": "Bone",
   "labels.typeFlag": "Flag",
   "labels.sheetThermal": "Thermal (Individual)"
 }

@@ -130,7 +130,7 @@ export class ProductListComponent implements OnInit {
 
   // Label printing signals
   readonly showLabelDialog = signal(false);
-  readonly selectedLabelType = signal<LabelType>('Bone');
+  readonly selectedLabelType = signal<LabelType>('Flag');
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
   readonly labelLoading = signal(false);
   // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
@@ -147,7 +147,6 @@ export class ProductListComponent implements OnInit {
   );
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
-    { label: this.t('labels.typeBone'), value: 'Bone' },
     { label: this.t('labels.typeFlag'), value: 'Flag' },
   ]);
 

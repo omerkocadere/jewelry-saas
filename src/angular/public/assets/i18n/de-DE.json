@@ -833,7 +833,6 @@
   "labels.printHintSelected": "Etiketten werden für {{count}} ausgewählte Produkte erstellt.",
   "labels.printLabels": "Etiketten drucken",
   "labels.sheetSize": "Papiergröße",
-  "labels.typeBone": "Knochen",
   "labels.typeFlag": "Fahne",
   "labels.sheetThermal": "Thermisch (Einzeln)"
 }

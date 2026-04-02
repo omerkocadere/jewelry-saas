@@ -84,14 +84,11 @@ byte[][] qrCodes = [.. Enumerable.Repeat(fakePng, products.Length)];
 // PREVIEW MODE — uncomment the desired line below,
 // save → dotnet watch auto-reloads → Companion updates.
 // ─────────────────────────────────────────────────────────────────────────────
-var document = LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes);
+var document = LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes);
 
-//  LabelDocumentFactory.Create(LabelType.Bone, products, qrCodes);
 //  LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A4,     products, qrCodes);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.A5,     products, qrCodes);
-//  LabelDocumentFactory.CreateSheet(LabelType.Bone, LabelSheetSize.Letter, products, qrCodes);
 //  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A4,     products, qrCodes);
 //  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A5,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.Letter, products, qrCodes);
 
 await document.ShowInCompanionAsync();

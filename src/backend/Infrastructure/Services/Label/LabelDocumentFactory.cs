@@ -9,14 +9,13 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 
 /// <summary>
 /// Thin factory that produces typed <see cref="IDocument"/> instances for jewelry hang-tag labels.
-/// Supports <strong>Bone</strong> (70 × 10 mm) and <strong>Flag</strong> (94 × 10 mm) formats,
+/// Supports <strong>Flag</strong> (94 × 14 mm) format,
 /// either as individual thermal-printer pages (one per product) or as a grid on standard paper.
 /// </summary>
 /// <remarks>
 /// <para><strong>Label anatomy:</strong></para>
 /// <list type="bullet">
-///   <item>Bone: [Face₁ 30mm | Neck 10mm | Face₂ 30mm]                        — neck wraps the jewelry wire.</item>
-///   <item>Flag: [Face₁ (ProductFace) 27mm | Face₂ weight+code 27mm | Neck 40mm] — neck wraps the jewelry wire.</item>
+///   <item>Flag: [Face₁ (QR+StoreName) 27mm | Face₂ weight+code 27mm | Neck 40mm] — neck wraps the jewelry wire.</item>
 /// </list>
 /// <para>Labels always display: product code and store name.
 /// For <see cref="PricingMode.GramBased"/> products, karat purity and gross weight are also shown.
@@ -27,26 +26,21 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 /// </remarks>
 public static class LabelDocumentFactory
 {
-    // ── Bone label: [Face₁ 30mm | Neck 10mm | Face₂ 30mm] ────────────────
-    private const float BoneTotalWidthMM = 70f;
-    private const float BoneFaceWidthMM = 30f;
-    private const float BoneNeckWidthMM = 10f;
-
-    // ── Flag label: [Face₁ 27mm | Face₂ weight+code 27mm | Neck 40mm] ────
+    // ── Flag label: [Face₁ 27mm | Face₂ weight+code 27mm | Neck 40mm] ————
     private const float FlagTotalWidthMM = 94f;
     private const float FlagFace1WidthMM = 27f;
     private const float FlagFace2WidthMM = 27f;
     private const float FlagNeckWidthMM = 40f;
 
     // ── Shared ────────────────────────────────────────────────────────────
-    private const float BoneLabelHeightMM = 10f;
     private const float FlagLabelHeightMM = 14f;
-    private const float QRCodeSizeMM = 8f;
+
+    // Flag Face₁: 1 mm padding → 12 mm usable height; 11 mm leaves 1 mm slack.
+    private const float FlagQRCodeSizeMM = 11f;
 
     // ── Typography ────────────────────────────────────────────────────────
     private const int ProductCodeFontSize = 5;
     private const int DetailsFontSize = 4;
-    private const int WeightFontSize = 8;
     private const int MaxLabelCodeLength = 20;
 
     // ── Sheet layout ──────────────────────────────────────────────────────
@@ -107,41 +101,22 @@ public static class LabelDocumentFactory
     private static float LabelWidthFor(LabelType labelType) =>
         labelType switch
         {
-            LabelType.Bone => BoneTotalWidthMM,
             LabelType.Flag => FlagTotalWidthMM,
-            _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+            _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
 
     private static float LabelHeightFor(LabelType labelType) =>
         labelType switch
         {
-            LabelType.Bone => BoneLabelHeightMM,
             LabelType.Flag => FlagLabelHeightMM,
-            _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+            _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
-
-    private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
-
-    /// <summary>
-    /// Formats purity for physical jewelry labels.
-    /// Gold: "14K (585)" — international karat notation.
-    /// Silver: "925" — millesimal fineness, internationally understood.
-    /// </summary>
-    private static string FormatPurityForLabel(Karat purity) => KaratFineness.GetDisplayString(purity);
-
-    private static string Truncate(string? value, int maxLength)
-    {
-        if (string.IsNullOrEmpty(value))
-            return string.Empty;
-        return value.Length <= maxLength ? value : value[..maxLength];
-    }
 
     private static IComponent CreateLabelComponent(LabelType labelType, Product product, byte[] qrCode) =>
         labelType switch
         {
-            LabelType.Bone => new BoneLabelComponent(product, qrCode),
             LabelType.Flag => new FlagLabelComponent(product, qrCode),
-            _ => throw new ArgumentOutOfRangeException(nameof(labelType)),
+            _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
 
     // ─── Documents ────────────────────────────────────────────────────────
@@ -275,7 +250,7 @@ public static class LabelDocumentFactory
                 LabelSheetSize.A4 => PageSizes.A4,
                 LabelSheetSize.A5 => PageSizes.A5,
                 LabelSheetSize.Letter => PageSizes.Letter,
-                _ => throw new ArgumentOutOfRangeException(nameof(size)),
+                _ => throw new ArgumentOutOfRangeException(nameof(size), size, null),
             };
 
         private static int GridCount(float usableMM, float itemMM) =>
@@ -283,45 +258,6 @@ public static class LabelDocumentFactory
     }
 
     // ─── Components ───────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Bone label: [Face₁ (ProductFace 30mm) | Neck blank (10mm) | Face₂ weight+code (30mm)]<br/>
-    /// Weight is omitted for <see cref="PricingMode.FixedCost"/> products.
-    /// </summary>
-    private sealed class BoneLabelComponent(Product product, byte[] qrCode) : IComponent
-    {
-        public void Compose(IContainer container)
-        {
-            container.Row(row =>
-            {
-                // Face₁ — shared product face with QR code.
-                row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
-                    .Component(new ProductFaceComponent(product, qrCode));
-
-                // Neck — intentionally blank; the fold zone that wraps the jewelry wire.
-                row.ConstantItem(BoneNeckWidthMM, Unit.Millimetre);
-
-                // Face₂ — large gross weight for quick identification at a glance (weight-based);
-                // FixedCost products have no weight, so only the product code is shown.
-                // Content is right-aligned so it sits at the outer edge of the label.
-                row.ConstantItem(BoneFaceWidthMM, Unit.Millimetre)
-                    .Padding(1f, Unit.Millimetre)
-                    .Column(col =>
-                    {
-                        if (product.GrossWeight is decimal boneWeight)
-                            col.Item()
-                                .AlignRight()
-                                .Text(FormatWeight(boneWeight))
-                                .Style(BaseStyle.FontSize(WeightFontSize).Bold());
-
-                        col.Item()
-                            .AlignRight()
-                            .Text(Truncate(product.Code, MaxLabelCodeLength))
-                            .Style(BaseStyle.FontSize(ProductCodeFontSize));
-                    });
-            });
-        }
-    }
 
     /// <summary>
     /// Flag label: [Face₁ QR+StoreName(rotated 90°) 27mm | Face₂ StoreName+Code+Purity+Weight 27mm | Neck blank 40mm]<br/>
@@ -338,7 +274,7 @@ public static class LabelDocumentFactory
                     .Padding(1f, Unit.Millimetre)
                     .Row(face1 =>
                     {
-                        face1.ConstantItem(QRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
+                        face1.ConstantItem(FlagQRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
 
                         face1.ConstantItem(1f, Unit.Millimetre); // gap
 
@@ -375,51 +311,16 @@ public static class LabelDocumentFactory
                 row.ConstantItem(FlagNeckWidthMM, Unit.Millimetre);
             });
         }
-    }
 
-    /// <summary>
-    /// Shared outward face used by both <see cref="BoneLabelComponent"/> (Face₁)
-    /// and <see cref="FlagLabelComponent"/> (Face₁):
-    /// QR code (8 mm) | product code | karat (weight-based) | gross weight (weight-based) | store name.
-    /// <see cref="PricingMode.FixedCost"/> products skip karat and weight rows entirely.
-    /// </summary>
-    private sealed class ProductFaceComponent(Product product, byte[] qrCode) : IComponent
-    {
-        public void Compose(IContainer container)
+        private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
+
+        private static string FormatPurityForLabel(Karat purity) => KaratFineness.GetDisplayString(purity);
+
+        private static string Truncate(string? value, int maxLength)
         {
-            container
-                .Padding(0.5f, Unit.Millimetre)
-                .Row(row =>
-                {
-                    row.ConstantItem(QRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
-
-                    row.ConstantItem(1f, Unit.Millimetre); // gap between QR and text
-
-                    row.RelativeItem()
-                        .AlignMiddle()
-                        .Column(col =>
-                        {
-                            col.Item()
-                                .Text(Truncate(product.Code, MaxLabelCodeLength))
-                                .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
-
-                            if (product is { Purity: not Karat.None, GrossWeight: decimal faceWeight })
-                            {
-                                col.Item()
-                                    .Text(FormatPurityForLabel(product.Purity))
-                                    .Style(BaseStyle.FontSize(DetailsFontSize));
-
-                                col.Item().Text(FormatWeight(faceWeight)).Style(BaseStyle.FontSize(DetailsFontSize));
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(product.Store?.Name))
-                            {
-                                col.Item()
-                                    .Text(Truncate(product.Store.Name, MaxLabelCodeLength))
-                                    .Style(BaseStyle.FontSize(DetailsFontSize));
-                            }
-                        });
-                });
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+            return value.Length <= maxLength ? value : value[..maxLength];
         }
     }
 }
