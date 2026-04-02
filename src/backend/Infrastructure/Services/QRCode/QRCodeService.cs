@@ -18,9 +18,9 @@ namespace KuyumSmart.Infrastructure.Services.QRCode;
 ///
 /// <para><strong>QR Code Specifications:</strong></para>
 /// <list type="bullet">
-///   <item><description>Default size: 300x300 pixels (~25mm at 300 DPI)</description></item>
+///   <item><description>Target size: 600px → actual ~580px for typical product URLs (ECCLevel.L, version 3, 29 modules × ppm 20)</description></item>
 ///   <item><description>Format: PNG (lossless, supports transparency)</description></item>
-///   <item><description>Error correction: L (7% recovery)</description></item>
+///   <item><description>Error correction: L (7% recovery) — fewer modules → larger, bolder squares on small jewelry labels</description></item>
 ///   <item><description>Max URL length: 2953 UTF-8 bytes (Version 40, ECCLevel.L)</description></item>
 /// </list>
 ///
@@ -32,11 +32,12 @@ namespace KuyumSmart.Infrastructure.Services.QRCode;
 ///   <item><description>Thread-safe: QRCodeGenerator is stateless</description></item>
 /// </list>
 ///
-/// <para><strong>Thermal Printing Guidelines (300 DPI Standard):</strong></para>
+/// <para><strong>Thermal Printing Guidelines:</strong></para>
 /// <list type="bullet">
-///   <item><description>203 DPI printers (legacy): Use 150-200px</description></item>
-///   <item><description>300 DPI printers (standard): Use 300px - RECOMMENDED</description></item>
-///   <item><description>600 DPI printers (high-end): Use 400-600px</description></item>
+///   <item><description>600px (default): safe buffer for both 300 DPI (2:1 downscale, clean) and 600 DPI (≈1:1, negligible upscale) printers</description></item>
+///   <item><description>ppm is derived as pixelSize ÷ module count (no artificial upper cap); QRCoder has no ppm limit</description></item>
+///   <item><description>For the standard product URL (~50 chars, version 3, 29 modules): ppm = 600/29 = 20, output ≈ 580px</description></item>
+///   <item><description>For shorter URLs fewer modules → higher ppm → larger actual PNG — automatically benefits from the same pixelSize input</description></item>
 /// </list>
 /// </remarks>
 /// <remarks>
@@ -79,8 +80,10 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
             using var qrCodeData = qrGenerator.CreateQrCode(url, QRCodeGenerator.ECCLevel.L);
 
             // 4. Create PNG byte array — derive pixels-per-module from the actual matrix dimension
-            // so the output resolution is accurate regardless of QR version or ECC level.
-            var ppm = Math.Clamp(pixelSize / qrCodeData.ModuleMatrix.Count, 1, 20);
+            // so the output resolution scales correctly regardless of QR version or ECC level.
+            // No upper cap: QRCoder accepts any ppm ≥ 1. The former Math.Clamp(..., 1, 20) was an
+            // arbitrary internal limit — shorter URLs produce fewer modules and benefit from higher ppm.
+            var ppm = Math.Max(1, pixelSize / qrCodeData.ModuleMatrix.Count);
             using var qrCode = new PngByteQRCode(qrCodeData);
             var pngBytes = qrCode.GetGraphic(pixelsPerModule: ppm);
 

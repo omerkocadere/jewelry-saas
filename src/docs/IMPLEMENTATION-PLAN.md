@@ -53,7 +53,7 @@
 | EF Core              | SQL Server with soft delete & named query filters     |
 | MediatR              | CQRS with 7 pipeline behaviors                        |
 | AWSSDK.S3            | Image storage (presigned URLs)                        |
-| QRCoder              | QR code PNG generation (200×200px, ECCLevel.M)        |
+| QRCoder              | QR code PNG generation (600px target, ECCLevel.L)     |
 | QuestPDF             | Thermal label PDF generation (Bone: 70×10mm)          |
 | Sqids                | Short code encoding/decoding (case-insensitive)       |
 | SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping |
@@ -335,9 +335,11 @@ Fetched **once per query** and reused across all items (no N+1).
 
 ### QRCodeService (Singleton)
 
-- QRCoder with `ECCLevel.M` (15% error correction)
-- Default output: 200×200px PNG
-- Max URL length: 2,331 bytes
+- QRCoder with `ECCLevel.L` (7% error correction) — fewer modules → larger, bolder squares on small jewelry labels
+- Target output: 600px → actual ~580px for typical product URLs (version 3, 29 modules × ppm 20)
+- ppm = `pixelSize ÷ module count` with `Math.Max(1, ...)` — no artificial upper cap
+- 600px is safe for both 300 DPI (2:1 downscale, clean) and 600 DPI (~1:1, negligible upscale) printers
+- Max URL length: 2,953 bytes (Version 40, ECCLevel.L)
 
 ### ThermalLabelService
 
