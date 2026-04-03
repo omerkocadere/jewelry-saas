@@ -69,7 +69,7 @@ export class CameraScannerService {
        * flip-flop by alternating which one appears first in the detector results.
        */
       const recentScans = new Map<string, number>();
-      const COOLDOWN_MS = 5000;
+      const COOLDOWN_MS = 2000;
       const MAX_CONSECUTIVE_ERRORS = 10;
 
       const intervalId = setInterval(async () => {
