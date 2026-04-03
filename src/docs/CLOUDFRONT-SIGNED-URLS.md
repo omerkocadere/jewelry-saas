@@ -51,7 +51,7 @@ A URL returned by the API looks like:
 https://d14he4o9dubw23.cloudfront.net/product-images/5/123/abc_small.jpg
     ?Expires=1743811200
     &Signature=abc123~def456-ghi789_...
-    &Key-Pair-Id=KRJIHTFBJ6TX5
+    &Key-Pair-Id=K2SNV56JWEM848
 ```
 
 | Parameter     | Description                                                                              |
@@ -118,7 +118,7 @@ All keys live under `AWS:CloudFront` in `appsettings.json` / user-secrets / envi
 | Key                            | Required | Description                                                          |
 | ------------------------------ | -------- | -------------------------------------------------------------------- |
 | `AWS:CloudFront:DomainName`    | ✓        | CloudFront distribution domain, e.g. `d14he4o9dubw23.cloudfront.net` |
-| `AWS:CloudFront:KeyPairId`     | ✓        | CloudFront public key ID, e.g. `KRJIHTFBJ6TX5`                       |
+| `AWS:CloudFront:KeyPairId`     | ✓        | CloudFront public key ID, e.g. `K2SNV56JWEM848`                       |
 | `AWS:CloudFront:PrivateKeyPem` | ✓        | RSA-2048 private key PEM — **never commit to source control**        |
 
 When the `CloudFront` configuration section is **absent** (null `CloudFrontOptions?`), `CloudFrontSigningService` falls back to direct S3 virtual-hosted URLs. Blank values with the section present cause a startup failure (see local development note above).
@@ -150,7 +150,7 @@ dotnet user-secrets set "AWS:CloudFront:PrivateKeyPem" "$(cat cf_private.pem)" -
 
 # Environment variables (Docker / ECS / App Service)
 AWS__CloudFront__DomainName=d14he4o9dubw23.cloudfront.net
-AWS__CloudFront__KeyPairId=KRJIHTFBJ6TX5
+AWS__CloudFront__KeyPairId=K2SNV56JWEM848
 AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----
 ...
 -----END RSA PRIVATE KEY-----

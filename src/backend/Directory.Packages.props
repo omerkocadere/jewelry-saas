@@ -2,61 +2,84 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspnetVersion>10.0.3</AspnetVersion>
-    <EfcoreVersion>10.0.3</EfcoreVersion>
+    <AspnetVersion>10.0.5</AspnetVersion>
+    <EfcoreVersion>10.0.5</EfcoreVersion>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- Domain-->
-    <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.0.32" />
+
+  <!-- ═══════════════════════════════════════════════════════
+      DOMAIN
+      ═══════════════════════════════════════════════════════ -->
+  <ItemGroup Label="Domain">
     <PackageVersion Include="MediatR.Contracts" Version="2.0.1" />
-    <!-- Application-->
+  </ItemGroup>
+
+  <!-- ═══════════════════════════════════════════════════════
+      APPLICATION
+      ═══════════════════════════════════════════════════════ -->
+  <ItemGroup Label="Application">
+    <PackageVersion Include="MediatR" Version="14.1.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
-    <PackageVersion Include="Mapster" Version="7.4.0" />
-    <PackageVersion Include="MediatR" Version="14.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
+    <PackageVersion Include="Mapster" Version="10.0.6" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfcoreVersion)" />
-    <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.3.0" />
-    <PackageVersion Include="My.Extensions.Localization.Json" Version="4.0.0" />
     <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.1" />
-    <!-- Infrastructure -->
-    <!-- Used for storing product images and tenant logos in cloud storage instead of database -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.0.18.7" />
-    <!-- Provides IServiceCollection extensions for registering AWS services with DI container -->
-    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.23" />
-    <!-- Sqids: Deterministic URL-safe short code generation -->
-    <!-- Encodes (tenantId, productId) pairs into 6-character alphanumeric strings like "AB12CD" -->
-    <!-- Used for public product URLs: https://kuyumsmart.com/p/AB12CD -->
-    <PackageVersion Include="Sqids" Version="3.2.0" />
+    <!-- HTTP abstractions (IFormFile etc.) -->
+    <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
+  </ItemGroup>
+
+  <!-- ═══════════════════════════════════════════════════════
+      INFRASTRUCTURE
+      ═══════════════════════════════════════════════════════ -->
+  <ItemGroup Label="Infrastructure">
+    <!-- EF Core: SQL Server provider + Identity -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EfcoreVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
-    <!-- QRCoder: Pure C# QR code generator without external dependencies -->
-    <!-- Generates QR code PNG images for thermal labels containing full product URLs -->
-    <!-- Error correction level Q (25%) ensures scannability on small jewelry tags -->
-    <PackageVersion Include="QRCoder" Version="1.7.0" />
-    <!-- QuestPDF: Modern PDF generation library using fluent API -->
-    <!-- Creates 50x30mm thermal labels (continuous feed) for jewelry tags -->
-    <!-- Supports precise mm-based layouts, image embedding, and custom fonts -->
-    <!-- ShowInCompanion() extension is built into the main package since v2024.10 (no separate package needed) -->
-    <PackageVersion Include="QuestPDF" Version="2026.2.1" />
-    <!-- SixLabors.ImageSharp: Cross-platform image processing library -->
-    <!-- Handles: Magic bytes validation, JPEG conversion (92% quality), EXIF stripping -->
-    <!-- Generates thumbnails: small (50x50px), medium (200x200px), preserving aspect ratio -->
-    <!-- Replaces GDI+ for server-side image processing (Linux-compatible) -->
+    <!-- Caching + localization -->
+    <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.4.0" />
+    <PackageVersion Include="My.Extensions.Localization.Json" Version="4.0.0" />
+
+    <!-- AWS: S3 storage, CloudFront signing, DI setup -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.0.20.2" />
+    <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.0.33" />
+    <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.30" />
+
+    <!-- Sqids: encodes (tenantId, productId) → 6-char public URL slug e.g. "AB12CD" -->
+    <PackageVersion Include="Sqids" Version="3.2.1" />
+
+    <!-- Image processing: magic-bytes validation, JPEG conversion, EXIF strip, thumbnails -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.12" />
-    <!-- Api -->
+
+    <!-- Label generation: 50×30 mm thermal PDF labels with QR codes -->
+    <PackageVersion Include="QuestPDF" Version="2026.2.4" />
+    <!-- QR codes for label URLs (error-correction Q = 25%) -->
+    <PackageVersion Include="QRCoder" Version="1.7.0" />
+  </ItemGroup>
+
+  <!-- ═══════════════════════════════════════════════════════
+      API
+      ═══════════════════════════════════════════════════════ -->
+  <ItemGroup Label="Api">
+    <!-- OpenAPI + interactive UI -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(AspnetVersion)" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfcoreVersion)">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageVersion>
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.13.18" />
+    <!-- Structured logging -->
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <!-- Health checks -->
     <PackageVersion
       Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore"
       Version="$(EfcoreVersion)"
     />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.12.50" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
-    <!--Others-->
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.19.0.132793" />
+    <!-- EF Core design-time tools (migrations) -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfcoreVersion)">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageVersion>
+  </ItemGroup>
+
+  <!-- ═══════════════════════════════════════════════════════
+      ANALYSIS
+      ═══════════════════════════════════════════════════════ -->
+  <ItemGroup Label="Analysis">
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.22.0.136894" />
   </ItemGroup>
 </Project>

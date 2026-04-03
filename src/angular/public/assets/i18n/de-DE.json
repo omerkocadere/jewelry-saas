@@ -314,6 +314,14 @@
   "kiosk.ready": "Bereit",
   "kiosk.scanPrompt": "Barcode scannen",
   "kiosk.scanSubtitle": "Scannen Sie den QR-Code eines Produkts, um die Details anzuzeigen",
+  "kiosk.cameraScanPrompt": "Kamera auf Barcode richten",
+  "kiosk.cameraScanSubtitle": "Halten Sie den Produkt-Barcode vor die Kamera, um die Details anzuzeigen",
+  "kiosk.camera.noSupport": "Keine Kameraunterstützung auf diesem Gerät",
+  "kiosk.camera.permissionDenied": "Kamerazugriff verweigert",
+  "kiosk.camera.notFound": "Keine Kamera gefunden",
+  "kiosk.camera.inUse": "Die Kamera wird von einer anderen Anwendung verwendet",
+  "kiosk.camera.error": "Kamerafehler aufgetreten",
+  "kiosk.camera.toggle": "Kamera umschalten",
 
   "productDetail.category": "Kategorie",
   "productDetail.fineGoldWeight": "Feingoldgewicht (g)",
@@ -833,7 +841,6 @@
   "labels.printHintSelected": "Etiketten werden für {{count}} ausgewählte Produkte erstellt.",
   "labels.printLabels": "Etiketten drucken",
   "labels.sheetSize": "Papiergröße",
-  "labels.typeBone": "Knochen",
   "labels.typeFlag": "Fahne",
   "labels.sheetThermal": "Thermisch (Einzeln)"
 }

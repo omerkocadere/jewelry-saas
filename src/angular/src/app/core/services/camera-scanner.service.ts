@@ -1,0 +1,114 @@
+import { computed, inject, Injectable, isDevMode, signal } from '@angular/core';
+import { BarcodeDetector } from 'barcode-detector/ponyfill';
+import { Observable } from 'rxjs';
+import { CameraService } from './camera.service';
+
+/**
+ * Camera-based barcode scanner using the BarcodeDetector API
+ * with ZXing WASM polyfill for cross-browser support.
+ *
+ * Responsibilities: ONLY barcode detection.
+ * Camera lifecycle (open/stop/stream/error) is delegated to CameraService.
+ *
+ * Flow:
+ * 1. open()  → delegates to CameraService.start()
+ * 2. scan()  → runs detection loop on a <video>, emits raw barcode values
+ * 3. stop()  → delegates to CameraService.stop()
+ *
+ * The ZXing WASM binary is fetched once from jsDelivr CDN and cached by the browser.
+ * For offline/air-gapped kiosks, override the WASM path via prepareZXingModule().
+ */
+@Injectable({ providedIn: 'root' })
+export class CameraScannerService {
+  private readonly camera = inject(CameraService);
+
+  /** i18n key for the current error (hardware or detection), if any. */
+  readonly #detectionError = signal<string | null>(null);
+  /**
+   * Reused across scan() subscriptions. The ZXing WASM is already a singleton
+   * in the ponyfill; keeping the detector instance avoids re-registering formats
+   * on each scan restart (e.g. after drawer close).
+   */
+  readonly #detector = new BarcodeDetector({
+    formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'data_matrix'],
+  });
+
+  /** The active MediaStream, bound to <video [srcObject]>. */
+  readonly stream = this.camera.stream;
+  /**
+   * i18n key for the current error, if any.
+   * Merges hardware camera errors (from CameraService) and detection errors.
+   * Cleared automatically when the user retries by calling open().
+   */
+  readonly error = computed(() => this.camera.error() ?? this.#detectionError());
+
+  /** Opens the rear-facing camera. Returns true on success. */
+  async open(): Promise<boolean> {
+    this.#detectionError.set(null); // clear any previous detection error on retry
+    return this.camera.start();
+  }
+
+  /**
+   * Runs continuous barcode detection on a playing `<video>` element.
+   * Emits raw decoded barcode values (not short-code-extracted).
+   *
+   * Detection runs at ~5 fps via setInterval with a busy guard to prevent
+   * overlapping `detect()` calls. A 2-second cooldown suppresses duplicate
+   * emissions of the same barcode value.
+   *
+   * Unsubscribing stops the detection loop but NOT the camera —
+   * call `stop()` to release the camera.
+   */
+  scan(video: HTMLVideoElement): Observable<string> {
+    return new Observable<string>((subscriber) => {
+      let busy = false;
+      let consecutiveErrors = 0;
+      /**
+       * Per-barcode cooldown map. Tracks the last emission time for each raw value
+       * independently so that two different barcodes in frame cannot cause an A→B→A
+       * flip-flop by alternating which one appears first in the detector results.
+       */
+      const recentScans = new Map<string, number>();
+      const COOLDOWN_MS = 5000;
+      const MAX_CONSECUTIVE_ERRORS = 10;
+
+      const intervalId = setInterval(async () => {
+        if (busy || video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA) return;
+        busy = true;
+        try {
+          const barcodes = await this.#detector.detect(video);
+          consecutiveErrors = 0;
+          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+          if (isDevMode() && barcodes.length > 0) {
+            console.log(
+              `[Camera] detected [${nowStr}]:`,
+              barcodes.map((b) => b.rawValue),
+            );
+          }
+          const now = Date.now();
+          for (const { rawValue } of barcodes) {
+            if (rawValue && now - (recentScans.get(rawValue) ?? 0) > COOLDOWN_MS) {
+              recentScans.set(rawValue, now);
+              subscriber.next(rawValue);
+              break;
+            }
+          }
+        } catch {
+          if (++consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+            this.#detectionError.set('kiosk.camera.error');
+            subscriber.error(new Error('Barcode detection failed repeatedly'));
+          }
+        } finally {
+          busy = false;
+        }
+      }, 200);
+
+      return () => clearInterval(intervalId);
+    });
+  }
+
+  /** Stops the camera and releases all media tracks. */
+  stop(): void {
+    this.camera.stop();
+  }
+}

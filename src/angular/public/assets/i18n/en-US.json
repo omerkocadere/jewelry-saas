@@ -314,6 +314,14 @@
   "kiosk.ready": "Ready",
   "kiosk.scanPrompt": "Scan Barcode",
   "kiosk.scanSubtitle": "Point the barcode reader at a product QR code to view its details",
+  "kiosk.cameraScanPrompt": "Point Camera at Barcode",
+  "kiosk.cameraScanSubtitle": "Hold the product barcode in front of the camera to view its details",
+  "kiosk.camera.noSupport": "No camera support on this device",
+  "kiosk.camera.permissionDenied": "Camera permission denied",
+  "kiosk.camera.notFound": "Camera not found",
+  "kiosk.camera.inUse": "Camera is being used by another application",
+  "kiosk.camera.error": "Camera error occurred",
+  "kiosk.camera.toggle": "Toggle camera",
 
   "productDetail.category": "Category",
   "productDetail.fineGoldWeight": "Fine Gold Weight (g)",
@@ -833,7 +841,6 @@
   "labels.printHintSelected": "Labels will be generated for {{count}} selected products.",
   "labels.printLabels": "Print Labels",
   "labels.sheetSize": "Sheet Size",
-  "labels.typeBone": "Bone",
   "labels.typeFlag": "Flag",
   "labels.sheetThermal": "Thermal (Individual)"
 }

@@ -17,7 +17,7 @@ export interface BarcodeScanOptions {
   intercept?: boolean;
 }
 
-function extractShortCode(raw: string): string | null {
+export function extractShortCode(raw: string): string | null {
   const code = raw.slice(-10);
   return /^[a-zA-Z0-9]{10}$/.test(code) ? code : null;
 }

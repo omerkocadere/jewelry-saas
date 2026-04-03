@@ -19,7 +19,7 @@ internal sealed class ThermalLabelService(
     public async Task<Result<byte[]>> GenerateLabelsAsync(
         Product[] products,
         string[] shortCodes,
-        LabelType labelType = LabelType.Bone,
+        LabelType labelType = LabelType.Flag,
         LabelSheetSize sheetSize = LabelSheetSize.None,
         CancellationToken cancellationToken = default
     )
@@ -44,10 +44,11 @@ internal sealed class ThermalLabelService(
                     return Result.Failure<byte[]>(LabelErrors.InvalidShortCodeInArray(i));
             }
 
-            // Generate QR codes in parallel.
+            // Generate QR code tasks — GenerateQRCodeAsync is synchronous (CPU-bound, Task.FromResult);
+            // Task.WhenAll will complete immediately after all tasks are created.
             var publicBaseUrl = labelOptions.Value.PublicBaseUrl.TrimEnd('/');
             var qrTasks = shortCodes
-                .Select(code => qrCodeService.GenerateQRCodeAsync($"{publicBaseUrl}/p/{code}", pixelSize: 200))
+                .Select(code => qrCodeService.GenerateQRCodeAsync($"{publicBaseUrl}/p/{code}", pixelSize: 600))
                 .ToArray();
 
             var qrResults = await Task.WhenAll(qrTasks);

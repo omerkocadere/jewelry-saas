@@ -39,10 +39,38 @@
 
     <!-- Right actions -->
     <div class="flex items-center gap-1">
+      <!-- Camera toggle -->
+      <button
+        type="button"
+        class="flex items-center justify-center size-8 text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer"
+        [style.color]="cameraMode() ? 'var(--p-primary-color)' : null"
+        [attr.aria-label]="cameraMode() ? t('kiosk.cameraScanPrompt') : t('kiosk.camera.toggle')"
+        [attr.aria-pressed]="cameraMode()"
+        (click)="toggleCamera()"
+      >
+        <!-- Lucide Camera icon -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="size-4"
+          aria-hidden="true"
+        >
+          <path
+            d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
+          />
+          <circle cx="12" cy="13" r="3" />
+        </svg>
+      </button>
+
       <!-- Exit kiosk -->
       <button
         type="button"
         class="flex items-center gap-2 text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+        [attr.aria-label]="t('common.close')"
         (click)="exitKiosk()"
       >
         <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
@@ -53,63 +81,121 @@
 
   <!-- ─── Idle Content ─── -->
   <div class="flex-1 flex flex-col items-center justify-center gap-8 lg:gap-12 min-h-0 p-6">
-    <!-- Animated QR scan frame -->
-    <div
-      class="relative w-48 h-48 lg:w-56 lg:h-56"
-      [class.kiosk-scan-received]="isScanning()"
-      aria-hidden="true"
-    >
-      <!-- Corner bracket: top-left -->
+    @if (cameraMode()) {
+      <!-- ─── Camera Preview ─── -->
       <div
-        class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400 rounded-tl-sm"
-      ></div>
-      <!-- Corner bracket: top-right -->
-      <div
-        class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400 rounded-tr-sm"
-      ></div>
-      <!-- Corner bracket: bottom-left -->
-      <div
-        class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400 rounded-bl-sm"
-      ></div>
-      <!-- Corner bracket: bottom-right -->
-      <div
-        class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400 rounded-br-sm"
-      ></div>
+        class="relative w-56 h-56 lg:w-72 lg:h-72 xl:w-80 xl:h-80 overflow-hidden rounded-lg"
+        [class.kiosk-scan-received]="isScanning()"
+      >
+        @if (cameraScanner.stream(); as stream) {
+          <video
+            #cameraVideo
+            autoplay
+            playsinline
+            muted
+            [srcObject]="stream"
+            (loadedmetadata)="onVideoReady(cameraVideo)"
+            (canplay)="onVideoReady(cameraVideo)"
+            class="w-full h-full object-cover"
+          ></video>
+        }
 
-      <!-- QR icon (subtle watermark behind beam) -->
-      <div class="absolute inset-0 flex items-center justify-center">
-        <i class="pi pi-qrcode text-7xl lg:text-8xl" style="color: rgba(255, 255, 255, 0.8)"></i>
+        <!-- Corner brackets (overlay on camera feed) -->
+        <div
+          class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400 rounded-tl-sm z-10"
+        ></div>
+        <div
+          class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400 rounded-tr-sm z-10"
+        ></div>
+        <div
+          class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400 rounded-bl-sm z-10"
+        ></div>
+        <div
+          class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400 rounded-br-sm z-10"
+        ></div>
+
+        <!-- Scanning beam -->
+        <div
+          class="kiosk-scan-beam absolute inset-x-3 h-px rounded-full z-10"
+          style="
+            background: linear-gradient(
+              90deg,
+              transparent 0%,
+              rgba(255, 193, 7, 0.55) 20%,
+              #ffc107 50%,
+              rgba(255, 193, 7, 0.55) 80%,
+              transparent 100%
+            );
+          "
+        ></div>
       </div>
-
-      <!-- Scanning beam: sweeps top → bottom → top -->
+    } @else {
+      <!-- ─── HID Scanner Animation ─── -->
       <div
-        class="kiosk-scan-beam absolute inset-x-3 h-px rounded-full"
-        style="
-          background: linear-gradient( 
-            90deg,
-            transparent 0%,
-            rgba(255, 193, 7, 0.55) 20%,
-            #ffc107 50%,
-            rgba(255, 193, 7, 0.55) 80%,
-            transparent 100%
-          );
-        "
-      ></div>
-    </div>
+        class="relative w-48 h-48 lg:w-56 lg:h-56"
+        [class.kiosk-scan-received]="isScanning()"
+        aria-hidden="true"
+      >
+        <!-- Corner bracket: top-left -->
+        <div
+          class="kiosk-corner absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary-400 rounded-tl-sm"
+        ></div>
+        <!-- Corner bracket: top-right -->
+        <div
+          class="kiosk-corner absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary-400 rounded-tr-sm"
+        ></div>
+        <!-- Corner bracket: bottom-left -->
+        <div
+          class="kiosk-corner absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary-400 rounded-bl-sm"
+        ></div>
+        <!-- Corner bracket: bottom-right -->
+        <div
+          class="kiosk-corner absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary-400 rounded-br-sm"
+        ></div>
+
+        <!-- QR icon (subtle watermark behind beam) -->
+        <div class="absolute inset-0 flex items-center justify-center">
+          <i class="pi pi-qrcode text-7xl lg:text-8xl" style="color: rgba(255, 255, 255, 0.8)"></i>
+        </div>
+
+        <!-- Scanning beam: sweeps top → bottom → top -->
+        <div
+          class="kiosk-scan-beam absolute inset-x-3 h-px rounded-full"
+          style="
+            background: linear-gradient(
+              90deg,
+              transparent 0%,
+              rgba(255, 193, 7, 0.55) 20%,
+              #ffc107 50%,
+              rgba(255, 193, 7, 0.55) 80%,
+              transparent 100%
+            );
+          "
+        ></div>
+      </div>
+    }
 
     <!-- Instruction text -->
     <div class="text-center flex flex-col items-center gap-3">
       <h1
         class="text-white/85 text-xl lg:text-2xl xl:text-3xl font-light tracking-[0.2em] uppercase"
       >
-        {{ t('kiosk.scanPrompt') }}
+        {{ cameraMode() ? t('kiosk.cameraScanPrompt') : t('kiosk.scanPrompt') }}
       </h1>
       <p
         class="text-white/60 text-xs lg:text-sm tracking-wider max-w-xs lg:max-w-sm leading-relaxed"
       >
-        {{ t('kiosk.scanSubtitle') }}
+        {{ cameraMode() ? t('kiosk.cameraScanSubtitle') : t('kiosk.scanSubtitle') }}
       </p>
     </div>
+
+    <!-- Camera error -->
+    @if (cameraScanner.error(); as error) {
+      <div class="flex items-center gap-2 text-red-400 text-sm">
+        <i class="pi pi-exclamation-circle"></i>
+        <span>{{ t(error) }}</span>
+      </div>
+    }
 
     <!-- Last scanned code badge (appears after first scan) -->
     @if (currentShortCode()) {

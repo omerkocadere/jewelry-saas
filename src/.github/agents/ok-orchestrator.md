@@ -17,6 +17,9 @@ After completing your implementation, you MUST invoke all three agents **simulta
 
 Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Apply SOLID, KISS, DRY **pragmatically** — focus on realistic, high-impact issues — avoid theoretical or highly unlikely scenarios. Must NOT modify code.
 
+👉 **Important addition:**
+If findings point to improvements that are already pre-existing in the codebase, you MUST still evaluate and implement them **if they are logical and beneficial**. Do not ignore improvements solely because they are not newly introduced.
+
 Incorporate recommendations at your discretion. Be pragmatic, not dogmatic — if a recommendation conflicts with simplicity or introduces premature abstraction, reject it. Document what you accepted, what you rejected, and why. Final decision is yours.
 
 ## Finish
