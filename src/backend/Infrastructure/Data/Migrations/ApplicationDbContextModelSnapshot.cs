@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.3")
+                .HasAnnotation("ProductVersion", "10.0.5")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -307,7 +307,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasDefaultValue(0);
 
                     b.Property<string>("ShortCode")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -337,7 +336,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("ShortCode");
+                    b.HasIndex("ShortCode")
+                        .IsUnique()
+                        .HasFilter("[ShortCode] IS NOT NULL");
 
                     b.HasIndex("StoreId");
 

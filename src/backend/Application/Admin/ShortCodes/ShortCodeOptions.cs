@@ -8,8 +8,8 @@ public class ShortCodeOptions
 
     /// <summary>
     /// Minimum length of generated short codes.
-    /// Default: 6 characters (balances brevity with collision resistance).
+    /// Default: 5 characters (balances brevity with collision resistance).
     /// </summary>
     [Range(4, 20, ErrorMessage = "MinLength 4 ile 20 arasında olmalıdır.")]
-    public int MinLength { get; set; } = 6;
+    public int MinLength { get; set; } = 5;
 }

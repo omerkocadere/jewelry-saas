@@ -130,9 +130,9 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Six-character alphanumeric code for public product access via QR codes and share links
-    /// (e.g. "AB12CD"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
+    /// (e.g. "ab12c"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
     /// </summary>
-    public string ShortCode { get; set; } = string.Empty;
+    public string? ShortCode { get; set; }
 
     /// <summary>Database FK to the store this product belongs to.</summary>
     public int StoreId { get; set; }

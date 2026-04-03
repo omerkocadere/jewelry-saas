@@ -1,77 +1,17 @@
 using KuyumSmart.Application.Admin.ShortCodes;
-using KuyumSmart.Application.Common.Interfaces;
 using Microsoft.Extensions.Options;
 using Sqids;
 
 namespace KuyumSmart.Infrastructure.Services.ShortCode;
 
 /// <summary>
-/// Service for encoding/decoding (tenantId, productId) tuples into short alphanumeric codes using Sqids.
-/// Used for QR code URLs and public product links.
+/// Encodes/decodes (TenantId, ProductId) pairs into short alphanumeric codes via Sqids.
+/// Registered as Singleton. NOT cryptographically secure — obfuscation only.
 /// </summary>
-/// <remarks>
-/// <para><strong>Purpose:</strong></para>
-/// <list type="bullet">
-///   <item><description>Generate short, URL-safe, case-insensitive codes from (tenantId, productId) pairs</description></item>
-///   <item><description>Decode short codes back to (tenantId, productId) for product lookups</description></item>
-///   <item><description>Enable QR code labels with compact URLs: https://kuyumsmart.com/p/{shortCode}</description></item>
-///   <item><description>Obfuscate internal IDs (tenantId, productId) from public-facing URLs</description></item>
-/// </list>
-///
-/// <para><strong>Implementation:</strong></para>
-/// Uses Sqids library (https://github.com/sqids/sqids-dotnet) with lowercase alphabet and configurable minimum length.
-/// <list type="bullet">
-///   <item><description>Alphabet: Lowercase only (a-z, 0-9) for case-insensitive URLs</description></item>
-///   <item><description>MinLength: Minimum output length (default: 6 characters)</description></item>
-///   <item><description>Case-insensitive: "ab12cd" = "AB12CD" = "Ab12Cd" (all treated as same)</description></item>
-/// </list>
-///
-/// <para><strong>Example Output:</strong></para>
-/// <code>
-/// (TenantId: 1, ProductId: 42) → "jn8r4x" (6 characters, lowercase)
-/// (TenantId: 5, ProductId: 1234) → "kq3lp9" (6 characters, lowercase)
-/// </code>
-///
-/// <para><strong>Security Considerations:</strong></para>
-/// <list type="bullet">
-///   <item><description>Sqids is NOT cryptographically secure (obfuscation, not encryption)</description></item>
-///   <item><description>Do NOT use short codes for authentication/authorization</description></item>
-///   <item><description>Short codes are reversible - anyone can decode them</description></item>
-///   <item><description>Use tenant/product visibility flags for access control</description></item>
-/// </list>
-///
-/// <para><strong>Performance:</strong></para>
-/// <list type="bullet">
-///   <item><description>Encode: O(1) time complexity, ~1-5 microseconds per call</description></item>
-///   <item><description>Decode: O(1) time complexity, ~1-5 microseconds per call</description></item>
-///   <item><description>Thread-safe: SqidsEncoder instance is immutable, safe for concurrent use</description></item>
-/// </list>
-///
-/// <para><strong>Configuration:</strong></para>
-/// <code>
-/// {
-///   "ShortCode": {
-///     "MinLength": 6
-///   }
-/// }
-/// </code>
-///
-/// <para><strong>Thread Safety:</strong></para>
-/// Service is registered as Singleton in DI container. SqidsEncoder instance is immutable
-/// and thread-safe by design.
-/// </remarks>
 public class ShortCodeService : IShortCodeService
 {
     private readonly SqidsEncoder<int> _sqids;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ShortCodeService"/> class.
-    /// </summary>
-    /// <param name="options">Configuration options for short code generation (MinLength).</param>
-    /// <remarks>
-    /// Options are validated via DataAnnotations on startup (ValidateOnStart).
-    /// No manual validation needed in constructor.
-    /// </remarks>
     public ShortCodeService(IOptions<ShortCodeOptions> options)
     {
         var config = options.Value;

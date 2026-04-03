@@ -18,8 +18,8 @@ export interface BarcodeScanOptions {
 }
 
 export function extractShortCode(raw: string): string | null {
-  const code = raw.slice(-5);
-  return /^[a-zA-Z0-9]{5}$/.test(code) ? code : null;
+  const code = raw.trim().slice(-5);
+  return code.length === 5 ? code : null;
 }
 
 @Injectable({ providedIn: 'root' })

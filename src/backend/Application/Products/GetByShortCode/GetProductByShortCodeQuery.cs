@@ -16,7 +16,6 @@ public sealed record GetProductByShortCodeQuery(string ShortCode) : IQuery<Produ
 internal sealed class GetProductByShortCodeQueryHandler(
     IApplicationDbContext context,
     IExchangeRateService exchangeRateService,
-    IShortCodeService shortCodeService,
     ICloudFrontSigningService cfSigningService,
     ICurrentUser currentUser,
     ILocalizer localizer,
@@ -28,30 +27,28 @@ internal sealed class GetProductByShortCodeQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // 1. Decode & Validation
-        if (!TryDecodeShortCode(request.ShortCode, out var decoded))
-        {
-            logger.LogWarning("Invalid short code format: {ShortCode}", request.ShortCode);
-            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
-        }
+        // 1. Normalize — ShortCodeService stores lowercase; accept case-insensitive input.
+        var normalizedShortCode = request.ShortCode?.ToLowerInvariant() ?? string.Empty;
 
-        // 2. Data Fetching — ProjectToType<ProductDto> does a SQL projection (no Change Tracker,
-        // no separate Adapt() call). TenantId/TenantAllowPublicProducts are mapped via [JsonIgnore]
-        // DTO fields so we can do all auth checks purely on the DTO.
+        // Guard against empty input: querying WHERE ShortCode = '' would match legacy rows
+        // with the default empty-string value (bypassing TenantFilter on this endpoint).
+        if (string.IsNullOrEmpty(normalizedShortCode))
+            return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
+
+        // 2. Data Fetching — ShortCode is globally unique (unique index). A single WHERE lookup
+        // on the unique index is sufficient; no need to decode (TenantId, ProductId) separately.
+        // ProjectToType<ProductDto> does a SQL projection (no Change Tracker, no separate Adapt() call).
+        // TenantId/TenantAllowPublicProducts are mapped via [JsonIgnore] DTO fields so we can do
+        // all auth checks purely on the DTO.
         var dto = await context
             .Products.IgnoreQueryFilters(["TenantFilter"]) // Disable only TenantFilter — SoftDelete remains active
-            .Where(p => p.Id == decoded.ProductId && p.TenantId == decoded.TenantId)
+            .Where(p => p.ShortCode == normalizedShortCode)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
         {
-            logger.LogWarning(
-                "Product not found for ShortCode: {ShortCode}, TenantId: {TenantId}, ProductId: {ProductId}",
-                request.ShortCode,
-                decoded.TenantId,
-                decoded.ProductId
-            );
+            logger.LogWarning("Product not found for ShortCode: {ShortCode}", request.ShortCode);
             return Result.Failure<ProductDto>(ProductErrors.QrCodeProductNotFound);
         }
 
@@ -88,10 +85,11 @@ internal sealed class GetProductByShortCodeQueryHandler(
 
         // 5. Mapping & Enrichment
         var tenantCurrency = dto.TenantPreferredCurrency;
-        var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
-        var conversionRates = await exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);
+        var metalRatesTask = exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
+        var conversionRatesTask = exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);
+        await Task.WhenAll(metalRatesTask, conversionRatesTask);
 
-        var priceCtx = new PriceCalculationContext(metalRates, tenantCurrency, conversionRates);
+        var priceCtx = new PriceCalculationContext(metalRatesTask.Result, tenantCurrency, conversionRatesTask.Result);
 
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
 
@@ -128,20 +126,6 @@ internal sealed class GetProductByShortCodeQueryHandler(
     }
 
     // --- Helper Methods (Private Implementation Details) ---
-
-    private bool TryDecodeShortCode(string shortCode, out (int TenantId, int ProductId) result)
-    {
-        try
-        {
-            result = shortCodeService.Decode(shortCode);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            result = default;
-            return false;
-        }
-    }
 
     private static bool IsAccessible(ProductDto dto, bool isOwner, bool isSuperAdmin)
     {

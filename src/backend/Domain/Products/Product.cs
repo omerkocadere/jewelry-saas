@@ -107,7 +107,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public ProductState State { get; set; } = ProductState.Draft;
     public DateTimeOffset? TrashedAt { get; set; }
     public bool IsPublic { get; set; } = true;
-    public string ShortCode { get; set; } = string.Empty;
+    public string? ShortCode { get; set; }
     public string? Description { get; set; }
     public int TenantId { get; set; }
     public virtual Tenant? Tenant { get; set; }

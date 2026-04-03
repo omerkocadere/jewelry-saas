@@ -31,7 +31,7 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
             if (hasEndpoint && !hasKey)
                 throw new InvalidOperationException(
                     "CloudFront is partially configured: DomainName or KeyPairId is set but PrivateKeyPem is missing. "
-                        + "Set AWS__CloudFront__PrivateKeyPem via user-secrets (development) or environment variable (production)."
+                        + "Set AWS__CloudFront__PrivateKeyPem via the .env file (development) or environment variable (production)."
                 );
 
             if (hasEndpoint)
