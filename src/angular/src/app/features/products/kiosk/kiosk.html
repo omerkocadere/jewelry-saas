@@ -42,9 +42,9 @@
       <!-- Camera toggle -->
       <button
         type="button"
-        class="flex items-center justify-center size-8 text-white/40 hover:text-white/80 transition-colors duration-200 cursor-pointer"
-        [style.color]="cameraMode() ? 'var(--p-primary-color)' : null"
-        [attr.aria-label]="cameraMode() ? t('kiosk.cameraScanPrompt') : t('kiosk.camera.toggle')"
+        class="flex items-center justify-center size-8 transition-colors duration-200 cursor-pointer"
+        [class]="cameraMode() ? 'text-primary' : 'text-white/40 hover:text-white/80'"
+        [attr.aria-label]="cameraMode() ? t('kiosk.camera.disable') : t('kiosk.camera.enable')"
         [attr.aria-pressed]="cameraMode()"
         (click)="toggleCamera()"
       >

@@ -48,7 +48,7 @@ An unsigned or expired URL receives `403 Forbidden` from the CloudFront edge —
 A URL returned by the API looks like:
 
 ```
-https://d14he4o9dubw23.cloudfront.net/product-images/5/123/abc_small.jpg
+https://d3imt6smofqsnj.cloudfront.net/product-images/5/123/abc_small.jpg
     ?Expires=1743811200
     &Signature=abc123~def456-ghi789_...
     &Key-Pair-Id=K2SNV56JWEM848
@@ -117,8 +117,8 @@ All keys live under `AWS:CloudFront` in `appsettings.json` / user-secrets / envi
 
 | Key                            | Required | Description                                                          |
 | ------------------------------ | -------- | -------------------------------------------------------------------- |
-| `AWS:CloudFront:DomainName`    | ✓        | CloudFront distribution domain, e.g. `d14he4o9dubw23.cloudfront.net` |
-| `AWS:CloudFront:KeyPairId`     | ✓        | CloudFront public key ID, e.g. `K2SNV56JWEM848`                       |
+| `AWS:CloudFront:DomainName`    | ✓        | CloudFront distribution domain, e.g. `d3imt6smofqsnj.cloudfront.net` |
+| `AWS:CloudFront:KeyPairId`     | ✓        | CloudFront public key ID, e.g. `K2SNV56JWEM848`                      |
 | `AWS:CloudFront:PrivateKeyPem` | ✓        | RSA-2048 private key PEM — **never commit to source control**        |
 
 When the `CloudFront` configuration section is **absent** (null `CloudFrontOptions?`), `CloudFrontSigningService` falls back to direct S3 virtual-hosted URLs. Blank values with the section present cause a startup failure (see local development note above).
@@ -149,7 +149,7 @@ Use `dotnet user-secrets` locally or environment variables in deployed environme
 dotnet user-secrets set "AWS:CloudFront:PrivateKeyPem" "$(cat cf_private.pem)" --project Api/Api.csproj
 
 # Environment variables (Docker / ECS / App Service)
-AWS__CloudFront__DomainName=d14he4o9dubw23.cloudfront.net
+AWS__CloudFront__DomainName=d3imt6smofqsnj.cloudfront.net
 AWS__CloudFront__KeyPairId=K2SNV56JWEM848
 AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----
 ...

@@ -322,6 +322,8 @@
   "kiosk.camera.inUse": "Camera is being used by another application",
   "kiosk.camera.error": "Camera error occurred",
   "kiosk.camera.toggle": "Toggle camera",
+  "kiosk.camera.enable": "Enable camera scanning",
+  "kiosk.camera.disable": "Disable camera scanning",
 
   "productDetail.category": "Category",
   "productDetail.fineGoldWeight": "Fine Gold Weight (g)",
@@ -772,7 +774,7 @@
   "shortcode.copied": "Copied to clipboard",
   "shortcode.copyFailed": "Copy failed",
   "shortcode.decodeError": "Could not resolve ShortCode",
-  "shortcode.decodeHint": "ShortCode must be at least 10 characters. Auto-resolution is performed.",
+  "shortcode.decodeHint": "ShortCode must be at least 5 characters. Auto-resolution is performed.",
   "shortcode.decodeLabel": "ShortCode",
   "shortcode.decodeLoading": "Resolving...",
   "shortcode.decodePlaceholder": "e.g. abc123",
