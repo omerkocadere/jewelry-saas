@@ -1,19 +1,24 @@
 import { Location } from '@angular/common';
-import { Component, inject, isDevMode, signal } from '@angular/core';
+import { Component, DestroyRef, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { map, startWith, switchMap, tap, timer } from 'rxjs';
+import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
 import { injectT } from '@core/i18n';
-import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
+import { BarcodeScannerService, extractShortCode } from '@core/services/barcode-scanner.service';
+import { CameraScannerService } from '@core/services/camera-scanner.service';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 
 /**
  * Full-screen kiosk for in-store barcode scanning.
  *
- * The scanner acts as a HID keyboard: fires rapid keydown events and terminates
- * every scan with Enter. This component accumulates those characters, extracts
- * the product short-code, and updates the embedded ProductDetail drawer —
- * without closing and reopening it between scans.
+ * Supports two input modes that feed into a single merged stream:
+ *
+ * 1. **HID scanner** — a physical barcode reader acting as a keyboard.
+ *    Always active; keystrokes are intercepted at capture phase.
+ *
+ * 2. **Camera scanner** — uses the device camera + BarcodeDetector API
+ *    (ZXing WASM polyfill for cross-browser support). Toggled on/off
+ *    by the user via the camera button in the header.
  */
 @Component({
   selector: 'app-kiosk',
@@ -24,29 +29,33 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 export class KioskComponent {
   protected readonly t = injectT();
   private readonly barcodeScanner = inject(BarcodeScannerService);
+  protected readonly cameraScanner = inject(CameraScannerService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly currentShortCode = signal<string | null>(null);
   protected readonly drawerVisible = signal(false);
   protected readonly isScanning = signal(false);
+  protected readonly cameraMode = signal(false);
+
+  /** Camera detection codes are pushed here and merged with HID scans. */
+  private readonly cameraScan$ = new Subject<string>();
+  private cameraSub?: Subscription;
+  private toggling = false;
 
   constructor() {
-    // Capture phase: swallows all non-Escape keystrokes before they reach any
-    // child element. Escape is passed through so PrimeNG drawer can close on Esc.
-    //
-    // tap: handles the real work on every scan (signal updates, URL sync).
-    // switchMap: drives the flash animation — emits true immediately, then false
-    //   after 800 ms. If a new scan arrives before 800 ms, switchMap automatically
-    //   cancels the previous timer and restarts. No setTimeout tracking needed.
-    this.barcodeScanner
-      .scans$({ intercept: true })
+    // Merge HID barcode scanner + camera scanner into one stream.
+    // Both produce extracted short codes and trigger the same flash animation.
+    merge(this.barcodeScanner.scans$({ intercept: true }), this.cameraScan$)
       .pipe(
         tap((code) => {
-          if (isDevMode()) console.log('[Kiosk] scanned:', code);
+          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+          if (isDevMode()) console.log(`[Kiosk] scanned [${nowStr}]:`, code);
           this.currentShortCode.set(code);
           this.drawerVisible.set(true);
-          this.location.replaceState('/product/' + code);
+          // Use createUrlTree to let the router encode the path segment safely.
+          this.location.replaceState(this.router.createUrlTree(['/product', code]).toString());
         }),
         switchMap(() =>
           timer(800).pipe(
@@ -57,13 +66,48 @@ export class KioskComponent {
         takeUntilDestroyed(),
       )
       .subscribe((v) => this.isScanning.set(v));
+
+    this.destroyRef.onDestroy(() => this.stopCamera());
+  }
+
+  /** Toggles camera-based scanning on/off. */
+  protected async toggleCamera(): Promise<void> {
+    if (this.toggling) return;
+    this.toggling = true;
+    try {
+      if (this.cameraMode()) {
+        this.stopCamera();
+        return;
+      }
+
+      const ok = await this.cameraScanner.open();
+      if (!ok) return;
+      this.cameraMode.set(true);
+    } finally {
+      this.toggling = false;
+    }
   }
 
   /**
-   * Called by ProductDetail's (visibleChange) output.
-   * Syncs kiosk's drawerVisible signal and restores the /kiosk URL when the
-   * drawer is closed, without triggering an actual route change.
+   * Called by the (loadedmetadata) event on the camera `<video>` element.
+   * Starts the barcode detection loop once the video feed is ready.
+   * Also handles the edge case where readyState is already sufficient
+   * (loadedmetadata fired before the listener was attached).
    */
+  protected onVideoReady(video: HTMLVideoElement): void {
+    if (this.cameraSub) return;
+    this.cameraSub = this.cameraScanner
+      .scan(video)
+      .pipe(
+        map(extractShortCode),
+        filter((code): code is string => code !== null),
+      )
+      .subscribe({
+        next: (code) => this.cameraScan$.next(code),
+        error: () => this.stopCamera(),
+      });
+  }
+
   protected onDetailVisibleChange(visible: boolean): void {
     this.drawerVisible.set(visible);
     if (!visible) {
@@ -72,6 +116,14 @@ export class KioskComponent {
   }
 
   protected exitKiosk(): void {
+    this.stopCamera();
     this.router.navigate(['/home']);
+  }
+
+  private stopCamera(): void {
+    this.cameraSub?.unsubscribe();
+    this.cameraSub = undefined;
+    this.cameraScanner.stop();
+    this.cameraMode.set(false);
   }
 }
