@@ -50,12 +50,13 @@ export class KioskComponent {
     merge(this.barcodeScanner.scans$({ intercept: true }), this.cameraScan$)
       .pipe(
         tap((code) => {
-          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour12: false });
-          if (isDevMode()) console.log(`[Kiosk] scanned [${nowStr}]:`, code);
+          if (isDevMode()) console.log(`[Kiosk] scanned [${new Date().toISOString()}]:`, code);
           this.currentShortCode.set(code);
           this.drawerVisible.set(true);
           // Use createUrlTree to let the router encode the path segment safely.
-          this.location.replaceState(this.router.createUrlTree(['/product', code]).toString());
+          this.location.replaceState(
+            this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
+          );
         }),
         switchMap(() =>
           timer(800).pipe(

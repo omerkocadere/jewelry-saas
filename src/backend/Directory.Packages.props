@@ -43,7 +43,7 @@
     <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.0.33" />
     <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.30" />
 
-    <!-- Sqids: encodes (tenantId, productId) → 6-char public URL slug e.g. "AB12CD" -->
+    <!-- Sqids: encodes (tenantId, productId) → 5-char public URL slug e.g. "ab12c" -->
     <PackageVersion Include="Sqids" Version="3.2.1" />
 
     <!-- Image processing: magic-bytes validation, JPEG conversion, EXIF strip, thumbnails -->

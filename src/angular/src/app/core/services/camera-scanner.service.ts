@@ -69,7 +69,7 @@ export class CameraScannerService {
        * flip-flop by alternating which one appears first in the detector results.
        */
       const recentScans = new Map<string, number>();
-      const COOLDOWN_MS = 5000;
+      const COOLDOWN_MS = 2000;
       const MAX_CONSECUTIVE_ERRORS = 10;
 
       const intervalId = setInterval(async () => {
@@ -78,14 +78,18 @@ export class CameraScannerService {
         try {
           const barcodes = await this.#detector.detect(video);
           consecutiveErrors = 0;
-          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+          const now = Date.now();
+          // Prune stale cooldown entries to prevent unbounded map growth
+          // in long-running kiosk sessions.
+          for (const [value, ts] of recentScans) {
+            if (now - ts > COOLDOWN_MS) recentScans.delete(value);
+          }
           if (isDevMode() && barcodes.length > 0) {
             console.log(
-              `[Camera] detected [${nowStr}]:`,
+              `[Camera] detected [${new Date().toISOString()}]:`,
               barcodes.map((b) => b.rawValue),
             );
           }
-          const now = Date.now();
           for (const { rawValue } of barcodes) {
             if (rawValue && now - (recentScans.get(rawValue) ?? 0) > COOLDOWN_MS) {
               recentScans.set(rawValue, now);
@@ -93,7 +97,8 @@ export class CameraScannerService {
               break;
             }
           }
-        } catch {
+        } catch (err) {
+          if (isDevMode()) console.error('[Camera] detection error:', err);
           if (++consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
             this.#detectionError.set('kiosk.camera.error');
             subscriber.error(new Error('Barcode detection failed repeatedly'));

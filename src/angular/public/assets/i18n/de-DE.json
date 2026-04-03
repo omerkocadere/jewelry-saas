@@ -322,6 +322,8 @@
   "kiosk.camera.inUse": "Die Kamera wird von einer anderen Anwendung verwendet",
   "kiosk.camera.error": "Kamerafehler aufgetreten",
   "kiosk.camera.toggle": "Kamera umschalten",
+  "kiosk.camera.enable": "Kamera-Scan aktivieren",
+  "kiosk.camera.disable": "Kamera-Scan deaktivieren",
 
   "productDetail.category": "Kategorie",
   "productDetail.fineGoldWeight": "Feingoldgewicht (g)",
@@ -772,7 +774,7 @@
   "shortcode.copied": "In Zwischenablage kopiert",
   "shortcode.copyFailed": "Kopieren fehlgeschlagen",
   "shortcode.decodeError": "ShortCode konnte nicht aufgelöst werden",
-  "shortcode.decodeHint": "ShortCode muss mindestens 10 Zeichen lang sein. Automatische Auflösung wird durchgeführt.",
+  "shortcode.decodeHint": "ShortCode muss mindestens 5 Zeichen lang sein. Automatische Auflösung wird durchgeführt.",
   "shortcode.decodeLabel": "ShortCode",
   "shortcode.decodeLoading": "Wird aufgelöst...",
   "shortcode.decodePlaceholder": "z.B. abc123",
