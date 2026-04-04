@@ -87,9 +87,10 @@ internal sealed class GetProductByShortCodeQueryHandler(
         var tenantCurrency = dto.TenantPreferredCurrency;
         var metalRatesTask = exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);
         var conversionRatesTask = exchangeRateService.GetConversionRatesAsync(tenantCurrency, cancellationToken);
-        await Task.WhenAll(metalRatesTask, conversionRatesTask);
+        var metalRates = await metalRatesTask;
+        var conversionRates = await conversionRatesTask;
 
-        var priceCtx = new PriceCalculationContext(metalRatesTask.Result, tenantCurrency, conversionRatesTask.Result);
+        var priceCtx = new PriceCalculationContext(metalRates, tenantCurrency, conversionRates);
 
         (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
 
