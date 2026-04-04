@@ -246,6 +246,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<string>("CustomBarcode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -350,6 +354,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "CustomBarcode")
+                        .IsUnique()
+                        .HasFilter("[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("TenantId", "StoreId");
 

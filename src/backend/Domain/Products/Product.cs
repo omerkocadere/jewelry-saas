@@ -108,6 +108,14 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public DateTimeOffset? TrashedAt { get; set; }
     public bool IsPublic { get; set; } = true;
     public string? ShortCode { get; set; }
+
+    /// <summary>
+    /// Optional legacy/external barcode value assigned by the store owner.
+    /// Unique per tenant (enforced by a filtered unique index on TenantId + CustomBarcode WHERE NOT NULL).
+    /// Different tenants may share the same value.
+    /// </summary>
+    public string? CustomBarcode { get; set; }
+
     public string? Description { get; set; }
     public int TenantId { get; set; }
     public virtual Tenant? Tenant { get; set; }

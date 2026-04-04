@@ -10,7 +10,8 @@ namespace KuyumSmart.Application.Products.Common;
 ///     <c>GET /api/products/{id}</c> — authenticated owner or admin fetching a product for editing.
 ///   </item>
 ///   <item>
-///     <c>GET /api/products/short/{code}</c> — public or authenticated access via QR share links.
+///     <c>GET /api/products/scan/{code}</c> — public or authenticated access via QR/barcode scan links.
+///     Accepts both Sqids ShortCodes (cross-tenant, public) and CustomBarcodes (tenant-scoped, authenticated).
 ///   </item>
 /// </list>
 /// <para>
@@ -21,7 +22,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// <para>
 /// <b>Confidential fields</b> (<see cref="ProfitMargin"/>, <see cref="ProductBaseDto.Workmanship"/>,
 /// <see cref="ProductBaseDto.FixedCost"/>, <see cref="ProductBaseDto.FixedCostCurrency"/>)
-/// are nulled for non-owner callers on the public short-code endpoint to prevent
+/// are nulled for non-owner callers on the scan endpoint to prevent
 /// exposure of the store's cost structure.
 /// </para>
 /// </summary>
@@ -68,7 +69,7 @@ public class ProductDto : ProductBaseDto
 
     /// <summary>
     /// <c>true</c> when the authenticated caller's tenant matches the product's tenant.
-    /// Populated only by the short-code endpoint; used by the frontend to conditionally
+    /// Populated only by the scan endpoint; used by the frontend to conditionally
     /// render owner-specific UI elements (edit button, access warnings).
     /// Always <c>false</c> for anonymous callers.
     /// </summary>
@@ -78,7 +79,7 @@ public class ProductDto : ProductBaseDto
     /// Human-readable warnings shown to product owners when the product is not publicly accessible
     /// (e.g. still in Draft, not marked as public, or tenant has disabled public products).
     /// <b>Always empty for anonymous callers</b> — reasons are withheld to prevent information
-    /// disclosure. Populated only by the short-code endpoint for authenticated owners.
+    /// disclosure. Populated only by the scan endpoint for authenticated owners.
     /// </summary>
     public List<string> AccessWarnings { get; set; } = [];
 
@@ -94,7 +95,7 @@ public class ProductDto : ProductBaseDto
     /// <summary>
     /// Primary key of the tenant that owns this product.
     /// Projected via Mapster from <c>Product.TenantId</c> (no extra round-trip).
-    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> in the short-code
+    /// Not serialized — compared against <c>ICurrentUser.TenantId</c> in the scan
     /// query handler to determine <see cref="IsOwner"/>.
     /// </summary>
     [JsonIgnore]
@@ -103,7 +104,7 @@ public class ProductDto : ProductBaseDto
     /// <summary>
     /// Whether the owning tenant has enabled public product pages.
     /// Projected via Mapster from <c>Product.Tenant.AllowPublicProducts</c> (SQL JOIN, no extra round-trip).
-    /// Not serialized — used by the short-code query handler to guard anonymous access
+    /// Not serialized — used by the scan query handler to guard anonymous access
     /// and to populate <see cref="AccessWarnings"/> for owners.
     /// </summary>
     [JsonIgnore]

@@ -246,6 +246,8 @@
   "productForm.category": "Kategorie",
   "productForm.code": "Code",
   "productForm.codePlaceholder": "z.B. AYK-12345",
+  "productForm.customBarcode": "Benutzerdefinierter Barcode",
+  "productForm.customBarcodePlaceholder": "Vorhandene Barcodenummer (optional)",
   "productForm.workmanship": "Fertigungskoeffizient",
   "productForm.computedCost": "Automatisch berechnet — einen Wert eingeben",
   "productForm.cost": "Kostenfeingehalt",

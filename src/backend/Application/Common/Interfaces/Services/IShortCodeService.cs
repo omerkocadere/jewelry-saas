@@ -9,7 +9,9 @@ public interface IShortCodeService
     /// <exception cref="ArgumentOutOfRangeException">Thrown if tenantId or productId ≤ 0.</exception>
     string Encode(int tenantId, int productId);
 
-    /// <summary>Decodes a short code back to (TenantId, ProductId).</summary>
-    /// <exception cref="ArgumentException">Thrown if the code is null, empty, invalid, or tampered.</exception>
-    (int TenantId, int ProductId) Decode(string shortCode);
+    /// <summary>
+    /// Attempts to decode and validates via round-trip (Encode(Decode(x)) == x).
+    /// Returns true only for genuine Sqids-encoded ShortCodes.
+    /// </summary>
+    bool TryDecode(string code, out int tenantId, out int productId);
 }

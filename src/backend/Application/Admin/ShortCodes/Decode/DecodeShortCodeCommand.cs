@@ -18,18 +18,9 @@ public class DecodeShortCodeCommandHandler(IShortCodeService shortCodeService)
 {
     public Task<Result<DecodedShortCodeDto>> Handle(DecodeShortCodeCommand request, CancellationToken cancellationToken)
     {
-        try
-        {
-            var (tenantId, productId) = shortCodeService.Decode(request.ShortCode);
-            return Task.FromResult(Result.Success(new DecodedShortCodeDto(tenantId, productId)));
-        }
-        catch (ArgumentException)
-        {
+        if (!shortCodeService.TryDecode(request.ShortCode, out var tenantId, out var productId))
             return Task.FromResult(Result.Failure<DecodedShortCodeDto>(ShortCodeErrors.DecodeInvalidFormat));
-        }
-        catch (Exception)
-        {
-            return Task.FromResult(Result.Failure<DecodedShortCodeDto>(ShortCodeErrors.DecodeFailed));
-        }
+
+        return Task.FromResult(Result.Success(new DecodedShortCodeDto(tenantId, productId)));
     }
 }

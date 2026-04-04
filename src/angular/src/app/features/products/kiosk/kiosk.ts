@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
 import { injectT } from '@core/i18n';
-import { BarcodeScannerService, extractShortCode } from '@core/services/barcode-scanner.service';
+import { BarcodeScannerService, extractBarcode } from '@core/services/barcode-scanner.service';
 import { CameraScannerService } from '@core/services/camera-scanner.service';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 
@@ -100,7 +100,7 @@ export class KioskComponent {
     this.cameraSub = this.cameraScanner
       .scan(video)
       .pipe(
-        map(extractShortCode),
+        map(extractBarcode),
         filter((code): code is string => code !== null),
       )
       .subscribe({

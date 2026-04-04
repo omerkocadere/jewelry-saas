@@ -1,6 +1,6 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: April 1, 2026
+**Last Updated**: April 4, 2026
 
 > Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [IMPERSONATION.md](IMPERSONATION.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
@@ -257,13 +257,13 @@ Custom interfaces from `Application/Common/Interfaces/Messaging/` — **never us
 
 #### Queries
 
-| Handler                      | Returns                            | Notes                                               |
-| ---------------------------- | ---------------------------------- | --------------------------------------------------- |
-| `GetProductsQuery`           | `PaginatedList<ProductSummaryDto>` | Filters, SQL-side price sort, tenant-scoped, cached |
-| `GetProductByIdQuery`        | `ProductDto`                       | Full detail with all images                         |
-| `GetProductByShortCodeQuery` | `ProductDto`                       | Public access, cross-tenant, cost hiding            |
-| `GetDeletedProductsQuery`    | `PaginatedList<DeletedProductDto>` | Trash view with remaining days & restorability      |
-| `GetCategoriesQuery`         | `List<CategoryDto>`                | Categories list for dropdowns                       |
+| Handler                   | Returns                            | Notes                                                                      |
+| ------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `GetProductsQuery`        | `PaginatedList<ProductSummaryDto>` | Filters, SQL-side price sort, tenant-scoped, cached                        |
+| `GetProductByIdQuery`     | `ProductDto`                       | Full detail with all images                                                |
+| `ScanProductQuery`        | `ProductDto`                       | Unified ShortCode + CustomBarcode scan; public / owner / SuperAdmin access |
+| `GetDeletedProductsQuery` | `PaginatedList<DeletedProductDto>` | Trash view with remaining days & restorability                             |
+| `GetCategoriesQuery`      | `List<CategoryDto>`                | Categories list for dropdowns                                              |
 
 #### Commands
 
@@ -304,15 +304,15 @@ Fetched **once per query** and reused across all items (no N+1).
 
 ### Key Application Interfaces
 
-| Interface               | Location                                             | Purpose                                           |
-| ----------------------- | ---------------------------------------------------- | ------------------------------------------------- |
-| `IApplicationDbContext` | `Common/Interfaces/IApplicationDbContext.cs`         | DbSets, SaveChanges, Transactions                 |
-| `ICurrentUser`          | `Common/Interfaces/Authentication/ICurrentUser.cs`   | UserId, TenantId, IsSuperAdmin, ImpersonatorId    |
-| `IUserManager`          | `Common/Interfaces/Authentication/IUserManager.cs`   | User CRUD, role management, sign-in/impersonation |
-| `IS3ImageService`       | `Common/Interfaces/Services/IS3ImageService.cs`      | Upload, delete, presigned URLs (4 size variants)  |
-| `IShortCodeService`     | `Common/Interfaces/Services/IShortCodeService.cs`    | Sqids encode/decode (TenantId, ProductId)         |
-| `IExchangeRateService`  | `Common/Interfaces/Services/IExchangeRateService.cs` | Metal rates, conversion rates, status             |
-| `ICacheService`         | `Common/Interfaces/ICacheService.cs`                 | Get/set/invalidate with tag-based scoping         |
+| Interface               | Location                                             | Purpose                                            |
+| ----------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| `IApplicationDbContext` | `Common/Interfaces/IApplicationDbContext.cs`         | DbSets, SaveChanges, Transactions                  |
+| `ICurrentUser`          | `Common/Interfaces/Authentication/ICurrentUser.cs`   | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
+| `IUserManager`          | `Common/Interfaces/Authentication/IUserManager.cs`   | User CRUD, role management, sign-in/impersonation  |
+| `IS3ImageService`       | `Common/Interfaces/Services/IS3ImageService.cs`      | Upload, delete, presigned URLs (4 size variants)   |
+| `IShortCodeService`     | `Common/Interfaces/Services/IShortCodeService.cs`    | Sqids `Encode` + `TryDecode` (TenantId, ProductId) |
+| `IExchangeRateService`  | `Common/Interfaces/Services/IExchangeRateService.cs` | Metal rates, conversion rates, status              |
+| `ICacheService`         | `Common/Interfaces/ICacheService.cs`                 | Get/set/invalidate with tag-based scoping          |
 
 ---
 
@@ -330,8 +330,9 @@ Fetched **once per query** and reused across all items (no N+1).
 ### ShortCodeService (Singleton)
 
 - Uses **Sqids** library with lowercase alphabet + configurable `MinLength`
-- Encodes/decodes `(tenantId, productId)` → short alphanumeric codes
-- Thread-safe, case-insensitive
+- `Encode(tenantId, productId)` → short alphanumeric string
+- `TryDecode(code, out tenantId, out productId)` → round-trip validation (re-encodes decoded values and compares; returns `false` on any mismatch or invalid input)
+- Thread-safe, case-insensitive (normalizes input to lowercase before decode)
 
 ### QRCodeService (Singleton)
 
@@ -390,7 +391,7 @@ Fetched **once per query** and reused across all items (no N+1).
 
 | Method | Route                 | Auth                      | Returns                            |
 | ------ | --------------------- | ------------------------- | ---------------------------------- |
-| GET    | `/short/{shortCode}`  | **Anonymous** (public)    | `ProductDto`                       |
+| GET    | `/scan/{code}`        | Anonymous / Auth          | `ProductDto`                       |
 | GET    | `/`                   | Required                  | `PaginatedList<ProductSummaryDto>` |
 | GET    | `/{id}`               | Required                  | `ProductDto`                       |
 | POST   | `/`                   | TenantAdmin               | `int` (Created)                    |
@@ -564,7 +565,7 @@ Price = FixedCost × (1 + ProfitMargin%)
 
 ### Cost Structure Hiding
 
-`GetProductByShortCodeQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, `FixedCostCurrency`, and `MetalRateProvider` for non-owner callers.
+`ScanProductQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, `FixedCostCurrency`, and `MetalRateProvider` for non-owner callers.
 
 ---
 
@@ -668,9 +669,9 @@ IsDeleted=true (permanent, S3 images cleaned)
 
 ## Public Product Access
 
-### URL Pattern
+### Scan Endpoint
 
-`/product/{shortCode}` or `/p/{shortCode}` (redirect)
+`GET /api/products/scan/{code}` — accepts either a **ShortCode** (Sqids-encoded `tenantId+productId`, used for QR codes) or a **CustomBarcode** (store-assigned alphanumeric barcode). The handler tries ShortCode first; if `TryDecode` fails it falls back to CustomBarcode lookup within the authenticated tenant.
 
 ### Visibility Rules
 
@@ -686,9 +687,11 @@ A product is publicly accessible to **anonymous** visitors when **all** of:
 - Not public (`IsPublic = false`)
 - Tenant disabled public access
 
+`AccessWarnings` is populated for both ShortCode and CustomBarcode scan paths.
+
 ### Query Behavior
 
-`GetProductByShortCodeQuery` uses `IgnoreQueryFilters(["TenantFilter"])` for cross-tenant public access.
+`ScanProductQuery` uses `IgnoreQueryFilters(["TenantFilter"])` for the ShortCode path (cross-tenant public access). The CustomBarcode path requires authentication and relies on the standard tenant query filter.
 
 ---
 
@@ -705,7 +708,7 @@ TenantFilter:  WHERE (CurrentTenantId IS NULL) OR (TenantId = CurrentTenantId)
 
 **SuperAdmin bypass**: When `ICurrentUser.TenantId` is null, the **TenantFilter** is effectively disabled (the `IS NULL` clause passes). The **SoftDelete** filter remains active regardless.
 
-> **Security note**: Any mutation endpoint accessible to SuperAdmin that relies solely on the TenantFilter will operate across all tenants unless the handler explicitly guards with a TenantId check. Cross-tenant queries like `GetProductByShortCodeQuery` selectively disable TenantFilter via `IgnoreQueryFilters(["TenantFilter"])` while keeping SoftDelete active.
+> **Security note**: Any mutation endpoint accessible to SuperAdmin that relies solely on the TenantFilter will operate across all tenants unless the handler explicitly guards with a TenantId check. Cross-tenant queries like `ScanProductQuery` (ShortCode path) selectively disable TenantFilter via `IgnoreQueryFilters(["TenantFilter"])` while keeping SoftDelete active.
 
 ### Interceptors
 
@@ -878,7 +881,7 @@ Subscription Middleware → Authorization → Endpoint Mapping → Fallback (ind
 - **Demo Data Generation**: Automated trial tenant setup with sample products
 - **Tenant Logo Upload**: S3-based tenant branding
 - **User Profile Photos**: S3-based profile images
-- **Rate Limiting**: Per-IP rate limiting on anonymous endpoints (not currently implemented — the public `/short/{shortCode}` endpoint is unthrottled)
+- **Rate Limiting**: Per-IP rate limiting on anonymous endpoints (not currently implemented — the public `/scan/{code}` ShortCode path is unthrottled)
 - **Email Service**: SMTP integration for email confirmation, password reset, notifications
 - **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance (SOC 2, GDPR)
 - **CloudWatch/Application Insights**: Enhanced observability for S3 operations and rate provider health

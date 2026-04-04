@@ -246,6 +246,8 @@
   "productForm.category": "Kategori",
   "productForm.code": "Kod",
   "productForm.codePlaceholder": "Örn: AYK-12345",
+  "productForm.customBarcode": "Özel Barkod",
+  "productForm.customBarcodePlaceholder": "Mevcut barkod numarası (opsiyonel)",
   "productForm.workmanship": "İşçilik Milyem",
   "productForm.computedCost": "Otomatik hesaplama — birini girin, diğeri hesaplanır",
   "productForm.cost": "Maliyet Milyem",

@@ -81,7 +81,7 @@ export class ProductDetail {
     params: () => this.effectiveShortCode(),
     stream: ({ params }) =>
       params
-        ? this.client.getByShortCode(params)
+        ? this.client.scanProduct(params)
         : throwError(() => new Error(this.t('productDetail.invalidCode'))),
   });
 
@@ -208,7 +208,9 @@ export class ProductDetail {
       .subscribe((code) => {
         this.scannedCode.set(code);
         this.productResource.reload(); // force re-fetch even if same code was scanned again
-        this.location.replaceState('/product/' + code);
+        this.location.replaceState(
+          this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
+        );
       });
   }
 

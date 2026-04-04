@@ -529,6 +529,22 @@
         <app-field-errors for="code" [label]="t('productForm.code')" />
       </div>
 
+      <!-- Custom Barcode -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input
+            pInputText
+            id="customBarcode"
+            formControlName="customBarcode"
+            class="w-full font-mono"
+            maxlength="50"
+            [placeholder]="t('productForm.customBarcodePlaceholder')"
+          />
+          <label for="customBarcode">{{ t('productForm.customBarcode') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="customBarcode" [label]="t('productForm.customBarcode')" />
+      </div>
+
       <!-- Is Public Checkbox -->
       <div class="flex items-center gap-2">
         <p-checkbox inputId="isPublic" formControlName="isPublic" [binary]="true" />

@@ -74,6 +74,11 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public bool IsPublic { get; init; }
 
     /// <summary>
+    /// Optional legacy/external barcode. Must be unique within tenant if provided.
+    /// </summary>
+    public string? CustomBarcode { get; init; }
+
+    /// <summary>
     /// New images to upload. Uploaded via multipart/form-data.
     /// Required when ImageOrder contains "new:X" references.
     /// </summary>
@@ -133,6 +138,22 @@ internal sealed class UpdateProductCommandHandler(
             }
         }
 
+        // Validate CustomBarcode uniqueness within tenant if changed (exclude self)
+        var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
+
+        if (normalizedBarcode is not null && normalizedBarcode != product.CustomBarcode)
+        {
+            var barcodeExists = await context.Products.AnyAsync(
+                p => p.CustomBarcode == normalizedBarcode && p.Id != request.Id,
+                cancellationToken
+            );
+
+            if (barcodeExists)
+            {
+                return Result.Failure(ProductErrors.UpdateCustomBarcodeAlreadyExists(normalizedBarcode));
+            }
+        }
+
         using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
         // Apply mode-specific field assignment with mode-transition logic
@@ -161,6 +182,7 @@ internal sealed class UpdateProductCommandHandler(
         product.State = request.State;
         product.IsPublic = request.IsPublic;
         product.Code = request.Code;
+        product.CustomBarcode = normalizedBarcode;
 
         // ALWAYS process image updates to handle deletions (empty ImageOrder = delete all)
         var imageResult = await ProcessImageUpdatesAsync(product, request);
