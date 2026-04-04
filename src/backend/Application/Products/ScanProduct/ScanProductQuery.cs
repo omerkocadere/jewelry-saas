@@ -113,7 +113,10 @@ internal sealed class ScanProductQueryHandler(
 
         // Global tenant filter automatically scopes to current tenant
         var dto = await context
-            .Products.Where(p => p.CustomBarcode == barcode)
+            .Products.Where(p =>
+                p.CustomBarcode == barcode
+                && (p.State == ProductState.Draft || p.State == ProductState.Active || p.State == ProductState.Sold)
+            )
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -156,6 +159,7 @@ internal sealed class ScanProductQueryHandler(
         dto.FixedCost = null;
         dto.FixedCostCurrency = DisplayCurrency.None;
         dto.MetalRateProvider = null;
+        dto.CustomBarcode = null;
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

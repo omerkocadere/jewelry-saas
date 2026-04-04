@@ -75,7 +75,8 @@ export class BarcodeScannerService {
         (state: { buf: string; code: string | null }, e: KeyboardEvent | null) => {
           if (e === null) return { buf: '', code: null };
           if (e.key === 'Enter') return { buf: '', code: extractBarcode(state.buf.trim()) };
-          if (e.key.length === 1) return { buf: state.buf.length < 50 ? state.buf + e.key : state.buf, code: null };
+          if (e.key.length === 1)
+            return { buf: state.buf.length < 50 ? state.buf + e.key : state.buf, code: null };
           return { ...state, code: null };
         },
         { buf: '', code: null },

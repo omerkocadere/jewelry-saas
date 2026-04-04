@@ -74,7 +74,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Nullable: null means ShortCode has not been assigned yet (two-phase insert in CreateProductCommand).
         // Unique + filtered: excludes NULLs so unassigned products don't collide.
         // HasFilter raw SQL is unavoidable in EF Core — there is no strongly-typed expression API.
-        builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL");
+        builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
 
         // CustomBarcode: legacy/external barcode lookup within a tenant.
         // Nullable: null means no legacy barcode assigned.
