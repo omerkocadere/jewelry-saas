@@ -5,14 +5,12 @@
     <AspnetVersion>10.0.5</AspnetVersion>
     <EfcoreVersion>10.0.5</EfcoreVersion>
   </PropertyGroup>
-
   <!-- ═══════════════════════════════════════════════════════
       DOMAIN
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Domain">
     <PackageVersion Include="MediatR.Contracts" Version="2.0.1" />
   </ItemGroup>
-
   <!-- ═══════════════════════════════════════════════════════
       APPLICATION
       ═══════════════════════════════════════════════════════ -->
@@ -26,7 +24,6 @@
     <!-- HTTP abstractions (IFormFile etc.) -->
     <PackageVersion Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
   </ItemGroup>
-
   <!-- ═══════════════════════════════════════════════════════
       INFRASTRUCTURE
       ═══════════════════════════════════════════════════════ -->
@@ -37,45 +34,37 @@
     <!-- Caching + localization -->
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="10.4.0" />
     <PackageVersion Include="My.Extensions.Localization.Json" Version="4.0.0" />
-
     <!-- AWS: S3 storage, CloudFront signing, DI setup -->
     <PackageVersion Include="AWSSDK.S3" Version="4.0.20.2" />
     <PackageVersion Include="AWSSDK.Extensions.CloudFront.Signers" Version="4.0.0.33" />
     <PackageVersion Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.3.30" />
-
     <!-- Sqids: encodes (tenantId, productId) → 5-char public URL slug e.g. "ab12c" -->
     <PackageVersion Include="Sqids" Version="3.2.1" />
-
     <!-- Image processing: magic-bytes validation, JPEG conversion, EXIF strip, thumbnails -->
     <PackageVersion Include="SixLabors.ImageSharp" Version="3.1.12" />
-
     <!-- Label generation: 50×30 mm thermal PDF labels with QR codes -->
     <PackageVersion Include="QuestPDF" Version="2026.2.4" />
     <!-- QR codes for label URLs (error-correction Q = 25%) -->
     <PackageVersion Include="QRCoder" Version="1.7.0" />
   </ItemGroup>
-
   <!-- ═══════════════════════════════════════════════════════
       API
       ═══════════════════════════════════════════════════════ -->
   <ItemGroup Label="Api">
+    <PackageVersion Include="DotNetEnv" Version="3.1.1" />
     <!-- OpenAPI + interactive UI -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(AspnetVersion)" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.13.18" />
     <!-- Structured logging -->
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <!-- Health checks -->
-    <PackageVersion
-      Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore"
-      Version="$(EfcoreVersion)"
-    />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="$(EfcoreVersion)" />
     <!-- EF Core design-time tools (migrations) -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfcoreVersion)">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageVersion>
   </ItemGroup>
-
   <!-- ═══════════════════════════════════════════════════════
       ANALYSIS
       ═══════════════════════════════════════════════════════ -->

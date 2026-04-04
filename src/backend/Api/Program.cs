@@ -1,7 +1,11 @@
+﻿using DotNetEnv;
 using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using Serilog;
+
+// Load .env if present. TraversePath() finds the nearest .env by walking up from CWD.
+// NoClobber() ensures OS/IIS/CI environment variables always take precedence over .env values.
+Env.TraversePath().NoClobber().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 

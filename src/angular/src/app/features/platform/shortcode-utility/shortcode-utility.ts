@@ -4,13 +4,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiException,
-  ShortCodesClient,
   DecodeShortCodeCommand,
   EncodeShortCodeCommand,
-  ProblemDetails,
+  ShortCodesClient,
 } from '@core/api/api-client';
-import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
 import { ToastHelper } from '@core/services/toast.helper';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -43,7 +42,7 @@ export class ShortCodeUtility {
 
   // Decode Section
   readonly decodeForm = this.fb.group({
-    shortCode: ['', [Validators.required, Validators.minLength(10)]],
+    shortCode: ['', [Validators.required, Validators.minLength(5)]],
   });
 
   readonly decodeLoading = signal(false);
@@ -80,7 +79,7 @@ export class ShortCodeUtility {
     this.decodeForm.controls.shortCode.valueChanges
       .pipe(debounceTime(500), distinctUntilChanged())
       .subscribe((shortCode) => {
-        if (shortCode && shortCode.length >= 10) {
+        if (shortCode && shortCode.length >= 5) {
           this.decode();
         } else {
           this.decodedResult.set(null);
@@ -101,7 +100,7 @@ export class ShortCodeUtility {
 
   decode(): void {
     const shortCode = this.decodeForm.controls.shortCode.value;
-    if (!shortCode || shortCode.length < 10) return;
+    if (!shortCode || shortCode.length < 5) return;
 
     this.decodeLoading.set(true);
     this.decodeError.set(null);
@@ -112,7 +111,7 @@ export class ShortCodeUtility {
       .decodeShortCode(command, new HttpContext().set(SUPPRESS_ERROR_TOAST, true))
       .pipe(
         finalize(() => this.decodeLoading.set(false)),
-        catchError(({ result }: ApiException & { result: ProblemDetails }) => {
+        catchError(() => {
           this.decodeError.set(this.t('shortcode.decodeError'));
           this.decodedResult.set(null);
           return of();

@@ -14,6 +14,7 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
 {
     private readonly AwsOptions _awsOptions;
     private readonly CloudFrontOptions? _cfOptions;
+    private readonly string? _normalizedPem;
 
     public CloudFrontSigningService(IOptions<AwsOptions> awsOptions)
     {
@@ -31,16 +32,21 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
             if (hasEndpoint && !hasKey)
                 throw new InvalidOperationException(
                     "CloudFront is partially configured: DomainName or KeyPairId is set but PrivateKeyPem is missing. "
-                        + "Set AWS__CloudFront__PrivateKeyPem via user-secrets (development) or environment variable (production)."
+                        + "Set AWS__CloudFront__PrivateKeyPem via the .env file (development) or environment variable (production)."
                 );
 
             if (hasEndpoint)
             {
+                // Normalize literal \n sequences produced by Azure App Service / environment variables
+                // where a multi-line value is stored as the two-char sequence backslash+n.
+                var normalized = cf.PrivateKeyPem!.Replace("\\n", "\n");
+
                 // Validate PEM format at startup — throws CryptographicException if malformed.
                 using var rsa = RSA.Create();
-                rsa.ImportFromPem(cf.PrivateKeyPem!.AsSpan());
+                rsa.ImportFromPem(normalized.AsSpan());
 
                 _cfOptions = cf;
+                _normalizedPem = normalized;
             }
         }
     }
@@ -71,8 +77,8 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
 
     private string SignCanned(string url, DateTime expiresOn)
     {
-        using var reader = new StringReader(_cfOptions!.PrivateKeyPem!);
-        return AmazonCloudFrontUrlSigner.GetCannedSignedURL(url, reader, _cfOptions.KeyPairId, expiresOn);
+        using var reader = new StringReader(_normalizedPem!);
+        return AmazonCloudFrontUrlSigner.GetCannedSignedURL(url, reader, _cfOptions!.KeyPairId, expiresOn);
     }
 
     private ProductImageUrls BuildS3FallbackUrls(string imageKey)

@@ -1,15 +1,14 @@
+using KuyumSmart.Application.Admin.ShortCodes;
+using Microsoft.Extensions.Options;
+
 namespace KuyumSmart.Application.Products.GetByShortCode;
 
 public class GetProductByShortCodeQueryValidator : AbstractValidator<GetProductByShortCodeQuery>
 {
-    public GetProductByShortCodeQueryValidator()
+    public GetProductByShortCodeQueryValidator(IOptions<ShortCodeOptions> options)
     {
-        // RuleFor(x => x.ShortCode)
-        //     .NotEmpty()
-        //     .WithMessage("Kısa kod gereklidir.")
-        //     .Length(6)
-        //     .WithMessage("Kısa kod tam olarak 6 karakter olmalıdır.")
-        //     .Matches("^[A-Za-z0-9]+$")
-        //     .WithMessage("Kısa kod sadece harf ve rakam içerebilir.");
+        var minLength = options.Value.MinLength;
+
+        RuleFor(x => x.ShortCode).NotEmpty().MinimumLength(minLength).MaximumLength(50);
     }
 }

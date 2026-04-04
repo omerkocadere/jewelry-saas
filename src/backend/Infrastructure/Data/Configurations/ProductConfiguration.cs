@@ -70,7 +70,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.Code);
 
         // ShortCode: For public URL lookup (https://kuyumsmart.com/p/{ShortCode})
-        builder.HasIndex(p => p.ShortCode);
+        // Nullable: null means ShortCode has not been assigned yet (two-phase insert in CreateProductCommand).
+        // Unique + filtered: excludes NULLs so unassigned products don't collide.
+        // HasFilter raw SQL is unavoidable in EF Core — there is no strongly-typed expression API.
+        builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL");
 
         // Composite indexes for common query patterns:
         // - List products by store within tenant

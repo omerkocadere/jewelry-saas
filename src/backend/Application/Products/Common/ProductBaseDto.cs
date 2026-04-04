@@ -129,10 +129,12 @@ public abstract class ProductBaseDto
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// Six-character alphanumeric code for public product access via QR codes and share links
-    /// (e.g. "AB12CD"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
+    /// Alphanumeric short code for public product access via QR codes and share links
+    /// (e.g. "ab12c"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
+    /// Length is at least <c>ShortCodeOptions.MinLength</c> characters (default: 5).
+    /// <c>null</c> when the short code has not yet been assigned (two-phase insert).
     /// </summary>
-    public string ShortCode { get; set; } = string.Empty;
+    public string? ShortCode { get; set; }
 
     /// <summary>Database FK to the store this product belongs to.</summary>
     public int StoreId { get; set; }
