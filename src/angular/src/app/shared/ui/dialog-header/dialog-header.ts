@@ -3,7 +3,7 @@ import { Component, input, computed } from '@angular/core';
 @Component({
   selector: 'app-dialog-header',
   imports: [],
-  templateUrl: './dialog-header.component.html',
+  templateUrl: './dialog-header.html',
 })
 export class DialogHeaderComponent {
   // Required
