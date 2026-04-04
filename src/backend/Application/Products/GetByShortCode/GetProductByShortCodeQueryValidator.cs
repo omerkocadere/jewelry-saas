@@ -9,6 +9,6 @@ public class GetProductByShortCodeQueryValidator : AbstractValidator<GetProductB
     {
         var minLength = options.Value.MinLength;
 
-        RuleFor(x => x.ShortCode).NotEmpty().MinimumLength(minLength);
+        RuleFor(x => x.ShortCode).NotEmpty().MinimumLength(minLength).MaximumLength(50);
     }
 }

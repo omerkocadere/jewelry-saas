@@ -341,7 +341,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("ShortCode")
                         .IsUnique()
-                        .HasFilter("[ShortCode] IS NOT NULL");
+                        .HasFilter("[ShortCode] IS NOT NULL AND [ShortCode] <> ''");
 
                     b.HasIndex("StoreId");
 

@@ -18,8 +18,21 @@ export interface BarcodeScanOptions {
 }
 
 export function extractShortCode(raw: string): string | null {
-  const code = raw.trim().slice(-5).toLowerCase();
-  return /^[a-z0-9]{5}$/.test(code) ? code : null;
+  const trimmed = raw.trim();
+  // Support both full URLs (QR code scans: "https://…/p/ab12c") and plain codes (HID barcode: "ab12c").
+  // Strip query strings and hash fragments first, then trailing slashes, then extract the last
+  // path segment. Plain codes (no '/') are used directly.
+  // Using slice(-5) was wrong for variable-length Sqids output (MinLength=5 is a minimum, not fixed).
+  const segment = trimmed.includes('/')
+    ? (trimmed
+        .replace(/[?#].*$/, '')
+        .replace(/\/+$/, '')
+        .split('/')
+        .pop() ?? '')
+    : trimmed;
+  const code = segment.toLowerCase();
+  // MinLength is configurable (default 5); MaxLength matches the DB column constraint (50).
+  return /^[a-z0-9]{5,50}$/.test(code) ? code : null;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -71,7 +71,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // ShortCode: For public URL lookup (https://kuyumsmart.com/p/{ShortCode})
         // Nullable: null means ShortCode has not been assigned yet (two-phase insert in CreateProductCommand).
-        // Unique + filtered: excludes NULLs so products without a ShortCode don't collide.
+        // Unique + filtered: excludes NULLs so unassigned products don't collide.
         // HasFilter raw SQL is unavoidable in EF Core — there is no strongly-typed expression API.
         builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL");
 

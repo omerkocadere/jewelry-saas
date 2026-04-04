@@ -9,6 +9,10 @@ public class DecodeShortCodeCommandValidator : AbstractValidator<DecodeShortCode
     {
         var minLength = options?.Value?.MinLength ?? 5;
 
-        RuleFor(x => x.ShortCode).NotEmpty().MinimumLength(minLength).WithName(localizer["PropertyName.ShortCode"]);
+        RuleFor(x => x.ShortCode)
+            .NotEmpty()
+            .MinimumLength(minLength)
+            .MaximumLength(50)
+            .WithName(localizer["PropertyName.ShortCode"]);
     }
 }
