@@ -210,6 +210,7 @@ export class ProductFormDialog {
   readonly productForm = this.fb.group(
     {
       code: [null as string | null, [Validators.required, Validators.maxLength(20)]],
+      customBarcode: [null as string | null, [Validators.maxLength(50)]],
       pricingMode: ['GramBased' as PricingMode, [Validators.required]],
       metalType: ['Gold' as MetalType, [Validators.required]],
       purity: [null as Karat | null, [Validators.required]],
@@ -530,6 +531,7 @@ export class ProductFormDialog {
     this.productForm.patchValue(
       {
         code: product.code,
+        customBarcode: product.customBarcode ?? null,
         metalType: product.metalType ?? 'Gold',
         purity: product.purity === 'None' ? null : product.purity,
         grossWeight: product.grossWeight ?? null,
@@ -691,6 +693,7 @@ export class ProductFormDialog {
 
     if (isUpdate) append('id', this.productId());
     append('code', f.code);
+    append('customBarcode', f.customBarcode);
     append('pricingMode', f.pricingMode ?? 'GramBased');
     append('metalType', f.metalType);
 

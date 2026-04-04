@@ -246,6 +246,8 @@
   "productForm.category": "Category",
   "productForm.code": "Code",
   "productForm.codePlaceholder": "e.g. AYK-12345",
+  "productForm.customBarcode": "Custom Barcode",
+  "productForm.customBarcodePlaceholder": "Existing barcode number (optional)",
   "productForm.workmanship": "Workmanship Permille",
   "productForm.computedCost": "Auto-calculated — enter either field",
   "productForm.cost": "Cost Permille",

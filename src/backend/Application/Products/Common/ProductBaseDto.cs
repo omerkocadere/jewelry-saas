@@ -136,6 +136,12 @@ public abstract class ProductBaseDto
     /// </summary>
     public string? ShortCode { get; set; }
 
+    /// <summary>
+    /// Optional legacy/external barcode value assigned by the store owner.
+    /// <c>null</c> when no legacy barcode has been assigned.
+    /// </summary>
+    public string? CustomBarcode { get; set; }
+
     /// <summary>Database FK to the store this product belongs to.</summary>
     public int StoreId { get; set; }
 

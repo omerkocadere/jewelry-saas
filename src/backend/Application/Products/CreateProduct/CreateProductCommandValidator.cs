@@ -12,6 +12,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
 
+        RuleFor(x => x.CustomBarcode).MaximumLength(50).WithName(localizer["PropertyName.CustomBarcode"]);
+
         RuleFor(x => x.PricingMode).IsInEnum().WithName(localizer["PropertyName.PricingMode"]);
 
         RuleFor(x => x.MetalType).IsInEnum().WithName(localizer["PropertyName.MetalType"]);

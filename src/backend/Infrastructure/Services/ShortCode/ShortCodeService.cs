@@ -41,25 +41,30 @@ public class ShortCodeService : IShortCodeService
     }
 
     /// <inheritdoc />
-    public (int TenantId, int ProductId) Decode(string shortCode)
+    public bool TryDecode(string code, out int tenantId, out int productId)
     {
-        if (string.IsNullOrWhiteSpace(shortCode))
-        {
-            throw new ArgumentException("Short code cannot be empty.", nameof(shortCode));
-        }
+        tenantId = 0;
+        productId = 0;
 
-        // Convert to lowercase for case-insensitive comparison
-        var normalizedCode = shortCode.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
 
-        var decoded = _sqids.Decode(normalizedCode);
+        var normalized = code.ToLowerInvariant();
 
-        if (decoded.Count != 2 || decoded[0] <= 0 || decoded[1] <= 0)
-        {
-            throw new ArgumentException(
-                $"Invalid short code format. Expected 2 positive integers, got {decoded.Count} value(s)."
-            );
-        }
+        var decoded = _sqids.Decode(normalized);
 
-        return (TenantId: decoded[0], ProductId: decoded[1]);
+        if (decoded is not [> 0, > 0])
+            return false;
+
+        // Round-trip validation: re-encode and compare to input.
+        // This ensures the code was genuinely produced by Sqids, not a random string
+        // that happens to decode to two positive integers.
+        var reEncoded = _sqids.Encode(decoded[0], decoded[1]);
+        if (!string.Equals(reEncoded, normalized, StringComparison.Ordinal))
+            return false;
+
+        tenantId = decoded[0];
+        productId = decoded[1];
+        return true;
     }
 }

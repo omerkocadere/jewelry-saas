@@ -72,6 +72,11 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public bool IsPublic { get; init; }
 
     /// <summary>
+    /// Optional legacy/external barcode. Must be unique within tenant if provided.
+    /// </summary>
+    public string? CustomBarcode { get; init; }
+
+    /// <summary>
     /// Images to upload. Array order determines DisplayOrder (first = main image with DisplayOrder 1).
     /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
@@ -106,6 +111,22 @@ internal sealed class CreateProductCommandHandler(
             return Result.Failure<int>(ProductErrors.CreateCodeAlreadyExists(request.Code));
         }
 
+        // Validate CustomBarcode uniqueness within tenant (if provided)
+        var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
+
+        if (normalizedBarcode is not null)
+        {
+            var barcodeExists = await context.Products.AnyAsync(
+                p => p.CustomBarcode == normalizedBarcode,
+                cancellationToken
+            );
+
+            if (barcodeExists)
+            {
+                return Result.Failure<int>(ProductErrors.CreateCustomBarcodeAlreadyExists(normalizedBarcode));
+            }
+        }
+
         // Verify store exists and belongs to current tenant
         var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.StoreId, cancellationToken);
 
@@ -118,6 +139,7 @@ internal sealed class CreateProductCommandHandler(
         // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
         var product = request.Adapt<Product>();
         product.Code = request.Code;
+        product.CustomBarcode = normalizedBarcode;
 
         // Apply mode-specific field assignment — ensures opposing-mode fields are always null
         if (request.PricingMode == PricingMode.FixedCost)

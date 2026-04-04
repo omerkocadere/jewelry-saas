@@ -54,6 +54,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.ProfitMargin).HasPrecision(6, 2).IsRequired();
 
         builder.Property(p => p.ShortCode).HasMaxLength(50);
+        builder.Property(p => p.CustomBarcode).HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);
 
         // State (int) mapped from ProductState enum (Draft=0, Active=1, Archived=2)
@@ -73,7 +74,15 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Nullable: null means ShortCode has not been assigned yet (two-phase insert in CreateProductCommand).
         // Unique + filtered: excludes NULLs so unassigned products don't collide.
         // HasFilter raw SQL is unavoidable in EF Core — there is no strongly-typed expression API.
-        builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL");
+        builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
+
+        // CustomBarcode: legacy/external barcode lookup within a tenant.
+        // Nullable: null means no legacy barcode assigned.
+        // Unique per tenant + filtered: excludes NULLs so unassigned products don't collide.
+        builder
+            .HasIndex(p => new { p.TenantId, p.CustomBarcode })
+            .IsUnique()
+            .HasFilter("[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
 
         // Composite indexes for common query patterns:
         // - List products by store within tenant

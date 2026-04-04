@@ -4,11 +4,6 @@ public static class ProductErrors
 {
     public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Product not found.");
 
-    public static readonly Error QrCodeProductNotFound = Error.NotFound(
-        "Product.GetByShortCode.QrCodeNotFound",
-        "Product not found."
-    );
-
     public static Error NotFound(int id) =>
         Error.NotFound("Product.NotFound", "Product with ID {0} was not found.", id);
 
@@ -17,6 +12,35 @@ public static class ProductErrors
 
     public static Error UpdateCodeAlreadyExists(string code) =>
         Error.Conflict("Product.Update.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
+
+    public static Error CreateCustomBarcodeAlreadyExists(string barcode) =>
+        Error.Conflict(
+            "Product.Create.CustomBarcodeAlreadyExists",
+            "A product with barcode '{0}' already exists.",
+            barcode
+        );
+
+    public static Error UpdateCustomBarcodeAlreadyExists(string barcode) =>
+        Error.Conflict(
+            "Product.Update.CustomBarcodeAlreadyExists",
+            "A product with barcode '{0}' already exists.",
+            barcode
+        );
+
+    public static readonly Error ScanProductNotFound = Error.NotFound(
+        "Product.Scan.NotFound",
+        "No product found for the scanned barcode."
+    );
+
+    public static readonly Error ScanRequiresAuthentication = Error.Unauthorized(
+        "Product.Scan.RequiresAuthentication",
+        "Authentication is required to scan custom barcodes."
+    );
+
+    public static readonly Error ScanRequiresTenantContext = Error.Forbidden(
+        "Product.Scan.RequiresTenantContext",
+        "SuperAdmin must impersonate a tenant before scanning custom barcodes."
+    );
 
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",

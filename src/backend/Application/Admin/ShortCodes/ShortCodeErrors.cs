@@ -13,6 +13,4 @@ public static class ShortCodeErrors
         "ShortCode.Decode.InvalidFormat",
         "The short code format is invalid."
     );
-
-    public static readonly Error DecodeFailed = Error.Failure("ShortCode.Decode.Failed", "Short code decode failed.");
 }

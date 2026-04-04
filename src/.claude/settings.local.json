@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet ef:*)",
+      "Read(//c/Users/zorka/Desktop/Store/Codes/Noktacode/KuyumSmart/**)",
+      "Bash(gh pr:*)"
+    ]
+  }
+}

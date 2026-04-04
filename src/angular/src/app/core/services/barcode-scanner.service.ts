@@ -17,22 +17,31 @@ export interface BarcodeScanOptions {
   intercept?: boolean;
 }
 
-export function extractShortCode(raw: string): string | null {
+/**
+ * Extracts a scannable code from raw barcode/QR scanner input.
+ *
+ * Handles two input shapes:
+ * - Full URLs from QR codes: "https://…/p/ab12c" → "ab12c"
+ * - Plain codes from HID barcode scanners: "AB-12345" → "AB-12345"
+ *
+ * The backend's ScanProductQuery discriminates between ShortCodes and
+ * CustomBarcodes using round-trip Sqids validation — no client-side
+ * filtering needed beyond basic length/empty checks.
+ */
+export function extractBarcode(raw: string): string | null {
   const trimmed = raw.trim();
-  // Support both full URLs (QR code scans: "https://…/p/ab12c") and plain codes (HID barcode: "ab12c").
+  // Support both full URLs (QR code scans: "https://…/p/ab12c") and plain codes (HID barcode: "AB-12345").
   // Strip query strings and hash fragments first, then trailing slashes, then extract the last
   // path segment. Plain codes (no '/') are used directly.
-  // Using slice(-5) was wrong for variable-length Sqids output (MinLength=5 is a minimum, not fixed).
-  const segment = trimmed.includes('/')
+  const code = trimmed.includes('/')
     ? (trimmed
         .replace(/[?#].*$/, '')
         .replace(/\/+$/, '')
         .split('/')
         .pop() ?? '')
     : trimmed;
-  const code = segment.toLowerCase();
-  // MinLength is configurable (default 5); MaxLength matches the DB column constraint (50).
-  return /^[a-z0-9]{5,50}$/.test(code) ? code : null;
+  // Accept any non-empty string up to 50 chars (DB column max length).
+  return code.length > 0 && code.length <= 50 ? code : null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -65,8 +74,9 @@ export class BarcodeScannerService {
       scan(
         (state: { buf: string; code: string | null }, e: KeyboardEvent | null) => {
           if (e === null) return { buf: '', code: null };
-          if (e.key === 'Enter') return { buf: '', code: extractShortCode(state.buf.trim()) };
-          if (e.key.length === 1) return { buf: state.buf + e.key, code: null };
+          if (e.key === 'Enter') return { buf: '', code: extractBarcode(state.buf.trim()) };
+          if (e.key.length === 1)
+            return { buf: state.buf.length < 50 ? state.buf + e.key : state.buf, code: null };
           return { ...state, code: null };
         },
         { buf: '', code: null },

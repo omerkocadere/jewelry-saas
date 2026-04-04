@@ -7,13 +7,13 @@ using KuyumSmart.Application.Products.DeleteProduct;
 using KuyumSmart.Application.Products.EmptyTrash;
 using KuyumSmart.Application.Products.GenerateProductLabels;
 using KuyumSmart.Application.Products.GetById;
-using KuyumSmart.Application.Products.GetByShortCode;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
 using KuyumSmart.Application.Products.MarkAsSold;
 using KuyumSmart.Application.Products.RestoreProduct;
+using KuyumSmart.Application.Products.ScanProduct;
 using KuyumSmart.Application.Products.UpdateProduct;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,9 +26,10 @@ public class Products : EndpointGroupBase
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
-            .MapGet(GetByShortCode, "short/{shortCode}")
+            .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status403Forbidden) // Product not public or not accessible
+            .ProducesProblem(StatusCodes.Status401Unauthorized) // CustomBarcode requires auth
+            .ProducesProblem(StatusCodes.Status403Forbidden) // SuperAdmin without impersonation
             .ProducesProblem(StatusCodes.Status404NotFound)
             .AllowAnonymous();
 
@@ -118,13 +119,13 @@ public class Products : EndpointGroupBase
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 
-    [EndpointSummary("Get product by short code (Public Access)")]
+    [EndpointSummary("Scan barcode — unified ShortCode + CustomBarcode lookup")]
     [EndpointDescription(
-        "Public endpoint - For QR code access. Accessible if Product.IsPublic=true and Tenant.AllowPublicProducts=true, or if the user is the product owner."
+        "Discriminates ShortCode (cross-tenant, anonymous) from CustomBarcode (tenant-scoped, auth required) via round-trip validation."
     )]
-    private static async Task<IResult> GetByShortCode(ISender sender, string shortCode)
+    private static async Task<IResult> ScanProduct(ISender sender, string code)
     {
-        var result = await sender.Send(new GetProductByShortCodeQuery(shortCode));
+        var result = await sender.Send(new ScanProductQuery(code));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
