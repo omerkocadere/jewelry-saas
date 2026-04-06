@@ -33,7 +33,7 @@ public static class PaymentErrors
     );
 
     public static readonly Error DuplicatePayment = Error.Conflict(
-        "Payment.Duplicate",
+        "Payment.Record.Duplicate",
         "Payment has already been recorded for this period."
     );
 
@@ -43,7 +43,7 @@ public static class PaymentErrors
     );
 
     // Payment retrieval errors
-    public static readonly Error PaymentNotFound = Error.NotFound("Payment.NotFound", "Payment not found.");
+    public static readonly Error PaymentNotFound = Error.NotFound("Payment.Get.NotFound", "Payment not found.");
 
     public static readonly Error NoPaymentsForTenant = Error.NotFound(
         "Payment.Tenant.NoPayments",

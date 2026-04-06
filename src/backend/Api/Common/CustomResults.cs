@@ -1,6 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Models;
-
 namespace KuyumSmart.Api.Common;
 
 public static class CustomResults
@@ -14,14 +11,25 @@ public static class CustomResults
     public static void Configure(ILocalizer localizer) => _localizer = localizer;
 
     /// <summary>
-    /// Returns a ProblemDetails response. Detail is localized via <c>Accept-Language</c> header
-    /// when <see cref="Configure"/> has been called at startup; falls back to raw description otherwise.
+    /// Returns a ProblemDetails response appropriate for the result's failure type:
+    /// <list type="bullet">
+    ///   <item><description>Field validation errors (<c>Error.Fields</c> not null) → <c>Results.ValidationProblem</c> (RFC 9457 + <c>HttpValidationProblemDetails</c> format)</description></item>
+    ///   <item><description>Domain <see cref="Error"/> → <c>Results.Problem</c> with localized <c>detail</c> and <c>code</c> extension</description></item>
+    /// </list>
     /// </summary>
     public static IResult Problem(Result result)
     {
         if (result.IsSuccess)
         {
-            throw new InvalidOperationException();
+            throw new InvalidOperationException("Problem() called on a successful result.");
+        }
+
+        if (result.Error.Fields is not null)
+        {
+            return Results.ValidationProblem(
+                errors: (IDictionary<string, string[]>)result.Error.Fields,
+                extensions: new Dictionary<string, object?> { ["code"] = "Validation" }
+            );
         }
 
         return BuildProblem(result, localizedDetail: _localizer?[result.Error]);
@@ -40,13 +48,13 @@ public static class CustomResults
     private static string GetTitle(Error error) =>
         error.Type switch
         {
-            ErrorType.Validation => error.Code,
-            ErrorType.Problem => error.Code,
-            ErrorType.NotFound => error.Code,
-            ErrorType.Conflict => error.Code,
-            ErrorType.Unauthorized => error.Code,
-            ErrorType.Forbidden => error.Code,
-            _ => "Server failure",
+            ErrorType.Validation => "Validation Error",
+            ErrorType.Problem => "Bad Request",
+            ErrorType.NotFound => "Not Found",
+            ErrorType.Conflict => "Conflict",
+            ErrorType.Unauthorized => "Unauthorized",
+            ErrorType.Forbidden => "Forbidden",
+            _ => "Internal Server Error",
         };
 
     private static string GetDetail(Error error) => error.FormatMessage(error.DeveloperMessage);
@@ -62,17 +70,5 @@ public static class CustomResults
             _ => StatusCodes.Status500InternalServerError,
         };
 
-    private static Dictionary<string, object?> BuildExtensions(Result result)
-    {
-        if (result.Error is ValidationError validationError)
-        {
-            return new Dictionary<string, object?>
-            {
-                ["code"] = validationError.Code,
-                ["errors"] = validationError.Errors.Select(e => new { e.Code, Message = _localizer?[e] }),
-            };
-        }
-
-        return new Dictionary<string, object?> { ["code"] = result.Error.Code };
-    }
+    private static Dictionary<string, object?> BuildExtensions(Result result) => new() { ["code"] = result.Error.Code };
 }

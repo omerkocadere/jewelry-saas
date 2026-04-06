@@ -53,7 +53,7 @@ internal sealed class CreateStoreCommandHandler(
 
         if (nameExists)
         {
-            return Result.Failure<int>(StoreErrors.CreateNameAlreadyExists(request.Name));
+            return Result.Failure<int>(StoreErrors.NameAlreadyExists(request.Name));
         }
 
         // Create store entity

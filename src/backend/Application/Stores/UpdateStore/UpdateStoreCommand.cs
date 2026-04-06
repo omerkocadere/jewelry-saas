@@ -45,7 +45,7 @@ internal sealed class UpdateStoreCommandHandler(IApplicationDbContext context, I
 
         if (nameExists)
         {
-            return Result.Failure(StoreErrors.UpdateNameAlreadyExists(request.Name));
+            return Result.Failure(StoreErrors.NameAlreadyExists(request.Name));
         }
 
         // Update store properties

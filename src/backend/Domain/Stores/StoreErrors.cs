@@ -6,15 +6,11 @@ namespace KuyumSmart.Domain.Stores;
 /// </summary>
 public static class StoreErrors
 {
-    public static Error NotFound(int id) => Error.NotFound("Store.NotFound", "Store with ID {0} was not found.", id);
+    public static Error NotFound(int id) =>
+        Error.NotFound("Store.Get.NotFound", "Store with ID {0} was not found.", id);
 
-    public static readonly Error GetByIdNotFound = Error.NotFound("Store.GetById.NotFound", "Store not found.");
-
-    public static Error CreateNameAlreadyExists(string name) =>
-        Error.Conflict("Store.Create.NameAlreadyExists", "A store with the name '{0}' already exists.", name);
-
-    public static Error UpdateNameAlreadyExists(string name) =>
-        Error.Conflict("Store.Update.NameAlreadyExists", "A store with the name '{0}' already exists.", name);
+    public static Error NameAlreadyExists(string name) =>
+        Error.Conflict("Store.NameAlreadyExists", "A store with the name '{0}' already exists.", name);
 
     public static readonly Error HasProducts = Error.Conflict(
         "Store.Delete.HasProducts",

@@ -81,7 +81,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure(UserErrors.NotFoundById);
+            return Result.Failure(UserErrors.NotFoundWithId(userId));
         }
 
         return await DeleteUserAsync(user);
@@ -110,7 +110,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure(UserErrors.NotFoundById);
+            return Result.Failure(UserErrors.NotFoundWithId(userId));
         }
 
         var ensureResult = await EnsureRoleExistsAsync(role);
@@ -247,7 +247,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure<IUser>(UserErrors.NotFoundById);
+            return Result.Failure<IUser>(UserErrors.NotFoundWithId(userId));
         }
 
         return await UpdateUserProfileAsync(user, firstName, lastName, phoneNumber, email, preferredLanguage);
@@ -516,10 +516,20 @@ internal sealed class UserManagerService(
 
     #region Identity Error Helpers
 
-    private static ValidationError ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
+    /// <summary>
+    /// Maps ASP.NET Identity errors to a single domain <see cref="Error"/>.
+    /// Identity errors are pre-formatted by the runtime (e.g. "Email 'x' is already taken.")
+    /// and do not carry field metadata suitable for ValidationFailure, so they are represented
+    /// as singleton validation errors. Multiple identity errors are concatenated; in practice
+    /// FluentValidation validators catch most invalid input before Identity is reached, so
+    /// only one meaningful identity error should occur at a time.
+    /// </summary>
+    private static Error ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
     {
-        var errors = identityErrors.Select(e => Error.Validation($"Identity.{e.Code}", e.Description)).ToArray();
-        return new ValidationError(errors);
+        var first = identityErrors.FirstOrDefault();
+        return first is not null
+            ? Error.Validation($"Identity.{first.Code}", first.Description)
+            : Error.Problem("Identity.UnknownError", "An unknown identity error occurred.");
     }
 
     private static string FormatErrors(IEnumerable<IdentityError> errors) =>

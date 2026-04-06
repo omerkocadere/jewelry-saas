@@ -6,7 +6,7 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 public static class SubscriptionErrors
 {
-    public static readonly Error NotFound = Error.NotFound("Subscription.NotFound", "Subscription not found.");
+    public static readonly Error NotFound = Error.NotFound("Subscription.Get.NotFound", "Subscription not found.");
 
     public static readonly Error TenantAlreadyHasSubscription = Error.Conflict(
         "Subscription.Create.AlreadyExists",

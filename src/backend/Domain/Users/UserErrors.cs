@@ -80,11 +80,6 @@ public static class UserErrors
     public static Error NotFoundWithId(int userId) =>
         Error.NotFound("User.Get.NotFoundById", "User with ID {0} was not found.", userId);
 
-    public static readonly Error NotFoundById = Error.NotFound(
-        "User.Get.NotFoundById",
-        "User with the specified ID was not found."
-    );
-
     public static readonly Error NotFoundByEmail = Error.NotFound(
         "User.Get.NotFoundByEmail",
         "User with the specified email was not found."
@@ -97,7 +92,7 @@ public static class UserErrors
     );
 
     public static readonly Error AdminPasswordResetFailed = Error.Problem(
-        "User.AdminPasswordReset.Failed",
+        "User.Password.AdminResetFailed",
         "Password reset by admin failed."
     );
 

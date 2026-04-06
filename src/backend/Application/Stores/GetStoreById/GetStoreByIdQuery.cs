@@ -20,7 +20,7 @@ internal sealed class GetStoreByIdQueryHandler(IApplicationDbContext context)
 
         if (store is null)
         {
-            return Result.Failure<StoreDto>(StoreErrors.GetByIdNotFound);
+            return Result.Failure<StoreDto>(StoreErrors.NotFound(request.Id));
         }
 
         return Result.Success(store);

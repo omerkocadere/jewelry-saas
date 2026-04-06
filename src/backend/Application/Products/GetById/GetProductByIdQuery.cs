@@ -27,7 +27,7 @@ internal sealed class GetProductByIdQueryHandler(
             .FirstOrDefaultAsync(cancellationToken);
 
         if (product is null)
-            return Result.Failure<ProductDto>(ProductErrors.GetByIdNotFound);
+            return Result.Failure<ProductDto>(ProductErrors.NotFound(request.Id));
 
         var tenantCurrency = product.TenantPreferredCurrency;
         var metalRates = await exchangeRateService.GetMetalRatesAsync(tenantCurrency, cancellationToken);

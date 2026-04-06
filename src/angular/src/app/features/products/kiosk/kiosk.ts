@@ -2,11 +2,12 @@ import { Location } from '@angular/common';
 import { Component, DestroyRef, inject, isDevMode, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService, extractBarcode } from '@core/services/barcode-scanner.service';
 import { CameraScannerService } from '@core/services/camera-scanner.service';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { ButtonModule } from 'primeng/button';
+import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
 
 /**
  * Full-screen kiosk for in-store barcode scanning.
@@ -24,7 +25,7 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
   selector: 'app-kiosk',
   templateUrl: './kiosk.html',
   styleUrl: './kiosk.css',
-  imports: [ProductDetail],
+  imports: [ProductDetail, ButtonModule],
 })
 export class KioskComponent {
   protected readonly t = injectT();

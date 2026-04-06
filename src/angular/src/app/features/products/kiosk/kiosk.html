@@ -40,42 +40,32 @@
     <!-- Right actions -->
     <div class="flex items-center gap-1">
       <!-- Camera toggle -->
-      <button
-        type="button"
-        class="flex items-center justify-center size-8 transition-colors duration-200 cursor-pointer"
-        [class]="cameraMode() ? 'text-primary' : 'text-white/40 hover:text-white/80'"
-        [attr.aria-label]="cameraMode() ? t('kiosk.camera.disable') : t('kiosk.camera.enable')"
-        [attr.aria-pressed]="cameraMode()"
-        (click)="toggleCamera()"
-      >
-        <!-- Lucide Camera icon -->
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="size-4"
-          aria-hidden="true"
-        >
-          <path
-            d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"
-          />
-          <circle cx="12" cy="13" r="3" />
-        </svg>
-      </button>
+      <p-button
+        icon="pi pi-camera"
+        variant="text"
+        [rounded]="true"
+        [styleClass]="cameraMode() ? 'text-primary' : 'text-white/70 hover:!text-white'"
+        [dt]="{
+          'text.primary.hover.background': 'transparent',
+          'text.primary.active.background': 'transparent',
+        }"
+        (onClick)="toggleCamera()"
+      />
 
       <!-- Exit kiosk -->
-      <button
-        type="button"
-        class="flex items-center gap-2 text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
-        [attr.aria-label]="t('common.close')"
-        (click)="exitKiosk()"
-      >
-        <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
-        <i class="pi pi-times"></i>
-      </button>
+      <p-button
+        icon="pi pi-times"
+        variant="text"
+        [label]="t('common.close')"
+        [pt]="{ label: { class: 'tracking-widest uppercase hidden sm:block' } }"
+        styleClass="text-white/70 hover:!text-white pl-2"
+        [dt]="{
+          'text.primary.hover.background': 'transparent',
+          'text.primary.active.background': 'transparent',
+        }"
+        [ariaLabel]="t('common.close')"
+        (onClick)="exitKiosk()"
+      />
     </div>
   </header>
 

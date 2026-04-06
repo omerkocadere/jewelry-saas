@@ -3,7 +3,7 @@ namespace KuyumSmart.Domain.TenantCategorySettings;
 public static class TenantCategorySettingErrors
 {
     public static readonly Error NoTenantContext = Error.Unauthorized(
-        "TenantCategorySetting.NoTenantContext",
+        "TenantCategorySetting.Auth.NoTenantContext",
         "Authentication is required to access category settings."
     );
 

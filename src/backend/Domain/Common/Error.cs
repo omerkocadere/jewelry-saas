@@ -12,6 +12,12 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
     public object[]? Parameters { get; init; }
 
     /// <summary>
+    /// Field-keyed validation messages. Only populated via <see cref="Validation(IReadOnlyDictionary{string, string[]})"/>.
+    /// When non-null, <c>CustomResults.Problem</c> emits <c>Results.ValidationProblem</c> instead of <c>Results.Problem</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string[]>? Fields { get; init; }
+
+    /// <summary>
     /// Formats <paramref name="template"/> by substituting <see cref="Parameters"/> at indices {0}, {1}, …
     /// Falls back to the raw template on <see cref="FormatException"/> (malformed translation strings).
     /// </summary>
@@ -48,6 +54,10 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
 
     public static Error Validation(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
         Create(code, developerMessage, ErrorType.Validation, parameters);
+
+    /// <summary>Builds a field-level validation error carrying per-field messages (e.g. from FluentValidation).</summary>
+    public static Error Validation(IReadOnlyDictionary<string, string[]> fields) =>
+        new("Validation", "One or more validation errors occurred.", ErrorType.Validation) { Fields = fields };
 
     public static Error Conflict(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
         Create(code, developerMessage, ErrorType.Conflict, parameters);

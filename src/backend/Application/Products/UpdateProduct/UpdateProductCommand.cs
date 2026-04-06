@@ -134,7 +134,7 @@ internal sealed class UpdateProductCommandHandler(
 
             if (codeExists)
             {
-                return Result.Failure(ProductErrors.UpdateCodeAlreadyExists(request.Code));
+                return Result.Failure(ProductErrors.CodeAlreadyExists(request.Code));
             }
         }
 
@@ -150,7 +150,7 @@ internal sealed class UpdateProductCommandHandler(
 
             if (barcodeExists)
             {
-                return Result.Failure(ProductErrors.UpdateCustomBarcodeAlreadyExists(normalizedBarcode));
+                return Result.Failure(ProductErrors.CustomBarcodeAlreadyExists(normalizedBarcode));
             }
         }
 
