@@ -17,7 +17,7 @@ public sealed class DeleteUserCommandHandler(
     {
         // Parse UserId
         if (!int.TryParse(request.UserId, out var userId))
-            return Result.Failure(UserErrors.NotFound);
+            return Result.Failure(UserErrors.NotFound());
 
         // Self-delete protection
         if (userId == currentUser.UserId)
@@ -27,7 +27,7 @@ public sealed class DeleteUserCommandHandler(
         var user = await userManager.FindByIdAsync(userId);
 
         if (user is null)
-            return Result.Failure(UserErrors.NotFound);
+            return Result.Failure(UserErrors.NotFound(userId));
 
         // Authorization: SuperAdmin can delete any user, Admin only own tenant's users
         if (!currentUser.IsSuperAdmin && (!currentUser.IsTenantAdmin || user.TenantId != currentUser.TenantId))

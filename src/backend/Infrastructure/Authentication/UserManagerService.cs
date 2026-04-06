@@ -81,7 +81,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure(UserErrors.NotFoundWithId(userId));
+            return Result.Failure(UserErrors.NotFound(userId));
         }
 
         return await DeleteUserAsync(user);
@@ -110,7 +110,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure(UserErrors.NotFoundWithId(userId));
+            return Result.Failure(UserErrors.NotFound(userId));
         }
 
         var ensureResult = await EnsureRoleExistsAsync(role);
@@ -247,7 +247,7 @@ internal sealed class UserManagerService(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
         {
-            return Result.Failure<IUser>(UserErrors.NotFoundWithId(userId));
+            return Result.Failure<IUser>(UserErrors.NotFound(userId));
         }
 
         return await UpdateUserProfileAsync(user, firstName, lastName, phoneNumber, email, preferredLanguage);
@@ -388,7 +388,7 @@ internal sealed class UserManagerService(
                     appUser.Id,
                     FormatErrors(removeResult.Errors)
                 );
-                return Result.Failure(UserErrors.UpdateRoleRemovalFailed);
+                return Result.Failure(UserErrors.RoleRemovalFailed);
             }
         }
 
@@ -401,7 +401,7 @@ internal sealed class UserManagerService(
                 appUser.Id,
                 FormatErrors(addResult.Errors)
             );
-            return Result.Failure(UserErrors.UpdateRoleAdditionFailed);
+            return Result.Failure(UserErrors.RoleAssignmentFailed);
         }
 
         return Result.Success();

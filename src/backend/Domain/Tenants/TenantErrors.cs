@@ -7,17 +7,12 @@ namespace KuyumSmart.Domain.Tenants;
 public static class TenantErrors
 {
     // ============================================================
-    // Query/Read Errors
+    // Get/Read Errors
     // ============================================================
 
     public static readonly Error NotFound = Error.NotFound(
-        "Tenant.Query.NotFound",
+        "Tenant.Get.NotFound",
         "The specified tenant was not found."
-    );
-
-    public static readonly Error Inactive = Error.Problem(
-        "Tenant.Query.Inactive",
-        "Tenant is currently inactive and cannot be accessed."
     );
 
     // ============================================================

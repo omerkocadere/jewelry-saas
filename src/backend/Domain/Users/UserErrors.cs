@@ -75,15 +75,10 @@ public static class UserErrors
     );
 
     // User lookup errors
-    public static readonly Error NotFound = Error.NotFound("User.Get.NotFound", "User not found.");
-
-    public static Error NotFoundWithId(int userId) =>
-        Error.NotFound("User.Get.NotFoundById", "User with ID {0} was not found.", userId);
-
-    public static readonly Error NotFoundByEmail = Error.NotFound(
-        "User.Get.NotFoundByEmail",
-        "User with the specified email was not found."
-    );
+    public static Error NotFound(int? id = null) =>
+        id.HasValue
+            ? Error.NotFound("User.Get.NotFound", "User with ID {0} was not found.", id.Value)
+            : Error.NotFound("User.Get.NotFound", "User not found.");
 
     // Password errors
     public static readonly Error PasswordResetFailed = Error.Problem(
@@ -136,16 +131,6 @@ public static class UserErrors
     public static readonly Error RoleRemovalFailed = Error.Problem(
         "User.Role.RemovalFailed",
         "Role could not be removed from the user."
-    );
-
-    public static readonly Error UpdateRoleRemovalFailed = Error.Problem(
-        "User.UpdateRole.RemovalFailed",
-        "Existing roles could not be removed while updating user role."
-    );
-
-    public static readonly Error UpdateRoleAdditionFailed = Error.Problem(
-        "User.UpdateRole.AdditionFailed",
-        "An error occurred while assigning a new role to the user."
     );
 
     // Email confirmation errors
