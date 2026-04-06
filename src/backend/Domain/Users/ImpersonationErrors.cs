@@ -8,41 +8,41 @@ public static class ImpersonationErrors
 {
     public static readonly Error NotSuperAdmin = Error.Forbidden(
         "Impersonation.Auth.NotSuperAdmin",
-        "Sadece SuperAdmin kullanıcıları başka kullanıcılar olarak giriş yapabilir."
+        "Only SuperAdmin users can impersonate other users."
     );
 
     public static readonly Error CannotImpersonateSuperAdmin = Error.Forbidden(
         "Impersonation.Target.IsSuperAdmin",
-        "SuperAdmin kullanıcıları başka bir kullanıcı olarak taklit edilemez."
+        "SuperAdmin users cannot be impersonated."
     );
 
     public static readonly Error UserNotFound = Error.NotFound(
         "Impersonation.Target.NotFound",
-        "Taklit edilecek kullanıcı bulunamadı."
+        "The target user for impersonation was not found."
     );
 
     public static readonly Error UserDeleted = Error.Forbidden(
         "Impersonation.Target.Deleted",
-        "Silinmiş kullanıcılar olarak giriş yapılamaz."
+        "Cannot impersonate a deleted user."
     );
 
-    public static readonly Error UserHasNoTenant = Error.Validation(
+    public static readonly Error UserHasNoTenant = Error.Forbidden(
         "Impersonation.Target.NoTenant",
-        "Kullanıcı bir kiracıya ait değil."
+        "The target user does not belong to a tenant."
     );
 
     public static readonly Error TokenGenerationFailed = Error.Problem(
         "Impersonation.Token.GenerationFailed",
-        "Kimlik doğrulama tokeni oluşturulamadı."
+        "Authentication token could not be generated."
     );
 
     public static readonly Error PrincipalCreationFailed = Error.Problem(
         "Impersonation.Principal.CreationFailed",
-        "Kullanıcı kimlik principal'ı oluşturulamadı."
+        "User claims principal could not be created."
     );
 
-    public static readonly Error NotImpersonating = Error.Validation(
+    public static readonly Error NotImpersonating = Error.Conflict(
         "Impersonation.Exit.NotImpersonating",
-        "Bu oturum bir impersonation oturumu değil."
+        "This session is not an impersonation session."
     );
 }

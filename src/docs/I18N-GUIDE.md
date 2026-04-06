@@ -881,10 +881,6 @@ As the translation file count grows, consider adopting a translation management 
 - Missing key detection
 - Machine-assisted translations with human review
 
-### Remaining Domain Error Language Cleanup
-
-Some domain error files (`TenantErrors.cs`, `ImpersonationErrors.cs`, `TenantCategorySettingErrors.cs`, and one entry in `PaymentErrors.cs`) still have Turkish `DeveloperMessage` values. These should be migrated to English per the architectural rule. The user-facing Turkish messages already exist in `AppTranslations.tr.json`, so the runtime behavior is correct — this is a code quality concern for fallback scenarios.
-
 ### Hard-Coded Error Fallback Strings
 
 `ApiErrorHandlerService` (the frontend error interceptor) contains a few hard-coded fallback strings for edge cases (generic validation error heading, 403 message, network error). These should be migrated to Transloco keys for full localization coverage.

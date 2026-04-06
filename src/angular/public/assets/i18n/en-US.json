@@ -81,6 +81,8 @@
   "toast.success": "Success",
   "toast.warning": "Warning",
 
+  "errors.validationTitle": "Validation Error",
+  "errors.forbidden": "You don't have permission for this action.",
   "errors.restrictedAccess": "Restricted Access",
   "errors.suspendedWrite": "Your subscription is suspended. You can only view data. Please make a payment to enable editing, adding and deleting.",
 

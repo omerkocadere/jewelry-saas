@@ -81,6 +81,8 @@
   "toast.success": "Başarılı",
   "toast.warning": "Uyarı",
 
+  "errors.validationTitle": "Doğrulama Hatası",
+  "errors.forbidden": "Bu işlem için yetkiniz yok.",
   "errors.restrictedAccess": "Kısıtlı Erişim",
   "errors.suspendedWrite": "Aboneliğiniz askıda olduğu için sadece görüntüleme yapabilirsiniz. Düzenleme, ekleme ve silme işlemleri için lütfen ödeme yapın.",
 

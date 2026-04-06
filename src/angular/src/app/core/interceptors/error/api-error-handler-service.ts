@@ -57,7 +57,7 @@ export class ApiErrorHandlerService {
     switch (error.status) {
       case HttpStatusCode.BadRequest: // 400
         this.errorStore.setFromParsed(parsedBody);
-        showToast(this.errorStore.formattedErrorList(), 'Validation Error');
+        showToast(this.errorStore.formattedErrorList(), this.#t('errors.validationTitle'));
         break;
 
       case HttpStatusCode.Unauthorized: // 401
@@ -83,7 +83,7 @@ export class ApiErrorHandlerService {
           showToast(this.#t('errors.suspendedWrite'), this.#t('errors.restrictedAccess'));
         } else {
           // Generic 403 - access denied (not subscription-related)
-          showToast('Bu işlem için yetkiniz yok.', title);
+          showToast(this.#t('errors.forbidden'), title);
         }
         break;
 

@@ -62,19 +62,17 @@ public static class CustomResults
             _ => StatusCodes.Status500InternalServerError,
         };
 
-    private static Dictionary<string, object?>? BuildExtensions(Result result)
+    private static Dictionary<string, object?> BuildExtensions(Result result)
     {
-        if (result.Error is not ValidationError validationError)
-            return null;
-
-        return new Dictionary<string, object?>
+        if (result.Error is ValidationError validationError)
         {
-            ["errors"] = validationError.Errors.Select(e => new
+            return new Dictionary<string, object?>
             {
-                e.Code,
-                e.DeveloperMessage,
-                Type = e.Type.ToString(),
-            }),
-        };
+                ["code"] = validationError.Code,
+                ["errors"] = validationError.Errors.Select(e => new { e.Code, Message = _localizer?[e] }),
+            };
+        }
+
+        return new Dictionary<string, object?> { ["code"] = result.Error.Code };
     }
 }

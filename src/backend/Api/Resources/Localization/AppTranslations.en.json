@@ -84,12 +84,23 @@
   "Tenant.Update.CannotDeactivateWithActiveUsers": "A tenant with active users cannot be deactivated. Please deactivate or remove all users first.",
   "Tenant.Delete.CannotDeleteWithActiveStores": "A tenant with active stores cannot be deleted. Please delete all stores first.",
   "Tenant.Auth.AccessDenied": "You do not have permission to access this tenant's resources.",
+  "Tenant.Auth.ContextRequired": "Tenant context is required for this operation.",
 
   "Subscription.Create.AlreadyExists": "Tenant already has a subscription.",
   "Subscription.Cancel.AlreadyCancelled": "Subscription has already been cancelled.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Subscription is not scheduled for cancellation. Only subscriptions marked to cancel at period end can have their cancellation undone.",
   "Subscription.Payment.DuplicateReference": "A payment with this transaction reference already exists. The same receipt number cannot be used again.",
   "Payment.Duplicate": "Payment has already been recorded for this period.",
+  "Payment.Record.InvalidAmount": "Payment amount must be greater than zero.",
+  "Payment.Record.InvalidDate": "Payment date cannot be in the future.",
+  "Payment.Record.InvalidMethod": "Invalid payment method specified.",
+  "Payment.Record.MissingReference": "Transaction reference is required for bank transfers.",
+  "Payment.Record.AlreadyPaid": "Subscription period has already been paid.",
+  "Payment.Record.AmountMismatch": "Payment amount does not match the period amount.",
+  "Payment.NotFound": "Payment not found.",
+  "Payment.Tenant.NoPayments": "No payments found for this tenant.",
+  "Payment.Modify.AlreadyProcessed": "Cannot modify a payment that has already been processed.",
+  "Payment.Delete.ActivePeriod": "Cannot delete a payment associated with an active subscription period.",
   "Subscription.Payment.NoPeriodToSupplement": "No existing billing period found to attach a supplementary payment to.",
   "Subscription.NotFound": "Subscription not found.",
   "Subscription.Update.NoChange": "At least one change is required (Plan or Billing Cycle).",
@@ -97,11 +108,14 @@
   "Subscription.Limit.UsersReached": "User limit reached ({0}/{1}). Upgrade your plan to add more users.",
   "Subscription.Limit.StoresReached": "Store limit reached ({0}/{1}). Upgrade your plan to add more stores.",
   "Subscription.Limit.ProductsReached": "Product limit reached ({0}/{1}). Upgrade your plan to add more products.",
+  "Subscription.Suspended.WriteAttempt": "Write operations are not allowed while your subscription is suspended.",
 
   "TenantCategorySetting.NoTenantContext": "Session information is required to access category settings.",
   "TenantCategorySetting.Update.CategoryNotFound": "The specified category was not found.",
 
   "ExchangeRate.Query.GoldRateUnavailable": "Metal rate is currently unavailable.",
+  "ExchangeRate.Query.InvalidData": "No operationally valid gold exchange rate is available right now.",
+  "ExchangeRate.Query.CurrencyNotFound": "No exchange rate found for currency '{0}'.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Necklace",
@@ -211,5 +225,11 @@
   "Identity.ConcurrencyFailure": "Optimistic concurrency failure, the object has been modified.",
   "Identity.DefaultError": "An unknown error has occurred.",
   "Identity.DuplicateRoleName": "Role name '{0}' is already taken.",
-  "Identity.InvalidRoleName": "'{0}' is not a valid role name."
+  "Identity.InvalidRoleName": "'{0}' is not a valid role name.",
+  "Image.FileTooLarge": "File size exceeds the {0}MB limit.",
+  "Image.ResolutionTooLow": "Image resolution is too low. Minimum {0}x{0}px required.",
+  "Image.ResolutionTooHigh": "Image resolution is too high. Maximum {0}x{0}px.",
+  "QRCode.UrlTooLong": "URL exceeds the {0} byte limit.",
+  "Label.ArrayLengthMismatch": "Product array length ({0}) must match short code array length ({1}).",
+  "Label.InvalidShortCodeInArray": "Short code at index {0} is invalid: cannot be empty."
 }

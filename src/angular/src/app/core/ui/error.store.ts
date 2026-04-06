@@ -4,7 +4,7 @@ import { ProblemDetails } from '../api/api-client';
 /** Shape of each item in the custom ValidationError extensions array emitted by the backend. */
 interface ValidationErrorItem {
   code?: string;
-  detail?: string;
+  message?: string;
 }
 
 @Injectable({
@@ -34,7 +34,7 @@ export class ErrorStore {
   /**
    * Set errors from already parsed error body (e.g., from Blob parsing in interceptor).
    * Parses top-level 'errors' property which can be:
-   * - Array format: [{ code, developerMessage, type }] (custom ValidationError)
+   * - Array format: [{ code, message }] (custom ValidationError — message is backend-localized)
    * - Dictionary format: { "FieldName": ["Error 1"] } (.NET ModelState)
    * Accepts Partial to handle incomplete error responses gracefully.
    */
@@ -66,13 +66,13 @@ export class ErrorStore {
     return [this.getFallbackMessage(problemDetails)];
   }
 
-  // Handles format: { errors: [{ code, detail }] }
+  // Handles format: { errors: [{ code, message }] }
   private tryParseExtensionErrors(problemDetails: Partial<ProblemDetails>): string[] {
     const rawErrors = problemDetails['errors'] as unknown;
     if (!Array.isArray(rawErrors)) return [];
 
     return (rawErrors as ValidationErrorItem[])
-      .map((err) => err.detail || err.code)
+      .map((err) => err.message || err.code)
       .filter((msg): msg is string => !!msg);
   }
 

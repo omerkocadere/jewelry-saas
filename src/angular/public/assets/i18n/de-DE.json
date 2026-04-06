@@ -81,6 +81,8 @@
   "toast.success": "Erfolg",
   "toast.warning": "Warnung",
 
+  "errors.validationTitle": "Validierungsfehler",
+  "errors.forbidden": "Sie haben keine Berechtigung für diese Aktion.",
   "errors.restrictedAccess": "Eingeschränkter Zugriff",
   "errors.suspendedWrite": "Ihr Abonnement ist ausgesetzt. Sie können nur Daten anzeigen. Bitte leisten Sie eine Zahlung, um Bearbeitungen zu ermöglichen.",
 

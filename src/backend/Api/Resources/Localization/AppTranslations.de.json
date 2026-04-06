@@ -65,7 +65,7 @@
   "Impersonation.Target.Deleted": "Ein gelöschter Benutzer kann nicht imitiert werden.",
   "Impersonation.Target.NoTenant": "Der Benutzer gehört zu keinem Mandanten.",
   "Impersonation.Token.GenerationFailed": "Authentifizierungstoken konnte nicht generiert werden.",
-  "Impersonation.Principal.CreationFailed": "Benutzeridentitäts-Principal konnte nicht erstellt werden.",
+  "Impersonation.Principal.CreationFailed": "Benutzeridentität konnte nicht erstellt werden.",
   "Impersonation.Exit.NotImpersonating": "Diese Sitzung ist keine Imitationssitzung.",
 
   "Store.GetById.NotFound": "Filiale nicht gefunden.",
@@ -84,12 +84,23 @@
   "Tenant.Update.CannotDeactivateWithActiveUsers": "Ein Mandant mit aktiven Benutzern kann nicht deaktiviert werden. Bitte deaktivieren oder entfernen Sie zuerst alle Benutzer.",
   "Tenant.Delete.CannotDeleteWithActiveStores": "Ein Mandant mit aktiven Filialen kann nicht gelöscht werden. Bitte löschen Sie zuerst alle Filialen.",
   "Tenant.Auth.AccessDenied": "Sie haben keine Berechtigung, auf die Ressourcen dieses Mandanten zuzugreifen.",
+  "Tenant.Auth.ContextRequired": "Mandantenkontext ist für diesen Vorgang erforderlich.",
 
   "Subscription.Create.AlreadyExists": "Der Mandant hat bereits ein Abonnement.",
   "Subscription.Cancel.AlreadyCancelled": "Abonnement wurde bereits gekündigt.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Abonnement ist nicht zur Kündigung vorgemerkt. Nur Abonnements, die zum Periodenende kündigen, können die Kündigung rückgängig machen.",
   "Subscription.Payment.DuplicateReference": "Eine Zahlung mit dieser Transaktionsreferenz existiert bereits. Die gleiche Belegnummer kann nicht erneut verwendet werden.",
   "Payment.Duplicate": "Für diesen Zeitraum wurde bereits eine Zahlung erfasst.",
+  "Payment.Record.InvalidAmount": "Der Zahlungsbetrag muss größer als null sein.",
+  "Payment.Record.InvalidDate": "Das Zahlungsdatum kann nicht in der Zukunft liegen.",
+  "Payment.Record.InvalidMethod": "Ungültige Zahlungsmethode angegeben.",
+  "Payment.Record.MissingReference": "Transaktionsreferenz ist bei Banküberweisungen erforderlich.",
+  "Payment.Record.AlreadyPaid": "Der Abonnementzeitraum wurde bereits bezahlt.",
+  "Payment.Record.AmountMismatch": "Der Zahlungsbetrag stimmt nicht mit dem Periodenbetrag überein.",
+  "Payment.NotFound": "Zahlung nicht gefunden.",
+  "Payment.Tenant.NoPayments": "Keine Zahlungen für diesen Mandanten gefunden.",
+  "Payment.Modify.AlreadyProcessed": "Eine bereits verarbeitete Zahlung kann nicht geändert werden.",
+  "Payment.Delete.ActivePeriod": "Eine mit einem aktiven Abonnementzeitraum verknüpfte Zahlung kann nicht gelöscht werden.",
   "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.NotFound": "Abonnement nicht gefunden.",
   "Subscription.Update.NoChange": "Mindestens eine Änderung ist erforderlich (Plan oder Abrechnungszyklus).",
@@ -97,11 +108,14 @@
   "Subscription.Limit.UsersReached": "Benutzerlimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Benutzer hinzuzufügen.",
   "Subscription.Limit.StoresReached": "Filiallimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Filialen hinzuzufügen.",
   "Subscription.Limit.ProductsReached": "Produktlimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Produkte hinzuzufügen.",
+  "Subscription.Suspended.WriteAttempt": "Schreibvorgänge sind nicht zulässig, solange Ihr Abonnement gesperrt ist.",
 
   "TenantCategorySetting.NoTenantContext": "Sitzungsinformationen sind erforderlich, um auf Kategorieeinstellungen zuzugreifen.",
   "TenantCategorySetting.Update.CategoryNotFound": "Die angegebene Kategorie wurde nicht gefunden.",
 
   "ExchangeRate.Query.GoldRateUnavailable": "Der Metallkurs ist derzeit nicht verfügbar.",
+  "ExchangeRate.Query.InvalidData": "Derzeit ist kein gültiger Goldwechselkurs verfügbar.",
+  "ExchangeRate.Query.CurrencyNotFound": "Für die Währung '{0}' wurde kein Wechselkurs gefunden.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",
@@ -211,5 +225,11 @@
   "Identity.ConcurrencyFailure": "Optimistischer Parallelitätsfehler, das Objekt wurde geändert.",
   "Identity.DefaultError": "Ein unbekannter Fehler ist aufgetreten.",
   "Identity.DuplicateRoleName": "Der Rollenname '{0}' wird bereits verwendet.",
-  "Identity.InvalidRoleName": "'{0}' ist kein gültiger Rollenname."
+  "Identity.InvalidRoleName": "'{0}' ist kein gültiger Rollenname.",
+  "Image.FileTooLarge": "Die Dateigröße überschreitet das Limit von {0}MB.",
+  "Image.ResolutionTooLow": "Die Bildauflösung ist zu niedrig. Mindestens {0}x{0}px erforderlich.",
+  "Image.ResolutionTooHigh": "Die Bildauflösung ist zu hoch. Maximal {0}x{0}px.",
+  "QRCode.UrlTooLong": "Die URL überschreitet das Limit von {0} Bytes.",
+  "Label.ArrayLengthMismatch": "Die Länge des Produktarrays ({0}) muss mit der Länge des Kurzcode-Arrays ({1}) übereinstimmen.",
+  "Label.InvalidShortCodeInArray": "Der Kurzcode an Index {0} ist ungültig: darf nicht leer sein."
 }

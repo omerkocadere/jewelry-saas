@@ -66,7 +66,7 @@
   "Impersonation.Target.NoTenant": "Kullanıcı bir kiracıya ait değil.",
   "Impersonation.Token.GenerationFailed": "Kimlik doğrulama tokeni oluşturulamadı.",
   "Impersonation.Principal.CreationFailed": "Kullanıcı kimlik principal'ı oluşturulamadı.",
-  "Impersonation.Exit.NotImpersonating": "Bu oturum bir impersonation oturumu değil.",
+  "Impersonation.Exit.NotImpersonating": "Bu oturum bir kimlik taklidi oturumu değil.",
 
   "Store.GetById.NotFound": "Mağaza bulunamadı.",
   "Store.NotFound": "{0} numaralı mağaza bulunamadı.",
@@ -84,12 +84,23 @@
   "Tenant.Update.CannotDeactivateWithActiveUsers": "Aktif kullanıcıları olan bir kiracı pasif hale getirilemez. Lütfen önce tüm kullanıcıları pasifleştirin veya kaldırın.",
   "Tenant.Delete.CannotDeleteWithActiveStores": "Aktif mağazaları olan bir kiracı silinemez. Lütfen önce tüm mağazaları silin.",
   "Tenant.Auth.AccessDenied": "Bu kiracının kaynaklarına erişim izniniz yok.",
+  "Tenant.Auth.ContextRequired": "Bu işlem için kiracı bağlamı gereklidir.",
 
   "Subscription.Create.AlreadyExists": "Kiracının zaten bir aboneliği var.",
   "Subscription.Cancel.AlreadyCancelled": "Abonelik zaten iptal edilmiş.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Bu abonelikte planlanmış bir iptal bulunmuyor. Yalnızca dönem sonunda iptal edilecek abonelikler için iptal kararı geri alınabilir.",
   "Subscription.Payment.DuplicateReference": "Bu işlem referansıyla zaten bir ödeme kaydedilmiş. Aynı dekont numarası tekrar kullanılamaz.",
   "Payment.Duplicate": "Bu dönem için ödeme zaten kaydedilmiş.",
+  "Payment.Record.InvalidAmount": "Ödeme tutarı sıfırdan büyük olmalıdır.",
+  "Payment.Record.InvalidDate": "Ödeme tarihi gelecekte olamaz.",
+  "Payment.Record.InvalidMethod": "Geçersiz ödeme yöntemi belirtildi.",
+  "Payment.Record.MissingReference": "Banka transferleri için işlem referansı zorunludur.",
+  "Payment.Record.AlreadyPaid": "Abonelik dönemi zaten ödendi.",
+  "Payment.Record.AmountMismatch": "Ödeme tutarı dönem tutarıyla eşleşmiyor.",
+  "Payment.NotFound": "Ödeme bulunamadı.",
+  "Payment.Tenant.NoPayments": "Bu kiracı için ödeme bulunamadı.",
+  "Payment.Modify.AlreadyProcessed": "İşlenmiş bir ödeme değiştirilemez.",
+  "Payment.Delete.ActivePeriod": "Aktif bir abonelik dönemiyle ilişkili ödeme silinemez.",
   "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.NotFound": "Abonelik bulunamadı.",
   "Subscription.Update.NoChange": "En az bir değişiklik yapılmalıdır (Plan veya Faturalama Döngüsü).",
@@ -97,11 +108,14 @@
   "Subscription.Limit.UsersReached": "Kullanıcı limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için planınızı yükseltin.",
   "Subscription.Limit.StoresReached": "Mağaza limitine ulaşıldı ({0}/{1}). Daha fazla mağaza eklemek için planınızı yükseltin.",
   "Subscription.Limit.ProductsReached": "Ürün limitine ulaşıldı ({0}/{1}). Daha fazla ürün eklemek için planınızı yükseltin.",
+  "Subscription.Suspended.WriteAttempt": "Aboneliğiniz askıya alındığından yazma işlemleri kullanılamaz.",
 
   "TenantCategorySetting.NoTenantContext": "Kategori ayarlarına erişmek için oturum bilgisi gereklidir.",
   "TenantCategorySetting.Update.CategoryNotFound": "Belirtilen kategori bulunamadı.",
 
   "ExchangeRate.Query.GoldRateUnavailable": "Kıymetli maden fiyatı şu anda kullanılamıyor.",
+  "ExchangeRate.Query.InvalidData": "Şu an geçerli bir altın döviz kuru mevcut değil.",
+  "ExchangeRate.Query.CurrencyNotFound": "'{0}' için döviz kuru bulunamadı.",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",
@@ -211,5 +225,11 @@
   "Identity.ConcurrencyFailure": "İyimser eşzamanlılık hatası, nesne değiştirilmiş.",
   "Identity.DefaultError": "Bilinmeyen bir hata oluştu.",
   "Identity.DuplicateRoleName": "'{0}' rol adı zaten kullanılıyor.",
-  "Identity.InvalidRoleName": "'{0}' geçerli bir rol adı değil."
+  "Identity.InvalidRoleName": "'{0}' geçerli bir rol adı değil.",
+  "Image.FileTooLarge": "Dosya boyutu {0}MB sınırını aşıyor.",
+  "Image.ResolutionTooLow": "Görüntü çözünürlüğü çok düşük. Minimum {0}x{0}px gereklidir.",
+  "Image.ResolutionTooHigh": "Görüntü çözünürlüğü çok yüksek. Maksimum {0}x{0}px.",
+  "QRCode.UrlTooLong": "URL {0} byte sınırını aşıyor.",
+  "Label.ArrayLengthMismatch": "Ürün dizisi uzunluğu ({0}) kısa kod dizisi uzunluğuyla eşleşmelidir ({1}).",
+  "Label.InvalidShortCodeInArray": "{0}. indexteki kısa kod geçersiz: boş olamaz."
 }

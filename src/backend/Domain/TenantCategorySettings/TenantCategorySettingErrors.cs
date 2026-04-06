@@ -4,11 +4,11 @@ public static class TenantCategorySettingErrors
 {
     public static readonly Error NoTenantContext = Error.Unauthorized(
         "TenantCategorySetting.NoTenantContext",
-        "Kategori ayarlarına erişmek için oturum bilgisi gereklidir."
+        "Authentication is required to access category settings."
     );
 
     public static readonly Error CategoryNotFound = Error.NotFound(
         "TenantCategorySetting.Update.CategoryNotFound",
-        "Belirtilen kategori bulunamadı."
+        "The specified category was not found."
     );
 }

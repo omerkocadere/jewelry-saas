@@ -27,5 +27,9 @@ public static class ExchangeRateErrors
     /// No currency exchange rate record found for the given currency pair.
     /// </summary>
     public static Error CurrencyRateNotFound(CurrencyCode currencyCode) =>
-        Error.NotFound("ExchangeRate.Query.CurrencyNotFound", $"No exchange rate found for {currencyCode}.");
+        Error.NotFound(
+            "ExchangeRate.Query.CurrencyNotFound",
+            $"No exchange rate found for {currencyCode}.",
+            (object)currencyCode
+        );
 }

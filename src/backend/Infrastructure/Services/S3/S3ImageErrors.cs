@@ -8,18 +8,20 @@ internal static class S3ImageErrors
     );
 
     public static Error FileTooLarge(long maxSizeMB) =>
-        Error.Validation("Image.FileTooLarge", $"File size exceeds the {maxSizeMB}MB limit.");
+        Error.Validation("Image.FileTooLarge", $"File size exceeds the {maxSizeMB}MB limit.", maxSizeMB);
 
     public static Error ResolutionTooLow(int minResolution) =>
         Error.Validation(
             "Image.ResolutionTooLow",
-            $"Image resolution is too low. Minimum {minResolution}x{minResolution}px required."
+            $"Image resolution is too low. Minimum {minResolution}x{minResolution}px required.",
+            minResolution
         );
 
     public static Error ResolutionTooHigh(int maxResolution) =>
         Error.Validation(
             "Image.ResolutionTooHigh",
-            $"Image resolution is too high. Maximum {maxResolution}x{maxResolution}px."
+            $"Image resolution is too high. Maximum {maxResolution}x{maxResolution}px.",
+            maxResolution
         );
 
     public static readonly Error NonSeekableStream = Error.Validation(

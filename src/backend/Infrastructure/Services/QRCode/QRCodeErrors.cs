@@ -10,7 +10,7 @@ internal static class QRCodeErrors
     );
 
     public static Error UrlTooLong(int maxLength) =>
-        Error.Validation("QRCode.UrlTooLong", $"URL exceeds the {maxLength} byte limit.");
+        Error.Validation("QRCode.UrlTooLong", $"URL exceeds the {maxLength} byte limit.", maxLength);
 
     // Details omitted intentionally — ex.Message can expose library internals, file paths, or native library names.
     // The full exception is captured by logger.LogError at the call site.

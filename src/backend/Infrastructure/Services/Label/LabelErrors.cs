@@ -29,11 +29,17 @@ internal static class LabelErrors
     public static Error ArrayLengthMismatch(int productsLength, int shortCodesLength) =>
         Error.Validation(
             "Label.ArrayLengthMismatch",
-            $"Product array length ({productsLength}) must match short code array length ({shortCodesLength})."
+            $"Product array length ({productsLength}) must match short code array length ({shortCodesLength}).",
+            productsLength,
+            shortCodesLength
         );
 
     public static Error InvalidShortCodeInArray(int index) =>
-        Error.Validation("Label.InvalidShortCodeInArray", $"Short code at index {index} is invalid: cannot be empty.");
+        Error.Validation(
+            "Label.InvalidShortCodeInArray",
+            $"Short code at index {index} is invalid: cannot be empty.",
+            index
+        );
 
     // No dynamic details — exception is already captured by logger.LogError.
     // Exposing raw ex.Message risks leaking internal file paths or library internals.
