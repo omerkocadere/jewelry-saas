@@ -76,7 +76,7 @@ export class ApiErrorHandlerService {
 
       case HttpStatusCode.Forbidden: // 403
         // Check if it's a subscription-related error
-        if (title === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
+        if (parsedBody['code'] === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
           // Suspended user tried to write (POST/PUT/DELETE)
           // DON'T redirect - user can still view data (GET requests allowed)
           // Show toast message explaining write operations are disabled

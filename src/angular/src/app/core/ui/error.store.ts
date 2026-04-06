@@ -4,8 +4,7 @@ import { ProblemDetails } from '../api/api-client';
 /** Shape of each item in the custom ValidationError extensions array emitted by the backend. */
 interface ValidationErrorItem {
   code?: string;
-  developerMessage?: string;
-  type?: string;
+  detail?: string;
 }
 
 @Injectable({
@@ -67,13 +66,13 @@ export class ErrorStore {
     return [this.getFallbackMessage(problemDetails)];
   }
 
-  // Handles format: { errors: [{ code, developerMessage, type }] }
+  // Handles format: { errors: [{ code, detail }] }
   private tryParseExtensionErrors(problemDetails: Partial<ProblemDetails>): string[] {
     const rawErrors = problemDetails['errors'] as unknown;
     if (!Array.isArray(rawErrors)) return [];
 
     return (rawErrors as ValidationErrorItem[])
-      .map((err) => err.developerMessage || err.code)
+      .map((err) => err.detail || err.code)
       .filter((msg): msg is string => !!msg);
   }
 

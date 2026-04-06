@@ -8,7 +8,6 @@
       "Read(//tmp/**)",
       "Bash(chmod +x /tmp/check_frontend_keys.sh)",
       "Bash(bash /tmp/check_frontend_keys.sh)",
-      "Bash(uniq wc:*)"
     ]
   }
 }
