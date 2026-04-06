@@ -41,7 +41,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         else
         {
             // Explicit authorization failure for unauthorized users
-            return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.GetByTenantUnauthorized);
+            return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.Unauthorized);
         }
 
         // Fetch ACTIVE subscription with periods (need full entity for GetCurrentStatus domain logic)

@@ -38,8 +38,8 @@ public static class SubscriptionErrors
         "Subscription is not scheduled for cancellation. Only subscriptions marked for cancellation at period end can have the cancellation undone."
     );
 
-    public static readonly Error GetByTenantUnauthorized = Error.Forbidden(
-        "Subscription.GetByTenant.Unauthorized",
+    public static readonly Error Unauthorized = Error.Forbidden(
+        "Subscription.Auth.Unauthorized",
         "You are not authorized to view this subscription's details."
     );
 

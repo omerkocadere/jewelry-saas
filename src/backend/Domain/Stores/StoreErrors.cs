@@ -2,7 +2,8 @@ namespace KuyumSmart.Domain.Stores;
 
 /// <summary>
 /// Domain errors for Store entity operations.
-/// All error codes follow the pattern: Store.{Operation}.{ErrorType}
+/// All error codes follow the pattern: Store.{Descriptor} or Store.{Feature}.{Descriptor}
+/// where Feature is only added when the same descriptor must be disambiguated across operations.
 /// </summary>
 public static class StoreErrors
 {
@@ -17,18 +18,8 @@ public static class StoreErrors
         "This store has associated products. Delete or move all products before deleting the store."
     );
 
-    public static readonly Error SuperAdminCannotCreateStore = Error.Forbidden(
-        "Store.Create.SuperAdminCannotCreate",
-        "SuperAdmin cannot create stores. Only store managers can add stores for their own accounts."
-    );
-
-    public static readonly Error SuperAdminCannotUpdateStore = Error.Forbidden(
-        "Store.Update.SuperAdminCannotUpdate",
-        "SuperAdmin cannot update stores. Only store managers can manage their own stores."
-    );
-
-    public static readonly Error SuperAdminCannotDeleteStore = Error.Forbidden(
-        "Store.Delete.SuperAdminCannotDelete",
-        "SuperAdmin cannot delete stores. Only store managers can delete their own stores."
+    public static readonly Error SuperAdminForbidden = Error.Forbidden(
+        "Store.Auth.SuperAdminForbidden",
+        "SuperAdmin cannot manage stores. Only store managers can add, update, or delete their own stores."
     );
 }

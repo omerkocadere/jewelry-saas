@@ -27,7 +27,7 @@ internal sealed class UpdateStoreCommandHandler(IApplicationDbContext context, I
         // SuperAdmin cannot update stores
         if (currentUser.IsSuperAdmin)
         {
-            return Result.Failure(StoreErrors.SuperAdminCannotUpdateStore);
+            return Result.Failure(StoreErrors.SuperAdminForbidden);
         }
 
         var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);

@@ -35,7 +35,7 @@ public sealed class GetUsageQueryHandler(
         else
         {
             // Unauthorized: User is neither SuperAdmin nor TenantAdmin
-            return Result.Failure<UsageInfoDto>(SubscriptionErrors.GetByTenantUnauthorized);
+            return Result.Failure<UsageInfoDto>(SubscriptionErrors.Unauthorized);
         }
 
         // Get ACTIVE subscription to determine current plan
