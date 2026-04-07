@@ -6,29 +6,31 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
     public static readonly Error NullValue = new("General.Null", "Null value was provided", ErrorType.Failure);
 
     /// <summary>
-    /// Optional parameters for string.Format interpolation in localized messages.
-    /// Use indices {0}, {1}, … in JSON resource values.
+    /// Positional format arguments for {0}, {1}, … placeholders in localized message templates.
+    /// Applied by <see cref="ApplyArgs"/> and by <c>Localizer</c> (which additionally logs malformed templates).
     /// </summary>
-    public object[]? Parameters { get; init; }
+    public object[]? MessageArgs { get; init; }
 
     /// <summary>
-    /// Field-keyed validation messages. Only populated via <see cref="Validation(IReadOnlyDictionary{string, string[]})"/>.
+    /// Per-field validation messages from FluentValidation.
+    /// Non-null only on errors created via <see cref="FieldValidation"/>.
     /// When non-null, <c>CustomResults.Problem</c> emits <c>Results.ValidationProblem</c> instead of <c>Results.Problem</c>.
     /// </summary>
-    public IReadOnlyDictionary<string, string[]>? Fields { get; init; }
+    public IReadOnlyDictionary<string, string[]>? ValidationErrors { get; init; }
 
     /// <summary>
-    /// Formats <paramref name="template"/> by substituting <see cref="Parameters"/> at indices {0}, {1}, …
+    /// Substitutes <see cref="MessageArgs"/> into <paramref name="localizedTemplate"/> at {0}, {1}, …
     /// Falls back to the raw template on <see cref="FormatException"/> (malformed translation strings).
+    /// Callers with logging capability (e.g. <c>Localizer</c>) should format directly to capture the warning.
     /// </summary>
-    public string FormatMessage(string template) =>
-        Parameters is { Length: > 0 } ? SafeFormat(template, Parameters) : template;
+    public string ApplyArgs(string localizedTemplate) =>
+        MessageArgs is { Length: > 0 } ? SafeFormat(localizedTemplate, MessageArgs) : localizedTemplate;
 
-    private static string SafeFormat(string template, object[] parameters)
+    private static string SafeFormat(string template, object[] args)
     {
         try
         {
-            return string.Format(template, parameters);
+            return string.Format(template, args);
         }
         catch (FormatException)
         {
@@ -36,41 +38,43 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
         }
     }
 
-    private static Error Create(
-        string code,
-        string developerMessage,
-        ErrorType type,
-        params ReadOnlySpan<object> parameters
-    ) => new(code, developerMessage, type) { Parameters = parameters.Length > 0 ? parameters.ToArray() : null };
+    private static Error Create(string code, string developerMessage, ErrorType type, params ReadOnlySpan<object> args)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(code);
+        return new(code, developerMessage, type) { MessageArgs = args.Length > 0 ? args.ToArray() : null };
+    }
 
-    public static Error Failure(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Failure, parameters);
+    public static Error Failure(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Failure, args);
 
-    public static Error NotFound(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.NotFound, parameters);
+    public static Error NotFound(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.NotFound, args);
 
-    public static Error Problem(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Problem, parameters);
+    public static Error Problem(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Problem, args);
 
-    public static Error Validation(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Validation, parameters);
+    public static Error Validation(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Validation, args);
 
-    /// <summary>Builds a field-level validation error carrying per-field messages (e.g. from FluentValidation).</summary>
-    public static Error Validation(IReadOnlyDictionary<string, string[]> fields) =>
-        new("Validation", "One or more validation errors occurred.", ErrorType.Validation) { Fields = fields };
+    /// <summary>
+    /// Builds a field-level validation error carrying per-field messages (e.g. from FluentValidation).
+    /// <c>CustomResults.Problem</c> routes this to <c>Results.ValidationProblem</c>.
+    /// </summary>
+    public static Error FieldValidation(IReadOnlyDictionary<string, string[]> validationErrors) =>
+        new("Validation", "One or more validation errors occurred.", ErrorType.Validation)
+        {
+            ValidationErrors = validationErrors,
+        };
 
-    public static Error Conflict(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Conflict, parameters);
+    public static Error Conflict(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Conflict, args);
 
-    public static Error Unauthorized(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Unauthorized, parameters);
+    public static Error Unauthorized(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Unauthorized, args);
 
-    public static Error Forbidden(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
-        Create(code, developerMessage, ErrorType.Forbidden, parameters);
+    public static Error Forbidden(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.Forbidden, args);
 
-    public static Error ServiceUnavailable(
-        string code,
-        string developerMessage,
-        params ReadOnlySpan<object> parameters
-    ) => Create(code, developerMessage, ErrorType.ServiceUnavailable, parameters);
+    public static Error ServiceUnavailable(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.ServiceUnavailable, args);
 }

@@ -45,7 +45,7 @@
     <!-- Label generation: 50×30 mm thermal PDF labels with QR codes -->
     <PackageVersion Include="QuestPDF" Version="2026.2.4" />
     <!-- QR codes for label URLs (error-correction Q = 25%) -->
-    <PackageVersion Include="QRCoder" Version="1.7.0" />
+    <PackageVersion Include="QRCoder" Version="1.8.0" />
   </ItemGroup>
   <!-- ═══════════════════════════════════════════════════════
       API

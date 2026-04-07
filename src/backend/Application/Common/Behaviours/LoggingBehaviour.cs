@@ -23,9 +23,9 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
         {
             LogCompletedRequest(logger, requestName);
         }
-        else if (result.Error.Fields is not null)
+        else if (result.Error.ValidationErrors is not null)
         {
-            LogCompletedRequestWithValidationError(logger, requestName, result.Error.Fields.Count);
+            LogCompletedRequestWithValidationError(logger, requestName, result.Error.ValidationErrors.Count);
         }
         else if (result.Error.Type is ErrorType.Failure or ErrorType.ServiceUnavailable)
         {
@@ -45,7 +45,7 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
     [LoggerMessage(LogLevel.Information, "Completed request {RequestName}")]
     private static partial void LogCompletedRequest(ILogger logger, string requestName);
 
-    [LoggerMessage(LogLevel.Warning, "Completed request {RequestName} with {FieldCount} validation error(s)")]
+    [LoggerMessage(LogLevel.Warning, "Completed request {RequestName} with {FieldCount} invalid field(s)")]
     private static partial void LogCompletedRequestWithValidationError(
         ILogger logger,
         string requestName,

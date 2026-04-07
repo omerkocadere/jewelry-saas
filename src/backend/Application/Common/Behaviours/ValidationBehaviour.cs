@@ -23,6 +23,6 @@ public sealed class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValida
             .GroupBy(f => f.PropertyName)
             .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).Distinct().ToArray());
 
-        return (TResponse)TResponse.CreateFailure(Error.Validation(fields));
+        return (TResponse)TResponse.CreateFailure(Error.FieldValidation(fields));
     }
 }

@@ -2,7 +2,7 @@ namespace KuyumSmart.Api.Common;
 
 public static class CustomResults
 {
-    private static ILocalizer? _localizer;
+    private static volatile ILocalizer? _localizer;
 
     /// <summary>
     /// Call once at startup (Program.cs) so all endpoint handlers get localized error responses
@@ -13,7 +13,7 @@ public static class CustomResults
     /// <summary>
     /// Returns a ProblemDetails response appropriate for the result's failure type:
     /// <list type="bullet">
-    ///   <item><description>Field validation errors (<c>Error.Fields</c> not null) → <c>Results.ValidationProblem</c> (RFC 9457 + <c>HttpValidationProblemDetails</c> format)</description></item>
+    ///   <item><description>Field validation errors (<c>Error.ValidationErrors</c> not null) → <c>Results.ValidationProblem</c> (RFC 9457 + <c>HttpValidationProblemDetails</c> format)</description></item>
     ///   <item><description>Domain <see cref="Error"/> → <c>Results.Problem</c> with localized <c>detail</c> and <c>code</c> extension</description></item>
     /// </list>
     /// </summary>
@@ -24,11 +24,11 @@ public static class CustomResults
             throw new InvalidOperationException("Problem() called on a successful result.");
         }
 
-        if (result.Error.Fields is not null)
+        if (result.Error.ValidationErrors is not null)
         {
             return Results.ValidationProblem(
-                errors: (IDictionary<string, string[]>)result.Error.Fields,
-                extensions: new Dictionary<string, object?> { ["code"] = "Validation" }
+                errors: result.Error.ValidationErrors.ToDictionary(kv => kv.Key, kv => kv.Value),
+                extensions: BuildExtensions(result)
             );
         }
 
@@ -59,7 +59,7 @@ public static class CustomResults
             _ => "Internal Server Error",
         };
 
-    private static string GetDetail(Error error) => error.FormatMessage(error.DeveloperMessage);
+    private static string GetDetail(Error error) => error.ApplyArgs(error.DeveloperMessage);
 
     private static int GetStatusCode(ErrorType errorType) =>
         errorType switch
