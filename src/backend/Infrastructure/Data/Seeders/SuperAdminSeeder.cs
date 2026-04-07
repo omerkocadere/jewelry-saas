@@ -21,7 +21,7 @@ public class SuperAdminOptions
 /// Seeds the SuperAdmin user from configuration.
 /// SuperAdmin has TenantId = null and can access all tenant data.
 /// </summary>
-public static class SuperAdminSeeder
+public static partial class SuperAdminSeeder
 {
     public static async Task SeedAsync(
         UserManager<ApplicationUser> userManager,
@@ -33,13 +33,11 @@ public static class SuperAdminSeeder
 
         if (string.IsNullOrWhiteSpace(config.Email) || string.IsNullOrWhiteSpace(config.Password))
         {
-            logger.LogError(
-                "SuperAdmin configuration not found. Set SuperAdmin:Email and SuperAdmin:Password in configuration or user-secrets."
-            );
+            LogSuperAdminConfigNotFound(logger);
             return;
         }
 
-        logger.LogInformation("Seeding SuperAdmin user...");
+        LogSeedingSuperAdmin(logger);
 
         var existingUser = await userManager.FindByEmailAsync(config.Email);
         if (existingUser is not null)
@@ -50,12 +48,12 @@ public static class SuperAdminSeeder
                 var addRoleResult = await userManager.AddToRoleAsync(existingUser, Roles.SuperAdmin);
                 if (addRoleResult.Succeeded)
                 {
-                    logger.LogInformation("Added SuperAdmin role to existing user: {Email}", config.Email);
+                    LogAddedSuperAdminRole(logger, config.Email);
                 }
                 else
                 {
-                    logger.LogError(
-                        "Failed to add SuperAdmin role to {Email}: {Errors}",
+                    LogAddSuperAdminRoleFailed(
+                        logger,
                         config.Email,
                         string.Join(", ", addRoleResult.Errors.Select(e => e.Description))
                     );
@@ -63,7 +61,7 @@ public static class SuperAdminSeeder
             }
             else
             {
-                logger.LogDebug("SuperAdmin user already exists: {Email}", config.Email);
+                LogSuperAdminAlreadyExists(logger, config.Email);
             }
             return;
         }
@@ -82,10 +80,7 @@ public static class SuperAdminSeeder
         var createResult = await userManager.CreateAsync(superAdmin, config.Password);
         if (!createResult.Succeeded)
         {
-            logger.LogError(
-                "Failed to create SuperAdmin user: {Errors}",
-                string.Join(", ", createResult.Errors.Select(e => e.Description))
-            );
+            LogCreateSuperAdminFailed(logger, string.Join(", ", createResult.Errors.Select(e => e.Description)));
             return;
         }
 
@@ -93,14 +88,41 @@ public static class SuperAdminSeeder
         var roleResult = await userManager.AddToRoleAsync(superAdmin, Roles.SuperAdmin);
         if (roleResult.Succeeded)
         {
-            logger.LogInformation("Created SuperAdmin user: {Email}", config.Email);
+            LogSuperAdminCreated(logger, config.Email);
         }
         else
         {
-            logger.LogError(
-                "Failed to add SuperAdmin role: {Errors}",
+            LogAddSuperAdminRoleToNewUserFailed(
+                logger,
                 string.Join(", ", roleResult.Errors.Select(e => e.Description))
             );
         }
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "SuperAdmin configuration not found. Set SuperAdmin:Email and SuperAdmin:Password in configuration or user-secrets."
+    )]
+    private static partial void LogSuperAdminConfigNotFound(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Seeding SuperAdmin user...")]
+    private static partial void LogSeedingSuperAdmin(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Added SuperAdmin role to existing user: {Email}")]
+    private static partial void LogAddedSuperAdminRole(ILogger logger, string email);
+
+    [LoggerMessage(LogLevel.Error, "Failed to add SuperAdmin role to {Email}: {Errors}")]
+    private static partial void LogAddSuperAdminRoleFailed(ILogger logger, string email, string errors);
+
+    [LoggerMessage(LogLevel.Debug, "SuperAdmin user already exists: {Email}")]
+    private static partial void LogSuperAdminAlreadyExists(ILogger logger, string email);
+
+    [LoggerMessage(LogLevel.Error, "Failed to create SuperAdmin user: {Errors}")]
+    private static partial void LogCreateSuperAdminFailed(ILogger logger, string errors);
+
+    [LoggerMessage(LogLevel.Information, "Created SuperAdmin user: {Email}")]
+    private static partial void LogSuperAdminCreated(ILogger logger, string email);
+
+    [LoggerMessage(LogLevel.Error, "Failed to add SuperAdmin role: {Errors}")]
+    private static partial void LogAddSuperAdminRoleToNewUserFailed(ILogger logger, string errors);
 }

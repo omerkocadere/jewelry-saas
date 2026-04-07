@@ -29,7 +29,7 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         // SuperAdmin cannot delete stores
         if (currentUser.IsSuperAdmin)
         {
-            return Result.Failure(StoreErrors.SuperAdminCannotDeleteStore);
+            return Result.Failure(StoreErrors.SuperAdminForbidden);
         }
 
         var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);

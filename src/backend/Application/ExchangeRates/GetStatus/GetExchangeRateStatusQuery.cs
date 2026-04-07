@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.ExchangeRates.GetStatus;
 /// </summary>
 public record GetExchangeRateStatusQuery : IQuery<ExchangeRateStatusDto>;
 
-public class GetExchangeRateStatusQueryHandler(
+public partial class GetExchangeRateStatusQueryHandler(
     IExchangeRateService exchangeRateService,
     ICurrentUser currentUser,
     IApplicationDbContext dbContext,
@@ -87,7 +87,7 @@ public class GetExchangeRateStatusQueryHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Exchange rate status check failed");
+            LogStatusCheckFailed(ex);
             return Result.Success(
                 new ExchangeRateStatusDto
                 {
@@ -187,4 +187,7 @@ public class GetExchangeRateStatusQueryHandler(
                 Price = Invert && item.Price is > 0 ? Math.Round(1 / item.Price.Value, 6) : item.Price,
             };
     }
+
+    [LoggerMessage(LogLevel.Error, "Exchange rate status check failed")]
+    private partial void LogStatusCheckFailed(Exception exception);
 }

@@ -1,5 +1,3 @@
-using FluentValidation.Results;
-
 namespace KuyumSmart.Application.Common.Behaviours;
 
 public sealed class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators)
@@ -13,44 +11,18 @@ public sealed class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValida
         CancellationToken cancellationToken
     )
     {
-        List<ValidationFailure> validationFailures = await ValidateAsync(request, validators);
-
-        if (validationFailures.Count == 0)
-        {
-            return await next(cancellationToken);
-        }
-
-        ValidationError error = CreateValidationError(validationFailures);
-
-        IOperationResult result = TResponse.CreateFailure(error);
-
-        return (TResponse)result;
-    }
-
-    private static async Task<List<ValidationFailure>> ValidateAsync(
-        TRequest request,
-        IEnumerable<IValidator<TRequest>> validators
-    )
-    {
-        if (!validators.Any())
-        {
-            return [];
-        }
-
         var context = new ValidationContext<TRequest>(request);
+        var validationResults = await Task.WhenAll(validators.Select(v => v.ValidateAsync(context, cancellationToken)));
 
-        ValidationResult[] validationResults = await Task.WhenAll(validators.Select(v => v.ValidateAsync(context)));
+        var failures = validationResults.Where(r => !r.IsValid).SelectMany(r => r.Errors).ToList();
 
-        List<ValidationFailure> validationFailures =
-        [
-            .. validationResults
-                .Where(validationResult => !validationResult.IsValid)
-                .SelectMany(validationResult => validationResult.Errors),
-        ];
+        if (failures.Count == 0)
+            return await next(cancellationToken);
 
-        return validationFailures;
+        var fields = failures
+            .GroupBy(f => f.PropertyName)
+            .ToDictionary(g => g.Key, g => g.Select(f => f.ErrorMessage).Distinct().ToArray());
+
+        return (TResponse)TResponse.CreateFailure(Error.FieldValidation(fields));
     }
-
-    private static ValidationError CreateValidationError(List<ValidationFailure> validationFailures) =>
-        new([.. validationFailures.Select(f => Error.Validation(f.ErrorCode, f.ErrorMessage))]);
 }

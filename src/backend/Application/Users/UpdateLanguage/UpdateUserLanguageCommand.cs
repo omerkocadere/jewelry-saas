@@ -18,7 +18,7 @@ public class UpdateUserLanguageCommandHandler(IUserManager userManager, ICurrent
     {
         var user = await userManager.FindByIdAsync(currentUser.UserId!.Value);
         if (user is null)
-            return Result.Failure(UserErrors.NotFound);
+            return Result.Failure(UserErrors.NotFound(currentUser.UserId!.Value));
 
         // Email is the Identity username and is always required; a null value indicates data corruption.
         // Guard here to avoid silently passing "" to UpdateUserProfileAsync, which would trigger

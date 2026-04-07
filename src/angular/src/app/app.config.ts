@@ -30,7 +30,6 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
-import { ThemeService } from './core/services/theme.service';
 import { AuthService } from './core/auth/auth.service';
 import {
   languageInterceptor,
@@ -42,6 +41,7 @@ import { credentialsInterceptor } from './core/interceptors/credentials.intercep
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
+import { ThemeService } from './core/services/theme.service';
 import { provideTouchRipple } from './core/utils/touch-ripple.provider';
 
 // Register locale data for all supported languages.

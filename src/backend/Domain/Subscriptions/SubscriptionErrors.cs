@@ -6,7 +6,7 @@ namespace KuyumSmart.Domain.Subscriptions;
 /// </summary>
 public static class SubscriptionErrors
 {
-    public static readonly Error NotFound = Error.NotFound("Subscription.NotFound", "Subscription not found.");
+    public static readonly Error NotFound = Error.NotFound("Subscription.Get.NotFound", "Subscription not found.");
 
     public static readonly Error TenantAlreadyHasSubscription = Error.Conflict(
         "Subscription.Create.AlreadyExists",
@@ -38,8 +38,8 @@ public static class SubscriptionErrors
         "Subscription is not scheduled for cancellation. Only subscriptions marked for cancellation at period end can have the cancellation undone."
     );
 
-    public static readonly Error GetByTenantUnauthorized = Error.Forbidden(
-        "Subscription.GetByTenant.Unauthorized",
+    public static readonly Error AccessDenied = Error.Forbidden(
+        "Subscription.Auth.AccessDenied",
         "You are not authorized to view this subscription's details."
     );
 

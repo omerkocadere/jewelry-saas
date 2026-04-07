@@ -155,10 +155,8 @@
             for="grossWeight"
             [label]="t('productForm.grossWeight')"
             [formErrorKeys]="['netWeightExceedsGrossWeight']"
-            [fieldConfig]="{
-              messages: {
-                netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
-              },
+            [customMessages]="{
+              netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
             }"
           />
         </div>
@@ -183,10 +181,8 @@
             for="netWeight"
             [label]="t('productForm.netWeight')"
             [formErrorKeys]="['netWeightExceedsGrossWeight']"
-            [fieldConfig]="{
-              messages: {
-                netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
-              },
+            [customMessages]="{
+              netWeightExceedsGrossWeight: t('validation.netWeightExceedsGrossWeight'),
             }"
           />
         </div>

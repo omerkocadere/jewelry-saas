@@ -24,7 +24,7 @@ public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
 
         if (elapsedMilliseconds > LongRunningThresholdMs)
         {
-            LogLongRunningRequest(logger, typeof(TRequest).Name, elapsedMilliseconds, user.UserId, request);
+            LogLongRunningRequest(logger, typeof(TRequest).Name, elapsedMilliseconds, user.UserId, user.TenantId);
         }
 
         return response;
@@ -32,13 +32,13 @@ public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
 
     [LoggerMessage(
         LogLevel.Warning,
-        "Long Running Request: {Name} ({ElapsedMilliseconds} ms) UserId: {UserId} Request: {@Request}"
+        "Long Running Request: {Name} ({ElapsedMilliseconds} ms) UserId: {UserId} TenantId: {TenantId}"
     )]
     private static partial void LogLongRunningRequest(
         ILogger logger,
         string name,
         double elapsedMilliseconds,
         int? userId,
-        TRequest request
+        int? tenantId
     );
 }

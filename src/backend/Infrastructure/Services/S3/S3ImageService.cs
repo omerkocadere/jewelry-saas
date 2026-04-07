@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Services.S3;
 /// Aspect ratio is always preserved — no cropping or padding.
 /// Key pattern: <c>product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
 /// </summary>
-public class S3ImageService(
+public partial class S3ImageService(
     IAmazonS3 s3Client,
     IOptions<AwsOptions> awsOptions,
     IOptions<ImageOptions> imageOptions,
@@ -108,24 +108,15 @@ public class S3ImageService(
                 var rollbackResult = await DeleteProductImagesAsync([keyPrefix]);
                 if (rollbackResult.IsFailure)
                 {
-                    logger.LogError(
-                        "S3 rollback deletion failed for {KeyPrefix}: {Error}. Orphaned objects may remain.",
-                        keyPrefix,
-                        rollbackResult.Error.DeveloperMessage
-                    );
+                    LogS3RollbackFailed(keyPrefix, rollbackResult.Error.DeveloperMessage);
                 }
 
                 var firstError = failures[0].Error;
-                logger.LogError("S3 upload failed for {KeyPrefix}: {Error}", keyPrefix, firstError.DeveloperMessage);
+                LogS3UploadFailed(keyPrefix, firstError.DeveloperMessage);
                 return Result.Failure<string>(firstError);
             }
 
-            logger.LogInformation(
-                "Successfully uploaded 4 image sizes for Product {ProductId}, Tenant {TenantId}, Key: {KeyPrefix}",
-                productId,
-                tenantId,
-                keyPrefix
-            );
+            LogS3UploadSucceeded(productId, keyPrefix);
 
             // 8. Return key prefix (without size suffix)
             return Result.Success(keyPrefix);
@@ -136,12 +127,7 @@ public class S3ImageService(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Image processing failed for tenant {TenantId}, product {ProductId}",
-                tenantId,
-                productId
-            );
+            LogImageProcessingFailed(ex, productId);
             return Result.Failure<string>(S3ImageErrors.ProcessingFailed);
         }
     }
@@ -181,7 +167,7 @@ public class S3ImageService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "S3 batch delete failed for {Count} images", imageKeys.Count);
+            LogS3BatchDeleteException(ex, imageKeys.Count);
             return Result.Failure<S3BatchDeleteResult>(S3ImageErrors.DeletionFailed);
         }
     }
@@ -315,8 +301,29 @@ public class S3ImageService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to upload {Key} to S3", key);
+            LogUploadToS3Failed(ex, key);
             return Result.Failure(S3ImageErrors.UploadFailed);
         }
     }
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "S3 rollback deletion failed for {KeyPrefix}: {Error}. Orphaned objects may remain."
+    )]
+    private partial void LogS3RollbackFailed(string keyPrefix, string error);
+
+    [LoggerMessage(LogLevel.Error, "S3 upload failed for {KeyPrefix}: {Error}")]
+    private partial void LogS3UploadFailed(string keyPrefix, string error);
+
+    [LoggerMessage(LogLevel.Information, "Successfully uploaded 4 image sizes for product {ProductId}, key: {KeyPrefix}")]
+    private partial void LogS3UploadSucceeded(int productId, string keyPrefix);
+
+    [LoggerMessage(LogLevel.Error, "Image processing failed for product {ProductId}")]
+    private partial void LogImageProcessingFailed(Exception exception, int productId);
+
+    [LoggerMessage(LogLevel.Error, "S3 batch delete failed for {Count} images")]
+    private partial void LogS3BatchDeleteException(Exception exception, int count);
+
+    [LoggerMessage(LogLevel.Error, "Failed to upload {Key} to S3")]
+    private partial void LogUploadToS3Failed(Exception exception, string key);
 }

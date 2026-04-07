@@ -2,30 +2,14 @@ namespace KuyumSmart.Domain.Products;
 
 public static class ProductErrors
 {
-    public static readonly Error GetByIdNotFound = Error.NotFound("Product.GetById.NotFound", "Product not found.");
-
     public static Error NotFound(int id) =>
-        Error.NotFound("Product.NotFound", "Product with ID {0} was not found.", id);
+        Error.NotFound("Product.Get.NotFound", "Product with ID {0} was not found.", id);
 
-    public static Error CreateCodeAlreadyExists(string code) =>
-        Error.Conflict("Product.Create.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
+    public static Error CodeAlreadyExists(string code) =>
+        Error.Conflict("Product.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
 
-    public static Error UpdateCodeAlreadyExists(string code) =>
-        Error.Conflict("Product.Update.CodeAlreadyExists", "A product with code '{0}' already exists.", code);
-
-    public static Error CreateCustomBarcodeAlreadyExists(string barcode) =>
-        Error.Conflict(
-            "Product.Create.CustomBarcodeAlreadyExists",
-            "A product with barcode '{0}' already exists.",
-            barcode
-        );
-
-    public static Error UpdateCustomBarcodeAlreadyExists(string barcode) =>
-        Error.Conflict(
-            "Product.Update.CustomBarcodeAlreadyExists",
-            "A product with barcode '{0}' already exists.",
-            barcode
-        );
+    public static Error CustomBarcodeAlreadyExists(string barcode) =>
+        Error.Conflict("Product.CustomBarcodeAlreadyExists", "A product with barcode '{0}' already exists.", barcode);
 
     public static readonly Error ScanProductNotFound = Error.NotFound(
         "Product.Scan.NotFound",
@@ -79,7 +63,7 @@ public static class ProductErrors
         );
 
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
-        Error.Problem(
+        Error.Failure(
             "Product.Update.ImageDeletionPartialFailure",
             "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
             failedCount,

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
@@ -12,7 +11,7 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// Orchestrates database migrations and seeders.
 /// Called from Program.cs on application startup.
 /// </summary>
-public static class DatabaseSeeder
+public static partial class DatabaseSeeder
 {
     /// <summary>
     /// Applies pending migrations (Development only) and runs all seeders in the correct order.
@@ -35,19 +34,17 @@ public static class DatabaseSeeder
             // Production migrations should be applied via CI/CD pipeline or manually
             if (environment.IsDevelopment())
             {
-                logger.LogInformation("Development environment detected. Applying pending migrations...");
+                LogApplyingMigrations(logger);
                 await context.Database.MigrateAsync();
             }
             else
             {
                 // In Production, just verify database is accessible
-                logger.LogInformation(
-                    "Production environment. Skipping auto-migration. Verifying database connection..."
-                );
+                LogSkippingMigrations(logger);
                 await context.Database.CanConnectAsync();
             }
 
-            logger.LogInformation("Starting database seeding...");
+            LogStartingSeeding(logger);
 
             // 1. Seed roles first (required for SuperAdmin)
             var roleManager = services.GetRequiredService<RoleManager<IdentityRole<int>>>();
@@ -61,12 +58,30 @@ public static class DatabaseSeeder
             // 3. Seed categories (global data)
             await CategorySeeder.SeedAsync(context, logger);
 
-            logger.LogInformation("Database seeding completed successfully");
+            LogSeedingCompleted(logger);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "An error occurred while seeding the database");
+            LogSeedingFailed(logger, ex);
             throw new InvalidOperationException("Database seeding failed. See inner exception for details.", ex);
         }
     }
+
+    [LoggerMessage(LogLevel.Information, "Development environment detected. Applying pending migrations...")]
+    private static partial void LogApplyingMigrations(ILogger logger);
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "Production environment. Skipping auto-migration. Verifying database connection..."
+    )]
+    private static partial void LogSkippingMigrations(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Starting database seeding...")]
+    private static partial void LogStartingSeeding(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Database seeding completed successfully")]
+    private static partial void LogSeedingCompleted(ILogger logger);
+
+    [LoggerMessage(LogLevel.Error, "An error occurred while seeding the database")]
+    private static partial void LogSeedingFailed(ILogger logger, Exception exception);
 }

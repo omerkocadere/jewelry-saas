@@ -61,6 +61,12 @@ BaseAuditableEntity<T>     → + Created, CreatedBy, LastModified, LastModifiedB
 FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 ```
 
+### Key Interfaces
+
+- `ITenantEntity` — entities with a direct `TenantId` field (denormalized for query performance)
+- `ISoftDeletable` — soft-delete contract (`IsDeleted`, `DeletedAt`, `DeletedBy`)
+- `IMayBelongToTenant` — optional tenant relationship
+
 ### Result Pattern
 
 Never throw exceptions for business logic. Use `Result` or `Result<T>`.
@@ -100,7 +106,9 @@ return result.Match(Results.Ok, CustomResults.Problem);
 2. LoggingBehaviour → Logs request/response
 3. ValidationBehaviour → FluentValidation, returns ValidationError
 4. PerformanceBehaviour → Warns if >500ms
-5. CachingBehaviour → Query caching (ICacheableQuery)
+5. CachingBehaviour → Query caching (`ICacheableQuery`)
+6. CacheInvalidationBehaviour → Tag-based cache invalidation after command success
+7. TenantValidationBehaviour → Validates tenant context on tenant-scoped operations
 
 ### CQRS Pattern
 
@@ -136,6 +144,13 @@ public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 | `ICommand` / `ICommandHandler<TCommand>`                       | `Result`            |
 | `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
 
+### Caching
+
+- `ICacheableQuery` — marks queries as cacheable (`CacheKey`, `Expiration`, `Tags`)
+- `ICacheInvalidatingCommand` — tags to invalidate after successful command
+- Tenant-scoped queries (`ITenantScoped`) get automatic prefixed keys: `"t:{tenantId}:{key}"`
+- Default TTL: 30 minutes (L2 cache)
+
 Use Mapster for entity-to-DTO mapping.
 
 ---
@@ -144,18 +159,22 @@ Use Mapster for entity-to-DTO mapping.
 
 ### EF Core
 
-- **DbContext:** `ApplicationDbContext`
+- **DbContext:** `ApplicationDbContext` (inherits `IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`)
 - **Configurations:** `IEntityTypeConfiguration<T>` in `Data/Configurations/`
-- **Interceptors:** `AuditableEntityInterceptor`, `SoftDeleteInterceptor`
+- **Interceptors:**
+  - `AuditableEntityInterceptor` — sets Created/LastModified timestamps and user IDs
+  - `SoftDeleteInterceptor` — converts hard deletes to soft, cascades to related entities
+  - `TenantEntityInterceptor` — auto-sets `TenantId` on `ITenantEntity` instances
 - **Soft Delete Filter:** Auto-applied to `ISoftDeletable` entities
+- **Tenant Query Filter:** Auto-scopes all tenant entities by `ICurrentUser.TenantId`
 
-### Migrations & Secrets
+### Migrations
 
 ```bash
 # From backend/Api
-dotnet ef migrations add MigrationName --project ../Infrastructure
-dotnet ef database update --project ../Infrastructure
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api/Api.csproj
+dotnet ef migrations add MigrationName --project ../Infrastructure --startup-project .
+dotnet ef database update --project ../Infrastructure --startup-project .
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api.csproj
 ```
 
 ---
@@ -174,7 +193,7 @@ public class Products : EndpointGroupBase
 {
     public override string GroupName => "products";
 
-    public void Map(RouteGroupBuilder group)
+    public override void Map(RouteGroupBuilder group)
     {
         group.MapGet(GetProduct, "{id}");
         group.MapPost(CreateProduct);
@@ -183,10 +202,7 @@ public class Products : EndpointGroupBase
     static async Task<IResult> GetProduct(int id, IMediator mediator)
     {
         var result = await mediator.Send(new GetProductQuery(id));
-        return result.Match(
-            onSuccess: product => TypedResults.Ok(product),
-            onFailure: CustomResults.Problem
-        );
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 }
 ```
@@ -199,9 +215,41 @@ public class Products : EndpointGroupBase
 - `AddCorsPolicy()` / `UseCorsPolicy()`
 - `MapEndpoints()` — auto-discovers all `EndpointGroupBase` classes
 
+SPA hosting: Angular builds to `backend/Api/wwwroot`, served via StaticFiles middleware with fallback to `index.html`.
+
 ---
 
 ## Frontend (Angular 21)
+
+### Project Structure
+
+```
+app/
+├── core/               → Singletons: auth, state, interceptors, i18n, services, layout
+│   ├── api/            → NSwag-generated client (never edit api-client.ts)
+│   ├── auth/           → AuthService, guards, impersonation, cross-tab sync
+│   ├── components/     → App-wide components (subscription banner/notifications)
+│   ├── constants/      → AppRoles, ErrorCodes, LanguageCodes
+│   ├── context/        → CoreContext (DI facade for common services)
+│   ├── data/           → LookupDataService (categories, stores, tenant settings)
+│   ├── i18n/           → Transloco setup, injectT(), language service/interceptor
+│   ├── interceptors/   → HTTP interceptors (credentials, loading, error, subscription)
+│   ├── layout/         → AppShell, menu configuration
+│   ├── services/       → ToastHelper, ConfirmDialogHelper, GlobalDialogHelper, theme, barcode/camera
+│   ├── state/          → Signal stores (SessionStore, SubscriptionStore, NavigationStore)
+│   ├── ui/             → UI state (BusyStore, ErrorStore, TableState + directive)
+│   └── utils/          → Form utilities, modal history, touch ripple
+├── features/           → Lazy-loaded feature modules (products, stores, admin, platform, auth)
+└── shared/             → Reusable components, pipes, directives, validators, UI primitives
+```
+
+### Path Aliases (tsconfig)
+
+```
+@core/*      → src/app/core/*
+@features/*  → src/app/features/*
+@shared/*    → src/app/shared/*
+```
 
 ### Key Patterns
 
@@ -209,13 +257,57 @@ public class Products : EndpointGroupBase
 - **Signal-based reactivity** — `signal()` for state, `computed()` for derived values
 - **Functional DI** — prefer `inject()` over constructor injection
 - **Template separation** — always use `templateUrl: './component.html'`
+- **File naming** — kebab-case `.ts` (not `.component.ts`)
 
-### Helpers
+### Helpers & CoreContext
 
 Use Helper classes instead of PrimeNG services directly:
 
-- `MessageHelper` — wraps `MessageService` with Turkish defaults, prevents ExpressionChangedAfterItHasBeenCheckedError
-- `ConfirmationHelper` — wraps `ConfirmationService` with Turkish messages (confirmDelete, confirmRemove, confirmAction)
+- `ToastHelper` — wraps `MessageService`, prevents ExpressionChangedAfterItHasBeenCheckedError
+- `ConfirmDialogHelper` — signal-based confirm dialogs with type-to-confirm, auto-retry on error
+- `GlobalDialogHelper` — global modal management for error/info dialogs
+
+`CoreContext` aggregates frequently-used services into a single injectable facade:
+
+```typescript
+readonly core = inject(CoreContext);
+// Exposes: core.session, core.busy, core.toast, core.error, core.confirm
+// Convenience: core.can('permission'), core.canAny('perm1', 'perm2')
+```
+
+### State Management (Signal Stores)
+
+| Store               | Location       | Purpose                                      |
+| ------------------- | -------------- | -------------------------------------------- |
+| `SessionStore`      | `core/state/`  | User, roles, permissions, impersonation       |
+| `SubscriptionStore` | `core/state/`  | Subscription status, banner severity/message  |
+| `NavigationStore`   | `core/state/`  | Menu state, breadcrumbs                       |
+| `BusyStore`         | `core/ui/`     | Global loading indicator (fed by interceptor) |
+| `ErrorStore`        | `core/ui/`     | Global error alerts                           |
+
+### HTTP Interceptors (registered in `app.config.ts`)
+
+1. `credentialsInterceptor` → sets `withCredentials: true`
+2. `languageInterceptor` → adds `Accept-Language` header from `LanguageService`
+3. `authInterceptor` → adds `Authorization: Bearer` token, handles 401
+4. `loadingInterceptor` → increments/decrements `BusyStore` request counter
+5. `subscriptionStatusInterceptor` → updates `SubscriptionStore` from response headers
+6. `errorInterceptor` → global error handling via `ApiErrorHandlerService`
+
+### Internationalization (Transloco)
+
+- Framework: `@jsverse/transloco`
+- Languages: `tr-TR` (default), `en-US`, `de-DE`
+- Translation files: `angular/public/assets/i18n/{lang}.json`
+- Use `injectT()` for signal-reactive translations in components and services:
+
+```typescript
+readonly t = injectT();
+
+// Template: {{ t('products.title') }}
+// TypeScript: this.t('products.createSuccess')
+// With params: this.t('confirm.deleteCount', { count: 5 })
+```
 
 ### Styling
 
@@ -258,9 +350,13 @@ NSwag client methods return RxJS Observables.
 
 ### Authentication
 
-- ASP.NET Core Identity with Bearer tokens
-- Access Token: 1 hour (memory) | Refresh Token: 14 days (localStorage)
-- Server-side revocation via SecurityStamp
+- ASP.NET Core Identity with **cookie-based auth** (`AddIdentityApiEndpoints`, `?useCookies=true`)
+- Cookie: `.KuyumSmart.Auth` | 7-day sliding expiration (active users never forced to re-login)
+- Server-side revocation via SecurityStamp — validates every 5 min (password/role changes take effect quickly)
+- Dev: `SameSite=None; Secure` (cross-origin localhost) | Prod: `SameSite=Lax`
+- Frontend sends `withCredentials: true` on every request (via `credentialsInterceptor`)
+- Claims: UserId, TenantId, Roles (TenantAdmin, SuperAdmin)
+- SuperAdmin impersonation via runtime claim — preserved across SecurityStamp re-validation
 
 ---
 
@@ -268,23 +364,24 @@ NSwag client methods return RxJS Observables.
 
 - **Entities:** PascalCase, singular (`Product`)
 - **DTOs:** Suffix with purpose (`ProductDto`, `CreateProductRequest`)
-- **Decimal fields:** `HasPrecision(18, 2)` for prices, `(18, 3)` for weights
+- **Decimal fields:** `HasPrecision(18, 2)` for prices, `(9, 3)` for weights
 - **String properties:** Initialize with `= string.Empty;` or configure in EF
 - **Indexes:** Add for foreign keys and frequently queried columns
+- **Component files:** kebab-case `.ts` with `templateUrl`, not `.component.ts`
 
 ---
 
 ## Build & Run
 
 ```powershell
-.\StartKuyumSmart.ps1        # Full stack
-cd backend/Api && dotnet run # http://localhost:5122
-cd angular && npm start      # http://localhost:4201
+.\StartKuyumSmart.ps1        # Full stack (Angular + .NET + Cloudflare Tunnel)
+cd backend/Api && dotnet run  # http://localhost:5122
+cd angular && npm start       # http://localhost:4201
 ```
 
 ### API Client Regeneration
 
-⚠️ Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
+Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
 
 ```powershell
 # Terminal 1
@@ -294,10 +391,10 @@ cd backend/Api && dotnet run
 cd angular && npm run nswag
 ```
 
-### ⚠️ Never edit manually
+### Never edit manually
 
 `angular/src/app/core/api/api-client.ts` — regenerated by NSwag, manual changes will be lost.
 
 ---
 
-**Last Updated:** February 2026 | **Target:** .NET 10 / C# 14 / Angular 21
+**Last Updated:** April 2026 | **Target:** .NET 10 / C# 14 / Angular 21

@@ -14,13 +14,13 @@ public sealed class ResetUserPasswordCommandHandler(IUserManager userManager, IC
     {
         // Parse UserId
         if (!int.TryParse(request.UserId, out var userId))
-            return Result.Failure(UserErrors.NotFound);
+            return Result.Failure(UserErrors.NotFound());
 
         // Get target user ONCE
         var user = await userManager.FindByIdAsync(userId);
 
         if (user is null)
-            return Result.Failure(UserErrors.NotFound);
+            return Result.Failure(UserErrors.NotFound(userId));
 
         // Authorization: SuperAdmin can reset any user, Admin only own tenant's users
         if (!currentUser.IsSuperAdmin && (!currentUser.IsTenantAdmin || user.TenantId != currentUser.TenantId))

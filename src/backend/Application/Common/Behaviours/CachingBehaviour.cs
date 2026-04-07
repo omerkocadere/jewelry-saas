@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// <para><b>Global tag</b>: Every cached entry receives the <see cref="CacheTags.All"/> tag,
 /// enabling SuperAdmin to clear the entire cache via <c>RemoveByTagAsync("all")</c>.</para>
 /// </remarks>
-public sealed class CachingBehaviour<TRequest, TResponse>(
+public sealed partial class CachingBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
     ICurrentUser currentUser,
     ILogger<CachingBehaviour<TRequest, TResponse>> logger
@@ -38,28 +38,23 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
         var tenantId = currentUser.TenantId;
 
         // Defense-in-depth: tenant-scoped query without TenantId → skip caching entirely.
-        // TenantValidationBehaviour should have caught this earlier, but we guard anyway.
+        // TenantValidationBehaviour runs before this behavior in the pipeline and will return Forbidden,
+        // but we skip the cache here as a precaution against future pipeline reordering.
         if (isTenantScoped && !tenantId.HasValue)
         {
-            logger.LogError(
-                "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.",
-                typeof(TRequest).Name
-            );
+            LogSkippingCacheDueToMissingTenant(typeof(TRequest).Name);
             return await next(cancellationToken);
         }
 
         // Prefix key and tags with tenant context when the query is tenant-scoped.
-        string PrefixTag(string tag) => isTenantScoped ? CacheTags.ForTenant(tenantId!.Value, tag) : tag;
+        string PrefixTag(string tag) => isTenantScoped ? CacheTags.ForTenant(tenantId.GetValueOrDefault(), tag) : tag;
 
         var cacheKey = PrefixTag(cacheableQuery.CacheKey);
 
         // Build effective tags: tenant-prefixed query tags + always include "all" for global clear.
-        List<string> effectiveTags = [CacheTags.All];
-
-        if (cacheableQuery.Tags is { Count: > 0 } queryTags)
-        {
-            effectiveTags.AddRange(queryTags.Select(PrefixTag));
-        }
+        IReadOnlyCollection<string> effectiveTags = cacheableQuery.Tags is { Count: > 0 } queryTags
+            ? [CacheTags.All, .. queryTags.Select(PrefixTag)]
+            : [CacheTags.All];
 
         try
         {
@@ -94,6 +89,9 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
     /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
     /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
     /// </remarks>
+    [LoggerMessage(LogLevel.Warning, "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.")]
+    private partial void LogSkippingCacheDueToMissingTenant(string queryType);
+
 #pragma warning disable S3871 // Intentionally private sentinel — never escapes this class
     private sealed class CacheSkipException(TResponse response) : Exception
 #pragma warning restore S3871

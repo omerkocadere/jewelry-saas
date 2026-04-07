@@ -1,11 +1,8 @@
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Models;
-
 namespace KuyumSmart.Api.Common;
 
 public static class CustomResults
 {
-    private static ILocalizer? _localizer;
+    private static volatile ILocalizer? _localizer;
 
     /// <summary>
     /// Call once at startup (Program.cs) so all endpoint handlers get localized error responses
@@ -14,14 +11,25 @@ public static class CustomResults
     public static void Configure(ILocalizer localizer) => _localizer = localizer;
 
     /// <summary>
-    /// Returns a ProblemDetails response. Detail is localized via <c>Accept-Language</c> header
-    /// when <see cref="Configure"/> has been called at startup; falls back to raw description otherwise.
+    /// Returns a ProblemDetails response appropriate for the result's failure type:
+    /// <list type="bullet">
+    ///   <item><description>Field validation errors (<c>Error.ValidationErrors</c> not null) → <c>Results.ValidationProblem</c> (RFC 9457 + <c>HttpValidationProblemDetails</c> format)</description></item>
+    ///   <item><description>Domain <see cref="Error"/> → <c>Results.Problem</c> with localized <c>detail</c> and <c>code</c> extension</description></item>
+    /// </list>
     /// </summary>
     public static IResult Problem(Result result)
     {
         if (result.IsSuccess)
         {
-            throw new InvalidOperationException();
+            throw new InvalidOperationException("Problem() called on a successful result.");
+        }
+
+        if (result.Error.ValidationErrors is not null)
+        {
+            return Results.ValidationProblem(
+                errors: result.Error.ValidationErrors.ToDictionary(kv => kv.Key, kv => kv.Value),
+                extensions: BuildExtensions(result)
+            );
         }
 
         return BuildProblem(result, localizedDetail: _localizer?[result.Error]);
@@ -40,16 +48,18 @@ public static class CustomResults
     private static string GetTitle(Error error) =>
         error.Type switch
         {
-            ErrorType.Validation => error.Code,
-            ErrorType.Problem => error.Code,
-            ErrorType.NotFound => error.Code,
-            ErrorType.Conflict => error.Code,
-            ErrorType.Unauthorized => error.Code,
-            ErrorType.Forbidden => error.Code,
-            _ => "Server failure",
+            ErrorType.Validation => "Validation Error",
+            ErrorType.Problem => "Bad Request",
+            ErrorType.NotFound => "Not Found",
+            ErrorType.Conflict => "Conflict",
+            ErrorType.Unauthorized => "Unauthorized",
+            ErrorType.Forbidden => "Forbidden",
+            ErrorType.ServiceUnavailable => "Service Unavailable",
+            ErrorType.Failure => "Internal Server Error",
+            _ => "Internal Server Error",
         };
 
-    private static string GetDetail(Error error) => error.FormatMessage(error.DeveloperMessage);
+    private static string GetDetail(Error error) => error.ApplyArgs(error.DeveloperMessage);
 
     private static int GetStatusCode(ErrorType errorType) =>
         errorType switch
@@ -59,22 +69,10 @@ public static class CustomResults
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            ErrorType.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
+            ErrorType.Failure => StatusCodes.Status500InternalServerError,
             _ => StatusCodes.Status500InternalServerError,
         };
 
-    private static Dictionary<string, object?>? BuildExtensions(Result result)
-    {
-        if (result.Error is not ValidationError validationError)
-            return null;
-
-        return new Dictionary<string, object?>
-        {
-            ["errors"] = validationError.Errors.Select(e => new
-            {
-                e.Code,
-                e.DeveloperMessage,
-                Type = e.Type.ToString(),
-            }),
-        };
-    }
+    private static Dictionary<string, object?> BuildExtensions(Result result) => new() { ["code"] = result.Error.Code };
 }

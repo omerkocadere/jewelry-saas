@@ -28,7 +28,7 @@ public sealed class GetUserProfileQueryHandler(
 
         if (user is null)
         {
-            return Result.Failure<UserProfileDto>(UserErrors.NotFoundWithId(userId));
+            return Result.Failure<UserProfileDto>(UserErrors.NotFound(userId));
         }
 
         // Roles come from UserManager — can change without re-login (not in DB projection)

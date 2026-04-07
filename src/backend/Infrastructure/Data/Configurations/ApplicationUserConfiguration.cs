@@ -1,4 +1,5 @@
 using KuyumSmart.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -22,5 +23,10 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // Identity properties - make non-nullable
         builder.Property(u => u.NormalizedEmail).IsRequired();
         builder.Property(u => u.NormalizedUserName).IsRequired();
+
+        // Map the UserRoles navigation property to the existing Identity relationship.
+        // Without this, EF Core creates a second shadow FK 'ApplicationUserId' on AspNetUserRoles
+        // alongside the standard 'UserId', resulting in a spurious extra column and index.
+        builder.HasMany(u => u.UserRoles).WithOne().HasForeignKey(ur => ur.UserId).IsRequired();
     }
 }

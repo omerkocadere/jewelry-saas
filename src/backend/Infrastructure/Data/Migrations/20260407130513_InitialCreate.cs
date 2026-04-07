@@ -308,8 +308,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 columns: table => new
                 {
                     UserId = table.Column<int>(type: "int", nullable: false),
-                    RoleId = table.Column<int>(type: "int", nullable: false),
-                    ApplicationUserId = table.Column<int>(type: "int", nullable: true)
+                    RoleId = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -320,11 +319,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         principalTable: "AspNetRoles",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_AspNetUserRoles_AspNetUsers_ApplicationUserId",
-                        column: x => x.ApplicationUserId,
-                        principalTable: "AspNetUsers",
-                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_AspNetUserRoles_AspNetUsers_UserId",
                         column: x => x.UserId,
@@ -372,7 +366,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     State = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     TrashedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     IsPublic = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
-                    ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    ShortCode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    CustomBarcode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
                     Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     TenantId = table.Column<int>(type: "int", nullable: false),
                     StoreId = table.Column<int>(type: "int", nullable: false),
@@ -522,11 +517,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_AspNetUserRoles_ApplicationUserId",
-                table: "AspNetUserRoles",
-                column: "ApplicationUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_AspNetUserRoles_RoleId",
                 table: "AspNetUserRoles",
                 column: "RoleId");
@@ -647,7 +637,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Products_ShortCode",
                 table: "Products",
-                column: "ShortCode");
+                column: "ShortCode",
+                unique: true,
+                filter: "[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_StoreId",
@@ -669,6 +661,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 table: "Products",
                 columns: new[] { "TenantId", "Code" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Products_TenantId_CustomBarcode",
+                table: "Products",
+                columns: new[] { "TenantId", "CustomBarcode" },
+                unique: true,
+                filter: "[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Products_TenantId_StoreId",

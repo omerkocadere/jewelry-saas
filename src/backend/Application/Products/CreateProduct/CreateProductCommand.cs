@@ -108,7 +108,7 @@ internal sealed class CreateProductCommandHandler(
 
         if (codeExists)
         {
-            return Result.Failure<int>(ProductErrors.CreateCodeAlreadyExists(request.Code));
+            return Result.Failure<int>(ProductErrors.CodeAlreadyExists(request.Code));
         }
 
         // Validate CustomBarcode uniqueness within tenant (if provided)
@@ -123,7 +123,7 @@ internal sealed class CreateProductCommandHandler(
 
             if (barcodeExists)
             {
-                return Result.Failure<int>(ProductErrors.CreateCustomBarcodeAlreadyExists(normalizedBarcode));
+                return Result.Failure<int>(ProductErrors.CustomBarcodeAlreadyExists(normalizedBarcode));
             }
         }
 

@@ -3,7 +3,11 @@
     "allow": [
       "Bash(dotnet ef:*)",
       "Read(//c/Users/zorka/Desktop/Store/Codes/Noktacode/KuyumSmart/**)",
-      "Bash(gh pr:*)"
+      "Bash(gh pr:*)",
+      "Bash(cd /tmp)",
+      "Read(//tmp/**)",
+      "Bash(chmod +x /tmp/check_frontend_keys.sh)",
+      "Bash(bash /tmp/check_frontend_keys.sh)",
     ]
   }
 }

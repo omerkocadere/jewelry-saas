@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Localization;
 /// from <c>AppTranslations.{culture}.json</c> using <see cref="System.Globalization.CultureInfo.CurrentUICulture"/>,
 /// which is set by the <c>UseRequestLocalization</c> middleware from the <c>Accept-Language</c> header.
 /// </summary>
-public class Localizer(IStringLocalizer<AppTranslations> localizer) : ILocalizer
+public partial class Localizer(IStringLocalizer<AppTranslations> localizer, ILogger<Localizer> logger) : ILocalizer
 {
     /// <inheritdoc />
     public string this[Error error]
@@ -17,7 +17,19 @@ public class Localizer(IStringLocalizer<AppTranslations> localizer) : ILocalizer
             var localized = localizer[error.Code];
             // Fall back to the English developer-facing DeveloperMessage if no resource key is found.
             var template = localized.ResourceNotFound ? error.DeveloperMessage : localized.Value;
-            return error.FormatMessage(template);
+
+            if (error.MessageArgs is not { Length: > 0 })
+                return template;
+
+            try
+            {
+                return string.Format(template, error.MessageArgs);
+            }
+            catch (FormatException ex)
+            {
+                LogFormatMismatchForError(ex, error.Code, template);
+                return template;
+            }
         }
     }
 
@@ -50,9 +62,16 @@ public class Localizer(IStringLocalizer<AppTranslations> localizer) : ILocalizer
         {
             return string.Format(template, args.ToArray());
         }
-        catch (FormatException)
+        catch (FormatException ex)
         {
+            LogFormatMismatchForKey(ex, key);
             return template;
         }
     }
+
+    [LoggerMessage(LogLevel.Warning, "Format template mismatch for error '{ErrorCode}'. Template: '{Template}'")]
+    private partial void LogFormatMismatchForError(Exception exception, string errorCode, string template);
+
+    [LoggerMessage(LogLevel.Warning, "Format template mismatch for key '{Key}'")]
+    private partial void LogFormatMismatchForKey(Exception exception, string key);
 }

@@ -44,7 +44,7 @@ export class ApiErrorHandlerService {
     suppressToast: boolean,
   ): void {
     const isAccountRequest = this.isCredentialEndpoint(url);
-    const title = parsedBody.title || 'Error';
+    const title = parsedBody.title;
     const detail = parsedBody.detail || error.message;
 
     // Helper for showing toast
@@ -57,7 +57,7 @@ export class ApiErrorHandlerService {
     switch (error.status) {
       case HttpStatusCode.BadRequest: // 400
         this.errorStore.setFromParsed(parsedBody);
-        showToast(this.errorStore.formattedErrorList(), 'Validation Error');
+        showToast(this.errorStore.formattedErrorList(), this.#t('errors.validationTitle'));
         break;
 
       case HttpStatusCode.Unauthorized: // 401
@@ -76,47 +76,57 @@ export class ApiErrorHandlerService {
 
       case HttpStatusCode.Forbidden: // 403
         // Check if it's a subscription-related error
-        if (title === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
+        if (parsedBody['code'] === ErrorCodes.SUBSCRIPTION_SUSPENDED_WRITE_ATTEMPT) {
           // Suspended user tried to write (POST/PUT/DELETE)
           // DON'T redirect - user can still view data (GET requests allowed)
           // Show toast message explaining write operations are disabled
           showToast(this.#t('errors.suspendedWrite'), this.#t('errors.restrictedAccess'));
         } else {
           // Generic 403 - access denied (not subscription-related)
-          showToast('Bu işlem için yetkiniz yok.', title);
+          showToast(detail || this.#t('errors.forbidden'), this.#t('errors.accessDenied'));
         }
         break;
 
       case HttpStatusCode.NotFound: // 404
-        showToast(detail, title);
+        showToast(detail, this.#t('errors.notFound'));
         break;
 
       case HttpStatusCode.Conflict: // 409
-        showToast(detail, title);
+        showToast(detail, this.#t('errors.conflict'));
         break;
 
       case HttpStatusCode.InternalServerError: // 500
-        this.dialog.show(title, detail, 'error');
+        this.dialog.show(this.#t('errors.internalError'), detail, 'error');
         break;
 
       case HttpStatusCode.ServiceUnavailable: // 503
-        // Specific logic or ignore
+        this.dialog.show(
+          this.#t('errors.serviceUnavailable'),
+          detail || this.#t('errors.serviceUnavailableDetail'),
+          'warn',
+        );
         break;
 
       default:
-        this.handleUnknownError(error, title, detail);
+        this.handleUnknownError(error, title ?? undefined, detail);
         break;
     }
   }
 
-  private handleUnknownError(error: HttpErrorResponse, defaultTitle: string, detail: string): void {
+  private handleUnknownError(
+    error: HttpErrorResponse,
+    defaultTitle: string | undefined,
+    detail: string,
+  ): void {
     const isNetworkError = error.status === 0;
-    const title = isNetworkError ? 'Network Error' : defaultTitle;
+    const title = isNetworkError
+      ? this.#t('errors.networkError')
+      : (defaultTitle ?? this.#t('errors.error'));
     const effectiveDetail =
       (detail && detail.trim().length > 0 ? detail : '') ||
       (error.message && error.message.trim().length > 0 ? error.message : '') ||
-      'An unexpected error occurred.';
-    const msg = isNetworkError ? 'Cannot reach the server.' : effectiveDetail;
+      this.#t('errors.unexpectedError');
+    const msg = isNetworkError ? this.#t('errors.networkDetail') : effectiveDetail;
     this.dialog.show(title, msg, 'error');
   }
 }

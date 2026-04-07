@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 /// Generates PDF label documents for jewelry products using QuestPDF.
 /// All layout is delegated to <see cref="LabelDocumentFactory"/>.
 /// </summary>
-internal sealed class ThermalLabelService(
+internal sealed partial class ThermalLabelService(
     IQRCodeService qrCodeService,
     IOptions<LabelOptions> labelOptions,
     ILogger<ThermalLabelService> logger
@@ -67,8 +67,7 @@ internal sealed class ThermalLabelService(
 
             var pdf = await Task.Run(() => document.GeneratePdf(), cancellationToken);
 
-            logger.LogInformation(
-                "Generated {Count} {Type} labels ({Mode})",
+            LogLabelsGenerated(
                 products.Length,
                 labelType,
                 sheetSize != LabelSheetSize.None ? $"sheet/{sheetSize}" : "thermal"
@@ -82,7 +81,7 @@ internal sealed class ThermalLabelService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to generate labels");
+            LogLabelGenerationFailed(ex);
             return Result.Failure<byte[]>(LabelErrors.GenerationFailed);
         }
     }
@@ -110,4 +109,10 @@ internal sealed class ThermalLabelService(
 
         return Result.Success();
     }
+
+    [LoggerMessage(LogLevel.Information, "Generated {Count} {Type} labels ({Mode})")]
+    private partial void LogLabelsGenerated(int count, LabelType type, string mode);
+
+    [LoggerMessage(LogLevel.Error, "Failed to generate labels")]
+    private partial void LogLabelGenerationFailed(Exception exception);
 }

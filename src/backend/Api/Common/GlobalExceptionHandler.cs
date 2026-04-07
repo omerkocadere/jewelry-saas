@@ -1,10 +1,14 @@
-using KuyumSmart.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Common;
 
-public sealed class GlobalExceptionHandler(
+/// <summary>
+/// Last-resort safety net for truly unhandled exceptions (HTTP 500).
+/// Domain outcomes (NotFound, Forbidden, Conflict, etc.) are handled via the Result pattern
+/// and never reach this handler.
+/// </summary>
+public sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger,
     IWebHostEnvironment env
@@ -18,30 +22,11 @@ public sealed class GlobalExceptionHandler(
     {
         var path = httpContext.Request.Path;
         var traceId = httpContext.TraceIdentifier;
-        var innerException = exception.InnerException?.ToString();
 
-        logger.LogError(
-            exception,
-            "KuyumSmart unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceIdentifier: {TraceId}, InnerException: {InnerException}",
-            exception.GetType().Name,
-            path,
-            traceId,
-            innerException
-        );
-
-        var showStackTrace = env.IsDevelopment();
-
-        // Determine status code based on exception type
-        var statusCode = exception switch
-        {
-            ForbiddenAccessException => StatusCodes.Status403Forbidden,
-            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
-            _ => StatusCodes.Status500InternalServerError,
-        };
+        LogUnhandledException(exception, exception.GetType().Name, path, traceId);
 
         // Never leak internal exception messages in production.
-        // Use the full exception string only in Development; return a generic safe message otherwise.
-        var detail = showStackTrace ? exception.ToString() : "An unexpected error occurred.";
+        var detail = env.IsDevelopment() ? exception.ToString() : "An unexpected error occurred.";
 
         httpContext.Response.Headers["X-Trace-Id"] = traceId;
 
@@ -52,11 +37,14 @@ public sealed class GlobalExceptionHandler(
                 Exception = exception,
                 ProblemDetails = new ProblemDetails
                 {
-                    Status = statusCode,
+                    Status = StatusCodes.Status500InternalServerError,
                     Detail = detail,
                     Extensions = { ["traceId"] = traceId },
                 },
             }
         );
     }
+
+    [LoggerMessage(LogLevel.Error, "Unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceId: {TraceId}")]
+    private partial void LogUnhandledException(Exception exception, string exceptionType, string path, string traceId);
 }

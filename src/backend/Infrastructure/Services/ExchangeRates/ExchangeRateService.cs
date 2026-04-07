@@ -25,7 +25,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 ///   </item>
 /// </list>
 /// </summary>
-public class ExchangeRateService(
+public partial class ExchangeRateService(
     IApplicationDbContext dbContext,
     TimeProvider timeProvider,
     ILogger<ExchangeRateService> logger,
@@ -120,11 +120,7 @@ public class ExchangeRateService(
         var decision = DetermineOperationalValidity(haremStatus, altinkaynakStatus, haremRate, altinkaynakRate);
 
         if (!decision.IsValid)
-            logger.LogError(
-                "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}",
-                currencyCode,
-                decision.RejectionReason
-            );
+            LogExchangeRateInvalid(currencyCode, decision.RejectionReason ?? string.Empty);
 
         return Result.Success(
             new RateItem
@@ -316,14 +312,7 @@ public class ExchangeRateService(
 
             if (deviation > Options.MaxDeviationPercentage)
             {
-                logger.LogWarning(
-                    "Anomaly detected for {Provider}/{CurrencyCode}: Current={Current}, Baseline={Baseline}, Deviation={Deviation:F1}%",
-                    rate.Provider,
-                    rate.CurrencyCode,
-                    rate.BuyingPrice,
-                    avg,
-                    deviation
-                );
+                LogAnomalyDetected(rate.Provider, rate.CurrencyCode, rate.BuyingPrice, avg, deviation);
                 return ProviderStatus.Anomalous;
             }
         }
@@ -407,7 +396,7 @@ public class ExchangeRateService(
         // Harem invalid BUT Altinkaynak valid + fallback enabled → use Altinkaynak
         if (altinkaynakStatus == ProviderStatus.Valid && Options.UseFallbackProvider)
         {
-            logger.LogWarning("Using Altinkaynak as fallback (Harem: {HaremStatus})", haremStatus);
+            LogUsingFallbackProvider(haremStatus);
             return new ValidationDecision(true, altinkaynakRate!.BuyingPrice, Provider.Altinkaynak, true, null);
         }
 
@@ -451,4 +440,22 @@ public class ExchangeRateService(
         // Generic fallback
         return $"Harem {GetStatusText(haremStatus)}, Altinkaynak {GetStatusText(altinkaynakStatus)}";
     }
+
+    [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]
+    private partial void LogExchangeRateInvalid(CurrencyCode currencyCode, string reason);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Anomaly detected for {Provider}/{CurrencyCode}: Current={Current}, Baseline={Baseline}, Deviation={Deviation:F1}%"
+    )]
+    private partial void LogAnomalyDetected(
+        Provider provider,
+        CurrencyCode currencyCode,
+        decimal current,
+        decimal baseline,
+        decimal deviation
+    );
+
+    [LoggerMessage(LogLevel.Warning, "Using Altinkaynak as fallback (Harem: {HaremStatus})")]
+    private partial void LogUsingFallbackProvider(ProviderStatus haremStatus);
 }

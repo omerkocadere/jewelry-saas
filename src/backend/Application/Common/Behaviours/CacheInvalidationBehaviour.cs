@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// and <see cref="ITenantScoped"/>, tags are auto-prefixed with <c>"t:{tenantId}:"</c>
 /// to match the prefix applied by <see cref="CachingBehaviour{TRequest, TResponse}"/>.</para>
 /// </remarks>
-public sealed class CacheInvalidationBehaviour<TRequest, TResponse>(
+public sealed partial class CacheInvalidationBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
     ICurrentUser currentUser,
     ILogger<CacheInvalidationBehaviour<TRequest, TResponse>> logger
@@ -51,10 +51,7 @@ public sealed class CacheInvalidationBehaviour<TRequest, TResponse>(
         // Defense-in-depth: never fall back to global tags for tenant-scoped requests.
         if (isTenantScoped && !tenantId.HasValue)
         {
-            logger.LogError(
-                "Skipping cache invalidation for tenant-scoped request {RequestType} because TenantId is missing.",
-                typeof(TRequest).Name
-            );
+            LogSkippingInvalidationDueToMissingTenant(typeof(TRequest).Name);
             return response;
         }
 
@@ -73,15 +70,19 @@ public sealed class CacheInvalidationBehaviour<TRequest, TResponse>(
             catch (Exception ex)
             {
                 // Log but don't fail — cache invalidation is best-effort, not transactional.
-                logger.LogWarning(
-                    ex,
-                    "Failed to invalidate cache tag {Tag} for {RequestType}",
-                    effectiveTag,
-                    typeof(TRequest).Name
-                );
+                LogCacheInvalidationFailed(ex, effectiveTag, typeof(TRequest).Name);
             }
         }
 
         return response;
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Skipping cache invalidation for tenant-scoped request {RequestType} because TenantId is missing."
+    )]
+    private partial void LogSkippingInvalidationDueToMissingTenant(string requestType);
+
+    [LoggerMessage(LogLevel.Warning, "Failed to invalidate cache tag {Tag} for {RequestType}")]
+    private partial void LogCacheInvalidationFailed(Exception exception, string tag, string requestType);
 }

@@ -288,12 +288,13 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 }
 ```
 
-`CustomResults.Problem()` builds a standard `ProblemDetails` response:
+`CustomResults.Problem()` builds a standard `ProblemDetails` response (RFC 9457 compliant):
 
-- **`title`**: The `Error.Code` (e.g., `"Product.GetById.NotFound"`)
-- **`detail`**: Localized message via `_localizer[error]` (falls back to `DeveloperMessage`)
-- **`status`**: HTTP status code mapped from `ErrorType` (400/404/409/401/403/500)
-- **`extensions.errors`**: For `ValidationError` only — array of `{ Code, DeveloperMessage, Type }`
+- **`title`**: Human-readable English category label derived from `ErrorType` (e.g., `"Not Found"`, `"Conflict"`) — hardcoded in `GetTitle()`, **not** looked up from translation files
+- **`detail`**: Localized error-specific message via `_localizer[error]` (falls back to `DeveloperMessage`)
+- **`status`**: HTTP status code mapped from `ErrorType` (400/404/409/401/403/500/503)
+- **`code`**: The machine-readable `Error.Code` (e.g., `"Product.Get.NotFound"`) — top-level extension, use this for control-flow decisions in the frontend
+- **`errors`**: For `Error.FieldValidation()` only — standard `HttpValidationProblemDetails` dictionary keyed by field name (emitted via `Results.ValidationProblem`, which also includes the `code` extension)
 
 ---
 
@@ -880,10 +881,6 @@ As the translation file count grows, consider adopting a translation management 
 - Translation memory and consistency
 - Missing key detection
 - Machine-assisted translations with human review
-
-### Remaining Domain Error Language Cleanup
-
-Some domain error files (`TenantErrors.cs`, `ImpersonationErrors.cs`, `TenantCategorySettingErrors.cs`, and one entry in `PaymentErrors.cs`) still have Turkish `DeveloperMessage` values. These should be migrated to English per the architectural rule. The user-facing Turkish messages already exist in `AppTranslations.tr.json`, so the runtime behavior is correct — this is a code quality concern for fallback scenarios.
 
 ### Hard-Coded Error Fallback Strings
 

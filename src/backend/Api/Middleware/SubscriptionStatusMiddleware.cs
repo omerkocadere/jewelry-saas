@@ -10,7 +10,13 @@ namespace KuyumSmart.Api.Middleware;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal partial class SubscriptionJsonContext : JsonSerializerContext;
 
-public readonly record struct SubscriptionErrorResponse(string Title, int Status, string Detail, string Instance);
+public readonly record struct SubscriptionErrorResponse(
+    string Title,
+    string Code,
+    int Status,
+    string Detail,
+    string Instance
+);
 
 /// <summary>
 /// Middleware that enforces subscription-based access control.
@@ -64,7 +70,8 @@ public sealed partial class SubscriptionStatusMiddleware(
     public async Task InvokeAsync(
         HttpContext context,
         ISubscriptionStatusService statusService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ILocalizer localizer
     )
     {
         // 1. Technical bypass: CORS preflight, favicon — skip entirely.
@@ -98,7 +105,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to retrieve subscription status for tenant {TenantId}", tenantId);
+            LogSubscriptionStatusFetchFailed(logger, ex, tenantId);
         }
 
         // 4. Always append status headers for the frontend SubscriptionStore (when available).
@@ -121,13 +128,14 @@ public sealed partial class SubscriptionStatusMiddleware(
                 context,
                 StatusCodes.Status503ServiceUnavailable,
                 "Subscription.ServiceUnavailable",
-                "Subscription service is temporarily unavailable. Please try again later."
+                "Subscription service is temporarily unavailable. Please try again later.",
+                localizer
             );
             return;
         }
 
         // 7. Enforce Access Control for non-whitelisted paths.
-        await EnforceAccessPolicyAsync(context, status.AccessLevel, tenantId);
+        await EnforceAccessPolicyAsync(context, status.AccessLevel, tenantId, localizer);
     }
 
     /// <summary>
@@ -157,7 +165,12 @@ public sealed partial class SubscriptionStatusMiddleware(
             response.Headers[HeaderDaysRemaining] = status.DaysRemaining.Value.ToString();
     }
 
-    private async Task EnforceAccessPolicyAsync(HttpContext context, AccessLevel accessLevel, int tenantId)
+    private async Task EnforceAccessPolicyAsync(
+        HttpContext context,
+        AccessLevel accessLevel,
+        int tenantId,
+        ILocalizer localizer
+    )
     {
         switch (accessLevel)
         {
@@ -178,7 +191,8 @@ public sealed partial class SubscriptionStatusMiddleware(
                         context,
                         StatusCodes.Status403Forbidden,
                         "Subscription.Suspended.WriteAttempt",
-                        "Write operations are not allowed for suspended subscriptions."
+                        "Write operations are not allowed for suspended subscriptions.",
+                        localizer
                     );
                 }
                 break;
@@ -190,7 +204,8 @@ public sealed partial class SubscriptionStatusMiddleware(
                     context,
                     StatusCodes.Status402PaymentRequired,
                     "Subscription.Inactive",
-                    "Active subscription required to access this resource."
+                    "Active subscription required to access this resource.",
+                    localizer
                 );
                 break;
 
@@ -202,21 +217,29 @@ public sealed partial class SubscriptionStatusMiddleware(
                     context,
                     StatusCodes.Status403Forbidden,
                     "Subscription.AccessDenied",
-                    "Access denied due to unhandled subscription access level."
+                    "Access denied due to unhandled subscription access level.",
+                    localizer
                 );
                 break;
         }
     }
 
-    private static async Task WriteErrorResponseAsync(HttpContext context, int statusCode, string title, string detail)
+    private static async Task WriteErrorResponseAsync(
+        HttpContext context,
+        int statusCode,
+        string code,
+        string detail,
+        ILocalizer localizer
+    )
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
 
         var response = new SubscriptionErrorResponse(
-            Title: title,
+            Title: code,
+            Code: code,
             Status: statusCode,
-            Detail: detail,
+            Detail: localizer[code, detail],
             Instance: context.Request.Path.Value ?? string.Empty
         );
 
@@ -236,6 +259,9 @@ public sealed partial class SubscriptionStatusMiddleware(
 
     private static bool IsReadOnlyPath(PathString path) =>
         ReadOnlyPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+
+    [LoggerMessage(LogLevel.Error, "Failed to retrieve subscription status for tenant {TenantId}")]
+    private static partial void LogSubscriptionStatusFetchFailed(ILogger logger, Exception exception, int tenantId);
 
     [LoggerMessage(
         LogLevel.Warning,

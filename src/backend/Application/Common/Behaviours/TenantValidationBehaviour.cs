@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Common.Exceptions;
+using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Common.Behaviours;
 
@@ -8,12 +8,10 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
-public sealed class TenantValidationBehaviour<TRequest, TResponse>(
-    ICurrentUser currentUser,
-    ILogger<TenantValidationBehaviour<TRequest, TResponse>> logger
-) : IPipelineBehavior<TRequest, TResponse>
+public sealed class TenantValidationBehaviour<TRequest, TResponse>(ICurrentUser currentUser)
+    : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
-    where TResponse : class
+    where TResponse : IOperationResult
 {
     public async Task<TResponse> Handle(
         TRequest request,
@@ -35,16 +33,7 @@ public sealed class TenantValidationBehaviour<TRequest, TResponse>(
         // Should never happen in normal flow (auth should set TenantId)
         if (!tenantId.HasValue)
         {
-            // Log detailed diagnostic information server-side for debugging
-            logger.LogError(
-                "Tenant context missing for tenant-scoped operation. Request type: {RequestType}, User: {UserId}",
-                typeof(TRequest).Name,
-                currentUser.UserId
-            );
-
-            // HTTP 403 Forbidden — the user is authenticated but lacks tenant context (authorization failure).
-            // UnauthorizedAccessException maps to 401; ForbiddenAccessException correctly maps to 403.
-            throw new ForbiddenAccessException("Tenant context is required for this operation.");
+            return (TResponse)TResponse.CreateFailure(TenantErrors.MissingContext);
         }
 
         return await next(cancellationToken);

@@ -42,6 +42,9 @@ public static class SecurityExtensions
         // In Minimal APIs, routing is handled implicitly; these must be called before endpoint mapping.
         app.UseAuthentication();
 
+        // Enrich Serilog LogContext with UserId/TenantId for every authenticated request.
+        app.UseMiddleware<LogContextMiddleware>();
+
         // Subscription status middleware (after authentication, before authorization)
         app.UseMiddleware<SubscriptionStatusMiddleware>();
 

@@ -38,7 +38,7 @@ internal sealed class CreateStoreCommandHandler(
         // SuperAdmin cannot create stores (they don't have a tenant)
         if (currentUser.IsSuperAdmin)
         {
-            return Result.Failure<int>(StoreErrors.SuperAdminCannotCreateStore);
+            return Result.Failure<int>(StoreErrors.SuperAdminForbidden);
         }
 
         // Check subscription limit
@@ -53,7 +53,7 @@ internal sealed class CreateStoreCommandHandler(
 
         if (nameExists)
         {
-            return Result.Failure<int>(StoreErrors.CreateNameAlreadyExists(request.Name));
+            return Result.Failure<int>(StoreErrors.NameAlreadyExists(request.Name));
         }
 
         // Create store entity

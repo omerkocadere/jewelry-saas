@@ -11,6 +11,8 @@ public interface IOperationResult
 
 public class Result : IOperationResult
 {
+    private readonly Error _error;
+
     protected Result(bool isSuccess, Error error)
     {
         if (isSuccess && error != Error.None || !isSuccess && error == Error.None)
@@ -19,12 +21,14 @@ public class Result : IOperationResult
         }
 
         IsSuccess = isSuccess;
-        Error = error;
+        _error = error;
     }
 
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;
-    public Error Error { get; }
+
+    public Error Error =>
+        IsSuccess ? throw new InvalidOperationException("Cannot access Error on a successful result.") : _error;
 
     public static Result Success() => new(true, Error.None);
 
@@ -42,10 +46,18 @@ public class Result : IOperationResult
     public static IOperationResult CreateFailure(Error error) => Failure(error);
 }
 
-public class Result<TValue>(TValue? value, bool isSuccess, Error error) : Result(isSuccess, error), IOperationResult
+public class Result<TValue> : Result, IOperationResult
 {
+    private readonly TValue? _value;
+
+    internal Result(TValue? value, bool isSuccess, Error error)
+        : base(isSuccess, error)
+    {
+        _value = value;
+    }
+
     public TValue Value =>
-        IsSuccess ? value! : throw new InvalidOperationException("The value of a failure result can't be accessed.");
+        IsSuccess ? _value! : throw new InvalidOperationException("The value of a failure result can't be accessed.");
 
     public static implicit operator Result<TValue>(TValue? value) =>
         value is not null ? Success(value) : Failure<TValue>(Error.NullValue);
