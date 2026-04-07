@@ -93,6 +93,8 @@
   "errors.networkDetail": "Cannot reach the server.",
   "errors.unexpectedError": "An unexpected error occurred.",
   "errors.error": "Error",
+  "errors.serviceUnavailable": "Service Unavailable",
+  "errors.serviceUnavailableDetail": "A dependent service is temporarily unavailable. Please try again later.",
 
   "routes.cacheManagement": "Cache Management",
   "routes.categoryMargins": "Category Profit Margins",

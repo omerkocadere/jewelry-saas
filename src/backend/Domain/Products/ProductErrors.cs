@@ -63,7 +63,7 @@ public static class ProductErrors
         );
 
     public static Error ImageDeletionPartialFailure(int failedCount, int totalCount) =>
-        Error.Problem(
+        Error.Failure(
             "Product.Update.ImageDeletionPartialFailure",
             "Image deletion failed: {0} of {1} image(s) could not be deleted. Operation cancelled.",
             failedCount,

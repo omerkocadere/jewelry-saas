@@ -18,15 +18,13 @@ public sealed class GlobalExceptionHandler(
     {
         var path = httpContext.Request.Path;
         var traceId = httpContext.TraceIdentifier;
-        var innerException = exception.InnerException?.ToString();
 
         logger.LogError(
             exception,
-            "KuyumSmart unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceIdentifier: {TraceId}, InnerException: {InnerException}",
+            "KuyumSmart unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceIdentifier: {TraceId}",
             exception.GetType().Name,
             path,
-            traceId,
-            innerException
+            traceId
         );
 
         var showStackTrace = env.IsDevelopment();

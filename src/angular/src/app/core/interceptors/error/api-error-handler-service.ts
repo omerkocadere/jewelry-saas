@@ -100,7 +100,11 @@ export class ApiErrorHandlerService {
         break;
 
       case HttpStatusCode.ServiceUnavailable: // 503
-        // Specific logic or ignore
+        this.dialog.show(
+          this.#t('errors.serviceUnavailable'),
+          detail || this.#t('errors.serviceUnavailableDetail'),
+          'warn',
+        );
         break;
 
       default:

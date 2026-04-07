@@ -31,12 +31,12 @@ public static class ImpersonationErrors
         "The target user does not belong to a tenant."
     );
 
-    public static readonly Error TokenGenerationFailed = Error.Problem(
+    public static readonly Error TokenGenerationFailed = Error.Failure(
         "Impersonation.Token.GenerationFailed",
         "Authentication token could not be generated."
     );
 
-    public static readonly Error PrincipalCreationFailed = Error.Problem(
+    public static readonly Error PrincipalCreationFailed = Error.Failure(
         "Impersonation.Principal.CreationFailed",
         "User claims principal could not be created."
     );

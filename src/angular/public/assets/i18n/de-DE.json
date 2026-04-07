@@ -93,6 +93,8 @@
   "errors.networkDetail": "Der Server ist nicht erreichbar.",
   "errors.unexpectedError": "Ein unerwarteter Fehler ist aufgetreten.",
   "errors.error": "Fehler",
+  "errors.serviceUnavailable": "Dienst vorübergehend nicht verfügbar",
+  "errors.serviceUnavailableDetail": "Ein abhängiger Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
 
   "routes.cacheManagement": "Cache-Verwaltung",
   "routes.categoryMargins": "Kategorie-Gewinnmargen",

@@ -67,4 +67,10 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
 
     public static Error Forbidden(string code, string developerMessage, params ReadOnlySpan<object> parameters) =>
         Create(code, developerMessage, ErrorType.Forbidden, parameters);
+
+    public static Error ServiceUnavailable(
+        string code,
+        string developerMessage,
+        params ReadOnlySpan<object> parameters
+    ) => Create(code, developerMessage, ErrorType.ServiceUnavailable, parameters);
 }

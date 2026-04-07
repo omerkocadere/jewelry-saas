@@ -9,4 +9,5 @@ public enum ErrorType
     Conflict = 4,
     Unauthorized = 5,
     Forbidden = 6,
+    ServiceUnavailable = 7,
 }

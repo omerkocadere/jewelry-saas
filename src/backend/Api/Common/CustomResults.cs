@@ -54,6 +54,8 @@ public static class CustomResults
             ErrorType.Conflict => "Conflict",
             ErrorType.Unauthorized => "Unauthorized",
             ErrorType.Forbidden => "Forbidden",
+            ErrorType.ServiceUnavailable => "Service Unavailable",
+            ErrorType.Failure => "Internal Server Error",
             _ => "Internal Server Error",
         };
 
@@ -67,6 +69,8 @@ public static class CustomResults
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            ErrorType.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
+            ErrorType.Failure => StatusCodes.Status500InternalServerError,
             _ => StatusCodes.Status500InternalServerError,
         };
 

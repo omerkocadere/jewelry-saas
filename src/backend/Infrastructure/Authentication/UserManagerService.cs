@@ -529,7 +529,7 @@ internal sealed class UserManagerService(
         var first = identityErrors.FirstOrDefault();
         return first is not null
             ? Error.Validation($"Identity.{first.Code}", first.Description)
-            : Error.Problem("Identity.UnknownError", "An unknown identity error occurred.");
+            : Error.Failure("Identity.UnknownError", "An unknown identity error occurred.");
     }
 
     private static string FormatErrors(IEnumerable<IdentityError> errors) =>

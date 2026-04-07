@@ -92,7 +92,9 @@
   "errors.networkError": "Bağlantı Hatası",
   "errors.networkDetail": "Sunucuya ulaşılamıyor.",
   "errors.unexpectedError": "Beklenmedik bir hata oluştu.",
-  "errors.error": "Hata"
+  "errors.error": "Hata",
+  "errors.serviceUnavailable": "Servis Geçici Olarak Kullanılamıyor",
+  "errors.serviceUnavailableDetail": "Bağımlı bir servis geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
 
   "routes.cacheManagement": "Önbellek Yönetimi",
   "routes.categoryMargins": "Kategori Kar Marjları",

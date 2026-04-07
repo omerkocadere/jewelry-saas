@@ -17,7 +17,7 @@ public static class UserErrors
         "A user with this username already exists."
     );
 
-    public static readonly Error RegistrationFailed = Error.Problem(
+    public static readonly Error RegistrationFailed = Error.Failure(
         "User.Register.Failed",
         "User registration failed. Please check your information and try again."
     );
@@ -69,7 +69,7 @@ public static class UserErrors
         "Refresh token has expired. Please log in again."
     );
 
-    public static readonly Error TokenGenerationFailed = Error.Problem(
+    public static readonly Error TokenGenerationFailed = Error.Failure(
         "User.Token.GenerationFailed",
         "Authentication token could not be generated."
     );
@@ -81,17 +81,17 @@ public static class UserErrors
             : Error.NotFound("User.Get.NotFound", "User not found.");
 
     // Password errors
-    public static readonly Error PasswordResetFailed = Error.Problem(
+    public static readonly Error PasswordResetFailed = Error.Failure(
         "User.Password.ResetFailed",
         "Password reset failed. Please try again."
     );
 
-    public static readonly Error AdminPasswordResetFailed = Error.Problem(
+    public static readonly Error AdminPasswordResetFailed = Error.Failure(
         "User.Password.AdminResetFailed",
         "Password reset by admin failed."
     );
 
-    public static readonly Error PasswordChangeFailed = Error.Problem(
+    public static readonly Error PasswordChangeFailed = Error.Failure(
         "User.Password.ChangeFailed",
         "Password change failed. Please make sure your current password is correct."
     );
@@ -102,7 +102,7 @@ public static class UserErrors
     );
 
     // Profile update errors
-    public static readonly Error UpdateFailed = Error.Problem(
+    public static readonly Error UpdateFailed = Error.Failure(
         "User.Update.Failed",
         "User profile could not be updated."
     );
@@ -123,18 +123,18 @@ public static class UserErrors
         "The specified role was not found."
     );
 
-    public static readonly Error RoleAssignmentFailed = Error.Problem(
+    public static readonly Error RoleAssignmentFailed = Error.Failure(
         "User.Role.AssignmentFailed",
         "Role could not be assigned to the user."
     );
 
-    public static readonly Error RoleRemovalFailed = Error.Problem(
+    public static readonly Error RoleRemovalFailed = Error.Failure(
         "User.Role.RemovalFailed",
         "Role could not be removed from the user."
     );
 
     // Email confirmation errors
-    public static readonly Error EmailConfirmationFailed = Error.Problem(
+    public static readonly Error EmailConfirmationFailed = Error.Failure(
         "User.Email.ConfirmationFailed",
         "Email confirmation failed. The link may have expired."
     );

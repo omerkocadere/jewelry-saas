@@ -36,12 +36,12 @@ internal static class S3ImageErrors
         "Image processing failed. Please try again."
     );
 
-    public static readonly Error UploadFailed = Error.Failure(
+    public static readonly Error UploadFailed = Error.ServiceUnavailable(
         "Image.Upload.Failed",
         "Image upload failed. Please try again."
     );
 
-    public static readonly Error DeletionFailed = Error.Failure(
+    public static readonly Error DeletionFailed = Error.ServiceUnavailable(
         "Image.Delete.Failed",
         "Image deletion failed. Please try again."
     );

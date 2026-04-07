@@ -62,7 +62,23 @@ app.UseExceptionHandling();
 app.UseOpenApiWithSecurity();
 
 // 3. Request logging - early in pipeline for complete request/response logging
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    // Suppress health check noise to Debug, preserve Error for 5xx, default to Information.
+    options.GetLevel = static (httpContext, _, ex) =>
+    {
+        if (
+            httpContext.Request.Path.StartsWithSegments("/healthz")
+            || httpContext.Request.Path.StartsWithSegments("/readyz")
+        )
+            return Serilog.Events.LogEventLevel.Debug;
+
+        if (ex is not null || httpContext.Response.StatusCode >= 500)
+            return Serilog.Events.LogEventLevel.Error;
+
+        return Serilog.Events.LogEventLevel.Information;
+    };
+});
 
 // 4. HTTPS redirection - before components that consume the URL
 app.UseHttpsRedirection();

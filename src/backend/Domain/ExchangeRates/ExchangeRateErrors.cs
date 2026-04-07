@@ -10,7 +10,7 @@ public static class ExchangeRateErrors
     /// (Harem data is stale or anomalous, and no valid Altinkaynak fallback is available —
     /// <see cref="KuyumSmart.Application.ExchangeRates.GetStatus.RateItem.Price"/> is null).
     /// </summary>
-    public static readonly Error InvalidData = Error.Problem(
+    public static readonly Error InvalidData = Error.ServiceUnavailable(
         "ExchangeRate.Query.InvalidData",
         "No operationally valid gold exchange rate is available right now."
     );
@@ -18,7 +18,7 @@ public static class ExchangeRateErrors
     /// <summary>
     /// Gold rate is unavailable at query time — products cannot be sorted by price.
     /// </summary>
-    public static readonly Error GoldRateUnavailable = Error.Problem(
+    public static readonly Error GoldRateUnavailable = Error.ServiceUnavailable(
         "ExchangeRate.Query.GoldRateUnavailable",
         "Gold exchange rate is currently unavailable. Price sort cannot be applied."
     );
