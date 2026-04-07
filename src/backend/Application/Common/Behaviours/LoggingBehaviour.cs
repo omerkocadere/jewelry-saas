@@ -19,41 +19,62 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
 
         var result = await next(cancellationToken);
 
-        if (result.IsSuccess)
+        switch (result)
         {
-            LogCompletedRequest(logger, requestName);
-        }
-        else if (result.Error.ValidationErrors is not null)
-        {
-            LogCompletedRequestWithValidationError(logger, requestName, result.Error.ValidationErrors.Count);
-        }
-        else if (result.Error.Type is ErrorType.Failure or ErrorType.ServiceUnavailable)
-        {
-            LogCompletedRequestWithSystemError(logger, requestName, result.Error.Code, result.Error.DeveloperMessage);
-        }
-        else
-        {
-            LogCompletedRequestWithError(logger, requestName, result.Error.Code, result.Error.DeveloperMessage);
+            case { IsSuccess: true }:
+                LogCompletedRequest(logger, requestName);
+                break;
+            case { Error.ValidationErrors: not null }:
+                LogCompletedRequestWithValidationError(logger, requestName, result.Error.ValidationErrors.Count);
+                break;
+            case { Error.Type: ErrorType.Failure or ErrorType.ServiceUnavailable }:
+                LogCompletedRequestWithSystemError(
+                    logger,
+                    requestName,
+                    result.Error.Code,
+                    result.Error.DeveloperMessage
+                );
+                break;
+            case { Error.Type: ErrorType.Forbidden }:
+                LogCompletedRequestForbidden(logger, requestName, result.Error.Code, result.Error.DeveloperMessage);
+                break;
+            default:
+                // Problem, NotFound, Conflict, Unauthorized — expected domain outcomes
+                LogCompletedRequestWithInformation(
+                    logger,
+                    requestName,
+                    result.Error.Code,
+                    result.Error.DeveloperMessage
+                );
+                break;
         }
 
         return result;
     }
 
-    [LoggerMessage(LogLevel.Information, "Processing request: {RequestName} (UserId: {UserId}, TenantId: {TenantId})")]
+    [LoggerMessage(LogLevel.Debug, "Processing request: {RequestName} (UserId: {UserId}, TenantId: {TenantId})")]
     private static partial void LogProcessingRequest(ILogger logger, string requestName, int? userId, int? tenantId);
 
-    [LoggerMessage(LogLevel.Information, "Completed request {RequestName}")]
+    [LoggerMessage(LogLevel.Debug, "Completed request {RequestName}")]
     private static partial void LogCompletedRequest(ILogger logger, string requestName);
 
-    [LoggerMessage(LogLevel.Warning, "Completed request {RequestName} with {FieldCount} invalid field(s)")]
+    [LoggerMessage(LogLevel.Information, "Completed request {RequestName} with {FieldCount} invalid field(s)")]
     private static partial void LogCompletedRequestWithValidationError(
         ILogger logger,
         string requestName,
         int fieldCount
     );
 
-    [LoggerMessage(LogLevel.Warning, "Completed request {RequestName} with error {ErrorCode}: {ErrorDescription}")]
-    private static partial void LogCompletedRequestWithError(
+    [LoggerMessage(LogLevel.Information, "Completed request {RequestName}: {ErrorCode} — {ErrorDescription}")]
+    private static partial void LogCompletedRequestWithInformation(
+        ILogger logger,
+        string requestName,
+        string errorCode,
+        string errorDescription
+    );
+
+    [LoggerMessage(LogLevel.Warning, "Completed request {RequestName} — forbidden: {ErrorCode}: {ErrorDescription}")]
+    private static partial void LogCompletedRequestForbidden(
         ILogger logger,
         string requestName,
         string errorCode,

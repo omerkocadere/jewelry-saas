@@ -113,7 +113,7 @@ public sealed class SubscriptionLimitService(
             ? null
             : $"Maksimum {resourceTypeTr} limitine ulaşıldı ({maxLimit}). Planınızı yükseltin.";
 
-        logger.LogInformation(
+        logger.LogDebug(
             "Limit check for {ResourceType}: Current={Current}, Limit={Limit}, Allowed={Allowed}",
             resourceType,
             currentCount,

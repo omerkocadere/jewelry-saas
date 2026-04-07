@@ -26,6 +26,6 @@ public sealed partial class InvalidateSubscriptionCache(
     [LoggerMessage(Level = LogLevel.Debug, Message = "Invalidating subscription cache for tenant {TenantId}")]
     private static partial void LogInvalidatingSubscriptionCache(ILogger logger, int tenantId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to invalidate subscription cache for tenant {TenantId}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to invalidate subscription cache for tenant {TenantId}")]
     private static partial void LogCacheInvalidationFailed(ILogger logger, Exception ex, int tenantId);
 }

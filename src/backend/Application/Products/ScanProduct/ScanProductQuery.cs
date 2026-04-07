@@ -19,8 +19,7 @@ internal sealed class ScanProductQueryHandler(
     IExchangeRateService exchangeRateService,
     ICloudFrontSigningService cfSigningService,
     ICurrentUser currentUser,
-    ILocalizer localizer,
-    ILogger<ScanProductQueryHandler> logger
+    ILocalizer localizer
 ) : IQueryHandler<ScanProductQuery, ProductDto>
 {
     public async Task<Result<ProductDto>> Handle(ScanProductQuery request, CancellationToken cancellationToken)
@@ -121,14 +120,7 @@ internal sealed class ScanProductQueryHandler(
             .FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
-        {
-            logger.LogInformation(
-                "Custom barcode '{Barcode}' not found for tenant {TenantId}",
-                barcode,
-                currentUser.TenantId
-            );
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
-        }
 
         await EnrichDtoAsync(dto, cancellationToken);
         dto.IsOwner = true;

@@ -2,7 +2,7 @@ using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common.Services;
 
-public sealed class SubscriptionStatusChangeNotifier(
+public sealed partial class SubscriptionStatusChangeNotifier(
     IPublisher publisher,
     ILogger<SubscriptionStatusChangeNotifier> logger
 ) : ISubscriptionStatusChangeNotifier
@@ -17,11 +17,13 @@ public sealed class SubscriptionStatusChangeNotifier(
         }
         catch (Exception ex)
         {
-            logger.LogError(
-                ex,
-                "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after subscription state changed",
-                tenantId
-            );
+            LogPublishFailed(logger, ex, tenantId);
         }
     }
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Failed to publish SubscriptionStatusChangedEvent for Tenant {TenantId} after subscription state changed"
+    )]
+    private static partial void LogPublishFailed(ILogger logger, Exception ex, int tenantId);
 }
