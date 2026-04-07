@@ -38,7 +38,8 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
         var tenantId = currentUser.TenantId;
 
         // Defense-in-depth: tenant-scoped query without TenantId → skip caching entirely.
-        // TenantValidationBehaviour runs after this behavior and will return Forbidden, but we skip the cache here as a precaution.
+        // TenantValidationBehaviour runs before this behavior in the pipeline and will return Forbidden,
+        // but we skip the cache here as a precaution against future pipeline reordering.
         if (isTenantScoped && !tenantId.HasValue)
         {
             LogSkippingCacheDueToMissingTenant(typeof(TRequest).Name);
@@ -46,17 +47,14 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
         }
 
         // Prefix key and tags with tenant context when the query is tenant-scoped.
-        string PrefixTag(string tag) => isTenantScoped ? CacheTags.ForTenant(tenantId!.Value, tag) : tag;
+        string PrefixTag(string tag) => isTenantScoped ? CacheTags.ForTenant(tenantId.GetValueOrDefault(), tag) : tag;
 
         var cacheKey = PrefixTag(cacheableQuery.CacheKey);
 
         // Build effective tags: tenant-prefixed query tags + always include "all" for global clear.
-        List<string> effectiveTags = [CacheTags.All];
-
-        if (cacheableQuery.Tags is { Count: > 0 } queryTags)
-        {
-            effectiveTags.AddRange(queryTags.Select(PrefixTag));
-        }
+        IReadOnlyCollection<string> effectiveTags = cacheableQuery.Tags is { Count: > 0 } queryTags
+            ? [CacheTags.All, .. queryTags.Select(PrefixTag)]
+            : [CacheTags.All];
 
         try
         {

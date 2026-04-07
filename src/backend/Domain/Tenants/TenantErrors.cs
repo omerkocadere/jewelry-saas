@@ -16,7 +16,7 @@ public static class TenantErrors
     );
 
     // ============================================================
-    // Create Errors
+    // Access Errors
     // ============================================================
 
     public static readonly Error MissingContext = Error.Forbidden(

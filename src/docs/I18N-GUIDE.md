@@ -290,11 +290,11 @@ static async Task<IResult> GetProduct(int id, IMediator mediator)
 
 `CustomResults.Problem()` builds a standard `ProblemDetails` response (RFC 9457 compliant):
 
-- **`title`**: Human-readable, localized category label derived from `ErrorType` (e.g., `"Not Found"`, `"Conflict"`) — looked up via `Error.Type.*` keys in `AppTranslations.{lang}.json`
+- **`title`**: Human-readable English category label derived from `ErrorType` (e.g., `"Not Found"`, `"Conflict"`) — hardcoded in `GetTitle()`, **not** looked up from translation files
 - **`detail`**: Localized error-specific message via `_localizer[error]` (falls back to `DeveloperMessage`)
-- **`status`**: HTTP status code mapped from `ErrorType` (400/404/409/401/403/500)
-- **`extensions.code`**: The machine-readable `Error.Code` (e.g., `"Product.GetById.NotFound"`) — use this for control-flow decisions in the frontend
-- **`extensions.errors`**: For `ValidationError` only — array of `{ Code, Message }` (one per failed field)
+- **`status`**: HTTP status code mapped from `ErrorType` (400/404/409/401/403/500/503)
+- **`code`**: The machine-readable `Error.Code` (e.g., `"Product.Get.NotFound"`) — top-level extension, use this for control-flow decisions in the frontend
+- **`errors`**: For `Error.FieldValidation()` only — standard `HttpValidationProblemDetails` dictionary keyed by field name (emitted via `Results.ValidationProblem`, which also includes the `code` extension)
 
 ---
 
