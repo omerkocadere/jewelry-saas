@@ -21,19 +21,9 @@ public static class ImpersonationErrors
         "The target user for impersonation was not found."
     );
 
-    public static readonly Error UserDeleted = Error.Forbidden(
-        "Impersonation.Target.Deleted",
-        "Cannot impersonate a deleted user."
-    );
-
     public static readonly Error UserHasNoTenant = Error.Forbidden(
         "Impersonation.Target.NoTenant",
         "The target user does not belong to a tenant."
-    );
-
-    public static readonly Error TokenGenerationFailed = Error.Failure(
-        "Impersonation.Token.GenerationFailed",
-        "Authentication token could not be generated."
     );
 
     public static readonly Error PrincipalCreationFailed = Error.Failure(
