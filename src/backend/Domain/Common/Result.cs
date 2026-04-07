@@ -27,8 +27,7 @@ public class Result : IOperationResult
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;
 
-    public Error Error =>
-        IsSuccess ? throw new InvalidOperationException("Cannot access Error on a successful result.") : _error;
+    public Error Error => IsSuccess ? Error.None : _error;
 
     public static Result Success() => new(true, Error.None);
 
