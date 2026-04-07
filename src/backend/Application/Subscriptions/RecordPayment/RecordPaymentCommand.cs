@@ -21,7 +21,7 @@ public sealed record RecordPaymentCommand(
     string? Notes = null
 ) : ICommand<int>;
 
-public sealed class RecordPaymentCommandHandler(
+public sealed partial class RecordPaymentCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> options,
     ISubscriptionStatusChangeNotifier statusChangeNotifier,
@@ -111,13 +111,7 @@ public sealed class RecordPaymentCommandHandler(
 
             payment.Notes ??= $"{request.PeriodCount}x {subscription.BillingCycle} period(s)";
 
-            logger.LogInformation(
-                "Payment recorded: Tenant {TenantId}, Amount {Amount}, Period {PeriodStart} - {PeriodEnd}",
-                request.TenantId,
-                request.Amount,
-                newPeriod.PeriodStart,
-                newPeriod.PeriodEnd
-            );
+            LogPaymentRecorded(request.TenantId, request.Amount, newPeriod.PeriodStart, newPeriod.PeriodEnd);
         }
         else
         {
@@ -135,11 +129,7 @@ public sealed class RecordPaymentCommandHandler(
 
             payment.Period = latestPeriod;
 
-            logger.LogInformation(
-                "Supplementary payment recorded: Tenant {TenantId}, Amount {Amount}",
-                request.TenantId,
-                request.Amount
-            );
+            LogSupplementaryPaymentRecorded(request.TenantId, request.Amount);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -148,4 +138,13 @@ public sealed class RecordPaymentCommandHandler(
 
         return Result.Success(payment.Id);
     }
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "Payment recorded: Tenant {TenantId}, Amount {Amount}, Period {PeriodStart} - {PeriodEnd}"
+    )]
+    private partial void LogPaymentRecorded(int tenantId, decimal amount, DateOnly periodStart, DateOnly periodEnd);
+
+    [LoggerMessage(LogLevel.Information, "Supplementary payment recorded: Tenant {TenantId}, Amount {Amount}")]
+    private partial void LogSupplementaryPaymentRecorded(int tenantId, decimal amount);
 }

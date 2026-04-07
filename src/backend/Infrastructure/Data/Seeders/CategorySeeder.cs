@@ -6,19 +6,19 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// <summary>
 /// Seeds default jewelry categories with profit margins.
 /// </summary>
-public static class CategorySeeder
+public static partial class CategorySeeder
 {
     /// <summary>
     /// Seeds 5 default jewelry categories if they don't already exist.
     /// </summary>
     public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
     {
-        logger.LogInformation("Seeding categories...");
+        LogSeedingCategories(logger);
 
         // Check if categories already exist
         if (await context.Categories.AnyAsync())
         {
-            logger.LogInformation("Categories already seeded. Skipping.");
+            LogCategoriesAlreadySeeded(logger);
             return;
         }
 
@@ -64,6 +64,15 @@ public static class CategorySeeder
         context.Categories.AddRange(categories);
         await context.SaveChangesAsync();
 
-        logger.LogInformation("Successfully seeded {Count} categories", categories.Count);
+        LogCategoriesSeeded(logger, categories.Count);
     }
+
+    [LoggerMessage(LogLevel.Information, "Seeding categories...")]
+    private static partial void LogSeedingCategories(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Categories already seeded. Skipping.")]
+    private static partial void LogCategoriesAlreadySeeded(ILogger logger);
+
+    [LoggerMessage(LogLevel.Information, "Successfully seeded {Count} categories")]
+    private static partial void LogCategoriesSeeded(ILogger logger, int count);
 }

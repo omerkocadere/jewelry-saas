@@ -105,7 +105,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to retrieve subscription status for tenant {TenantId}", tenantId);
+            LogSubscriptionStatusFetchFailed(logger, ex, tenantId);
         }
 
         // 4. Always append status headers for the frontend SubscriptionStore (when available).
@@ -259,6 +259,9 @@ public sealed partial class SubscriptionStatusMiddleware(
 
     private static bool IsReadOnlyPath(PathString path) =>
         ReadOnlyPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+
+    [LoggerMessage(LogLevel.Error, "Failed to retrieve subscription status for tenant {TenantId}")]
+    private static partial void LogSubscriptionStatusFetchFailed(ILogger logger, Exception exception, int tenantId);
 
     [LoggerMessage(
         LogLevel.Warning,

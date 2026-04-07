@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Common.Services;
 /// directly when the caller needs to react to partial failures (e.g., UpdateProduct).</para>
 /// <para><b>Pattern:</b> DB commit first → call this → failures queued for background retry.</para>
 /// </remarks>
-internal sealed class ImageCleanupOrchestrator(
+internal sealed partial class ImageCleanupOrchestrator(
     IS3ImageService s3Service,
     IApplicationDbContext context,
     ILogger<ImageCleanupOrchestrator> logger
@@ -32,11 +32,7 @@ internal sealed class ImageCleanupOrchestrator(
             {
                 if (batchResult.Value.SuccessfulKeys.Count > 0)
                 {
-                    logger.LogInformation(
-                        "{Context}: deleted {Count} images from S3",
-                        operationContext,
-                        batchResult.Value.SuccessfulKeys.Count
-                    );
+                    LogImagesDeleted(operationContext, batchResult.Value.SuccessfulKeys.Count);
                 }
 
                 if (batchResult.Value.FailedKeys.Count > 0)
@@ -44,22 +40,12 @@ internal sealed class ImageCleanupOrchestrator(
                     var failedKeys = batchResult.Value.FailedKeys;
                     await QueueForRetryAsync(failedKeys);
 
-                    logger.LogWarning(
-                        "{Context}: {FailedCount}/{TotalCount} images failed S3 deletion. Queued for retry.",
-                        operationContext,
-                        failedKeys.Count,
-                        imageKeys.Count
-                    );
+                    LogImagesDeletionPartiallyFailed(operationContext, failedKeys.Count, imageKeys.Count);
                 }
             }
             else
             {
-                logger.LogError(
-                    "{Context}: S3 batch delete failed: {Error}. Queuing all {Count} images for retry.",
-                    operationContext,
-                    batchResult.Error.DeveloperMessage,
-                    imageKeys.Count
-                );
+                LogS3BatchDeleteFailed(operationContext, batchResult.Error.DeveloperMessage, imageKeys.Count);
 
                 await QueueForRetryAsync([
                     .. imageKeys.Select(key => new S3DeleteError
@@ -76,12 +62,7 @@ internal sealed class ImageCleanupOrchestrator(
             // Post-commit cleanup is best-effort. The DB transaction already succeeded —
             // images become orphaned S3 objects (storage cost only, no data integrity risk).
             // A future reconciliation job can detect and clean these.
-            logger.LogError(
-                ex,
-                "{Context}: S3 cleanup failed for {Count} images. Images may be orphaned.",
-                operationContext,
-                imageKeys.Count
-            );
+            LogS3CleanupException(ex, operationContext, imageKeys.Count);
         }
     }
 
@@ -112,4 +93,19 @@ internal sealed class ImageCleanupOrchestrator(
         var segments = imageKey.Split('/');
         return segments.Length >= 4 && int.TryParse(segments[2], out var productId) ? productId : 0;
     }
+
+    [LoggerMessage(LogLevel.Information, "{Context}: deleted {Count} images from S3")]
+    private partial void LogImagesDeleted(string context, int count);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "{Context}: {FailedCount}/{TotalCount} images failed S3 deletion. Queued for retry."
+    )]
+    private partial void LogImagesDeletionPartiallyFailed(string context, int failedCount, int totalCount);
+
+    [LoggerMessage(LogLevel.Error, "{Context}: S3 batch delete failed: {Error}. Queuing all {Count} images for retry.")]
+    private partial void LogS3BatchDeleteFailed(string context, string error, int count);
+
+    [LoggerMessage(LogLevel.Error, "{Context}: S3 cleanup failed for {Count} images. Images may be orphaned.")]
+    private partial void LogS3CleanupException(Exception exception, string context, int count);
 }

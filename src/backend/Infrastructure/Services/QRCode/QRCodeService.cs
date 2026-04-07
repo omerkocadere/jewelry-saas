@@ -45,7 +45,7 @@ namespace KuyumSmart.Infrastructure.Services.QRCode;
 /// </remarks>
 /// <param name="logger">Logger for diagnostics and error tracking.</param>
 /// <exception cref="ArgumentNullException">Thrown if logger is null.</exception>
-public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
+public partial class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
 {
     // QR code capacity limits: Version 40, ECCLevel.L (7% correction) — binary mode maximum.
     // ECCLevel.L: 2953 bytes. ECCLevel.M would reduce this to 2331.
@@ -87,21 +87,23 @@ public class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeService
             using var qrCode = new PngByteQRCode(qrCodeData);
             var pngBytes = qrCode.GetGraphic(pixelsPerModule: ppm);
 
-            logger.LogTrace(
-                "Generated QR code for URL: {Url} (Size: {Size}px, Modules: {Modules}, PPM: {PPM}, PNG: {PngSize} bytes)",
-                url,
-                pixelSize,
-                qrCodeData.ModuleMatrix.Count,
-                ppm,
-                pngBytes.Length
-            );
+            LogQRCodeGenerated(url, pixelSize, qrCodeData.ModuleMatrix.Count, ppm, pngBytes.Length);
 
             return Task.FromResult(Result.Success(pngBytes));
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to generate QR code for URL: {Url}", url);
+            LogQRCodeGenerationFailed(ex, url);
             return Task.FromResult(Result.Failure<byte[]>(QRCodeErrors.GenerationFailed));
         }
     }
+
+    [LoggerMessage(
+        LogLevel.Trace,
+        "Generated QR code for URL: {Url} (Size: {Size}px, Modules: {Modules}, PPM: {PPM}, PNG: {PngSize} bytes)"
+    )]
+    private partial void LogQRCodeGenerated(string url, int size, int modules, int ppm, int pngSize);
+
+    [LoggerMessage(LogLevel.Error, "Failed to generate QR code for URL: {Url}")]
+    private partial void LogQRCodeGenerationFailed(Exception exception, string url);
 }

@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Common.Behaviours;
 /// <para><b>Global tag</b>: Every cached entry receives the <see cref="CacheTags.All"/> tag,
 /// enabling SuperAdmin to clear the entire cache via <c>RemoveByTagAsync("all")</c>.</para>
 /// </remarks>
-public sealed class CachingBehaviour<TRequest, TResponse>(
+public sealed partial class CachingBehaviour<TRequest, TResponse>(
     ICacheService cacheService,
     ICurrentUser currentUser,
     ILogger<CachingBehaviour<TRequest, TResponse>> logger
@@ -38,13 +38,10 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
         var tenantId = currentUser.TenantId;
 
         // Defense-in-depth: tenant-scoped query without TenantId → skip caching entirely.
-        // TenantValidationBehaviour should have caught this earlier, but we guard anyway.
+        // TenantValidationBehaviour runs after this behavior and will return Forbidden, but we skip the cache here as a precaution.
         if (isTenantScoped && !tenantId.HasValue)
         {
-            logger.LogError(
-                "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.",
-                typeof(TRequest).Name
-            );
+            LogSkippingCacheDueToMissingTenant(typeof(TRequest).Name);
             return await next(cancellationToken);
         }
 
@@ -94,6 +91,9 @@ public sealed class CachingBehaviour<TRequest, TResponse>(
     /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
     /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
     /// </remarks>
+    [LoggerMessage(LogLevel.Warning, "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.")]
+    private partial void LogSkippingCacheDueToMissingTenant(string queryType);
+
 #pragma warning disable S3871 // Intentionally private sentinel — never escapes this class
     private sealed class CacheSkipException(TResponse response) : Exception
 #pragma warning restore S3871

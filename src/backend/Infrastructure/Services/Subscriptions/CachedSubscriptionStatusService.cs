@@ -21,7 +21,7 @@ namespace KuyumSmart.Infrastructure.Services.Subscriptions;
 /// HybridCache provides built-in stampede protection: concurrent requests for the
 /// same key coalesce into a single DB fetch whose result is shared to all callers.
 /// </remarks>
-public sealed class CachedSubscriptionStatusService(
+public sealed partial class CachedSubscriptionStatusService(
     IApplicationDbContext dbContext,
     HybridCache cache,
     IOptions<SubscriptionOptions> subscriptionOptions,
@@ -46,7 +46,7 @@ public sealed class CachedSubscriptionStatusService(
             GetCacheKey(tenantId),
             async ct2 =>
             {
-                logger.LogDebug("Cache miss for tenant {TenantId}, fetching from database", tenantId);
+                LogCacheMiss(tenantId);
                 return await FetchFromDatabaseAsync(tenantId, ct2);
             },
             entryOptions,
@@ -57,7 +57,7 @@ public sealed class CachedSubscriptionStatusService(
     public async Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default)
     {
         await cache.RemoveAsync(GetCacheKey(tenantId), ct);
-        logger.LogInformation("Cache invalidated for tenant {TenantId}", tenantId);
+        LogCacheInvalidated(tenantId);
     }
 
     private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId, CancellationToken ct = default)
@@ -118,4 +118,10 @@ public sealed class CachedSubscriptionStatusService(
     }
 
     private static string GetCacheKey(int tenantId) => $"subscription:status:{tenantId}";
+
+    [LoggerMessage(LogLevel.Debug, "Cache miss for tenant {TenantId}, fetching from database")]
+    private partial void LogCacheMiss(int tenantId);
+
+    [LoggerMessage(LogLevel.Information, "Cache invalidated for tenant {TenantId}")]
+    private partial void LogCacheInvalidated(int tenantId);
 }

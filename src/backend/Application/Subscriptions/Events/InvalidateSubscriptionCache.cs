@@ -14,18 +14,18 @@ public sealed partial class InvalidateSubscriptionCache(
     {
         try
         {
-            LogInvalidatingSubscriptionCache(logger, notification.TenantId);
+            LogInvalidatingSubscriptionCache(notification.TenantId);
             await statusService.InvalidateCacheAsync(notification.TenantId, cancellationToken);
         }
         catch (Exception ex)
         {
-            LogCacheInvalidationFailed(logger, ex, notification.TenantId);
+            LogCacheInvalidationFailed(ex, notification.TenantId);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Invalidating subscription cache for tenant {TenantId}")]
-    private static partial void LogInvalidatingSubscriptionCache(ILogger logger, int tenantId);
+    [LoggerMessage(LogLevel.Debug, "Invalidating subscription cache for tenant {TenantId}")]
+    private partial void LogInvalidatingSubscriptionCache(int tenantId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to invalidate subscription cache for tenant {TenantId}")]
-    private static partial void LogCacheInvalidationFailed(ILogger logger, Exception ex, int tenantId);
+    [LoggerMessage(LogLevel.Warning, "Failed to invalidate subscription cache for tenant {TenantId}")]
+    private partial void LogCacheInvalidationFailed(Exception exception, int tenantId);
 }

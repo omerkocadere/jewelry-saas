@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Localization;
 /// from <c>AppTranslations.{culture}.json</c> using <see cref="System.Globalization.CultureInfo.CurrentUICulture"/>,
 /// which is set by the <c>UseRequestLocalization</c> middleware from the <c>Accept-Language</c> header.
 /// </summary>
-public class Localizer(IStringLocalizer<AppTranslations> localizer, ILogger<Localizer> logger) : ILocalizer
+public partial class Localizer(IStringLocalizer<AppTranslations> localizer, ILogger<Localizer> logger) : ILocalizer
 {
     /// <inheritdoc />
     public string this[Error error]
@@ -27,12 +27,7 @@ public class Localizer(IStringLocalizer<AppTranslations> localizer, ILogger<Loca
             }
             catch (FormatException ex)
             {
-                logger.LogWarning(
-                    ex,
-                    "Format template mismatch for error '{ErrorCode}'. Template: '{Template}'",
-                    error.Code,
-                    template
-                );
+                LogFormatMismatchForError(ex, error.Code, template);
                 return template;
             }
         }
@@ -69,8 +64,14 @@ public class Localizer(IStringLocalizer<AppTranslations> localizer, ILogger<Loca
         }
         catch (FormatException ex)
         {
-            logger.LogWarning(ex, "Format template mismatch for key '{Key}'", key);
+            LogFormatMismatchForKey(ex, key);
             return template;
         }
     }
+
+    [LoggerMessage(LogLevel.Warning, "Format template mismatch for error '{ErrorCode}'. Template: '{Template}'")]
+    private partial void LogFormatMismatchForError(Exception exception, string errorCode, string template);
+
+    [LoggerMessage(LogLevel.Warning, "Format template mismatch for key '{Key}'")]
+    private partial void LogFormatMismatchForKey(Exception exception, string key);
 }

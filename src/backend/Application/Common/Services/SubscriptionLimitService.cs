@@ -22,7 +22,7 @@ namespace KuyumSmart.Application.Common.Services;
 /// - Global soft-delete filter (!IsDeleted) is automatically applied
 /// </para>
 /// </remarks>
-public sealed class SubscriptionLimitService(
+public sealed partial class SubscriptionLimitService(
     IApplicationDbContext dbContext,
     ISubscriptionStatusService statusService,
     IOptions<SubscriptionOptions> options,
@@ -113,14 +113,14 @@ public sealed class SubscriptionLimitService(
             ? null
             : $"Maksimum {resourceTypeTr} limitine ulaşıldı ({maxLimit}). Planınızı yükseltin.";
 
-        logger.LogDebug(
-            "Limit check for {ResourceType}: Current={Current}, Limit={Limit}, Allowed={Allowed}",
-            resourceType,
-            currentCount,
-            maxLimit,
-            isAllowed
-        );
+        LogLimitCheck(resourceType, currentCount, maxLimit, isAllowed);
 
         return new LimitCheckResult(isAllowed, currentCount, maxLimit, message);
     }
+
+    [LoggerMessage(
+        LogLevel.Debug,
+        "Limit check for {ResourceType}: Current={Current}, Limit={Limit}, Allowed={Allowed}"
+    )]
+    private partial void LogLimitCheck(string resourceType, int current, int limit, bool allowed);
 }

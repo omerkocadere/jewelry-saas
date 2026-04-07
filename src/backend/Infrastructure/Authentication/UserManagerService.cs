@@ -13,7 +13,7 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// Implementation of IUserManager using ASP.NET Core Identity.
 /// Wraps UserManager and RoleManager for Application layer abstraction.
 /// </summary>
-internal sealed class UserManagerService(
+internal sealed partial class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
     ApplicationDbContext dbContext,
@@ -63,13 +63,6 @@ internal sealed class UserManagerService(
 
         if (!result.Succeeded)
         {
-            logger.LogError(
-                "Failed to create user {Email} for tenant {TenantId}: {Errors}",
-                email,
-                tenantId,
-                FormatErrors(result.Errors)
-            );
-
             return Result.Failure<IUser>(ConvertIdentityErrors(result.Errors));
         }
 
@@ -98,7 +91,6 @@ internal sealed class UserManagerService(
 
         if (!result.Succeeded)
         {
-            logger.LogError("Failed to delete user {UserId}: {Errors}", appUser.Id, FormatErrors(result.Errors));
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -122,12 +114,6 @@ internal sealed class UserManagerService(
         var result = await userManager.AddToRoleAsync(user, role);
         if (!result.Succeeded)
         {
-            logger.LogError(
-                "Failed to add user {UserId} to role {Role}: {Errors}",
-                userId,
-                role,
-                FormatErrors(result.Errors)
-            );
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -146,12 +132,6 @@ internal sealed class UserManagerService(
         var result = await userManager.AddToRoleAsync(appUser, role);
         if (!result.Succeeded)
         {
-            logger.LogError(
-                "Failed to add user {UserId} to role {Role}: {Errors}",
-                appUser.Id,
-                role,
-                FormatErrors(result.Errors)
-            );
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -228,7 +208,6 @@ internal sealed class UserManagerService(
         var result = await roleManager.CreateAsync(new IdentityRole<int>(role));
         if (!result.Succeeded)
         {
-            logger.LogError("Failed to create role {Role}: {Errors}", role, FormatErrors(result.Errors));
             return Result.Failure(ConvertIdentityErrors(result.Errors));
         }
 
@@ -288,11 +267,6 @@ internal sealed class UserManagerService(
             var emailResult = await userManager.SetEmailAsync(appUser, email);
             if (!emailResult.Succeeded)
             {
-                logger.LogError(
-                    "Failed to set email for user {UserId}: {Errors}",
-                    appUser.Id,
-                    FormatErrors(emailResult.Errors)
-                );
                 return Result.Failure<IUser>(ConvertIdentityErrors(emailResult.Errors));
             }
 
@@ -300,11 +274,6 @@ internal sealed class UserManagerService(
             var usernameResult = await userManager.SetUserNameAsync(appUser, email);
             if (!usernameResult.Succeeded)
             {
-                logger.LogError(
-                    "Failed to set username for user {UserId}: {Errors}",
-                    appUser.Id,
-                    FormatErrors(usernameResult.Errors)
-                );
                 return Result.Failure<IUser>(ConvertIdentityErrors(usernameResult.Errors));
             }
         }
@@ -323,11 +292,6 @@ internal sealed class UserManagerService(
 
         if (!result.Succeeded)
         {
-            logger.LogError(
-                "Failed to update profile for user {UserId}: {Errors}",
-                appUser.Id,
-                FormatErrors(result.Errors)
-            );
             return Result.Failure<IUser>(ConvertIdentityErrors(result.Errors));
         }
 
@@ -349,12 +313,7 @@ internal sealed class UserManagerService(
 
         if (!resetResult.Succeeded)
         {
-            logger.LogError(
-                "Failed to reset password for user {UserId}: {Errors}",
-                appUser.Id,
-                FormatErrors(resetResult.Errors)
-            );
-
+            LogResetPasswordFailed(appUser.Id, FormatErrors(resetResult.Errors));
             return Result.Failure(UserErrors.AdminPasswordResetFailed);
         }
 
@@ -383,11 +342,7 @@ internal sealed class UserManagerService(
             var removeResult = await userManager.RemoveFromRolesAsync(appUser, currentRoles);
             if (!removeResult.Succeeded)
             {
-                logger.LogError(
-                    "Failed to remove roles from user {UserId}: {Errors}",
-                    appUser.Id,
-                    FormatErrors(removeResult.Errors)
-                );
+                LogRemoveRolesFailed(appUser.Id, FormatErrors(removeResult.Errors));
                 return Result.Failure(UserErrors.RoleRemovalFailed);
             }
         }
@@ -396,11 +351,7 @@ internal sealed class UserManagerService(
         var addResult = await userManager.AddToRoleAsync(appUser, newRole);
         if (!addResult.Succeeded)
         {
-            logger.LogError(
-                "Failed to add role to user {UserId}: {Errors}",
-                appUser.Id,
-                FormatErrors(addResult.Errors)
-            );
+            LogAddRoleFailed(appUser.Id, FormatErrors(addResult.Errors));
             return Result.Failure(UserErrors.RoleAssignmentFailed);
         }
 
@@ -526,14 +477,24 @@ internal sealed class UserManagerService(
     /// </summary>
     private static Error ConvertIdentityErrors(IEnumerable<IdentityError> identityErrors)
     {
-        var first = identityErrors.FirstOrDefault();
+        var errors = identityErrors.ToList();
+        var first = errors.FirstOrDefault();
         return first is not null
-            ? Error.Validation($"Identity.{first.Code}", first.Description)
+            ? Error.Validation($"Identity.{first.Code}", FormatErrors(errors))
             : Error.Failure("Identity.UnknownError", "An unknown identity error occurred.");
     }
 
     private static string FormatErrors(IEnumerable<IdentityError> errors) =>
         string.Join("; ", errors.Select(e => $"{e.Code}: {e.Description}"));
+
+    [LoggerMessage(LogLevel.Error, "Failed to reset password for user {UserId}: {Errors}")]
+    private partial void LogResetPasswordFailed(int userId, string errors);
+
+    [LoggerMessage(LogLevel.Error, "Failed to remove roles from user {UserId}: {Errors}")]
+    private partial void LogRemoveRolesFailed(int userId, string errors);
+
+    [LoggerMessage(LogLevel.Error, "Failed to add role to user {UserId}: {Errors}")]
+    private partial void LogAddRoleFailed(int userId, string errors);
 
     #endregion
 }
