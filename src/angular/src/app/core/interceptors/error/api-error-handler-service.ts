@@ -45,7 +45,7 @@ export class ApiErrorHandlerService {
   ): void {
     const isAccountRequest = this.isCredentialEndpoint(url);
     const title = parsedBody.title;
-    const detail = parsedBody.detail || error.message;
+    const detail = parsedBody.detail ?? '';
 
     // Helper for showing toast
     const showToast = (d: string, t: string) => {

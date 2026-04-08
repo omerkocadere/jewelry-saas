@@ -65,14 +65,15 @@ export class LookupDataService {
     },
   });
 
-  // rxResource for tenant category settings - loads when authenticated
+  // rxResource for tenant category settings - loads when authenticated AND user is admin
+  // Backend requires TenantAdminOrSuperAdmin policy; TenantStaff has no access.
   private readonly tenantCategorySettingsResource = rxResource({
     params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
+      isAdmin: this.sessionStore.isAnyAdmin(),
       refresh: this.refreshTrigger(),
     }),
     stream: ({ params }) => {
-      if (!params.isAuth) {
+      if (!params.isAdmin) {
         return of([]);
       }
       return this.tenantCategorySettingsClient.getTenantCategorySettings();

@@ -1,5 +1,4 @@
-<div class="relative">
-  <!-- Badge -->
+<div class="relative w-28">
   @if (index() === 0) {
     <p-overlayBadge [value]="t('productImages.mainBadge')" severity="success" />
   } @else {
@@ -15,7 +14,7 @@
       class="w-24 h-24 object-cover rounded"
       draggable="false"
     />
-    <span class="text-xs text-center w-full truncate">{{ displayName() }}</span>
+    <span class="text-xs text-center w-full truncate" [title]="displayName()">{{ displayName() }}</span>
     @if (fileSize()) {
       <span class="text-xs text-surface-500">{{ formatFileSize(fileSize()!) }}</span>
     }
