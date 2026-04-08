@@ -205,10 +205,12 @@ export class ProductListComponent implements OnInit {
         : Object.keys(this.filterForm.controls).length - 1, // 7: tenantId hidden for non-SuperAdmin
   );
 
-  protected readonly usageResource = rxResource<UsageInfoDto, void>({
-    stream: () => {
-      // Only fetch usage if user is NOT a TenantAdmin
-      if (this.sessionStore.isSuperAdmin()) {
+  protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
+    // Backend requires TenantAdminOrSuperAdmin policy.
+    // Only TenantAdmin needs usage info on this page; SuperAdmin and TenantStaff skip.
+    params: () => this.sessionStore.isTenantAdmin(),
+    stream: ({ params: isTenantAdmin }) => {
+      if (!isTenantAdmin) {
         return EMPTY;
       }
       return this.subscriptionsClient.getUsage(0);

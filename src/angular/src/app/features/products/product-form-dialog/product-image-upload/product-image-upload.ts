@@ -1,5 +1,4 @@
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
-import { CommonModule } from '@angular/common';
 import {
   Component,
   computed,
@@ -18,25 +17,16 @@ import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileuploa
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
 
-/**
- * Custom type for File with object URL preview
- */
 interface FileWithPreview extends File {
   objectURL?: string;
 }
 
-/**
- * File validation constants
- */
-const IMAGE_VALIDATION = {
-  MAX_FILE_SIZE: 5 * 1024 * 1024, // 5MB in bytes
+const VALIDATION = {
+  MAX_FILE_SIZE: 5 * 1024 * 1024,
   VALID_TYPES: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/jpg']),
   MAX_COUNT: 5,
 } as const;
 
-/**
- * Event emitted when images change (add, remove, reorder)
- */
 export interface ImageChangeEvent {
   selectedFiles: File[];
   existingImages: ProductImageDto[];
@@ -44,43 +34,38 @@ export interface ImageChangeEvent {
 
 @Component({
   selector: 'app-product-image-upload',
-  imports: [CommonModule, DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
+  imports: [DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
   templateUrl: './product-image-upload.html',
 })
 export class ProductImageUploadComponent {
   private readonly fileUpload = viewChild<FileUpload>('fileUpload');
+  private readonly toast = inject(ToastHelper);
+  private readonly destroyRef = inject(DestroyRef);
+  private objectUrls: string[] = [];
 
   readonly isEditMode = input<boolean>(false);
   readonly loading = input<boolean>(false);
   readonly imagesChange = output<ImageChangeEvent>();
-
-  private readonly messageHelper = inject(ToastHelper);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
-  // Single source of truth - all images (existing + new) in display order
   readonly images = signal<(ProductImageDto | File)[]>([]);
   readonly canAddMoreImages = computed(
-    () => this.images().length < IMAGE_VALIDATION.MAX_COUNT && !this.loading(),
+    () => this.images().length < VALIDATION.MAX_COUNT && !this.loading(),
   );
-
-  private objectUrls: string[] = [];
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cleanup());
-
     effect(() => {
-      const allImages = this.images();
-      const existingImages = allImages.filter((img): img is ProductImageDto => 'id' in img);
-      const selectedFiles = allImages.filter((img): img is File => img instanceof File);
-
-      this.imagesChange.emit({ selectedFiles, existingImages });
+      const all = this.images();
+      this.imagesChange.emit({
+        selectedFiles: all.filter((img): img is File => img instanceof File),
+        existingImages: all.filter((img): img is ProductImageDto => 'id' in img),
+      });
     });
   }
 
   loadExistingImages(existingImages: ProductImageDto[]): void {
-    const sorted = [...existingImages].sort((a, b) => a.displayOrder - b.displayOrder);
-    this.images.set(sorted);
+    this.images.set([...existingImages].sort((a, b) => a.displayOrder - b.displayOrder));
   }
 
   reset(): void {
@@ -98,72 +83,70 @@ export class ProductImageUploadComponent {
   }
 
   getFilePreviewUrl(file: File): string {
-    return (file as FileWithPreview).objectURL || '';
+    return (file as FileWithPreview).objectURL ?? '';
   }
 
   onFileSelect(event: FileSelectEvent): void {
     const upload = this.fileUpload();
-    if (!upload?.files) return;
+    if (!upload) return;
 
-    const validFiles: File[] = [];
+    // event.files contains only the newly selected files from this interaction.
+    // upload.files accumulates all files since the last clear() — do NOT use it here
+    // or previously added files get processed again, causing duplicates.
     const errors: string[] = [];
-
-    for (const file of upload.files) {
-      if (file.size > IMAGE_VALIDATION.MAX_FILE_SIZE) {
+    const validFiles = event.files.filter((file) => {
+      if (file.size > VALIDATION.MAX_FILE_SIZE) {
         errors.push(this.t('productImages.fileTooLarge', { name: file.name }));
-        continue;
+        return false;
       }
-
-      if (!IMAGE_VALIDATION.VALID_TYPES.has(file.type)) {
+      if (!VALIDATION.VALID_TYPES.has(file.type)) {
         errors.push(this.t('productImages.invalidFormat', { name: file.name }));
-        continue;
+        return false;
       }
-
-      validFiles.push(file);
-    }
-
-    if (errors.length > 0) {
-      this.messageHelper.error(errors.join('\n'), this.t('productImages.invalidFiles'));
-    }
-
-    const totalCount = this.images().length + validFiles.length;
-
-    if (totalCount > IMAGE_VALIDATION.MAX_COUNT) {
-      const allowedCount = IMAGE_VALIDATION.MAX_COUNT - this.images().length;
-
-      if (allowedCount > 0) {
-        validFiles.splice(allowedCount);
-        this.messageHelper.warn(
-          this.t('productImages.maxCountExceeded', { max: IMAGE_VALIDATION.MAX_COUNT }),
-          this.t('productImages.fileLimit'),
-        );
-      } else {
-        this.messageHelper.error(
-          this.t('productImages.maxAlready', { max: IMAGE_VALIDATION.MAX_COUNT }),
-          this.t('productImages.fileLimit'),
-        );
-        upload.files = [];
-        return;
-      }
-    }
-
-    const filesWithPreview = validFiles.map((file) => {
-      const fileWithPreview = file as FileWithPreview;
-      fileWithPreview.objectURL = URL.createObjectURL(file);
-      this.objectUrls.push(fileWithPreview.objectURL);
-      return fileWithPreview;
+      return true;
     });
 
-    this.images.set([...this.images(), ...filesWithPreview]);
-    upload.files = filesWithPreview;
+    if (errors.length > 0) {
+      this.toast.error(errors.join('\n'), this.t('productImages.invalidFiles'));
+    }
+
+    const allowedCount = VALIDATION.MAX_COUNT - this.images().length;
+
+    if (allowedCount <= 0) {
+      this.toast.error(
+        this.t('productImages.maxAlready', { max: VALIDATION.MAX_COUNT }),
+        this.t('productImages.fileLimit'),
+      );
+      upload.files = this.images().filter((img): img is File => img instanceof File);
+      return;
+    }
+
+    const filesToAdd = validFiles.slice(0, allowedCount);
+    if (validFiles.length > allowedCount) {
+      this.toast.warn(
+        this.t('productImages.maxCountExceeded', { max: VALIDATION.MAX_COUNT }),
+        this.t('productImages.fileLimit'),
+      );
+    }
+
+    const enriched = filesToAdd.map((file) => {
+      const fw = file as FileWithPreview;
+      fw.objectURL = URL.createObjectURL(file);
+      this.objectUrls.push(fw.objectURL);
+      return fw;
+    });
+
+    const updated = [...this.images(), ...enriched];
+    this.images.set(updated);
+    upload.files = updated.filter((img): img is File => img instanceof File);
   }
 
   removeImage(item: ProductImageDto | File): void {
     if (item instanceof File) {
-      const fileWithPreview = item as FileWithPreview;
-      if (fileWithPreview?.objectURL) {
-        URL.revokeObjectURL(fileWithPreview.objectURL);
-        this.objectUrls = this.objectUrls.filter((url) => url !== fileWithPreview.objectURL);
+      const fw = item as FileWithPreview;
+      if (fw.objectURL) {
+        URL.revokeObjectURL(fw.objectURL);
+        this.objectUrls = this.objectUrls.filter((u) => u !== fw.objectURL);
       }
     }
 
@@ -176,25 +159,25 @@ export class ProductImageUploadComponent {
     }
   }
 
-  onAllImagesReorder(event: CdkDragDrop<any[]>): void {
-    const allImages = [...this.images()];
-    moveItemInArray(allImages, event.previousIndex, event.currentIndex);
-    this.images.set(allImages);
+  onAllImagesReorder(event: CdkDragDrop<(ProductImageDto | File)[]>): void {
+    const reordered = [...this.images()];
+    moveItemInArray(reordered, event.previousIndex, event.currentIndex);
+    this.images.set(reordered);
 
     const upload = this.fileUpload();
     if (upload) {
-      upload.files = allImages.filter((img): img is File => img instanceof File);
+      upload.files = reordered.filter((img): img is File => img instanceof File);
     }
   }
 
   private cleanup(): void {
-    this.objectUrls.forEach((url) => {
+    for (const url of this.objectUrls) {
       try {
         URL.revokeObjectURL(url);
-      } catch (e) {
-        console.warn('Failed to revoke object URL:', url, e);
+      } catch {
+        // ignore
       }
-    });
+    }
     this.objectUrls = [];
   }
 }
