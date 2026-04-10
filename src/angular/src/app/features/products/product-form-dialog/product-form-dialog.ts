@@ -618,7 +618,7 @@ export class ProductFormDialog {
     const files = this.imageUpload()?.getSelectedFiles() ?? [];
 
     if (isUpdate) {
-      const allImages = this.imageUpload()?.getAllImagesInOrder() ?? [];
+      const allImages = this.imageUpload()?.images() ?? [];
       this.buildImageOrder(allImages, files, formData);
       files.forEach((file: File) => formData.append('NewImages', file));
     } else {

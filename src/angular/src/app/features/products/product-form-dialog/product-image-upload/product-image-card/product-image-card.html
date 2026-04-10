@@ -1,10 +1,8 @@
-<div class="relative w-28">
-  @if (index() === 0) {
-    <p-overlayBadge [value]="t('productImages.mainBadge')" severity="success" />
-  } @else {
-    <p-overlayBadge [value]="(index() + 1).toString()" />
-  }
-
+<p-overlayBadge
+  [value]="index() === 0 ? t('productImages.mainBadge') : (index() + 1).toString()"
+  [severity]="index() === 0 ? 'success' : 'secondary'"
+  class="w-28 block"
+>
   <div
     class="border rounded-lg p-2 flex flex-col items-center gap-2 cursor-move hover:border-primary-500 transition-colors overflow-hidden"
   >
@@ -14,8 +12,10 @@
       class="w-24 h-24 object-cover rounded"
       draggable="false"
     />
-    <span class="text-xs text-center w-full truncate" [title]="displayName()">{{ displayName() }}</span>
-    @if (fileSize()) {
+    <span class="text-xs text-center w-full truncate" [title]="displayName()">{{
+      displayName()
+    }}</span>
+    @if (fileSize() !== undefined) {
       <span class="text-xs text-surface-500">{{ formatFileSize(fileSize()!) }}</span>
     }
     <p-button
@@ -26,6 +26,7 @@
       size="small"
       (onClick)="remove.emit()"
       [pTooltip]="t('productImages.deleteTooltip')"
+      [ariaLabel]="t('productImages.deleteTooltip')"
     />
   </div>
-</div>
+</p-overlayBadge>

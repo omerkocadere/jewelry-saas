@@ -8,7 +8,7 @@
     mode="advanced"
     name="images"
     [multiple]="true"
-    accept="image/*"
+    accept="image/jpeg,image/png,image/webp"
     [disabled]="!canAddMoreImages()"
     [showUploadButton]="false"
     [showCancelButton]="false"
@@ -36,12 +36,14 @@
           class="flex flex-wrap gap-6"
           (cdkDropListDropped)="onAllImagesReorder($event)"
         >
-          @for (item of getAllImagesInOrder(); track $index; let i = $index) {
+          @for (item of images(); track item; let i = $index) {
             <div cdkDrag>
               @if ('id' in item) {
                 <app-product-image-card
                   [imageUrl]="item.smallUrl || ''"
-                  [displayName]="item.originalFileName || 'Resim ' + (i + 1)"
+                  [displayName]="
+                    item.originalFileName || t('productImages.fallbackName', { index: i + 1 })
+                  "
                   [index]="i"
                   (remove)="removeImage(item)"
                 />

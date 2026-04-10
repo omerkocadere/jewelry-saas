@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   input,
   output,
@@ -17,13 +16,9 @@ import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileuploa
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
 
-interface FileWithPreview extends File {
-  objectURL?: string;
-}
-
 const VALIDATION = {
   MAX_FILE_SIZE: 5 * 1024 * 1024,
-  VALID_TYPES: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/jpg']),
+  VALID_TYPES: new Set(['image/jpeg', 'image/png', 'image/webp']),
   MAX_COUNT: 5,
 } as const;
 
@@ -38,10 +33,10 @@ export interface ImageChangeEvent {
   templateUrl: './product-image-upload.html',
 })
 export class ProductImageUploadComponent {
-  private readonly fileUpload = viewChild<FileUpload>('fileUpload');
+  private readonly fileUpload = viewChild.required<FileUpload>('fileUpload');
   private readonly toast = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
-  private objectUrls: string[] = [];
+  private readonly previewUrls = new Map<File, string>();
 
   readonly isEditMode = input<boolean>(false);
   readonly loading = input<boolean>(false);
@@ -55,46 +50,37 @@ export class ProductImageUploadComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cleanup());
-    effect(() => {
-      const all = this.images();
-      this.imagesChange.emit({
-        selectedFiles: all.filter((img): img is File => img instanceof File),
-        existingImages: all.filter((img): img is ProductImageDto => 'id' in img),
-      });
-    });
   }
 
   loadExistingImages(existingImages: ProductImageDto[]): void {
     this.images.set([...existingImages].sort((a, b) => a.displayOrder - b.displayOrder));
+    this.emitChange();
   }
 
   reset(): void {
     this.cleanup();
     this.images.set([]);
-    this.fileUpload()?.clear();
+    this.fileUpload().clear();
   }
 
   getSelectedFiles(): File[] {
     return this.images().filter((img): img is File => img instanceof File);
   }
 
-  getAllImagesInOrder(): (ProductImageDto | File)[] {
-    return this.images();
-  }
-
   getFilePreviewUrl(file: File): string {
-    return (file as FileWithPreview).objectURL ?? '';
+    return this.previewUrls.get(file) ?? '';
   }
 
   onFileSelect(event: FileSelectEvent): void {
     const upload = this.fileUpload();
-    if (!upload) return;
 
-    // event.files contains only the newly selected files from this interaction.
-    // upload.files accumulates all files since the last clear() — do NOT use it here
-    // or previously added files get processed again, causing duplicates.
+    // event.files is a FileList (no .filter()) at runtime despite being typed as File[].
+    // event.currentFiles is PrimeNG's internal File[] array containing ALL accumulated files.
+    // Deduplicate by filtering to files we haven't seen before (not in previewUrls Map).
+    const newFiles = event.currentFiles.filter((file) => !this.previewUrls.has(file));
+
     const errors: string[] = [];
-    const validFiles = event.files.filter((file) => {
+    const validFiles = newFiles.filter((file) => {
       if (file.size > VALIDATION.MAX_FILE_SIZE) {
         errors.push(this.t('productImages.fileTooLarge', { name: file.name }));
         return false;
@@ -129,55 +115,54 @@ export class ProductImageUploadComponent {
       );
     }
 
-    const enriched = filesToAdd.map((file) => {
-      const fw = file as FileWithPreview;
-      fw.objectURL = URL.createObjectURL(file);
-      this.objectUrls.push(fw.objectURL);
-      return fw;
-    });
+    for (const file of filesToAdd) {
+      this.previewUrls.set(file, URL.createObjectURL(file));
+    }
 
-    const updated = [...this.images(), ...enriched];
+    const updated = [...this.images(), ...filesToAdd];
     this.images.set(updated);
     upload.files = updated.filter((img): img is File => img instanceof File);
+    this.emitChange();
   }
 
   removeImage(item: ProductImageDto | File): void {
     if (item instanceof File) {
-      const fw = item as FileWithPreview;
-      if (fw.objectURL) {
-        URL.revokeObjectURL(fw.objectURL);
-        this.objectUrls = this.objectUrls.filter((u) => u !== fw.objectURL);
+      const url = this.previewUrls.get(item);
+      if (url) {
+        URL.revokeObjectURL(url);
+        this.previewUrls.delete(item);
       }
     }
 
     const updated = this.images().filter((img) => img !== item);
     this.images.set(updated);
-
-    const upload = this.fileUpload();
-    if (upload) {
-      upload.files = updated.filter((img): img is File => img instanceof File);
-    }
+    this.fileUpload().files = updated.filter((img): img is File => img instanceof File);
+    this.emitChange();
   }
 
   onAllImagesReorder(event: CdkDragDrop<(ProductImageDto | File)[]>): void {
     const reordered = [...this.images()];
     moveItemInArray(reordered, event.previousIndex, event.currentIndex);
     this.images.set(reordered);
+    this.emitChange();
+  }
 
-    const upload = this.fileUpload();
-    if (upload) {
-      upload.files = reordered.filter((img): img is File => img instanceof File);
-    }
+  private emitChange(): void {
+    const all = this.images();
+    this.imagesChange.emit({
+      selectedFiles: all.filter((img): img is File => img instanceof File),
+      existingImages: all.filter((img): img is ProductImageDto => 'id' in img),
+    });
   }
 
   private cleanup(): void {
-    for (const url of this.objectUrls) {
+    for (const url of this.previewUrls.values()) {
       try {
         URL.revokeObjectURL(url);
       } catch {
         // ignore
       }
     }
-    this.objectUrls = [];
+    this.previewUrls.clear();
   }
 }
