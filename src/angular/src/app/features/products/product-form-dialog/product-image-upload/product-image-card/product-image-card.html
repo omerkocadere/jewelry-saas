@@ -15,7 +15,7 @@
     <span class="text-xs text-center w-full truncate" [title]="displayName()">{{
       displayName()
     }}</span>
-    @if (fileSize() !== null) {
+    @if (fileSize() !== undefined) {
       <span class="text-xs text-surface-500">{{ formatFileSize(fileSize()!) }}</span>
     }
     <p-button
