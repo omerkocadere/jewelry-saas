@@ -203,9 +203,11 @@ export class ProductListComponent implements OnInit {
 
   // Show a "no store" prompt when a TenantAdmin has no stores yet.
   // storesLoading guard prevents a flash of the empty state on first load.
+  // Only for TenantAdmin — TenantStaff cannot create stores so hiding the product list
+  // and showing an inaccessible CTA would be confusing and incorrect.
   readonly hasNoStores = computed(
     () =>
-      !this.sessionStore.isSuperAdmin() &&
+      this.sessionStore.isTenantAdmin() &&
       !this.lookupService.storesLoading() &&
       this.lookupService.stores().length === 0,
   );

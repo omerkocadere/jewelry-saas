@@ -71,6 +71,8 @@ export class KioskComponent {
     const sameCode = this.selectedProductShortCode() === code;
     this.selectedProductShortCode.set(code);
     this.detailDrawerVisible.set(true);
+    // Pause (not stop) so cameraMode stays true — drawer close will restart it.
+    if (this.cameraMode()) this.pauseCamera();
     // createUrlTree encodes the path segment safely (handles special chars in codes).
     this.location.replaceState(
       this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
@@ -121,13 +123,13 @@ export class KioskComponent {
 
   protected onDetailVisibleChange(visible: boolean): void {
     this.detailDrawerVisible.set(visible);
-    if (visible) {
-      this.cameraSub?.unsubscribe();
-      this.cameraSub = undefined;
-      this.cameraScanner.stop();
-    } else {
+    if (!visible) {
       this.location.replaceState('/kiosk');
-      if (this.cameraMode()) this.cameraScanner.open();
+      if (this.cameraMode()) {
+        this.cameraScanner.open().then((ok) => {
+          if (!ok) this.stopCamera();
+        });
+      }
     }
   }
 
@@ -136,10 +138,16 @@ export class KioskComponent {
     this.router.navigate(['/home']);
   }
 
-  private stopCamera(): void {
+  /** Stops hardware + subscription but keeps cameraMode=true so drawer close can restart. */
+  private pauseCamera(): void {
     this.cameraSub?.unsubscribe();
     this.cameraSub = undefined;
     this.cameraScanner.stop();
+  }
+
+  /** Full shutdown: hardware + subscription + cameraMode reset. */
+  private stopCamera(): void {
+    this.pauseCamera();
     this.cameraMode.set(false);
   }
 }

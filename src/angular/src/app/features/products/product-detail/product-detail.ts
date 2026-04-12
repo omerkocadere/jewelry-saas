@@ -180,8 +180,9 @@ export class ProductDetail {
 
   // State Machine - Computed Signal (Reactive)
   readonly viewState = computed<ProductViewState>(() => {
-    // No code yet — idle. productResource returns EMPTY (not throwError), so the resource
-    // stays in idle state. Without this guard, viewState would fall through to 'error'.
+    // No code yet — show the loading skeleton/placeholder. productResource returns EMPTY
+    // (not throwError), so the resource itself stays in idle state; this guard prevents
+    // viewState from falling through to 'error' before a product code is available.
     if (!this.currentCode()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';

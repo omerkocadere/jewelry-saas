@@ -56,7 +56,8 @@ export class BarcodeScannerService {
       // pressing Enter would flush the barcode buffer and spuriously open the product detail.
       filter((e) => {
         if (intercept) return true;
-        const target = e.target as HTMLElement;
+        if (!(e.target instanceof HTMLElement)) return true;
+        const target = e.target;
         return (
           !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) && !target.isContentEditable
         );
