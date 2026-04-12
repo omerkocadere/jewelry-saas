@@ -1,11 +1,20 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
@@ -15,7 +24,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { EMPTY, filter, switchMap, throwError } from 'rxjs';
+import { throwError } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -51,39 +60,45 @@ interface DetailItem {
 })
 export class ProductDetail {
   shortCode = input<string | null>(null);
-  // Two-way binding: when embedded, parent controls visibility.
-  // withComponentInputBinding passes undefined (not the model default) in the routed context;
-  // visibleResolved normalises that so templates stay clean.
   visible = model<boolean>(true);
-  /** Resolved visibility — accounts for withComponentInputBinding passing undefined
-   *  instead of the model's default (true) in the routed page context. */
-  readonly visibleResolved = computed(() => this.visible() !== false);
-  /** Pass true from parent components (kiosk, product-list) to render as a PrimeNG Drawer.
-   *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
-   *  as a full page with no modal backdrop. */
   drawerMode = input<boolean>(false);
   productSaved = output<void>();
 
-  private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
-
-  // In page mode the QR scanner can override the route's short-code without re-routing.
-  private readonly scannedCode = signal<string | null>(null);
-  private readonly effectiveShortCode = computed(() => this.scannedCode() ?? this.shortCode());
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
+  // Tracks the active short code. Resets to the parent input when it changes;
+  // overridden locally when the barcode scanner emits a new code.
+  private readonly currentCode = linkedSignal(() => this.shortCode());
+
   private readonly productResource = rxResource({
-    params: () => this.effectiveShortCode(),
+    params: () => this.currentCode(),
     stream: ({ params }) =>
       params
         ? this.client.scanProduct(params)
         : throwError(() => new Error(this.t('productDetail.invalidCode'))),
   });
+
+  constructor() {
+    // Always listen to the barcode scanner, regardless of drawerMode.
+    // Same code → reload for fresh exchange rates.
+    // Different code → update currentCode; rxResource re-fetches reactively.
+    inject(BarcodeScannerService)
+      .scans$()
+      .pipe(takeUntilDestroyed())
+      .subscribe((code) => {
+        if (this.currentCode() === code) {
+          this.productResource.reload();
+        } else {
+          this.currentCode.set(code);
+        }
+      });
+  }
 
   // Exposed reactive state from resource
   readonly product = computed(() =>
@@ -185,34 +200,6 @@ export class ProductDetail {
     { breakpoint: '1024px', numVisible: this.images().length },
     { breakpoint: '768px', numVisible: this.images().length },
   ]);
-
-  constructor() {
-    // Re-fetch on reopen when shortCode hasn't changed (params-change fetches are handled
-    // automatically by rxResource; isLoading() guard prevents double-fetching when both
-    // shortCode and visible change simultaneously).
-    toObservable(this.visibleResolved)
-      .pipe(filter(Boolean), takeUntilDestroyed())
-      .subscribe(() => {
-        if (!this.productResource.isLoading()) this.productResource.reload();
-      });
-
-    // Passively listen for barcode scanner input (HID keyboard: rapid single-char
-    // keydowns terminated by Enter). Suspended in drawer mode or while a dialog is
-    // open — switchMap re-subscribes on resume, so the scan buffer starts fresh.
-    const scanActive = computed(() => !this.drawerMode() && !this.createOrEditDialogVisible());
-    toObservable(scanActive)
-      .pipe(
-        switchMap((active) => (active ? this.barcodeScanner.scans$() : EMPTY)),
-        takeUntilDestroyed(),
-      )
-      .subscribe((code) => {
-        this.scannedCode.set(code);
-        this.productResource.reload(); // force re-fetch even if same code was scanned again
-        this.location.replaceState(
-          this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
-        );
-      });
-  }
 
   /**
    * Public method to reload product data
