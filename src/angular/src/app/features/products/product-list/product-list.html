@@ -642,8 +642,7 @@
             [options]="labelTypeOptions()"
             optionLabel="label"
             optionValue="value"
-            [ngModel]="selectedLabelType()"
-            (ngModelChange)="selectedLabelType.set($event)"
+            [(ngModel)]="selectedLabelType"
             class="w-full"
             appendTo="body"
           />
@@ -663,8 +662,7 @@
             optionLabel="label"
             optionValue="value"
             [showClear]="false"
-            [ngModel]="selectedSheetSize()"
-            (ngModelChange)="selectedSheetSize.set($event)"
+            [(ngModel)]="selectedSheetSize"
             class="w-full"
             appendTo="body"
           />

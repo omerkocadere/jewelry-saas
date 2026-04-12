@@ -102,7 +102,7 @@ public sealed class RegisterUserCommandHandler(
 
             await transaction.CommitAsync(cancellationToken);
 
-            return user.Id;
+            return Result.Success(user.Id);
         });
     }
 }
