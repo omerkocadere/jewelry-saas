@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, DestroyRef, inject, isDevMode, signal } from '@angular/core';
+import { Component, DestroyRef, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { injectT } from '@core/i18n';
@@ -40,6 +40,8 @@ export class KioskComponent {
   protected readonly isScanning = signal(false);
   protected readonly cameraMode = signal(false);
 
+  private readonly productDetail = viewChild(ProductDetail);
+
   /** Camera detection codes are pushed here and merged with HID scans. */
   private readonly cameraScan$ = new Subject<string>();
   private cameraSub?: Subscription;
@@ -54,6 +56,9 @@ export class KioskComponent {
           if (isDevMode()) console.log(`[Kiosk] scanned [${new Date().toISOString()}]:`, code);
           this.currentShortCode.set(code);
           this.drawerVisible.set(true);
+          // Always reload for fresh exchange rates.
+          // Angular coalesces a params change + reload() into a single fetch, so no double call.
+          this.productDetail()?.reloadProduct();
           // Use createUrlTree to let the router encode the path segment safely.
           this.location.replaceState(
             this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
