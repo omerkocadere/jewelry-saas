@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
-using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Options;
 
@@ -35,37 +34,20 @@ public sealed class CreateSubscriptionCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasSubscription);
         }
 
-        var now = timeProvider.GetUtcToday();
+        var today = timeProvider.GetUtcToday();
 
-        var subscription = new Subscription
-        {
-            TenantId = request.TenantId,
-            Plan = request.Plan,
-            BillingCycle = request.BillingCycle,
-            StartedAt = now,
-            CancelAtPeriodEnd = false, // Default: auto-renewal enabled
-            CancellationReason = null,
-        };
+        var subscription = request.IsTrial
+            ? Subscription.StartTrial(
+                request.TenantId,
+                request.Plan,
+                request.BillingCycle,
+                today,
+                _options.DefaultTrialDays,
+                _options.GracePeriodDays
+            )
+            : Subscription.Create(request.TenantId, request.Plan, request.BillingCycle, today);
 
         dbContext.Subscriptions.Add(subscription);
-
-        // CRITICAL: Only create period for TRIAL subscriptions
-        // Non-trial subscriptions wait for first payment (RecordPayment will create period)
-        if (request.IsTrial)
-        {
-            var trialPeriod = new SubscriptionPeriod
-            {
-                Subscription = subscription,
-                PeriodStart = now,
-                PeriodEnd = now.AddDays(_options.DefaultTrialDays),
-                GracePeriodEnd = now.AddDays(_options.DefaultTrialDays + _options.GracePeriodDays),
-                Amount = 0,
-                PlanSnapshot = request.Plan,
-                IsTrial = true,
-            };
-
-            dbContext.SubscriptionPeriods.Add(trialPeriod);
-        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

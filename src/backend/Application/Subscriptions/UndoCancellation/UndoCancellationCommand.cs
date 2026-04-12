@@ -32,8 +32,7 @@ public sealed class UndoCancellationCommandHandler(
             return Result.Failure(SubscriptionErrors.NotScheduledForCancellation);
         }
 
-        subscription.CancelAtPeriodEnd = false;
-        subscription.CancellationReason = null;
+        subscription.UndoCancellation();
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

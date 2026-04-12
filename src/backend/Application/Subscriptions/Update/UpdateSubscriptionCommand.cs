@@ -46,11 +46,7 @@ public sealed class UpdateSubscriptionCommandHandler(
         // Plan and billing cycle changes take effect immediately on access control.
         // PlanSnapshot on existing periods is NOT updated — it records what was paid for.
         // Next payment will automatically get the new plan via CreatePeriodForPayment.
-        if (request.NewPlan != subscription.Plan)
-            subscription.Plan = request.NewPlan;
-
-        if (request.NewBillingCycle != subscription.BillingCycle)
-            subscription.BillingCycle = request.NewBillingCycle;
+        subscription.UpdatePlan(request.NewPlan, request.NewBillingCycle);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
