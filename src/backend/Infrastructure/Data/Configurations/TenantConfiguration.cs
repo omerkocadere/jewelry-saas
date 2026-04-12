@@ -58,7 +58,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
         // String properties
-        builder.Property(t => t.Name).HasMaxLength(20).IsRequired();
+        builder.Property(t => t.Name).HasMaxLength(200).IsRequired();
         builder.Property(t => t.Description).HasMaxLength(1000);
         builder.Property(t => t.ContactEmail).HasMaxLength(255);
         builder.Property(t => t.ContactPhone).HasMaxLength(50);
@@ -77,7 +77,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasSentinel(DisplayCurrency.None);
 
         // Indexes for filtering and search
-        builder.HasIndex(t => t.Name).IsUnique(); // UNIQUE: Tenant name must be unique across system
+        builder.HasIndex(t => t.Name); // Non-unique: multiple tenants can share the same brand name
         builder.HasIndex(t => t.ContactEmail);
 
         // Created index for dashboard queries (monthly registration stats, recent tenants)

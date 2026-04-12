@@ -7,6 +7,8 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
 {
     public RegisterUserCommandValidator(ILocalizer localizer)
     {
+        RuleFor(x => x.TenantName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.TenantName"]);
+
         RuleFor(x => x.StoreName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.StoreName"]);
 
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256).WithName(localizer["PropertyName.Email"]);

@@ -155,6 +155,7 @@
   "authPage.registerButton": "Konto erstellen",
   "authPage.registerSubtitle": "Starten Sie, indem Sie Ihr Juweliergeschäft registrieren",
   "authPage.registerTitle": "Konto erstellen",
+  "authPage.brandName": "Markenname",
   "authPage.storeName": "Filialname",
 
   "home.quickAccess": "Schnellzugriff!",
@@ -243,6 +244,9 @@
   "productList.confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
   "productList.emptyMessage": "Keine Produkte gefunden",
   "productList.emptySubtitle": "Fügen Sie ein Produkt hinzu, um sofort mit dem Verkauf zu beginnen.",
+  "productList.noStoreTitle": "Noch kein Geschäft erstellt",
+  "productList.noStoreSubtitle": "Sie müssen zuerst ein Geschäft erstellen, bevor Sie Produkte hinzufügen können.",
+  "productList.goToStores": "Zu den Geschäften",
   "productList.metalTypeFilter": "Metallart",
   "productList.newProduct": "Neues Produkt",
   "productList.pageReport": "{first} - {last} / {totalRecords} Einträge",
@@ -325,6 +329,7 @@
   "productImages.reorderHint": "Bilder per Drag & Drop neu anordnen",
   "productImages.title": "Produktbilder",
   "productImages.uploading": "Bilder werden hochgeladen...",
+  "productImages.fallbackName": "Bild {{index}}",
 
   "productDetail.category": "Kategorie",
   "productDetail.confirmMarkAsAvailable": "Sind Sie sicher, dass Sie dieses Produkt wieder als verfügbar markieren möchten?",

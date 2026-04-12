@@ -80,6 +80,7 @@
   "PropertyName.StoreId": "Geschäft",
   "PropertyName.ProductId": "Produkt-ID",
 
+  "PropertyName.TenantName": "Markenname",
   "PropertyName.StoreName": "Geschäftsname",
   "PropertyName.Name": "Name",
   "PropertyName.FirstName": "Vorname",

@@ -24,7 +24,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { throwError } from 'rxjs';
+import { filter, EMPTY } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -59,6 +59,14 @@ interface DetailItem {
   ],
 })
 export class ProductDetail {
+  /**
+   * Product code supplied by the parent or the Angular router.
+   *   - Drawer mode: product-list / kiosk updates this input when a product is selected.
+   *   - Standalone: router binds the URL param :shortCode via withComponentInputBinding().
+   *
+   * input() returns InputSignal<T> — no .set() method exists. This component
+   * NEVER writes to shortCode in any mode; TypeScript enforces this at compile time.
+   */
   shortCode = input<string | null>(null);
   visible = model<boolean>(true);
   drawerMode = input<boolean>(false);
@@ -72,29 +80,46 @@ export class ProductDetail {
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
-  // Tracks the active short code. Resets to the parent input when it changes;
-  // overridden locally when the barcode scanner emits a new code.
+  /**
+   * Writable copy of shortCode via linkedSignal — drives the API call.
+   * Auto-syncs when shortCode changes (set by parent / router), but this component
+   * can also write to it directly.
+   *
+   * Why not use shortCode directly? InputSignal<T> has no .set() — it can't be written.
+   * Drawer mode: parent sets shortCode → currentCode syncs → resource re-fetches.
+   * Standalone: barcode scan → currentCode.set(code). shortCode stays as the original URL value.
+   */
   private readonly currentCode = linkedSignal(() => this.shortCode());
 
+  /**
+   * Fetches product data. Re-fetches automatically when currentCode changes.
+   * Returns EMPTY (stays idle) when there is no code yet — previously throwError
+   * was used here, which put the resource into an error state before any scan.
+   */
   private readonly productResource = rxResource({
     params: () => this.currentCode(),
-    stream: ({ params }) =>
-      params
-        ? this.client.scanProduct(params)
-        : throwError(() => new Error(this.t('productDetail.invalidCode'))),
+    stream: ({ params }) => (params ? this.client.scanProduct(params) : EMPTY),
   });
 
   constructor() {
-    // Always listen to the barcode scanner, regardless of drawerMode.
-    // Same code → reload for fresh exchange rates.
-    // Different code → update currentCode; rxResource re-fetches reactively.
+    // filter(() => !this.drawerMode()): in drawer mode the parent (product-list/kiosk)
+    // already subscribes to scans and updates shortCode. If this component also listened,
+    // it would cause duplicate API calls and compete with the parent for state ownership.
+    // In standalone mode (/product/:shortCode) there is no parent, so this component owns scanning.
     inject(BarcodeScannerService)
       .scans$()
-      .pipe(takeUntilDestroyed())
+      .pipe(
+        filter(() => !this.drawerMode()),
+        takeUntilDestroyed(),
+      )
       .subscribe((code) => {
         if (this.currentCode() === code) {
+          // Same product rescanned — code didn't change so the resource won't
+          // auto-refetch. Force a reload to get updated exchange rates.
           this.productResource.reload();
         } else {
+          // Different product scanned — update the code and the resource
+          // will automatically fetch the new product.
           this.currentCode.set(code);
         }
       });
@@ -155,6 +180,9 @@ export class ProductDetail {
 
   // State Machine - Computed Signal (Reactive)
   readonly viewState = computed<ProductViewState>(() => {
+    // No code yet — idle. productResource returns EMPTY (not throwError), so the resource
+    // stays in idle state. Without this guard, viewState would fall through to 'error'.
+    if (!this.currentCode()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';
     if (this.error()) return 'error';

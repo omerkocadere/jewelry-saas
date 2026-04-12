@@ -51,6 +51,16 @@ export class BarcodeScannerService {
     // a single addEventListener on document. Without it, two separate listeners would
     // fire on every keystroke.
     const keydown$ = fromEvent<KeyboardEvent>(document, 'keydown', { capture: intercept }).pipe(
+      // In non-intercept mode (product-list, product-detail), ignore keystrokes that originate
+      // from interactive input elements. Without this filter, typing in the search box and
+      // pressing Enter would flush the barcode buffer and spuriously open the product detail.
+      filter((e) => {
+        if (intercept) return true;
+        const target = e.target as HTMLElement;
+        return (
+          !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) && !target.isContentEditable
+        );
+      }),
       tap((e) => {
         if (intercept && e.key !== 'Escape') {
           e.stopPropagation();

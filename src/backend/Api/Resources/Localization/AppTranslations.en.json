@@ -80,6 +80,7 @@
   "PropertyName.StoreId": "Store",
   "PropertyName.ProductId": "Product ID",
 
+  "PropertyName.TenantName": "Brand Name",
   "PropertyName.StoreName": "Store Name",
   "PropertyName.Name": "Name",
   "PropertyName.FirstName": "First Name",

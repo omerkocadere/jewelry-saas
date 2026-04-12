@@ -61,6 +61,7 @@ export class Register {
   // Reactive form with validation
   readonly registerForm = this.fb.group(
     {
+      tenantName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
       storeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
       email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
       password: ['', [Validators.required, Validators.minLength(6)]],
@@ -88,11 +89,11 @@ export class Register {
     const formValue = this.registerForm.value;
 
     const registerCommand: RegisterUserCommand = {
+      tenantName: formValue.tenantName!,
       storeName: formValue.storeName!,
       email: formValue.email!,
       password: formValue.password!,
       preferredCurrency: formValue.preferredCurrency!,
-      tenantName: formValue.storeName!,
       firstName: undefined,
       lastName: undefined,
     };
