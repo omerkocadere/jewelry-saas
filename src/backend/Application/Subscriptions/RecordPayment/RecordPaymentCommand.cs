@@ -75,10 +75,7 @@ public sealed partial class RecordPaymentCommandHandler(
         // Supplementary payments (IsSupplementary=true) never create a new period so they do NOT
         // reset the cancellation flag.
         if (!request.IsSupplementary && subscription.CancelAtPeriodEnd)
-        {
-            subscription.CancelAtPeriodEnd = false;
-            subscription.CancellationReason = null;
-        }
+            subscription.UndoCancellation();
 
         var now = timeProvider.GetUtcNow();
         var payment = new Payment

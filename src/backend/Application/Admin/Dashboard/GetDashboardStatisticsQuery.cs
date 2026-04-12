@@ -65,11 +65,13 @@ internal sealed class GetDashboardStatisticsQueryHandler(
 
         var today = DateOnly.FromDateTime(now.DateTime);
 
-        // Load active subscriptions with their periods (domain entities)
-        // Use domain logic instead of duplicating status calculation
+        // Load active subscriptions with their periods AND payments (domain entities).
+        // GetStatusSnapshot checks currentPeriod.Payments.Count — Payments must be included
+        // or all non-trial paid subscriptions will appear Inactive.
         var subscriptions = await dbContext
             .Subscriptions.AsNoTracking()
             .Include(s => s.Periods)
+                .ThenInclude(p => p.Payments)
             .ToListAsync(cancellationToken);
 
         var activeCount = 0;

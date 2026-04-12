@@ -1,8 +1,9 @@
-using KuyumSmart.Application.Subscriptions.Create;
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Users;
+using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Users.Register;
 
@@ -23,9 +24,12 @@ public sealed record RegisterUserCommand(
 public sealed class RegisterUserCommandHandler(
     IUserManager userManager,
     IApplicationDbContext dbContext,
-    ISender sender
+    IOptions<SubscriptionOptions> subscriptionOptions,
+    TimeProvider timeProvider
 ) : ICommandHandler<RegisterUserCommand, int>
 {
+    private readonly SubscriptionOptions _subscriptionOptions = subscriptionOptions.Value;
+
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
         // Check if email already exists
@@ -79,27 +83,26 @@ public sealed class RegisterUserCommandHandler(
 
             // 4. Create Store with TenantId
             var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
-
             dbContext.Stores.Add(store);
-            await dbContext.SaveChangesAsync(cancellationToken);
 
             // 5. Create trial subscription (Basic plan, Monthly billing)
-            var createSubscriptionCommand = new CreateSubscriptionCommand(
-                TenantId: tenant.Id,
-                Plan: SubscriptionPlan.Basic,
-                BillingCycle: BillingCycle.Monthly,
-                IsTrial: true
+            // No duplicate-subscription check needed — tenant was just created above, unique index guards.
+            var subscription = Subscription.StartTrial(
+                tenant.Id,
+                SubscriptionPlan.Basic,
+                BillingCycle.Monthly,
+                timeProvider.GetUtcToday(),
+                _subscriptionOptions.DefaultTrialDays,
+                _subscriptionOptions.GracePeriodDays
             );
 
-            var subscriptionResult = await sender.Send(createSubscriptionCommand, cancellationToken);
-            if (subscriptionResult.IsFailure)
-            {
-                return Result.Failure<int>(subscriptionResult.Error);
-            }
+            dbContext.Subscriptions.Add(subscription);
+
+            await dbContext.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 
-            return user.Id;
+            return Result.Success(user.Id);
         });
     }
 }

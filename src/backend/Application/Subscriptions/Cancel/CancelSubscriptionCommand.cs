@@ -47,9 +47,7 @@ public sealed class CancelSubscriptionCommandHandler(
             return Result.Failure(SubscriptionErrors.AlreadyCancelled);
         }
 
-        // Set cancellation flag - prevents auto-renewal
-        subscription.CancelAtPeriodEnd = true;
-        subscription.CancellationReason = request.Reason;
+        subscription.Cancel(request.Reason);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

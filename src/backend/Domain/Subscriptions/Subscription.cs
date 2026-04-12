@@ -3,135 +3,139 @@ using KuyumSmart.Domain.SubscriptionPeriods;
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// Represents a subscription for a tenant.
-/// A subscription tracks the plan, billing cycle, and active status.
-/// Status is computed from dates - never stored.
+/// Tenant subscription: tracks plan, billing cycle, and periods.
+/// Status is computed from dates — never stored.
 /// </summary>
 public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 {
-    public int TenantId { get; set; }
-    public SubscriptionPlan Plan { get; set; }
-    public BillingCycle BillingCycle { get; set; }
+    public int TenantId { get; set; } // ITenantEntity requires set — used by TenantEntityInterceptor
+    public SubscriptionPlan Plan { get; private set; }
+    public BillingCycle BillingCycle { get; private set; }
+    public DateOnly StartedAt { get; init; }
 
     /// <summary>
-    /// Date when subscription was first activated.
+    /// When <c>true</c>, skips grace/suspension on period expiry and transitions directly to Inactive.
+    /// A new-period payment auto-resets this flag. Use the UndoCancellation command to reset without payment.
     /// </summary>
-    public DateOnly StartedAt { get; set; }
+    public bool CancelAtPeriodEnd { get; private set; }
 
-    /// <summary>
-    /// Scheduled cancellation flag — signals that the tenant will not be renewing.
-    /// <para>
-    /// <b>Access-level effect (manual model):</b> When <c>true</c>, the tenant's grace and suspension
-    /// windows are skipped. Once the current paid period expires (<see cref="KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod.PeriodEnd"/>)
-    /// the status transitions directly to <c>Inactive / PaymentOnly</c> without going through
-    /// <c>Overdue</c> or <c>Suspended</c>. This prevents nagging warnings for tenants who have
-    /// already decided to leave.
-    /// </para>
-    /// <para>
-    /// Other behavioral effects:
-    /// <list type="bullet">
-    ///   <item>UI: shows an "iptale planlandı" warning banner.</item>
-    ///   <item>RecordPayment command: a new-period payment auto-resets this flag (pay-to-reactivate).</item>
-    ///   <item>Supplementary payments (top-ups for an existing period) are unaffected.</item>
-    /// </list>
-    /// To undo without a payment: use the UndoCancellation command.
-    /// </para>
-    /// <para>
-    /// When an automatic billing provider is integrated, this flag additionally signals the provider
-    /// to stop creating new periods once the current period expires.
-    /// </para>
-    /// </summary>
-    public bool CancelAtPeriodEnd { get; set; }
-
-    public string? CancellationReason { get; set; }
+    public string? CancellationReason { get; private set; }
 
     public IReadOnlyCollection<SubscriptionPeriod> Periods => _periods.AsReadOnly();
-
-    /// <summary>
-    /// All billing periods for this subscription.
-    /// </summary>
     private readonly List<SubscriptionPeriod> _periods = [];
 
+    // ─── Factories ────────────────────────────────────────────────────────────
+
+    /// <summary>Creates a subscription with no active period. First payment activates service via RecordPayment.</summary>
+    public static Subscription Create(
+        int tenantId,
+        SubscriptionPlan plan,
+        BillingCycle billingCycle,
+        DateOnly startDate
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tenantId);
+
+        return new Subscription
+        {
+            TenantId = tenantId,
+            Plan = plan,
+            BillingCycle = billingCycle,
+            StartedAt = startDate,
+        };
+    }
+
+    /// <summary>Creates a subscription with a free trial period already attached.</summary>
+    public static Subscription StartTrial(
+        int tenantId,
+        SubscriptionPlan plan,
+        BillingCycle billingCycle,
+        DateOnly startDate,
+        int trialDays,
+        int gracePeriodDays
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(trialDays);
+        ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
+
+        var subscription = Create(tenantId, plan, billingCycle, startDate);
+
+        subscription._periods.Add(
+            new SubscriptionPeriod
+            {
+                Subscription = subscription,
+                PeriodStart = startDate,
+                PeriodEnd = startDate.AddDays(trialDays - 1),
+                GracePeriodEnd = startDate.AddDays(trialDays - 1 + gracePeriodDays),
+                Amount = 0,
+                PlanSnapshot = plan,
+                IsTrial = true,
+            }
+        );
+
+        return subscription;
+    }
+
+    // ─── Domain Logic ─────────────────────────────────────────────────────────
+
+    /// <summary>Changes plan and billing cycle. Takes effect immediately; existing period snapshots are not modified.</summary>
+    public void UpdatePlan(SubscriptionPlan plan, BillingCycle billingCycle)
+    {
+        Plan = plan;
+        BillingCycle = billingCycle;
+    }
+
+    /// <summary>Schedules cancellation at end of current period. Bypasses grace/suspension; tenant retains access until PeriodEnd.</summary>
+    public void Cancel(string? reason)
+    {
+        CancelAtPeriodEnd = true;
+        CancellationReason = reason;
+    }
+
+    /// <summary>Clears the cancellation flag. Subscription continues normally — no new billing period is created.</summary>
+    public void UndoCancellation()
+    {
+        CancelAtPeriodEnd = false;
+        CancellationReason = null;
+    }
+
     /// <summary>
-    /// Computes a complete status snapshot at a point in time.
-    /// Single source of truth for all subscription status calculations.
-    ///
-    /// Logic Flow:
-    /// <para>1. if (currentPeriod is null) → Inactive</para>
-    /// <para>2. if (!currentPeriod.IsTrial and no payments) → Inactive</para>
-    /// <para>3. if (currentPeriod.IsTrial and date &gt; PeriodEnd) → Inactive (trials have no grace window)</para>
-    /// <para>4. if (CancelAtPeriodEnd and date &gt; PeriodEnd) → Inactive (clean exit, skip grace/suspension)</para>
-    /// <para>5. date &lt;= PeriodEnd → Active</para>
-    /// <para>6. date &lt;= GracePeriodEnd → Overdue</para>
-    /// <para>7. date &lt;= Grace + Suspension → Suspended</para>
+    /// Computes the subscription status at a given date. Single source of truth for all status calculations.
+    /// <para>1. No current period → Inactive</para>
+    /// <para>2. Non-trial with no payments → Inactive</para>
+    /// <para>3. Trial expired → Inactive (no grace window)</para>
+    /// <para>4. CancelAtPeriodEnd and period expired → Inactive</para>
+    /// <para>5. referenceDate ≤ PeriodEnd → Active</para>
+    /// <para>6. referenceDate ≤ GracePeriodEnd → Overdue</para>
+    /// <para>7. referenceDate ≤ GracePeriodEnd + suspension → Suspended</para>
     /// <para>8. Else → Inactive</para>
     /// </summary>
-    /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive.</param>
-    /// <param name="referenceDate">The date to check. Callers must provide an explicit date.</param>
-    /// <returns>Immutable snapshot containing Status, AccessLevel, DaysRemaining, and IsTrial.</returns>
     public SubscriptionStatusSnapshot GetStatusSnapshot(int suspensionBufferDays, DateOnly referenceDate)
     {
-        DateOnly date = referenceDate;
+        var currentPeriod = GetCurrentPeriod(suspensionBufferDays, referenceDate);
 
-        var currentPeriod = GetCurrentPeriod(suspensionBufferDays, date);
         if (currentPeriod is null)
-        {
-            return new SubscriptionStatusSnapshot(
-                SubscriptionStatus.Inactive,
-                AccessLevel.PaymentOnly,
-                DaysRemaining: null,
-                IsTrial: false,
-                CurrentPeriod: null
-            );
-        }
+            return Inactive(isTrial: false, currentPeriod: null);
 
-        // CRITICAL: Non-trial unpaid periods = Inactive (PaymentOnly access)
-        // Trial periods (IsTrial=true, Amount=0) are allowed without payment
+        // Non-trial unpaid periods are inactive (trial periods with Amount=0 are exempt)
         if (!currentPeriod.IsTrial && currentPeriod.Payments.Count == 0)
-        {
-            return new SubscriptionStatusSnapshot(
-                SubscriptionStatus.Inactive,
-                AccessLevel.PaymentOnly,
-                DaysRemaining: null,
-                currentPeriod.IsTrial,
-                currentPeriod
-            );
-        }
+            return Inactive(isTrial: false, currentPeriod);
 
-        // Trial periods have no Overdue/Suspended window — once the trial's PeriodEnd passes the subscription
-        // is immediately Inactive. GracePeriodEnd is stored but intentionally ignored for status computation.
-        // ApplyStatusFilter excludes IsTrial from Overdue/Suspended, so this must align.
-        if (currentPeriod.IsTrial && date > currentPeriod.PeriodEnd)
-        {
-            return new SubscriptionStatusSnapshot(
-                SubscriptionStatus.Inactive,
-                AccessLevel.PaymentOnly,
-                DaysRemaining: null,
-                IsTrial: true,
-                CurrentPeriod: currentPeriod
-            );
-        }
+        // Trials expire immediately at PeriodEnd — no grace or suspension window
+        if (currentPeriod.IsTrial && referenceDate > currentPeriod.PeriodEnd)
+            return Inactive(isTrial: true, currentPeriod);
 
-        // When a tenant has explicitly chosen to cancel, skip the Overdue/Suspended warning cycle.
-        // "Cancel at period end" means the subscription ends cleanly when the paid period expires.
-        // IsTrial is always false here — the trial-expired case is handled by the earlier check above.
-        // ApplyStatusFilter mirrors this by excluding CancelAtPeriodEnd tenants from Overdue/Suspended.
-        if (CancelAtPeriodEnd && date > currentPeriod.PeriodEnd)
-        {
-            return new SubscriptionStatusSnapshot(
-                SubscriptionStatus.Inactive,
-                AccessLevel.PaymentOnly,
-                DaysRemaining: null,
-                IsTrial: false,
-                CurrentPeriod: currentPeriod
-            );
-        }
+        // Cancelled subscriptions skip grace/suspension and go directly to Inactive
+        if (CancelAtPeriodEnd && referenceDate > currentPeriod.PeriodEnd)
+            return Inactive(isTrial: false, currentPeriod);
 
-        var status = date switch
+        var suspensionEnd = currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays);
+
+        var status = referenceDate switch
         {
-            _ when date <= currentPeriod.PeriodEnd => SubscriptionStatus.Active,
-            _ when date <= currentPeriod.GracePeriodEnd => SubscriptionStatus.Overdue,
-            _ when date <= currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays) => SubscriptionStatus.Suspended,
+            _ when referenceDate <= currentPeriod.PeriodEnd => SubscriptionStatus.Active,
+            _ when referenceDate <= currentPeriod.GracePeriodEnd => SubscriptionStatus.Overdue,
+            _ when referenceDate <= suspensionEnd => SubscriptionStatus.Suspended,
             _ => SubscriptionStatus.Inactive,
         };
 
@@ -142,13 +146,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             _ => AccessLevel.PaymentOnly,
         };
 
-        // Calculate days remaining based on status
         int? daysRemaining = status switch
         {
-            SubscriptionStatus.Active => currentPeriod.PeriodEnd.DayNumber - date.DayNumber,
-            SubscriptionStatus.Overdue => currentPeriod.GracePeriodEnd.DayNumber - date.DayNumber,
-            SubscriptionStatus.Suspended => currentPeriod.GracePeriodEnd.AddDays(suspensionBufferDays).DayNumber
-                - date.DayNumber,
+            SubscriptionStatus.Active => currentPeriod.PeriodEnd.DayNumber - referenceDate.DayNumber,
+            SubscriptionStatus.Overdue => currentPeriod.GracePeriodEnd.DayNumber - referenceDate.DayNumber,
+            SubscriptionStatus.Suspended => suspensionEnd.DayNumber - referenceDate.DayNumber,
             _ => null,
         };
 
@@ -156,46 +158,10 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Gets the current active period based on the reference date.
-    /// A period is considered current if the reference date falls within:
-    /// PeriodStart &lt;= date &lt;= GracePeriodEnd + suspensionBufferDays
+    /// Creates a paid period with fair billing and adds it to this subscription.
+    /// If today is within the last period's grace window, service continues from PeriodEnd+1.
+    /// Otherwise a fresh period starts today (gap is forgiven).
     /// </summary>
-    /// <param name="suspensionBufferDays">Number of days after grace period before subscription becomes inactive (default: 30).</param>
-    /// <param name="referenceDate">The date to check (defaults to today).</param>
-    /// <returns>The current active period, or null if no period matches the criteria.</returns>
-    private SubscriptionPeriod? GetCurrentPeriod(int suspensionBufferDays, DateOnly referenceDate)
-    {
-        return _periods
-            .Where(p =>
-                referenceDate >= p.PeriodStart && referenceDate <= p.GracePeriodEnd.AddDays(suspensionBufferDays)
-            )
-            .OrderByDescending(p => p.PeriodStart)
-            .FirstOrDefault();
-    }
-
-    /// <summary>
-    /// Gets the latest valid period (paid or trial) for calculating expiry dates.
-    /// Used for determining "paid until" date and days until expiry.
-    /// </summary>
-    /// <returns>The latest period ordered by PeriodEnd (paid or trial), or null if none exist.</returns>
-    public SubscriptionPeriod? GetLatestValidPeriod()
-    {
-        // Include trial periods (IsTrial=true) as they provide valid coverage
-        return _periods
-            .Where(p => p.Payments.Count > 0 || p.IsTrial)
-            .OrderByDescending(p => p.PeriodEnd)
-            .FirstOrDefault();
-    }
-
-    /// <summary>
-    /// Creates a new billing period for a payment with fair billing logic.
-    /// Determines period start date based on subscription history and gaps.
-    /// </summary>
-    /// <param name="amount">Payment amount</param>
-    /// <param name="periodCount">Number of periods (1=1 month/year, 3=3 months, 12=yearly)</param>
-    /// <param name="gracePeriodDays">Grace period days from options</param>
-    /// <param name="today">Reference date for calculations</param>
-    /// <returns>New subscription period ready to be linked to payment</returns>
     public SubscriptionPeriod CreatePeriodForPayment(
         decimal amount,
         int periodCount,
@@ -203,56 +169,52 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         DateOnly today
     )
     {
-        // Fair billing: Determine start date based on subscription history
-        var lastPaidPeriod = GetLatestValidPeriod();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(periodCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
 
-        DateOnly periodStart;
+        // A new period payment resets the cancellation flag — tenant chose to continue.
+        CancelAtPeriodEnd = false;
+        CancellationReason = null;
 
-        if (lastPaidPeriod is null)
-        {
-            // No previous payment -> Fresh start from today
-            periodStart = today;
-        }
-        else
-        {
-            // Check gap duration from last paid period's grace end
-            var daysSinceGraceEnd = today.DayNumber - lastPaidPeriod.GracePeriodEnd.DayNumber;
+        var lastPeriod = GetLatestValidPeriod();
 
-            if (daysSinceGraceEnd <= 0)
-            {
-                // Still within grace -> CONTINUITY (charge grace days)
-                periodStart = lastPaidPeriod.PeriodEnd.AddDays(1);
-            }
-            else
-            {
-                // Beyond grace -> FRESH START (gap forgiven)
-                periodStart = today;
-            }
-        }
+        // Within grace → continue seamlessly; no history or beyond grace → fresh start (gap forgiven)
+        var periodStart =
+            lastPeriod is not null && today <= lastPeriod.GracePeriodEnd ? lastPeriod.PeriodEnd.AddDays(1) : today;
 
-        // Calculate period end based on billing cycle and period count
-        var cycleMonths = BillingCycle == BillingCycle.Monthly ? 1 : 12;
-        var totalMonths = cycleMonths * periodCount;
-        var periodEnd = periodStart.AddMonths(totalMonths).AddDays(-1);
-        var gracePeriodEnd = periodEnd.AddDays(gracePeriodDays);
+        var cycleMonths = (int)BillingCycle;
+        var periodEnd = periodStart.AddMonths(cycleMonths * periodCount).AddDays(-1);
 
-        return new SubscriptionPeriod
+        var period = new SubscriptionPeriod
         {
             Subscription = this,
             PeriodStart = periodStart,
             PeriodEnd = periodEnd,
-            GracePeriodEnd = gracePeriodEnd,
+            GracePeriodEnd = periodEnd.AddDays(gracePeriodDays),
             Amount = amount,
             PlanSnapshot = Plan,
             IsTrial = false,
         };
+
+        _periods.Add(period);
+
+        return period;
     }
 
-    /// <summary>
-    /// Adds a new billing period to this subscription.
-    /// </summary>
-    public void AddPeriod(SubscriptionPeriod period)
-    {
-        _periods.Add(period);
-    }
+    /// <summary>Returns the latest paid or trial period. Used for fair billing start-date calculation.</summary>
+    public SubscriptionPeriod? GetLatestValidPeriod() =>
+        _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).MaxBy(p => p.PeriodEnd);
+
+    // ─── Private Helpers ──────────────────────────────────────────────────────
+
+    private SubscriptionPeriod? GetCurrentPeriod(int suspensionBufferDays, DateOnly referenceDate) =>
+        _periods
+            .Where(p =>
+                referenceDate >= p.PeriodStart && referenceDate <= p.GracePeriodEnd.AddDays(suspensionBufferDays)
+            )
+            .MaxBy(p => p.PeriodStart);
+
+    private static SubscriptionStatusSnapshot Inactive(bool isTrial, SubscriptionPeriod? currentPeriod) =>
+        new(SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, DaysRemaining: null, isTrial, currentPeriod);
 }
