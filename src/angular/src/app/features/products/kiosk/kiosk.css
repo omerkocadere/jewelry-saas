@@ -19,6 +19,7 @@
     opacity: 0.6;
   }
   50% {
+    /* 100cqh - top(4px) - beam-height(h-px=1px) - symmetric-bottom-gap(4px) = 9px */
     transform: translateY(calc(100cqh - 9px));
     opacity: 1;
   }

@@ -24,7 +24,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { filter, EMPTY } from 'rxjs';
+import { EMPTY, filter } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -207,19 +207,19 @@ export class ProductDetail {
   readonly galleriaNumVisible = computed(() => this.images().length);
   readonly galleriaPassThrough = {
     root: {
-      class: 'w-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-white/10',
+      class: 'w-full rounded-2xl overflow-hidden border border-surface-200 dark:border-white/10',
     },
-    thumbnails: { class: 'bg-neutral-50 dark:bg-neutral-950' },
-    thumbnailContent: { class: 'bg-neutral-50 dark:bg-neutral-950 pt-2' },
+    thumbnails: { class: 'bg-surface-50 dark:bg-surface-950' },
+    thumbnailContent: { class: 'bg-surface-50 dark:bg-surface-950 pt-2' },
     thumbnailItems: { class: 'flex justify-center w-full gap-10' },
     thumbnailItem: { style: 'flex: none' },
     prevButton: {
       class:
-        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
     nextButton: {
       class:
-        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
   };
 

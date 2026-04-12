@@ -57,19 +57,24 @@ Anchored on brand color `#F2B749` (H38°, S86%, L61%). 50–400 are tints; 500 i
 
 All layouts, cards, and text use the PrimeNG Aura surface scale. Key stops:
 
-| Token         | Usage                                              |
-| ------------- | -------------------------------------------------- |
-| `surface-0`   | Cards, sidebar, modal backgrounds, form panels     |
-| `surface-50`  | Page background, auth mobile background, input bg  |
-| `surface-100` | Hover backgrounds, subtle dividers, active nav bg  |
-| `surface-200` | Borders, card borders, dividers, secondary btn bg  |
-| `surface-300` | Disabled borders, secondary btn hover, avatar grad |
-| `surface-400` | Placeholder text, muted icons, subtle captions     |
-| `surface-500` | Secondary text, subtitles, user last name          |
-| `surface-600` | Body text, table secondary, secondary btn text     |
-| `surface-700` | Labels, captions, secondary btn hover text         |
-| `surface-800` | Primary text, headings, bold values                |
-| `surface-900` | Display text, page titles                          |
+| Token         | Approximate hex | Usage                                              |
+| ------------- | --------------- | -------------------------------------------------- |
+| `surface-0`   | `#ffffff`       | Cards, sidebar, modal backgrounds, form panels     |
+| `surface-50`  | `#f8fafc`       | Page background, auth mobile background, input bg  |
+| `surface-100` | `#f1f5f9`       | Hover backgrounds, subtle dividers, active nav bg  |
+| `surface-200` | `#e2e8f0`       | Borders, card borders, dividers, secondary btn bg  |
+| `surface-300` | `#cbd5e1`       | Disabled borders, secondary btn hover, avatar grad |
+| `surface-400` | `#94a3b8`       | Placeholder text, muted icons, subtle captions     |
+| `surface-500` | `#64748b`       | Secondary text, subtitles, user last name          |
+| `surface-600` | `#475569`       | Body text, table secondary, secondary btn text     |
+| `surface-700` | `#334155`       | Labels, captions, secondary btn hover text         |
+| `surface-800` | `#1e293b`       | Primary text, headings, bold values                |
+| `surface-900` | `#0f172a`       | Display text, page titles                          |
+| `surface-950` | `#020617`       | Deep dark bg (product-detail dark mode)            |
+
+> **Token rule:** Always use `surface-*` for all neutral/gray UI. Never use raw Tailwind `neutral-*`, `slate-*`, or `gray-*` directly — they bypass the token system and cannot be globally updated.
+>
+> **Accepted exception:** Absolute black (`bg-black/20`) or white (`text-white`) for transparent overlays and high-contrast dark-mode text on images are allowed since these express meaning (pure contrast), not surface tone.
 
 ### Semantic States
 
