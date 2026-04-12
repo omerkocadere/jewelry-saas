@@ -65,8 +65,8 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             {
                 Subscription = subscription,
                 PeriodStart = startDate,
-                PeriodEnd = startDate.AddDays(trialDays),
-                GracePeriodEnd = startDate.AddDays(trialDays + gracePeriodDays),
+                PeriodEnd = startDate.AddDays(trialDays - 1),
+                GracePeriodEnd = startDate.AddDays(trialDays - 1 + gracePeriodDays),
                 Amount = 0,
                 PlanSnapshot = plan,
                 IsTrial = true,
@@ -119,7 +119,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 
         // Non-trial unpaid periods are inactive (trial periods with Amount=0 are exempt)
         if (!currentPeriod.IsTrial && currentPeriod.Payments.Count == 0)
-            return Inactive(currentPeriod.IsTrial, currentPeriod);
+            return Inactive(isTrial: false, currentPeriod);
 
         // Trials expire immediately at PeriodEnd — no grace or suspension window
         if (currentPeriod.IsTrial && referenceDate > currentPeriod.PeriodEnd)
@@ -171,6 +171,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(periodCount);
         ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+
+        // A new period payment resets the cancellation flag — tenant chose to continue.
+        CancelAtPeriodEnd = false;
+        CancellationReason = null;
 
         var lastPeriod = GetLatestValidPeriod();
 
@@ -178,7 +183,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         var periodStart =
             lastPeriod is not null && today <= lastPeriod.GracePeriodEnd ? lastPeriod.PeriodEnd.AddDays(1) : today;
 
-        var cycleMonths = BillingCycle == BillingCycle.Monthly ? 1 : 12;
+        var cycleMonths = (int)BillingCycle;
         var periodEnd = periodStart.AddMonths(cycleMonths * periodCount).AddDays(-1);
 
         var period = new SubscriptionPeriod
@@ -199,7 +204,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Returns the latest paid or trial period. Used for fair billing start-date calculation.</summary>
     public SubscriptionPeriod? GetLatestValidPeriod() =>
-        _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).OrderByDescending(p => p.PeriodEnd).FirstOrDefault();
+        _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).MaxBy(p => p.PeriodEnd);
 
     // ─── Private Helpers ──────────────────────────────────────────────────────
 
@@ -208,8 +213,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             .Where(p =>
                 referenceDate >= p.PeriodStart && referenceDate <= p.GracePeriodEnd.AddDays(suspensionBufferDays)
             )
-            .OrderByDescending(p => p.PeriodStart)
-            .FirstOrDefault();
+            .MaxBy(p => p.PeriodStart);
 
     private static SubscriptionStatusSnapshot Inactive(bool isTrial, SubscriptionPeriod? currentPeriod) =>
         new(SubscriptionStatus.Inactive, AccessLevel.PaymentOnly, DaysRemaining: null, isTrial, currentPeriod);
