@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { Component, DestroyRef, inject, isDevMode, signal } from '@angular/core';
+import { Component, DestroyRef, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { injectT } from '@core/i18n';
@@ -35,10 +35,12 @@ export class KioskComponent {
   private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly currentShortCode = signal<string | null>(null);
-  protected readonly drawerVisible = signal(false);
+  protected readonly selectedProductShortCode = signal<string | null>(null);
+  protected readonly detailDrawerVisible = signal(false);
   protected readonly isScanning = signal(false);
   protected readonly cameraMode = signal(false);
+
+  private readonly productDetailComponent = viewChild(ProductDetail);
 
   /** Camera detection codes are pushed here and merged with HID scans. */
   private readonly cameraScan$ = new Subject<string>();
@@ -50,15 +52,7 @@ export class KioskComponent {
     // Both produce extracted short codes and trigger the same flash animation.
     merge(this.barcodeScanner.scans$({ intercept: true }), this.cameraScan$)
       .pipe(
-        tap((code) => {
-          if (isDevMode()) console.log(`[Kiosk] scanned [${new Date().toISOString()}]:`, code);
-          this.currentShortCode.set(code);
-          this.drawerVisible.set(true);
-          // Use createUrlTree to let the router encode the path segment safely.
-          this.location.replaceState(
-            this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
-          );
-        }),
+        tap((code) => this.showProduct(code)),
         switchMap(() =>
           timer(800).pipe(
             map(() => false),
@@ -70,6 +64,23 @@ export class KioskComponent {
       .subscribe((v) => this.isScanning.set(v));
 
     this.destroyRef.onDestroy(() => this.stopCamera());
+  }
+
+  private showProduct(code: string): void {
+    if (isDevMode()) console.log(`[Kiosk] scanned [${new Date().toISOString()}]:`, code);
+    const sameCode = this.selectedProductShortCode() === code;
+    this.selectedProductShortCode.set(code);
+    this.detailDrawerVisible.set(true);
+    // Pause (not stop) so cameraMode stays true — drawer close will restart it.
+    if (this.cameraMode()) this.pauseCamera();
+    // createUrlTree encodes the path segment safely (handles special chars in codes).
+    this.location.replaceState(
+      this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
+    );
+    // Same product rescanned — shortCode input didn't change, resource won't auto-refetch.
+    if (sameCode) {
+      this.productDetailComponent()?.reloadProduct();
+    }
   }
 
   /** Toggles camera-based scanning on/off. */
@@ -111,9 +122,14 @@ export class KioskComponent {
   }
 
   protected onDetailVisibleChange(visible: boolean): void {
-    this.drawerVisible.set(visible);
+    this.detailDrawerVisible.set(visible);
     if (!visible) {
       this.location.replaceState('/kiosk');
+      if (this.cameraMode()) {
+        this.cameraScanner.open().then((ok) => {
+          if (!ok) this.stopCamera();
+        });
+      }
     }
   }
 
@@ -122,10 +138,16 @@ export class KioskComponent {
     this.router.navigate(['/home']);
   }
 
-  private stopCamera(): void {
+  /** Stops hardware + subscription but keeps cameraMode=true so drawer close can restart. */
+  private pauseCamera(): void {
     this.cameraSub?.unsubscribe();
     this.cameraSub = undefined;
     this.cameraScanner.stop();
+  }
+
+  /** Full shutdown: hardware + subscription + cameraMode reset. */
+  private stopCamera(): void {
+    this.pauseCamera();
     this.cameraMode.set(false);
   }
 }

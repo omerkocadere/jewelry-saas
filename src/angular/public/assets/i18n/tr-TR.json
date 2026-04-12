@@ -155,6 +155,7 @@
   "authPage.registerButton": "Hesap Oluştur",
   "authPage.registerSubtitle": "Kuyumcu mağazanızı kaydederek başlayın",
   "authPage.registerTitle": "Hesap Oluştur",
+  "authPage.brandName": "Marka Adı",
   "authPage.storeName": "Mağaza Adı",
 
   "home.quickAccess": "Hızlı Erişim!",
@@ -243,6 +244,9 @@
   "productList.confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
   "productList.emptyMessage": "Ürün bulunamadı",
   "productList.emptySubtitle": "Ürün ekleyerek hemen satışa başlayın.",
+  "productList.noStoreTitle": "Henüz bir mağaza oluşturulmadı",
+  "productList.noStoreSubtitle": "Ürün ekleyebilmek için önce bir mağaza oluşturmanız gerekiyor.",
+  "productList.goToStores": "Mağazalara Git",
   "productList.metalTypeFilter": "Maden",
   "productList.newProduct": "Yeni Ürün",
   "productList.pageReport": "{first} - {last} / {totalRecords} kayıt",
@@ -325,6 +329,7 @@
   "productImages.reorderHint": "Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz",
   "productImages.title": "Ürün Resimleri",
   "productImages.uploading": "Resimler yükleniyor...",
+  "productImages.fallbackName": "Resim {{index}}",
 
   "productDetail.category": "Kategori",
   "productDetail.confirmMarkAsAvailable": "Bu ürünü tekrar müsait olarak işaretlemek istediğinizden emin misiniz?",

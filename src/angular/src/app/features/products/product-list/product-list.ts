@@ -29,8 +29,8 @@ import {
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
+import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
-import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
@@ -106,7 +106,6 @@ export class ProductListComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly toastHelper = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -158,7 +157,7 @@ export class ProductListComponent implements OnInit {
   ]);
 
   // Product detail modal signals
-  readonly detailDialogVisible = signal(false);
+  readonly detailDrawerVisible = signal(false);
   readonly selectedProductShortCode = signal<string | null>(null);
   private readonly productDetailComponent = viewChild(ProductDetail);
   private readonly detailModalHistorySync: ModalHistorySync;
@@ -168,11 +167,16 @@ export class ProductListComponent implements OnInit {
       destroyRef: this.destroyRef,
       injector: this.injector,
       modalState: 'productDetail',
-      isVisible: this.detailDialogVisible,
+      isVisible: this.detailDrawerVisible,
       close: () => {
-        this.detailDialogVisible.set(false);
+        this.detailDrawerVisible.set(false);
       },
     });
+
+    inject(BarcodeScannerService)
+      .scans$()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((code) => this.openDetailByShortCode(code));
   }
 
   readonly displayItems = computed(() =>
@@ -197,12 +201,23 @@ export class ProductListComponent implements OnInit {
     { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
   ]);
 
-  // SuperAdmin sees all 8 filters (tenantId is visible). Non-SuperAdmin sees 7 (tenantId hidden).
+  // Show a "no store" prompt when a TenantAdmin has no stores yet.
+  // storesLoading guard prevents a flash of the empty state on first load.
+  // Only for TenantAdmin — TenantStaff cannot create stores so hiding the product list
+  // and showing an inaccessible CTA would be confusing and incorrect.
+  readonly hasNoStores = computed(
+    () =>
+      this.sessionStore.isTenantAdmin() &&
+      !this.lookupService.storesLoading() &&
+      this.lookupService.stores().length === 0,
+  );
+
+  // SuperAdmin sees all filter controls. Non-SuperAdmin hides the tenantId filter.
   readonly gridCount = computed(
     () =>
       this.sessionStore.isSuperAdmin()
-        ? Object.keys(this.filterForm.controls).length // 8: all filters visible for SuperAdmin
-        : Object.keys(this.filterForm.controls).length - 1, // 7: tenantId hidden for non-SuperAdmin
+        ? Object.keys(this.filterForm.controls).length // All filters visible for SuperAdmin
+        : Object.keys(this.filterForm.controls).length - 1, // tenantId hidden for non-SuperAdmin
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
@@ -268,10 +283,6 @@ export class ProductListComponent implements OnInit {
     this.dialogVisible.set(true);
   }
 
-  clearFilters(): void {
-    this.productsTable.reset();
-  }
-
   onProductSaved() {
     this.productsTable.reload();
     // If product detail modal is open, reload it to show updated data
@@ -285,16 +296,20 @@ export class ProductListComponent implements OnInit {
     this.productsTable.reload();
   }
 
-  openDetailModal(product: ProductSummaryDto) {
-    if (!product?.shortCode) return;
-    if (this.detailDialogVisible()) {
-      // Modal already open — just swap the product without adding another history entry
-      this.selectedProductShortCode.set(product.shortCode);
-      return;
+  openDetailByShortCode(shortCode: string | null | undefined) {
+    if (!shortCode) return;
+    const sameCode = this.selectedProductShortCode() === shortCode;
+    this.selectedProductShortCode.set(shortCode);
+    if (!this.detailDrawerVisible()) {
+      this.detailDrawerVisible.set(true);
+      this.detailModalHistorySync.pushEntry();
     }
-    this.selectedProductShortCode.set(product.shortCode);
-    this.detailDialogVisible.set(true);
-    this.detailModalHistorySync.pushEntry();
+    // If the same product is opened again (dialog already open or same code as last time),
+    // force a fresh fetch since shortCode input didn't change (resource won't auto-refetch).
+    // For a different code, the shortCode input change already drives a fresh resource fetch.
+    if (sameCode) {
+      this.productDetailComponent()?.reloadProduct();
+    }
   }
 
   confirmDelete(product: ProductSummaryDto) {

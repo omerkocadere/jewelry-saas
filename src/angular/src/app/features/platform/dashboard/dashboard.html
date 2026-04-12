@@ -28,61 +28,40 @@
         <p-skeleton width="10rem" height="1.5rem" />
         <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
       </div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <!-- Harem Skeleton -->
-        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
-          <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            <!-- Gold Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+      <div class="flex flex-col gap-4">
+        @for (provider of [1, 2]; track provider) {
+          <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+            <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              @for (card of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track card) {
+                <div class="rounded-lg p-3 mb-3 border border-slate-200 bg-white">
+                  <div class="flex items-center justify-between mb-2">
+                    <p-skeleton width="5rem" height="1rem" />
+                    <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
+                  </div>
+                  <div class="space-y-2">
+                    <div class="flex justify-between">
+                      <p-skeleton width="35%" height="0.75rem" />
+                      <p-skeleton width="40%" height="0.75rem" />
+                    </div>
+                    <div class="flex justify-between">
+                      <p-skeleton width="35%" height="0.75rem" />
+                      <p-skeleton width="40%" height="0.75rem" />
+                    </div>
+                    <div class="flex justify-between">
+                      <p-skeleton width="45%" height="0.75rem" />
+                      <p-skeleton width="25%" height="0.75rem" />
+                    </div>
+                    <div class="flex justify-between pt-1 border-t border-slate-200">
+                      <p-skeleton width="40%" height="0.75rem" />
+                      <p-skeleton width="45%" height="0.75rem" />
+                    </div>
+                  </div>
                 </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
-              </div>
-            </div>
-            <!-- USD Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-                </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- Altinkaynak Skeleton -->
-        <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-          <p-skeleton width="8rem" height="1.2rem" class="mb-3" />
-          <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            <!-- Gold Skeleton -->
-            <div class="w-full sm:flex-1 min-w-0">
-              <div class="bg-white rounded-lg p-3 border border-slate-200">
-                <div class="flex items-center justify-between mb-2">
-                  <p-skeleton width="6rem" height="1rem" />
-                  <p-skeleton width="4rem" height="1.5rem" borderRadius="1rem" />
-                </div>
-                <div class="space-y-2">
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="100%" height="0.75rem" />
-                  <p-skeleton width="80%" height="0.75rem" />
-                </div>
-              </div>
+              }
             </div>
           </div>
-        </div>
+        }
       </div>
     </div>
   }
@@ -115,16 +94,50 @@
 
   <!-- Stats Skeleton -->
   @if (statsLoading()) {
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-      @for (i of [1, 2, 3, 4]; track i) {
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
-          <p-skeleton width="60%" height="1rem" class="mb-2" />
-          <p-skeleton width="40%" height="2rem" class="mb-2" />
-          <p-skeleton width="50%" height="0.75rem" />
-        </div>
-      }
+    <!-- Summary Cards Skeleton -->
+    <div>
+      <p-skeleton width="8rem" height="1.5rem" class="mb-1" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <p-skeleton width="60%" height="1rem" class="mb-2" />
+            <p-skeleton width="40%" height="2rem" class="mb-2" />
+            <p-skeleton width="50%" height="0.75rem" />
+          </div>
+        }
+      </div>
     </div>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-6">
+
+    <!-- Subscription Health Cards Skeleton -->
+    <div>
+      <p-skeleton width="10rem" height="1.5rem" class="mb-1" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <p-skeleton width="60%" height="1rem" class="mb-2" />
+            <p-skeleton width="40%" height="2rem" class="mb-2" />
+            <p-skeleton width="50%" height="0.75rem" />
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Plan Distribution Cards Skeleton -->
+    <div>
+      <p-skeleton width="9rem" height="1.5rem" class="mb-1" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+            <p-skeleton width="60%" height="1rem" class="mb-2" />
+            <p-skeleton width="40%" height="2rem" class="mb-2" />
+            <p-skeleton width="50%" height="0.75rem" />
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Charts Skeleton -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <p-skeleton width="50%" height="1.5rem" class="mb-2" />
         <p-skeleton width="30%" height="1rem" class="mb-4" />
@@ -136,6 +149,7 @@
         <p-skeleton height="16rem" />
       </div>
     </div>
+
     <!-- Recent Tenants Table Skeleton -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200">
       <div class="p-4 sm:p-5 pb-2">

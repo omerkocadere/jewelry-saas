@@ -1,11 +1,20 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
+import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
@@ -15,7 +24,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
-import { EMPTY, filter, switchMap, throwError } from 'rxjs';
+import { EMPTY, filter } from 'rxjs';
 
 /**
  * Product view states for state machine pattern
@@ -50,40 +59,71 @@ interface DetailItem {
   ],
 })
 export class ProductDetail {
+  /**
+   * Product code supplied by the parent or the Angular router.
+   *   - Drawer mode: product-list / kiosk updates this input when a product is selected.
+   *   - Standalone: router binds the URL param :shortCode via withComponentInputBinding().
+   *
+   * input() returns InputSignal<T> — no .set() method exists. This component
+   * NEVER writes to shortCode in any mode; TypeScript enforces this at compile time.
+   */
   shortCode = input<string | null>(null);
-  // Two-way binding: when embedded, parent controls visibility.
-  // withComponentInputBinding passes undefined (not the model default) in the routed context;
-  // visibleResolved normalises that so templates stay clean.
   visible = model<boolean>(true);
-  /** Resolved visibility — accounts for withComponentInputBinding passing undefined
-   *  instead of the model's default (true) in the routed page context. */
-  readonly visibleResolved = computed(() => this.visible() !== false);
-  /** Pass true from parent components (kiosk, product-list) to render as a PrimeNG Drawer.
-   *  Omit or pass false (default) for the standalone /product/:shortCode route — renders
-   *  as a full page with no modal backdrop. */
   drawerMode = input<boolean>(false);
   productSaved = output<void>();
 
-  private readonly barcodeScanner = inject(BarcodeScannerService);
   private readonly client = inject(ProductsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
-
-  // In page mode the QR scanner can override the route's short-code without re-routing.
-  private readonly scannedCode = signal<string | null>(null);
-  private readonly effectiveShortCode = computed(() => this.scannedCode() ?? this.shortCode());
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
+  /**
+   * Writable copy of shortCode via linkedSignal — drives the API call.
+   * Auto-syncs when shortCode changes (set by parent / router), but this component
+   * can also write to it directly.
+   *
+   * Why not use shortCode directly? InputSignal<T> has no .set() — it can't be written.
+   * Drawer mode: parent sets shortCode → currentCode syncs → resource re-fetches.
+   * Standalone: barcode scan → currentCode.set(code). shortCode stays as the original URL value.
+   */
+  private readonly currentCode = linkedSignal(() => this.shortCode());
+
+  /**
+   * Fetches product data. Re-fetches automatically when currentCode changes.
+   * Returns EMPTY (stays idle) when there is no code yet — previously throwError
+   * was used here, which put the resource into an error state before any scan.
+   */
   private readonly productResource = rxResource({
-    params: () => this.effectiveShortCode(),
-    stream: ({ params }) =>
-      params
-        ? this.client.scanProduct(params)
-        : throwError(() => new Error(this.t('productDetail.invalidCode'))),
+    params: () => this.currentCode(),
+    stream: ({ params }) => (params ? this.client.scanProduct(params) : EMPTY),
   });
+
+  constructor() {
+    // filter(() => !this.drawerMode()): in drawer mode the parent (product-list/kiosk)
+    // already subscribes to scans and updates shortCode. If this component also listened,
+    // it would cause duplicate API calls and compete with the parent for state ownership.
+    // In standalone mode (/product/:shortCode) there is no parent, so this component owns scanning.
+    inject(BarcodeScannerService)
+      .scans$()
+      .pipe(
+        filter(() => !this.drawerMode()),
+        takeUntilDestroyed(),
+      )
+      .subscribe((code) => {
+        if (this.currentCode() === code) {
+          // Same product rescanned — code didn't change so the resource won't
+          // auto-refetch. Force a reload to get updated exchange rates.
+          this.productResource.reload();
+        } else {
+          // Different product scanned — update the code and the resource
+          // will automatically fetch the new product.
+          this.currentCode.set(code);
+        }
+      });
+  }
 
   // Exposed reactive state from resource
   readonly product = computed(() =>
@@ -140,6 +180,10 @@ export class ProductDetail {
 
   // State Machine - Computed Signal (Reactive)
   readonly viewState = computed<ProductViewState>(() => {
+    // No code yet — show the loading skeleton/placeholder. productResource returns EMPTY
+    // (not throwError), so the resource itself stays in idle state; this guard prevents
+    // viewState from falling through to 'error' before a product code is available.
+    if (!this.currentCode()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';
     if (this.error()) return 'error';
@@ -164,19 +208,19 @@ export class ProductDetail {
   readonly galleriaNumVisible = computed(() => this.images().length);
   readonly galleriaPassThrough = {
     root: {
-      class: 'w-full rounded-2xl overflow-hidden border border-neutral-200 dark:border-white/10',
+      class: 'w-full rounded-2xl overflow-hidden border border-surface-200 dark:border-white/10',
     },
-    thumbnails: { class: 'bg-neutral-50 dark:bg-neutral-950' },
-    thumbnailContent: { class: 'bg-neutral-50 dark:bg-neutral-950 pt-2' },
+    thumbnails: { class: 'bg-surface-50 dark:bg-surface-950' },
+    thumbnailContent: { class: 'bg-surface-50 dark:bg-surface-950 pt-2' },
     thumbnailItems: { class: 'flex justify-center w-full gap-10' },
     thumbnailItem: { style: 'flex: none' },
     prevButton: {
       class:
-        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
     nextButton: {
       class:
-        'text-primary-400/80 bg-neutral-900/20 dark:bg-black/40 hover:bg-neutral-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
     },
   };
 
@@ -185,34 +229,6 @@ export class ProductDetail {
     { breakpoint: '1024px', numVisible: this.images().length },
     { breakpoint: '768px', numVisible: this.images().length },
   ]);
-
-  constructor() {
-    // Re-fetch on reopen when shortCode hasn't changed (params-change fetches are handled
-    // automatically by rxResource; isLoading() guard prevents double-fetching when both
-    // shortCode and visible change simultaneously).
-    toObservable(this.visibleResolved)
-      .pipe(filter(Boolean), takeUntilDestroyed())
-      .subscribe(() => {
-        if (!this.productResource.isLoading()) this.productResource.reload();
-      });
-
-    // Passively listen for barcode scanner input (HID keyboard: rapid single-char
-    // keydowns terminated by Enter). Suspended in drawer mode or while a dialog is
-    // open — switchMap re-subscribes on resume, so the scan buffer starts fresh.
-    const scanActive = computed(() => !this.drawerMode() && !this.createOrEditDialogVisible());
-    toObservable(scanActive)
-      .pipe(
-        switchMap((active) => (active ? this.barcodeScanner.scans$() : EMPTY)),
-        takeUntilDestroyed(),
-      )
-      .subscribe((code) => {
-        this.scannedCode.set(code);
-        this.productResource.reload(); // force re-fetch even if same code was scanned again
-        this.location.replaceState(
-          this.router.serializeUrl(this.router.createUrlTree(['/product', code])),
-        );
-      });
-  }
 
   /**
    * Public method to reload product data

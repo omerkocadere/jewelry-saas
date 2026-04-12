@@ -47,7 +47,32 @@ Api/            → Minimal API endpoints, extensions, global exception handling
 
 Dependencies flow inward: Api → Application → Domain. Infrastructure implements Application interfaces.
 
-Before modifying any layer, read its README: `backend/Domain/README.md` | `backend/Application/README.md` | `backend/Infrastructure/README.md` | `backend/Api/README.md`
+---
+
+## New Feature Checklist
+
+Use this for every new entity/feature. Steps are in order — don't skip or reorder.
+
+**Backend:**
+1. `Domain/{Entity}/` — Entity class (inherit correct base), Enums, `{Entity}Errors.cs`
+2. `Infrastructure/Data/Configurations/{Entity}Configuration.cs` — EF config (`IEntityTypeConfiguration<T>`)
+3. `IApplicationDbContext.cs` — Add `DbSet<{Entity}>`
+4. Run migration from **repo root**: `dotnet ef migrations add {Name} --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations`
+5. `Application/{Entity}/{Operation}/` — Command or Query + Handler (same file), Validator (separate file)
+6. `Application/Common/CacheTags.cs` — Add new tag constant if query is cacheable
+7. `Api/Endpoints/{Entity}.cs` — Endpoint group with correct auth policy
+
+**Localization (6 files — all must be updated):**
+8. `backend/Api/Resources/Localization/AppTranslations.tr.json`
+9. `backend/Api/Resources/Localization/AppTranslations.en.json`
+10. `backend/Api/Resources/Localization/AppTranslations.de.json`
+11. `angular/public/assets/i18n/tr-TR.json`
+12. `angular/public/assets/i18n/en-US.json`
+13. `angular/public/assets/i18n/de-DE.json`
+
+**Frontend:**
+14. Regenerate NSwag client: `dotnet run` (Terminal 1) → `npm run nswag` (Terminal 2)
+15. `angular/src/app/features/{feature}/` — Component + template + route
 
 ---
 
@@ -67,10 +92,19 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 - `ISoftDeletable` — soft-delete contract (`IsDeleted`, `DeletedAt`, `DeletedBy`)
 - `IMayBelongToTenant` — optional tenant relationship
 
+### Roles
+
+Defined in `Domain/Common/Roles.cs`, mirrored in `angular/src/app/core/constants/app-roles.ts`. Keep in sync.
+
+| Role | Scope | Notes |
+|---|---|---|
+| `SuperAdmin` | Cross-tenant | Bypasses tenant filter, can impersonate any tenant |
+| `TenantAdmin` | Own tenant | Full access within tenant |
+| `TenantStaff` | Own tenant | Default role for registered users |
+
 ### Result Pattern
 
 Never throw exceptions for business logic. Use `Result` or `Result<T>`.
-Error types: Validation, NotFound, Conflict, Unauthorized, Forbidden, Problem, Failure
 
 ### Domain Errors
 
@@ -79,15 +113,29 @@ Naming: `{Entity}.{Feature}.{ErrorType}` (e.g. `"Product.Create.InvalidPrice"`)
 
 **Domain `DeveloperMessage` must always be in English.** It is the developer-facing fallback used by `ILocalizer` when no `AppTranslations` key is found. User-facing localized messages belong in `AppTranslations.{tr|en|de}.json`, keyed by `Error.Code`. Never put Turkish or other language strings in domain error definitions.
 
+**All Error factory methods** (use the one matching the HTTP semantic):
+
+| Method | HTTP | When |
+|---|---|---|
+| `Error.Validation(code, msg, args?)` | 400 | Invalid input |
+| `Error.NotFound(code, msg, args?)` | 404 | Entity doesn't exist |
+| `Error.Conflict(code, msg, args?)` | 409 | Duplicate, constraint violation |
+| `Error.Unauthorized(code, msg, args?)` | 401 | Not authenticated |
+| `Error.Forbidden(code, msg, args?)` | 403 | Authenticated but not allowed |
+| `Error.Problem(code, msg, args?)` | 400 | Business rule violation |
+| `Error.Failure(code, msg, args?)` | 500 | Unexpected failure |
+| `Error.ServiceUnavailable(code, msg)` | 503 | External service down |
+
+Use positional args for dynamic values — they are applied by `ILocalizer` to the localized template:
+
 ```csharp
-// ✅ CORRECT
-public static class ProductErrors
-{
-    public static readonly Error InvalidPrice = Error.Validation(
-        "Product.Create.InvalidPrice", "Product price must be greater than zero."); // English fallback
-}
-// ✅ Localized user-facing message goes in AppTranslations.tr.json:
-// "Product.Create.InvalidPrice": "Ürün fiyatı sıfırdan büyük olmalıdır."
+// ✅ Static error
+public static readonly Error CreateStoreNotFound = Error.NotFound(
+    "Product.Create.StoreNotFound", "Store not found.");
+
+// ✅ Dynamic error with positional args — {0} is substituted in AppTranslations
+public static Error NotFound(int id) =>
+    Error.NotFound("Product.Get.NotFound", "Product with ID {0} was not found.", id);
 
 // ❌ WRONG — inline creation
 return Result.Failure<Product>(Error.NotFound("Product.NotFound", "..."));
@@ -144,14 +192,49 @@ public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 | `ICommand` / `ICommandHandler<TCommand>`                       | `Result`            |
 | `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
 
+### ITenantScoped
+
+When a command or query implements `ITenantScoped`, **its handler must also implement `ITenantScoped`**:
+
+```csharp
+// ✅ Both command and handler implement ITenantScoped
+public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating { ... }
+
+internal sealed class CreateProductCommandHandler : ICommandHandler<CreateProductCommand, int>, ITenantScoped { ... }
+```
+
+### Validator Dependency Injection
+
+Validators can inject services via constructor (FluentValidation DI):
+
+```csharp
+public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
+{
+    public CreateProductCommandValidator(IOptions<ImageOptions> imageOptions, ILocalizer localizer)
+    {
+        // Use localizer["PropertyName.Code"] for WithName()
+        // Use localizer["ValidationKey"] for WithMessage()
+        // Use localizer.Format("Key", args) for parameterized messages
+    }
+}
+```
+
 ### Caching
 
 - `ICacheableQuery` — marks queries as cacheable (`CacheKey`, `Expiration`, `Tags`)
-- `ICacheInvalidatingCommand` — tags to invalidate after successful command
+- `ICacheInvalidating` — tags to invalidate after successful command
 - Tenant-scoped queries (`ITenantScoped`) get automatic prefixed keys: `"t:{tenantId}:{key}"`
 - Default TTL: 30 minutes (L2 cache)
 
+**Always use constants from `Application/Common/CacheTags.cs`** — never inline tag strings. When adding a feature with a new cacheable aggregate, add its tag constant there first.
+
+Current registered tags: `all`, `categories`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`, `dashboard`.
+
 Use Mapster for entity-to-DTO mapping.
+
+### IApplicationDbContext — Available DbSets
+
+`Tenants`, `Products`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
 
 ---
 
@@ -170,11 +253,21 @@ Use Mapster for entity-to-DTO mapping.
 
 ### Migrations
 
+Run all EF commands from **repo root** (`src/`):
+
 ```bash
-# From backend/Api
-dotnet ef migrations add MigrationName --project ../Infrastructure --startup-project .
-dotnet ef database update --project ../Infrastructure --startup-project .
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api.csproj
+dotnet ef migrations add {Name} --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
+dotnet ef migrations remove --project backend/Infrastructure --startup-project backend/Api
+dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
+dotnet ef database drop --project backend/Infrastructure --startup-project backend/Api --force
+```
+
+Secrets:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project backend/Api/Api.csproj
+dotnet user-secrets set "SuperAdmin:Email" "<email>" --project backend/Api/Api.csproj
+dotnet user-secrets set "SuperAdmin:Password" "<password>" --project backend/Api/Api.csproj
 ```
 
 ---
@@ -207,6 +300,31 @@ public class Products : EndpointGroupBase
 }
 ```
 
+### Authorization Policies
+
+Use named constants from `SecurityExtensions` — never inline role strings:
+
+| Constant | Allowed Roles | Use when |
+|---|---|---|
+| `.RequireAuthorization()` | Any authenticated user | Read-only, all roles |
+| `SecurityExtensions.TenantAdminPolicy` | `TenantAdmin` only | Tenant write operations |
+| `SecurityExtensions.TenantAdminOrSuperAdminPolicy` | `TenantAdmin` or `SuperAdmin` | Trash, restore, bulk ops |
+| `SecurityExtensions.SuperAdminPolicy` | `SuperAdmin` only | Platform admin ops |
+| `.AllowAnonymous()` | Anyone | Public endpoints (e.g. scan) |
+
+```csharp
+// ✅
+groupBuilder.MapPost(CreateProduct).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+groupBuilder.MapGet(ScanProduct, "scan/{code}").AllowAnonymous();
+
+// ❌ WRONG — inline role string
+groupBuilder.MapPost(CreateProduct).RequireAuthorization(p => p.RequireRole("TenantAdmin"));
+```
+
+### Endpoint Routing Convention
+
+`EndpointGroupBase` subclass name → URL prefix: class `Products` → `api/products`. Override `GroupName` only if the URL must differ from the class name.
+
 ### Global Extensions (Program.cs)
 
 - `AddExceptionHandling()` / `UseExceptionHandling()`
@@ -216,6 +334,38 @@ public class Products : EndpointGroupBase
 - `MapEndpoints()` — auto-discovers all `EndpointGroupBase` classes
 
 SPA hosting: Angular builds to `backend/Api/wwwroot`, served via StaticFiles middleware with fallback to `index.html`.
+
+---
+
+## Subscription System
+
+Tenants have a subscription that gates feature access. Inject `ISubscriptionLimitService` in command handlers to enforce limits before writing.
+
+**Plans** (configured in `appsettings.json → Subscription`):
+
+| Plan | MaxUsers | MaxProducts | MaxStores |
+|---|---|---|---|
+| `Basic` | 3 | 100 | 1 |
+| `Pro` | 10 | 1,000 | 5 |
+| `Enterprise` | unlimited | unlimited | unlimited |
+
+**AccessLevel** — computed from subscription dates, never stored:
+
+| Level | Meaning | What's allowed |
+|---|---|---|
+| `Full` | Active subscription | Everything |
+| `ReadOnly` | Suspended (overdue >30 days) | Read only, no writes |
+| `PaymentOnly` | Inactive | Payment page only |
+
+**Feature gating pattern in command handlers:**
+
+```csharp
+var limitCheck = await limitService.CanAddProductAsync(currentUser.TenantId!.Value);
+if (!limitCheck.IsAllowed)
+    return Result.Failure<int>(SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit));
+```
+
+The `SubscriptionStatusMiddleware` enforces `ReadOnly`/`PaymentOnly` at the HTTP layer — write endpoints automatically return 403 with `Subscription.Suspended.WriteAttempt` when suspended.
 
 ---
 
@@ -342,9 +492,9 @@ NSwag client methods return RxJS Observables.
 ## Security
 
 - Defense in depth, least privilege, validate ALL inputs (frontend + backend)
-- Never trust client-provided tenant ID — derive from auth claims
-- Every query MUST filter by tenant identifier (User.Id)
-- Use EF Core query filters for automatic tenant filtering
+- Never trust client-provided tenant ID — always use `ICurrentUser.TenantId` from auth claims
+- `ICurrentUser.TenantId` is **null for SuperAdmin** — always null-check before use (`currentUser.TenantId!.Value` only when `ITenantScoped` guarantees it)
+- Every query MUST filter by tenant identifier — EF Core query filters handle this automatically for `ITenantEntity`
 - Audit logs must include tenant context
 - Backend validation: FluentValidation | Frontend: reactive forms — never trust frontend alone
 
@@ -397,4 +547,4 @@ cd angular && npm run nswag
 
 ---
 
-**Last Updated:** April 2026 | **Target:** .NET 10 / C# 14 / Angular 21
+**Last Updated:** April 2026 (rev 2) | **Target:** .NET 10 / C# 14 / Angular 21

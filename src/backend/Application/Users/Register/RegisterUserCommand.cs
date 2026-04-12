@@ -11,13 +11,13 @@ namespace KuyumSmart.Application.Users.Register;
 /// Creates: Tenant → User (with TenantId) → Store (with TenantId) → Trial Subscription
 /// </summary>
 public sealed record RegisterUserCommand(
+    string TenantName,
     string StoreName,
     string Email,
     string Password,
     DisplayCurrency PreferredCurrency = DisplayCurrency.TRY,
     string? FirstName = null,
-    string? LastName = null,
-    string? TenantName = null
+    string? LastName = null
 ) : ICommand<int>;
 
 public sealed class RegisterUserCommandHandler(
@@ -35,17 +35,6 @@ public sealed class RegisterUserCommandHandler(
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
         }
 
-        // Generate tenant name - use store name if not provided
-        var tenantName = string.IsNullOrWhiteSpace(request.TenantName) ? request.StoreName : request.TenantName;
-
-        // Check if tenant name already exists
-        var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Name == tenantName, cancellationToken);
-
-        if (tenantExists)
-        {
-            return Result.Failure<int>(TenantErrors.NameAlreadyExists);
-        }
-
         // Use execution strategy to wrap transaction (required with EnableRetryOnFailure)
         var strategy = dbContext.Database.CreateExecutionStrategy();
 
@@ -56,7 +45,7 @@ public sealed class RegisterUserCommandHandler(
             // 1. Create Tenant first
             var tenant = new Tenant
             {
-                Name = tenantName,
+                Name = request.TenantName,
                 ContactEmail = request.Email,
                 PreferredCurrency = request.PreferredCurrency,
             };

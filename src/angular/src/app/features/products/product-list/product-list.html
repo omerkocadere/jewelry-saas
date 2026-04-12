@@ -134,7 +134,7 @@
           severity="secondary"
           [text]="true"
           [ariaLabel]="t('productList.clearFilters')"
-          (onClick)="clearFilters()"
+          (onClick)="productsTable.reset()"
         />
 
         <!-- View Mode Toggle -->
@@ -190,8 +190,33 @@
     </p-message>
   }
 
+  <!-- No Store Prompt: shown when TenantAdmin has no stores yet -->
+  @if (hasNoStores()) {
+    <p-card>
+      <div class="flex flex-col items-center justify-center py-16 text-center">
+        <div
+          class="w-16 h-16 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center mb-4"
+        >
+          <i class="pi pi-shop text-3xl text-amber-400"></i>
+        </div>
+        <h3 class="text-lg font-semibold text-surface-700 mb-1">
+          {{ t('productList.noStoreTitle') }}
+        </h3>
+        <p class="text-sm text-surface-500 mb-5">
+          {{ t('productList.noStoreSubtitle') }}
+        </p>
+        <p-button
+          routerLink="/admin/stores"
+          [label]="t('productList.goToStores')"
+          icon="pi pi-arrow-right"
+          iconPos="right"
+        />
+      </div>
+    </p-card>
+  }
+
   <!-- Data Table / Grid View -->
-  @if (mode === 'table') {
+  @if (!hasNoStores() && mode === 'table') {
     <p-card>
       <p-table
         [tableState]="productsTable"
@@ -289,8 +314,8 @@
 
         <ng-template #body let-product>
           <tr
-            (click)="openDetailModal(product)"
-            (keydown.enter)="openDetailModal(product)"
+            (click)="openDetailByShortCode(product.shortCode)"
+            (keydown.enter)="openDetailByShortCode(product.shortCode)"
             tabindex="0"
             class="cursor-pointer"
           >
@@ -347,7 +372,7 @@
             <td>{{ product.grossWeight }}</td>
             <td>{{ product.netWeight }}</td>
             <td>
-              @if (product.fixedCost != null) {
+              @if (product.fixedCost !== null && product.fixedCost !== undefined) {
                 <span class="whitespace-nowrap">{{
                   product.fixedCost | appCurrency: $any(product.fixedCostCurrency)
                 }}</span>
@@ -409,7 +434,7 @@
         </ng-template>
       </p-table>
     </p-card>
-  } @else {
+  } @else if (!hasNoStores()) {
     <!-- Grid View -->
     <div class="flex flex-col gap-5">
       @if (productsTable.status() === 'loading') {
@@ -449,7 +474,7 @@
             >
               <button
                 class="absolute inset-0 z-1 cursor-pointer w-full h-full opacity-0 border-none outline-none focus:outline-none"
-                (click)="openDetailModal(product)"
+                (click)="openDetailByShortCode(product.shortCode)"
                 [attr.aria-label]="t('productList.viewDetail') + ' ' + product.code"
               ></button>
 
@@ -590,7 +615,7 @@
   <app-product-detail
     [shortCode]="selectedProductShortCode()"
     [drawerMode]="true"
-    [(visible)]="detailDialogVisible"
+    [(visible)]="detailDrawerVisible"
     (productSaved)="onDetailProductSaved()"
   />
 

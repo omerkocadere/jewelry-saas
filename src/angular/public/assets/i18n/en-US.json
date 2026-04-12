@@ -155,6 +155,7 @@
   "authPage.registerButton": "Create Account",
   "authPage.registerSubtitle": "Get started by registering your jewelry store",
   "authPage.registerTitle": "Create Account",
+  "authPage.brandName": "Brand Name",
   "authPage.storeName": "Store Name",
 
   "home.quickAccess": "Quick Access!",
@@ -243,6 +244,9 @@
   "productList.confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
   "productList.emptyMessage": "No products found",
   "productList.emptySubtitle": "Add a product to start selling right away.",
+  "productList.noStoreTitle": "No stores created yet",
+  "productList.noStoreSubtitle": "You need to create a store before you can add products.",
+  "productList.goToStores": "Go to Stores",
   "productList.metalTypeFilter": "Metal Type",
   "productList.newProduct": "New Product",
   "productList.pageReport": "{first} - {last} / {totalRecords} records",
@@ -325,6 +329,7 @@
   "productImages.reorderHint": "Drag and drop images to reorder them",
   "productImages.title": "Product Images",
   "productImages.uploading": "Uploading images...",
+  "productImages.fallbackName": "Image {{index}}",
 
   "productDetail.category": "Category",
   "productDetail.confirmMarkAsAvailable": "Are you sure you want to mark this product as available again?",

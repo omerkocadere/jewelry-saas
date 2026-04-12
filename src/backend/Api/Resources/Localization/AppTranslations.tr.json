@@ -80,6 +80,7 @@
   "PropertyName.StoreId": "Mağaza",
   "PropertyName.ProductId": "Ürün ID",
 
+  "PropertyName.TenantName": "Marka Adı",
   "PropertyName.StoreName": "Mağaza Adı",
   "PropertyName.Name": "Ad",
   "PropertyName.FirstName": "Ad",

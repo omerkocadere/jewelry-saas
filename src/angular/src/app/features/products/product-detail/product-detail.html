@@ -1,7 +1,7 @@
 @if (drawerMode()) {
   <p-drawer
     #drawerRef
-    [visible]="visibleResolved()"
+    [visible]="visible() !== false"
     (visibleChange)="visible.set($event)"
     (onHide)="onDrawerHide()"
     [fullScreen]="true"
@@ -22,7 +22,7 @@
 <!-- Shell: header + gold divider + scrollable product content.
     Shared between drawer mode (via headless template) and page mode. -->
 <ng-template #shellContent>
-  <div class="flex flex-col h-full bg-white dark:bg-neutral-950 overflow-hidden">
+  <div class="flex flex-col h-full bg-surface-0 dark:bg-surface-950 overflow-hidden">
     <!-- ─── Header ─── -->
     <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
       <!-- Brand logo — click navigates home -->
@@ -56,7 +56,7 @@
         <!-- Home icon button -->
         <button
           type="button"
-          class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+          class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
           (click)="goHome()"
           [attr.title]="t('common.home')"
         >
@@ -66,7 +66,7 @@
         <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
         <button
           type="button"
-          class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+          class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
           (click)="themeService.toggle()"
         >
           <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
@@ -76,7 +76,7 @@
         @if (showAdminFeatures()) {
           <button
             type="button"
-            class="size-9 flex items-center justify-center text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5"
+            class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
             (click)="openEditDialog()"
             [attr.title]="t('productDetail.editProduct')"
           >
@@ -87,7 +87,7 @@
         <!-- Close button -->
         <button
           type="button"
-          class="flex items-center gap-2 text-neutral-500 dark:text-white/40 hover:text-neutral-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
+          class="flex items-center gap-2 text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
           (click)="this.close()"
         >
           <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
@@ -116,7 +116,7 @@
     <!-- ─── Scrollable Content ─── -->
     <!-- min-h-0 is required: flex children default to min-height:auto which prevents
           the child from shrinking below its content size, causing overflow/scrollbar. -->
-    <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-neutral-900 dark:text-white">
+    <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-surface-900 dark:text-white">
       <div class="max-w-9xl mx-auto">
         <ng-container *ngTemplateOutlet="productContent" />
       </div>
@@ -133,7 +133,7 @@
         <div class="lg:w-1/2 flex items-center justify-center p-8 lg:p-10">
           <p-skeleton
             width="100%"
-            class="rounded-2xl bg-neutral-200 dark:bg-white/5"
+            class="rounded-2xl bg-surface-200 dark:bg-white/5"
             height="clamp(280px, 55vh, 540px)"
           />
         </div>
@@ -141,14 +141,14 @@
           <p-skeleton
             width="60%"
             height="2.5rem"
-            class="rounded-xl bg-neutral-200 dark:bg-white/5"
+            class="rounded-xl bg-surface-200 dark:bg-white/5"
           />
           <div class="flex flex-col gap-3">
             @for (item of [1, 2, 3]; track item) {
               <p-skeleton
                 width="100%"
                 height="1rem"
-                class="rounded-xl bg-neutral-200 dark:bg-white/5"
+                class="rounded-xl bg-surface-200 dark:bg-white/5"
               />
             }
           </div>
@@ -158,12 +158,12 @@
                 <p-skeleton
                   width="40%"
                   height="0.7rem"
-                  class="rounded bg-neutral-200 dark:bg-white/5"
+                  class="rounded bg-surface-200 dark:bg-white/5"
                 />
                 <p-skeleton
                   width="70%"
                   height="1.25rem"
-                  class="rounded-lg bg-neutral-200 dark:bg-white/5"
+                  class="rounded-lg bg-surface-200 dark:bg-white/5"
                 />
               </div>
             }
@@ -171,7 +171,7 @@
           <p-skeleton
             width="50%"
             height="3.5rem"
-            class="rounded-2xl bg-neutral-200 dark:bg-white/5 mt-4"
+            class="rounded-2xl bg-surface-200 dark:bg-white/5 mt-4"
           />
         </div>
       </div>
@@ -184,10 +184,10 @@
           <i class="pi pi-exclamation-triangle text-7xl text-primary"></i>
 
           <div>
-            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
               {{ t('productDetail.notFound') }}
             </h2>
-            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.notFoundMessage') }}
             </p>
           </div>
@@ -209,10 +209,10 @@
         <div class="flex flex-col items-center gap-6 text-center max-w-sm">
           <i class="pi pi-file-edit text-7xl text-primary"></i>
           <div>
-            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.draftMessage') }}
             </p>
           </div>
@@ -230,12 +230,12 @@
     @case ('draft-readonly') {
       <div class="min-h-[60vh] flex items-center justify-center p-8">
         <div class="flex flex-col items-center gap-6 text-center max-w-sm">
-          <i class="pi pi-lock text-7xl text-neutral-400 dark:text-white/30"></i>
+          <i class="pi pi-lock text-7xl text-surface-400 dark:text-white/30"></i>
           <div>
-            <h2 class="text-2xl font-light text-neutral-700 dark:text-white/80 mb-2">
+            <h2 class="text-2xl font-light text-surface-700 dark:text-white/80 mb-2">
               {{ t('productDetail.draftStatus') }}
             </h2>
-            <p class="text-neutral-500 dark:text-white/40 text-sm leading-relaxed">
+            <p class="text-surface-500 dark:text-white/40 text-sm leading-relaxed">
               {{ t('productDetail.unpublished') }}
             </p>
           </div>
@@ -273,7 +273,7 @@
               >
                 <ng-template #item let-image>
                   <div
-                    class="w-full flex items-center justify-center dark:bg-neutral-900 rounded-2xl overflow-hidden"
+                    class="w-full flex items-center justify-center dark:bg-surface-900 rounded-2xl overflow-hidden"
                     style="height: clamp(280px, 67dvh, 740px)"
                   >
                     <img
@@ -285,7 +285,7 @@
                 </ng-template>
                 <ng-template #thumbnail let-image>
                   <div
-                    class="rounded-lg overflow-hidden border border-neutral-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
+                    class="rounded-lg overflow-hidden border border-surface-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
                   >
                     <img
                       [src]="image.mediumUrl ?? image.largeUrl"
@@ -297,10 +297,10 @@
               </p-galleria>
             } @else {
               <div
-                class="w-full flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 rounded-2xl border border-neutral-100 dark:border-white/5"
+                class="w-full flex items-center justify-center bg-surface-100 dark:bg-surface-900 rounded-2xl border border-surface-100 dark:border-white/5"
                 style="height: clamp(280px, 55vh, 540px)"
               >
-                <div class="flex flex-col items-center gap-3 text-neutral-300 dark:text-white/20">
+                <div class="flex flex-col items-center gap-3 text-surface-300 dark:text-white/20">
                   <i class="pi pi-image text-6xl"></i>
                   <span class="text-xs tracking-widest uppercase">{{
                     t('productDetail.noImage')
@@ -348,7 +348,7 @@
                 {{ p.categoryName }}
               </p>
               <h2
-                class="text-3xl lg:text-4xl xl:text-5xl font-light text-neutral-900 dark:text-white leading-tight mb-1"
+                class="text-3xl lg:text-4xl xl:text-5xl font-light text-surface-900 dark:text-white leading-tight mb-1"
               >
                 {{ p.code }}
               </h2>
@@ -362,14 +362,14 @@
                 >
                   {{ t('productDetail.descriptionLabel') }}
                 </p>
-                <p class="text-neutral-600 dark:text-white/60 text-sm leading-relaxed">
+                <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed">
                   {{ p.description }}
                 </p>
               </div>
             }
 
             <!-- Specs Grid -->
-            <div class="border-t border-b border-neutral-200 dark:border-white/20 py-4 xl:py-8">
+            <div class="border-t border-b border-surface-200 dark:border-white/20 py-4 xl:py-8">
               <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
                 @for (item of productDetails(); track item.label) {
                   <div>
@@ -378,12 +378,12 @@
                     >
                       {{ item.label }}
                     </span>
-                    <span class="text-neutral-800 dark:text-white font-light tracking-widest">
+                    <span class="text-surface-800 dark:text-white font-light tracking-widest">
                       @switch (item.type) {
                         @case ('currency') {
                           {{ item.value | appCurrency: item.currencyCode }}
                           @if (item.provider) {
-                            <span class="text-[9px] text-neutral-400 dark:text-white/30 ml-1"
+                            <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
                               >({{ item.provider }})</span
                             >
                           }
@@ -404,7 +404,7 @@
             <!-- Price -->
             <div>
               <p
-                class="text-[9px] text-neutral-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+                class="text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
               >
                 {{ t('productDetail.priceLabel') }}
               </p>
