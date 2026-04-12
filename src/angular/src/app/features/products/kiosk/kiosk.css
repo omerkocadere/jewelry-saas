@@ -1,18 +1,25 @@
+/* ─── Scan area: size container so the beam can use cqh for travel distance ── */
+
+.kiosk-scan-area {
+  container-type: size;
+}
+
 /* ─── Scan beam: sweeps top → bottom → top in sync with corners ─────────── */
 
 .kiosk-scan-beam {
-  animation: kiosk-beam 2.4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
   top: 4px;
+  will-change: transform;
+  animation: kiosk-beam 2.4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
 @keyframes kiosk-beam {
   0%,
   100% {
-    top: 4px;
+    transform: translateY(0);
     opacity: 0.6;
   }
   50% {
-    top: calc(100% - 5px);
+    transform: translateY(calc(100cqh - 9px));
     opacity: 1;
   }
 }
@@ -38,18 +45,16 @@
   }
 }
 
-/* ─── Corner brackets: pulse in phase with the beam ─────────────────────── */
+/* ─── Corner brackets: static, low opacity ───────────────────────────────── */
 
 .kiosk-corner {
-  animation: kiosk-corner-pulse 2.4s ease-in-out infinite;
+  opacity: 0.55;
 }
 
-@keyframes kiosk-corner-pulse {
-  0%,
-  100% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 0.85;
-  }
+/* ─── Pause all idle animations while the product drawer is open ─────────── */
+/* GPU drops to ~0% since the compositor has nothing to update.              */
+
+.kiosk-paused .kiosk-scan-beam,
+.kiosk-paused .kiosk-corner {
+  animation-play-state: paused;
 }

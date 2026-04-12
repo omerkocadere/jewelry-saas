@@ -112,8 +112,13 @@ export class KioskComponent {
 
   protected onDetailVisibleChange(visible: boolean): void {
     this.drawerVisible.set(visible);
-    if (!visible) {
+    if (visible) {
+      this.cameraSub?.unsubscribe();
+      this.cameraSub = undefined;
+      this.cameraScanner.stop();
+    } else {
       this.location.replaceState('/kiosk');
+      if (this.cameraMode()) this.cameraScanner.open();
     }
   }
 
