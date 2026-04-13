@@ -83,6 +83,11 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/products/product.routes').then((m) => m.productRoutes),
       },
+      {
+        path: 'inventory',
+        loadChildren: () =>
+          import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
+      },
       // Platform routes - SuperAdmin only
       // canMatch: bundle is never downloaded for non-SuperAdmin users
       {

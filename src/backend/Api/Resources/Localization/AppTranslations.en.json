@@ -131,6 +131,7 @@
   "Validation.User.Id.Invalid": "A valid user ID is required.",
   "Validation.CategoryId.Invalid": "Category ID must be greater than 0.",
   "Validation.CategoryId.Required": "Category is required.",
+  "Validation.StoreId.Invalid": "Store ID must be greater than 0.",
   "Validation.StoreId.Required": "Store is required.",
   "Validation.ProfitMargin.Invalid": "Profit margin must be greater than or equal to 0.",
   "Validation.Tenant.Id.Invalid": "A valid tenant ID is required.",
@@ -209,5 +210,7 @@
   "Label.Generate.PurityInvalidForMetal": "Product purity does not match its metal type.",
   "Label.Generate.InvalidWeight": "Product weight must be greater than zero.",
   "Label.Generate.EmptyArray": "Product array cannot be empty.",
-  "Label.Generate.Failed": "Label generation failed. Please try again."
+  "Label.Generate.Failed": "Label generation failed. Please try again.",
+
+  "InventoryStock.Get.NotFound": "Inventory scan session with ID {0} was not found."
 }

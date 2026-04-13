@@ -232,6 +232,58 @@ Current registered tags: `all`, `categories`, `stores`, `tenant-category-setting
 
 Use Mapster for entity-to-DTO mapping.
 
+### QueryableExtensions
+
+All query handlers **must** use the fluent extensions in `Application/Common/Extensions/QueryableExtensions.cs` — never use raw `if` blocks or inline `.Where()` for optional filters.
+
+**WhereIf** — apply a filter only when the value is present:
+
+```csharp
+// ✅ string? overload: skips if null/whitespace
+.WhereIf(request.SearchTerm, p => p.Name.Contains(request.SearchTerm!))
+
+// ✅ struct? overload: skips if null
+.WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
+
+// ✅ bool overload: skips if false
+.WhereIf(request.IsActive.HasValue, p => p.IsActive == request.IsActive!.Value)
+
+// ❌ WRONG — inline if block
+if (!string.IsNullOrEmpty(request.SearchTerm))
+    query = query.Where(p => p.Name.Contains(request.SearchTerm));
+```
+
+**OrderBy / ThenBy** — dynamic sorting from `request.OrderBy` (string from frontend, e.g. `"name asc"`):
+
+```csharp
+.OrderBy(request.OrderBy ?? "Name asc")   // falls back to default
+.ThenBy("CreatedAt desc")                 // compound sort
+```
+
+**Pagination + projection** — always terminate with one of these, never call `.ToListAsync()` manually in paginated queries:
+
+```csharp
+// Projects entity → DTO and paginates in one call (most common)
+var result = await dbContext.Products
+    .WhereIf(...)
+    .OrderBy(request.OrderBy ?? "Name")
+    .ProjectToPagedAsync<ProductDto>(request);
+
+// Use when no projection is needed (entity returned directly)
+var result = await dbContext.Products
+    .WhereIf(...)
+    .OrderBy(request.OrderBy ?? "Name")
+    .PageByAsync(request);
+```
+
+**Soft-delete variants** — override the global query filter when needed:
+
+```csharp
+.WithDeleted()   // include soft-deleted records
+.OnlyDeleted()   // only soft-deleted records (recycle bin)
+.OnlyActive()    // explicit active-only (default, use for clarity)
+```
+
 ### IApplicationDbContext — Available DbSets
 
 `Tenants`, `Products`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
@@ -408,6 +460,33 @@ app/
 - **Functional DI** — prefer `inject()` over constructor injection
 - **Template separation** — always use `templateUrl: './component.html'`
 - **File naming** — kebab-case `.ts` (not `.component.ts`)
+
+### TableState (lazy p-table)
+
+Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core/ui`. Never manage pagination, sorting, or filter debouncing manually.
+
+```typescript
+// Component setup
+@Component({
+  imports: [TableModule, TableStateDirective],
+  providers: [TableState],           // scoped to this component
+})
+export class ProductsComponent implements OnInit {
+  readonly productsTable = inject(TableState<ProductDto>);
+
+  ngOnInit() {
+    this.productsTable
+      .withFilter(this.filterForm)
+      .connectSource((f, args) => this.api.getProducts(f.categoryId, ...args));
+  }
+}
+```
+
+- `withFilter(form).connectSource((criteria, args) => ...)` — for tables with filter criteria
+- `connectSource((args) => ...)` — for filter-less tables
+- `args` is `[pageNumber, pageSize, orderBy, searchTerm]` — spread as last params to match NSwag signatures
+
+Full usage guide: `angular/src/app/core/ui/TABLE-STATE-USAGE.md`
 
 ### Helpers & CoreContext
 

@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -21,6 +22,8 @@ public interface IApplicationDbContext
     DbSet<TenantCategorySetting> TenantCategorySettings { get; }
     DbSet<ProductImage> ProductImages { get; }
     DbSet<OrphanedS3Image> OrphanedS3Images { get; }
+    DbSet<InventoryStock> InventoryStocks { get; }
+    DbSet<InventoryStockDetail> InventoryStockDetails { get; }
 
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }

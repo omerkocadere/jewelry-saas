@@ -131,6 +131,7 @@
   "Validation.User.Id.Invalid": "Geçerli bir kullanıcı ID'si girilmelidir.",
   "Validation.CategoryId.Invalid": "Kategori ID 0'dan büyük olmalıdır.",
   "Validation.CategoryId.Required": "Kategori gereklidir.",
+  "Validation.StoreId.Invalid": "Mağaza ID 0'dan büyük olmalıdır.",
   "Validation.StoreId.Required": "Mağaza gereklidir.",
   "Validation.ProfitMargin.Invalid": "Kâr marjı 0 veya daha büyük olmalıdır.",
   "Validation.Tenant.Id.Invalid": "Geçerli bir kiracı ID'si girilmelidir.",
@@ -209,5 +210,7 @@
   "Label.Generate.PurityInvalidForMetal": "Ürün saflığı seçilen metal türüyle uyuşmuyor.",
   "Label.Generate.InvalidWeight": "Ürün ağırlığı sıfırdan büyük olmalıdır.",
   "Label.Generate.EmptyArray": "Ürün dizisi boş olamaz.",
-  "Label.Generate.Failed": "Etiket oluşturulamadı. Lütfen tekrar deneyin."
+  "Label.Generate.Failed": "Etiket oluşturulamadı. Lütfen tekrar deneyin.",
+
+  "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı."
 }
