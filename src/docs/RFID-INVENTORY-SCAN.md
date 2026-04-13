@@ -52,10 +52,15 @@ Device matches tags via `CustomBarcode`.
 ### RFID_InsInventoryStock
 
 ```sql
-EXEC RFID_InsInventoryStock @not NVARCHAR(2000), @xmlstr NVARCHAR(MAX) = NULL, @TenantId INT = 1, @StoreId INT = 1
+EXEC RFID_InsInventoryStock
+    @not = N'scan notes',
+    @xmlstr = N'<MyData><Table><ProductId>101</ProductId></Table></MyData>',
+    @TenantId = 1,
+    @StoreId = 1
 ```
 
 XML payload:
+
 ```xml
 <MyData>
   <Table><ProductId>101</ProductId></Table>
@@ -66,24 +71,26 @@ Inserts into `InventoryStocks`, then `SELECT DISTINCT` from `@xmlstr.nodes(...)`
 
 > **Param names `@not` / `@xmlstr` are device-defined and must not be renamed.**
 
+> **Edge case:** When `@xmlstr` is `NULL` or empty, the SP exits early without creating a session or returning `InventoryStockId`. This is intentional — empty scans are not recorded. Old firmware that omits `@xmlstr` entirely will silently no-op.
+
 ---
 
 ## API Endpoints
 
-| Method | Path | Auth | Response |
-|---|---|---|---|
-| `GET` | `api/inventory-stocks` | Any authenticated | `PaginatedList<InventoryStockSummaryDto>` |
-| `GET` | `api/inventory-stocks/{id}` | Any authenticated | `InventoryScanReportDto` / 404 |
+| Method | Path                        | Auth              | Response                                  |
+| ------ | --------------------------- | ----------------- | ----------------------------------------- |
+| `GET`  | `api/inventory-stocks`      | Any authenticated | `PaginatedList<InventoryStockSummaryDto>` |
+| `GET`  | `api/inventory-stocks/{id}` | Any authenticated | `InventoryScanReportDto` / 404            |
 
 ### Query Parameters — GET list
 
-| Param | Type | Default | Rule |
-|---|---|---|---|
-| `pageNumber` | `int?` | `1` | >0 |
-| `pageSize` | `int?` | `20` | 1–100 |
-| `orderBy` | `string?` | `"Created desc"` | See sortable fields |
-| `searchTerm` | `string?` | — | 2–100 chars |
-| `storeId` | `int?` | — | >0 when provided |
+| Param        | Type      | Default          | Rule                |
+| ------------ | --------- | ---------------- | ------------------- |
+| `pageNumber` | `int?`    | `1`              | >0                  |
+| `pageSize`   | `int?`    | `10`             | 1–50                |
+| `orderBy`    | `string?` | `"Created desc"` | See sortable fields |
+| `searchTerm` | `string?` | —                | 2–100 chars         |
+| `storeId`    | `int?`    | —                | >0 when provided    |
 
 **Sortable fields:** `created`, `storeName` only.  
 `scannedCount`, `totalActiveInStore`, `matchPercentage` are post-pagination computations — not sortable.
@@ -93,22 +100,25 @@ Inserts into `InventoryStocks`, then `SELECT DISTINCT` from `@xmlstr.nodes(...)`
 ## DTOs
 
 ### InventoryStockSummaryDto
+
 `Id, StoreName, Notes?, Created, ScannedCount, TotalActiveInStore, MatchPercentage`
 
 ### InventoryScanReportDto
+
 Session: `Id, StoreName, StoreId, Notes?, Created`  
 Counts: `TotalActiveInStore, TotalScanned, FoundCount, MissingCount, UnknownCount, MatchPercentage`  
 Sets: `FoundProducts[], MissingProducts[], UnknownProducts[]`
 
 ### InventoryProductDto (used in report sets)
+
 `Id, Code, CustomBarcode?, CategoryName, MetalType, Purity, GrossWeight?, NetWeight?`
 
 **Report product sets:**
 
-| Set | Definition |
-|---|---|
-| Found | Scanned ∩ Active |
-| Missing | Active − Scanned |
+| Set     | Definition                                                           |
+| ------- | -------------------------------------------------------------------- |
+| Found   | Scanned ∩ Active                                                     |
+| Missing | Active − Scanned                                                     |
 | Unknown | Scanned − Active (fetched with `IgnoreQueryFilters(["SoftDelete"])`) |
 
 **Count semantics — example:**
@@ -143,12 +153,14 @@ Store has 100 active products. 95 were scanned during the session.
 ## Frontend
 
 ### Routes (`/inventory`)
+
 ```
 /inventory       → InventoryScanList   (lazy)
 /inventory/:id   → InventoryScanReport (lazy)
 ```
 
 ### InventoryScanList
+
 Pattern: `TableState<InventoryStockSummaryDto>` with store filter.
 
 ```typescript
@@ -160,6 +172,7 @@ this.inventoryTable
 Match severity: ≥90% → `success` | ≥70% → `warn` | <70% → `danger`
 
 ### InventoryScanReport
+
 Pattern: `rxResource` + `input.required<string>()` (Angular 21 route input binding).  
 Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 
@@ -167,36 +180,36 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 
 ## Design Decisions
 
-| Decision | Reason |
-|---|---|
-| Device writes via SP only | Direct SQL is the existing device contract; changing requires firmware updates |
-| `@not` / `@xmlstr` param names | Device-defined; renaming breaks all existing devices |
-| Defaults `@TenantId=1, @StoreId=1` | Backward compat for older firmware calling SP without params |
-| `BaseEntity<int>`, no soft delete | SP bypasses EF; records are immutable audit entries |
-| No caching | SP writes bypass EF pipeline; invalidation not feasible |
-| Match % post-pagination | Avoids correlated subquery; pre-fetched store count dict used instead |
-| `DISTINCT` + DB unique constraint | Two-layer deduplication for duplicate RFID reads in one session |
+| Decision                           | Reason                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| Device writes via SP only          | Direct SQL is the existing device contract; changing requires firmware updates |
+| `@not` / `@xmlstr` param names     | Device-defined; renaming breaks all existing devices                           |
+| Defaults `@TenantId=1, @StoreId=1` | Backward compat for older firmware calling SP without params                   |
+| `BaseEntity<int>`, no soft delete  | SP bypasses EF; records are immutable audit entries                            |
+| No caching                         | SP writes bypass EF pipeline; invalidation not feasible                        |
+| Match % post-pagination            | Avoids correlated subquery; pre-fetched store count dict used instead          |
+| `DISTINCT` + DB unique constraint  | Two-layer deduplication for duplicate RFID reads in one session                |
 
 ---
 
 ## File Map
 
-| File | Purpose |
-|---|---|
-| `Domain/InventoryStocks/InventoryStock.cs` | Entity |
-| `Domain/InventoryStocks/InventoryStockDetail.cs` | Entity |
-| `Domain/InventoryStocks/InventoryStockErrors.cs` | Error constants |
-| `Infrastructure/Data/Configurations/InventoryStock{,Detail}Configuration.cs` | EF config |
-| `Infrastructure/Data/Migrations/20260412185206_AddRfidStoredProcedures.cs` | Migration |
-| `Infrastructure/Data/Scripts/RFID_SPs.sql` | Backward-compat SP script |
-| `Infrastructure/Data/Scripts/RFID_SPs_Secure.sql` | Strict SP script (no defaults) |
-| `Application/InventoryStocks/Common/Inventory{StockSummary,ScanReport,Product}Dto.cs` | DTOs |
-| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQuery.cs` | Query + handler |
-| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQueryValidator.cs` | Validator |
-| `Application/InventoryStocks/GetInventoryScanReport/GetInventoryScanReportQuery.cs` | Query + handler |
-| `Api/Endpoints/InventoryStocks.cs` | Endpoints |
-| `features/inventory/inventory.routes.ts` | Routes |
-| `features/inventory/inventory-scan-list/inventory-scan-list.{ts,html}` | List component |
-| `features/inventory/inventory-scan-report/inventory-scan-report.{ts,html}` | Report component |
-| `Api/Resources/Localization/AppTranslations.{tr,en,de}.json` | Backend i18n |
-| `public/assets/i18n/{tr-TR,en-US,de-DE}.json` | Frontend i18n |
+| File                                                                                  | Purpose                        |
+| ------------------------------------------------------------------------------------- | ------------------------------ |
+| `Domain/InventoryStocks/InventoryStock.cs`                                            | Entity                         |
+| `Domain/InventoryStocks/InventoryStockDetail.cs`                                      | Entity                         |
+| `Domain/InventoryStocks/InventoryStockErrors.cs`                                      | Error constants                |
+| `Infrastructure/Data/Configurations/InventoryStock{,Detail}Configuration.cs`          | EF config                      |
+| `Infrastructure/Data/Migrations/20260412185206_AddRfidStoredProcedures.cs`            | Migration                      |
+| `Infrastructure/Data/Scripts/RFID_SPs.sql`                                            | Backward-compat SP script      |
+| `Infrastructure/Data/Scripts/RFID_SPs_Secure.sql`                                     | Strict SP script (no defaults) |
+| `Application/InventoryStocks/Common/Inventory{StockSummary,ScanReport,Product}Dto.cs` | DTOs                           |
+| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQuery.cs`           | Query + handler                |
+| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQueryValidator.cs`  | Validator                      |
+| `Application/InventoryStocks/GetInventoryScanReport/GetInventoryScanReportQuery.cs`   | Query + handler                |
+| `Api/Endpoints/InventoryStocks.cs`                                                    | Endpoints                      |
+| `features/inventory/inventory.routes.ts`                                              | Routes                         |
+| `features/inventory/inventory-scan-list/inventory-scan-list.{ts,html}`                | List component                 |
+| `features/inventory/inventory-scan-report/inventory-scan-report.{ts,html}`            | Report component               |
+| `Api/Resources/Localization/AppTranslations.{tr,en,de}.json`                          | Backend i18n                   |
+| `public/assets/i18n/{tr-TR,en-US,de-DE}.json`                                         | Frontend i18n                  |

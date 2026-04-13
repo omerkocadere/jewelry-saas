@@ -20,17 +20,7 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
         CancellationToken cancellationToken
     )
     {
-        // Get active product counts per store for match percentage calculation
-        // Scoped to the requested store when filtering, to avoid loading all tenants' data
-        var activeCountsByStore = await dbContext
-            .Products.AsNoTracking()
-            .Where(p => p.State == ProductState.Active)
-            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .GroupBy(p => p.StoreId)
-            .Select(g => new { StoreId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.StoreId, x => x.Count, cancellationToken);
-
-        // Paginate at DB level — project first, then order so Dynamic LINQ resolves against DTO field names
+        // 1. Paginate at DB level first — apply optional store filter
         var pagedStocks = await dbContext
             .InventoryStocks.WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
             .Select(s => new
@@ -48,7 +38,20 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             .OrderBy(request.OrderBy ?? "Created desc")
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
 
-        // Map to DTOs in memory — match percentage requires the pre-fetched active counts dictionary
+        // 2. Fetch active product counts for only the stores present on this page —
+        //    avoids scanning all tenant products when listing across many stores
+        var pageStoreIds = pagedStocks.Items.Select(s => s.StoreId).Distinct().ToList();
+        var activeCountsByStore =
+            pageStoreIds.Count > 0
+                ? await dbContext
+                    .Products.AsNoTracking()
+                    .Where(p => p.State == ProductState.Active && pageStoreIds.Contains(p.StoreId))
+                    .GroupBy(p => p.StoreId)
+                    .Select(g => new { StoreId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.StoreId, x => x.Count, cancellationToken)
+                : [];
+
+        // 3. Map to DTOs in memory — match percentage requires the pre-fetched active counts
         var dtos = pagedStocks
             .Items.Select(s =>
             {
