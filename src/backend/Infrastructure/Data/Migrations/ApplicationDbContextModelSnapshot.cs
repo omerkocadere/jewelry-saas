@@ -136,6 +136,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("FoundCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MissingCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -144,6 +150,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TotalActiveInStore")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UnknownCount")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -181,6 +193,51 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("InventoryStockDetails");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockProductSnapshot", b =>
+                {
+                    b.Property<int>("InventoryStockId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("CustomBarcode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("GrossWeight")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
+                    b.Property<int>("MetalType")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("NetWeight")
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)");
+
+                    b.Property<int>("Purity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ShortCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("InventoryStockId", "ProductId");
+
+                    b.ToTable("InventoryStockProductSnapshots");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
@@ -1027,6 +1084,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockProductSnapshot", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.InventoryStocks.InventoryStock", "InventoryStock")
+                        .WithMany("ProductSnapshots")
+                        .HasForeignKey("InventoryStockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("InventoryStock");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.SubscriptionPeriods.SubscriptionPeriod", "Period")
@@ -1193,6 +1261,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
                 {
                     b.Navigation("Details");
+
+                    b.Navigation("ProductSnapshots");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.Category", b =>

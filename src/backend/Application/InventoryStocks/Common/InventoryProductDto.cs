@@ -11,4 +11,7 @@ public record InventoryProductDto
     public string Purity { get; init; } = string.Empty;
     public decimal? GrossWeight { get; init; }
     public decimal? NetWeight { get; init; }
+
+    /// <summary>Signed CloudFront small-thumbnail URL. Null when the product has no image.</summary>
+    public string? MainImageUrl { get; set; }
 }

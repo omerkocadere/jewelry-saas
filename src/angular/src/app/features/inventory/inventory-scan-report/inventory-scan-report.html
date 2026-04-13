@@ -1,5 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('inventory.report.title')" [subtitle]="t('inventory.report.subtitle')">
+  <app-page-header
+    [title]="t('inventory.report.title')"
+    [subtitle]="t('inventory.report.subtitle')"
+  >
     <ng-template #actions>
       <p-button
         icon="pi pi-arrow-left"
@@ -32,10 +35,17 @@
   @else if (report(); as r) {
     <!-- Session info -->
     <div class="flex flex-wrap gap-4 text-sm text-surface-600">
-      <span><strong>{{ t('inventory.report.store') }}:</strong> {{ r.storeName }}</span>
-      <span><strong>{{ t('inventory.report.date') }}:</strong> {{ r.created | date: 'dd.MM.yyyy HH:mm' }}</span>
+      <span
+        ><strong>{{ t('inventory.report.store') }}:</strong> {{ r.storeName }}</span
+      >
+      <span
+        ><strong>{{ t('inventory.report.date') }}:</strong>
+        {{ r.created | date: 'dd.MM.yyyy HH:mm' }}</span
+      >
       @if (r.notes) {
-        <span><strong>{{ t('inventory.report.notes') }}:</strong> {{ r.notes }}</span>
+        <span
+          ><strong>{{ t('inventory.report.notes') }}:</strong> {{ r.notes }}</span
+        >
       }
     </div>
 
@@ -46,12 +56,65 @@
       }
     </div>
 
+    <!-- Shared body row template — declared here (no p-table directives, injector-safe) -->
+    <ng-template #tableRow let-p>
+      <tr>
+        <td>
+          @if (p.mainImageUrl) {
+            <img
+              [src]="p.mainImageUrl"
+              [alt]="p.code"
+              loading="lazy"
+              class="w-12 h-12 object-cover rounded"
+              #imgEl
+              (error)="imgEl.hidden = true; fallbackEl.hidden = false"
+            />
+            <div
+              #fallbackEl
+              [hidden]="true"
+              class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+            >
+              <i class="pi pi-image text-surface-400"></i>
+            </div>
+          } @else {
+            <div
+              class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+            >
+              <i class="pi pi-image text-surface-400"></i>
+            </div>
+          }
+        </td>
+        <td class="font-mono font-semibold">{{ p.code }}</td>
+        <td>{{ p.customBarcode || p.shortCode }}</td>
+        <td>{{ p.categoryName }}</td>
+        <td>
+          @if (p.metalType === 'Gold') {
+            <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
+          } @else if (p.metalType === 'Silver') {
+            <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
+          } @else {
+            {{ p.metalType }}
+          }
+        </td>
+        <td>{{ p.purity }}</td>
+        <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
+        <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
+      </tr>
+    </ng-template>
+
     <!-- Tabs: Found / Missing / Unknown -->
+    <!-- NOTE: Header templates must be declared inside each p-table because pSortableColumn
+         injects Table via the component tree — ngTemplateOutlet uses the declaration
+         context's injector, not the render context's injector. -->
     <p-tabs value="found">
       <p-tablist>
         <p-tab value="found">{{ t('inventory.report.tabFound', { count: r.foundCount }) }}</p-tab>
-        <p-tab value="missing">{{ t('inventory.report.tabMissing', { count: r.missingCount }) }}</p-tab>
-        <p-tab value="unknown">{{ t('inventory.report.tabUnknown', { count: r.unknownCount }) }}</p-tab>
+        <p-tab value="missing">{{
+          t('inventory.report.tabMissing', { count: r.missingCount })
+        }}</p-tab>
+        <p-tab value="unknown">{{
+          t('inventory.report.tabUnknown', { count: r.unknownCount })
+        }}</p-tab>
       </p-tablist>
       <p-tabpanels>
         <!-- Found Products -->
@@ -59,29 +122,50 @@
           @if (r.foundProducts.length === 0) {
             <p class="text-surface-500 text-center py-6">{{ t('inventory.report.emptyFound') }}</p>
           } @else {
-            <p-table [value]="r.foundProducts" [sortField]="'code'" [sortOrder]="1" [rowHover]="true">
+            <p-table [value]="r.foundProducts" sortField="code" [sortOrder]="1" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th scope="col" pSortableColumn="code">{{ t('inventory.report.col.code') }} <p-sortIcon field="code" /></th>
-                  <th scope="col" pSortableColumn="customBarcode">{{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" /></th>
-                  <th scope="col" pSortableColumn="categoryName">{{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" /></th>
-                  <th scope="col" pSortableColumn="metalType">{{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" /></th>
-                  <th scope="col" pSortableColumn="purity">{{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="grossWeight">{{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="netWeight">{{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" /></th>
+                  <th scope="col" style="width: 60px">{{ t('inventory.report.col.image') }}</th>
+                  <th scope="col" pSortableColumn="code">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.code') }} <p-sortIcon field="code" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="customBarcode">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="categoryName">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="metalType">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="purity">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="grossWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="netWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" />
+                    </div>
+                  </th>
                 </tr>
               </ng-template>
-              <ng-template #body let-p>
-                <tr>
-                  <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode || p.shortCode }}</td>
-                  <td>{{ p.categoryName }}</td>
-                  <td>{{ p.metalType }}</td>
-                  <td>{{ p.purity }}</td>
-                  <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
-                  <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
-                </tr>
-              </ng-template>
+              <ng-template #body let-p
+                ><ng-container *ngTemplateOutlet="tableRow; context: { $implicit: p }"
+              /></ng-template>
             </p-table>
           }
         </p-tabpanel>
@@ -89,31 +173,54 @@
         <!-- Missing Products -->
         <p-tabpanel value="missing">
           @if (r.missingProducts.length === 0) {
-            <p class="text-surface-500 text-center py-6">{{ t('inventory.report.emptyMissing') }}</p>
+            <p class="text-surface-500 text-center py-6">
+              {{ t('inventory.report.emptyMissing') }}
+            </p>
           } @else {
-            <p-table [value]="r.missingProducts" [sortField]="'code'" [sortOrder]="1" [rowHover]="true">
+            <p-table [value]="r.missingProducts" sortField="code" [sortOrder]="1" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th scope="col" pSortableColumn="code">{{ t('inventory.report.col.code') }} <p-sortIcon field="code" /></th>
-                  <th scope="col" pSortableColumn="customBarcode">{{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" /></th>
-                  <th scope="col" pSortableColumn="categoryName">{{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" /></th>
-                  <th scope="col" pSortableColumn="metalType">{{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" /></th>
-                  <th scope="col" pSortableColumn="purity">{{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="grossWeight">{{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="netWeight">{{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" /></th>
+                  <th scope="col" style="width: 60px">{{ t('inventory.report.col.image') }}</th>
+                  <th scope="col" pSortableColumn="code">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.code') }} <p-sortIcon field="code" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="customBarcode">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="categoryName">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="metalType">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="purity">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="grossWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="netWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" />
+                    </div>
+                  </th>
                 </tr>
               </ng-template>
-              <ng-template #body let-p>
-                <tr>
-                  <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode || p.shortCode }}</td>
-                  <td>{{ p.categoryName }}</td>
-                  <td>{{ p.metalType }}</td>
-                  <td>{{ p.purity }}</td>
-                  <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
-                  <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
-                </tr>
-              </ng-template>
+              <ng-template #body let-p
+                ><ng-container *ngTemplateOutlet="tableRow; context: { $implicit: p }"
+              /></ng-template>
             </p-table>
           }
         </p-tabpanel>
@@ -121,31 +228,54 @@
         <!-- Unknown Products -->
         <p-tabpanel value="unknown">
           @if (r.unknownProducts.length === 0) {
-            <p class="text-surface-500 text-center py-6">{{ t('inventory.report.emptyUnknown') }}</p>
+            <p class="text-surface-500 text-center py-6">
+              {{ t('inventory.report.emptyUnknown') }}
+            </p>
           } @else {
-            <p-table [value]="r.unknownProducts" [sortField]="'code'" [sortOrder]="1" [rowHover]="true">
+            <p-table [value]="r.unknownProducts" sortField="code" [sortOrder]="1" [rowHover]="true">
               <ng-template #header>
                 <tr>
-                  <th scope="col" pSortableColumn="code">{{ t('inventory.report.col.code') }} <p-sortIcon field="code" /></th>
-                  <th scope="col" pSortableColumn="customBarcode">{{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" /></th>
-                  <th scope="col" pSortableColumn="categoryName">{{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" /></th>
-                  <th scope="col" pSortableColumn="metalType">{{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" /></th>
-                  <th scope="col" pSortableColumn="purity">{{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="grossWeight">{{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" /></th>
-                  <th scope="col" class="text-right" pSortableColumn="netWeight">{{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" /></th>
+                  <th scope="col" style="width: 60px">{{ t('inventory.report.col.image') }}</th>
+                  <th scope="col" pSortableColumn="code">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.code') }} <p-sortIcon field="code" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="customBarcode">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.barcode') }} <p-sortIcon field="customBarcode" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="categoryName">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.category') }} <p-sortIcon field="categoryName" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="metalType">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.metal') }} <p-sortIcon field="metalType" />
+                    </div>
+                  </th>
+                  <th scope="col" pSortableColumn="purity">
+                    <div class="flex items-center gap-2">
+                      {{ t('inventory.report.col.purity') }} <p-sortIcon field="purity" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="grossWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.grossWeight') }} <p-sortIcon field="grossWeight" />
+                    </div>
+                  </th>
+                  <th scope="col" class="text-right" pSortableColumn="netWeight">
+                    <div class="flex items-center justify-end gap-2">
+                      {{ t('inventory.report.col.netWeight') }} <p-sortIcon field="netWeight" />
+                    </div>
+                  </th>
                 </tr>
               </ng-template>
-              <ng-template #body let-p>
-                <tr>
-                  <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode || p.shortCode }}</td>
-                  <td>{{ p.categoryName }}</td>
-                  <td>{{ p.metalType }}</td>
-                  <td>{{ p.purity }}</td>
-                  <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
-                  <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
-                </tr>
-              </ng-template>
+              <ng-template #body let-p
+                ><ng-container *ngTemplateOutlet="tableRow; context: { $implicit: p }"
+              /></ng-template>
             </p-table>
           }
         </p-tabpanel>

@@ -24,6 +24,7 @@ public interface IApplicationDbContext
     DbSet<OrphanedS3Image> OrphanedS3Images { get; }
     DbSet<InventoryStock> InventoryStocks { get; }
     DbSet<InventoryStockDetail> InventoryStockDetails { get; }
+    DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots { get; }
 
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }

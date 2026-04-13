@@ -13,14 +13,11 @@
   "common.refresh": "Refresh",
   "common.save": "Save",
   "common.total": "Total",
-
   "auth.logout": "Sign Out",
-
   "toast.error": "Error",
   "toast.info": "Info",
   "toast.success": "Success",
   "toast.warning": "Warning",
-
   "errors.validationTitle": "Validation Error",
   "errors.forbidden": "You don't have permission for this action.",
   "errors.restrictedAccess": "Restricted Access",
@@ -35,7 +32,6 @@
   "errors.error": "Error",
   "errors.serviceUnavailable": "Service Unavailable",
   "errors.serviceUnavailableDetail": "A dependent service is temporarily unavailable. Please try again later.",
-
   "validation.email": "Please enter a valid email address.",
   "validation.invalidValue": "Invalid value.",
   "validation.max": "{{field}} must not exceed {{max}}.",
@@ -46,7 +42,6 @@
   "validation.netWeightExceedsGrossWeight": "Net weight cannot exceed gross weight.",
   "validation.pattern": "{{field}} has an invalid format.",
   "validation.required": "{{field}} is required.",
-
   "confirm.createButton": "Create",
   "confirm.createMessage": "Are you sure you want to create this record?",
   "confirm.createSuccess": "Record created successfully.",
@@ -64,14 +59,12 @@
   "confirm.updateSuccess": "Record updated successfully.",
   "confirm.updateTitle": "Confirm Update",
   "confirm.typeToConfirm": "To confirm, type \"{{phrase}}\" below:",
-
   "app.exitImpersonationTooltip": "Click to return to your own account",
   "app.hideNavbar": "Hide navigation bar",
   "app.impersonatedBy": "By: {{name}}",
   "app.logoutTooltip": "Sign Out",
   "app.showNavbar": "Show navigation bar",
   "app.viewingAsTenant": "Viewing as \"{{tenantName}}\"",
-
   "nav.cacheManagement": "Cache Management",
   "nav.categoryMargins": "Category Margins",
   "nav.dashboard": "Dashboard",
@@ -90,7 +83,6 @@
   "nav.subscriptionInfo": "Subscription Info",
   "nav.tenantManagement": "Tenant Management",
   "nav.userManagement": "User Management",
-
   "nav.desc.cacheManagement": "View and clear cache tags",
   "nav.desc.categoryMargins": "Edit category profit margins",
   "nav.desc.dashboard": "Monitor the platform",
@@ -104,7 +96,6 @@
   "nav.desc.subscriptionInfo": "View plan and payment details",
   "nav.desc.tenantManagement": "Manage tenants and plans",
   "nav.desc.userManagement": "Manage staff accounts",
-
   "routes.cacheManagement": "Cache Management",
   "routes.categoryMargins": "Category Profit Margins",
   "routes.home": "Home",
@@ -124,9 +115,7 @@
   "routes.subscriptionInfo": "Subscription Info",
   "routes.tenants": "Tenant Management",
   "routes.userManagement": "User Management",
-
   "tenantAutocomplete.placeholder": "Tenant Name",
-
   "landing.copyright": "© 2026 KuyumSmart. All rights reserved.",
   "landing.ctaSubtitle": "Showcase your products to customers with QR codes, boost your sales.",
   "landing.ctaTitle": "Get started for your store today",
@@ -135,7 +124,6 @@
   "landing.heroTitle": "Jewelry Store Management System",
   "landing.login": "Sign In",
   "landing.tryFree": "Try Free",
-
   "authPage.confirmPasswordLabel": "Confirm Password",
   "authPage.createAccount": "Create account",
   "authPage.emailLabel": "Email Address",
@@ -160,12 +148,10 @@
   "authPage.registerTitle": "Create Account",
   "authPage.brandName": "Brand Name",
   "authPage.storeName": "Store Name",
-
   "home.quickAccess": "Quick Access!",
   "home.subtitle": "You have signed in to the KuyumSmart management panel.",
   "home.userFallback": "User",
   "home.welcome": "Welcome",
-
   "products.createSuccess": "Product created successfully.",
   "products.state.active": "Active",
   "products.state.archived": "Archived",
@@ -174,36 +160,29 @@
   "products.state.sold": "Sold",
   "products.state.unknown": "Unknown",
   "products.title": "Products",
-
   "subscription.status.active": "Active",
   "subscription.status.inactive": "Inactive",
   "subscription.status.overdue": "Overdue",
   "subscription.status.suspended": "Suspended",
   "subscription.status.unknown": "Unknown",
-
   "subscription.plan.basic": "Basic",
   "subscription.plan.enterprise": "Enterprise",
   "subscription.plan.pro": "Professional",
   "subscription.plan.unspecified": "Unspecified",
-
   "subscription.billing.monthly": "Monthly",
   "subscription.billing.yearly": "Yearly",
   "subscription.billing.unknown": "Unknown",
-
   "subscription.access.full": "Full Access",
   "subscription.access.paymentOnly": "Payment Only",
   "subscription.access.readOnly": "Read Only",
   "subscription.access.unknown": "Unknown",
-
   "subscription.paymentMethod.bankTransfer": "Bank Transfer",
   "subscription.paymentMethod.creditCard": "Credit Card",
   "subscription.paymentMethod.manual": "Manual Entry",
   "subscription.paymentMethod.unknown": "Unknown",
-
   "subscription.days.expired": "Expired {{days}} days ago",
   "subscription.days.expiresToday": "Expires today",
   "subscription.days.remaining": "{{days}} days remaining",
-
   "subscription.banner.activeMessage": "Your subscription expires in {{days}} days. Please renew your subscription to continue uninterrupted service.",
   "subscription.banner.activeOneDayMessage": "Your subscription expires in 1 day. Please renew your subscription to continue uninterrupted service.",
   "subscription.banner.activeTitle": "Subscription Warning",
@@ -220,13 +199,11 @@
   "subscription.banner.trialExpiringOneDayMessage": "Your trial period expires in 1 day. Please select a plan and make a payment to continue uninterrupted service.",
   "subscription.banner.trialExpiringTitle": "Trial Period Warning",
   "subscription.banner.trialExpiringTodayMessage": "Your trial period expires today. Please select a plan and make a payment to continue uninterrupted service.",
-
   "usage.atLimit": "Limit reached! Please upgrade your plan to add more {{unit}}.",
   "usage.nearLimit": "Approaching limit. {{remaining}} {{unit}} remaining.",
   "usage.overLimit": "Limit exceeded! There are {{excess}} extra {{unit}}. Please upgrade your plan to add more.",
   "usage.unlimited": "Unlimited",
   "usage.unlimitedHint": "Unlimited usage",
-
   "productList.categoryFilter": "Category",
   "productList.clearFilters": "Clear",
   "productList.clearSelection": "Clear Selection",
@@ -268,7 +245,6 @@
   "productList.viewGrid": "Card View",
   "productList.viewTable": "Table View",
   "productList.visibilityFilter": "Visibility",
-
   "productForm.autoGenerated": "Auto-generated",
   "productForm.category": "Category",
   "productForm.code": "Code",
@@ -316,7 +292,6 @@
   "productForm.usageLabel": "Product Usage",
   "productForm.usageUnit": "product",
   "productForm.workmanship": "Workmanship Permille",
-
   "productImages.choose": "Choose Image",
   "productImages.deleteTooltip": "Delete",
   "productImages.dragDrop": "Drag and drop files here or select to upload.",
@@ -333,7 +308,6 @@
   "productImages.title": "Product Images",
   "productImages.uploading": "Uploading images...",
   "productImages.fallbackName": "Image {{index}}",
-
   "productDetail.category": "Category",
   "productDetail.confirmMarkAsAvailable": "Are you sure you want to mark this product as available again?",
   "productDetail.confirmMarkAsSold": "Are you sure you want to mark this product as sold?",
@@ -360,7 +334,6 @@
   "productDetail.soldBadge": "SOLD",
   "productDetail.unpublished": "This product has not been published yet.",
   "productDetail.weight": "Gross Weight",
-
   "productTrash.allStores": "All Stores",
   "productTrash.bulkDeleteConfirm": "Are you sure you want to permanently delete {{count}} selected products? This action cannot be undone!",
   "productTrash.bulkDeleteHeader": "Bulk Permanent Delete Confirmation",
@@ -395,13 +368,11 @@
   "productTrash.selectionBar": "{{count}} products selected",
   "productTrash.subtitle": "Deleted products can be restored within 30 days",
   "productTrash.title": "Trash",
-
   "rateBar.errorMessage": "Exchange rates unavailable",
   "rateBar.fallbackSource": "{{name}} (fallback)",
   "rateBar.provider": "Provider: {{name}}",
   "rateBar.providerDeviation": "{{name}} deviation: {{pct}}%",
   "rateBar.unavailable": "Rate unavailable",
-
   "kiosk.cameraScanPrompt": "Point Camera at Barcode",
   "kiosk.cameraScanSubtitle": "Hold the product barcode in front of the camera to view its details",
   "kiosk.camera.error": "Camera error occurred",
@@ -414,7 +385,6 @@
   "kiosk.ready": "Ready",
   "kiosk.scanPrompt": "Scan Barcode",
   "kiosk.scanSubtitle": "Point the barcode reader at a product QR code to view its details",
-
   "labels.generate": "Generate PDF",
   "labels.labelType": "Label Type",
   "labels.printHint": "Labels will be generated for {{count}} products in the list.",
@@ -423,7 +393,6 @@
   "labels.sheetSize": "Sheet Size",
   "labels.sheetThermal": "Thermal (Individual)",
   "labels.typeFlag": "Flag",
-
   "storeList.columnName": "Store Name",
   "storeList.confirmDelete": "Are you sure you want to delete the store \"{{name}}\"?",
   "storeList.deleteTooltip": "Delete",
@@ -433,7 +402,6 @@
   "storeList.newStore": "New Store",
   "storeList.subtitle": "View and manage your stores",
   "storeList.title": "Stores",
-
   "storeForm.create": "Create",
   "storeForm.createSuccess": "Store created successfully",
   "storeForm.createTitle": "Create New Store",
@@ -444,7 +412,6 @@
   "storeForm.updateSuccess": "Store updated successfully",
   "storeForm.usageLabel": "Store Usage",
   "storeForm.usageUnit": "store",
-
   "categorySettings.columnMargin": "Current Margin (%)",
   "categorySettings.columnName": "Category Name",
   "categorySettings.defaultPricingMode": "Default Pricing Mode",
@@ -461,7 +428,6 @@
   "categorySettings.resetTooltip": "Reset to Default (Remove Custom Margin)",
   "categorySettings.subtitle": "Set custom profit margins for categories.",
   "categorySettings.title": "Category Profit Margins",
-
   "reports.activeProducts": "Active product count",
   "reports.allStores": "All Stores",
   "reports.categoryDistribution": "Category Distribution",
@@ -494,7 +460,6 @@
   "reports.totalProducts": "Total Products",
   "reports.totalPureGold": "Total Pure Gold",
   "reports.totalPureSilver": "Total Pure Silver",
-
   "users.columnEmail": "Email",
   "users.columnFirstName": "First Name",
   "users.columnLastName": "Last Name",
@@ -534,7 +499,6 @@
   "users.roleUnknown": "Unknown",
   "users.subtitle": "View and manage platform users",
   "users.title": "User Management",
-
   "profilePage.changePasswordButton": "Change Password",
   "profilePage.confirmPassword": "Confirm New Password",
   "profilePage.currencyHint": "The selected currency is used for all product prices and saved to your account",
@@ -559,7 +523,6 @@
   "profilePage.title": "Profile Settings",
   "profilePage.updateError": "Failed to update the profile. Please try again.",
   "profilePage.updateSuccess": "Profile updated successfully",
-
   "subscriptionView.accessLabel": "Access",
   "subscriptionView.amountLabel": "Amount ($)",
   "subscriptionView.applyChanges": "Apply Changes",
@@ -664,7 +627,6 @@
   "subscriptionView.userLabel": "User",
   "subscriptionView.userUnit": "user",
   "subscriptionView.yearly": "Yearly",
-
   "paymentPage.accountHolder": "Account Holder",
   "paymentPage.bankDetails": "Bank Account Information",
   "paymentPage.bankName": "Bank Name",
@@ -683,7 +645,6 @@
   "paymentPage.subtitle": "Manage your subscription and make a payment",
   "paymentPage.support": "For questions:",
   "paymentPage.title": "Subscription Payment",
-
   "platformUsers.clearFilters": "Clear Filters",
   "platformUsers.columnTenant": "Tenant",
   "platformUsers.confirmDelete": "Are you sure you want to delete {{name}}?",
@@ -708,7 +669,6 @@
   "platformUsers.roleSuperAdmin": "Super Admin",
   "platformUsers.subtitle": "View and manage all tenant users and super admins",
   "platformUsers.title": "User Management",
-
   "dashboard.allStores": "All stores",
   "dashboard.allTenants": "All tenants",
   "dashboard.buying": "Buy",
@@ -749,7 +709,6 @@
   "dashboard.totalStores": "Total Stores",
   "dashboard.totalTenants": "Total Tenants",
   "dashboard.totalUsers": "Total Users",
-
   "tenantList.clearFilters": "Clear",
   "tenantList.columnContact": "Contact",
   "tenantList.columnCreated": "Created",
@@ -778,7 +737,6 @@
   "tenantList.subtitle": "View and manage platform tenants",
   "tenantList.title": "Tenant Management",
   "tenantList.usersAction": "Users",
-
   "shortcode.copied": "Copied to clipboard",
   "shortcode.copyFailed": "Copy failed",
   "shortcode.decodeError": "Could not resolve ShortCode",
@@ -800,7 +758,6 @@
   "shortcode.encodeTitle": "Encode TenantId + ProductId",
   "shortcode.subtitle": "Resolve and create ShortCodes",
   "shortcode.title": "ShortCode Utility",
-
   "cache.clearAll": "Clear All",
   "cache.clearAllHeader": "Clear All Cache",
   "cache.clearAllMessage": "All cache will be cleared. This may cause a temporary increase in database load. Continue?",
@@ -834,7 +791,6 @@
   "cache.tenantScopedInfo": "Tenant-scoped tags hold separate cache entries for each tenant.",
   "cache.title": "Cache Management",
   "cache.totalLabel": "Total",
-
   "inventory.title": "Inventory Scans",
   "inventory.subtitle": "RFID inventory scan sessions and comparison reports",
   "inventory.empty": "No inventory scan sessions found.",
@@ -847,7 +803,6 @@
   "inventory.col.match": "Match %",
   "inventory.col.notes": "Notes",
   "inventory.viewReport": "View Report",
-
   "inventory.report.title": "Scan Report",
   "inventory.report.subtitle": "Detailed comparison of scanned products vs. active stock",
   "inventory.report.back": "Back to Scans",
@@ -863,6 +818,7 @@
   "inventory.report.tabFound": "Found ({{count}})",
   "inventory.report.tabMissing": "Missing ({{count}})",
   "inventory.report.tabUnknown": "Unknown ({{count}})",
+  "inventory.report.col.image": "Image",
   "inventory.report.col.code": "Code",
   "inventory.report.col.barcode": "Barcode",
   "inventory.report.col.category": "Category",
@@ -873,5 +829,8 @@
   "inventory.report.emptyFound": "No matching products found in this scan.",
   "inventory.report.emptyMissing": "No missing products — great!",
   "inventory.report.emptyUnknown": "No unknown products found.",
-  "inventory.report.notFound": "Scan session not found."
+  "inventory.report.notFound": "Scan session not found.",
+  "inventory.col.found": "Found",
+  "inventory.col.missing": "Missing",
+  "inventory.col.unknown": "Unknown"
 }
