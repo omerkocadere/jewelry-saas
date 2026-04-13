@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
+import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
 
 @Component({
@@ -16,6 +17,7 @@ import { throwError } from 'rxjs';
   imports: [
     DatePipe,
     DecimalPipe,
+    NgTemplateOutlet,
     RouterLink,
     PageHeaderComponent,
     SummaryCard,
@@ -23,6 +25,7 @@ import { throwError } from 'rxjs';
     SkeletonModule,
     TableModule,
     TabsModule,
+    TagModule,
   ],
   templateUrl: './inventory-scan-report.html',
 })

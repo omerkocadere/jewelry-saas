@@ -6096,6 +6096,7 @@ export interface InventoryProductDto {
     purity: string;
     grossWeight?: number | null;
     netWeight?: number | null;
+    mainImageUrl?: string | null;
 
     [key: string]: any;
 }
@@ -6125,8 +6126,11 @@ export interface InventoryStockSummaryDto {
     notes?: string | null;
     created: string;
     scannedCount: number;
-    totalActiveInStore: number;
-    matchPercentage: number;
+    totalActiveInStore?: number | null;
+    foundCount?: number | null;
+    missingCount?: number | null;
+    unknownCount?: number | null;
+    matchPercentage?: number | null;
 
     [key: string]: any;
 }

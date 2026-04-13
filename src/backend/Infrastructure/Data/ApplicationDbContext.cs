@@ -50,6 +50,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
     public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
     public DbSet<InventoryStockDetail> InventoryStockDetails => Set<InventoryStockDetail>();
+    public DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots => Set<InventoryStockProductSnapshot>();
 
     // Subscription entities
     public DbSet<Subscription> Subscriptions => Set<Subscription>();

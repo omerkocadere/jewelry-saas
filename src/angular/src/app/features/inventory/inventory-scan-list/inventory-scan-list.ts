@@ -51,7 +51,8 @@ export class InventoryScanList implements OnInit {
     this.inventoryTable.reload();
   }
 
-  getMatchSeverity(percentage: number): 'success' | 'warn' | 'danger' {
+  getMatchSeverity(percentage: number | null | undefined): 'success' | 'warn' | 'danger' | 'secondary' {
+    if (percentage == null) return 'secondary';
     if (percentage >= 90) return 'success';
     if (percentage >= 70) return 'warn';
     return 'danger';

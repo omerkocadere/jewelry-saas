@@ -1,5 +1,4 @@
 using KuyumSmart.Application.InventoryStocks.Common;
-using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.InventoryStocks.GetInventoryStocks;
 
@@ -20,7 +19,6 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
         CancellationToken cancellationToken
     )
     {
-        // 1. Paginate at DB level first — apply optional store filter
         var pagedStocks = await dbContext
             .InventoryStocks.WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
             .Select(s => new
@@ -30,34 +28,21 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                 s.Notes,
                 s.Created,
                 ScannedCount = s.Details.Count,
-                FoundCount = s.Details.Count(d =>
-                    d.Product!.StoreId == s.StoreId && d.Product.State == ProductState.Active
-                ),
-                s.StoreId,
+                s.TotalActiveInStore,
+                s.FoundCount,
+                s.MissingCount,
+                s.UnknownCount,
             })
             .OrderBy(request.OrderBy ?? "Created desc")
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
 
-        // 2. Fetch active product counts for only the stores present on this page —
-        //    avoids scanning all tenant products when listing across many stores
-        var pageStoreIds = pagedStocks.Items.Select(s => s.StoreId).Distinct().ToList();
-        var activeCountsByStore =
-            pageStoreIds.Count > 0
-                ? await dbContext
-                    .Products.AsNoTracking()
-                    .Where(p => p.State == ProductState.Active && pageStoreIds.Contains(p.StoreId))
-                    .GroupBy(p => p.StoreId)
-                    .Select(g => new { StoreId = g.Key, Count = g.Count() })
-                    .ToDictionaryAsync(x => x.StoreId, x => x.Count, cancellationToken)
-                : [];
-
-        // 3. Map to DTOs in memory — match percentage requires the pre-fetched active counts
         var dtos = pagedStocks
             .Items.Select(s =>
             {
-                var totalActive = activeCountsByStore.GetValueOrDefault(s.StoreId);
                 var matchPercentage =
-                    totalActive > 0 ? Math.Min(100m, Math.Round((decimal)s.FoundCount / totalActive * 100, 1)) : 0m;
+                    s.TotalActiveInStore is > 0 && s.FoundCount.HasValue
+                        ? Math.Min(100m, Math.Round((decimal)s.FoundCount.Value / s.TotalActiveInStore.Value * 100, 1))
+                        : (decimal?)null;
 
                 return new InventoryStockSummaryDto
                 {
@@ -66,7 +51,10 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                     Notes = s.Notes,
                     Created = s.Created,
                     ScannedCount = s.ScannedCount,
-                    TotalActiveInStore = totalActive,
+                    TotalActiveInStore = s.TotalActiveInStore,
+                    FoundCount = s.FoundCount,
+                    MissingCount = s.MissingCount,
+                    UnknownCount = s.UnknownCount,
                     MatchPercentage = matchPercentage,
                 };
             })

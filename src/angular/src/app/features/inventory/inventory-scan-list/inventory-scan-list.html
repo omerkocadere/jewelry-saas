@@ -29,7 +29,6 @@
     </div>
   }
 
-  <!-- Data table (loading skeleton + empty state handled by PrimeNG lazy table) -->
   @else {
     <p-table
       [tableState]="inventoryTable"
@@ -54,6 +53,9 @@
           <th scope="col">{{ t('inventory.col.notes') }}</th>
           <th scope="col" class="text-right">{{ t('inventory.col.scanned') }}</th>
           <th scope="col" class="text-right">{{ t('inventory.col.active') }}</th>
+          <th scope="col" class="text-right">{{ t('inventory.col.found') }}</th>
+          <th scope="col" class="text-right">{{ t('inventory.col.missing') }}</th>
+          <th scope="col" class="text-right">{{ t('inventory.col.unknown') }}</th>
           <th scope="col" class="text-center">{{ t('inventory.col.match') }}</th>
           <th scope="col" class="text-center"></th>
         </tr>
@@ -64,12 +66,19 @@
           <td>{{ scan.storeName }}</td>
           <td class="max-w-xs truncate">{{ scan.notes }}</td>
           <td class="text-right">{{ scan.scannedCount }}</td>
-          <td class="text-right">{{ scan.totalActiveInStore }}</td>
+          <td class="text-right">{{ scan.totalActiveInStore ?? '—' }}</td>
+          <td class="text-right text-green-600 font-medium">{{ scan.foundCount ?? '—' }}</td>
+          <td class="text-right text-red-600 font-medium">{{ scan.missingCount ?? '—' }}</td>
+          <td class="text-right text-orange-500 font-medium">{{ scan.unknownCount ?? '—' }}</td>
           <td class="text-center">
-            <p-tag
-              [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
-              [severity]="getMatchSeverity(scan.matchPercentage)"
-            />
+            @if (scan.matchPercentage != null) {
+              <p-tag
+                [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
+                [severity]="getMatchSeverity(scan.matchPercentage)"
+              />
+            } @else {
+              <span class="text-surface-400">—</span>
+            }
           </td>
           <td class="text-center">
             <p-button
@@ -85,7 +94,7 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="7">
+          <td colspan="10">
             <div class="bg-slate-50 rounded-lg p-12 text-center">
               <i class="pi pi-inbox text-slate-400 text-5xl mb-4"></i>
               <p class="text-slate-600 font-semibold text-lg">{{ t('inventory.empty') }}</p>
