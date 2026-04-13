@@ -6090,6 +6090,7 @@ export interface InventoryProductDto {
     id: number;
     code: string;
     customBarcode?: string | null;
+    shortCode?: string | null;
     categoryName: string;
     metalType: string;
     purity: string;

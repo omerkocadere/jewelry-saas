@@ -74,7 +74,7 @@
               <ng-template #body let-p>
                 <tr>
                   <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode }}</td>
+                  <td>{{ p.customBarcode || p.shortCode }}</td>
                   <td>{{ p.categoryName }}</td>
                   <td>{{ p.metalType }}</td>
                   <td>{{ p.purity }}</td>
@@ -106,7 +106,7 @@
               <ng-template #body let-p>
                 <tr>
                   <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode }}</td>
+                  <td>{{ p.customBarcode || p.shortCode }}</td>
                   <td>{{ p.categoryName }}</td>
                   <td>{{ p.metalType }}</td>
                   <td>{{ p.purity }}</td>
@@ -138,7 +138,7 @@
               <ng-template #body let-p>
                 <tr>
                   <td>{{ p.code }}</td>
-                  <td>{{ p.customBarcode }}</td>
+                  <td>{{ p.customBarcode || p.shortCode }}</td>
                   <td>{{ p.categoryName }}</td>
                   <td>{{ p.metalType }}</td>
                   <td>{{ p.purity }}</td>
