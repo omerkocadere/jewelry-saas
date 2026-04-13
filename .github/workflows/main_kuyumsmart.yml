@@ -45,7 +45,6 @@ jobs:
         run: dotnet publish Api/Api.csproj -c Release -o "../publish"
 
       - name: Login to Azure
-        if: github.ref == 'refs/heads/main'
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_615759B166884722A725F7E88E2FCDEC }}
@@ -53,7 +52,6 @@ jobs:
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_44E1F87CB11A47E3AB17B8747041242D }}
 
       - name: Deploy to Azure Web App
-        if: github.ref == 'refs/heads/main'
         uses: azure/webapps-deploy@v3
         with:
           app-name: "kuyumsmart"
