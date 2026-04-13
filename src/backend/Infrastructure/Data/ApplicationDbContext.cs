@@ -3,6 +3,7 @@ using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -47,6 +48,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantCategorySetting> TenantCategorySettings => Set<TenantCategorySetting>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
+    public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
+    public DbSet<InventoryStockDetail> InventoryStockDetails => Set<InventoryStockDetail>();
 
     // Subscription entities
     public DbSet<Subscription> Subscriptions => Set<Subscription>();

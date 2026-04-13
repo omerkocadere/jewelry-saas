@@ -102,6 +102,200 @@ export class ExchangeRatesClient implements IExchangeRatesClient {
     }
 }
 
+export interface IInventoryStocksClient {
+    /**
+     * @param storeId (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getInventoryStockList(storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryStockSummaryDto>;
+    /**
+     * @return OK
+     */
+    getInventoryScanReport(id: number): Observable<InventoryScanReportDto>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class InventoryStocksClient implements IInventoryStocksClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * @param storeId (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getInventoryStockList(storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryStockSummaryDto> {
+        let url_ = this.baseUrl + "/api/inventory-stocks?";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (pageNumber === null)
+            throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
+        else if (pageNumber !== undefined)
+            url_ += "PageNumber=" + encodeURIComponent("" + pageNumber) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "PageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (orderBy === null)
+            throw new globalThis.Error("The parameter 'orderBy' cannot be null.");
+        else if (orderBy !== undefined)
+            url_ += "OrderBy=" + encodeURIComponent("" + orderBy) + "&";
+        if (searchTerm === null)
+            throw new globalThis.Error("The parameter 'searchTerm' cannot be null.");
+        else if (searchTerm !== undefined)
+            url_ += "SearchTerm=" + encodeURIComponent("" + searchTerm) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetInventoryStockList(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetInventoryStockList(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<PaginatedListOfInventoryStockSummaryDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<PaginatedListOfInventoryStockSummaryDto>;
+        }));
+    }
+
+    protected processGetInventoryStockList(response: HttpResponseBase): Observable<PaginatedListOfInventoryStockSummaryDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfInventoryStockSummaryDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * @return OK
+     */
+    getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryScanReportDto> {
+        let url_ = this.baseUrl + "/api/inventory-stocks/{id}";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetInventoryScanReport(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetInventoryScanReport(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<InventoryScanReportDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<InventoryScanReportDto>;
+        }));
+    }
+
+    protected processGetInventoryScanReport(response: HttpResponseBase): Observable<InventoryScanReportDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as InventoryScanReportDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface IProductsClient {
     /**
      * Scan barcode — unified ShortCode + CustomBarcode lookup
@@ -5093,6 +5287,12 @@ export class ImpersonationClient implements IImpersonationClient {
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
             }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -5886,6 +6086,51 @@ export interface InfoResponse {
     [key: string]: any;
 }
 
+export interface InventoryProductDto {
+    id: number;
+    code: string;
+    customBarcode?: string | null;
+    shortCode?: string | null;
+    categoryName: string;
+    metalType: string;
+    purity: string;
+    grossWeight?: number | null;
+    netWeight?: number | null;
+
+    [key: string]: any;
+}
+
+export interface InventoryScanReportDto {
+    id: number;
+    storeName: string;
+    storeId: number;
+    notes?: string | null;
+    created: string;
+    totalActiveInStore: number;
+    totalScanned: number;
+    foundCount: number;
+    missingCount: number;
+    unknownCount: number;
+    matchPercentage: number;
+    foundProducts: InventoryProductDto[];
+    missingProducts: InventoryProductDto[];
+    unknownProducts: InventoryProductDto[];
+
+    [key: string]: any;
+}
+
+export interface InventoryStockSummaryDto {
+    id: number;
+    storeName: string;
+    notes?: string | null;
+    created: string;
+    scannedCount: number;
+    totalActiveInStore: number;
+    matchPercentage: number;
+
+    [key: string]: any;
+}
+
 export type Karat = "None" | "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835" | "925" | "999";
 
 export type LabelSheetSize = "None" | "A4" | "A5" | "Letter";
@@ -5918,6 +6163,18 @@ export interface PaginatedListOfDeletedProductDto {
     hasPreviousPage: boolean;
     hasNextPage: boolean;
     items: DeletedProductDto[];
+
+    [key: string]: any;
+}
+
+export interface PaginatedListOfInventoryStockSummaryDto {
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    totalCount: number;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    items: InventoryStockSummaryDto[];
 
     [key: string]: any;
 }
@@ -6143,13 +6400,13 @@ export interface RegisterRequest {
 }
 
 export interface RegisterUserCommand {
+    tenantName: string;
     storeName: string;
     email: string;
     password: string;
     preferredCurrency: DisplayCurrency;
     firstName?: string | null;
     lastName?: string | null;
-    tenantName?: string | null;
 
     [key: string]: any;
 }

@@ -1,314 +1,164 @@
-# TableState Service - Usage Guide
+# TableState Usage Guide
 
-## Overview
-
-`TableState` is a reusable service for managing PrimeNG table state with Angular 21 signals. Handles pagination, sorting, filtering, and loading states automatically.
-
-**Zero-Lambda Pattern**: Pass method reference with `.bind(this.api)` - automatic parameter mapping!
+`TableState<TDto>` manages PrimeNG lazy table state — pagination, sorting, filtering, and loading — using Angular 21 signals and `rxResource`.
 
 ---
 
-## Quick Start
+## Setup
 
-### Basic Setup
+Provide per-component (not root-level) and include `TableStateDirective` for template bindings:
 
 ```typescript
-import { Component, inject, OnInit } from '@angular/core';
-import { FormControl, FormGroup } from '@angular/forms';
-import { TableState } from '@core/ui';
-import { Client } from '@core/api/api-client';
-
 @Component({
-  selector: 'app-tenants',
-  template: `
-    <form [formGroup]="filterForm">
-      <input formControlName="searchTerm" placeholder="Search" />
-      <p-select formControlName="isActive" [options]="statusOptions" />
-    </form>
-
-    <p-table
-      [value]="tenantsTable.items()"
-      [lazy]="true"
-      [paginator]="true"
-      [rows]="tenantsTable.pageSize()"
-      [totalRecords]="tenantsTable.totalCount()"
-      [first]="tenantsTable.first()"
-      [loading]="tenantsTable.status() === 'loading'"
-      (onLazyLoad)="tenantsTable.onLazyLoad($event)"
-    >
-      <ng-template #body let-tenant>
-        <tr>
-          <td>{{ tenant.name }}</td>
-          <td>{{ tenant.isActive ? 'Active' : 'Inactive' }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
-
-    <button (click)="tenantsTable.reload()">Refresh</button>
-    <button (click)="tenantsTable.reset()">Reset</button>
-  `,
+  imports: [TableModule, TableStateDirective, /* ... */],
+  providers: [TableState],
 })
-export class TenantsComponent implements OnInit {
-  private readonly api = inject(Client);
-  readonly tenantsTable = inject(TableState<TenantDto>);
+export class ProductsComponent implements OnInit {
+  private readonly api = inject(ProductsClient);
+  readonly productsTable = inject(TableState<ProductDto>);
 
-  filterForm = new FormGroup({
+  readonly filterForm = new FormGroup({
     searchTerm: new FormControl(''),
-    isActive: new FormControl<boolean | null>(null),
+    categoryId: new FormControl<number | null>(null),
   });
 
-  statusOptions = [
-    { label: 'All', value: null },
-    { label: 'Active', value: true },
-    { label: 'Inactive', value: false },
-  ];
-
   ngOnInit() {
-    this.tenantsTable
-      .connectSource(this.api.getAllTenants.bind(this.api))
-      .withFilter(this.filterForm);
+    this.productsTable
+      .withFilter(this.filterForm)
+      .connectSource((f, args) =>
+        this.api.getProducts(f.categoryId, ...args)
+      );
   }
 }
 ```
 
 ---
 
-## Backend Pattern (QueryParamsBase)
+## Template
 
-### Backend
-
-```csharp
-public record QueryParamsBase {
-    public int? PageNumber { get; set; }
-    public int? PageSize { get; set; }
-    public string? OrderBy { get; init; }
-    public string? SearchTerm { get; init; }
-}
-
-public record GetAllTenantsQuery : QueryParamsBase {
-    public bool? IsActive { get; init; }
-}
-```
-
-### NSwag Client
-
-```typescript
-getAllTenants(
-  isActive?: boolean,
-  pageNumber?: number,
-  pageSize?: number,
-  orderBy?: string,
-  searchTerm?: string
-): Observable<PaginatedList<TenantDto>>
+```html
+<p-table
+  [value]="productsTable.items()"
+  [lazy]="true"
+  [paginator]="true"
+  [rows]="productsTable.pageSize()"
+  [totalRecords]="productsTable.totalCount()"
+  [first]="productsTable.first()"
+  [loading]="productsTable.status() === 'loading'"
+  (onLazyLoad)="productsTable.onLazyLoad($event)"
+>
+  ...
+</p-table>
 ```
 
 ---
 
-## Core Features
+## Two Connection Patterns
 
-### State Signals (Readonly)
+### With filter form (most common)
+
+Use when the table has filter criteria that map to API parameters. `criteria` receives form values with `null` converted to `undefined`.
 
 ```typescript
-page(); // Current page (1-based)
-pageSize(); // Items per page
-first(); // PrimeNG first index (0-based)
-sortField(); // Current sort column
-sortOrder(); // 1 = asc, -1 = desc
-items(); // Current page items
-totalCount(); // Total records
-status(); // 'idle' | 'loading' | 'success' | 'error'
+this.productsTable
+  .withFilter(this.filterForm)
+  .connectSource((f, args) =>
+    this.api.getProducts(f.categoryId, f.state, ...args)
+  );
 ```
+
+`args` is `[pageNumber, pageSize, orderBy, searchTerm]` — spread it as the last arguments to match NSwag-generated signatures.
+
+### Without filter form
+
+Use for simple lists with no filter criteria (pagination and sorting only).
+
+```typescript
+this.recentTable.connectSource((args) =>
+  this.api.getRecentProducts(...args)
+);
+```
+
+---
+
+## Filter Options
+
+```typescript
+this.productsTable
+  .withFilter(this.filterForm, {
+    debounceMs: 500,        // default: 500
+    minSearchLength: 2,     // suppress API call until searchTerm reaches N chars
+    minCriteriaLength: 2,   // suppress API call if any text field is too short
+    searchFieldName: 'searchTerm', // form field treated as searchTerm
+  })
+  .connectSource((f, args) => ...);
+```
+
+Show a warning when criteria are too short:
+
+```html
+@if (productsTable.shortCriteriaWarning()) {
+  <small>Enter at least {{ productsTable.minCriteriaLengthValue() }} characters.</small>
+}
+```
+
+---
+
+## API Reference
+
+### Signals (read-only in templates)
+
+| Signal | Type | Description |
+|---|---|---|
+| `items()` | `TDto[]` | Current page items |
+| `totalCount()` | `number` | Total record count |
+| `status()` | `'idle' \| 'loading' \| 'success' \| 'error'` | Loading state |
+| `page()` | `number` | Current page (1-based) |
+| `pageSize()` | `number` | Items per page |
+| `first()` | `number` | PrimeNG first index (0-based) |
+| `sortField()` | `string \| undefined` | Active sort column |
+| `shortCriteriaWarning()` | `boolean` | True when a text criterion is below `minCriteriaLength` |
 
 ### Methods
 
-```typescript
-// Connect API + filter form
-connectSource(apiFn, options?: { form?, debounce? }): this
-
-// Attach filter form (chainable)
-withFilter(form: FormGroup, debounce = 500): this
-
-// Set page size (chainable)
-withPageSize(size: number): this
-
-// Reload current page
-reload(): void
-
-// Reset to page 1 + clear filters
-reset(): void
-
-// PrimeNG event handler
-onLazyLoad(event: TableLazyLoadEvent): void
-```
+| Method | Description |
+|---|---|
+| `onLazyLoad(event)` | Wire to `(onLazyLoad)` on `p-table` |
+| `reload()` | Refresh current page |
+| `reset()` | Reset to page 1, clear filters and sort |
+| `withPageSize(n)` | Set initial page size (chainable) |
+| `withTableRef(table)` | Bind `p-table` reference for full reset |
 
 ---
 
-## Common Patterns
-
-### 1. With Filter Form
+## Multiple Tables
 
 ```typescript
-ngOnInit() {
-  this.tenantsTable
-    .connectSource(this.api.getAllTenants.bind(this.api))
-    .withFilter(this.filterForm);
-}
-```
+readonly usersTable = inject(TableState<UserDto>);
+readonly ordersTable = inject(TableState<OrderDto>);
 
-### 2. Without Filter
-
-```typescript
-ngOnInit() {
-  this.usersTable.connectSource(this.api.getUsers.bind(this.api));
-}
-```
-
-### 3. Custom Debounce + Page Size
-
-```typescript
 ngOnInit() {
   this.usersTable
-    .connectSource(this.api.getUsers.bind(this.api))
-    .withFilter(this.filterForm, 1000)
-    .withPageSize(25);
+    .withFilter(this.usersFilterForm)
+    .connectSource((f, args) => this.api.getUsers(f.role, ...args));
+
+  this.ordersTable
+    .withFilter(this.ordersFilterForm)
+    .connectSource((f, args) => this.api.getOrders(f.status, ...args));
 }
 ```
 
-### 4. Multiple Tables
-
-```typescript
-export class DashboardComponent implements OnInit {
-  private readonly api = inject(ApiClient);
-
-  readonly usersTable = inject(TableState<UserDto>);
-  readonly ordersTable = inject(TableState<OrderDto>);
-
-  usersFilterForm = new FormGroup({
-    /* ... */
-  });
-  ordersFilterForm = new FormGroup({
-    /* ... */
-  });
-
-  ngOnInit() {
-    this.usersTable
-      .connectSource(this.api.getUsers.bind(this.api))
-      .withFilter(this.usersFilterForm);
-
-    this.ordersTable
-      .connectSource(this.api.getOrders.bind(this.api))
-      .withFilter(this.ordersFilterForm);
-  }
-}
-```
-
-### 5. Manual State Access
-
-```typescript
-get isLoading() {
-  return this.usersTable.status() === 'loading';
-}
-
-get totalPages() {
-  return Math.ceil(this.usersTable.totalCount() / this.usersTable.pageSize());
-}
-
-// Change page manually
-this.usersTable.page.set(3);
-
-// Change sort
-this.usersTable.sortField.set('name');
-this.usersTable.sortOrder.set(-1);
-```
-
-### 6. Effect-based Reactions
-
-```typescript
-import { effect } from '@angular/core';
-
-constructor() {
-  effect(() => {
-    const status = this.usersTable.status();
-    if (status === 'error') {
-      console.error('Table loading failed!');
-    }
-  });
-}
-```
-
-### 7. Bulk Actions
-
-```typescript
-selectedUsers = signal<UserDto[]>([]);
-
-deleteSelected() {
-  const ids = this.selectedUsers().map(u => u.id);
-  this.api.deleteUsers(ids).subscribe(() => {
-    this.selectedUsers.set([]);
-    this.usersTable.reload();
-  });
-}
-```
+Provide both in the component's `providers` array: `providers: [TableState, TableState]` is not valid — use separate tokens or wrap each in a dedicated child component.
 
 ---
 
-## Important Notes
+## After Mutations
 
-### ⚠️ CRITICAL: Always use `.bind(this.api)`
-
-```typescript
-// ✅ CORRECT
-this.usersTable.connectSource(this.api.getUsers.bind(this.api));
-
-// ❌ WRONG - loses 'this' context
-this.usersTable.connectSource(this.api.getUsers);
-```
-
-**Why?** Method reference without `.bind()` loses the `this` context, causing `TypeError: Cannot read properties of undefined`.
-
-### Best Practices
-
-1. ✅ Always use `.bind(this.api)` with method references
-2. ✅ Specify generic type: `inject(TableState<UserDto>)`
-3. ✅ Use `private readonly` for table instances
-4. ✅ Connect in `ngOnInit`, not constructor
-5. ✅ Set debounce 300-500ms for filter forms
-6. ✅ Use `status()` signal for loading/error UI
-7. ⚠️ Don't manipulate signals directly - use `reload()` and `reset()`
-
-### Troubleshooting
-
-**"inject() can only be used in injection context"**
+Call `reload()` after successful create/update/delete to refresh the current page without resetting pagination:
 
 ```typescript
-// ✅ Correct - top level
-export class UsersComponent {
-  private readonly table = inject(TableState<UserDto>);
-}
-
-// ❌ Wrong - inside method
-ngOnInit() {
-  const table = inject(TableState); // Error!
-}
-```
-
-**Filter form not triggering reload**
-
-```typescript
-// Make sure debounce is set
-this.usersTable.connectSource(api.bind(this.api), {
-  form: this.filterForm,
-  debounce: 500,
+this.api.deleteProduct(id).subscribe(() => {
+  this.selectedItems.set([]);
+  this.productsTable.reload();
 });
 ```
-
----
-
-## Performance Tips
-
-- Debounce filter inputs (prevents excessive API calls)
-- Server-side sorting/filtering (TableState is designed for this)
-
----
-
-**Happy Table Management! 🚀**

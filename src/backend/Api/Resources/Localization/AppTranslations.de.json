@@ -131,6 +131,7 @@
   "Validation.User.Id.Invalid": "Eine gültige Benutzer-ID ist erforderlich.",
   "Validation.CategoryId.Invalid": "Kategorie-ID muss größer als 0 sein.",
   "Validation.CategoryId.Required": "Kategorie ist erforderlich.",
+  "Validation.StoreId.Invalid": "Geschäfts-ID muss größer als 0 sein.",
   "Validation.StoreId.Required": "Geschäft ist erforderlich.",
   "Validation.ProfitMargin.Invalid": "Gewinnmarge muss größer oder gleich 0 sein.",
   "Validation.Tenant.Id.Invalid": "Eine gültige Mandanten-ID ist erforderlich.",
@@ -209,5 +210,7 @@
   "Label.Generate.PurityInvalidForMetal": "Die Produktreinheit stimmt nicht mit dem Metalltyp überein.",
   "Label.Generate.InvalidWeight": "Produktgewicht muss größer als null sein.",
   "Label.Generate.EmptyArray": "Produkt-Array darf nicht leer sein.",
-  "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut."
+  "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+
+  "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden."
 }
