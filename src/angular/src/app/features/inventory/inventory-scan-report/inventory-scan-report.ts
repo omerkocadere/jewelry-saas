@@ -43,7 +43,7 @@ export class InventoryScanReport {
     },
   });
 
-  report = computed(() => this.resource.hasValue() ? this.resource.value() : undefined);
+  report = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
   isLoading = computed(() => this.resource.isLoading());
   hasError = computed(() => this.resource.error() !== undefined);
 
@@ -79,7 +79,7 @@ export class InventoryScanReport {
       },
       {
         title: this.t('inventory.report.matchPercent'),
-        value: Math.round(r.matchPercentage * 10) / 10,
+        value: r.matchPercentage,
         subtitle: `${r.foundCount} / ${r.totalActiveInStore}`,
         icon: 'pi-percentage',
         iconColor: 'violet',
