@@ -29,10 +29,10 @@ internal sealed class GetInventoryScanReportQueryHandler(
                 StoreName = s.Store!.Name,
                 s.Notes,
                 s.Created,
-                s.TotalActiveInStore,
+                s.StockAtCount,
                 s.FoundCount,
                 s.MissingCount,
-                s.UnknownCount,
+                s.SurplusCount,
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -126,12 +126,11 @@ internal sealed class GetInventoryScanReportQueryHandler(
             }
         }
 
-        // 6. Use snapshot summary counts where available (new records).
-        //    Fall back to computed counts for old records that predate the snapshot feature.
-        var totalActive = stock.TotalActiveInStore ?? snapshotProducts.Count;
-        var foundCount = stock.FoundCount ?? foundProducts.Count;
-        var missingCount = stock.MissingCount ?? missingProducts.Count;
-        var unknownCount = stock.UnknownCount ?? unknownProducts.Count;
+        // 6. Use snapshot summary counts stored at scan time.
+        var totalActive = stock.StockAtCount.GetValueOrDefault();
+        var foundCount = stock.FoundCount.GetValueOrDefault();
+        var missingCount = stock.MissingCount.GetValueOrDefault();
+        var surplusCount = stock.SurplusCount.GetValueOrDefault();
         var matchPercentage =
             totalActive > 0 ? Math.Min(100m, Math.Round((decimal)foundCount / totalActive * 100, 1)) : 0m;
 
@@ -147,7 +146,7 @@ internal sealed class GetInventoryScanReportQueryHandler(
                 TotalScanned = scannedProductIds.Count,
                 FoundCount = foundCount,
                 MissingCount = missingCount,
-                UnknownCount = unknownCount,
+                UnknownCount = surplusCount,
                 MatchPercentage = matchPercentage,
                 FoundProducts = foundProducts,
                 MissingProducts = missingProducts,

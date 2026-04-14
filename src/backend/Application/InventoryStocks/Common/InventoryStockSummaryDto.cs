@@ -9,9 +9,9 @@ public record InventoryStockSummaryDto
     public int ScannedCount { get; init; }
 
     // Snapshot values — null for records created before snapshot feature was introduced.
-    public int? TotalActiveInStore { get; init; }
+    public int? StockAtCount { get; init; }
     public int? FoundCount { get; init; }
     public int? MissingCount { get; init; }
-    public int? UnknownCount { get; init; }
+    public int? SurplusCount { get; init; }
     public decimal? MatchPercentage { get; init; }
 }

@@ -105,13 +105,14 @@ export class ExchangeRatesClient implements IExchangeRatesClient {
 export interface IInventoryStocksClient {
     /**
      * @param storeId (optional) 
+     * @param dateOn (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryStockList(storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryStockSummaryDto>;
+    getInventoryStockList(storeId?: number | undefined, dateOn?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryStockSummaryDto>;
     /**
      * @return OK
      */
@@ -133,18 +134,23 @@ export class InventoryStocksClient implements IInventoryStocksClient {
 
     /**
      * @param storeId (optional) 
+     * @param dateOn (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryStockList(storeId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryStockSummaryDto> {
+    getInventoryStockList(storeId?: number | undefined, dateOn?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryStockSummaryDto> {
         let url_ = this.baseUrl + "/api/inventory-stocks?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
             url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (dateOn === null)
+            throw new globalThis.Error("The parameter 'dateOn' cannot be null.");
+        else if (dateOn !== undefined)
+            url_ += "DateOn=" + encodeURIComponent("" + dateOn) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -6126,10 +6132,10 @@ export interface InventoryStockSummaryDto {
     notes?: string | null;
     created: string;
     scannedCount: number;
-    totalActiveInStore?: number | null;
+    stockAtCount?: number | null;
     foundCount?: number | null;
     missingCount?: number | null;
-    unknownCount?: number | null;
+    surplusCount?: number | null;
     matchPercentage?: number | null;
 
     [key: string]: any;
