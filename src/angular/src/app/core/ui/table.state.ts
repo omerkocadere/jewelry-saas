@@ -50,6 +50,7 @@ export interface FilterOptions {
  */
 function removeNulls<T>(obj: unknown): T {
   if (obj === null) return undefined as T;
+  if (obj instanceof Date) return obj as T;
   if (typeof obj !== 'object' || obj === undefined) return obj as T;
   if (Array.isArray(obj)) return obj.map(removeNulls) as T;
 

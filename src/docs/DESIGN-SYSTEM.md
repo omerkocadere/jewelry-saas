@@ -742,7 +742,24 @@ The `lg` breakpoint is the primary layout switch point: `NavigationStore.isMobil
 
 ---
 
-## 17. Future Considerations
+## 17. Error & Empty State Patterns
+
+**Error:** `<p-message severity="error" styleClass="w-full">{{ t('page.loadError') }}</p-message>` — never raw colored divs.
+
+**Empty state:**
+
+```html
+<div class="flex flex-col items-center justify-center py-12 gap-3">
+  <i class="pi pi-inbox text-5xl text-surface-300"></i>
+  <p class="text-surface-500 font-medium text-sm">{{ t('page.empty') }}</p>
+</div>
+```
+
+Tokens: `text-surface-300` / `text-surface-500` — never `text-slate-*`.
+
+---
+
+## 18. Future Considerations
 
 - **Dark mode expansion**: `ThemeService` and `.dark` class toggling are functional. Product detail page already uses `dark:` utilities with a live toggle. Expanding to the full app would require PrimeNG `darkModeSelector` activation (currently `'none'`) and auditing all custom CSS for dark token support.
 - **Chart card token alignment**: `ChartCard` currently uses `bg-white` and `text-slate-*` instead of design tokens. Should migrate to `bg-surface-0` and `text-surface-*`.

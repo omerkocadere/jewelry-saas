@@ -146,16 +146,16 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int?>("StockAtCount")
+                        .HasColumnType("int");
+
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SurplusCount")
+                        .HasColumnType("int");
+
                     b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("TotalActiveInStore")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("UnknownCount")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -166,7 +166,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Created");
 
-                    b.HasIndex("TenantId", "StoreId");
+                    b.HasIndex("TenantId", "StoreId", "Created");
 
                     b.ToTable("InventoryStocks");
                 });

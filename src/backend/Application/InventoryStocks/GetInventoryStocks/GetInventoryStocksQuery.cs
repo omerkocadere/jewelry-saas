@@ -8,6 +8,7 @@ public sealed record GetInventoryStocksQuery
         ITenantScoped
 {
     public int? StoreId { get; init; }
+    public DateOnly? DateOn { get; init; }
 }
 
 internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbContext)
@@ -19,8 +20,15 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
         CancellationToken cancellationToken
     )
     {
+        // Use explicit UTC offset so DateTimeOffset comparisons on Created are unambiguous.
+        var dateStart = request.DateOn is not null
+            ? (DateTimeOffset?)new DateTimeOffset(request.DateOn.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : null;
+        var dateEnd = dateStart?.AddDays(1);
+
         var pagedStocks = await dbContext
             .InventoryStocks.WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
+            .WhereIf(request.DateOn, s => s.Created >= dateStart!.Value && s.Created < dateEnd!.Value)
             .Select(s => new
             {
                 s.Id,
@@ -28,10 +36,10 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                 s.Notes,
                 s.Created,
                 ScannedCount = s.Details.Count,
-                s.TotalActiveInStore,
+                s.StockAtCount,
                 s.FoundCount,
                 s.MissingCount,
-                s.UnknownCount,
+                s.SurplusCount,
             })
             .OrderBy(request.OrderBy ?? "Created desc")
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
@@ -40,8 +48,8 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             .Items.Select(s =>
             {
                 var matchPercentage =
-                    s.TotalActiveInStore is > 0 && s.FoundCount.HasValue
-                        ? Math.Min(100m, Math.Round((decimal)s.FoundCount.Value / s.TotalActiveInStore.Value * 100, 1))
+                    s.StockAtCount is > 0 && s.FoundCount.HasValue
+                        ? Math.Min(100m, Math.Round((decimal)s.FoundCount.Value / s.StockAtCount.Value * 100, 1))
                         : (decimal?)null;
 
                 return new InventoryStockSummaryDto
@@ -51,10 +59,10 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                     Notes = s.Notes,
                     Created = s.Created,
                     ScannedCount = s.ScannedCount,
-                    TotalActiveInStore = s.TotalActiveInStore,
+                    StockAtCount = s.StockAtCount,
                     FoundCount = s.FoundCount,
                     MissingCount = s.MissingCount,
-                    UnknownCount = s.UnknownCount,
+                    SurplusCount = s.SurplusCount,
                     MatchPercentage = matchPercentage,
                 };
             })

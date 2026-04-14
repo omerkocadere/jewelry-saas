@@ -16,8 +16,13 @@ public class InventoryStockConfiguration : IEntityTypeConfiguration<InventorySto
         builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
 
         // Indexes
-        builder.HasIndex(s => new { s.TenantId, s.StoreId });
-        builder.HasIndex(s => new { s.TenantId, s.Created });
+        builder.HasIndex(s => new
+        {
+            s.TenantId,
+            s.StoreId,
+            s.Created,
+        }); // covers StoreId-only, date-range, and combined queries
+        builder.HasIndex(s => new { s.TenantId, s.Created }); // covers date-only queries without StoreId filter
 
         // Relationship: cascade delete details when stock is deleted
         builder

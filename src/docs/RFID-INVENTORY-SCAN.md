@@ -27,10 +27,10 @@ TenantId          INT FK           InventoryStockId INT FK → InventoryStocks.I
 StoreId           INT FK           ProductId        INT FK → Products.Id
 Notes             NVARCHAR(2000)   UQ: (InventoryStockId, ProductId)
 Created           DATETIMEOFFSET
-TotalActiveInStore INT NULL        ← snapshot count, set by SP
+StockAtCount      INT NULL         ← snapshot count, set by SP
 FoundCount        INT NULL         ← snapshot count, set by SP
 MissingCount      INT NULL         ← snapshot count, set by SP
-UnknownCount      INT NULL         ← snapshot count, set by SP
+SurplusCount      INT NULL         ← snapshot count, set by SP
 
 IX: (TenantId, StoreId)
 IX: (TenantId, Created)
@@ -90,10 +90,11 @@ XML payload:
 > **`<ProductId>` values are `CustomBarcode` integers, not DB ProductIds.** The SP resolves them via `JOIN Products ON CustomBarcode`.
 
 Transaction steps:
+
 1. INSERT into `InventoryStocks` (TenantId=1, StoreId=1 hardcoded)
 2. Resolve CustomBarcode → ProductId via JOIN, INSERT into `InventoryStockDetails`
 3. INSERT all active store products into `InventoryStockProductSnapshots` (product details frozen at scan time)
-4. Compute `TotalActiveInStore`, `FoundCount`, `MissingCount`, `UnknownCount` from the two sets
+4. Compute `StockAtCount`, `FoundCount`, `MissingCount`, `SurplusCount` from the two sets
 5. UPDATE `InventoryStocks` with the four counts
 6. Returns `InventoryStockId`
 
@@ -127,14 +128,14 @@ Transaction steps:
 ### InventoryStockSummaryDto
 
 `Id, StoreName, Notes?, Created, ScannedCount`
-`TotalActiveInStore?, FoundCount?, MissingCount?, UnknownCount?, MatchPercentage?`
+`StockAtCount?, FoundCount?, MissingCount?, SurplusCount?, MatchPercentage?`
 
 All count/percentage fields are nullable — `null` for records predating the snapshot feature.
 
 ### InventoryScanReportDto
 
 Session: `Id, StoreName, StoreId, Notes?, Created`
-Counts: `TotalActiveInStore, TotalScanned, FoundCount, MissingCount, UnknownCount, MatchPercentage`
+Counts: `StockAtCount, TotalScanned, FoundCount, MissingCount, SurplusCount, MatchPercentage`
 Sets: `FoundProducts[], MissingProducts[], UnknownProducts[]`
 
 ### InventoryProductDto (used in report sets)
@@ -143,10 +144,10 @@ Sets: `FoundProducts[], MissingProducts[], UnknownProducts[]`
 
 **Report product sets — snapshot-based:**
 
-| Set     | Definition                                                                    |
-| ------- | ----------------------------------------------------------------------------- |
-| Found   | Scanned ∩ Snapshot (active at scan time AND scanned)                         |
-| Missing | Snapshot − Scanned (active at scan time but NOT scanned)                     |
+| Set     | Definition                                                                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Found   | Scanned ∩ Snapshot (active at scan time AND scanned)                                                                      |
+| Missing | Snapshot − Scanned (active at scan time but NOT scanned)                                                                  |
 | Unknown | Scanned − Snapshot (scanned but not in active snapshot — fetched from Products with `IgnoreQueryFilters(["SoftDelete"])`) |
 
 Found/Missing product details come from `InventoryStockProductSnapshots` — frozen at scan time.
@@ -157,12 +158,12 @@ Unknown product details are fetched dynamically from `Products` (may be sold/del
 ```
 Store has 100 active products. 95 were scanned during the session.
 
-  TotalActiveInStore = 100   (active products in DB for this store at scan time — snapshot)
+  StockAtCount       = 100   (active products in DB for this store at scan time — snapshot)
   TotalScanned       =  95   (distinct product IDs received from RFID reader)
   FoundCount         =  90   (Scanned ∩ Snapshot)  → present in both system and shelf
   MissingCount       =  10   (Snapshot − Scanned)  → in system but not scanned → potential loss
-  UnknownCount       =   5   (Scanned − Snapshot)  → scanned but not active at scan time
-  MatchPercentage    =  90%  (FoundCount / TotalActiveInStore × 100)
+  SurplusCount       =   5   (Scanned − Snapshot)  → scanned but not active at scan time
+  MatchPercentage    =  90%  (FoundCount / StockAtCount × 100)
 ```
 
 ---
@@ -213,7 +214,7 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 | `<ProductId>` = CustomBarcode int     | Device uses `CONVERT(INT, CustomBarcode)` as its product ID                     |
 | `InventoryStockProductSnapshots`      | Freezes active product set at scan time for historically-accurate reports       |
 | Snapshot counts on `InventoryStocks`  | Avoids dynamic active-count query; counts are immutable after scan              |
-| Nullable snapshot columns             | Old records predate the feature — shown as `—` in UI, no data loss             |
+| Nullable snapshot columns             | Old records predate the feature — shown as `—` in UI, no data loss              |
 | `BaseEntity<int>`, no soft delete     | SP bypasses EF; records are immutable audit entries                             |
 | No caching                            | SP writes bypass EF pipeline; invalidation not feasible                         |
 
@@ -221,24 +222,24 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 
 ## File Map
 
-| File                                                                                      | Purpose                        |
-| ----------------------------------------------------------------------------------------- | ------------------------------ |
-| `Domain/InventoryStocks/InventoryStock.cs`                                                | Entity                         |
-| `Domain/InventoryStocks/InventoryStockDetail.cs`                                          | Entity (scanned products)      |
-| `Domain/InventoryStocks/InventoryStockProductSnapshot.cs`                                 | Entity (active product snapshot) |
-| `Domain/InventoryStocks/InventoryStockErrors.cs`                                          | Error constants                |
-| `Infrastructure/Data/Configurations/InventoryStock{,Detail,ProductSnapshot}Configuration.cs` | EF config                   |
-| `Infrastructure/Data/Migrations/20260412185206_AddRfidStoredProcedures.cs`                | Migration (initial SPs)        |
-| `Infrastructure/Data/Migrations/20260413113932_AddInventoryStockSnapshotCounts.cs`        | Migration (snapshot feature)   |
-| `Infrastructure/Data/Scripts/RFID_SPs.sql`                                                | SP script (reference copy)     |
-| `Infrastructure/Data/Scripts/RFID_SPs_Secure.sql`                                         | SP script with tenant checks   |
-| `Application/InventoryStocks/Common/Inventory{StockSummary,ScanReport,Product}Dto.cs`    | DTOs                           |
-| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQuery.cs`               | Query + handler                |
-| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQueryValidator.cs`      | Validator                      |
-| `Application/InventoryStocks/GetInventoryScanReport/GetInventoryScanReportQuery.cs`       | Query + handler                |
-| `Api/Endpoints/InventoryStocks.cs`                                                        | Endpoints                      |
-| `features/inventory/inventory.routes.ts`                                                  | Routes                         |
-| `features/inventory/inventory-scan-list/inventory-scan-list.{ts,html}`                   | List component                 |
-| `features/inventory/inventory-scan-report/inventory-scan-report.{ts,html}`               | Report component               |
-| `Api/Resources/Localization/AppTranslations.{tr,en,de}.json`                             | Backend i18n                   |
-| `public/assets/i18n/{tr-TR,en-US,de-DE}.json`                                            | Frontend i18n                  |
+| File                                                                                         | Purpose                          |
+| -------------------------------------------------------------------------------------------- | -------------------------------- |
+| `Domain/InventoryStocks/InventoryStock.cs`                                                   | Entity                           |
+| `Domain/InventoryStocks/InventoryStockDetail.cs`                                             | Entity (scanned products)        |
+| `Domain/InventoryStocks/InventoryStockProductSnapshot.cs`                                    | Entity (active product snapshot) |
+| `Domain/InventoryStocks/InventoryStockErrors.cs`                                             | Error constants                  |
+| `Infrastructure/Data/Configurations/InventoryStock{,Detail,ProductSnapshot}Configuration.cs` | EF config                        |
+| `Infrastructure/Data/Migrations/20260412185206_AddRfidStoredProcedures.cs`                   | Migration (initial SPs)          |
+| `Infrastructure/Data/Migrations/20260413113932_AddInventoryStockSnapshotCounts.cs`           | Migration (snapshot feature)     |
+| `Infrastructure/Data/Scripts/RFID_SPs.sql`                                                   | SP script (reference copy)       |
+| `Infrastructure/Data/Scripts/RFID_SPs_Secure.sql`                                            | SP script with tenant checks     |
+| `Application/InventoryStocks/Common/Inventory{StockSummary,ScanReport,Product}Dto.cs`        | DTOs                             |
+| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQuery.cs`                  | Query + handler                  |
+| `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQueryValidator.cs`         | Validator                        |
+| `Application/InventoryStocks/GetInventoryScanReport/GetInventoryScanReportQuery.cs`          | Query + handler                  |
+| `Api/Endpoints/InventoryStocks.cs`                                                           | Endpoints                        |
+| `features/inventory/inventory.routes.ts`                                                     | Routes                           |
+| `features/inventory/inventory-scan-list/inventory-scan-list.{ts,html}`                       | List component                   |
+| `features/inventory/inventory-scan-report/inventory-scan-report.{ts,html}`                   | Report component                 |
+| `Api/Resources/Localization/AppTranslations.{tr,en,de}.json`                                 | Backend i18n                     |
+| `public/assets/i18n/{tr-TR,en-US,de-DE}.json`                                                | Frontend i18n                    |

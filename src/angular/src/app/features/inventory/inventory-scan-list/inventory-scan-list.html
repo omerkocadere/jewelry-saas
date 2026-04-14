@@ -8,6 +8,17 @@
         [outlined]="true"
         (onClick)="onRefresh()"
       />
+      <p-datepicker
+        [formControl]="filterForm.controls.dateOn"
+        dateFormat="dd.mm.yy"
+        [showButtonBar]="true"
+        [showClear]="true"
+        [placeholder]="t('inventory.filterByDate')"
+        [ariaLabel]="t('inventory.filterByDate')"
+        [showIcon]="true"
+        [iconDisplay]="'input'"
+        [style]="{ width: '150px' }"
+      />
       <p-select
         [formControl]="filterForm.controls.storeId"
         [options]="lookupData.stores()"
@@ -23,85 +34,76 @@
 
   <!-- Error -->
   @if (inventoryTable.status() === 'error') {
-    <div class="bg-red-50 border border-red-200 rounded-lg p-12 text-center">
-      <i class="pi pi-exclamation-circle text-red-500 text-5xl mb-4"></i>
-      <p class="text-red-800 font-semibold text-lg">{{ t('inventory.loadError') }}</p>
-    </div>
-  }
-
-  @else {
-    <p-table
-      [tableState]="inventoryTable"
-      [value]="inventoryTable.items()"
-      [lazy]="true"
-      [paginator]="true"
-      [rows]="inventoryTable.pageSize()"
-      [totalRecords]="inventoryTable.totalCount()"
-      [first]="inventoryTable.first()"
-      [loading]="inventoryTable.status() === 'loading'"
-      [rowHover]="true"
-      (onLazyLoad)="inventoryTable.onLazyLoad($event)"
-    >
-      <ng-template #header>
-        <tr>
-          <th scope="col" pSortableColumn="created">
-            {{ t('inventory.col.date') }} <p-sortIcon field="created" />
-          </th>
-          <th scope="col" pSortableColumn="storeName">
-            {{ t('inventory.col.store') }} <p-sortIcon field="storeName" />
-          </th>
-          <th scope="col">{{ t('inventory.col.notes') }}</th>
-          <th scope="col" class="text-right">{{ t('inventory.col.scanned') }}</th>
-          <th scope="col" class="text-right">{{ t('inventory.col.active') }}</th>
-          <th scope="col" class="text-right">{{ t('inventory.col.found') }}</th>
-          <th scope="col" class="text-right">{{ t('inventory.col.missing') }}</th>
-          <th scope="col" class="text-right">{{ t('inventory.col.unknown') }}</th>
-          <th scope="col" class="text-center">{{ t('inventory.col.match') }}</th>
-          <th scope="col" class="text-center"></th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-scan>
-        <tr>
-          <td>{{ scan.created | date: 'dd.MM.yyyy HH:mm' }}</td>
-          <td>{{ scan.storeName }}</td>
-          <td class="max-w-xs truncate">{{ scan.notes }}</td>
-          <td class="text-right">{{ scan.scannedCount }}</td>
-          <td class="text-right">{{ scan.totalActiveInStore ?? '—' }}</td>
-          <td class="text-right text-green-600 font-medium">{{ scan.foundCount ?? '—' }}</td>
-          <td class="text-right text-red-600 font-medium">{{ scan.missingCount ?? '—' }}</td>
-          <td class="text-right text-orange-500 font-medium">{{ scan.unknownCount ?? '—' }}</td>
-          <td class="text-center">
-            @if (scan.matchPercentage != null) {
-              <p-tag
-                [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
-                [severity]="getMatchSeverity(scan.matchPercentage)"
-              />
-            } @else {
-              <span class="text-surface-400">—</span>
-            }
-          </td>
-          <td class="text-center">
-            <p-button
-              icon="pi pi-eye"
-              [routerLink]="['/inventory', scan.id]"
-              [label]="t('inventory.viewReport')"
-              severity="secondary"
-              [text]="true"
-              size="small"
-            />
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template #emptymessage>
-        <tr>
-          <td colspan="10">
-            <div class="bg-slate-50 rounded-lg p-12 text-center">
-              <i class="pi pi-inbox text-slate-400 text-5xl mb-4"></i>
-              <p class="text-slate-600 font-semibold text-lg">{{ t('inventory.empty') }}</p>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <p-message severity="error" styleClass="w-full">{{ t('inventory.loadError') }}</p-message>
+  } @else {
+    <p-card>
+      <p-table
+        [tableState]="inventoryTable"
+        [value]="tableItems()"
+        [lazy]="true"
+        [paginator]="true"
+        [rows]="inventoryTable.pageSize()"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('inventory.pageReport')"
+        [totalRecords]="inventoryTable.totalCount()"
+        [first]="inventoryTable.first()"
+        [loading]="inventoryTable.status() === 'loading'"
+        [rowHover]="true"
+        (onLazyLoad)="inventoryTable.onLazyLoad($event)"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('inventory.col.id') }}</th>
+            <th scope="col" pSortableColumn="created">
+              {{ t('inventory.col.date') }} <p-sortIcon field="created" />
+            </th>
+            <th scope="col">{{ t('inventory.col.store') }}</th>
+            <th scope="col">{{ t('inventory.col.notes') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.stockAtCount') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.report.totalScanned') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.found') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.missing') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.surplus') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.match') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-scan>
+          <tr class="cursor-pointer" [class]="scan.rowClass" [routerLink]="['/inventory', scan.id]">
+            <td class="font-medium text-surface-500">#{{ scan.id }}</td>
+            <td>{{ scan.created | date: 'dd.MM.yyyy HH:mm' }}</td>
+            <td>{{ scan.storeName }}</td>
+            <td>
+              <div class="max-w-xs line-clamp-2">{{ scan.notes }}</div>
+            </td>
+            <td class="text-center">{{ scan.stockAtCount ?? '—' }}</td>
+            <td class="text-center">{{ scan.scannedCount }}</td>
+            <td class="text-center text-green-600 font-medium">{{ scan.foundCount ?? '—' }}</td>
+            <td class="text-center text-red-600 font-medium">{{ scan.missingCount ?? '—' }}</td>
+            <td class="text-center text-orange-600 font-medium">{{ scan.surplusCount ?? '—' }}</td>
+            <td class="text-center">
+              @if (scan.matchPercentage !== null && scan.matchPercentage !== undefined) {
+                <p-tag
+                  [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
+                  [severity]="scan.matchSeverity"
+                />
+              } @else {
+                <span class="text-surface-400">—</span>
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="10">
+              <div class="flex flex-col items-center justify-center py-12 gap-3">
+                <i class="pi pi-inbox text-5xl text-surface-300"></i>
+                <p class="text-surface-500 font-medium text-sm">{{ t('inventory.empty') }}</p>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
 </div>

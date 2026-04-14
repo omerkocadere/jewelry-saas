@@ -54,6 +54,7 @@ Dependencies flow inward: Api → Application → Domain. Infrastructure impleme
 Use this for every new entity/feature. Steps are in order — don't skip or reorder.
 
 **Backend:**
+
 1. `Domain/{Entity}/` — Entity class (inherit correct base), Enums, `{Entity}Errors.cs`
 2. `Infrastructure/Data/Configurations/{Entity}Configuration.cs` — EF config (`IEntityTypeConfiguration<T>`)
 3. `IApplicationDbContext.cs` — Add `DbSet<{Entity}>`
@@ -62,17 +63,9 @@ Use this for every new entity/feature. Steps are in order — don't skip or reor
 6. `Application/Common/CacheTags.cs` — Add new tag constant if query is cacheable
 7. `Api/Endpoints/{Entity}.cs` — Endpoint group with correct auth policy
 
-**Localization (6 files — all must be updated):**
-8. `backend/Api/Resources/Localization/AppTranslations.tr.json`
-9. `backend/Api/Resources/Localization/AppTranslations.en.json`
-10. `backend/Api/Resources/Localization/AppTranslations.de.json`
-11. `angular/public/assets/i18n/tr-TR.json`
-12. `angular/public/assets/i18n/en-US.json`
-13. `angular/public/assets/i18n/de-DE.json`
+**Localization (6 files — all must be updated):** 8. `backend/Api/Resources/Localization/AppTranslations.tr.json` 9. `backend/Api/Resources/Localization/AppTranslations.en.json` 10. `backend/Api/Resources/Localization/AppTranslations.de.json` 11. `angular/public/assets/i18n/tr-TR.json` 12. `angular/public/assets/i18n/en-US.json` 13. `angular/public/assets/i18n/de-DE.json`
 
-**Frontend:**
-14. Regenerate NSwag client: `dotnet run` (Terminal 1) → `npm run nswag` (Terminal 2)
-15. `angular/src/app/features/{feature}/` — Component + template + route
+**Frontend:** 14. Regenerate NSwag client: `dotnet run` (Terminal 1) → `npm run nswag` (Terminal 2) 15. `angular/src/app/features/{feature}/` — Component + template + route
 
 ---
 
@@ -96,11 +89,11 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 
 Defined in `Domain/Common/Roles.cs`, mirrored in `angular/src/app/core/constants/app-roles.ts`. Keep in sync.
 
-| Role | Scope | Notes |
-|---|---|---|
-| `SuperAdmin` | Cross-tenant | Bypasses tenant filter, can impersonate any tenant |
-| `TenantAdmin` | Own tenant | Full access within tenant |
-| `TenantStaff` | Own tenant | Default role for registered users |
+| Role          | Scope        | Notes                                              |
+| ------------- | ------------ | -------------------------------------------------- |
+| `SuperAdmin`  | Cross-tenant | Bypasses tenant filter, can impersonate any tenant |
+| `TenantAdmin` | Own tenant   | Full access within tenant                          |
+| `TenantStaff` | Own tenant   | Default role for registered users                  |
 
 ### Result Pattern
 
@@ -115,16 +108,16 @@ Naming: `{Entity}.{Feature}.{ErrorType}` (e.g. `"Product.Create.InvalidPrice"`)
 
 **All Error factory methods** (use the one matching the HTTP semantic):
 
-| Method | HTTP | When |
-|---|---|---|
-| `Error.Validation(code, msg, args?)` | 400 | Invalid input |
-| `Error.NotFound(code, msg, args?)` | 404 | Entity doesn't exist |
-| `Error.Conflict(code, msg, args?)` | 409 | Duplicate, constraint violation |
-| `Error.Unauthorized(code, msg, args?)` | 401 | Not authenticated |
-| `Error.Forbidden(code, msg, args?)` | 403 | Authenticated but not allowed |
-| `Error.Problem(code, msg, args?)` | 400 | Business rule violation |
-| `Error.Failure(code, msg, args?)` | 500 | Unexpected failure |
-| `Error.ServiceUnavailable(code, msg)` | 503 | External service down |
+| Method                                 | HTTP | When                            |
+| -------------------------------------- | ---- | ------------------------------- |
+| `Error.Validation(code, msg, args?)`   | 400  | Invalid input                   |
+| `Error.NotFound(code, msg, args?)`     | 404  | Entity doesn't exist            |
+| `Error.Conflict(code, msg, args?)`     | 409  | Duplicate, constraint violation |
+| `Error.Unauthorized(code, msg, args?)` | 401  | Not authenticated               |
+| `Error.Forbidden(code, msg, args?)`    | 403  | Authenticated but not allowed   |
+| `Error.Problem(code, msg, args?)`      | 400  | Business rule violation         |
+| `Error.Failure(code, msg, args?)`      | 500  | Unexpected failure              |
+| `Error.ServiceUnavailable(code, msg)`  | 503  | External service down           |
 
 Use positional args for dynamic values — they are applied by `ILocalizer` to the localized template:
 
@@ -356,13 +349,13 @@ public class Products : EndpointGroupBase
 
 Use named constants from `SecurityExtensions` — never inline role strings:
 
-| Constant | Allowed Roles | Use when |
-|---|---|---|
-| `.RequireAuthorization()` | Any authenticated user | Read-only, all roles |
-| `SecurityExtensions.TenantAdminPolicy` | `TenantAdmin` only | Tenant write operations |
-| `SecurityExtensions.TenantAdminOrSuperAdminPolicy` | `TenantAdmin` or `SuperAdmin` | Trash, restore, bulk ops |
-| `SecurityExtensions.SuperAdminPolicy` | `SuperAdmin` only | Platform admin ops |
-| `.AllowAnonymous()` | Anyone | Public endpoints (e.g. scan) |
+| Constant                                           | Allowed Roles                 | Use when                     |
+| -------------------------------------------------- | ----------------------------- | ---------------------------- |
+| `.RequireAuthorization()`                          | Any authenticated user        | Read-only, all roles         |
+| `SecurityExtensions.TenantAdminPolicy`             | `TenantAdmin` only            | Tenant write operations      |
+| `SecurityExtensions.TenantAdminOrSuperAdminPolicy` | `TenantAdmin` or `SuperAdmin` | Trash, restore, bulk ops     |
+| `SecurityExtensions.SuperAdminPolicy`              | `SuperAdmin` only             | Platform admin ops           |
+| `.AllowAnonymous()`                                | Anyone                        | Public endpoints (e.g. scan) |
 
 ```csharp
 // ✅
@@ -395,19 +388,19 @@ Tenants have a subscription that gates feature access. Inject `ISubscriptionLimi
 
 **Plans** (configured in `appsettings.json → Subscription`):
 
-| Plan | MaxUsers | MaxProducts | MaxStores |
-|---|---|---|---|
-| `Basic` | 3 | 100 | 1 |
-| `Pro` | 10 | 1,000 | 5 |
-| `Enterprise` | unlimited | unlimited | unlimited |
+| Plan         | MaxUsers  | MaxProducts | MaxStores |
+| ------------ | --------- | ----------- | --------- |
+| `Basic`      | 3         | 100         | 1         |
+| `Pro`        | 10        | 1,000       | 5         |
+| `Enterprise` | unlimited | unlimited   | unlimited |
 
 **AccessLevel** — computed from subscription dates, never stored:
 
-| Level | Meaning | What's allowed |
-|---|---|---|
-| `Full` | Active subscription | Everything |
-| `ReadOnly` | Suspended (overdue >30 days) | Read only, no writes |
-| `PaymentOnly` | Inactive | Payment page only |
+| Level         | Meaning                      | What's allowed       |
+| ------------- | ---------------------------- | -------------------- |
+| `Full`        | Active subscription          | Everything           |
+| `ReadOnly`    | Suspended (overdue >30 days) | Read only, no writes |
+| `PaymentOnly` | Inactive                     | Payment page only    |
 
 **Feature gating pattern in command handlers:**
 
@@ -469,7 +462,7 @@ Every `p-table` with `[lazy]="true"` **must** use `TableState<TDto>` from `@core
 // Component setup
 @Component({
   imports: [TableModule, TableStateDirective],
-  providers: [TableState],           // scoped to this component
+  providers: [TableState], // scoped to this component
 })
 export class ProductsComponent implements OnInit {
   readonly productsTable = inject(TableState<ProductDto>);
@@ -506,13 +499,13 @@ readonly core = inject(CoreContext);
 
 ### State Management (Signal Stores)
 
-| Store               | Location       | Purpose                                      |
-| ------------------- | -------------- | -------------------------------------------- |
-| `SessionStore`      | `core/state/`  | User, roles, permissions, impersonation       |
-| `SubscriptionStore` | `core/state/`  | Subscription status, banner severity/message  |
-| `NavigationStore`   | `core/state/`  | Menu state, breadcrumbs                       |
-| `BusyStore`         | `core/ui/`     | Global loading indicator (fed by interceptor) |
-| `ErrorStore`        | `core/ui/`     | Global error alerts                           |
+| Store               | Location      | Purpose                                       |
+| ------------------- | ------------- | --------------------------------------------- |
+| `SessionStore`      | `core/state/` | User, roles, permissions, impersonation       |
+| `SubscriptionStore` | `core/state/` | Subscription status, banner severity/message  |
+| `NavigationStore`   | `core/state/` | Menu state, breadcrumbs                       |
+| `BusyStore`         | `core/ui/`    | Global loading indicator (fed by interceptor) |
+| `ErrorStore`        | `core/ui/`    | Global error alerts                           |
 
 ### HTTP Interceptors (registered in `app.config.ts`)
 
@@ -539,6 +532,8 @@ readonly t = injectT();
 ```
 
 ### Styling
+
+> **Always consult `docs/DESIGN-SYSTEM.md`** before writing any UI. It defines the canonical patterns for colors (surface tokens, primary gold), components (page header, cards, buttons, tables), and the **error state** and **empty state** standards (Section 17) that every page must follow. Never invent ad-hoc error or empty designs.
 
 - **PrimeNG** for all interactive components (buttons, tables, forms, dialogs, inputs)
 - **Tailwind v4** for layout, spacing, colors
