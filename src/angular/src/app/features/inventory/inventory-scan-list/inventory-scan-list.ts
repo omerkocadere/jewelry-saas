@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
+import { format } from 'date-fns';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { InventoryStocksClient, InventoryStockSummaryDto } from '@core/api/api-client';
@@ -62,9 +63,7 @@ export class InventoryScanList implements OnInit {
       .connectSource((f, args) =>
         this.api.getInventoryStockList(
           f.storeId,
-          f.dateOn
-            ? `${f.dateOn.getFullYear()}-${String(f.dateOn.getMonth() + 1).padStart(2, '0')}-${String(f.dateOn.getDate()).padStart(2, '0')}`
-            : undefined,
+          f.dateOn ? format(f.dateOn, 'yyyy-MM-dd') : undefined,
           ...args,
         ),
       );

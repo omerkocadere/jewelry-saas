@@ -15,7 +15,9 @@
         [showClear]="true"
         [placeholder]="t('inventory.filterByDate')"
         [ariaLabel]="t('inventory.filterByDate')"
-        [style]="{ minWidth: '160px' }"
+        [showIcon]="true"
+        [iconDisplay]="'input'"
+        [style]="{ width: '150px' }"
       />
       <p-select
         [formControl]="filterForm.controls.storeId"
