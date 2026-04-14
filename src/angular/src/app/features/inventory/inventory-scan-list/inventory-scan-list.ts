@@ -1,6 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit } from '@angular/core';
-import { format } from 'date-fns';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { InventoryStocksClient, InventoryStockSummaryDto } from '@core/api/api-client';
@@ -63,7 +62,7 @@ export class InventoryScanList implements OnInit {
       .connectSource((f, args) =>
         this.api.getInventoryStockList(
           f.storeId,
-          f.dateOn ? format(f.dateOn, 'yyyy-MM-dd') : undefined,
+          f.dateOn ? f.dateOn.toLocaleDateString('en-CA') : undefined,
           ...args,
         ),
       );
@@ -76,11 +75,12 @@ export class InventoryScanList implements OnInit {
   private resolveRowClass(scan: InventoryStockSummaryDto): string {
     const isPerfectMatch =
       scan.stockAtCount != null &&
+      scan.stockAtCount > 0 &&
       scan.stockAtCount === scan.foundCount &&
       scan.stockAtCount === scan.scannedCount;
     if (isPerfectMatch) return 'bg-green-50';
     if ((scan.missingCount ?? 0) > 0) return 'bg-red-50';
-    if ((scan.surplusCount ?? 0) > 0) return 'bg-yellow-50';
+    if ((scan.surplusCount ?? 0) > 0) return 'bg-orange-50';
     return '';
   }
 

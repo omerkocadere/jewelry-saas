@@ -841,7 +841,6 @@
   "inventory.col.store": "Geschäft",
   "inventory.col.notes": "Notizen",
   "inventory.col.stockAtCount": "Bestand zum Inventurzeitpunkt",
-  "inventory.col.read": "Gelesen",
   "inventory.col.found": "Gefunden",
   "inventory.col.missing": "Fehlend",
   "inventory.col.surplus": "Inventurüberschuss",

@@ -841,7 +841,6 @@
   "inventory.col.store": "Store",
   "inventory.col.notes": "Notes",
   "inventory.col.stockAtCount": "Stock at Count Time",
-  "inventory.col.read": "Read",
   "inventory.col.found": "Found",
   "inventory.col.missing": "Missing",
   "inventory.col.surplus": "Count Surplus",

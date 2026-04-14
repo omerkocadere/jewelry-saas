@@ -20,7 +20,10 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
         CancellationToken cancellationToken
     )
     {
-        var dateStart = request.DateOn?.ToDateTime(TimeOnly.MinValue);
+        // Use explicit UTC offset so DateTimeOffset comparisons on Created are unambiguous.
+        var dateStart = request.DateOn is not null
+            ? (DateTimeOffset?)new DateTimeOffset(request.DateOn.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : null;
         var dateEnd = dateStart?.AddDays(1);
 
         var pagedStocks = await dbContext
