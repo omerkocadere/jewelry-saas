@@ -533,7 +533,7 @@ readonly t = injectT();
 
 ### Styling
 
-> **Always consult `docs/DESIGN-SYSTEM.md`** before writing any UI. It defines the canonical patterns for colors (surface tokens, primary gold), components (page header, cards, buttons, tables), and—critically—the **error state** and **empty state** standards (Section 18) that every page must follow. Never invent ad-hoc error or empty designs.
+> **Always consult `docs/DESIGN-SYSTEM.md`** before writing any UI. It defines the canonical patterns for colors (surface tokens, primary gold), components (page header, cards, buttons, tables), and the **error state** and **empty state** standards (Section 17) that every page must follow. Never invent ad-hoc error or empty designs.
 
 - **PrimeNG** for all interactive components (buttons, tables, forms, dialogs, inputs)
 - **Tailwind v4** for layout, spacing, colors

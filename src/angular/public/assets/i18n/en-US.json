@@ -859,7 +859,7 @@
   "inventory.report.matchPercent": "Match %",
   "inventory.report.tabFound": "Found ({{count}})",
   "inventory.report.tabMissing": "Missing ({{count}})",
-  "inventory.report.tabUnknown": "Unknown ({{count}})",
+  "inventory.report.tabUnknown": "Surplus ({{count}})",
   "inventory.report.col.image": "Image",
   "inventory.report.col.code": "Code",
   "inventory.report.col.barcode": "Barcode",
@@ -870,7 +870,7 @@
   "inventory.report.col.netWeight": "Net Weight",
   "inventory.report.emptyFound": "No matching products found in this scan.",
   "inventory.report.emptyMissing": "No missing products — great!",
-  "inventory.report.emptyUnknown": "No unknown products found.",
+  "inventory.report.emptyUnknown": "No surplus products found.",
   "inventory.report.notFound": "Scan session not found.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} records"
 }

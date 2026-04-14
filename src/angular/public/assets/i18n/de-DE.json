@@ -859,7 +859,7 @@
   "inventory.report.matchPercent": "Übereinstimmung %",
   "inventory.report.tabFound": "Gefunden ({{count}})",
   "inventory.report.tabMissing": "Fehlend ({{count}})",
-  "inventory.report.tabUnknown": "Unbekannt ({{count}})",
+  "inventory.report.tabUnknown": "Überzählig ({{count}})",
   "inventory.report.col.image": "Bild",
   "inventory.report.col.code": "Code",
   "inventory.report.col.barcode": "Barcode",
@@ -870,7 +870,7 @@
   "inventory.report.col.netWeight": "Nettogewicht",
   "inventory.report.emptyFound": "Keine übereinstimmenden Produkte in diesem Scan gefunden.",
   "inventory.report.emptyMissing": "Keine fehlenden Produkte — großartig!",
-  "inventory.report.emptyUnknown": "Keine unbekannten Produkte gefunden.",
+  "inventory.report.emptyUnknown": "Keine überzähligen Produkte gefunden.",
   "inventory.report.notFound": "Inventursitzung nicht gefunden.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} Eintr\u00e4ge"
 }

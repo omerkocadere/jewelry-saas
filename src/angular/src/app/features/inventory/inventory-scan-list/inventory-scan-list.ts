@@ -7,6 +7,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { TableState, TableStateDirective } from '@core/ui';
 import { PageHeaderComponent } from '@shared/ui';
+import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -62,7 +63,7 @@ export class InventoryScanList implements OnInit {
       .connectSource((f, args) =>
         this.api.getInventoryStockList(
           f.storeId,
-          f.dateOn ? f.dateOn.toLocaleDateString('en-CA') : undefined,
+          f.dateOn ? format(f.dateOn, 'yyyy-MM-dd') : undefined,
           ...args,
         ),
       );
@@ -80,7 +81,7 @@ export class InventoryScanList implements OnInit {
       scan.stockAtCount === scan.scannedCount;
     if (isPerfectMatch) return 'bg-green-50';
     if ((scan.missingCount ?? 0) > 0) return 'bg-red-50';
-    if ((scan.surplusCount ?? 0) > 0) return 'bg-orange-50';
+    if ((scan.surplusCount ?? 0) > 0) return 'bg-yellow-50';
     return '';
   }
 
