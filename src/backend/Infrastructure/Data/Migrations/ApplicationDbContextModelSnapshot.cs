@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.5")
+                .HasAnnotation("ProductVersion", "10.0.6")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -477,6 +477,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "StoreId");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Products.ProductCodeCounter", b =>
+                {
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LastSequence")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "CategoryId");
+
+                    b.ToTable("ProductCodeCounters");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Products.ProductImage", b =>

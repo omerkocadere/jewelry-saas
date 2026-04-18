@@ -10,7 +10,9 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         var options = imageOptions.Value;
 
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
+        When(x => x.Code != null, () =>
+            RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"])
+        );
 
         RuleFor(x => x.CustomBarcode).MaximumLength(50).WithName(localizer["PropertyName.CustomBarcode"]);
 

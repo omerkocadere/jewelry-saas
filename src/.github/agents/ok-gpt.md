@@ -1,5 +1,5 @@
 ---
-name: ok-opus
+name: ok-gpt
 model: GPT-5.4 (copilot)
 ---
 

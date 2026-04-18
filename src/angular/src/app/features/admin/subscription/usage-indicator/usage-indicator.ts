@@ -66,7 +66,7 @@ export class UsageIndicator {
 
   readonly statusMessage = computed(() => {
     if (this.isUnlimited()) {
-      return this.t('usage.unlimited');
+      return '';
     }
     if (this.isOverLimit()) {
       const excess = this.current() - this.limit();

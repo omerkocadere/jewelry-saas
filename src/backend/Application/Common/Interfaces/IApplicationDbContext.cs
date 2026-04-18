@@ -21,6 +21,7 @@ public interface IApplicationDbContext
     DbSet<Category> Categories { get; }
     DbSet<TenantCategorySetting> TenantCategorySettings { get; }
     DbSet<ProductImage> ProductImages { get; }
+    DbSet<ProductCodeCounter> ProductCodeCounters { get; }
     DbSet<OrphanedS3Image> OrphanedS3Images { get; }
     DbSet<InventoryStock> InventoryStocks { get; }
     DbSet<InventoryStockDetail> InventoryStockDetails { get; }
