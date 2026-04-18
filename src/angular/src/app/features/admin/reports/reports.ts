@@ -56,7 +56,7 @@ export class Reports {
   stores = this.lookupData.stores;
 
   // Store options for dropdown (all stores + individual stores)
-  storeOptions = computed<Array<{ label: string; value: number | undefined }>>(() => [
+  storeOptions = computed<{ label: string; value: number | undefined }[]>(() => [
     { label: this.t('reports.allStores'), value: undefined },
     ...this.stores().map((s: StoreDto) => ({ label: s.name, value: s.id })),
   ]);

@@ -202,9 +202,9 @@
                 <p-inputNumber
                   inputId="costInput"
                   [formControl]="costControl"
-                  [minFractionDigits]="3"
-                  [maxFractionDigits]="3"
-                  [step]="0.001"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="0"
+                  [step]="1"
                   class="w-full"
                   inputStyleClass="w-full"
                   (onFocus)="onCostFocus()"
@@ -235,11 +235,11 @@
                 <p-inputNumber
                   inputId="workmanship"
                   formControlName="workmanship"
-                  [minFractionDigits]="3"
-                  [maxFractionDigits]="3"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="0"
                   [min]="0"
-                  [max]="99.999"
-                  [step]="0.001"
+                  [max]="999"
+                  [step]="1"
                   class="w-full"
                   inputStyleClass="w-full"
                 />

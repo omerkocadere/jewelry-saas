@@ -1,4 +1,4 @@
-export async function compressImage(base64Image: string, maxSizeKB: number = 500): Promise<string> {
+export async function compressImage(base64Image: string, maxSizeKB = 500): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     img.src = base64Image;

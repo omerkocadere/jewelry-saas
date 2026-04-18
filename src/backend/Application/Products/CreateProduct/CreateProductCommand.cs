@@ -238,8 +238,11 @@ internal sealed class CreateProductCommandHandler(
         return Result.Success(product.Id);
     }
 
-    private Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct) =>
-        context
+    private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
+    {
+        // EF Core cannot compose over MERGE+OUTPUT (non-composable SQL).
+        // ToListAsync executes the statement as-is; Single picks the one returned row.
+        var results = await context
             .Database.SqlQuery<int>(
                 $"""
                 -- Atomically increment (or create) the counter for this tenant+category.
@@ -263,5 +266,8 @@ internal sealed class CreateProductCommandHandler(
                 OUTPUT INSERTED.LastSequence;
                 """
             )
-            .SingleAsync(ct);
+            .ToListAsync(ct);
+
+        return results.Single();
+    }
 }

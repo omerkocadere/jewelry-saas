@@ -56,7 +56,7 @@ import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter, finalize, Observable, of } from 'rxjs';
 import {
-  getKaratFineness,
+  getKaratFinenessMark,
   getProductStateOptions,
   KARAT_OPTIONS,
 } from '../product-list/product-helpers';
@@ -216,7 +216,7 @@ export class ProductFormDialog {
       netWeight: [null as number | null, [Validators.required, Validators.min(0.001)]],
       workmanship: [
         null as number | null,
-        [Validators.required, Validators.min(0), Validators.max(99.999)],
+        [Validators.required, Validators.min(0), Validators.max(999)],
       ],
       fixedCost: [null as number | null, [Validators.min(0.001)]],
       fixedCostCurrency: [null as DisplayCurrency | null],
@@ -270,23 +270,24 @@ export class ProductFormDialog {
   private readonly fixedCostCurrencyValue = controlSignal(
     this.productForm.controls.fixedCostCurrency,
   );
-// ── Computed: Formula & Pricing State ────────────────────────────────
+  // ── Computed: Formula & Pricing State ────────────────────────────────
   private readonly defaultStoreId = computed(() => {
     const stores = this.lookup.stores();
     return stores.length === 1 ? stores[0].id : null;
   });
 
+  // Returns fineness in milyem (e.g. 750 for 18K) — UI display scale only.
   readonly karatFineness = computed(() => {
     const purity = this.purity();
-    return purity ? getKaratFineness(purity) : null;
+    return purity ? getKaratFinenessMark(purity) : null;
   });
 
-  // Cost = Workmanship + Fineness — never submitted to backend, drives costControl only.
+  // Cost = Workmanship + Fineness in milyem — never submitted to backend, drives costControl only.
   private readonly computedCost = computed(() => {
     const workmanship = this.workmanship();
     const purity = this.purity();
     return workmanship !== null && purity !== null
-      ? +(workmanship + getKaratFineness(purity)).toFixed(3)
+      ? workmanship + getKaratFinenessMark(purity)
       : null;
   });
 
@@ -348,7 +349,7 @@ export class ProductFormDialog {
           ctrl.workmanship.setValidators([
             Validators.required,
             Validators.min(0),
-            Validators.max(99.999),
+            Validators.max(999),
           ]);
           ctrl.fixedCost.clearValidators();
           ctrl.fixedCost.setValue(null);
@@ -401,7 +402,7 @@ export class ProductFormDialog {
   }
 
   private clampWorkmanship(cost: number, purity: Karat): number {
-    return Math.max(0, Math.min(99.999, +(cost - getKaratFineness(purity)).toFixed(3)));
+    return Math.max(0, Math.min(999, Math.round(cost - getKaratFinenessMark(purity))));
   }
 
   private setupAutoFillEffects(): void {
@@ -527,7 +528,7 @@ export class ProductFormDialog {
         purity: product.purity === 'None' ? null : product.purity,
         grossWeight: product.grossWeight ?? null,
         netWeight: product.netWeight ?? null,
-        workmanship: product.workmanship ?? null,
+        workmanship: product.workmanship == null ? null : Math.round(product.workmanship * 1000),
         fixedCost: product.fixedCost ?? null,
         fixedCostCurrency:
           product.pricingMode !== 'FixedCost' && product.fixedCostCurrency === 'None'
@@ -681,7 +682,7 @@ export class ProductFormDialog {
       if (opt) append('purity', opt.numericValue);
       append('grossWeight', f.grossWeight);
       append('netWeight', f.netWeight);
-      append('workmanship', f.workmanship);
+      append('workmanship', f.workmanship == null ? null : f.workmanship / 1000);
     } else {
       append('fixedCost', f.fixedCost);
       append('fixedCostCurrency', f.fixedCostCurrency);

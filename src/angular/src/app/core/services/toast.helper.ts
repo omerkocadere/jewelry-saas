@@ -42,7 +42,7 @@ export class ToastHelper {
     severity: PrimeNGMessageSeverity,
     summary: string,
     detail: string,
-    life: number = 5000,
+    life = 5000,
   ): void {
     this.#messageService.add({ severity, summary, detail, life });
   }
