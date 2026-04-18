@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Application.InventoryStocks.Common;
 
 public record InventoryProductDto
@@ -7,8 +9,8 @@ public record InventoryProductDto
     public string? CustomBarcode { get; init; }
     public string? ShortCode { get; init; }
     public string CategoryName { get; init; } = string.Empty;
-    public string MetalType { get; init; } = string.Empty;
-    public string Purity { get; init; } = string.Empty;
+    public MetalType MetalType { get; init; }
+    public Karat Purity { get; init; }
     public decimal? GrossWeight { get; init; }
     public decimal? NetWeight { get; init; }
 

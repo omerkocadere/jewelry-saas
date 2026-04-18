@@ -87,12 +87,12 @@ XML payload:
 </MyData>
 ```
 
-> **`<ProductId>` values are `CustomBarcode` integers, not DB ProductIds.** The SP resolves them via `JOIN Products ON CustomBarcode`.
+> **`<ProductId>` values are barcodes sent by the device.** The SP resolves them to DB ProductIds using **ShortCode-first matching, falling back to CustomBarcode** (tenant-scoped). If a scanned value matches a ShortCode it is used directly; if not, the SP looks for a matching CustomBarcode within the same tenant.
 
 Transaction steps:
 
 1. INSERT into `InventoryStocks` (TenantId=1, StoreId=1 hardcoded)
-2. Resolve CustomBarcode → ProductId via JOIN, INSERT into `InventoryStockDetails`
+2. Resolve scanned values → ProductIds (ShortCode match UNION CustomBarcode fallback), INSERT into `InventoryStockDetails`
 3. INSERT all active store products into `InventoryStockProductSnapshots` (product details frozen at scan time)
 4. Compute `StockAtCount`, `FoundCount`, `MissingCount`, `SurplusCount` from the two sets
 5. UPDATE `InventoryStocks` with the four counts
@@ -211,7 +211,7 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 | Device writes via SP only             | Direct SQL is the existing device contract; changing requires firmware updates  |
 | SP signatures unchanged               | `@not` / `@xmlstr` only — device-defined; adding params would break all devices |
 | TenantId=1, StoreId=1 hardcoded in SP | Device sends no tenant/store context; single-tenant deployment                  |
-| `<ProductId>` = CustomBarcode int     | Device uses `CONVERT(INT, CustomBarcode)` as its product ID                     |
+| `<ProductId>` barcode matching        | ShortCode-first, fallback to tenant-scoped CustomBarcode; supports both legacy and new RFID tags |
 | `InventoryStockProductSnapshots`      | Freezes active product set at scan time for historically-accurate reports       |
 | Snapshot counts on `InventoryStocks`  | Avoids dynamic active-count query; counts are immutable after scan              |
 | Nullable snapshot columns             | Old records predate the feature — shown as `—` in UI, no data loss              |
