@@ -178,6 +178,7 @@ internal sealed class UpdateProductCommandHandler(
         product.PricingMode = request.PricingMode;
         product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
+        product.StoreId = request.StoreId;
         product.Description = request.Description;
         product.State = request.State;
         product.IsPublic = request.IsPublic;

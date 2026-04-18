@@ -141,12 +141,11 @@
             <p-inputNumber
               inputId="grossWeight"
               formControlName="grossWeight"
-              [minFractionDigits]="1"
+              [minFractionDigits]="0"
               [maxFractionDigits]="3"
               [min]="0.001"
               [max]="99999"
               [step]="0.001"
-              suffix=" g"
               class="w-full"
             />
             <label for="grossWeight">{{ t('productForm.grossWeight') }}</label>
@@ -167,12 +166,11 @@
             <p-inputNumber
               inputId="netWeight"
               formControlName="netWeight"
-              [minFractionDigits]="1"
+              [minFractionDigits]="0"
               [maxFractionDigits]="3"
               [min]="0.001"
               [max]="99999"
               [step]="0.001"
-              suffix=" g"
               class="w-full"
             />
             <label for="netWeight">{{ t('productForm.netWeight') }}</label>
@@ -536,7 +534,7 @@
             maxlength="50"
             [placeholder]="t('productForm.customBarcodePlaceholder')"
           />
-          <label for="customBarcode">{{ t('productForm.customBarcode') }}</label>
+          <label for="customBarcode">{{ t('productForm.customBarcode') }} <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label>
         </p-floatlabel>
         <app-field-errors for="customBarcode" [label]="t('productForm.customBarcode')" />
       </div>
