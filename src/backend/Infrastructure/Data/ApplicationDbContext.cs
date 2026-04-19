@@ -47,6 +47,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<TenantCategorySetting> TenantCategorySettings => Set<TenantCategorySetting>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<ProductCodeCounter> ProductCodeCounters => Set<ProductCodeCounter>();
     public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
     public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
     public DbSet<InventoryStockDetail> InventoryStockDetails => Set<InventoryStockDetail>();

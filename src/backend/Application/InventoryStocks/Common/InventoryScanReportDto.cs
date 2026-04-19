@@ -14,11 +14,6 @@ public record InventoryScanReportDto
     public int TotalScanned { get; init; }
     public int FoundCount { get; init; }
     public int MissingCount { get; init; }
-    public int UnknownCount { get; init; }
+    public int SurplusCount { get; init; }
     public decimal MatchPercentage { get; init; }
-
-    // Detail lists
-    public List<InventoryProductDto> FoundProducts { get; init; } = [];
-    public List<InventoryProductDto> MissingProducts { get; init; } = [];
-    public List<InventoryProductDto> UnknownProducts { get; init; } = [];
 }

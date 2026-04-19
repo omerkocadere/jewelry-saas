@@ -41,11 +41,19 @@ export const KARAT_OPTIONS: readonly KaratOption[] = [
 /**
  * Gets the fineness coefficient for a given karat value.
  * @param karat - Karat type value (e.g., '14K')
- * @returns Fineness coefficient as decimal (e.g., 0.585 for 14K)
+ * @returns Fineness coefficient as decimal (e.g., 0.585 for 14K) — use in math/price calculations
  */
 export function getKaratFineness(karat: Karat): number {
   const option = KARAT_OPTIONS.find((k) => k.value === karat);
   return option?.fineness ?? 0;
+}
+
+/**
+ * Gets the fineness mark (milyem) for a given karat value.
+ * @returns Integer milyem value (e.g., 585 for 14K) — use in UI display
+ */
+export function getKaratFinenessMark(karat: Karat): number {
+  return Math.round(getKaratFineness(karat) * 1000);
 }
 
 /** Returns the display label for a purity value (e.g. '14K (585)', '925 (Sterling)'). Returns '' for None/null/undefined. */
@@ -55,12 +63,10 @@ export function getKaratLabel(purity: Karat | null | undefined): string {
 }
 
 /**
- * Validates if a workmanship value is within the allowed range.
- * @param rate - Workmanship value (must be >= 0 and < 100)
- * @returns True if value is valid
+ * Validates if a workmanship value (in milyem, 0–999) is within the allowed range.
  */
 export function isValidWorkmanship(rate: number): boolean {
-  return rate >= 0 && rate < 100;
+  return rate >= 0 && rate <= 999;
 }
 
 const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {

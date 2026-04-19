@@ -119,6 +119,8 @@ export class TableState<TDto> {
   ) => Observable<PaginatedList<TDto>>;
   private tableRef?: Table;
   private readonly reloadTrigger = signal(0);
+  private defaultSortField?: string;
+  private defaultSortOrder = 1;
 
   // rxResource for reactive data loading - Angular v21 best practice
   private readonly dataResource = rxResource({
@@ -242,6 +244,28 @@ export class TableState<TDto> {
   }
 
   /**
+   * Set default sort field and order before the table renders.
+   * Prevents a double-request on initialization caused by PrimeNG firing an
+   * unsorted lazyLoad event first and then a sorted one when the static
+   * sortField attribute is applied.
+   * Bind [sortField]="table.sortField()" and [sortOrder]="table.sortOrder()"
+   * on the p-table so PrimeNG starts with the same state.
+   *
+   * @example
+   * this.table
+   *   .withFilter(this.filterForm)
+   *   .connectSource(...)
+   *   .withDefaultSort('code');
+   */
+  withDefaultSort(sortField: string, sortOrder = 1): this {
+    this.defaultSortField = sortField;
+    this.defaultSortOrder = sortOrder;
+    this.sortField.set(sortField);
+    this.sortOrder.set(sortOrder);
+    return this;
+  }
+
+  /**
    * Bind PrimeNG Table reference for full reset capability.
    */
   withTableRef(tableRef: Table): this {
@@ -257,12 +281,13 @@ export class TableState<TDto> {
   }
 
   /**
-   * Reset to initial state.
+   * Reset to initial state, restoring any configured default sort.
    */
   reset(): void {
     this.page.set(1);
     this.first.set(0);
-    this.sortField.set(undefined);
+    this.sortField.set(this.defaultSortField);
+    this.sortOrder.set(this.defaultSortOrder);
     this.shortCriteriaWarning.set(false);
     this.filterForm?.reset(undefined, { emitEvent: false });
     this.tableRef?.reset();

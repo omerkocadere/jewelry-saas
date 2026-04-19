@@ -32,6 +32,7 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             .Select(s => new
             {
                 s.Id,
+                s.StoreId,
                 StoreName = s.Store!.Name,
                 s.Notes,
                 s.Created,
@@ -48,13 +49,14 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             .Items.Select(s =>
             {
                 var matchPercentage =
-                    s.StockAtCount is > 0 && s.FoundCount.HasValue
-                        ? Math.Min(100m, Math.Round((decimal)s.FoundCount.Value / s.StockAtCount.Value * 100, 1))
-                        : (decimal?)null;
+                    s.StockAtCount > 0
+                        ? Math.Min(100m, Math.Round((decimal)s.FoundCount / s.StockAtCount * 100, 1))
+                        : 0m;
 
                 return new InventoryStockSummaryDto
                 {
                     Id = s.Id,
+                    StoreId = s.StoreId,
                     StoreName = s.StoreName,
                     Notes = s.Notes,
                     Created = s.Created,

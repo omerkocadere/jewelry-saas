@@ -7,10 +7,9 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating
 {
     /// <summary>
-    /// Optional product code. If not provided, will be auto-generated as {CategoryCode}-{RandomNumber}.
-    /// If provided, must be unique within tenant.
+    /// Optional. If empty, a sequential code is auto-generated as {CategoryCode}-{sequence:D5}.
     /// </summary>
-    public string Code { get; init; } = string.Empty;
+    public string? Code { get; init; }
 
     /// <summary>
     /// Required when PricingMode is GramBased. Null for FixedCost products.
@@ -31,7 +30,7 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
 
     /// <summary>
     /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
-    /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// Range: 0 to 0.999 (decimal fraction). Frontend stores this as milyem (0–999) and divides by 1000 before sending.
     /// Required when PricingMode is GramBased. Null for FixedCost products.
     /// </summary>
     public decimal? Workmanship { get; init; }
@@ -103,12 +102,27 @@ internal sealed class CreateProductCommandHandler(
             );
         }
 
-        // Validate code uniqueness within tenant (code is guaranteed by validator to be non-empty)
-        var codeExists = await context.Products.AnyAsync(p => p.Code == request.Code, cancellationToken);
+        var tenantId = currentUser.TenantId!.Value;
 
-        if (codeExists)
+        string code;
+        if (!string.IsNullOrWhiteSpace(request.Code))
         {
-            return Result.Failure<int>(ProductErrors.CodeAlreadyExists(request.Code));
+            code = request.Code.Trim();
+            if (await context.Products.AnyAsync(p => p.Code == code, cancellationToken))
+                return Result.Failure<int>(ProductErrors.CodeAlreadyExists(code));
+        }
+        else
+        {
+            var category = await context.Categories.FirstOrDefaultAsync(
+                c => c.Id == request.CategoryId,
+                cancellationToken
+            );
+
+            if (category is null)
+                return Result.Failure<int>(ProductErrors.CategoryNotFound);
+
+            var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
+            code = $"{category.Code}-{seq:D5}";
         }
 
         // Validate CustomBarcode uniqueness within tenant (if provided)
@@ -138,7 +152,7 @@ internal sealed class CreateProductCommandHandler(
         // Create product entity
         // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
         var product = request.Adapt<Product>();
-        product.Code = request.Code;
+        product.Code = code;
         product.CustomBarcode = normalizedBarcode;
 
         // Apply mode-specific field assignment — ensures opposing-mode fields are always null
@@ -222,5 +236,38 @@ internal sealed class CreateProductCommandHandler(
         await transaction.CommitAsync(cancellationToken);
 
         return Result.Success(product.Id);
+    }
+
+    private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
+    {
+        // EF Core cannot compose over MERGE+OUTPUT (non-composable SQL).
+        // ToListAsync executes the statement as-is; Single picks the one returned row.
+        var results = await context
+            .Database.SqlQuery<int>(
+                $"""
+                -- Atomically increment (or create) the counter for this tenant+category.
+                -- HOLDLOCK upgrades to a serializable range lock so two concurrent calls
+                -- cannot both see "not matched" and race to insert the first row.
+                MERGE ProductCodeCounters WITH (HOLDLOCK) AS t
+
+                -- The "new data" we want to upsert — EF passes these as safe parameters.
+                USING (VALUES ({tenantId}, {categoryId})) AS s (TenantId, CategoryId)
+
+                -- Match condition: find the counter row for this tenant+category pair.
+                ON t.TenantId = s.TenantId AND t.CategoryId = s.CategoryId
+
+                -- Row exists → just bump the sequence.
+                WHEN MATCHED THEN UPDATE SET LastSequence = LastSequence + 1
+
+                -- First product in this category for this tenant → create counter starting at 1.
+                WHEN NOT MATCHED THEN INSERT (TenantId, CategoryId, LastSequence) VALUES ({tenantId}, {categoryId}, 1)
+
+                -- Return the value that was actually written (post-increment).
+                OUTPUT INSERTED.LastSequence;
+                """
+            )
+            .ToListAsync(ct);
+
+        return results.Single();
     }
 }

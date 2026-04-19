@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Products;
+
 namespace KuyumSmart.Domain.InventoryStocks;
 
 /// <summary>
@@ -15,8 +17,8 @@ public class InventoryStockProductSnapshot
     public string? CustomBarcode { get; set; }
     public string? ShortCode { get; set; }
     public string CategoryName { get; set; } = string.Empty;
-    public int MetalType { get; set; }
-    public int Purity { get; set; }
+    public MetalType MetalType { get; set; }
+    public Karat Purity { get; set; }
     public decimal? GrossWeight { get; set; }
     public decimal? NetWeight { get; set; }
 

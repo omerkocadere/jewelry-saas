@@ -75,22 +75,19 @@ export class InventoryScanList implements OnInit {
 
   private resolveRowClass(scan: InventoryStockSummaryDto): string {
     const isPerfectMatch =
-      scan.stockAtCount != null &&
       scan.stockAtCount > 0 &&
       scan.stockAtCount === scan.foundCount &&
       scan.stockAtCount === scan.scannedCount;
     if (isPerfectMatch) return 'bg-green-50';
-    if ((scan.missingCount ?? 0) > 0) return 'bg-red-50';
-    if ((scan.surplusCount ?? 0) > 0) return 'bg-yellow-50';
+    if (scan.missingCount > 0) return 'bg-red-50';
+    if (scan.surplusCount > 0) return 'bg-yellow-50';
     return '';
   }
 
-  private getMatchSeverity(
-    percentage: number | null | undefined,
-  ): 'success' | 'warn' | 'danger' | 'secondary' {
-    if (percentage == null) return 'secondary';
+  private getMatchSeverity(percentage: number): 'success' | 'warn' | 'danger' | 'secondary' {
     if (percentage >= 90) return 'success';
     if (percentage >= 70) return 'warn';
-    return 'danger';
+    if (percentage > 0) return 'danger';
+    return 'secondary';
   }
 }

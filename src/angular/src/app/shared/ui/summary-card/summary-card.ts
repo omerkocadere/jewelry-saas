@@ -5,6 +5,8 @@ export interface SummaryCardData {
   title: string;
   value: number;
   subtitle?: string;
+  /** When true, renders the subtitle inline to the right of the value instead of below it. */
+  inlineSubtitle?: boolean;
   badge?: {
     value: number;
     label: string;

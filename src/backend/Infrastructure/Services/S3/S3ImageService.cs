@@ -315,7 +315,10 @@ public partial class S3ImageService(
     [LoggerMessage(LogLevel.Error, "S3 upload failed for {KeyPrefix}: {Error}")]
     private partial void LogS3UploadFailed(string keyPrefix, string error);
 
-    [LoggerMessage(LogLevel.Information, "Successfully uploaded 4 image sizes for product {ProductId}, key: {KeyPrefix}")]
+    [LoggerMessage(
+        LogLevel.Information,
+        "Successfully uploaded 4 image sizes for product {ProductId}, key: {KeyPrefix}"
+    )]
     private partial void LogS3UploadSucceeded(int productId, string keyPrefix);
 
     [LoggerMessage(LogLevel.Error, "Image processing failed for product {ProductId}")]

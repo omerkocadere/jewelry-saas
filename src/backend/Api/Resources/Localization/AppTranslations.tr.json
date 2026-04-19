@@ -154,7 +154,7 @@
   "Validation.Password.Required": "Şifre gereklidir.",
   "Validation.Password.MinLength": "Şifre en az {0} karakter olmalıdır.",
   "Validation.Product.State.Invalid": "Geçersiz ürün durumu.",
-  "Validation.Product.Workmanship.Range": "İşçilik değeri 0 ile 99,999 arasında olmalıdır.",
+  "Validation.Product.Workmanship.Range": "İşçilik değeri 0 ile 0,999 arasında olmalıdır.",
   "Validation.Product.NetWeight.ExceedsGrossWeight": "Net ağırlık, tartı ağırlığından fazla olamaz.",
   "Validation.Product.Images.MaxCount": "Bir ürün için en fazla {0} görsel yüklenebilir.",
   "Validation.Product.Image.MaxSize": "Görsel boyutu en fazla {0}MB olmalıdır.",

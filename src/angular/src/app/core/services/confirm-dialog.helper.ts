@@ -4,7 +4,7 @@ import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/ty
 import { Observable, finalize, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
 
-type ConfirmationConfig = {
+interface ConfirmationConfig {
   // Required: dialog display
   header: string;
   message: string;
@@ -22,22 +22,22 @@ type ConfirmationConfig = {
   onSuccess?: () => void;
   /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
   confirmPhrase?: string;
-};
+}
 
 /** Options for actions that support an onSuccess callback (delete, remove). */
-type ConfirmActionOptions = {
+interface ConfirmActionOptions {
   header?: string;
   message?: string;
   onSuccess?: () => void;
   /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
   confirmPhrase?: string;
-};
+}
 
 /** Options for actions without an onSuccess callback (update, create). */
-type ConfirmBasicOptions = {
+interface ConfirmBasicOptions {
   header?: string;
   message?: string;
-};
+}
 
 @Injectable({
   providedIn: 'root',

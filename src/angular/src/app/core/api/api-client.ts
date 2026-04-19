@@ -116,7 +116,17 @@ export interface IInventoryStocksClient {
     /**
      * @return OK
      */
-    getInventoryScanReport(id: number): Observable<InventoryScanReportDto>;
+    getInventoryScanReport(id: number): Observable<InventoryStockSummaryDto>;
+    /**
+     * @param categoryName (optional) 
+     * @param metalType (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
 }
 
 @Injectable({
@@ -142,7 +152,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
      * @return OK
      */
     getInventoryStockList(storeId?: number | undefined, dateOn?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryStockSummaryDto> {
-        let url_ = this.baseUrl + "/api/inventory-stocks?";
+        let url_ = this.baseUrl + "/api/InventoryStocks?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
@@ -230,8 +240,8 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     /**
      * @return OK
      */
-    getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryScanReportDto> {
-        let url_ = this.baseUrl + "/api/inventory-stocks/{id}";
+    getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryStockSummaryDto> {
+        let url_ = this.baseUrl + "/api/InventoryStocks/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
@@ -253,14 +263,14 @@ export class InventoryStocksClient implements IInventoryStocksClient {
                 try {
                     return this.processGetInventoryScanReport(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<InventoryScanReportDto>;
+                    return _observableThrow(e) as any as Observable<InventoryStockSummaryDto>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<InventoryScanReportDto>;
+                return _observableThrow(response_) as any as Observable<InventoryStockSummaryDto>;
         }));
     }
 
-    protected processGetInventoryScanReport(response: HttpResponseBase): Observable<InventoryScanReportDto> {
+    protected processGetInventoryScanReport(response: HttpResponseBase): Observable<InventoryStockSummaryDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -270,7 +280,115 @@ export class InventoryStocksClient implements IInventoryStocksClient {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as InventoryScanReportDto;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as InventoryStockSummaryDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * @param categoryName (optional) 
+     * @param metalType (optional) 
+     * @param pageNumber (optional) 
+     * @param pageSize (optional) 
+     * @param orderBy (optional) 
+     * @param searchTerm (optional) 
+     * @return OK
+     */
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryProductDto> {
+        let url_ = this.baseUrl + "/api/InventoryStocks/{inventoryStockId}/products?";
+        if (inventoryStockId === undefined || inventoryStockId === null)
+            throw new globalThis.Error("The parameter 'inventoryStockId' must be defined.");
+        url_ = url_.replace("{inventoryStockId}", encodeURIComponent("" + inventoryStockId));
+        if (productType === undefined || productType === null)
+            throw new globalThis.Error("The parameter 'productType' must be defined and cannot be null.");
+        else
+            url_ += "ProductType=" + encodeURIComponent("" + productType) + "&";
+        if (categoryName === null)
+            throw new globalThis.Error("The parameter 'categoryName' cannot be null.");
+        else if (categoryName !== undefined)
+            url_ += "CategoryName=" + encodeURIComponent("" + categoryName) + "&";
+        if (metalType === null)
+            throw new globalThis.Error("The parameter 'metalType' cannot be null.");
+        else if (metalType !== undefined)
+            url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
+        if (pageNumber === null)
+            throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
+        else if (pageNumber !== undefined)
+            url_ += "PageNumber=" + encodeURIComponent("" + pageNumber) + "&";
+        if (pageSize === null)
+            throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
+        else if (pageSize !== undefined)
+            url_ += "PageSize=" + encodeURIComponent("" + pageSize) + "&";
+        if (orderBy === null)
+            throw new globalThis.Error("The parameter 'orderBy' cannot be null.");
+        else if (orderBy !== undefined)
+            url_ += "OrderBy=" + encodeURIComponent("" + orderBy) + "&";
+        if (searchTerm === null)
+            throw new globalThis.Error("The parameter 'searchTerm' cannot be null.");
+        else if (searchTerm !== undefined)
+            url_ += "SearchTerm=" + encodeURIComponent("" + searchTerm) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetInventoryScanProducts(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetInventoryScanProducts(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<PaginatedListOfInventoryProductDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<PaginatedListOfInventoryProductDto>;
+        }));
+    }
+
+    protected processGetInventoryScanProducts(response: HttpResponseBase): Observable<PaginatedListOfInventoryProductDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as PaginatedListOfInventoryProductDto;
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -345,7 +463,7 @@ export interface IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -667,14 +785,12 @@ export class ProductsClient implements IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
         let content_ = "";
-        if (code === null)
-            throw new globalThis.Error("The parameter 'code' cannot be null.");
-        else if (code !== undefined)
+        if (code !== undefined)
             content_ += encodeURIComponent("code") + "=" + encodeURIComponent("" + code) + "&";
         if (purity !== undefined)
             content_ += encodeURIComponent("purity") + "=" + encodeURIComponent("" + purity) + "&";
@@ -5902,7 +6018,7 @@ export interface CategoryDto {
 }
 
 export interface CreateProductCommand {
-    code: string;
+    code?: string | null;
     purity?: Karat | null;
     grossWeight?: number | null;
     netWeight?: number | null;
@@ -6095,11 +6211,10 @@ export interface InfoResponse {
 export interface InventoryProductDto {
     id: number;
     code: string;
-    customBarcode?: string | null;
     shortCode?: string | null;
     categoryName: string;
-    metalType: string;
-    purity: string;
+    metalType: MetalType;
+    purity: Karat;
     grossWeight?: number | null;
     netWeight?: number | null;
     mainImageUrl?: string | null;
@@ -6107,36 +6222,20 @@ export interface InventoryProductDto {
     [key: string]: any;
 }
 
-export interface InventoryScanReportDto {
-    id: number;
-    storeName: string;
-    storeId: number;
-    notes?: string | null;
-    created: string;
-    totalActiveInStore: number;
-    totalScanned: number;
-    foundCount: number;
-    missingCount: number;
-    unknownCount: number;
-    matchPercentage: number;
-    foundProducts: InventoryProductDto[];
-    missingProducts: InventoryProductDto[];
-    unknownProducts: InventoryProductDto[];
-
-    [key: string]: any;
-}
+export type InventoryScanProductType = "Found" | "Missing" | "Surplus";
 
 export interface InventoryStockSummaryDto {
     id: number;
+    storeId: number;
     storeName: string;
     notes?: string | null;
     created: string;
     scannedCount: number;
-    stockAtCount?: number | null;
-    foundCount?: number | null;
-    missingCount?: number | null;
-    surplusCount?: number | null;
-    matchPercentage?: number | null;
+    stockAtCount: number;
+    foundCount: number;
+    missingCount: number;
+    surplusCount: number;
+    matchPercentage: number;
 
     [key: string]: any;
 }
@@ -6173,6 +6272,18 @@ export interface PaginatedListOfDeletedProductDto {
     hasPreviousPage: boolean;
     hasNextPage: boolean;
     items: DeletedProductDto[];
+
+    [key: string]: any;
+}
+
+export interface PaginatedListOfInventoryProductDto {
+    pageNumber: number;
+    pageSize: number;
+    totalPages: number;
+    totalCount: number;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    items: InventoryProductDto[];
 
     [key: string]: any;
 }
