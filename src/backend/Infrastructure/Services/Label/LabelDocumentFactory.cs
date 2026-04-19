@@ -9,7 +9,7 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 
 /// <summary>
 /// Thin factory that produces typed <see cref="IDocument"/> instances for jewelry hang-tag labels.
-/// Supports <strong>Flag</strong> (94 × 14 mm) and <strong>RFID</strong> (68 × 28 mm) formats,
+/// Supports <strong>Flag</strong> (94 × 14 mm) and <strong>RFID</strong> (65 × 28 mm) formats,
 /// either as individual thermal-printer pages (one per product) or as a grid on standard paper.
 /// </summary>
 /// <remarks>
