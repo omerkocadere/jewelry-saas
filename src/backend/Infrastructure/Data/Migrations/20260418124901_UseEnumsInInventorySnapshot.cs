@@ -16,6 +16,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         }
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder) { }
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            // Intentionally empty: no schema was changed in Up, so nothing to reverse.
+        }
     }
 }

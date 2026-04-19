@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService, extractBarcode } from '@core/services/barcode-scanner.service';
 import { CameraScannerService } from '@core/services/camera-scanner.service';
+import { ThemeService } from '@core/services/theme.service';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
 import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
@@ -31,6 +32,7 @@ export class KioskComponent {
   protected readonly t = injectT();
   private readonly barcodeScanner = inject(BarcodeScannerService);
   protected readonly cameraScanner = inject(CameraScannerService);
+  protected readonly themeService = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);

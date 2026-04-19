@@ -124,17 +124,26 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(ProductErrors.CategoryNotFound);
         }
 
+        var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
+        if (!storeExists)
+        {
+            return Result.Failure(ProductErrors.UpdateStoreNotFound);
+        }
+
+        // Normalize code (trim whitespace) so Create and Update are consistent.
+        var normalizedCode = request.Code.Trim();
+
         // Validate code uniqueness if code has changed (exclude self from check)
-        if (product.Code != request.Code)
+        if (product.Code != normalizedCode)
         {
             var codeExists = await context.Products.AnyAsync(
-                p => p.Code == request.Code && p.Id != request.Id,
+                p => p.Code == normalizedCode && p.Id != request.Id,
                 cancellationToken
             );
 
             if (codeExists)
             {
-                return Result.Failure(ProductErrors.CodeAlreadyExists(request.Code));
+                return Result.Failure(ProductErrors.CodeAlreadyExists(normalizedCode));
             }
         }
 
@@ -182,7 +191,7 @@ internal sealed class UpdateProductCommandHandler(
         product.Description = request.Description;
         product.State = request.State;
         product.IsPublic = request.IsPublic;
-        product.Code = request.Code;
+        product.Code = normalizedCode;
         product.CustomBarcode = normalizedBarcode;
 
         // ALWAYS process image updates to handle deletions (empty ImageOrder = delete all)

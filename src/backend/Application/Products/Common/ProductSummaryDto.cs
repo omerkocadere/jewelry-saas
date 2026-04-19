@@ -25,7 +25,7 @@ public class ProductSummaryDto : ProductBaseDto
     /// S3 object key for the main product image (lowest <c>DisplayOrder</c>).
     /// Populated by Mapster from the product's images collection.
     /// Not serialized — used exclusively by <c>GetProductsQueryHandler</c> to call
-    /// <c>IS3ImageService.GetImageUrls()</c> and populate <see cref="MainImage"/>.
+    /// <c>ICloudFrontSigningService.GetSignedImageUrls()</c> and populate <see cref="MainImage"/>.
     /// </summary>
     [JsonIgnore]
     public string? MainImageKey { get; set; }

@@ -36,6 +36,11 @@ public static class ProductErrors
         "Store not found."
     );
 
+    public static readonly Error UpdateStoreNotFound = Error.NotFound(
+        "Product.Update.StoreNotFound",
+        "Store not found."
+    );
+
     public static Error ImageNotFoundInRemaining(int imageId) =>
         Error.Validation(
             "Product.Update.ImageNotFound",

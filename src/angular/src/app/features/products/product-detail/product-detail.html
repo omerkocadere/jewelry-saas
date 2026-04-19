@@ -54,45 +54,64 @@
       <!-- Right: action buttons -->
       <div class="flex items-center gap-1">
         <!-- Home icon button -->
-        <button
-          type="button"
-          class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
-          (click)="goHome()"
-          [attr.title]="t('common.home')"
-        >
-          <i class="pi pi-home"></i>
-        </button>
+        <p-button
+          icon="pi pi-home"
+          variant="text"
+          size="large"
+          [rounded]="true"
+          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
+          [dt]="{
+            'text.primary.hover.background': 'transparent',
+            'text.primary.active.background': 'transparent',
+          }"
+          [ariaLabel]="t('common.home')"
+          (onClick)="goHome()"
+        />
 
         <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
-        <button
-          type="button"
-          class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
-          (click)="themeService.toggle()"
-        >
-          <i [class]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"></i>
-        </button>
+        <p-button
+          [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+          variant="text"
+          size="large"
+          [rounded]="true"
+          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
+          [dt]="{
+            'text.primary.hover.background': 'transparent',
+            'text.primary.active.background': 'transparent',
+          }"
+          (onClick)="themeService.toggle()"
+        />
 
         <!-- Edit icon button — admin only -->
         @if (showAdminFeatures()) {
-          <button
-            type="button"
-            class="size-9 flex items-center justify-center text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer rounded-lg hover:bg-surface-100 dark:hover:bg-white/5"
-            (click)="openEditDialog()"
-            [attr.title]="t('productDetail.editProduct')"
-          >
-            <i class="pi pi-pen-to-square"></i>
-          </button>
+          <p-button
+            icon="pi pi-pen-to-square"
+            variant="text"
+            size="large"
+            [rounded]="true"
+            styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
+            [dt]="{
+              'text.primary.hover.background': 'transparent',
+              'text.primary.active.background': 'transparent',
+            }"
+            (onClick)="openEditDialog()"
+          />
         }
 
         <!-- Close button -->
-        <button
-          type="button"
-          class="flex items-center gap-2 text-surface-500 dark:text-white/40 hover:text-surface-700 dark:hover:text-white/80 transition-colors duration-200 cursor-pointer pl-2"
-          (click)="this.close()"
-        >
-          <span class="tracking-widest uppercase hidden sm:block">{{ t('common.close') }}</span>
-          <i class="pi pi-times"></i>
-        </button>
+        <p-button
+          icon="pi pi-times"
+          variant="text"
+          size="large"
+          [label]="t('common.close')"
+          [pt]="{ label: { class: 'tracking-widest uppercase hidden sm:block' } }"
+          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80! pl-2"
+          [dt]="{
+            'text.primary.hover.background': 'transparent',
+            'text.primary.active.background': 'transparent',
+          }"
+          (onClick)="close()"
+        />
       </div>
     </header>
 
@@ -288,7 +307,7 @@
                     class="rounded-lg overflow-hidden border border-surface-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
                   >
                     <img
-                      [src]="image.mediumUrl ?? image.largeUrl"
+                      [src]="image.smallUrl"
                       [alt]="p.code"
                       class="w-full h-14 object-cover"
                     />

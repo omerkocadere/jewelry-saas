@@ -6383,7 +6383,6 @@ export interface ProductDto {
     description?: string | null;
     metalRateDisplay?: number | null;
     metalRateProvider?: string | null;
-    mainImageUrl?: string | null;
     images: ProductImageDto[];
     isOwner: boolean;
     accessWarnings: string[];
@@ -6417,7 +6416,7 @@ export interface ProductImageDto {
     smallUrl?: string | null;
     mediumUrl?: string | null;
     largeUrl?: string | null;
-    originalUrl?: string | null;
+    sourceUrl?: string | null;
     displayOrder: number;
 
     [key: string]: any;

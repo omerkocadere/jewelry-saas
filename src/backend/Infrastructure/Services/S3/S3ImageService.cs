@@ -12,10 +12,11 @@ using SixLabors.ImageSharp.Processing;
 namespace KuyumSmart.Infrastructure.Services.S3;
 
 /// <summary>
-/// Manages product images in AWS S3: validates, resizes to 4 variants (max 100 / 400 / 800px longest-side + original),
-/// strips EXIF, converts to JPEG, uploads in parallel, and returns the key prefix.
+/// Manages product images in AWS S3: validates, encodes 3 WebP lossy thumbnails (100 / 400 / 800px longest-side) + 1 lossless WebP source sequentially,
+/// strips EXIF, uploads all 4 variants in parallel, and returns the key prefix.
 /// Aspect ratio is always preserved — no cropping or padding.
-/// Key pattern: <c>product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
+/// Thumbnail pattern: <c>product-images/{tenantId}/{productId}/{imageId}_{size}.webp</c>
+/// Source pattern:    <c>product-images/{tenantId}/{productId}/{imageId}_source.webp</c>
 /// </summary>
 public partial class S3ImageService(
     IAmazonS3 s3Client,
@@ -88,16 +89,22 @@ public partial class S3ImageService(
             // 5. Generate S3 key prefix
             var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";
 
-            // 6. Create thumbnails and upload in parallel
-            List<Task<Result>> uploadTasks =
+            // 6. Encode variants one by one so we don't keep multiple full-size clones alive at once.
+            // Upload still happens in parallel after encoding finishes.
+            using var smallStream = await EncodeVariantAsync(image, SmallSize);
+            using var mediumStream = await EncodeVariantAsync(image, MediumSize);
+            using var largeStream = await EncodeVariantAsync(image, LargeSize);
+            using var sourceStream = await EncodeSourceAsync(image);
+
+            Task<Result>[] uploadTasks =
             [
-                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "small", SmallSize),
-                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "medium", MediumSize),
-                UploadThumbnailAsync(image.Clone(_ => { }), keyPrefix, "large", LargeSize),
-                UploadOriginalAsync(image, keyPrefix),
+                UploadToS3Async($"{keyPrefix}_small.webp", smallStream),
+                UploadToS3Async($"{keyPrefix}_medium.webp", mediumStream),
+                UploadToS3Async($"{keyPrefix}_large.webp", largeStream),
+                UploadToS3Async($"{keyPrefix}_source.webp", sourceStream),
             ];
 
-            var results = await Task.WhenAll(uploadTasks);
+            Result[] results = await Task.WhenAll(uploadTasks);
 
             // 7. Check for upload failures
             var failures = results.Where(r => r.IsFailure).ToList();
@@ -152,7 +159,7 @@ public partial class S3ImageService(
             var allFailedKeys = new List<S3DeleteError>();
 
             // Chunk image keys to stay within the AWS DeleteObjects 1000-object limit.
-            // Each image key expands to 4 S3 objects (small, medium, large, original),
+            // Each image key expands to 4 S3 objects (small, medium, large, source),
             // so 250 keys × 4 = 1000 objects per request — exactly at the limit.
             foreach (var chunk in imageKeys.Chunk(MaxImageKeysPerChunk))
             {
@@ -177,14 +184,14 @@ public partial class S3ImageService(
     /// </summary>
     private async Task<S3BatchDeleteResult> DeleteImageKeyChunkAsync(string[] imageKeys)
     {
-        // Generate S3 keys for all 4 sizes (small, medium, large, original)
+        // Generate S3 keys for all 4 variants (small, medium, large WebP thumbnails + lossless WebP source)
         var allS3Keys = new List<KeyVersion>(imageKeys.Length * 4);
         foreach (var key in imageKeys)
         {
-            allS3Keys.Add(new KeyVersion { Key = $"{key}_small.jpg" });
-            allS3Keys.Add(new KeyVersion { Key = $"{key}_medium.jpg" });
-            allS3Keys.Add(new KeyVersion { Key = $"{key}_large.jpg" });
-            allS3Keys.Add(new KeyVersion { Key = $"{key}_original.jpg" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_small.webp" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_medium.webp" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_large.webp" });
+            allS3Keys.Add(new KeyVersion { Key = $"{key}_source.webp" });
         }
 
         var deleteRequest = new DeleteObjectsRequest
@@ -202,10 +209,10 @@ public partial class S3ImageService(
         // Check each image: all 4 sizes must be deleted successfully
         var successfulKeys = imageKeys
             .Where(imageKey =>
-                successfulS3Keys.Contains($"{imageKey}_small.jpg")
-                && successfulS3Keys.Contains($"{imageKey}_medium.jpg")
-                && successfulS3Keys.Contains($"{imageKey}_large.jpg")
-                && successfulS3Keys.Contains($"{imageKey}_original.jpg")
+                successfulS3Keys.Contains($"{imageKey}_small.webp")
+                && successfulS3Keys.Contains($"{imageKey}_medium.webp")
+                && successfulS3Keys.Contains($"{imageKey}_large.webp")
+                && successfulS3Keys.Contains($"{imageKey}_source.webp")
             )
             .ToList();
 
@@ -225,7 +232,7 @@ public partial class S3ImageService(
 
     /// <summary>
     /// Extracts image key prefix from S3 object key.
-    /// Example: "product-images/5/123/abc_small.jpg" → "product-images/5/123/abc"
+    /// Example: "product-images/5/123/abc_small.webp" → "product-images/5/123/abc"
     /// </summary>
     private static string ExtractImageKeyFromS3Key(string s3Key)
     {
@@ -244,45 +251,47 @@ public partial class S3ImageService(
 
         return new ProductImageUrls
         {
-            Small = $"{baseUrl}_small.jpg",
-            Medium = $"{baseUrl}_medium.jpg",
-            Large = $"{baseUrl}_large.jpg",
-            Original = $"{baseUrl}_original.jpg",
+            Small = $"{baseUrl}_small.webp",
+            Medium = $"{baseUrl}_medium.webp",
+            Large = $"{baseUrl}_large.webp",
+            Source = $"{baseUrl}_source.webp",
         };
     }
 
-    /// <summary>Resizes <paramref name="image"/> so its longest side fits within <paramref name="targetSize"/>px (aspect ratio preserved, no cropping) and uploads as JPEG to S3.</summary>
-    private async Task<Result> UploadThumbnailAsync(Image image, string keyPrefix, string sizeName, int targetSize)
+    /// <summary>
+    /// Clones <paramref name="source"/>, resizes the clone to fit within <paramref name="targetSize"/>px,
+    /// encodes it as WebP, and returns a stream positioned at 0. Caller disposes the returned stream.
+    /// </summary>
+    private async Task<MemoryStream> EncodeVariantAsync(Image source, int targetSize)
     {
-        using var _ = image;
-
+        using var clone = source.Clone(_ => { });
         // Resize so the longest side fits within targetSize px.
         // ResizeMode.Max preserves the original aspect ratio — no cropping, no padding.
         // e.g. a 1000×600 image resized to max 100 → output is 100×60, not 100×100.
-        image.Mutate(x => x.Resize(new ResizeOptions { Size = new(targetSize, targetSize), Mode = ResizeMode.Max }));
-
-        // Convert to JPEG and upload
-        using var ms = new MemoryStream();
-        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
+        clone.Mutate(x => x.Resize(new ResizeOptions { Size = new(targetSize, targetSize), Mode = ResizeMode.Max }));
+        // Encode to WebP lossy Q80 — 25-35% smaller than JPEG at equivalent visual quality.
+        var ms = new MemoryStream();
+        await clone.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 80, FileFormat = WebpFileFormatType.Lossy });
         ms.Position = 0;
+        return ms;
+    } // clone disposed here; ms is returned to caller
 
-        var key = $"{keyPrefix}_{sizeName}.jpg";
-        return await UploadToS3Async(key, ms);
-    }
-
-    /// <summary>Converts <paramref name="image"/> to JPEG at original resolution and uploads to S3.</summary>
-    private async Task<Result> UploadOriginalAsync(Image image, string keyPrefix)
+    /// <summary>
+    /// Encodes <paramref name="image"/> as lossless WebP at original resolution and returns a stream positioned at 0.
+    /// WebP lossless is pixel-perfect (same guarantee as PNG) and ~30% smaller than PNG for photographic content.
+    /// Caller disposes the returned stream.
+    /// </summary>
+    private async Task<MemoryStream> EncodeSourceAsync(Image image)
     {
-        // Convert to JPEG (original resolution)
-        using var ms = new MemoryStream();
-        await image.SaveAsJpegAsync(ms, new JpegEncoder { Quality = 92 });
+        // Lossless WebP — pixel-perfect source copy (EXIF already stripped).
+        // ~30% smaller than PNG lossless for photographic content; all pipeline consumers (AI APIs, browsers) support WebP.
+        var ms = new MemoryStream();
+        await image.SaveAsWebpAsync(ms, new WebpEncoder { FileFormat = WebpFileFormatType.Lossless });
         ms.Position = 0;
-
-        var key = $"{keyPrefix}_original.jpg";
-        return await UploadToS3Async(key, ms);
+        return ms;
     }
 
-    /// <summary>PutObject to S3 for <paramref name="key"/>; returns Failure on exception.</summary>
+    /// <summary>PutObject to S3 for <paramref name="key"/>; all generated variants are stored as WebP.</summary>
     private async Task<Result> UploadToS3Async(string key, Stream stream)
     {
         try
@@ -292,7 +301,7 @@ public partial class S3ImageService(
                 BucketName = awsOptions.S3.BucketName,
                 Key = key,
                 InputStream = stream,
-                ContentType = "image/jpeg",
+                ContentType = "image/webp",
             };
 
             await s3Client.PutObjectAsync(request);
@@ -317,7 +326,7 @@ public partial class S3ImageService(
 
     [LoggerMessage(
         LogLevel.Information,
-        "Successfully uploaded 4 image sizes for product {ProductId}, key: {KeyPrefix}"
+        "Successfully uploaded 4 image variants (3x WebP + WebP source) for product {ProductId}, key: {KeyPrefix}"
     )]
     private partial void LogS3UploadSucceeded(int productId, string keyPrefix);
 
