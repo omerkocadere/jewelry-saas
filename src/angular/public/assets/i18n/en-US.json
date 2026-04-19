@@ -854,7 +854,7 @@
   "inventory.report.totalActive": "Active Stock",
   "inventory.report.found": "Found",
   "inventory.report.missing": "Missing",
-  "inventory.report.unknown": "Unknown",
+  "inventory.report.surplus": "Count Surplus",
   "inventory.report.matchPercent": "Match %",
   "inventory.report.filterCategory": "Filter by category",
   "inventory.report.filterMetal": "Select metal type",
@@ -867,9 +867,7 @@
   "inventory.report.col.netWeight": "Net Weight",
   "inventory.report.emptyFound": "No matching products found in this scan.",
   "inventory.report.emptyMissing": "No missing products — great!",
-  "inventory.report.emptyUnknown": "No surplus products found.",
+  "inventory.report.emptySurplus": "No surplus products found.",
   "inventory.report.notFound": "Scan session not found.",
-  "inventory.report.filterCategory": "Category",
-  "inventory.report.filterMetal": "Metal",
   "inventory.pageReport": "{first} - {last} / {totalRecords} records"
 }

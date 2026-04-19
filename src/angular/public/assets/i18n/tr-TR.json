@@ -854,7 +854,7 @@
   "inventory.report.totalActive": "Sayım Anında Stok",
   "inventory.report.found": "Bulunan",
   "inventory.report.missing": "Eksik",
-  "inventory.report.unknown": "Sayım Fazlası",
+  "inventory.report.surplus": "Sayım Fazlası",
   "inventory.report.matchPercent": "Eşleşme %",
   "inventory.report.filterCategory": "Kategoriye göre filtrele",
   "inventory.report.filterMetal": "Metal türü seçin",
@@ -867,9 +867,7 @@
   "inventory.report.col.netWeight": "Net Ağırlık",
   "inventory.report.emptyFound": "Bu okumada eşleşen ürün bulunamadı.",
   "inventory.report.emptyMissing": "Eksik ürün yok — harika!",
-  "inventory.report.emptyUnknown": "Sayım fazlası ürün bulunamadı.",
+  "inventory.report.emptySurplus": "Sayım fazlası ürün bulunamadı.",
   "inventory.report.notFound": "Sayım oturumu bulunamadı.",
-  "inventory.report.filterCategory": "Kategori",
-  "inventory.report.filterMetal": "Metal",
   "inventory.pageReport": "{first} - {last} / {totalRecords} kayıt"
 }

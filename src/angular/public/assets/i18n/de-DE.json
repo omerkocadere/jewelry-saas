@@ -854,7 +854,7 @@
   "inventory.report.totalActive": "Aktiver Bestand",
   "inventory.report.found": "Gefunden",
   "inventory.report.missing": "Fehlend",
-  "inventory.report.unknown": "Unbekannt",
+  "inventory.report.surplus": "Zählüberschuss",
   "inventory.report.matchPercent": "Übereinstimmung %",
   "inventory.report.filterCategory": "Nach Kategorie filtern",
   "inventory.report.filterMetal": "Metallart wählen",
@@ -867,9 +867,7 @@
   "inventory.report.col.netWeight": "Nettogewicht",
   "inventory.report.emptyFound": "Keine übereinstimmenden Produkte in diesem Scan gefunden.",
   "inventory.report.emptyMissing": "Keine fehlenden Produkte — großartig!",
-  "inventory.report.emptyUnknown": "Keine überzähligen Produkte gefunden.",
+  "inventory.report.emptySurplus": "Keine überzähligen Produkte gefunden.",
   "inventory.report.notFound": "Inventursitzung nicht gefunden.",
-  "inventory.report.filterCategory": "Kategorie",
-  "inventory.report.filterMetal": "Metall",
   "inventory.pageReport": "{first} - {last} / {totalRecords} Eintr\u00e4ge"
 }
