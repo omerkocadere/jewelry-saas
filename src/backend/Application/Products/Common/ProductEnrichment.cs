@@ -80,10 +80,9 @@ public static class ProductEnrichment
 
     /// <summary>Enriches <see cref="ProductDto"/> with CloudFront signed image URLs for detail views.</summary>
     /// <remarks>
-    /// Only Small (thumbnails) and Large (main gallery) are populated — Medium is unused in detail/edit
-    /// views and is left null so <c>[JsonIgnore(WhenWritingNull)]</c> keeps it out of the response.
+    /// Small and Large are always populated. Medium is left null (detail/edit views use Small + Large only).
     /// Images arrive pre-sorted by <c>DisplayOrder</c> (ascending) from Mapster projection.
-    /// URLs are signed with a daily-snap expiry; browsers can cache them for up to 24 hours.
+    /// URLs are signed with a daily-snap expiry.
     /// </remarks>
     public static void EnrichDetailImages(ProductDto dto, ICloudFrontSigningService cfSigningService)
     {

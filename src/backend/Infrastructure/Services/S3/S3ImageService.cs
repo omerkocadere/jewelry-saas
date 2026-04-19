@@ -98,10 +98,10 @@ public partial class S3ImageService(
 
             Task<Result>[] uploadTasks =
             [
-                UploadToS3Async($"{keyPrefix}_small.webp", smallStream, "image/webp"),
-                UploadToS3Async($"{keyPrefix}_medium.webp", mediumStream, "image/webp"),
-                UploadToS3Async($"{keyPrefix}_large.webp", largeStream, "image/webp"),
-                UploadToS3Async($"{keyPrefix}_source.webp", sourceStream, "image/webp"),
+                UploadToS3Async($"{keyPrefix}_small.webp", smallStream),
+                UploadToS3Async($"{keyPrefix}_medium.webp", mediumStream),
+                UploadToS3Async($"{keyPrefix}_large.webp", largeStream),
+                UploadToS3Async($"{keyPrefix}_source.webp", sourceStream),
             ];
 
             Result[] results = await Task.WhenAll(uploadTasks);
@@ -159,7 +159,7 @@ public partial class S3ImageService(
             var allFailedKeys = new List<S3DeleteError>();
 
             // Chunk image keys to stay within the AWS DeleteObjects 1000-object limit.
-            // Each image key expands to 4 S3 objects (small, medium, large, original),
+            // Each image key expands to 4 S3 objects (small, medium, large, source),
             // so 250 keys × 4 = 1000 objects per request — exactly at the limit.
             foreach (var chunk in imageKeys.Chunk(MaxImageKeysPerChunk))
             {
@@ -184,7 +184,7 @@ public partial class S3ImageService(
     /// </summary>
     private async Task<S3BatchDeleteResult> DeleteImageKeyChunkAsync(string[] imageKeys)
     {
-        // Generate S3 keys for all 4 variants (small, medium, large WebP thumbnails + lossless PNG source)
+        // Generate S3 keys for all 4 variants (small, medium, large WebP thumbnails + lossless WebP source)
         var allS3Keys = new List<KeyVersion>(imageKeys.Length * 4);
         foreach (var key in imageKeys)
         {
@@ -291,8 +291,8 @@ public partial class S3ImageService(
         return ms;
     }
 
-    /// <summary>PutObject to S3 for <paramref name="key"/>; returns Failure on exception.</summary>
-    private async Task<Result> UploadToS3Async(string key, Stream stream, string contentType = "image/webp")
+    /// <summary>PutObject to S3 for <paramref name="key"/>; all generated variants are stored as WebP.</summary>
+    private async Task<Result> UploadToS3Async(string key, Stream stream)
     {
         try
         {
@@ -301,7 +301,7 @@ public partial class S3ImageService(
                 BucketName = awsOptions.S3.BucketName,
                 Key = key,
                 InputStream = stream,
-                ContentType = contentType,
+                ContentType = "image/webp",
             };
 
             await s3Client.PutObjectAsync(request);
@@ -326,7 +326,7 @@ public partial class S3ImageService(
 
     [LoggerMessage(
         LogLevel.Information,
-        "Successfully uploaded 4 image variants (3\u00d7 WebP + PNG source) for product {ProductId}, key: {KeyPrefix}"
+        "Successfully uploaded 4 image variants (3x WebP + WebP source) for product {ProductId}, key: {KeyPrefix}"
     )]
     private partial void LogS3UploadSucceeded(int productId, string keyPrefix);
 

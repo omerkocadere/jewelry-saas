@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// </summary>
 /// <remarks>
 /// <b>Image Sizes (4 variants, longest-side resize, aspect ratio preserved):</b>
-/// Small (100px) — list thumbnails | Medium (400px) — product cards | Large (800px) — detail view | Original — full quality
+/// Small (100px) — list thumbnails | Medium (400px) — product cards | Large (800px) — detail view | Source — full quality
 ///
 /// <b>S3 Key Structure:</b> thumbnails <c>..._small|medium|large.webp</c> + source <c>..._source.webp</c> (lossless)
 /// e.g. <c>product-images/5/123/abc-def-ghi_medium.webp</c> / <c>product-images/5/123/abc-def-ghi_source.webp</c>
