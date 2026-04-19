@@ -6,9 +6,9 @@
 
 ```
 RFID Device ──(SQL)──▶ SQL Server ──(EF Core)──▶ .NET API ──(HTTP)──▶ Angular SPA
-  RFID_GetProducts         InventoryStocks            GET /api/inventory-stocks
-  RFID_InsInventoryStock   InventoryStockDetails      GET /api/inventory-stocks/{id}
-                           InventoryStockProductSnapshots  GET /api/inventory-stocks/{id}/products
+  RFID_GetProducts         InventoryStocks            GET /api/InventoryStocks
+  RFID_InsInventoryStock   InventoryStockDetails      GET /api/InventoryStocks/{id}
+                           InventoryStockProductSnapshots  GET /api/InventoryStocks/{id}/products
 ```
 
 ---
@@ -22,7 +22,7 @@ Id                INT PK           Id               INT PK
 TenantId          INT FK           InventoryStockId INT FK → InventoryStocks.Id
 StoreId           INT FK           ProductId        INT FK → Products.Id
 Notes             NVARCHAR(2000)   UQ: (InventoryStockId, ProductId)
-Created           DATETIME2        ← set by SP via SYSUTCDATETIME()
+  Created           datetimeoffset   ← set by SP via SYSDATETIMEOFFSET()
 StockAtCount      INT NOT NULL
 FoundCount        INT NOT NULL
 MissingCount      INT NOT NULL
@@ -77,6 +77,7 @@ EXEC RFID_InsInventoryStock @not = N'scan notes', @xmlstr = N'<MyData>...</MyDat
 `<ProductId>` values are barcodes. Resolved via ShortCode-first match, fallback to tenant-scoped CustomBarcode.
 
 Transaction steps:
+
 1. INSERT `InventoryStocks` (TenantId=1, StoreId=1)
 2. Resolve barcodes → ProductIds, INSERT `InventoryStockDetails`
 3. INSERT active store products → `InventoryStockProductSnapshots`
@@ -145,13 +146,14 @@ Used for both the list and detail responses.
 
 **`InventoryScanProductType` enum:**
 
-| Value     | Source                           | Definition                    |
-| --------- | -------------------------------- | ----------------------------- |
-| `Found`   | `InventoryStockProductSnapshots` | Scanned ∩ Snapshot            |
-| `Missing` | `InventoryStockProductSnapshots` | Snapshot − Scanned            |
-| `Surplus` | `Products` (includes deleted)    | Scanned − Snapshot            |
+| Value     | Source                           | Definition         |
+| --------- | -------------------------------- | ------------------ |
+| `Found`   | `InventoryStockProductSnapshots` | Scanned ∩ Snapshot |
+| `Missing` | `InventoryStockProductSnapshots` | Snapshot − Scanned |
+| `Surplus` | `Products` (includes deleted)    | Scanned − Snapshot |
 
 Count semantics:
+
 ```
 StockAtCount    = active products at scan time (snapshot)
 ScannedCount    = distinct products received from RFID reader

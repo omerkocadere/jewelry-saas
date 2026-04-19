@@ -10,8 +10,12 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
     {
         var options = imageOptions.Value;
 
-        When(x => x.Code != null, () =>
-            RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"])
+        // [FromForm] binding sends "" for an empty text field, not null.
+        // The handler treats null/empty/whitespace as "auto-generate", so we must guard
+        // with IsNullOrWhiteSpace rather than != null to avoid rejecting blank inputs.
+        When(
+            x => !string.IsNullOrWhiteSpace(x.Code),
+            () => RuleFor(x => x.Code).MaximumLength(20).WithName(localizer["PropertyName.Code"])
         );
 
         RuleFor(x => x.CustomBarcode).MaximumLength(50).WithName(localizer["PropertyName.CustomBarcode"]);

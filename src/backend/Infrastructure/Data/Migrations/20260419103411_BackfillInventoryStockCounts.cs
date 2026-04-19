@@ -45,7 +45,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                           )
                     )
                 FROM InventoryStocks inv
-                WHERE inv.StockAtCount IS NULL;
+                WHERE inv.StockAtCount IS NULL
+                   OR inv.FoundCount   IS NULL
+                   OR inv.MissingCount IS NULL
+                   OR inv.SurplusCount IS NULL;
                 """
             );
 
