@@ -38,31 +38,32 @@ public class ProductImageDto
 
     /// <summary>
     /// Direct S3 URL for small image (longest-side max 100px, aspect ratio preserved).
-    /// Used in: Thumbnail grids in edit pages.
+    /// Used in: all thumbnails — product list table rows, detail gallery thumbnails, edit dialog grid.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SmallUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for medium image (longest-side max 400px, aspect ratio preserved).
-    /// Used in: Product cards (future).
+    /// Used in: product list grid-card view (via <see cref="ProductSummaryDto"/> only).
+    /// Intentionally left null on detail/edit responses — those views use Small + Large.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? MediumUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for large image (longest-side max 800px, aspect ratio preserved).
-    /// Used in: Main gallery display.
+    /// Used in: product detail main gallery image.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LargeUrl { get; set; }
 
     /// <summary>
     /// Direct S3 URL for original full-resolution image.
-    /// Used in: Zoom modals, downloads, print labels.
+    /// Used in: AI processing, data exports, downloads, print labels.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? OriginalUrl { get; set; }
+    public string? SourceUrl { get; set; }
 
     /// <summary>
     /// Display order for gallery sequence (ascending).

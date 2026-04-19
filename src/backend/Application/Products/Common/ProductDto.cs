@@ -54,13 +54,6 @@ public class ProductDto : ProductBaseDto
     public string? MetalRateProvider { get; set; }
 
     /// <summary>
-    /// Direct S3 URL for the main image at large size (≤800 px longest side, aspect ratio preserved).
-    /// Corresponds to the image with the lowest <c>DisplayOrder</c>.
-    /// <c>null</c> if the product has no images.
-    /// </summary>
-    public string? MainImageUrl { get; set; }
-
-    /// <summary>
     /// Full image gallery ordered by <c>DisplayOrder</c>.
     /// Populated via Mapster projection from the product's <c>Images</c> collection, then
     /// enriched with pre-signed S3 URLs by <c>ProductEnrichment.EnrichDetailImages</c>.

@@ -68,10 +68,10 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
 
         return new ProductImageUrls
         {
-            Small = SignCanned($"https://{domain}/{imageKey}_small.jpg", expiresOn),
-            Medium = SignCanned($"https://{domain}/{imageKey}_medium.jpg", expiresOn),
-            Large = SignCanned($"https://{domain}/{imageKey}_large.jpg", expiresOn),
-            Original = SignCanned($"https://{domain}/{imageKey}_original.jpg", expiresOn),
+            Small = SignCanned($"https://{domain}/{imageKey}_small.webp", expiresOn),
+            Medium = SignCanned($"https://{domain}/{imageKey}_medium.webp", expiresOn),
+            Large = SignCanned($"https://{domain}/{imageKey}_large.webp", expiresOn),
+            Source = SignCanned($"https://{domain}/{imageKey}_source.webp", expiresOn),
         };
     }
 
@@ -86,10 +86,10 @@ public sealed class CloudFrontSigningService : ICloudFrontSigningService
         var baseUrl = $"https://{_awsOptions.S3.BucketName}.s3.{_awsOptions.Region}.amazonaws.com/{imageKey}";
         return new ProductImageUrls
         {
-            Small = $"{baseUrl}_small.jpg",
-            Medium = $"{baseUrl}_medium.jpg",
-            Large = $"{baseUrl}_large.jpg",
-            Original = $"{baseUrl}_original.jpg",
+            Small = $"{baseUrl}_small.webp",
+            Medium = $"{baseUrl}_medium.webp",
+            Large = $"{baseUrl}_large.webp",
+            Source = $"{baseUrl}_source.webp",
         };
     }
 }

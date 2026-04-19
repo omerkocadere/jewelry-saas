@@ -31,6 +31,7 @@ After completing your implementation, run a final adversarial multi-model review
 After completing your implementation, run an adversarial review using these agents:
 
 - ok-opus
+- ok-sonnet
 - ok-codex
 - ok-gpt
 - ok-gemini
@@ -112,6 +113,7 @@ If no material issues are found, say so explicitly and list residual risks or te
 - Prefer concrete evidence over stylistic preference.
 - Do not pad the report with low-value nits.
 - If findings point to pre-existing issues outside the newly changed code, still include them when they are logical, beneficial, and materially relevant.
+- If a pre-existing issue is confirmed by the adversarial review as a real bug, security vulnerability, or behavioral regression — fix it, do not just report it. Only defer if the fix requires a significant architectural change.
 
 ## Finish
 

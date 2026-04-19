@@ -91,11 +91,11 @@ Transaction steps:
 
 ## API Endpoints
 
-| Method | Path                                 | Response                                   |
-| ------ | ------------------------------------ | ------------------------------------------ |
-| `GET`  | `api/inventory-stocks`               | `PaginatedList<InventoryStockSummaryDto>`  |
-| `GET`  | `api/inventory-stocks/{id}`          | `InventoryStockSummaryDto` / 404           |
-| `GET`  | `api/inventory-stocks/{id}/products` | `PaginatedList<InventoryProductDto>` / 404 |
+| Method | Path                                | Response                                   |
+| ------ | ----------------------------------- | ------------------------------------------ |
+| `GET`  | `api/InventoryStocks`               | `PaginatedList<InventoryStockSummaryDto>`  |
+| `GET`  | `api/InventoryStocks/{id}`          | `InventoryStockSummaryDto` / 404           |
+| `GET`  | `api/InventoryStocks/{id}/products` | `PaginatedList<InventoryProductDto>` / 404 |
 
 All endpoints require authentication.
 

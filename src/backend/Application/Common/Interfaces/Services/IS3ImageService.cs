@@ -7,13 +7,14 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// <b>Image Sizes (4 variants, longest-side resize, aspect ratio preserved):</b>
 /// Small (100px) — list thumbnails | Medium (400px) — product cards | Large (800px) — detail view | Original — full quality
 ///
-/// <b>S3 Key Structure:</b> <c>product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
-/// e.g. <c>product-images/5/123/abc-def-ghi_medium.jpg</c>
+/// <b>S3 Key Structure:</b> thumbnails <c>..._small|medium|large.webp</c> + source <c>..._source.webp</c> (lossless)
+/// e.g. <c>product-images/5/123/abc-def-ghi_medium.webp</c> / <c>product-images/5/123/abc-def-ghi_source.webp</c>
 ///
 /// <b>URL Format (direct S3, virtual-hosted-style):</b>
-/// <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_{size}.jpg</c>
+/// Thumbnails: <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_{size}.webp</c>
+/// Source:     <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_source.webp</c>
 ///
-/// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → convert to JPEG 92% → resize 4 variants → parallel S3 upload
+/// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → resize 3 WebP lossy variants (Q80) + save lossless WebP source → parallel S3 upload
 ///
 /// <b>Validation:</b> max 5MB, JPEG/PNG/WebP only, min 200px, max 8000px.
 /// On S3 failure, successfully uploaded sizes are rolled back.
@@ -23,7 +24,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 public interface IS3ImageService
 {
     /// <summary>
-    /// Uploads a product image to S3 and generates 4 thumbnail sizes (small, medium, large, original).
+    /// Uploads a product image to S3 and generates 3 WebP thumbnails (small, medium, large) plus a lossless WebP source.
     /// </summary>
     /// <param name="tenantId">Tenant identifier for S3 folder isolation.</param>
     /// <param name="productId">Product identifier.</param>
@@ -60,8 +61,8 @@ public record ProductImageUrls
     /// <summary>Max 800px longest-side. For detail pages.</summary>
     public required string Large { get; init; }
 
-    /// <summary>Full quality original. For zoom/download.</summary>
-    public required string Original { get; init; }
+    /// <summary>Lossless WebP source (EXIF stripped). For AI processing, data export, and downloads.</summary>
+    public required string Source { get; init; }
 }
 
 /// <summary>Result of a batch S3 image deletion.</summary>

@@ -275,7 +275,7 @@ Three-level DTO hierarchy:
 - FixedCost: `FixedCost`, `FixedCostCurrency`
 - Internal: `FixedCostInfo` (computed, `[JsonIgnore]`), `CategoryCode` (i18n key, `[JsonIgnore]`)
 
-**`ProductDto`** adds detail-only fields: `MetalRateDisplay`, `MetalRateProvider`, `Images`, `Description`, `IsOwner`, `AccessWarnings`, `MainImageUrl`. Also has `[JsonIgnore]` fields for authorization: `TenantId`, `TenantPreferredCurrency`, `TenantAllowPublicProducts`.
+**`ProductDto`** adds detail-only fields: `MetalRateDisplay`, `MetalRateProvider`, `Images`, `Description`, `IsOwner`, `AccessWarnings`. Also has `[JsonIgnore]` fields for authorization: `TenantId`, `TenantPreferredCurrency`, `TenantAllowPublicProducts`.
 
 **`ProductSummaryDto`** adds list-only fields: `MainImageKey` (`[JsonIgnore]`, used to generate S3 URLs), `MainImage` (thumbnail URLs).
 
