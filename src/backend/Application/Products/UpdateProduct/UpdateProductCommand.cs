@@ -127,7 +127,7 @@ internal sealed class UpdateProductCommandHandler(
         var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
         if (!storeExists)
         {
-            return Result.Failure(ProductErrors.CreateStoreNotFound);
+            return Result.Failure(ProductErrors.UpdateStoreNotFound);
         }
 
         // Normalize code (trim whitespace) so Create and Update are consistent.
