@@ -136,23 +136,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<int?>("FoundCount")
+                    b.Property<int>("FoundCount")
                         .HasColumnType("int");
 
-                    b.Property<int?>("MissingCount")
+                    b.Property<int>("MissingCount")
                         .HasColumnType("int");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<int?>("StockAtCount")
+                    b.Property<int>("StockAtCount")
                         .HasColumnType("int");
 
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("SurplusCount")
+                    b.Property<int>("SurplusCount")
                         .HasColumnType("int");
 
                     b.Property<int>("TenantId")

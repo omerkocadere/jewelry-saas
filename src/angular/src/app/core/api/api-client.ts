@@ -116,7 +116,7 @@ export interface IInventoryStocksClient {
     /**
      * @return OK
      */
-    getInventoryScanReport(id: number): Observable<InventoryScanReportSummaryDto>;
+    getInventoryScanReport(id: number): Observable<InventoryStockSummaryDto>;
     /**
      * @param categoryName (optional) 
      * @param metalType (optional) 
@@ -126,7 +126,7 @@ export interface IInventoryStocksClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryScanProducts(id: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
 }
 
 @Injectable({
@@ -152,7 +152,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
      * @return OK
      */
     getInventoryStockList(storeId?: number | undefined, dateOn?: string | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryStockSummaryDto> {
-        let url_ = this.baseUrl + "/api/inventory-stocks?";
+        let url_ = this.baseUrl + "/api/InventoryStocks?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
@@ -240,8 +240,8 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     /**
      * @return OK
      */
-    getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryScanReportSummaryDto> {
-        let url_ = this.baseUrl + "/api/inventory-stocks/{id}";
+    getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryStockSummaryDto> {
+        let url_ = this.baseUrl + "/api/InventoryStocks/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
@@ -263,14 +263,14 @@ export class InventoryStocksClient implements IInventoryStocksClient {
                 try {
                     return this.processGetInventoryScanReport(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<InventoryScanReportSummaryDto>;
+                    return _observableThrow(e) as any as Observable<InventoryStockSummaryDto>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<InventoryScanReportSummaryDto>;
+                return _observableThrow(response_) as any as Observable<InventoryStockSummaryDto>;
         }));
     }
 
-    protected processGetInventoryScanReport(response: HttpResponseBase): Observable<InventoryScanReportSummaryDto> {
+    protected processGetInventoryScanReport(response: HttpResponseBase): Observable<InventoryStockSummaryDto> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -280,7 +280,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
         if (status === 200) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as InventoryScanReportSummaryDto;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as InventoryStockSummaryDto;
             return _observableOf(result200);
             }));
         } else if (status === 400) {
@@ -320,39 +320,39 @@ export class InventoryStocksClient implements IInventoryStocksClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryScanProducts(id: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryProductDto> {
-        let url_ = this.baseUrl + "/api/inventory-stocks/{id}/products?";
-        if (id === undefined || id === null)
-            throw new globalThis.Error("The parameter 'id' must be defined.");
-        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryProductDto> {
+        let url_ = this.baseUrl + "/api/InventoryStocks/{inventoryStockId}/products?";
+        if (inventoryStockId === undefined || inventoryStockId === null)
+            throw new globalThis.Error("The parameter 'inventoryStockId' must be defined.");
+        url_ = url_.replace("{inventoryStockId}", encodeURIComponent("" + inventoryStockId));
         if (productType === undefined || productType === null)
             throw new globalThis.Error("The parameter 'productType' must be defined and cannot be null.");
         else
-            url_ += "productType=" + encodeURIComponent("" + productType) + "&";
+            url_ += "ProductType=" + encodeURIComponent("" + productType) + "&";
         if (categoryName === null)
             throw new globalThis.Error("The parameter 'categoryName' cannot be null.");
         else if (categoryName !== undefined)
-            url_ += "categoryName=" + encodeURIComponent("" + categoryName) + "&";
+            url_ += "CategoryName=" + encodeURIComponent("" + categoryName) + "&";
         if (metalType === null)
             throw new globalThis.Error("The parameter 'metalType' cannot be null.");
         else if (metalType !== undefined)
-            url_ += "metalType=" + encodeURIComponent("" + metalType) + "&";
+            url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
-            url_ += "pageNumber=" + encodeURIComponent("" + pageNumber) + "&";
+            url_ += "PageNumber=" + encodeURIComponent("" + pageNumber) + "&";
         if (pageSize === null)
             throw new globalThis.Error("The parameter 'pageSize' cannot be null.");
         else if (pageSize !== undefined)
-            url_ += "pageSize=" + encodeURIComponent("" + pageSize) + "&";
+            url_ += "PageSize=" + encodeURIComponent("" + pageSize) + "&";
         if (orderBy === null)
             throw new globalThis.Error("The parameter 'orderBy' cannot be null.");
         else if (orderBy !== undefined)
-            url_ += "orderBy=" + encodeURIComponent("" + orderBy) + "&";
+            url_ += "OrderBy=" + encodeURIComponent("" + orderBy) + "&";
         if (searchTerm === null)
             throw new globalThis.Error("The parameter 'searchTerm' cannot be null.");
         else if (searchTerm !== undefined)
-            url_ += "searchTerm=" + encodeURIComponent("" + searchTerm) + "&";
+            url_ += "SearchTerm=" + encodeURIComponent("" + searchTerm) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -6224,33 +6224,18 @@ export interface InventoryProductDto {
 
 export type InventoryScanProductType = "Found" | "Missing" | "Surplus";
 
-export interface InventoryScanReportSummaryDto {
-    id: number;
-    storeName: string;
-    storeId: number;
-    notes?: string | null;
-    created: string;
-    totalActiveInStore: number;
-    totalScanned: number;
-    foundCount: number;
-    missingCount: number;
-    surplusCount: number;
-    matchPercentage: number;
-
-    [key: string]: any;
-}
-
 export interface InventoryStockSummaryDto {
     id: number;
+    storeId: number;
     storeName: string;
     notes?: string | null;
     created: string;
     scannedCount: number;
-    stockAtCount?: number | null;
-    foundCount?: number | null;
-    missingCount?: number | null;
-    surplusCount?: number | null;
-    matchPercentage?: number | null;
+    stockAtCount: number;
+    foundCount: number;
+    missingCount: number;
+    surplusCount: number;
+    matchPercentage: number;
 
     [key: string]: any;
 }

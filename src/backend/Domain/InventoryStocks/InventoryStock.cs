@@ -11,11 +11,10 @@ public class InventoryStock : BaseEntity<int>, ITenantEntity
     public DateTimeOffset Created { get; set; }
 
     // Snapshot counts — populated by RFID_InsInventoryStock SP at scan time.
-    // Null for records created before this feature was introduced.
-    public int? StockAtCount { get; set; }
-    public int? FoundCount { get; set; }
-    public int? MissingCount { get; set; }
-    public int? SurplusCount { get; set; }
+    public int StockAtCount { get; set; }
+    public int FoundCount { get; set; }
+    public int MissingCount { get; set; }
+    public int SurplusCount { get; set; }
 
     // Navigation properties
     public virtual Tenant? Tenant { get; set; }

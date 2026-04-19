@@ -49,7 +49,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
                 RuleFor(x => x.Workmanship)
                     .NotNull()
                     .GreaterThanOrEqualTo(0m)
-                    .LessThan(100m)
+                    .LessThanOrEqualTo(0.999m)
                     .WithMessage(localizer["Validation.Product.Workmanship.Range"])
                     .WithName(localizer["PropertyName.Workmanship"]);
             }

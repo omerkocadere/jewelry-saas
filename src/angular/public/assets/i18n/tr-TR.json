@@ -278,10 +278,10 @@
   "productForm.fixedCost": "Maliyet Fiyatı",
   "productForm.fixedCostCurrency": "Para Birimi",
   "productForm.formulaCostHint": "işçilik milyem + ayar milyem",
-  "productForm.formulaFinenessTerm": "Ayar Milyemi",
+  "productForm.formulaFinenessTerm": "Ayar",
   "productForm.formulaProfitTerm": "Kâr Marjı",
   "productForm.formulaWorkmanshipHint": "maliyet milyem − ayar milyem",
-  "productForm.formulaWorkmanshipTerm": "İşçilik Milyemi",
+  "productForm.formulaWorkmanshipTerm": "İşçilik",
   "productForm.goldRate": "Gram Fiyatı",
   "productForm.grossWeight": "Tartı Ağırlığı (gr)",
   "productForm.isPublic": "Herkese Açık (QR kod ile görülebilir)",
@@ -869,5 +869,7 @@
   "inventory.report.emptyMissing": "Eksik ürün yok — harika!",
   "inventory.report.emptyUnknown": "Sayım fazlası ürün bulunamadı.",
   "inventory.report.notFound": "Sayım oturumu bulunamadı.",
+  "inventory.report.filterCategory": "Kategori",
+  "inventory.report.filterMetal": "Metal",
   "inventory.pageReport": "{first} - {last} / {totalRecords} kayıt"
 }
