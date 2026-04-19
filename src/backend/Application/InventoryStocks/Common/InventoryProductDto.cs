@@ -6,7 +6,6 @@ public record InventoryProductDto
 {
     public int Id { get; init; }
     public string Code { get; init; } = string.Empty;
-    public string? CustomBarcode { get; init; }
     public string? ShortCode { get; init; }
     public string CategoryName { get; init; } = string.Empty;
     public MetalType MetalType { get; init; }

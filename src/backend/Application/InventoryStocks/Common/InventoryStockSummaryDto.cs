@@ -1,17 +1,17 @@
-namespace KuyumSmart.Application.InventoryStocks.Common;
+﻿namespace KuyumSmart.Application.InventoryStocks.Common;
 
 public record InventoryStockSummaryDto
 {
     public int Id { get; init; }
+    public int StoreId { get; init; }
     public string StoreName { get; init; } = string.Empty;
     public string? Notes { get; init; }
     public DateTimeOffset Created { get; init; }
     public int ScannedCount { get; init; }
 
-    // Snapshot values — null for records created before snapshot feature was introduced.
-    public int? StockAtCount { get; init; }
-    public int? FoundCount { get; init; }
-    public int? MissingCount { get; init; }
-    public int? SurplusCount { get; init; }
-    public decimal? MatchPercentage { get; init; }
+    public int StockAtCount { get; init; }
+    public int FoundCount { get; init; }
+    public int MissingCount { get; init; }
+    public int SurplusCount { get; init; }
+    public decimal MatchPercentage { get; init; }
 }
