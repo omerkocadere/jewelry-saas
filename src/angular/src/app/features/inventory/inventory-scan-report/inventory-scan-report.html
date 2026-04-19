@@ -57,7 +57,7 @@
             type="button"
             (click)="selectCategory(card.category)"
             class="block w-full text-left cursor-pointer rounded-xl outline-none transition-all duration-200 ring-2 ring-surface-300 ring-offset-2 hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-primary/60"
-            [class.!ring-primary]="activeCategory() === card.category"
+            [class.!ring-primary]="activeScanType() === card.category"
           >
             <app-summary-card [data]="card" />
           </button>
@@ -94,119 +94,121 @@
       </div>
     </div>
 
-    <!-- Products Table (lazy, server-paginated) -->
-    <p-table
-      [tableState]="productsTable"
-      [value]="productsTable.items()"
-      [lazy]="true"
-      (onLazyLoad)="productsTable.onLazyLoad($event)"
-      [paginator]="true"
-      [rows]="productsTable.pageSize()"
-      [totalRecords]="productsTable.totalCount()"
-      [first]="productsTable.first()"
-      [rowsPerPageOptions]="[10, 25, 50]"
-      [showCurrentPageReport]="true"
-      [currentPageReportTemplate]="t('inventory.pageReport')"
-      [rowHover]="true"
-      [loading]="productsTable.status() === 'loading'"
-    >
-      <ng-template #header>
-        <tr>
-          <th scope="col" style="width: 60px">{{ t('inventory.report.col.image') }}</th>
-          <th scope="col" pSortableColumn="code">
-            <div class="flex items-center gap-2">
-              {{ t('inventory.report.col.code') }}
-              <p-sortIcon field="code" />
-            </div>
-          </th>
-          <th scope="col" pSortableColumn="categoryName">
-            <div class="flex items-center gap-2">
-              {{ t('inventory.report.col.category') }}
-              <p-sortIcon field="categoryName" />
-            </div>
-          </th>
-          <th scope="col">{{ t('inventory.report.col.metal') }}</th>
-          <th scope="col">{{ t('inventory.report.col.purity') }}</th>
-          <th scope="col" class="text-right" pSortableColumn="grossWeight">
-            <div class="flex items-center justify-end gap-2">
-              {{ t('inventory.report.col.grossWeight') }}
-              <p-sortIcon field="grossWeight" />
-            </div>
-          </th>
-          <th scope="col" class="text-right" pSortableColumn="netWeight">
-            <div class="flex items-center justify-end gap-2">
-              {{ t('inventory.report.col.netWeight') }}
-              <p-sortIcon field="netWeight" />
-            </div>
-          </th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-p>
-        <tr
-          (click)="openDetail(p.shortCode)"
-          (keydown.enter)="openDetail(p.shortCode)"
-          tabindex="0"
-          class="cursor-pointer"
-        >
-          <td>
-            @if (p.mainImageUrl) {
-              <img
-                [src]="p.mainImageUrl"
-                [alt]="p.code"
-                loading="lazy"
-                class="w-12 h-12 object-cover rounded"
-                #imgEl
-                (error)="imgEl.hidden = true; fallbackEl.hidden = false"
-              />
-              <div
-                #fallbackEl
-                [hidden]="true"
-                class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
-              >
-                <i class="pi pi-image text-surface-400"></i>
+    <p-card>
+      <!-- Products Table (lazy, server-paginated) -->
+      <p-table
+        [tableState]="productsTable"
+        [value]="productsTable.items()"
+        [lazy]="true"
+        (onLazyLoad)="productsTable.onLazyLoad($event)"
+        [paginator]="true"
+        [rows]="productsTable.pageSize()"
+        [totalRecords]="productsTable.totalCount()"
+        [first]="productsTable.first()"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('inventory.pageReport')"
+        [rowHover]="true"
+        [loading]="productsTable.status() === 'loading'"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" style="width: 60px">{{ t('inventory.report.col.image') }}</th>
+            <th scope="col" pSortableColumn="code">
+              <div class="flex items-center gap-2">
+                {{ t('inventory.report.col.code') }}
+                <p-sortIcon field="code" />
               </div>
-            } @else {
-              <div
-                class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
-              >
-                <i class="pi pi-image text-surface-400"></i>
+            </th>
+            <th scope="col" pSortableColumn="categoryName">
+              <div class="flex items-center gap-2">
+                {{ t('inventory.report.col.category') }}
+                <p-sortIcon field="categoryName" />
               </div>
-            }
-          </td>
-          <td class="font-mono font-semibold">{{ p.code }}</td>
-          <td>{{ p.categoryName }}</td>
-          <td>
-            @if (p.metalType === 'Gold') {
-              <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
-            } @else if (p.metalType === 'Silver') {
-              <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
-            } @else {
-              {{ p.metalType }}
-            }
-          </td>
-          <td>{{ p.purity }}</td>
-          <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
-          <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
-        </tr>
-      </ng-template>
-      <ng-template #emptymessage>
-        <tr>
-          <td colspan="7" class="text-center py-6 text-surface-500">
-            @switch (activeCategory()) {
-              @case ('Found') {
-                {{ t('inventory.report.emptyFound') }}
+            </th>
+            <th scope="col">{{ t('inventory.report.col.metal') }}</th>
+            <th scope="col">{{ t('inventory.report.col.purity') }}</th>
+            <th scope="col" class="text-right" pSortableColumn="grossWeight">
+              <div class="flex items-center justify-end gap-2">
+                {{ t('inventory.report.col.grossWeight') }}
+                <p-sortIcon field="grossWeight" />
+              </div>
+            </th>
+            <th scope="col" class="text-right" pSortableColumn="netWeight">
+              <div class="flex items-center justify-end gap-2">
+                {{ t('inventory.report.col.netWeight') }}
+                <p-sortIcon field="netWeight" />
+              </div>
+            </th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-p>
+          <tr
+            (click)="openDetail(p.shortCode)"
+            (keydown.enter)="openDetail(p.shortCode)"
+            tabindex="0"
+            class="cursor-pointer"
+          >
+            <td>
+              @if (p.mainImageUrl) {
+                <img
+                  [src]="p.mainImageUrl"
+                  [alt]="p.code"
+                  loading="lazy"
+                  class="w-12 h-12 object-cover rounded"
+                  #imgEl
+                  (error)="imgEl.hidden = true; fallbackEl.hidden = false"
+                />
+                <div
+                  #fallbackEl
+                  [hidden]="true"
+                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                >
+                  <i class="pi pi-image text-surface-400"></i>
+                </div>
+              } @else {
+                <div
+                  class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                >
+                  <i class="pi pi-image text-surface-400"></i>
+                </div>
               }
-              @case ('Missing') {
-                {{ t('inventory.report.emptyMissing') }}
+            </td>
+            <td class="font-mono font-semibold">{{ p.code }}</td>
+            <td>{{ p.categoryName }}</td>
+            <td>
+              @if (p.metalType === 'Gold') {
+                <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
+              } @else if (p.metalType === 'Silver') {
+                <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
+              } @else {
+                {{ p.metalType }}
               }
-              @case ('Surplus') {
-                {{ t('inventory.report.emptySurplus') }}
+            </td>
+            <td>{{ p.purity }}</td>
+            <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
+            <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="7" class="text-center py-6 text-surface-500">
+              @switch (activeScanType()) {
+                @case ('Found') {
+                  {{ t('inventory.report.emptyFound') }}
+                }
+                @case ('Missing') {
+                  {{ t('inventory.report.emptyMissing') }}
+                }
+                @case ('Surplus') {
+                  {{ t('inventory.report.emptySurplus') }}
+                }
               }
-            }
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
 </div>
 

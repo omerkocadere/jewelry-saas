@@ -30,7 +30,7 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
 
     /// <summary>
     /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
-    /// Range: 0 to &lt;100. Example: 15.001 for a 14K product.
+    /// Range: 0 to 0.999 (decimal fraction). Frontend stores this as milyem (0–999) and divides by 1000 before sending.
     /// Required when PricingMode is GramBased. Null for FixedCost products.
     /// </summary>
     public decimal? Workmanship { get; init; }

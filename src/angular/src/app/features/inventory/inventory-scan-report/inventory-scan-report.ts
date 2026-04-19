@@ -6,8 +6,8 @@ import { RouterLink } from '@angular/router';
 import {
   InventoryProductDto,
   InventoryScanProductType,
-  InventoryStockSummaryDto,
   InventoryStocksClient,
+  InventoryStockSummaryDto,
   MetalType,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -15,6 +15,7 @@ import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeaderComponent, SummaryCard, SummaryCardData } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
@@ -43,6 +44,7 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     TableModule,
     TableStateDirective,
     TagModule,
+    Card,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-report.html',
@@ -56,8 +58,8 @@ export class InventoryScanReport implements OnInit {
   // Route param
   id = input.required<string>();
 
-  // Active product type (set by card clicks)
-  readonly activeCategory = signal<InventoryScanProductType>('Found');
+  // Active scan result type (Found / Missing / Surplus) — set by card clicks
+  readonly activeScanType = signal<InventoryScanProductType>('Found');
 
   // Detail drawer state
   readonly selectedCode = signal<string | null>(null);
@@ -132,6 +134,7 @@ export class InventoryScanReport implements OnInit {
         title: this.t('inventory.report.matchPercent'),
         value: r.matchPercentage,
         subtitle: `${r.foundCount} / ${r.stockAtCount}`,
+        inlineSubtitle: true,
         icon: 'pi-percentage',
         iconColor: 'violet',
       },
@@ -146,7 +149,7 @@ export class InventoryScanReport implements OnInit {
       .connectSource((f, args) =>
         this.api.getInventoryScanProducts(
           numId,
-          this.activeCategory(),
+          this.activeScanType(),
           f.categoryName,
           f.metalType,
           ...args,
@@ -155,8 +158,8 @@ export class InventoryScanReport implements OnInit {
   }
 
   selectCategory(category: InventoryScanProductType): void {
-    this.activeCategory.set(category);
-    this.filterForm.reset();
+    this.activeScanType.set(category);
+    this.productsTable.reset();
   }
 
   openDetail(shortCode: string | undefined): void {
