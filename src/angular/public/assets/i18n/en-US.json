@@ -417,6 +417,7 @@
   "labels.sheetSize": "Sheet Size",
   "labels.sheetThermal": "Thermal (Individual)",
   "labels.typeFlag": "Flag",
+  "labels.typeRfid": "RFID",
 
   "storeList.columnName": "Store Name",
   "storeList.confirmDelete": "Are you sure you want to delete the store \"{{name}}\"?",

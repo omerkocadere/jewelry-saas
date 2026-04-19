@@ -147,6 +147,7 @@ export class ProductListComponent implements OnInit {
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeFlag'), value: 'Flag' },
+    { label: this.t('labels.typeRfid'), value: 'Rfid' },
   ]);
 
   readonly sheetSizeOptions = computed<{ label: string; value: LabelSheetSize }[]>(() => [

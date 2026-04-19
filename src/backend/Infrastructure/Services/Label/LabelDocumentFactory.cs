@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Domain.Products;
 using QuestPDF.Fluent;
@@ -9,13 +9,14 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 
 /// <summary>
 /// Thin factory that produces typed <see cref="IDocument"/> instances for jewelry hang-tag labels.
-/// Supports <strong>Flag</strong> (94 × 14 mm) format,
+/// Supports <strong>Flag</strong> (94 × 14 mm) and <strong>RFID</strong> (65 × 28 mm) formats,
 /// either as individual thermal-printer pages (one per product) or as a grid on standard paper.
 /// </summary>
 /// <remarks>
 /// <para><strong>Label anatomy:</strong></para>
 /// <list type="bullet">
-///   <item>Flag: [Face₁ (QR+StoreName) 27mm | Face₂ weight+code 27mm | Neck 40mm] — neck wraps the jewelry wire.</item>
+///   <item>Flag: [Face₁ (QR+StoreName) | Face₂ (StoreName+Code+optional purity/weight) | Neck] — neck wraps the jewelry wire.</item>
+///   <item>RFID: [Upper (QR+StoreName) / Lower (Code+optional purity/weight) | Tail] — tail houses the RFID chip.</item>
 /// </list>
 /// <para>Labels always display: product code and store name.
 /// For <see cref="PricingMode.GramBased"/> products, karat purity and gross weight are also shown.
@@ -26,36 +27,97 @@ namespace KuyumSmart.Infrastructure.Services.Label;
 /// </remarks>
 public static class LabelDocumentFactory
 {
-    // ── Flag label: [Face₁ 27mm | Face₂ weight+code 27mm | Neck 40mm] ————
-    private const float FlagTotalWidthMM = 94f;
-    private const float FlagFace1WidthMM = 27f;
-    private const float FlagFace2WidthMM = 27f;
-    private const float FlagNeckWidthMM = 40f;
+    // ─── Label Dimensions ────────────────────────────────────────────────────────
 
-    // ── Shared ────────────────────────────────────────────────────────────
-    private const float FlagLabelHeightMM = 14f;
+    /// <summary>
+    /// Flag (bookmark) label — total <strong>94 × 14 mm</strong>.
+    /// <code>
+    ///  ┌──────────────────────┬──────────────────────┬────────────────────────────────────────┐
+    ///  │     Face₁ (27 mm)    │     Face₂ (27 mm)    │           Neck (40 mm)                 │
+    ///  │  ┌──────┬──────────┐ │  ┌────────────────┐  │                                        │
+    ///  │  │ QR   │StoreName │ │  │StoreName  (4pt)│  │   ← wraps around the jewelry wire      │
+    ///  │  │ 11mm │rotated   │ │  │Code bold  (5pt)│  │                                        │
+    ///  │  │      │  90°     │ │  │Karat   X.XXg   │  │                                        │
+    ///  │  └──────┴──────────┘ │  └────────────────┘  │                                        │
+    ///  └──────────────────────┴──────────────────────┴────────────────────────────────────────┘
+    ///                                    14 mm tall
+    /// </code>
+    /// </summary>
+    private static class Flag
+    {
+        public const float TotalWidthMM = 94f;
+        public const float FaceWidthMM = 27f;
 
-    // Flag Face₁: 1 mm padding → 12 mm usable height; 11 mm leaves 1 mm slack.
-    private const float FlagQRCodeSizeMM = 11f;
+        /// <summary>Derived from TotalWidth − 2×Face; enforces the width invariant (= 40mm).</summary>
+        public const float NeckWidthMM = TotalWidthMM - 2f * FaceWidthMM;
+        public const float HeightMM = 14f;
 
-    // ── Typography ────────────────────────────────────────────────────────
-    private const int ProductCodeFontSize = 5;
-    private const int DetailsFontSize = 4;
-    private const int MaxLabelCodeLength = 20;
+        /// <summary>1mm padding → 12mm usable height; 11mm QR leaves 1mm slack.</summary>
+        public const float QrCodeSizeMM = 11f;
+    }
 
-    // ── Sheet layout ──────────────────────────────────────────────────────
-    private const float SheetMarginMM = 5f;
-    private const float SheetGapMM = 3f;
-    private const float SheetBorderWidthMM = 0.3f;
+    /// <summary>
+    /// RFID label — total <strong>65 × 28 mm</strong>.
+    /// <code>
+    ///  ┌─────────────────────────────┬────────────────────────────────────────────────┐
+    ///  │       Face (25 mm)          │               Tail (40 mm)                     │
+    ///  │  ┌───────────────────────┐  │                                                │
+    ///  │  │  Upper zone (25×14 mm)│  │                                                │
+    ///  │  │  ┌──────┬──────────┐  │  │   ← houses RFID chip (no-print zone)           │
+    ///  │  │  │ QR   │StoreName │  │  │                                                │
+    ///  │  │  │ 11mm │rotated90°│  │  │                                                │
+    ///  │  │  └──────┴──────────┘  │  │                                                │
+    ///  │  ├───────────────────────┤  │                                                │
+    ///  │  │  Lower zone (25×14 mm)│  │                                                │
+    ///  │  │  Code bold   (5pt)    │  │                                                │
+    ///  │  │  Karat X.XXg (4pt)    │  │                                                │
+    ///  │  └───────────────────────┘  │                                                │
+    ///  └─────────────────────────────┴────────────────────────────────────────────────┘
+    ///                                    28 mm tall
+    /// </code>
+    /// </summary>
+    private static class Rfid
+    {
+        public const float FaceWidthMM = 25f;
+        public const float ZoneHeightMM = 14f; // height of each stacked zone
+        public const float TailWidthMM = 40f;
+        public const float TotalWidthMM = FaceWidthMM + TailWidthMM; // = 65mm
+        public const float TotalHeightMM = 2f * ZoneHeightMM; // = 28mm
+
+        /// <summary>1mm padding → 12mm usable; 11mm QR leaves 1mm slack.</summary>
+        public const float QrCodeSizeMM = 11f;
+    }
+
+    // ─── Typography ──────────────────────────────────────────────────────────────
+
+    private static class Typography
+    {
+        public const int ProductCodeFontSize = 5;
+        public const int DetailsFontSize = 4;
+        public const int MaxCodeLength = 20;
+    }
+
+    // ─── Sheet Layout ────────────────────────────────────────────────────────────
+
+    private static class Sheet
+    {
+        public const float MarginMM = 5f;
+        public const float GapMM = 3f;
+        public const float BorderWidthMM = 0.3f;
+    }
+
+    // ─── Rendering Primitives ────────────────────────────────────────────────────
+
+    private static readonly CultureInfo LabelCulture = CultureInfo.GetCultureInfo("tr-TR");
 
     // QuestPDF stores PageSize.Width/Height in points (1 pt = 1/72 inch).
     // Dividing by this constant converts points → millimetres for grid math.
     private const float PointsPerMM = 72f / 25.4f;
 
-    private static readonly CultureInfo LabelCulture = CultureInfo.GetCultureInfo("tr-TR");
-
     // Applied via page.DefaultTextStyle() — all text inside a page inherits it.
-    private static readonly TextStyle BaseStyle = TextStyle.Default.FontFamily("Arial").FontSize(DetailsFontSize);
+    private static readonly TextStyle BaseStyle = TextStyle
+        .Default.FontFamily("Arial")
+        .FontSize(Typography.DetailsFontSize);
 
     // ─── Public API ───────────────────────────────────────────────────────
 
@@ -98,17 +160,11 @@ public static class LabelDocumentFactory
 
     // ─── Helpers ──────────────────────────────────────────────────────────
 
-    private static float LabelWidthFor(LabelType labelType) =>
+    private static (float widthMM, float heightMM) LabelSizeFor(LabelType labelType) =>
         labelType switch
         {
-            LabelType.Flag => FlagTotalWidthMM,
-            _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
-        };
-
-    private static float LabelHeightFor(LabelType labelType) =>
-        labelType switch
-        {
-            LabelType.Flag => FlagLabelHeightMM,
+            LabelType.Flag => (Flag.TotalWidthMM, Flag.HeightMM),
+            LabelType.Rfid => (Rfid.TotalWidthMM, Rfid.TotalHeightMM),
             _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
 
@@ -116,8 +172,16 @@ public static class LabelDocumentFactory
         labelType switch
         {
             LabelType.Flag => new FlagLabelComponent(product, qrCode),
+            LabelType.Rfid => new RfidLabelComponent(product, qrCode),
             _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
+
+    private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
+
+    private static string FormatPurity(Karat purity) => KaratFineness.GetDisplayString(purity);
+
+    private static string Truncate(string? value, int maxLength) =>
+        string.IsNullOrEmpty(value) ? string.Empty : value[..Math.Min(value.Length, maxLength)];
 
     // ─── Documents ────────────────────────────────────────────────────────
 
@@ -133,13 +197,13 @@ public static class LabelDocumentFactory
 
         public void Compose(IDocumentContainer container)
         {
-            float widthMM = LabelWidthFor(labelType);
+            var (widthMM, heightMM) = LabelSizeFor(labelType);
 
             foreach (var (product, qrCode) in products.Zip(qrCodes))
             {
                 container.Page(page =>
                 {
-                    page.Size(new PageSize(widthMM, LabelHeightFor(labelType), Unit.Millimetre));
+                    page.Size(new PageSize(widthMM, heightMM, Unit.Millimetre));
                     page.Margin(0);
                     page.DefaultTextStyle(BaseStyle);
 
@@ -166,12 +230,11 @@ public static class LabelDocumentFactory
 
         public void Compose(IDocumentContainer container)
         {
-            float labelWidthMM = LabelWidthFor(labelType);
-            float labelHeightMM = LabelHeightFor(labelType);
+            var (labelWidthMM, labelHeightMM) = LabelSizeFor(labelType);
             PageSize pageSize = ResolvePageSize(sheetSize);
 
-            float usableWidthMM = pageSize.Width / PointsPerMM - 2f * SheetMarginMM;
-            float usableHeightMM = pageSize.Height / PointsPerMM - 2f * SheetMarginMM;
+            float usableWidthMM = pageSize.Width / PointsPerMM - 2f * Sheet.MarginMM;
+            float usableHeightMM = pageSize.Height / PointsPerMM - 2f * Sheet.MarginMM;
 
             int cols = GridCount(usableWidthMM, labelWidthMM);
             int rows = GridCount(usableHeightMM, labelHeightMM);
@@ -181,7 +244,7 @@ public static class LabelDocumentFactory
                 container.Page(page =>
                 {
                     page.Size(pageSize);
-                    page.Margin(SheetMarginMM, Unit.Millimetre);
+                    page.Margin(Sheet.MarginMM, Unit.Millimetre);
                     page.DefaultTextStyle(BaseStyle);
                     page.Content().Column(col => RenderGrid(col, pageItems, labelWidthMM, labelHeightMM, cols, rows));
                 });
@@ -204,7 +267,7 @@ public static class LabelDocumentFactory
                     break;
 
                 if (r > 0)
-                    col.Item().Height(SheetGapMM, Unit.Millimetre);
+                    col.Item().Height(Sheet.GapMM, Unit.Millimetre);
 
                 col.Item().Row(rowDesc => RenderRow(rowDesc, items, rowStart, cols, labelWidthMM, labelHeightMM));
             }
@@ -224,7 +287,7 @@ public static class LabelDocumentFactory
                 int idx = rowStart + c;
 
                 if (c > 0)
-                    rowDesc.ConstantItem(SheetGapMM, Unit.Millimetre);
+                    rowDesc.ConstantItem(Sheet.GapMM, Unit.Millimetre);
 
                 if (idx < items.Length)
                 {
@@ -232,7 +295,7 @@ public static class LabelDocumentFactory
                     rowDesc
                         .ConstantItem(labelWidthMM, Unit.Millimetre)
                         .Height(labelHeightMM, Unit.Millimetre)
-                        .Border(SheetBorderWidthMM, Unit.Millimetre)
+                        .Border(Sheet.BorderWidthMM, Unit.Millimetre)
                         .BorderColor(Colors.Grey.Darken1)
                         .Component(CreateLabelComponent(labelType, product, qrCode));
                 }
@@ -254,14 +317,19 @@ public static class LabelDocumentFactory
             };
 
         private static int GridCount(float usableMM, float itemMM) =>
-            Math.Max(1, (int)Math.Floor((usableMM + SheetGapMM) / (itemMM + SheetGapMM)));
+            Math.Max(1, (int)Math.Floor((usableMM + Sheet.GapMM) / (itemMM + Sheet.GapMM)));
     }
 
     // ─── Components ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Flag label: [Face₁ QR+StoreName(rotated 90°) 27mm | Face₂ StoreName+Code+Purity+Weight 27mm | Neck blank 40mm]<br/>
-    /// Height: 14 mm. Purity and weight are omitted for <see cref="PricingMode.FixedCost"/> products.
+    /// Renders a single Flag label at 94 × 14 mm.
+    /// <list type="bullet">
+    ///   <item><strong>Face₁</strong> — QR code (11 mm) + store name rotated 90° counterclockwise (fills height).</item>
+    ///   <item><strong>Face₂</strong> — store name (top) / product code bold / karat + weight
+    ///     (bottom; omitted for <see cref="PricingMode.FixedCost"/> products).</item>
+    ///   <item><strong>Neck</strong> — 40 mm intentionally blank; the fold zone that wraps the jewelry wire.</item>
+    /// </list>
     /// </summary>
     private sealed class FlagLabelComponent(Product product, byte[] qrCode) : IComponent
     {
@@ -270,11 +338,11 @@ public static class LabelDocumentFactory
             container.Row(row =>
             {
                 // Face₁ — QR code on the left; store name rotated 90° counterclockwise on the right.
-                row.ConstantItem(FlagFace1WidthMM, Unit.Millimetre)
+                row.ConstantItem(Flag.FaceWidthMM, Unit.Millimetre)
                     .Padding(1f, Unit.Millimetre)
                     .Row(face1 =>
                     {
-                        face1.ConstantItem(FlagQRCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
+                        face1.ConstantItem(Flag.QrCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
 
                         face1.ConstantItem(1f, Unit.Millimetre); // gap
 
@@ -284,44 +352,97 @@ public static class LabelDocumentFactory
                             .RotateLeft()
                             .AlignCenter()
                             .AlignMiddle()
-                            .Text(Truncate(product.Store?.Name ?? string.Empty, MaxLabelCodeLength))
-                            .Style(BaseStyle.FontSize(DetailsFontSize));
+                            .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                            .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
 
                 // Face₂ — store name (top) | code | purity + gross weight (bottom).
-                row.ConstantItem(FlagFace2WidthMM, Unit.Millimetre)
+                row.ConstantItem(Flag.FaceWidthMM, Unit.Millimetre)
                     .Padding(1f, Unit.Millimetre)
                     .AlignMiddle()
                     .Column(col =>
                     {
                         col.Item()
-                            .Text(Truncate(product.Store?.Name ?? string.Empty, MaxLabelCodeLength))
-                            .Style(BaseStyle.FontSize(DetailsFontSize));
+                            .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                            .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
 
                         col.Item()
-                            .Text(Truncate(product.Code, MaxLabelCodeLength))
-                            .Style(BaseStyle.FontSize(ProductCodeFontSize).Bold());
+                            .Text(Truncate(product.Code, Typography.MaxCodeLength))
+                            .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
 
                         if (product is { Purity: not Karat.None, GrossWeight: decimal flagWeight })
                             col.Item()
-                                .Text($"{FormatPurityForLabel(product.Purity)}  {FormatWeight(flagWeight)}")
-                                .Style(BaseStyle.FontSize(DetailsFontSize));
+                                .Text($"{FormatPurity(product.Purity)}  {FormatWeight(flagWeight)}")
+                                .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
 
                 // Neck — intentionally blank; the fold zone that wraps the jewelry wire.
-                row.ConstantItem(FlagNeckWidthMM, Unit.Millimetre);
+                row.ConstantItem(Flag.NeckWidthMM, Unit.Millimetre);
             });
         }
+    }
 
-        private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
-
-        private static string FormatPurityForLabel(Karat purity) => KaratFineness.GetDisplayString(purity);
-
-        private static string Truncate(string? value, int maxLength)
+    /// <summary>
+    /// Renders a single RFID label at 65 × 28 mm.
+    /// <list type="bullet">
+    ///   <item><strong>Upper zone</strong> — QR code (11 mm) + store name rotated 90° counterclockwise (fills zone height).</item>
+    ///   <item><strong>Lower zone</strong> — product code bold / karat + weight
+    ///     (omitted for <see cref="PricingMode.FixedCost"/> products).</item>
+    ///   <item><strong>Tail</strong> — 40 mm intentionally blank; the no-print zone that houses the RFID chip.</item>
+    /// </list>
+    /// </summary>
+    private sealed class RfidLabelComponent(Product product, byte[] qrCode) : IComponent
+    {
+        public void Compose(IContainer container)
         {
-            if (string.IsNullOrEmpty(value))
-                return string.Empty;
-            return value.Length <= maxLength ? value : value[..maxLength];
+            container.Row(row =>
+            {
+                // Face — two stacked zones, each Rfid.ZoneHeightMM tall.
+                row.ConstantItem(Rfid.FaceWidthMM, Unit.Millimetre)
+                    .Column(face =>
+                    {
+                        // Upper zone: QR code + store name rotated 90°.
+                        face.Item()
+                            .Height(Rfid.ZoneHeightMM, Unit.Millimetre)
+                            .Padding(1f, Unit.Millimetre)
+                            .Row(upper =>
+                            {
+                                upper.ConstantItem(Rfid.QrCodeSizeMM, Unit.Millimetre).AlignMiddle().Image(qrCode);
+
+                                upper.ConstantItem(1f, Unit.Millimetre); // gap
+
+                                upper
+                                    .RelativeItem()
+                                    .RotateLeft()
+                                    .AlignCenter()
+                                    .AlignMiddle()
+                                    .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                                    .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
+                            });
+
+                        // Lower zone: product code + purity + weight.
+                        face.Item()
+                            .Height(Rfid.ZoneHeightMM, Unit.Millimetre)
+                            .Padding(1f, Unit.Millimetre)
+                            .AlignMiddle()
+                            .Column(lower =>
+                            {
+                                lower
+                                    .Item()
+                                    .Text(Truncate(product.Code, Typography.MaxCodeLength))
+                                    .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
+
+                                if (product is { Purity: not Karat.None, GrossWeight: decimal rfidWeight })
+                                    lower
+                                        .Item()
+                                        .Text($"{FormatPurity(product.Purity)}  {FormatWeight(rfidWeight)}")
+                                        .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
+                            });
+                    });
+
+                // Tail — intentionally blank; houses the RFID chip (no-print zone).
+                row.ConstantItem(Rfid.TailWidthMM, Unit.Millimetre);
+            });
         }
     }
 }

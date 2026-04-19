@@ -90,5 +90,9 @@ var document = LabelDocumentFactory.Create(LabelType.Flag, products, qrCodes);
 //  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A4,     products, qrCodes);
 //  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.A5,     products, qrCodes);
 //  LabelDocumentFactory.CreateSheet(LabelType.Flag, LabelSheetSize.Letter, products, qrCodes);
+//  LabelDocumentFactory.Create(LabelType.Rfid,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Rfid, LabelSheetSize.A4,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Rfid, LabelSheetSize.A5,     products, qrCodes);
+//  LabelDocumentFactory.CreateSheet(LabelType.Rfid, LabelSheetSize.Letter, products, qrCodes);
 
 await document.ShowInCompanionAsync();

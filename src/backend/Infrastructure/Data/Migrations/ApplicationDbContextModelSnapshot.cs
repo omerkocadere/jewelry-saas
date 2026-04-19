@@ -769,6 +769,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DefaultLabelSheetSize")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultLabelType")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
