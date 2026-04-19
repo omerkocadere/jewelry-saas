@@ -107,7 +107,7 @@ Transaction steps:
 | Method | Path                        | Auth              | Response                                  |
 | ------ | --------------------------- | ----------------- | ----------------------------------------- |
 | `GET`  | `api/inventory-stocks`      | Any authenticated | `PaginatedList<InventoryStockSummaryDto>` |
-| `GET`  | `api/inventory-stocks/{id}` | Any authenticated | `InventoryScanReportDto` / 404            |
+| `GET`  | `api/inventory-stocks/{id}` | Any authenticated | `InventoryScanReportSummaryDto` / 404     |
 
 ### Query Parameters — GET list
 
@@ -132,15 +132,16 @@ Transaction steps:
 
 All count/percentage fields are nullable — `null` for records predating the snapshot feature.
 
-### InventoryScanReportDto
+### InventoryScanReportSummaryDto
 
 Session: `Id, StoreName, StoreId, Notes?, Created`
-Counts: `StockAtCount, TotalScanned, FoundCount, MissingCount, SurplusCount, MatchPercentage`
-Sets: `FoundProducts[], MissingProducts[], UnknownProducts[]`
+Counts: `TotalActiveInStore, TotalScanned, FoundCount, MissingCount, SurplusCount, MatchPercentage`
+
+All count fields are non-nullable — the handler resolves legacy records via set algebra fallback when `StockAtCount` is null.
 
 ### InventoryProductDto (used in report sets)
 
-`Id, Code, CustomBarcode?, ShortCode?, CategoryName, MetalType, Purity, GrossWeight?, NetWeight?`
+`Id, Code, ShortCode?, CategoryName, MetalType, Purity, GrossWeight?, NetWeight?, MainImageUrl?`
 
 **Report product sets — snapshot-based:**
 
@@ -173,7 +174,7 @@ Store has 100 active products. 95 were scanned during the session.
 - **Query:** `GetInventoryStocksQuery : QueryParamsBase, IQuery<PaginatedList<InventoryStockSummaryDto>>, ITenantScoped`
   - Reads snapshot counts directly from `InventoryStocks` — no dynamic product count computation
 - **Validator:** `GetInventoryStocksQueryValidator`
-- **Report query:** `GetInventoryScanReportQuery(int Id) : IQuery<InventoryScanReportDto>, ITenantScoped`
+- **Report query:** `GetInventoryScanReportQuery(int Id) : IQuery<InventoryScanReportSummaryDto>, ITenantScoped`
   - Loads product lists from `InventoryStockProductSnapshots` for Found/Missing
   - Falls back to dynamic computation for old records where snapshot is null
 - **Endpoint:** `public sealed class InventoryStocks : EndpointGroupBase`

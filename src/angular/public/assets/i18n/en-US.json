@@ -872,5 +872,7 @@
   "inventory.report.emptyMissing": "No missing products — great!",
   "inventory.report.emptyUnknown": "No surplus products found.",
   "inventory.report.notFound": "Scan session not found.",
+  "inventory.report.filterCategory": "Category",
+  "inventory.report.filterMetal": "Metal",
   "inventory.pageReport": "{first} - {last} / {totalRecords} records"
 }

@@ -282,7 +282,7 @@
   "productForm.formulaFinenessTerm": "Feingehalt",
   "productForm.formulaProfitTerm": "Gewinnmarge",
   "productForm.formulaWorkmanshipHint": "Kostenfeingehalt − Feingehalt",
-  "productForm.formulaWorkmanshipTerm": "Fertigungskoeffizient",
+  "productForm.formulaWorkmanshipTerm": "Fertigung",
   "productForm.goldRate": "Spotpreis",
   "productForm.grossWeight": "Bruttogewicht (g)",
   "productForm.isPublic": "Öffentlich (sichtbar per QR-Code)",
@@ -872,5 +872,7 @@
   "inventory.report.emptyMissing": "Keine fehlenden Produkte — großartig!",
   "inventory.report.emptyUnknown": "Keine überzähligen Produkte gefunden.",
   "inventory.report.notFound": "Inventursitzung nicht gefunden.",
+  "inventory.report.filterCategory": "Kategorie",
+  "inventory.report.filterMetal": "Metall",
   "inventory.pageReport": "{first} - {last} / {totalRecords} Eintr\u00e4ge"
 }
