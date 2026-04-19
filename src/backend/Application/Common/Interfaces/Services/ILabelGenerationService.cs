@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 
 /// <summary>
 /// Generates PDF label documents for jewelry products.
-/// Supports flag (94 x 14 mm) format,
+/// Supports Flag (94 × 14 mm) and RFID (65 × 28 mm) formats,
 /// either as individual thermal-printer pages or tiled on a standard paper sheet.
 /// Labels always display product code and store name.
 /// Karat purity and gross weight are included for <see cref="PricingMode.GramBased"/> products

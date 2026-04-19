@@ -85,7 +85,7 @@ public partial class QRCodeService(ILogger<QRCodeService> logger) : IQRCodeServi
             // arbitrary internal limit — shorter URLs produce fewer modules and benefit from higher ppm.
             var ppm = Math.Max(1, pixelSize / qrCodeData.ModuleMatrix.Count);
             using var qrCode = new PngByteQRCode(qrCodeData);
-            var pngBytes = qrCode.GetGraphic(pixelsPerModule: ppm);
+            var pngBytes = qrCode.GetGraphic(pixelsPerModule: ppm, drawQuietZones: false);
 
             LogQRCodeGenerated(url, pixelSize, qrCodeData.ModuleMatrix.Count, ppm, pngBytes.Length);
 

@@ -6244,7 +6244,7 @@ export type Karat = "None" | "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800
 
 export type LabelSheetSize = "None" | "A4" | "A5" | "Letter";
 
-export type LabelType = "Flag";
+export type LabelType = "Flag" | "Rfid";
 
 export interface LoginRequest {
     email: string;
@@ -6412,11 +6412,11 @@ export interface ProductDto {
 
 export interface ProductImageDto {
     id: number;
+    imageKey: string;
     originalFileName: string;
     smallUrl?: string | null;
     mediumUrl?: string | null;
     largeUrl?: string | null;
-    sourceUrl?: string | null;
     displayOrder: number;
 
     [key: string]: any;

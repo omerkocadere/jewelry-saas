@@ -417,6 +417,7 @@
   "labels.sheetSize": "Sayfa Boyutu",
   "labels.sheetThermal": "Termal (Bireysel)",
   "labels.typeFlag": "Bayrak",
+  "labels.typeRfid": "RFID",
 
   "storeList.columnName": "Mağaza Adı",
   "storeList.confirmDelete": "\"{{name}}\" mağazasını silmek istediğinize emin misiniz?",
