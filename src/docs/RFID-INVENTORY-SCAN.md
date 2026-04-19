@@ -1,6 +1,6 @@
 # RFID Inventory Scan — Reference
 
-**Branch:** `feat-rfid` | **Stack:** .NET 10 / Angular 21
+**Branch:** `rfid-report` | **Stack:** .NET 10 / Angular 21
 
 The RFID device connects directly to SQL Server via stored procedures. The web app is read-only via EF Core.
 
@@ -12,7 +12,7 @@ The RFID device connects directly to SQL Server via stored procedures. The web a
 RFID Device ──(SQL)──▶ SQL Server ──(EF Core)──▶ .NET API ──(HTTP)──▶ Angular SPA
   RFID_GetProducts         InventoryStocks            GET /api/inventory-stocks
   RFID_InsInventoryStock   InventoryStockDetails      GET /api/inventory-stocks/{id}
-                           InventoryStockProductSnapshots
+                           InventoryStockProductSnapshots  GET /api/inventory-stocks/{id}/products
 ```
 
 ---
@@ -26,11 +26,11 @@ Id                INT PK           Id               INT PK
 TenantId          INT FK           InventoryStockId INT FK → InventoryStocks.Id
 StoreId           INT FK           ProductId        INT FK → Products.Id
 Notes             NVARCHAR(2000)   UQ: (InventoryStockId, ProductId)
-Created           DATETIMEOFFSET
-StockAtCount      INT NULL         ← snapshot count, set by SP
-FoundCount        INT NULL         ← snapshot count, set by SP
-MissingCount      INT NULL         ← snapshot count, set by SP
-SurplusCount      INT NULL         ← snapshot count, set by SP
+Created           DATETIME2
+StockAtCount      INT NOT NULL     ← snapshot count, set by SP
+FoundCount        INT NOT NULL     ← snapshot count, set by SP
+MissingCount      INT NOT NULL     ← snapshot count, set by SP
+SurplusCount      INT NOT NULL     ← snapshot count, set by SP
 
 IX: (TenantId, StoreId)
 IX: (TenantId, Created)
@@ -50,9 +50,9 @@ GrossWeight       DECIMAL(9,3)  NULL
 NetWeight         DECIMAL(9,3)  NULL
 ```
 
-- `InventoryStocks` inherits `BaseEntity<int>` — no EF interceptors. `Created` set by SP via `SYSDATETIMEOFFSET()`.
+- `InventoryStocks` inherits `BaseEntity<int>` — no EF interceptors. `Created` set by SP via `SYSUTCDATETIME()`.
 - `InventoryStockProductSnapshots` — immutable snapshot of all active products at scan time. Populated by SP inside the transaction. Enables historically-accurate reports after products are sold or deleted. No FK on `ProductId` so sold/deleted products don't block cascade.
-- Snapshot count columns are `NULL` for records created before this feature. Frontend shows `—` for those.
+- Snapshot count columns are `NOT NULL` — always populated by SP. Domain entity exposes them as non-nullable `int`.
 - No soft delete. Scan records are immutable.
 - EF global tenant filter applies to all reads via `ITenantEntity`.
 
@@ -91,7 +91,7 @@ XML payload:
 
 Transaction steps:
 
-1. INSERT into `InventoryStocks` (TenantId=1, StoreId=1 hardcoded)
+1. INSERT into `InventoryStocks` (TenantId=1, StoreId=1 hardcoded), `Created` = `SYSUTCDATETIME()`
 2. Resolve scanned values → ProductIds (ShortCode match UNION CustomBarcode fallback), INSERT into `InventoryStockDetails`
 3. INSERT all active store products into `InventoryStockProductSnapshots` (product details frozen at scan time)
 4. Compute `StockAtCount`, `FoundCount`, `MissingCount`, `SurplusCount` from the two sets
@@ -104,22 +104,36 @@ Transaction steps:
 
 ## API Endpoints
 
-| Method | Path                        | Auth              | Response                                  |
-| ------ | --------------------------- | ----------------- | ----------------------------------------- |
-| `GET`  | `api/inventory-stocks`      | Any authenticated | `PaginatedList<InventoryStockSummaryDto>` |
-| `GET`  | `api/inventory-stocks/{id}` | Any authenticated | `InventoryScanReportDto` / 404            |
+| Method | Path                                      | Auth              | Response                                  |
+| ------ | ----------------------------------------- | ----------------- | ----------------------------------------- |
+| `GET`  | `api/inventory-stocks`                    | Any authenticated | `PaginatedList<InventoryStockSummaryDto>` |
+| `GET`  | `api/inventory-stocks/{id}`               | Any authenticated | `InventoryStockSummaryDto` / 404          |
+| `GET`  | `api/inventory-stocks/{id}/products`      | Any authenticated | `PaginatedList<InventoryProductDto>` / 404 |
 
 ### Query Parameters — GET list
 
-| Param        | Type      | Default          | Rule                |
-| ------------ | --------- | ---------------- | ------------------- |
-| `pageNumber` | `int?`    | `1`              | >0                  |
-| `pageSize`   | `int?`    | `10`             | 1–50                |
-| `orderBy`    | `string?` | `"Created desc"` | See sortable fields |
-| `searchTerm` | `string?` | —                | 2–100 chars         |
-| `storeId`    | `int?`    | —                | >0 when provided    |
+| Param        | Type        | Default          | Rule                |
+| ------------ | ----------- | ---------------- | ------------------- |
+| `pageNumber` | `int?`      | `1`              | >0                  |
+| `pageSize`   | `int?`      | `10`             | 1–50                |
+| `orderBy`    | `string?`   | `"Created desc"` | See sortable fields |
+| `storeId`    | `int?`      | —                | >0 when provided    |
+| `dateOn`     | `DateOnly?` | —                | UTC date filter     |
 
 **Sortable fields:** `created`, `storeName` only.
+
+### Query Parameters — GET products
+
+| Param              | Type                     | Required | Notes                                       |
+| ------------------ | ------------------------ | -------- | ------------------------------------------- |
+| `inventoryStockId` | `int`                    | Yes      | Route param                                 |
+| `productType`      | `InventoryScanProductType` | Yes    | `Found`, `Missing`, or `Surplus`            |
+| `categoryName`     | `string?`                | No       | Contains filter on category name            |
+| `metalType`        | `MetalType?`             | No       | Exact match on metal type                   |
+| `pageNumber`       | `int?`                   | No       | Default 1                                   |
+| `pageSize`         | `int?`                   | No       | Default 10, max 50                          |
+| `orderBy`          | `string?`                | No       | Dynamic sort                                |
+| `searchTerm`       | `string?`                | No       | Contains filter on product code             |
 
 ---
 
@@ -127,31 +141,31 @@ Transaction steps:
 
 ### InventoryStockSummaryDto
 
-`Id, StoreName, Notes?, Created, ScannedCount`
-`StockAtCount?, FoundCount?, MissingCount?, SurplusCount?, MatchPercentage?`
+Used for **both** the list (`GET /`) and the detail (`GET /{id}`) responses.
 
-All count/percentage fields are nullable — `null` for records predating the snapshot feature.
+`Id, StoreId, StoreName, Notes?, Created, ScannedCount`
+`StockAtCount, FoundCount, MissingCount, SurplusCount, MatchPercentage`
 
-### InventoryScanReportDto
+All count fields are non-nullable. `MatchPercentage` is computed in the handler: `FoundCount / StockAtCount × 100`, capped at 100, rounded to 1 decimal. Yields `0` when `StockAtCount == 0`.
 
-Session: `Id, StoreName, StoreId, Notes?, Created`
-Counts: `StockAtCount, TotalScanned, FoundCount, MissingCount, SurplusCount, MatchPercentage`
-Sets: `FoundProducts[], MissingProducts[], UnknownProducts[]`
+> `InventoryScanReportDto` exists in the codebase but is **not used** — the report endpoint returns `InventoryStockSummaryDto`.
 
-### InventoryProductDto (used in report sets)
+### InventoryProductDto (used in products endpoint)
 
-`Id, Code, CustomBarcode?, ShortCode?, CategoryName, MetalType, Purity, GrossWeight?, NetWeight?`
+`Id, Code, ShortCode?, CategoryName, MetalType, Purity, GrossWeight?, NetWeight?, MainImageUrl?`
 
-**Report product sets — snapshot-based:**
+`MainImageUrl` is a signed CloudFront small-thumbnail URL, enriched post-query. `null` when product has no image.
 
-| Set     | Definition                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Found   | Scanned ∩ Snapshot (active at scan time AND scanned)                                                                      |
-| Missing | Snapshot − Scanned (active at scan time but NOT scanned)                                                                  |
-| Unknown | Scanned − Snapshot (scanned but not in active snapshot — fetched from Products with `IgnoreQueryFilters(["SoftDelete"])`) |
+**Product sets — `InventoryScanProductType` enum:**
+
+| Value     | Definition                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Found`   | Scanned ∩ Snapshot (active at scan time AND scanned) — sourced from `InventoryStockProductSnapshots`                       |
+| `Missing` | Snapshot − Scanned (active at scan time but NOT scanned) — sourced from `InventoryStockProductSnapshots`                   |
+| `Surplus` | Scanned − Snapshot (scanned but not in active snapshot) — sourced from `Products` with `IgnoreQueryFilters(["SoftDelete"])` |
 
 Found/Missing product details come from `InventoryStockProductSnapshots` — frozen at scan time.
-Unknown product details are fetched dynamically from `Products` (may be sold/deleted).
+Surplus product details are fetched dynamically from `Products` (may be sold/deleted). Category name requires a navigation join; `OrderBy` on `categoryName` is rewritten to `Category.Name` in the handler.
 
 **Count semantics — example:**
 
@@ -159,7 +173,7 @@ Unknown product details are fetched dynamically from `Products` (may be sold/del
 Store has 100 active products. 95 were scanned during the session.
 
   StockAtCount       = 100   (active products in DB for this store at scan time — snapshot)
-  TotalScanned       =  95   (distinct product IDs received from RFID reader)
+  ScannedCount       =  95   (distinct product IDs received from RFID reader)
   FoundCount         =  90   (Scanned ∩ Snapshot)  → present in both system and shelf
   MissingCount       =  10   (Snapshot − Scanned)  → in system but not scanned → potential loss
   SurplusCount       =   5   (Scanned − Snapshot)  → scanned but not active at scan time
@@ -171,11 +185,16 @@ Store has 100 active products. 95 were scanned during the session.
 ## Application Layer
 
 - **Query:** `GetInventoryStocksQuery : QueryParamsBase, IQuery<PaginatedList<InventoryStockSummaryDto>>, ITenantScoped`
+  - Filters: `StoreId?`, `DateOn?` (UTC day range on `Created`)
   - Reads snapshot counts directly from `InventoryStocks` — no dynamic product count computation
 - **Validator:** `GetInventoryStocksQueryValidator`
-- **Report query:** `GetInventoryScanReportQuery(int Id) : IQuery<InventoryScanReportDto>, ITenantScoped`
-  - Loads product lists from `InventoryStockProductSnapshots` for Found/Missing
-  - Falls back to dynamic computation for old records where snapshot is null
+- **Report query:** `GetInventoryScanReportQuery(int Id) : IQuery<InventoryStockSummaryDto>, ITenantScoped`
+  - Returns same `InventoryStockSummaryDto` as list — counts are always non-nullable
+  - `MatchPercentage` computed in handler, not stored
+- **Products query:** `GetInventoryScanProductsQuery : QueryParamsBase, IQuery<PaginatedList<InventoryProductDto>>, ITenantScoped`
+  - Checks existence of `InventoryStockId` first; returns 404 via `InventoryStockErrors.NotFound` if missing
+  - Routes to `SnapshotQuery` (Found/Missing) or `SurplusQuery` based on `ProductType`
+  - Enriches results with signed CloudFront image URLs post-query
 - **Endpoint:** `public sealed class InventoryStocks : EndpointGroupBase`
 
 ---
@@ -191,16 +210,26 @@ Store has 100 active products. 95 were scanned during the session.
 
 ### InventoryScanList
 
-Pattern: `TableState<InventoryStockSummaryDto>` with store filter.
+Pattern: `TableState<InventoryStockSummaryDto>` with filter form (`storeId`, `dateOn`).
 
-Columns: Date, Store, Notes, Scanned, Active Stock, Found, Missing, Unknown, Match %
+Columns: Date, Store, Notes, Scanned, Active Stock, Found, Missing, Surplus, Match %
 
-Match severity: ≥90% → `success` | ≥70% → `warn` | <70% → `danger` | null → `secondary`
+Row coloring (based on scan result):
+- Perfect match (`stockAtCount == foundCount == scannedCount`) → `bg-green-50`
+- Has missing → `bg-red-50`
+- Has surplus → `bg-yellow-50`
+
+Match severity: ≥90% → `success` | ≥70% → `warn` | >0% → `danger` | 0% → `secondary`
 
 ### InventoryScanReport
 
-Pattern: `rxResource` + `input.required<string>()` (Angular 21 route input binding).
-Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
+Pattern: `rxResource` for summary header + `TableState<InventoryProductDto>` for product table.
+
+Summary cards (6 cards): Total Active, Total Scanned, Found, Missing, Surplus, Match %.
+The Found / Missing / Surplus cards are **clickable** — clicking switches the active product set displayed in the table below.
+
+Product table filter form: `categoryName` (text), `metalType` (select).
+Clicking a product row opens a **product detail drawer** (keyed on `ShortCode`).
 
 ---
 
@@ -214,7 +243,10 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 | `<ProductId>` barcode matching        | ShortCode-first, fallback to tenant-scoped CustomBarcode; supports both legacy and new RFID tags |
 | `InventoryStockProductSnapshots`      | Freezes active product set at scan time for historically-accurate reports       |
 | Snapshot counts on `InventoryStocks`  | Avoids dynamic active-count query; counts are immutable after scan              |
-| Nullable snapshot columns             | Old records predate the feature — shown as `—` in UI, no data loss              |
+| Non-nullable snapshot counts          | SP always populates counts; `NOT NULL` in DB, non-nullable in domain entity     |
+| Same DTO for list and detail          | `InventoryStockSummaryDto` carries all summary fields — no separate report DTO needed |
+| Paginated products endpoint           | Products per set can be large; separate endpoint avoids bloating the summary response |
+| CloudFront image enrichment           | Post-query signed URL injection keeps snapshot data clean and storage-agnostic  |
 | `BaseEntity<int>`, no soft delete     | SP bypasses EF; records are immutable audit entries                             |
 | No caching                            | SP writes bypass EF pipeline; invalidation not feasible                         |
 
@@ -233,11 +265,14 @@ Shows summary cards + tabbed p-tables: Found | Missing | Unknown.
 | `Infrastructure/Data/Migrations/20260413113932_AddInventoryStockSnapshotCounts.cs`           | Migration (snapshot feature)     |
 | `Infrastructure/Data/Scripts/RFID_SPs.sql`                                                   | SP script (reference copy)       |
 | `Infrastructure/Data/Scripts/RFID_SPs_Secure.sql`                                            | SP script with tenant checks     |
-| `Application/InventoryStocks/Common/Inventory{StockSummary,ScanReport,Product}Dto.cs`        | DTOs                             |
+| `Application/InventoryStocks/Common/InventoryStockSummaryDto.cs`                             | Summary DTO (list + detail)      |
+| `Application/InventoryStocks/Common/InventoryProductDto.cs`                                  | Product DTO (products endpoint)  |
+| `Application/InventoryStocks/Common/InventoryScanReportDto.cs`                               | Unused DTO (dead code)           |
 | `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQuery.cs`                  | Query + handler                  |
 | `Application/InventoryStocks/GetInventoryStocks/GetInventoryStocksQueryValidator.cs`         | Validator                        |
 | `Application/InventoryStocks/GetInventoryScanReport/GetInventoryScanReportQuery.cs`          | Query + handler                  |
-| `Api/Endpoints/InventoryStocks.cs`                                                           | Endpoints                        |
+| `Application/InventoryStocks/GetInventoryScanProducts/GetInventoryScanProductsQuery.cs`      | Query + handler (paginated sets) |
+| `Api/Endpoints/InventoryStocks.cs`                                                           | Endpoints (3 routes)             |
 | `features/inventory/inventory.routes.ts`                                                     | Routes                           |
 | `features/inventory/inventory-scan-list/inventory-scan-list.{ts,html}`                       | List component                   |
 | `features/inventory/inventory-scan-report/inventory-scan-report.{ts,html}`                   | Report component                 |
