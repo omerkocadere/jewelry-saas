@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common;
+namespace KuyumSmart.Domain.Common;
 
 /// <summary>
 /// Standard paper sizes for printing items on a sheet.

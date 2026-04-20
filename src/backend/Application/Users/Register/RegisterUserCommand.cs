@@ -47,15 +47,14 @@ public sealed class RegisterUserCommandHandler(
             await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
 
             // 1. Create Tenant first
-            var tenant = new Tenant
-            {
-                Name = request.TenantName,
-                ContactEmail = request.Email,
-                PreferredCurrency = request.PreferredCurrency,
-            };
+            var tenant = new Tenant { Name = request.TenantName, ContactEmail = request.Email };
 
             dbContext.Tenants.Add(tenant);
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            // 1b. Create TenantSettings (1:1 with Tenant) — staged, flushed with Store+Subscription below
+            var settings = new TenantSettings { TenantId = tenant.Id, PreferredCurrency = request.PreferredCurrency };
+            dbContext.TenantSettings.Add(settings);
 
             // 2. Create User with TenantId
             var createResult = await userManager.CreateUserAsync(

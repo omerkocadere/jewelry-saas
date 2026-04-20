@@ -418,6 +418,8 @@
   "labels.sheetThermal": "Termal (Bireysel)",
   "labels.typeFlag": "Bayrak",
   "labels.typeRfid": "RFID",
+  "labels.saveAsDefault": "Varsayılan Yap",
+  "labels.defaultsSaved": "Varsayılan etiket ayarları kaydedildi.",
 
   "storeList.columnName": "Mağaza Adı",
   "storeList.confirmDelete": "\"{{name}}\" mağazasını silmek istediğinize emin misiniz?",

@@ -36,6 +36,9 @@ public static class CacheTags
     /// <summary>SuperAdmin dashboard statistics cache (global).</summary>
     public const string Dashboard = "dashboard";
 
+    /// <summary>Tenant label default settings cache (tenant-scoped).</summary>
+    public const string LabelDefaults = "label-defaults";
+
     /// <summary>
     /// Builds a tenant-scoped tag: <c>"t:{tenantId}:{tag}"</c>.
     /// Used internally by <c>CachingBehaviour</c> and <c>CacheInvalidationBehaviour</c>.

@@ -590,7 +590,7 @@ NSwag client methods return RxJS Observables.
 - **DTOs:** Suffix with purpose (`ProductDto`, `CreateProductRequest`)
 - **Decimal fields:** `HasPrecision(18, 2)` for prices, `(9, 3)` for weights
 - **String properties:** Initialize with `= string.Empty;` or configure in EF
-- **Indexes:** Add for foreign keys and frequently queried columns
+- **Indexes:** Add for foreign keys and frequently queried columns. **Do NOT manually add `HasIndex` for `TenantId`** — `ApplicationDbContext` auto-creates it for all `ITenantEntity` and `IMayBelongToTenant` entities.
 - **Component files:** kebab-case `.ts` with `templateUrl`, not `.component.ts`
 
 ---

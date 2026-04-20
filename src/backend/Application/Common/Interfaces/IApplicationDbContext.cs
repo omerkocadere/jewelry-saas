@@ -15,6 +15,7 @@ namespace KuyumSmart.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     DbSet<Tenant> Tenants { get; }
+    DbSet<TenantSettings> TenantSettings { get; }
     DbSet<Product> Products { get; }
     DbSet<Store> Stores { get; }
     DbSet<ExchangeRate> ExchangeRates { get; }

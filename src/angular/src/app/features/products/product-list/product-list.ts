@@ -24,6 +24,7 @@ import {
   ProductsClient,
   ProductState,
   ProductSummaryDto,
+  SettingsClient,
   SubscriptionsClient,
   UsageInfoDto,
 } from '@core/api/api-client';
@@ -31,6 +32,7 @@ import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
+import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
@@ -105,6 +107,8 @@ export class ProductListComponent implements OnInit {
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly document = inject(DOCUMENT);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
+  private readonly settingsClient = inject(SettingsClient);
+  private readonly toastHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
@@ -132,6 +136,7 @@ export class ProductListComponent implements OnInit {
   readonly selectedLabelType = signal<LabelType>('Flag');
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
   readonly labelLoading = signal(false);
+  readonly savingDefaults = signal(false);
   // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
   // WritableSignal — PrimeNG [(selection)] can still write to it directly.
   readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
@@ -320,6 +325,17 @@ export class ProductListComponent implements OnInit {
     });
   }
 
+  openLabelDialog() {
+    const defaults = this.lookupService.labelDefaults();
+    if (defaults?.defaultLabelType) {
+      this.selectedLabelType.set(defaults.defaultLabelType);
+    }
+    if (defaults?.defaultLabelSheetSize) {
+      this.selectedSheetSize.set(defaults.defaultLabelSheetSize);
+    }
+    this.showLabelDialog.set(true);
+  }
+
   generateLabels() {
     const selected = this.selectedProducts();
     const ids = selected.length
@@ -357,6 +373,23 @@ export class ProductListComponent implements OnInit {
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           this.labelLoading.set(false);
           this.showLabelDialog.set(false);
+        },
+      });
+  }
+
+  saveAsDefault() {
+    this.savingDefaults.set(true);
+    this.settingsClient
+      .updateLabelDefaults({
+        defaultLabelType: this.selectedLabelType(),
+        defaultLabelSheetSize: this.selectedSheetSize(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.toastHelper.success(this.t('labels.defaultsSaved'));
+          this.lookupService.refresh();
+          this.savingDefaults.set(false);
         },
       });
   }

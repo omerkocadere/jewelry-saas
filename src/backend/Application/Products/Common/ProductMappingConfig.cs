@@ -30,10 +30,15 @@ public class ProductMappingConfig : IRegister
             .Map(dest => dest.Images, src => src.Images.OrderBy(i => i.DisplayOrder))
             .Map(
                 dest => dest.TenantPreferredCurrency,
-                src => src.Tenant != null ? src.Tenant.PreferredCurrency : DisplayCurrency.TRY
+                src =>
+                    src.Tenant != null && src.Tenant.Settings != null
+                        ? src.Tenant.Settings.PreferredCurrency
+                        : DisplayCurrency.TRY
             )
-            // TenantAllowPublicProducts: resolved by Mapster flattening convention
-            // (Tenant.AllowPublicProducts → TenantAllowPublicProducts, false when Tenant is null).
+            .Map(
+                dest => dest.TenantAllowPublicProducts,
+                src => src.Tenant != null && src.Tenant.Settings != null && src.Tenant.Settings.AllowPublicProducts
+            )
             .Ignore(dest => dest.FixedCostInfo!);
     }
 }

@@ -750,11 +750,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("AllowPublicProducts")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
                     b.Property<string>("ContactEmail")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
@@ -767,12 +762,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("DefaultLabelSheetSize")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("DefaultLabelType")
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
@@ -803,11 +792,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<int>("PreferredCurrency")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
                     b.HasKey("Id");
 
                     b.HasIndex("ContactEmail");
@@ -819,6 +803,51 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Name");
 
                     b.ToTable("Tenants");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Tenants.TenantSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AllowPublicProducts")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultLabelSheetSize")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultLabelType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PreferredCurrency")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("TenantSettings");
                 });
 
             modelBuilder.Entity("KuyumSmart.Infrastructure.Identity.ApplicationUser", b =>
@@ -1219,6 +1248,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Tenants.TenantSettings", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Tenants.Tenant", "Tenant")
+                        .WithOne("Settings")
+                        .HasForeignKey("KuyumSmart.Domain.Tenants.TenantSettings", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("KuyumSmart.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", "Tenant")
@@ -1316,6 +1356,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Tenants.Tenant", b =>
                 {
+                    b.Navigation("Settings")
+                        .IsRequired();
+
                     b.Navigation("Stores");
 
                     b.Navigation("Subscription")

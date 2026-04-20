@@ -38,11 +38,13 @@ public sealed class GetUserProfileQueryHandler(
         var preferredCurrency = DisplayCurrency.TRY;
         if (user.TenantId is { } tenantId)
         {
-            preferredCurrency = await dbContext
-                .Tenants.AsNoTracking()
-                .Where(t => t.Id == tenantId)
-                .Select(t => t.PreferredCurrency)
-                .FirstOrDefaultAsync(cancellationToken);
+            preferredCurrency =
+                await dbContext
+                    .TenantSettings.AsNoTracking()
+                    .Where(s => s.TenantId == tenantId)
+                    .Select(s => (DisplayCurrency?)s.PreferredCurrency)
+                    .FirstOrDefaultAsync(cancellationToken)
+                ?? DisplayCurrency.TRY;
         }
 
         // Resolve impersonator's display name when this is an impersonated session.

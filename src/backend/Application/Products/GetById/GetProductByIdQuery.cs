@@ -19,7 +19,7 @@ internal sealed class GetProductByIdQueryHandler(
     public async Task<Result<ProductDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
         // Note: TenantId filtering handled by global query filter.
-        // TenantPreferredCurrency is projected via Mapster from Tenant.PreferredCurrency (SQL JOIN) —
+        // TenantPreferredCurrency is projected via Mapster from Tenant.Settings.PreferredCurrency (SQL JOIN) —
         // no separate DB round-trip for the tenant's currency.
         var product = await context
             .Products.Where(p => p.Id == request.Id)
