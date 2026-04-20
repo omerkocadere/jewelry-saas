@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetProfile;
 
-public sealed record GetUserProfileQuery : IQuery<UserProfileDto>, ITenantScoped;
+public sealed record GetUserProfileQuery : IQuery<UserProfileDto>;
 
 public sealed class GetUserProfileQueryHandler(
     ICurrentUser currentUser,
