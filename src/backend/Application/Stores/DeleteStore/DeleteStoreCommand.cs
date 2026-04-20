@@ -18,7 +18,7 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 /// </remarks>
 public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores, CacheTags.TenantReport];
 }
 
 internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)

@@ -221,7 +221,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
 **Always use constants from `Application/Common/CacheTags.cs`** — never inline tag strings. When adding a feature with a new cacheable aggregate, add its tag constant there first.
 
-Current registered tags: `all`, `categories`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`, `dashboard`.
+Current registered tags: `all`, `categories`, `dashboard`, `label-defaults`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`.
 
 Use Mapster for entity-to-DTO mapping.
 
