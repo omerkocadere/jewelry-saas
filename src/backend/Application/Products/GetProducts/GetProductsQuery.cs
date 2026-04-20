@@ -43,9 +43,9 @@ internal sealed class GetProductsQueryHandler(
         // PreferredCurrency is read fresh from the DB so currency changes take effect immediately.
         var displayCurrency = currentUser.TenantId.HasValue
             ? await context
-                .Tenants.AsNoTracking()
-                .Where(t => t.Id == currentUser.TenantId.Value)
-                .Select(t => (DisplayCurrency?)t.PreferredCurrency)
+                .TenantSettings.AsNoTracking()
+                .Where(s => s.TenantId == currentUser.TenantId.Value)
+                .Select(s => (DisplayCurrency?)s.PreferredCurrency)
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? DisplayCurrency.TRY
             : DisplayCurrency.TRY;

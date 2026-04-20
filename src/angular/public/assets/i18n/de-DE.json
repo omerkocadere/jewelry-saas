@@ -418,6 +418,8 @@
   "labels.sheetThermal": "Thermisch (Einzeln)",
   "labels.typeFlag": "Fahne",
   "labels.typeRfid": "RFID",
+  "labels.saveAsDefault": "Als Standard festlegen",
+  "labels.defaultsSaved": "Standard-Etiketteneinstellungen gespeichert.",
 
   "storeList.columnName": "Filialname",
   "storeList.confirmDelete": "Möchten Sie die Filiale \"{{name}}\" wirklich löschen?",

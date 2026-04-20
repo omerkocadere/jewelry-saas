@@ -33,9 +33,9 @@ public partial class GetExchangeRateStatusQueryHandler(
 
         var displayCurrency = currentUser.TenantId.HasValue
             ? await dbContext
-                .Tenants.AsNoTracking()
-                .Where(t => t.Id == currentUser.TenantId.Value)
-                .Select(t => (DisplayCurrency?)t.PreferredCurrency)
+                .TenantSettings.AsNoTracking()
+                .Where(s => s.TenantId == currentUser.TenantId.Value)
+                .Select(s => (DisplayCurrency?)s.PreferredCurrency)
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? DisplayCurrency.TRY
             : DisplayCurrency.TRY;

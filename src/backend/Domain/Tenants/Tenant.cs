@@ -13,18 +13,17 @@ public class Tenant : FullAuditableEntity<int>
     public string? Description { get; set; }
     public string? ContactEmail { get; set; }
     public string? ContactPhone { get; set; }
-    public bool AllowPublicProducts { get; set; } = true;
     public string? LogoImageKey { get; set; }
-
-    /// <summary>
-    /// The currency in which prices are displayed to this tenant's users.
-    /// Internal prices are always stored/calculated in TRY; this drives the display conversion.
-    /// </summary>
-    public DisplayCurrency PreferredCurrency { get; set; } = DisplayCurrency.TRY;
 
     // ============================================================
     // Navigation Properties
     // ============================================================
+
+    /// <summary>
+    /// Tenant-level settings (display currency, public access, label defaults, etc.).
+    /// One-to-one — every tenant has exactly one settings row.
+    /// </summary>
+    public virtual TenantSettings Settings { get; set; } = null!;
 
     /// <summary>
     /// Users belonging to this tenant.

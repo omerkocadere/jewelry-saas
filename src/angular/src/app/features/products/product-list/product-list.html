@@ -9,7 +9,7 @@
           icon="pi pi-tag"
           [label]="t('labels.printLabels')"
           severity="secondary"
-          (onClick)="showLabelDialog.set(true)"
+          (onClick)="openLabelDialog()"
         />
         <p-button
           [label]="t('productList.newProduct')"
@@ -182,7 +182,7 @@
               [label]="t('labels.printLabels')"
               severity="primary"
               size="small"
-              (onClick)="showLabelDialog.set(true)"
+              (onClick)="openLabelDialog()"
             />
           }
         </div>
@@ -678,20 +678,38 @@
       </div>
 
       <ng-template #footer>
-        <p-button
-          [label]="t('common.cancel')"
-          severity="secondary"
-          [text]="true"
-          [disabled]="labelLoading()"
-          (onClick)="showLabelDialog.set(false)"
-        />
-        <p-button
-          icon="pi pi-download"
-          [label]="t('labels.generate')"
-          [loading]="labelLoading()"
-          [disabled]="effectiveLabelCount() === 0"
-          (onClick)="generateLabels()"
-        />
+        <div class="flex w-full items-center justify-between">
+          @if (sessionStore.isTenantAdmin()) {
+            <p-button
+              icon="pi pi-save"
+              [label]="t('labels.saveAsDefault')"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [loading]="savingDefaults()"
+              [disabled]="savingDefaults() || labelLoading()"
+              (onClick)="saveAsDefault()"
+            />
+          } @else {
+            <span></span>
+          }
+          <div class="flex gap-2">
+            <p-button
+              [label]="t('common.cancel')"
+              severity="secondary"
+              [text]="true"
+              [disabled]="labelLoading() || savingDefaults()"
+              (onClick)="showLabelDialog.set(false)"
+            />
+            <p-button
+              icon="pi pi-download"
+              [label]="t('labels.generate')"
+              [loading]="labelLoading()"
+              [disabled]="labelLoading() || effectiveLabelCount() === 0"
+              (onClick)="generateLabels()"
+            />
+          </div>
+        </div>
       </ng-template>
     </p-dialog>
   }

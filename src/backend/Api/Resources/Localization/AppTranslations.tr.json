@@ -92,6 +92,8 @@
   "PropertyName.NewPassword": "Yeni Şifre",
   "PropertyName.PreferredLanguage": "Tercih Edilen Dil",
   "PropertyName.PreferredCurrency": "Fiyat Gösterim Para Birimi",
+  "PropertyName.DefaultLabelType": "Varsayılan Etiket Türü",
+  "PropertyName.DefaultLabelSheetSize": "Varsayılan Sayfa Boyutu",
 
   "PropertyName.Code": "Ürün Kodu",
   "PropertyName.CustomBarcode": "Özel Barkod",

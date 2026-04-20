@@ -78,7 +78,7 @@ public class ProductDto : ProductBaseDto
 
     /// <summary>
     /// Tenant's preferred display currency; drives which exchange rate is fetched for price calculation.
-    /// Projected via Mapster from <c>Product.Tenant.PreferredCurrency</c> (SQL JOIN, no extra round-trip).
+    /// Projected via Mapster from <c>Product.Tenant.Settings.PreferredCurrency</c> (SQL JOIN, no extra round-trip).
     /// Not serialized — consumed solely by query handlers calling
     /// <c>IExchangeRateService.GetDisplayRatesAsync</c>.
     /// </summary>
@@ -96,7 +96,7 @@ public class ProductDto : ProductBaseDto
 
     /// <summary>
     /// Whether the owning tenant has enabled public product pages.
-    /// Projected via Mapster from <c>Product.Tenant.AllowPublicProducts</c> (SQL JOIN, no extra round-trip).
+    /// Projected via Mapster from <c>Product.Tenant.Settings.AllowPublicProducts</c> (SQL JOIN, no extra round-trip).
     /// Not serialized — used by the scan query handler to guard anonymous access
     /// and to populate <see cref="AccessWarnings"/> for owners.
     /// </summary>

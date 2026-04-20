@@ -92,6 +92,8 @@
   "PropertyName.NewPassword": "Neues Passwort",
   "PropertyName.PreferredLanguage": "Bevorzugte Sprache",
   "PropertyName.PreferredCurrency": "Anzeigewährung",
+  "PropertyName.DefaultLabelType": "Standard-Etikettentyp",
+  "PropertyName.DefaultLabelSheetSize": "Standard-Seitengröße",
 
   "PropertyName.Code": "Produktcode",
   "PropertyName.CustomBarcode": "Benutzerdefinierter Barcode",

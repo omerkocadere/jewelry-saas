@@ -92,6 +92,8 @@
   "PropertyName.NewPassword": "New Password",
   "PropertyName.PreferredLanguage": "Preferred Language",
   "PropertyName.PreferredCurrency": "Display Currency",
+  "PropertyName.DefaultLabelType": "Default Label Type",
+  "PropertyName.DefaultLabelSheetSize": "Default Sheet Size",
 
   "PropertyName.Code": "Product Code",
   "PropertyName.CustomBarcode": "Custom Barcode",

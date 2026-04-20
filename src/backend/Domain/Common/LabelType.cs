@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Common;
+namespace KuyumSmart.Domain.Common;
 
 /// <summary>
 /// Physical label format for jewelry hang-tags.
@@ -12,8 +12,8 @@ public enum LabelType
     Flag,
 
     /// <summary>
-    /// RFID label: [Upper (QR+StoreName) / Lower (Code+optional purity/weight) | Tail] = 68 × 28 mm.
-    /// Two stacked 28 × 14 mm zones on the face; the tail houses the RFID chip (no-print zone).
+    /// RFID label: [Upper (QR+StoreName) / Lower (Code+optional purity/weight) | Tail] = 65 × 28 mm.
+    /// Two stacked zones on the face, each 25 mm wide × 14 mm tall; the tail houses the RFID chip (no-print zone).
     /// </summary>
     Rfid,
 }
