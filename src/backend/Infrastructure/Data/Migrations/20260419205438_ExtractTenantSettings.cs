@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false).Annotation("SqlServer:Identity", "1, 1"),
-                    AllowPublicProducts = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
+                    AllowPublicProducts = table.Column<bool>(type: "bit", nullable: false),
                     PreferredCurrency = table.Column<int>(type: "int", nullable: false, defaultValue: 1),
                     DefaultLabelType = table.Column<int>(type: "int", nullable: true),
                     DefaultLabelSheetSize = table.Column<int>(type: "int", nullable: true),
