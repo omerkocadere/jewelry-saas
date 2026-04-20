@@ -10,7 +10,7 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
-        builder.Property(t => t.Name).HasMaxLength(200).IsRequired();
+        builder.Property(t => t.Name).HasMaxLength(200);
         builder.Property(t => t.Description).HasMaxLength(1000);
         builder.Property(t => t.ContactEmail).HasMaxLength(255);
         builder.Property(t => t.ContactPhone).HasMaxLength(50);

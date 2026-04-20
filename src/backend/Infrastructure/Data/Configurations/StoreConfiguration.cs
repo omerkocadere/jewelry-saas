@@ -7,12 +7,12 @@ namespace KuyumSmart.Infrastructure.Data.Configurations;
 /// <summary>
 /// EF Core configuration for Store entity.
 /// </summary>
-public class StoreConfiguration : IEntityTypeConfiguration<Store>
+public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
 {
     public void Configure(EntityTypeBuilder<Store> builder)
     {
         // String properties
-        builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
+        builder.Property(s => s.Name).HasMaxLength(200);
         builder.Property(s => s.Description).HasMaxLength(1000);
 
         // NOTE: TenantId and IsDeleted indexes are added dynamically in ApplicationDbContext

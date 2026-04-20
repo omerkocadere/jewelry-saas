@@ -11,22 +11,17 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
 {
     public void Configure(EntityTypeBuilder<TenantSettings> builder)
     {
-        // AllowPublicProducts (master switch for public access)
-        // No HasDefaultValue — C# initializer (= true) handles the default.
+        // AllowPublicProducts — DO NOT add HasDefaultValue(true).
         // HasDefaultValue(true) on bool uses CLR default (false) as sentinel,
         // making it impossible to INSERT AllowPublicProducts = false.
-        builder.Property(s => s.AllowPublicProducts).IsRequired();
+        // C# initializer (= true) handles the default.
 
         // PreferredCurrency (None=0, TRY=1, USD=2, EUR=3)
+        // HasSentinel(None) required because CLR default (None) differs from SQL default (TRY).
         builder
             .Property(s => s.PreferredCurrency)
-            .IsRequired()
             .HasDefaultValue(DisplayCurrency.TRY)
             .HasSentinel(DisplayCurrency.None);
-
-        // Label defaults (nullable enum → int? in DB)
-        builder.Property(s => s.DefaultLabelType).HasConversion<int?>();
-        builder.Property(s => s.DefaultLabelSheetSize).HasConversion<int?>();
 
         // One-to-one with Tenant (unique FK constraint)
         builder.HasIndex(s => s.TenantId).IsUnique();
