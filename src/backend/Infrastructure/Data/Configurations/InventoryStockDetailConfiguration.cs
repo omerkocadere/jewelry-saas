@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public class InventoryStockDetailConfiguration : IEntityTypeConfiguration<InventoryStockDetail>
+public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration<InventoryStockDetail>
 {
     public void Configure(EntityTypeBuilder<InventoryStockDetail> builder)
     {

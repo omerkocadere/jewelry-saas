@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public class ProductCodeCounterConfiguration : IEntityTypeConfiguration<ProductCodeCounter>
+public sealed class ProductCodeCounterConfiguration : IEntityTypeConfiguration<ProductCodeCounter>
 {
     public void Configure(EntityTypeBuilder<ProductCodeCounter> builder)
     {
