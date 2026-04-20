@@ -374,6 +374,7 @@ export class ProductListComponent implements OnInit {
           this.labelLoading.set(false);
           this.showLabelDialog.set(false);
         },
+        error: () => this.labelLoading.set(false),
       });
   }
 
@@ -391,6 +392,7 @@ export class ProductListComponent implements OnInit {
           this.lookupService.refresh();
           this.savingDefaults.set(false);
         },
+        error: () => this.savingDefaults.set(false),
       });
   }
 

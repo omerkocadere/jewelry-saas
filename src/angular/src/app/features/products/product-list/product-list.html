@@ -687,7 +687,7 @@
               [outlined]="true"
               size="small"
               [loading]="savingDefaults()"
-              [disabled]="labelLoading()"
+              [disabled]="savingDefaults() || labelLoading()"
               (onClick)="saveAsDefault()"
             />
           } @else {
@@ -698,14 +698,14 @@
               [label]="t('common.cancel')"
               severity="secondary"
               [text]="true"
-              [disabled]="labelLoading()"
+              [disabled]="labelLoading() || savingDefaults()"
               (onClick)="showLabelDialog.set(false)"
             />
             <p-button
               icon="pi pi-download"
               [label]="t('labels.generate')"
               [loading]="labelLoading()"
-              [disabled]="effectiveLabelCount() === 0"
+              [disabled]="labelLoading() || effectiveLabelCount() === 0"
               (onClick)="generateLabels()"
             />
           </div>
