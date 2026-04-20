@@ -12,8 +12,7 @@ public sealed record GetInventoryStocksQuery
 }
 
 internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbContext)
-    : IQueryHandler<GetInventoryStocksQuery, PaginatedList<InventoryStockSummaryDto>>,
-        ITenantScoped
+    : IQueryHandler<GetInventoryStocksQuery, PaginatedList<InventoryStockSummaryDto>>
 {
     public async Task<Result<PaginatedList<InventoryStockSummaryDto>>> Handle(
         GetInventoryStocksQuery request,

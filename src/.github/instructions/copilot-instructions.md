@@ -187,13 +187,11 @@ public record GetProductQuery(int Id) : IRequest<Result<ProductDto>>;
 
 ### ITenantScoped
 
-When a command or query implements `ITenantScoped`, **its handler must also implement `ITenantScoped`**:
+Apply `ITenantScoped` only to the **command or query** — never to the handler. Pipeline behaviors (`TenantValidationBehaviour`, `CachingBehaviour`, `CacheInvalidationBehaviour`) check the request type at runtime; the handler marker has no effect.
 
 ```csharp
-// ✅ Both command and handler implement ITenantScoped
+// ✅ ITenantScoped on command only
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating { ... }
-
-internal sealed class CreateProductCommandHandler : ICommandHandler<CreateProductCommand, int>, ITenantScoped { ... }
 ```
 
 ### Validator Dependency Injection

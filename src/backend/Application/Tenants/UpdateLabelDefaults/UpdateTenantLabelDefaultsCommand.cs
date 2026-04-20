@@ -11,8 +11,7 @@ public sealed record UpdateTenantLabelDefaultsCommand(
 }
 
 internal sealed class UpdateTenantLabelDefaultsCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : ICommandHandler<UpdateTenantLabelDefaultsCommand>,
-        ITenantScoped
+    : ICommandHandler<UpdateTenantLabelDefaultsCommand>
 {
     public async Task<Result> Handle(UpdateTenantLabelDefaultsCommand request, CancellationToken cancellationToken)
     {
