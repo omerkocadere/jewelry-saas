@@ -55,7 +55,7 @@ Purity values for both gold and silver:
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------- |
 | `Karat8` (8), `Karat10` (10), `Karat14` (14), `Karat18` (18), `Karat22` (22), `Karat24` (24) | `Silver800` (800), `Silver835` (835), `Silver925` (925), `Silver999` (999) | `None` (0) |
 
-Each value has a corresponding fineness constant in `KaratFineness` (e.g. `Karat14Fineness = 0.585m`). These constants are **public** because `GetFineness()` cannot be translated to SQL — expression trees reference the constants directly.
+Each value has a corresponding fineness constant in `KaratFineness` (e.g. `Karat14Fineness = 0.585m`). These constants are EF LINQ-safe and can be referenced directly in expression trees. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` and must only be called after data is materialized.
 
 Cross-field validation enforces that gold karats are only used with `MetalType.Gold` and silver ayar values only with `MetalType.Silver`, via the `Karat.IsValidFor(MetalType)` extension method.
 
@@ -175,7 +175,7 @@ Price = round((Workmanship + Fineness) * NetWeight * MetalRate * (1 + ProfitMarg
 
 Where:
 
-- **Fineness** = `KaratFineness.GetFineness(Purity)` — runtime method, not a constant
+- **Fineness** = `Purity.GetFineness()` (`KaratExtensions`) — dictionary lookup; called after materialization, not inside EF LINQ
 - **MetalRate** = gold or silver gram rate already in the tenant's display currency (direct rate, no intermediate conversion)
 
 **FixedCost formula:**
@@ -215,7 +215,7 @@ When `OrderBy = "price"`, `GetProductsQuery` builds an EF LINQ expression tree t
 
 The expression uses:
 
-- **Flat ternary chains** over `Karat` enum values (not `GetFineness()` — the method is not SQL-translatable)
+- **Flat ternary chains** over `Karat` enum values (not `GetFineness()` — extension methods cannot be translated to SQL; `KaratFineness` const fields are used instead)
 - **Captured local `decimal` variables** as SQL parameters for `goldParam`, `silverParam`, `tryParam`, `usdParam`, `eurParam`
 - **Both pricing modes** in a single expression: GramBased branch computes the full formula, FixedCost branch multiplies by the appropriate conversion rate
 

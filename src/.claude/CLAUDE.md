@@ -85,6 +85,21 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 - `ISoftDeletable` — soft-delete contract (`IsDeleted`, `DeletedAt`, `DeletedBy`)
 - `IMayBelongToTenant` — optional tenant relationship
 
+### TenantSettings
+
+`TenantSettings` is a **dedicated table** with a 1:1 relationship to `Tenant` — every tenant has exactly one row. It holds all mutable tenant-level preferences:
+
+| Field                   | Type              | Description                                              |
+| ----------------------- | ----------------- | -------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access       |
+| `PreferredCurrency`     | `DisplayCurrency` | Display currency (prices stored in TRY, shown converted) |
+| `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation             |
+| `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation             |
+
+**Do not add settings columns to `Tenant` itself** — all new tenant preferences go in `TenantSettings`. Access via `dbContext.TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)`.
+
+The `/api/settings` endpoint group exposes `GET/PUT label-defaults` and `PUT currency` (all `TenantAdminPolicy`).
+
 ### Roles
 
 Defined in `Domain/Common/Roles.cs`, mirrored in `angular/src/app/core/constants/app-roles.ts`. Keep in sync.
@@ -221,6 +236,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
 Current registered tags: `all`, `categories`, `dashboard`, `label-defaults`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`.
 
+> For complete cache architecture, tag registry, invalidation patterns, and known gaps see **[docs/CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)**.
+
 Use Mapster for entity-to-DTO mapping.
 
 ### QueryableExtensions
@@ -277,7 +294,7 @@ var result = await dbContext.Products
 
 ### IApplicationDbContext — Available DbSets
 
-`Tenants`, `Products`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
+`Tenants`, `TenantSettings`, `Products`, `ProductCodeCounters`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `InventoryStocks`, `InventoryStockDetails`, `InventoryStockProductSnapshots`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
 
 ---
 
@@ -617,4 +634,4 @@ cd angular && npm run nswag
 
 ---
 
-**Last Updated:** April 2026 (rev 2) | **Target:** .NET 10 / C# 14 / Angular 21
+**Last Updated:** April 2026 (rev 3) | **Target:** .NET 10 / C# 14 / Angular 21

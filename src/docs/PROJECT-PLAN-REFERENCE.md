@@ -72,10 +72,11 @@
 
 ### Infrastructure
 
-| Service       | Configuration                                     |
-| ------------- | ------------------------------------------------- |
-| AWS S3        | Image storage (`product-images/` prefix)          |
-| Health Checks | `/healthz` (all checks), `/readyz` (ready-tagged) |
+| Service        | Configuration                                            |
+| -------------- | -------------------------------------------------------- |
+| AWS S3         | Image storage (`product-images/` prefix)                 |
+| AWS CloudFront | CDN image delivery (OAC, signed URLs, daily-snap expiry) |
+| Health Checks  | `/healthz` (all checks), `/readyz` (ready-tagged)        |
 
 ---
 
@@ -93,17 +94,6 @@
                                        │ Identity, etc. │
                                        └───────────────┘
 ```
-
-Dependencies flow **inward**: Api → Application → Domain. Infrastructure implements Application interfaces.
-
-### Layer READMEs
-
-Each layer has its own README with rules and conventions:
-
-- `backend/Domain/README.md`
-- `backend/Application/README.md`
-- `backend/Infrastructure/README.md`
-- `backend/Api/README.md`
 
 ---
 
@@ -198,15 +188,26 @@ Per-tenant category configuration (visibility, ordering). Unique constraint: `Te
 
 **Sentinel**: `None` (for FixedCost products)
 
-`KaratFineness` exposes fineness as `public const decimal` fields (EF LINQ-translatable). `GetFineness()` is runtime-only and **not SQL-translatable**.
+`KaratFineness` contains only EF LINQ-safe members: `public const decimal` fineness fields and `GoldKarats`/`SilverKarats` FrozenSets. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` — call them after materializing data, never inside EF LINQ expressions.
 
 ### Tenant Entity
 
 `Tenant` extends `FullAuditableEntity<int>`.
 
-Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `AllowPublicProducts` (default true), `LogoImageKey`, `PreferredCurrency` (DisplayCurrency, default TRY)
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`
 
-Navigation: `Users`, `Stores`, `Subscription` (1:1)
+Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
+
+### TenantSettings Entity
+
+`TenantSettings` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`. **Dedicated 1:1 table** — every tenant has exactly one row. All mutable tenant-level preferences live here (not on `Tenant`).
+
+| Field                   | Type                            | Description                                              |
+| ----------------------- | ------------------------------- | -------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access       |
+| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted) |
+| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation             |
+| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation             |
 
 ### Other Domain Entities
 
@@ -222,18 +223,6 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1)
 ---
 
 ## Application Layer
-
-### CQRS Interface Hierarchy
-
-Custom interfaces from `Application/Common/Interfaces/Messaging/` — **never use raw MediatR interfaces**.
-
-| Interface                                                      | Returns             |
-| -------------------------------------------------------------- | ------------------- |
-| `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>`       | `Result<TResponse>` |
-| `ICommand` / `ICommandHandler<TCommand>`                       | `Result`            |
-| `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
-
-**Convention**: Command/Query + Handler in the same file. Validator in a separate `{Command}Validator.cs` file.
 
 ### MediatR Pipeline Behaviors (Ordered)
 
@@ -325,7 +314,7 @@ Fetched **once per query** and reused across all items (no N+1).
 - Resizes **in parallel** to 4 variants: small (100px), medium (400px), large (800px), original
 - Converts all output to JPEG
 - Key pattern: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
-- Presigned URLs generated **server-side** via AWS SDK HMAC signing (no network call to AWS), then served to the client (configurable expiration: 5–1440 min, default 60)
+- Image URLs are **CloudFront Signed URLs** (daily-snap expiry: midnight UTC next day) — see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)
 
 ### ShortCodeService (Singleton)
 
@@ -363,7 +352,7 @@ Fetched **once per query** and reused across all items (no N+1).
 - **L1** (in-memory): 10 min local expiration (always active)
 - **L2** (distributed): 30 min expiration (active only when a distributed cache provider is registered — environment-dependent)
 - Tag-based invalidation
-- Tenant-scoped cache keys: `"t:{tenantId}:{tag}"`
+- Tenant-scoped cache keys: `"t:{tenantId}:{key}"` (both key and tag names prefixed)
 
 ### Configuration
 
@@ -417,13 +406,12 @@ Fetched **once per query** and reused across all items (no N+1).
 | **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                |
 | **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                           |
 | **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                             |
-| **Settings**               | `/api/settings`               | Currency preference update                                                                                          |
+| **Settings**               | `/api/settings`               | `GET/PUT label-defaults`, `PUT currency` (all `TenantAdminPolicy`)                                                  |
 | **Admin/Dashboard**        | `/api/admin/dashboard`        | SuperAdmin aggregated stats                                                                                         |
 | **Admin/Tenants**          | `/api/admin/tenants`          | Tenant CRUD + search (SuperAdmin)                                                                                   |
 | **Admin/CacheManagement**  | `/api/admin/cache`            | Tag-based cache invalidation (SuperAdmin)                                                                           |
 | **Admin/Impersonation**    | `/api/admin/impersonation`    | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                            |
 | **Admin/ShortCodes**       | `/api/admin/shortcodes`       | Encode/decode utilities (SuperAdmin)                                                                                |
-| **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                 |
 | **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                 |
 | **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                   |
 
@@ -476,7 +464,7 @@ angular/src/app/
 | Signal-based reactivity | `signal()`, `computed()`, `linkedSignal()` |
 | Functional DI           | `inject()` over constructor injection      |
 | Template separation     | `templateUrl: './component.html'`          |
-| Lazy loading            | `rxResource` for data fetching             |
+| Reactive data fetching  | `rxResource` for data loading              |
 | Translation             | `injectT()` → `t('key')` in templates      |
 
 > For i18n setup, language detection, `injectT()` internals, and backend localization pipeline, see [I18N-GUIDE.md](I18N-GUIDE.md).
@@ -559,7 +547,7 @@ Every product has a `PricingMode` that determines how its price is calculated:
 | `GramBased` | `(Workmanship + Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%)` |
 | `FixedCost` | `FixedCost × ConversionRate × (1 + ProfitMargin%)`                       |
 
-`GetProductsQuery` builds EF-translatable CASE/WHEN expressions to sort by price in SQL before pagination. `ScanProductQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, `FixedCostCurrency`, and `MetalRateProvider` for non-owner callers.
+`GetProductsQuery` builds EF-translatable CASE/WHEN expressions to sort by price in SQL before pagination. `ScanProductQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, and `MetalRateProvider`, and sets `FixedCostCurrency` to `None`, for non-owner callers.
 
 See [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md) for full domain model, enum values, karat-to-fineness constants, validator rules, and mode-transition logic.
 
@@ -584,7 +572,7 @@ product-images/{tenantId}/{productId}/{imageId}_{size}.jpg
 
 ### Image Access
 
-- Presigned URLs generated **server-side** via AWS SDK HMAC signing (no network call), then returned to the client. Configurable expiration (default 60 min, range 5–1440).
+- Images served via **CloudFront Signed URLs** (daily-snap expiry: midnight UTC next day); see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
 
 > For CloudFront signed URL architecture (CDN, private bucket via OAC, key rotation, deterministic daily-snap expiry), see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
 
@@ -676,7 +664,7 @@ IsDeleted=true (permanent, S3 images cleaned)
 A product is publicly accessible to **anonymous** visitors when **all** of:
 
 1. `Product.IsPublic == true`
-2. `Tenant.AllowPublicProducts == true`
+2. `Tenant.Settings.AllowPublicProducts == true` (checked via `TenantSettings`)
 3. `Product.State` is **Active** or **Sold**
 
 **Owners** (same TenantId) and **SuperAdmin** can always access their own products regardless of visibility flags. They receive `AccessWarnings` for:
@@ -756,7 +744,7 @@ See [IMPERSONATION.md](IMPERSONATION.md) for the full session lifecycle diagram,
 
 > Full reference: [CACHE-SYSTEM.md](CACHE-SYSTEM.md)
 
-HybridCache with L1 (in-memory, 10 min) + L2 (distributed, 30 min). Queries that implement `ICacheableQuery` are cached by `CachingBehaviour`; commands that implement `ICacheInvalidating` trigger tag-based invalidation via `CacheInvalidationBehaviour` on success. Tenant-scoped cache keys are automatically prefixed `"t:{tenantId}:{tag}"` — preventing cross-tenant cache leakage.
+HybridCache with L1 (in-memory, 10 min) + L2 (distributed, 30 min). Queries that implement `ICacheableQuery` are cached by `CachingBehaviour`; commands that implement `ICacheInvalidating` trigger tag-based invalidation via `CacheInvalidationBehaviour` on success. Tenant-scoped cache keys are automatically prefixed `"t:{tenantId}:"` (applied to both key names and tag names) — preventing cross-tenant cache leakage.
 
 See [CACHE-SYSTEM.md](CACHE-SYSTEM.md) for the full tag registry, per-query TTL table, entity-to-tag invalidation mapping, tenant isolation semantics, and known cache coherency gaps.
 

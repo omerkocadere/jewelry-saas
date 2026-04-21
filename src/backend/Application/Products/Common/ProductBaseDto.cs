@@ -52,7 +52,7 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Workmanship coefficient (işçilik katsayısı) added to the karat fineness constant
-    /// to form the total cost multiplier: <c>Cost = Workmanship + KaratFineness.GetFineness(Purity)</c>.
+    /// to form the total cost multiplier: <c>Cost = Workmanship + Purity.GetFineness()</c>.
     /// Used only for <see cref="PricingMode.GramBased"/> products.
     /// <c>null</c> for <see cref="PricingMode.FixedCost"/> products.
     /// <b>Confidential:</b> nulled for non-owner callers on the public short-code endpoint to

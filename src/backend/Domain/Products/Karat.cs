@@ -47,25 +47,22 @@ public enum Karat
     Silver999 = 999,
 }
 
-/// <summary>
-/// Purity-to-fineness helpers and metal-group membership.
-/// Constants are public for use in EF LINQ expression trees — <see cref="GetFineness"/> cannot be translated to SQL.
-/// </summary>
+/// <summary>Fineness constants and metal-group sets for <see cref="Karat"/>. Safe to use in EF queries.</summary>
 public static class KaratFineness
 {
-    // ── EF LINQ constants ─────────────────────────────────────────────────────────
+    // ── EF LINQ constants (inlined by the compiler — always SQL-translatable) ─────
     public const decimal Karat8Fineness = 0.333m;
     public const decimal Karat10Fineness = 0.417m;
     public const decimal Karat14Fineness = 0.585m;
     public const decimal Karat18Fineness = 0.750m;
-    public const decimal Karat22Fineness = 0.916m;
-    public const decimal Karat24Fineness = 0.999m;
+    public const decimal Karat22Fineness = 0.916m; // Jewelry hallmark standard (916‰) — not the mathematical fraction 22/24 = 0.9166…
+    public const decimal Karat24Fineness = 0.999m; // Same numeric value as Silver999Fineness (both 99.9% pure) — intentional, distinct symbols.
     public const decimal Silver800Fineness = 0.800m;
     public const decimal Silver835Fineness = 0.835m;
     public const decimal Silver925Fineness = 0.925m;
-    public const decimal Silver999Fineness = 0.999m;
+    public const decimal Silver999Fineness = 0.999m; // Same numeric value as Karat24Fineness (both 99.9% pure) — intentional, distinct symbols.
 
-    // ── Metal-group sets ──────────────────────────────────────────────────────────
+    // ── Metal-group sets (usable in EF via .Contains()) ──────────────────────────
     public static readonly FrozenSet<Karat> GoldKarats = FrozenSet.Create(
         Karat.Karat8,
         Karat.Karat10,
@@ -81,45 +78,48 @@ public static class KaratFineness
         Karat.Silver925,
         Karat.Silver999
     );
+}
 
-    // ── Runtime fineness lookup ───────────────────────────────────────────────────
+/// <summary>Runtime helpers for <see cref="Karat"/>. Do not use inside EF queries.</summary>
+public static class KaratExtensions
+{
     private static readonly FrozenDictionary<Karat, decimal> FinenessByKarat = new Dictionary<Karat, decimal>
     {
-        [Karat.Karat8] = Karat8Fineness,
-        [Karat.Karat10] = Karat10Fineness,
-        [Karat.Karat14] = Karat14Fineness,
-        [Karat.Karat18] = Karat18Fineness,
-        [Karat.Karat22] = Karat22Fineness,
-        [Karat.Karat24] = Karat24Fineness,
-        [Karat.Silver800] = Silver800Fineness,
-        [Karat.Silver835] = Silver835Fineness,
-        [Karat.Silver925] = Silver925Fineness,
-        [Karat.Silver999] = Silver999Fineness,
+        [Karat.Karat8] = KaratFineness.Karat8Fineness,
+        [Karat.Karat10] = KaratFineness.Karat10Fineness,
+        [Karat.Karat14] = KaratFineness.Karat14Fineness,
+        [Karat.Karat18] = KaratFineness.Karat18Fineness,
+        [Karat.Karat22] = KaratFineness.Karat22Fineness,
+        [Karat.Karat24] = KaratFineness.Karat24Fineness,
+        [Karat.Silver800] = KaratFineness.Silver800Fineness,
+        [Karat.Silver835] = KaratFineness.Silver835Fineness,
+        [Karat.Silver925] = KaratFineness.Silver925Fineness,
+        [Karat.Silver999] = KaratFineness.Silver999Fineness,
     }.ToFrozenDictionary();
 
-    public static decimal GetFineness(Karat karat)
+    /// <summary>Returns the fineness coefficient for this karat (e.g. 0.585 for 14K).</summary>
+    public static decimal GetFineness(this Karat karat)
     {
         if (!FinenessByKarat.TryGetValue(karat, out var fineness))
             throw new ArgumentException($"Unknown karat: {karat}", nameof(karat));
         return fineness;
     }
 
-    public static int GetFinenessMark(Karat karat) => (int)Math.Round(GetFineness(karat) * 1000);
-
-    public static IEnumerable<Karat> GetAllKarats() => GoldKarats.Concat(SilverKarats).OrderBy(k => (int)k);
-
-    public static string GetDisplayString(Karat karat)
+    /// <summary>Returns a human-readable display string (e.g. "14K (585)" for gold, "925" for silver).</summary>
+    public static string GetDisplayString(this Karat karat)
     {
         if (karat == Karat.None)
             return string.Empty;
-        return GoldKarats.Contains(karat) ? $"{(int)karat}K ({GetFinenessMark(karat)})" : $"{GetFinenessMark(karat)}";
+        var mark = (int)Math.Round(karat.GetFineness() * 1000);
+        return KaratFineness.GoldKarats.Contains(karat) ? $"{(int)karat}K ({mark})" : $"{mark}";
     }
 
+    /// <summary>Returns true when this purity value is valid for the given metal type.</summary>
     public static bool IsValidFor(this Karat purity, MetalType metalType) =>
         metalType switch
         {
-            MetalType.Gold => GoldKarats.Contains(purity),
-            MetalType.Silver => SilverKarats.Contains(purity),
+            MetalType.Gold => KaratFineness.GoldKarats.Contains(purity),
+            MetalType.Silver => KaratFineness.SilverKarats.Contains(purity),
             _ => false,
         };
 }

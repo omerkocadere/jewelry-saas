@@ -1,6 +1,6 @@
 ---
 name: ok-opus
-model: Claude Opus 4.6 (copilot)
+model: Claude Opus 4.7 (copilot)
 ---
 
 Make sure the code applies the latest syntax and best practices for .NET 10, C# 14, and Angular v21.

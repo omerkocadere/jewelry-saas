@@ -85,6 +85,21 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 - `ISoftDeletable` — soft-delete contract (`IsDeleted`, `DeletedAt`, `DeletedBy`)
 - `IMayBelongToTenant` — optional tenant relationship
 
+### TenantSettings
+
+`TenantSettings` is a **dedicated table** with a 1:1 relationship to `Tenant` — every tenant has exactly one row. It holds all mutable tenant-level preferences:
+
+| Field                   | Type              | Description                                              |
+| ----------------------- | ----------------- | -------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access       |
+| `PreferredCurrency`     | `DisplayCurrency` | Display currency (prices stored in TRY, shown converted) |
+| `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation             |
+| `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation             |
+
+**Do not add settings columns to `Tenant` itself** — all new tenant preferences go in `TenantSettings`. Access via `dbContext.TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)`.
+
+The `/api/settings` endpoint group exposes `GET/PUT label-defaults` and `PUT currency` (all `TenantAdminPolicy`).
+
 ### Roles
 
 Defined in `Domain/Common/Roles.cs`, mirrored in `angular/src/app/core/constants/app-roles.ts`. Keep in sync.
@@ -221,6 +236,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
 Current registered tags: `all`, `categories`, `dashboard`, `label-defaults`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`.
 
+> For complete cache architecture, tag registry, invalidation patterns, and known gaps see **[docs/CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)**.
+
 Use Mapster for entity-to-DTO mapping.
 
 ### QueryableExtensions
@@ -277,7 +294,7 @@ var result = await dbContext.Products
 
 ### IApplicationDbContext — Available DbSets
 
-`Tenants`, `Products`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
+`Tenants`, `TenantSettings`, `Products`, `ProductCodeCounters`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `InventoryStocks`, `InventoryStockDetails`, `InventoryStockProductSnapshots`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
 
 ---
 
@@ -367,6 +384,8 @@ groupBuilder.MapPost(CreateProduct).RequireAuthorization(p => p.RequireRole("Ten
 ### Endpoint Routing Convention
 
 `EndpointGroupBase` subclass name → URL prefix: class `Products` → `api/products`. Override `GroupName` only if the URL must differ from the class name.
+
+> **`[FromForm]` endpoints** must call `.DisableAntiforgery()` — CSRF is handled by `SameSite` cookies + CORS origin validation, not antiforgery tokens.
 
 ### Global Extensions (Program.cs)
 
@@ -619,4 +638,19 @@ cd angular && npm run nswag
 
 ---
 
-**Last Updated:** April 2026 (rev 2) | **Target:** .NET 10 / C# 14 / Angular 21
+**Last Updated:** April 2026 (rev 3) | **Target:** .NET 10 / C# 14 / Angular 21
+
+## Documentation Reference
+
+Deep-dive docs live in `docs/`. Prefer linking over duplicating:
+
+| Doc                                                                      | Covers                                                                                                            |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)           | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
+| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                               | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
+| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                             | UI tokens, component patterns, error/empty state standards                                                        |
+| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                 | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md) | Plans, access levels, billing lifecycle                                                                           |
+| [IMPERSONATION.md](../docs/IMPERSONATION.md)                             | SuperAdmin impersonation flow and session semantics                                                               |
+| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                   | Transloco setup, pluralization, lazy loading                                                                      |
+| [FIXED-PRICE-PRICING-MODE.md](../docs/FIXED-PRICE-PRICING-MODE.md)       | FixedCost pricing mode details                                                                                    |

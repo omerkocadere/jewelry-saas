@@ -99,7 +99,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// Profit margin percentage applied to the product.
     /// Must be greater than 0.
     /// Example: 15.00 means 15% markup.
-    /// GramBased: Price = (Workmanship + KaratFineness.GetFineness(Purity)) * NetWeight * MetalRate * (1 + ProfitMargin/100)
+    /// GramBased: Price = (Workmanship + Purity.GetFineness()) * NetWeight * MetalRate * (1 + ProfitMargin/100)
     /// FixedCost: Price = FixedCost * (1 + ProfitMargin/100)
     /// </summary>
     public decimal ProfitMargin { get; set; }

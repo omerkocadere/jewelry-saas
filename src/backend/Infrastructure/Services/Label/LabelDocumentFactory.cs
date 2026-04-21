@@ -178,7 +178,7 @@ public static class LabelDocumentFactory
 
     private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
 
-    private static string FormatPurity(Karat purity) => KaratFineness.GetDisplayString(purity);
+    private static string FormatPurity(Karat purity) => purity.GetDisplayString();
 
     private static string Truncate(string? value, int maxLength) =>
         string.IsNullOrEmpty(value) ? string.Empty : value[..Math.Min(value.Length, maxLength)];
