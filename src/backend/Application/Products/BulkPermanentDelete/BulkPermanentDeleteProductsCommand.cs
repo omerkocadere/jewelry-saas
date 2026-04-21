@@ -21,7 +21,9 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
     {
         // Load all products that are in trash and match the requested IDs.
         // Products in trash have State == Deleted but IsDeleted == false,
-        // so they pass the soft-delete filter naturally. Global tenant filter provides isolation.
+        // so they pass the soft-delete filter naturally.
+        // For TenantAdmin: global tenant filter scopes results to their own tenant.
+        // For SuperAdmin (no impersonation): filter is bypassed — IDs are used as the isolation boundary.
         // Note: RemoveRange is intercepted by SoftDeleteInterceptor → sets IsDeleted=true (row stays in DB).
         var products = await context
             .Products.Include(p => p.Images)

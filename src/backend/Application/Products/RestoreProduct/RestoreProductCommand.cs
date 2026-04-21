@@ -29,7 +29,9 @@ internal sealed class RestoreProductCommandHandler(
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
-        // Query only products in Deleted state - global filters ensure tenant isolation
+        // Query only products in Deleted state.
+        // For TenantAdmin: global tenant filter scopes results to their own tenant.
+        // For SuperAdmin (no impersonation): filter is bypassed — the product ID is the isolation boundary.
         var product = await context
             .Products.Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
             .FirstOrDefaultAsync(cancellationToken);

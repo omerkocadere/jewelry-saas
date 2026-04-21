@@ -24,12 +24,12 @@ public sealed class TenantValidationBehaviour<TRequest, TResponse>(ICurrentUser 
             return await next(cancellationToken);
         }
 
-        // SuperAdmin must impersonate a tenant to perform tenant-scoped operations.
-        // Bypassing this check would break TenantId!.Value guarantees in handlers
-        // and risk cross-tenant data leaks via EF Core query filters.
         var tenantId = currentUser.TenantId;
 
-        if (!tenantId.HasValue)
+        // SuperAdmin bypasses the TenantId requirement: they operate across tenants by design.
+        // Each handler is responsible for its own SuperAdmin isolation — explicit guards,
+        // per-entity TenantId derivation, or EF filter bypass with ID-based boundaries.
+        if (!tenantId.HasValue && !currentUser.IsSuperAdmin)
         {
             return (TResponse)TResponse.CreateFailure(TenantErrors.MissingContext);
         }
