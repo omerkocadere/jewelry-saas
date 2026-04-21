@@ -62,7 +62,7 @@ public static class KaratFineness
     public const decimal Silver925Fineness = 0.925m;
     public const decimal Silver999Fineness = 0.999m; // Same numeric value as Karat24Fineness (both 99.9% pure) — intentional, distinct symbols.
 
-    // ── Metal-group sets (usable in EF via .Contains()) ──────────────────────────
+    // ── Metal-group sets ──────────────────────────────────────────────────────────
     public static readonly FrozenSet<Karat> GoldKarats = FrozenSet.Create(
         Karat.Karat8,
         Karat.Karat10,
