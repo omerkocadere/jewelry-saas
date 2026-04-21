@@ -9,8 +9,7 @@ namespace KuyumSmart.Application.Tenants.UpdateCurrency;
 public sealed record UpdateTenantCurrencyCommand(DisplayCurrency Currency) : ICommand, ITenantScoped;
 
 public class UpdateTenantCurrencyCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
-    : ICommandHandler<UpdateTenantCurrencyCommand>,
-        ITenantScoped
+    : ICommandHandler<UpdateTenantCurrencyCommand>
 {
     public async Task<Result> Handle(UpdateTenantCurrencyCommand request, CancellationToken cancellationToken)
     {

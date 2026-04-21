@@ -18,7 +18,7 @@ public sealed record GetInventoryScanProductsQuery
 internal sealed class GetInventoryScanProductsQueryHandler(
     IApplicationDbContext dbContext,
     ICloudFrontSigningService cfSigningService
-) : IQueryHandler<GetInventoryScanProductsQuery, PaginatedList<InventoryProductDto>>, ITenantScoped
+) : IQueryHandler<GetInventoryScanProductsQuery, PaginatedList<InventoryProductDto>>
 {
     public async Task<Result<PaginatedList<InventoryProductDto>>> Handle(
         GetInventoryScanProductsQuery request,

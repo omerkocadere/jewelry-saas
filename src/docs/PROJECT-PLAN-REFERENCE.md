@@ -1,8 +1,8 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: April 4, 2026
+**Last Updated**: April 21, 2026
 
-> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [IMPERSONATION.md](IMPERSONATION.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
+> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
 ---
 
@@ -72,10 +72,11 @@
 
 ### Infrastructure
 
-| Service       | Configuration                                     |
-| ------------- | ------------------------------------------------- |
-| AWS S3        | Image storage (`product-images/` prefix)          |
-| Health Checks | `/healthz` (all checks), `/readyz` (ready-tagged) |
+| Service        | Configuration                                            |
+| -------------- | -------------------------------------------------------- |
+| AWS S3         | Image storage (`product-images/` prefix)                 |
+| AWS CloudFront | CDN image delivery (OAC, signed URLs, daily-snap expiry) |
+| Health Checks  | `/healthz` (all checks), `/readyz` (ready-tagged)        |
 
 ---
 
@@ -93,17 +94,6 @@
                                        │ Identity, etc. │
                                        └───────────────┘
 ```
-
-Dependencies flow **inward**: Api → Application → Domain. Infrastructure implements Application interfaces.
-
-### Layer READMEs
-
-Each layer has its own README with rules and conventions:
-
-- `backend/Domain/README.md`
-- `backend/Application/README.md`
-- `backend/Infrastructure/README.md`
-- `backend/Api/README.md`
 
 ---
 
@@ -198,15 +188,26 @@ Per-tenant category configuration (visibility, ordering). Unique constraint: `Te
 
 **Sentinel**: `None` (for FixedCost products)
 
-`KaratFineness` exposes fineness as `public const decimal` fields (EF LINQ-translatable). `GetFineness()` is runtime-only and **not SQL-translatable**.
+`KaratFineness` contains only EF LINQ-safe members: `public const decimal` fineness fields and `GoldKarats`/`SilverKarats` FrozenSets. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` — call them after materializing data, never inside EF LINQ expressions.
 
 ### Tenant Entity
 
 `Tenant` extends `FullAuditableEntity<int>`.
 
-Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `AllowPublicProducts` (default true), `LogoImageKey`, `PreferredCurrency` (DisplayCurrency, default TRY)
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`
 
-Navigation: `Users`, `Stores`, `Subscription` (1:1)
+Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
+
+### TenantSettings Entity
+
+`TenantSettings` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`. **Dedicated 1:1 table** — every tenant has exactly one row. All mutable tenant-level preferences live here (not on `Tenant`).
+
+| Field                   | Type                            | Description                                              |
+| ----------------------- | ------------------------------- | -------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access       |
+| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted) |
+| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation             |
+| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation             |
 
 ### Other Domain Entities
 
@@ -222,18 +223,6 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1)
 ---
 
 ## Application Layer
-
-### CQRS Interface Hierarchy
-
-Custom interfaces from `Application/Common/Interfaces/Messaging/` — **never use raw MediatR interfaces**.
-
-| Interface                                                      | Returns             |
-| -------------------------------------------------------------- | ------------------- |
-| `IQuery<TResponse>` / `IQueryHandler<TQuery, TResponse>`       | `Result<TResponse>` |
-| `ICommand` / `ICommandHandler<TCommand>`                       | `Result`            |
-| `ICommand<TResponse>` / `ICommandHandler<TCommand, TResponse>` | `Result<TResponse>` |
-
-**Convention**: Command/Query + Handler in the same file. Validator in a separate `{Command}Validator.cs` file.
 
 ### MediatR Pipeline Behaviors (Ordered)
 
@@ -325,7 +314,7 @@ Fetched **once per query** and reused across all items (no N+1).
 - Resizes **in parallel** to 4 variants: small (100px), medium (400px), large (800px), original
 - Converts all output to JPEG
 - Key pattern: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
-- Presigned URLs generated **server-side** via AWS SDK HMAC signing (no network call to AWS), then served to the client (configurable expiration: 5–1440 min, default 60)
+- Image URLs are **CloudFront Signed URLs** (daily-snap expiry: midnight UTC next day) — see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)
 
 ### ShortCodeService (Singleton)
 
@@ -363,7 +352,7 @@ Fetched **once per query** and reused across all items (no N+1).
 - **L1** (in-memory): 10 min local expiration (always active)
 - **L2** (distributed): 30 min expiration (active only when a distributed cache provider is registered — environment-dependent)
 - Tag-based invalidation
-- Tenant-scoped cache keys: `"t:{tenantId}:{tag}"`
+- Tenant-scoped cache keys: `"t:{tenantId}:{key}"` (both key and tag names prefixed)
 
 ### Configuration
 
@@ -409,21 +398,22 @@ Fetched **once per query** and reused across all items (no N+1).
 
 ### Other Endpoint Groups
 
-| Group                      | Prefix                        | Key Endpoints                                                                                     |
-| -------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                               |
-| **Users**                  | `/api/users`                  | Register, login, profile, CRUD by admin                                                           |
-| **Subscriptions**          | `/api/subscriptions`          | Get by tenant, usage, create, record payment                                                      |
-| **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                              |
-| **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                         |
-| **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                           |
-| **Settings**               | `/api/settings`               | Currency preference update                                                                        |
-| **Admin/Dashboard**        | `/api/admin/dashboard`        | SuperAdmin aggregated stats                                                                       |
-| **Admin/Tenants**          | `/api/admin/tenants`          | Tenant CRUD + search (SuperAdmin)                                                                 |
-| **Admin/CacheManagement**  | `/api/admin/cache`            | Tag-based cache invalidation (SuperAdmin)                                                         |
-| **Admin/Impersonation**    | `/api/admin/impersonation`    | Impersonate/exit (SuperAdmin)                                                                     |
-| **Admin/ShortCodes**       | `/api/admin/shortcodes`       | Encode/decode utilities (SuperAdmin)                                                              |
-| **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users) |
+| Group                      | Prefix                        | Key Endpoints                                                                                                       |
+| -------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                                                 |
+| **Users**                  | `/api/users`                  | Register, login, profile, CRUD by admin                                                                             |
+| **Subscriptions**          | `/api/subscriptions`          | Get by tenant, usage, create, record payment — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
+| **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                |
+| **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                           |
+| **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                             |
+| **Settings**               | `/api/settings`               | `GET/PUT label-defaults`, `PUT currency` (all `TenantAdminPolicy`)                                                  |
+| **Admin/Dashboard**        | `/api/admin/dashboard`        | SuperAdmin aggregated stats                                                                                         |
+| **Admin/Tenants**          | `/api/admin/tenants`          | Tenant CRUD + search (SuperAdmin)                                                                                   |
+| **Admin/CacheManagement**  | `/api/admin/cache`            | Tag-based cache invalidation (SuperAdmin)                                                                           |
+| **Admin/Impersonation**    | `/api/admin/impersonation`    | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                            |
+| **Admin/ShortCodes**       | `/api/admin/shortcodes`       | Encode/decode utilities (SuperAdmin)                                                                                |
+| **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                 |
+| **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                   |
 
 ### Endpoint Conventions
 
@@ -474,8 +464,16 @@ angular/src/app/
 | Signal-based reactivity | `signal()`, `computed()`, `linkedSignal()` |
 | Functional DI           | `inject()` over constructor injection      |
 | Template separation     | `templateUrl: './component.html'`          |
-| Lazy loading            | `rxResource` for data fetching             |
+| Reactive data fetching  | `rxResource` for data loading              |
 | Translation             | `injectT()` → `t('key')` in templates      |
+
+> For i18n setup, language detection, `injectT()` internals, and backend localization pipeline, see [I18N-GUIDE.md](I18N-GUIDE.md).
+
+> For design tokens, component patterns, page layout, error/empty state standards, and styling conventions, see [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
+
+> For cross-tab authentication sync (`BroadcastChannel` API, login/logout/impersonation propagation), see [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md).
+
+> For PWA setup (manifest-only approach, icon set, why Service Worker is not used), see [PWA-SETUP.md](PWA-SETUP.md).
 
 ### Routes
 
@@ -534,38 +532,24 @@ cd angular && npm run nswag
 
 > **Never edit** `angular/src/app/core/api/api-client.ts` — it is regenerated by NSwag.
 
+> For NSwag configuration, client architecture (13 generated services, tag → client mapping, operation naming), see [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md).
+
 ---
 
 ## Pricing System
 
-### GramBased Products
+> Full reference: [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md)
 
-```
-Price = (Workmanship + Purity.Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%)
-```
+Every product has a `PricingMode` that determines how its price is calculated:
 
-- `MetalType`: Gold (`XAU_TRY` gram rate) or Silver (`XAG_TRY` gram rate)
-- `Workmanship`: coefficient (0 to <100)
-- `NetWeight`: billable weight in grams
-- `Purity`: Karat enum → fineness decimal
+| Mode        | Formula                                                                  |
+| ----------- | ------------------------------------------------------------------------ |
+| `GramBased` | `(Workmanship + Fineness) × NetWeight × MetalRate × (1 + ProfitMargin%)` |
+| `FixedCost` | `FixedCost × ConversionRate × (1 + ProfitMargin%)`                       |
 
-### FixedCost Products
+`GetProductsQuery` builds EF-translatable CASE/WHEN expressions to sort by price in SQL before pagination. `ScanProductQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, and `MetalRateProvider`, and sets `FixedCostCurrency` to `None`, for non-owner callers.
 
-```
-Price = FixedCost × (1 + ProfitMargin%)
-```
-
-- `FixedCost`: snapshot cost at creation
-- `FixedCostCurrency`: USD, EUR, or TRY
-- Conversion to display currency uses live fiat rates
-
-### SQL-Side Price Sorting
-
-`GetProductsQuery` builds EF-translatable CASE/WHEN expressions with `KaratFineness` constants. Both pricing modes are sorted in SQL before pagination. Post-enrichment calculates display prices with live rates.
-
-### Cost Structure Hiding
-
-`ScanProductQuery` nulls `ProfitMargin`, `Workmanship`, `FixedCost`, `FixedCostCurrency`, and `MetalRateProvider` for non-owner callers.
+See [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md) for full domain model, enum values, karat-to-fineness constants, validator rules, and mode-transition logic.
 
 ---
 
@@ -588,7 +572,9 @@ product-images/{tenantId}/{productId}/{imageId}_{size}.jpg
 
 ### Image Access
 
-- Presigned URLs generated **server-side** via AWS SDK HMAC signing (no network call), then returned to the client. Configurable expiration (default 60 min, range 5–1440).
+- Images served via **CloudFront Signed URLs** (daily-snap expiry: midnight UTC next day); see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
+
+> For CloudFront signed URL architecture (CDN, private bucket via OAC, key rotation, deterministic daily-snap expiry), see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
 
 ### Image Ordering (Update Flow)
 
@@ -678,7 +664,7 @@ IsDeleted=true (permanent, S3 images cleaned)
 A product is publicly accessible to **anonymous** visitors when **all** of:
 
 1. `Product.IsPublic == true`
-2. `Tenant.AllowPublicProducts == true`
+2. `Tenant.Settings.AllowPublicProducts == true` (checked via `TenantSettings`)
 3. `Product.State` is **Active** or **Sold**
 
 **Owners** (same TenantId) and **SuperAdmin** can always access their own products regardless of visibility flags. They receive `AccessWarnings` for:
@@ -720,34 +706,17 @@ TenantFilter:  WHERE (CurrentTenantId IS NULL) OR (TenantId = CurrentTenantId)
 
 ### Cache Isolation
 
-Cache keys are automatically prefixed: `"t:{tenantId}:{tag}"` — preventing cross-tenant cache leakage.
+> For tenant cache key isolation semantics and the full tag registry, see [Caching Strategy](#caching-strategy) and [CACHE-SYSTEM.md](CACHE-SYSTEM.md).
 
 ---
 
 ## Authentication & Security
 
-### Cookie Authentication
+> Full reference: [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md)
 
-| Setting             | Value                                                   |
-| ------------------- | ------------------------------------------------------- |
-| Cookie name         | `.KuyumSmart.Auth`                                      |
-| Expiration          | **7 days** sliding                                      |
-| SameSite            | `Lax` (prod) / `None` (dev)                             |
-| Secure              | Always                                                  |
-| HttpOnly            | true (default)                                          |
-| SecurityStamp check | Every 5 minutes (password/role changes revoke sessions) |
+KuyumSmart uses **HttpOnly cookie-based authentication** (ASP.NET Core Identity, `?useCookies=true`). The cookie `.KuyumSmart.Auth` has a 7-day sliding expiration — active users are never forced to re-login. SecurityStamp is revalidated every 5 minutes, so password and role changes propagate to all sessions within that window.
 
-Active users are **never** forced to re-authenticate (sliding expiration resets on each request in the second half of the window). This is standard for B2B SaaS (Notion, GitHub, Figma pattern).
-
-### Identity Configuration
-
-- Login: `POST /identity/login?useCookies=true`
-- Password policy: digit + lowercase + uppercase + special character, min 6 chars
-- Lockout: 5 attempts → 5 min lockout
-- Email confirmation: disabled (requires SMTP setup)
-- Roles: `SuperAdmin`, `TenantAdmin`, `TenantStaff`
-
-### Authorization Policies
+**Authorization policies:**
 
 | Policy                          | Required Role             |
 | ------------------------------- | ------------------------- |
@@ -755,87 +724,59 @@ Active users are **never** forced to re-authenticate (sliding expiration resets 
 | `TenantAdminPolicy`             | TenantAdmin               |
 | `TenantAdminOrSuperAdminPolicy` | TenantAdmin or SuperAdmin |
 
-### CSRF Protection
+CSRF is mitigated via `SameSite=Lax` cookies + CORS origin validation (`DisableAntiforgery()` on `[FromForm]` endpoints).
 
-`[FromForm]` endpoints use `DisableAntiforgery()`. CSRF is mitigated via `SameSite=Lax` cookies + CORS origin validation.
+See [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) for full cookie configuration, SecurityStamp internals, claim structure, and dev/prod `SameSite` differences.
 
 ---
 
 ## Impersonation
 
-SuperAdmin can temporarily authenticate as any tenant user for support/debugging.
+> Full reference: [IMPERSONATION.md](IMPERSONATION.md)
 
-### How It Works
+SuperAdmin can temporarily authenticate as any tenant user for support/debugging. `POST /api/admin/impersonation/{userId}` sets the impersonated user's auth cookie with an `impersonator_id` claim. The frontend shows a yellow warning banner when `isImpersonating=true`. Exit via `POST /api/admin/impersonation/exit` restores the original SuperAdmin session.
 
-1. SuperAdmin calls `POST /api/admin/impersonation/{userId}`
-2. Backend validates: caller is SuperAdmin, target is not SuperAdmin, target has a tenant
-3. Backend calls `SignInAsImpersonatedUserAsync()` which sets the impersonated user's auth cookie with an extra `impersonator_id` claim
-4. Frontend detects `isImpersonating=true` from user profile, shows yellow warning banner
-5. Exit: `POST /api/admin/impersonation/exit` — re-signs in the original SuperAdmin
-
-### Security
-
-- `impersonator_id` claim preserved across SecurityStamp re-validations (via `OnRefreshingPrincipal` callback)
-- Cannot impersonate another SuperAdmin
-- Impersonated user retains their own roles (no privilege escalation)
-- Session lifetime: same as regular login (7 days sliding)
-
-### Frontend Banner
-
-Yellow fixed banner at top showing tenant name, user name, and "Exit" button. Renders at app root level.
+See [IMPERSONATION.md](IMPERSONATION.md) for the full session lifecycle diagram, SecurityStamp claim preservation, security constraints, cross-tab sync behavior, and API reference.
 
 ---
 
 ## Caching Strategy
 
-### Cache Tags
+> Full reference: [CACHE-SYSTEM.md](CACHE-SYSTEM.md)
 
-| Tag                          | Scope         | Used By                       |
-| ---------------------------- | ------------- | ----------------------------- |
-| `"all"`                      | Global        | Global clear                  |
-| `"categories"`               | Global        | Category queries              |
-| `"stores"`                   | Tenant-scoped | Store queries                 |
-| `"tenant-report"`            | Tenant-scoped | Report queries                |
-| `"tenants"`                  | Global        | SuperAdmin tenant list/search |
-| `"dashboard"`                | Global        | SuperAdmin dashboard          |
-| `"tenant-category-settings"` | Tenant-scoped | Tenant category configuration |
+HybridCache with L1 (in-memory, 10 min) + L2 (distributed, 30 min). Queries that implement `ICacheableQuery` are cached by `CachingBehaviour`; commands that implement `ICacheInvalidating` trigger tag-based invalidation via `CacheInvalidationBehaviour` on success. Tenant-scoped cache keys are automatically prefixed `"t:{tenantId}:"` (applied to both key names and tag names) — preventing cross-tenant cache leakage.
 
-### Pattern
-
-- Queries implement `ICacheableQuery` → cached by `CachingBehaviour`
-- Commands implement `ICacheInvalidating` → invalidated by `CacheInvalidationBehaviour` (post-success only)
+See [CACHE-SYSTEM.md](CACHE-SYSTEM.md) for the full tag registry, per-query TTL table, entity-to-tag invalidation mapping, tenant isolation semantics, and known cache coherency gaps.
 
 ---
 
 ## Build & Run
 
 ```powershell
-.\StartKuyumSmart.ps1        # Full stack (Aspire AppHost orchestration available)
-
+.\StartKuyumSmart.ps1        # Full stack (Angular + .NET + Cloudflare Tunnel)
 # Or individually:
 cd backend/Api && dotnet run  # http://localhost:5122
 cd angular && npm start       # http://localhost:4201
 ```
 
-> The workspace includes `KuyumSmart.AppHost/` (.NET Aspire) and `KuyumSmart.ServiceDefaults/` for orchestrated local development with health checks and service discovery.
-
 ### Database Migrations
 
+From the **repo root** (`src/`):
+
 ```bash
-# From backend/Api
-dotnet ef migrations add MigrationName --project ../Infrastructure
-dotnet ef database update --project ../Infrastructure
+dotnet ef migrations add {Name} --project backend/Infrastructure --startup-project backend/Api --output-dir Data/Migrations
+dotnet ef database update --project backend/Infrastructure --startup-project backend/Api
 ```
 
 ### User Secrets
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project Api/Api.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project backend/Api/Api.csproj
 ```
 
 ### NSwag Client Regeneration
 
-Run in **separate terminals** (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
+Run in **separate terminals** — `npm run nswag` in the same terminal as `dotnet run` kills the backend.
 
 ```powershell
 # Terminal 1
@@ -845,12 +786,10 @@ cd backend/Api && dotnet run
 cd angular && npm run nswag
 ```
 
-### Middleware Pipeline Order
+### Request Pipeline
 
 ```
-Exception Handling → OpenAPI (dev) → Serilog Logging → HTTPS Redirect →
-Static Files → CORS → Request Localization → Authentication →
-Subscription Middleware → Authorization → Endpoint Mapping → Fallback (index.html)
+HTTPS Redirection → CORS → Static Files → Authentication → Subscription Middleware → Authorization → Endpoint Mapping → Fallback (index.html)
 ```
 
 ---
@@ -859,7 +798,6 @@ Subscription Middleware → Authorization → Endpoint Mapping → Fallback (ind
 
 ### Image & Storage
 
-- **CDN Layer**: Add CloudFront or another CDN in front of S3 for global edge caching (currently direct presigned URLs)
 - **BlurHash Placeholders**: Generate BlurHash for images during upload for progressive loading UX
 - **WebP Optimization**: Serve WebP variants alongside JPEG for modern browsers
 - **Automatic Trash Cleanup**: Background job (HostedService/Hangfire) to auto-delete products past 30-day retention

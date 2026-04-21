@@ -6,8 +6,7 @@ namespace KuyumSmart.Application.InventoryStocks.GetInventoryScanReport;
 public sealed record GetInventoryScanReportQuery(int Id) : IQuery<InventoryStockSummaryDto>, ITenantScoped;
 
 internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext dbContext)
-    : IQueryHandler<GetInventoryScanReportQuery, InventoryStockSummaryDto>,
-        ITenantScoped
+    : IQueryHandler<GetInventoryScanReportQuery, InventoryStockSummaryDto>
 {
     public async Task<Result<InventoryStockSummaryDto>> Handle(
         GetInventoryScanReportQuery request,

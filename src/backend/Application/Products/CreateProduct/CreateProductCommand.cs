@@ -89,7 +89,7 @@ internal sealed class CreateProductCommandHandler(
     IS3ImageService s3ImageService,
     IShortCodeService shortCodeService,
     ISubscriptionLimitService limitService
-) : ICommandHandler<CreateProductCommand, int>, ITenantScoped
+) : ICommandHandler<CreateProductCommand, int>
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {

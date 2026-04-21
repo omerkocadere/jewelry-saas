@@ -9,8 +9,7 @@ public sealed record GetTenantLabelDefaultsQuery : IQuery<TenantLabelDefaultsDto
 }
 
 internal sealed class GetTenantLabelDefaultsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetTenantLabelDefaultsQuery, TenantLabelDefaultsDto>,
-        ITenantScoped
+    : IQueryHandler<GetTenantLabelDefaultsQuery, TenantLabelDefaultsDto>
 {
     public async Task<Result<TenantLabelDefaultsDto>> Handle(
         GetTenantLabelDefaultsQuery request,

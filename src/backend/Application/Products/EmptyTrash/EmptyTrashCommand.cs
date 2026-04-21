@@ -32,9 +32,10 @@ internal sealed class EmptyTrashCommandHandler(
         var query = context.Products.Include(p => p.Images).Where(p => p.State == ProductState.Deleted);
 
         // For SuperAdmin the global tenant filter is bypassed, so we apply it explicitly.
-        if (currentUser.IsSuperAdmin && request.TenantId.HasValue)
+        // TenantId.HasValue is guaranteed here: the guard above ensures SuperAdmin must provide one.
+        if (currentUser.IsSuperAdmin)
         {
-            query = query.Where(p => p.TenantId == request.TenantId.Value);
+            query = query.Where(p => p.TenantId == request.TenantId!.Value);
         }
 
         if (request.StoreId.HasValue)
@@ -66,10 +67,10 @@ internal sealed class EmptyTrashCommandHandler(
         // Delete images from S3 AFTER successful DB transaction
         await imageCleanup.DeleteAndQueueFailuresAsync(allImageKeys, "EmptyTrash", cancellationToken);
 
-        // Invalidate the tenant's cache using the request or user TenantId \u2014 deterministic
-        // and decoupled from DB payload state. For SuperAdmin the guard above ensures
-        // request.TenantId.HasValue; for regular users currentUser.TenantId is always set.
-        var targetTenantId = request.TenantId ?? currentUser.TenantId!.Value;
+        // Always derive the tenant ID to invalidate from the authenticated identity, not the
+        // request body, to prevent a TenantAdmin from supplying a foreign TenantId and
+        // disrupting another tenant's cache. For SuperAdmin the guard above ensures HasValue.
+        var targetTenantId = currentUser.IsSuperAdmin ? request.TenantId!.Value : currentUser.TenantId!.Value;
         await cacheService.RemoveByTagAsync(
             CacheTags.ForTenant(targetTenantId, CacheTags.TenantReport),
             cancellationToken

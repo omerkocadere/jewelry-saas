@@ -26,7 +26,7 @@ public static class ProductEnrichment
             PricingMode.GramBased
                 when product.Workmanship.HasValue && product.Purity != Karat.None && product.NetWeight.HasValue =>
                 GetMetalRate(product.MetalType, ctx) is decimal metalRate
-                    ? (product.Workmanship.Value + KaratFineness.GetFineness(product.Purity))
+                    ? (product.Workmanship.Value + product.Purity.GetFineness())
                         * product.NetWeight.Value
                         * metalRate
                         * profitMultiplier

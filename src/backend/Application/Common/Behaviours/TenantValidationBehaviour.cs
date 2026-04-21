@@ -19,19 +19,17 @@ public sealed class TenantValidationBehaviour<TRequest, TResponse>(ICurrentUser 
         CancellationToken cancellationToken
     )
     {
-        // Only validate tenant-scoped requests; SuperAdmin operates across all tenants.
-        if (request is not ITenantScoped || currentUser.IsSuperAdmin)
+        if (request is not ITenantScoped)
         {
             return await next(cancellationToken);
         }
 
-        // Get current tenant ID
         var tenantId = currentUser.TenantId;
 
-        // Validate tenant context exists
-        // This is an exceptional case - tenant-scoped operation without tenant context
-        // Should never happen in normal flow (auth should set TenantId)
-        if (!tenantId.HasValue)
+        // SuperAdmin bypasses the TenantId requirement: they operate across tenants by design.
+        // Each handler is responsible for its own SuperAdmin isolation — explicit guards,
+        // per-entity TenantId derivation, or EF filter bypass with ID-based boundaries.
+        if (!tenantId.HasValue && !currentUser.IsSuperAdmin)
         {
             return (TResponse)TResponse.CreateFailure(TenantErrors.MissingContext);
         }

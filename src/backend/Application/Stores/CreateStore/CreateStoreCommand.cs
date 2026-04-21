@@ -24,7 +24,7 @@ public sealed record CreateStoreCommand(string Name, string? Description)
         ITenantScoped,
         ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores, CacheTags.TenantReport];
 }
 
 internal sealed class CreateStoreCommandHandler(

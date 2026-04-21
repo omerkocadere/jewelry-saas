@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Users;
+
 namespace KuyumSmart.Application.Users.UpdateProfile;
 
 /// <summary>
@@ -20,8 +22,13 @@ public class UpdateUserProfileCommandHandler(IUserManager userManager, ICurrentU
 {
     public async Task<Result> Handle(UpdateUserProfileCommand request, CancellationToken cancellationToken)
     {
+        if (currentUser.UserId is not { } userId)
+        {
+            return Result.Failure(UserErrors.Unauthorized);
+        }
+
         var result = await userManager.UpdateUserProfileAsync(
-            currentUser.UserId!.Value,
+            userId,
             request.FirstName,
             request.LastName,
             request.PhoneNumber,

@@ -16,7 +16,7 @@ public sealed record UpdateStoreCommand(int Id, string Name, string? Description
         ITenantScoped,
         ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores, CacheTags.TenantReport];
 }
 
 internal sealed class UpdateStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
