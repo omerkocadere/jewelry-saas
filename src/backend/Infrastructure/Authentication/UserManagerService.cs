@@ -21,6 +21,19 @@ internal sealed partial class UserManagerService(
     SignInManager<ApplicationUser> signInManager
 ) : IUserManager
 {
+    /// <summary>
+    /// Dummy hash used to equalize response time when the email is not found.
+    /// Computed from the DI-registered <see cref="IPasswordHasher{TUser}"/> so the
+    /// PBKDF2 iteration count matches the count embedded in real user hashes — including
+    /// any custom <see cref="PasswordHasherOptions.IterationCount"/> set at startup.
+    /// Using a fresh <c>new PasswordHasher&lt;TUser&gt;()</c> would silently re-introduce
+    /// timing divergence if <see cref="PasswordHasherOptions"/> are customized in the future.
+    /// </summary>
+    private readonly string _dummyPasswordHash = userManager.PasswordHasher.HashPassword(
+        new ApplicationUser(),
+        "dummy-sentinel-ks-v1"
+    );
+
     public async Task<IUser?> FindByEmailAsync(string email)
     {
         return await userManager.FindByEmailAsync(email);
@@ -472,7 +485,7 @@ internal sealed partial class UserManagerService(
             // Equalize response time with the "user found, wrong password" path to prevent
             // timing-based user enumeration. Without this, a missing account returns in ~1ms
             // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
-            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), "invalid_placeholder", password);
+            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), _dummyPasswordHash, password);
             return Result.Failure(UserErrors.InvalidCredentials);
         }
 
@@ -495,7 +508,7 @@ internal sealed partial class UserManagerService(
         //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
         user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
 
-        // Step 5: Sign in with a persistent 7-day sliding cookie.
+        // Step 4: Sign in with a persistent 7-day sliding cookie.
         await signInManager.SignInAsync(user, isPersistent: true);
         return Result.Success();
     }

@@ -114,18 +114,31 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                     $"UPDATE AspNetUsers SET SessionVersion = SessionVersion + 1 OUTPUT INSERTED.SessionVersion WHERE Id = {userId}"
                 )
                 .ToListAsync(cancellationToken);
+
+            if (result.Count == 0)
+                throw new InvalidOperationException(
+                    $"SessionVersion increment matched no row for userId={userId}. The user may have been deleted concurrently."
+                );
+
             return result[0];
         }
 
         if (provider?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
         {
             // PostgreSQL uses RETURNING instead of OUTPUT INSERTED.
-            // Verify column casing matches your EF Core naming convention after migration.
+            // Column names below use PascalCase (EF default). If UseSnakeCaseNamingConvention()
+            // is applied during migration, change to lower-case snake_case names here.
             var result = await Database
                 .SqlQuery<long>(
                     $"UPDATE \"AspNetUsers\" SET \"SessionVersion\" = \"SessionVersion\" + 1 WHERE \"Id\" = {userId} RETURNING \"SessionVersion\""
                 )
                 .ToListAsync(cancellationToken);
+
+            if (result.Count == 0)
+                throw new InvalidOperationException(
+                    $"SessionVersion increment matched no row for userId={userId}. The user may have been deleted concurrently."
+                );
+
             return result[0];
         }
 

@@ -37,7 +37,9 @@ public class Users : EndpointGroupBase
                     var req = context.HttpContext.Request;
                     if (req.Method.Equals("POST", StringComparison.OrdinalIgnoreCase))
                     {
-                        var path = req.Path.Value;
+                        // Trim trailing slash before comparison to prevent bypass via
+                        // '/identity/login/' (trailing slash variant).
+                        var path = req.Path.Value?.TrimEnd('/');
                         if (path?.EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true)
                             return Results.Problem(
                                 title: "Endpoint Disabled",

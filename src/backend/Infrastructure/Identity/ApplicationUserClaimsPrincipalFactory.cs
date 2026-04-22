@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -47,6 +48,14 @@ public class ApplicationUserClaimsPrincipalFactory(
         {
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
         }
+
+        // Concurrent-session version: embedded so OnRefreshingPrincipal can compare against DB.
+        identity.AddClaim(
+            new Claim(
+                ClaimsPrincipalExtensions.SessionVersionClaimType,
+                user.SessionVersion.ToString(CultureInfo.InvariantCulture)
+            )
+        );
 
         return identity;
     }
