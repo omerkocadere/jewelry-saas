@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Admin.Impersonate;
 /// </summary>
 public record ExitImpersonationCommand : ICommand;
 
-public sealed class ExitImpersonationCommandHandler(ICurrentUser currentUser, IUserManager userManager)
+public sealed class ExitImpersonationCommandHandler(ICurrentUser currentUser, IUserAuthService userAuth)
     : ICommandHandler<ExitImpersonationCommand>
 {
     public async Task<Result> Handle(ExitImpersonationCommand request, CancellationToken cancellationToken)
@@ -19,6 +19,6 @@ public sealed class ExitImpersonationCommandHandler(ICurrentUser currentUser, IU
             return Result.Failure(ImpersonationErrors.NotImpersonating);
 
         // Restore SuperAdmin's original persistent session
-        return await userManager.SignInWithIdAsync(impersonatorId, isPersistent: true, cancellationToken);
+        return await userAuth.SignInWithIdAsync(impersonatorId, isPersistent: true, cancellationToken);
     }
 }

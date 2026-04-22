@@ -1,8 +1,6 @@
-using System.Security.Claims;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,22 +14,9 @@ internal sealed partial class UserManagerService(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<int>> roleManager,
     ApplicationDbContext dbContext,
-    ILogger<UserManagerService> logger,
-    IUserClaimsPrincipalFactory<ApplicationUser> claimsPrincipalFactory,
-    SignInManager<ApplicationUser> signInManager
+    ILogger<UserManagerService> logger
 ) : IUserManager
 {
-    /// <summary>
-    /// Pre-computed dummy hash for timing equalization in <see cref="LoginAsync"/>.
-    /// Ensures both failure paths — "email not found" and "wrong password" — pay the same
-    /// ~100ms PBKDF2 <c>VerifyHashedPassword</c> cost, preventing timing-based user enumeration.
-    /// Static so the <c>HashPassword</c> work happens once per process, not per request.
-    /// </summary>
-    private static readonly string DummyHash = new PasswordHasher<ApplicationUser>().HashPassword(
-        new ApplicationUser(),
-        "dummy-sentinel-ks-v1"
-    );
-
     public async Task<IUser?> FindByEmailAsync(string email)
     {
         return await userManager.FindByEmailAsync(email);
@@ -367,151 +352,6 @@ internal sealed partial class UserManagerService(
 
         return Result.Success();
     }
-
-    #region User Statistics Methods
-
-    public async Task<int> CountUsersByTenantAsync(int tenantId)
-    {
-        return await userManager.Users.Where(u => u.TenantId == tenantId).CountAsync();
-    }
-
-    public async Task<Dictionary<int, int>> GetUserCountsByTenantsAsync(IEnumerable<int> tenantIds)
-    {
-        var tenantIdList = tenantIds.ToList();
-        if (tenantIdList.Count == 0)
-        {
-            return [];
-        }
-
-        return await userManager
-            .Users.Where(u => u.TenantId.HasValue && tenantIdList.Contains(u.TenantId.Value))
-            .GroupBy(u => u.TenantId!.Value)
-            .Select(g => new { TenantId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.TenantId, x => x.Count);
-    }
-
-    public async Task<int> CountAllUsersAsync()
-    {
-        return await userManager.Users.CountAsync();
-    }
-
-    public async Task<int> CountUsersCreatedAfterAsync(DateTimeOffset date)
-    {
-        return await userManager.Users.CountAsync(u => u.Created >= date);
-    }
-
-    public async Task<Dictionary<(int Year, int Month), int>> GetMonthlyUserRegistrationsAsync(DateTimeOffset since)
-    {
-        var data = await userManager
-            .Users.Where(u => !u.IsDeleted && u.Created >= since)
-            .GroupBy(u => new { u.Created.Year, u.Created.Month })
-            .Select(g => new
-            {
-                g.Key.Year,
-                g.Key.Month,
-                Count = g.Count(),
-            })
-            .ToListAsync();
-
-        return data.ToDictionary(x => (x.Year, x.Month), x => x.Count);
-    }
-
-    #endregion
-
-    #region Impersonation
-
-    public async Task<Result> SignInAsImpersonatedUserAsync(
-        int userId,
-        int impersonatorId,
-        CancellationToken cancellationToken = default
-    )
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-            return Result.Failure(ImpersonationErrors.UserNotFound);
-
-        // Build full ClaimsPrincipal via Identity's factory (includes roles, security stamp, etc.)
-        var principal = await claimsPrincipalFactory.CreateAsync(user);
-
-        // Embed impersonator_id claim so ExitImpersonationCommand can restore the SuperAdmin session
-        if (principal.Identity is not ClaimsIdentity identity)
-            return Result.Failure(ImpersonationErrors.PrincipalCreationFailed);
-
-        identity.AddClaim(new Claim(ClaimsPrincipalExtensions.ImpersonatorIdClaimType, impersonatorId.ToString()));
-
-        // Session cookie (IsPersistent = false) — impersonation ends on browser close
-        await signInManager.Context.SignInAsync(
-            IdentityConstants.ApplicationScheme,
-            principal,
-            new AuthenticationProperties { IsPersistent = false }
-        );
-
-        return Result.Success();
-    }
-
-    public async Task<Result> SignInWithIdAsync(
-        int userId,
-        bool isPersistent,
-        CancellationToken cancellationToken = default
-    )
-    {
-        // IgnoreQueryFilters(["TenantFilter"]) is intentional here:
-        // During an active impersonation session, ApplicationDbContext.CurrentTenantId equals
-        // the impersonated tenant's ID. ApplicationUser implements IMayBelongToTenant, so the
-        // global TenantFilter (CurrentTenantId == null || e.TenantId == CurrentTenantId) would
-        // exclude the SuperAdmin (TenantId = null) from standard queries.
-        // userManager.FindByIdAsync() goes through EF Core and is therefore affected.
-        // We bypass only the TenantFilter — the SoftDelete filter remains active.
-        var user = await userManager
-            .Users.IgnoreQueryFilters(["TenantFilter"])
-            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-
-        if (user is null)
-            return Result.Failure(ImpersonationErrors.UserNotFound);
-
-        await signInManager.SignInAsync(user, isPersistent);
-        return Result.Success();
-    }
-
-    public async Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
-    {
-        // Step 1: Find the user by email.
-        var user = await userManager.FindByEmailAsync(email);
-
-        if (user is null)
-        {
-            // Equalize response time with the "user found, wrong password" path to prevent
-            // timing-based user enumeration. Without this, a missing account returns in ~1ms
-            // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
-            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), DummyHash, password);
-            return Result.Failure(UserErrors.InvalidCredentials);
-        }
-
-        // Step 2: Validate credentials without signing in yet.
-        // CheckPasswordSignInAsync respects lockout; it does NOT set the auth cookie.
-        var check = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-
-        if (check.IsLockedOut)
-            return Result.Failure(UserErrors.AccountLockedOut);
-
-        if (!check.Succeeded)
-            return Result.Failure(UserErrors.InvalidCredentials);
-
-        // Step 3: Atomically increment SessionVersion and retrieve the exact value written.
-        // Uses provider-aware SQL (SQL Server: OUTPUT INSERTED, PostgreSQL: RETURNING) to
-        // close the race window where two concurrent logins could both read the same
-        // post-increment value and share the same cookie version (sv):
-        //   T0: Login A increments → 6.  T1: Login B increments → 7.
-        //   Without atomic return: A reloads 7, B reloads 7 → both cookies get sv=7, both survive.
-        //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
-        user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
-
-        // Step 4: Sign in with a persistent 7-day sliding cookie.
-        await signInManager.SignInAsync(user, isPersistent: true);
-        return Result.Success();
-    }
-
-    #endregion
 
     #region Identity Error Helpers
 

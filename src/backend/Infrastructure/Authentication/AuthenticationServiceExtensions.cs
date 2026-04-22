@@ -10,6 +10,8 @@ public static class AuthenticationServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<IUserManager, UserManagerService>();
+        services.AddScoped<IUserAuthService, UserAuthService>();
+        services.AddScoped<IUserStatisticsService, UserStatisticsService>();
 
         return services;
     }

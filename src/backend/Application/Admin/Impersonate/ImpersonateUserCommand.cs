@@ -4,13 +4,16 @@ namespace KuyumSmart.Application.Admin.Impersonate;
 
 /// <summary>
 /// Impersonates a target user as SuperAdmin.
-/// Validates business rules and delegates cookie setup to IUserManager.SignInAsImpersonatedUserAsync.
+/// Validates business rules and delegates cookie setup to IUserAuthService.SignInAsImpersonatedUserAsync.
 /// Frontend calls fetchCurrentUserProfile() after this to get updated state — no response body needed.
 /// </summary>
 public record ImpersonateUserCommand(int UserId) : ICommand;
 
-public sealed class ImpersonateUserCommandHandler(ICurrentUser currentUser, IUserManager userManager)
-    : ICommandHandler<ImpersonateUserCommand>
+public sealed class ImpersonateUserCommandHandler(
+    ICurrentUser currentUser,
+    IUserManager userManager,
+    IUserAuthService userAuth
+) : ICommandHandler<ImpersonateUserCommand>
 {
     public async Task<Result> Handle(ImpersonateUserCommand request, CancellationToken cancellationToken)
     {
@@ -31,6 +34,6 @@ public sealed class ImpersonateUserCommandHandler(ICurrentUser currentUser, IUse
         if (currentUser.UserId is not { } adminId)
             return Result.Failure(ImpersonationErrors.NotSuperAdmin);
 
-        return await userManager.SignInAsImpersonatedUserAsync(targetUser.Id, adminId, cancellationToken);
+        return await userAuth.SignInAsImpersonatedUserAsync(targetUser.Id, adminId, cancellationToken);
     }
 }

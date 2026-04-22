@@ -15,7 +15,7 @@ public record GetAllTenantsQuery : QueryParamsBase, IQuery<PaginatedList<TenantD
 
 public class GetAllTenantsQueryHandler(
     IApplicationDbContext dbContext,
-    IUserManager userManager,
+    IUserStatisticsService userStatistics,
     TimeProvider timeProvider,
     IOptions<SubscriptionOptions> subscriptionOptions
 ) : IQueryHandler<GetAllTenantsQuery, PaginatedList<TenantDto>>
@@ -210,7 +210,7 @@ public class GetAllTenantsQueryHandler(
         var tenantIds = items.Select(t => t.Id).ToList();
 
         // Sequential queries (DbContext is not thread-safe)
-        var userCounts = await userManager.GetUserCountsByTenantsAsync(tenantIds);
+        var userCounts = await userStatistics.GetUserCountsByTenantsAsync(tenantIds, cancellationToken);
 
         var storeCounts = await dbContext
             .Stores.Where(s => tenantIds.Contains(s.TenantId))

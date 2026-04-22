@@ -6,10 +6,10 @@ namespace KuyumSmart.Application.Users.Login;
 /// </summary>
 public sealed record LoginCommand(string Email, string Password) : ICommand;
 
-public sealed class LoginCommandHandler(IUserManager userManager) : ICommandHandler<LoginCommand>
+public sealed class LoginCommandHandler(IUserAuthService userAuth) : ICommandHandler<LoginCommand>
 {
     public async Task<Result> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        return await userManager.LoginAsync(request.Email, request.Password, cancellationToken);
+        return await userAuth.LoginAsync(request.Email, request.Password, cancellationToken);
     }
 }

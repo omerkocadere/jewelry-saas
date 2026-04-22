@@ -18,7 +18,7 @@ public sealed record GetDashboardStatisticsQuery : IQuery<DashboardStatisticsDto
 
 internal sealed class GetDashboardStatisticsQueryHandler(
     IApplicationDbContext dbContext,
-    IUserManager userManager,
+    IUserStatisticsService userStatistics,
     TimeProvider timeProvider,
     IOptions<SubscriptionOptions> subscriptionOptions
 ) : IQueryHandler<GetDashboardStatisticsQuery, DashboardStatisticsDto>
@@ -55,9 +55,9 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         var totalProducts = await dbContext.Products.AsNoTracking().CountAsync(p => !p.IsDeleted, cancellationToken);
 
         // User statistics from UserManager
-        var totalUsers = await userManager.CountAllUsersAsync();
-        var newUsersLast7Days = await userManager.CountUsersCreatedAfterAsync(sevenDaysAgo);
-        var newUsersLast30Days = await userManager.CountUsersCreatedAfterAsync(thirtyDaysAgo);
+        var totalUsers = await userStatistics.CountAllUsersAsync(cancellationToken);
+        var newUsersLast7Days = await userStatistics.CountUsersCreatedAfterAsync(sevenDaysAgo, cancellationToken);
+        var newUsersLast30Days = await userStatistics.CountUsersCreatedAfterAsync(thirtyDaysAgo, cancellationToken);
 
         // ============================================================
         // Subscription Health Statistics
@@ -138,7 +138,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var monthlyUserData = await userManager.GetMonthlyUserRegistrationsAsync(twelveMonthsAgo);
+        var monthlyUserData = await userStatistics.GetMonthlyUserRegistrationsAsync(twelveMonthsAgo, cancellationToken);
 
         // Generate labels for last 12 months - convert to dictionary for consistent handling
         var tenantDataDict = monthlyTenantData.ToDictionary(x => (x.Year, x.Month), x => x.Count);
@@ -165,7 +165,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
             .ToListAsync(cancellationToken);
 
         var tenantIds = recentTenantIds.Select(t => t.Id).ToList();
-        var userCounts = await userManager.GetUserCountsByTenantsAsync(tenantIds);
+        var userCounts = await userStatistics.GetUserCountsByTenantsAsync(tenantIds, cancellationToken);
 
         var recentTenants = recentTenantIds
             .Select(t => new RecentTenantDto
