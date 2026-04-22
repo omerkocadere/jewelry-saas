@@ -94,6 +94,9 @@ public static class OpenApiExtensions
 
     public static WebApplication UseOpenApiWithSecurity(this WebApplication app)
     {
+        if (!app.Environment.IsDevelopment())
+            return app;
+
         app.MapOpenApi();
         app.MapScalarApiReference();
         return app;

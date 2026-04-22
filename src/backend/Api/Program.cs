@@ -58,46 +58,49 @@ await DatabaseSeeder.SeedAsync(app.Services);
 // 1. Exception handling - must be first to catch all errors
 app.UseExceptionHandling();
 
-// 2. HSTS — placed immediately after exception handling so ALL responses (including
-// static files) carry the Strict-Transport-Security header in production.
+// 2. Forwarded headers — must be before HSTS and HTTPS redirection so the correct scheme is known.
+app.UseProxyHeaders();
+
+// 3. HSTS — placed after ForwardedHeaders so the correct scheme is known.
+// Applies to ALL responses (including static files) in production.
 // Must precede UseHttpsRedirection, UseStaticFiles, and UseSecurity.
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
 
-// 3. Swagger/OpenAPI (development only)
+// 4. Swagger/OpenAPI (development only — gated inside UseOpenApiWithSecurity)
 app.UseOpenApiWithSecurity();
 
-// 4. Request logging - early in pipeline for complete request/response logging
+// 5. Request logging - early in pipeline for complete request/response logging
 app.UseObservabilityRequestLogging();
 
-// 5. HTTPS redirection - before components that consume the URL
+// 6. HTTPS redirection - before components that consume the URL
 app.UseHttpsRedirection();
 
-// 6-7. Static files - early in pipeline to short-circuit static file requests
+// 7-8. Static files - early in pipeline to short-circuit static file requests
 // No authentication/CORS needed for static files (wwwroot)
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// 8. CORS - MUST be after static files, before authentication
+// 9. CORS - MUST be after static files, before authentication
 // Per Microsoft: "Before components that use CORS"
 // https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0#cors-with-named-policy-and-middleware
 app.UseCorsPolicy();
 
-// 9. Request localization — sets CultureInfo from Accept-Language header
+// 10. Request localization — sets CultureInfo from Accept-Language header
 // MUST be before authentication so that error messages in auth pipeline are localized.
 app.UseRequestLocalization();
 
-// 10. Security: rate limiting (drop brute-force before auth) + authentication
-// Note: HSTS is applied at step 2 so static files also receive the header.
+// 11. Security: rate limiting (drop brute-force before auth) + authentication
+// Note: HSTS is applied at step 3 so static files also receive the header.
 app.UseSecurity();
 
-// 11. Observability enrichment — after auth so that user claims are available to log enrichers
+// 12. Observability enrichment — after auth so that user claims are available to log enrichers
 app.UseIdentityEnrichment();
 
-// 12. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
+// 13. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
 app.UseSubscriptionPolicy();
 
-// 13. Authorization — resolves authorization policies after all enrichment and business rules
+// 14. Authorization — resolves authorization policies after all enrichment and business rules
 app.UseAuthorization();
 
 app.MapEndpoints();
