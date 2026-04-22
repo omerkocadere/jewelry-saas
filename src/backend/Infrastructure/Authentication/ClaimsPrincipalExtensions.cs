@@ -10,6 +10,10 @@ public static class ClaimsPrincipalExtensions
     // Custom claim type for impersonator ID (SuperAdmin impersonating a user).
     public const string ImpersonatorIdClaimType = "impersonator_id";
 
+    // Custom claim type for concurrent-session version counter.
+    // Short name to keep cookie payload small.
+    public const string SessionVersionClaimType = "sv";
+
     // C# 14 extension block — replaces individual `this ClaimsPrincipal` methods
     extension(ClaimsPrincipal user) // NOSONAR — S1144 false positive: compiler generates a private type for the extension receiver; SonarQube does not yet support C# 14 extension block syntax
     {
@@ -61,5 +65,15 @@ public static class ClaimsPrincipalExtensions
         /// Checks if the current session is an impersonation session.
         /// </summary>
         public bool IsImpersonating() => user.GetImpersonatorId() is not null;
+
+        /// <summary>
+        /// Gets the session version from the auth cookie ("sv" claim).
+        /// Returns null when the claim is absent (e.g., tokens issued before this feature).
+        /// </summary>
+        public long? GetSessionVersion()
+        {
+            var claim = user.FindFirstValue(SessionVersionClaimType);
+            return claim is not null && long.TryParse(claim, out var v) ? v : null;
+        }
     }
 }

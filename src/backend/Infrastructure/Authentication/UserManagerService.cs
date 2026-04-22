@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
@@ -460,6 +459,44 @@ internal sealed partial class UserManagerService(
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
         await signInManager.SignInAsync(user, isPersistent);
+        return Result.Success();
+    }
+
+    public async Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        // Step 1: Find the user by email.
+        var user = await userManager.FindByEmailAsync(email);
+
+        if (user is null)
+        {
+            // Equalize response time with the "user found, wrong password" path to prevent
+            // timing-based user enumeration. Without this, a missing account returns in ~1ms
+            // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
+            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), "invalid_placeholder", password);
+            return Result.Failure(UserErrors.InvalidCredentials);
+        }
+
+        // Step 2: Validate credentials without signing in yet.
+        // CheckPasswordSignInAsync respects lockout; it does NOT set the auth cookie.
+        var check = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+
+        if (check.IsLockedOut)
+            return Result.Failure(UserErrors.AccountLockedOut);
+
+        if (!check.Succeeded)
+            return Result.Failure(UserErrors.InvalidCredentials);
+
+        // Step 3: Atomically increment SessionVersion and retrieve the exact value written.
+        // Uses provider-aware SQL (SQL Server: OUTPUT INSERTED, PostgreSQL: RETURNING) to
+        // close the race window where two concurrent logins could both read the same
+        // post-increment value and share the same cookie version (sv):
+        //   T0: Login A increments → 6.  T1: Login B increments → 7.
+        //   Without atomic return: A reloads 7, B reloads 7 → both cookies get sv=7, both survive.
+        //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
+        user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
+
+        // Step 5: Sign in with a persistent 7-day sliding cookie.
+        await signInManager.SignInAsync(user, isPersistent: true);
         return Result.Success();
     }
 
