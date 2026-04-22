@@ -18,11 +18,10 @@ namespace KuyumSmart.Infrastructure.Identity;
 ///      set the <c>X-Session-Takeover: true</c> response header so the Angular
 ///      <c>auth.interceptor</c> can show a contextual toast before the logout redirect.
 ///
-/// Impersonation sessions bypass the SessionVersion check in the base's
-/// <see cref="VerifySecurityStamp"/> (not applicable here — impersonated sessions
-/// have the target user's claims including "sv", but that's fine because the
-/// impersonation guard in <see cref="IdentityServiceExtensions.OnRefreshingPrincipal"/>
-/// only protects claim preservation, not rejection).
+/// Impersonation sessions are explicitly exempted: if the target user logs in on
+/// their own device, <c>SessionVersion</c> increments — but that must not invalidate
+/// the SuperAdmin's impersonation session. The exemption is the <c>isImpersonated</c>
+/// check below, not anything in the base class or <c>OnRefreshingPrincipal</c>.
 ///
 /// ⚠️ Deploy note: sessions issued before this feature was deployed will not have the
 /// "sv" claim → <see cref="GetSessionVersion"/> returns null → session is rejected once.

@@ -257,12 +257,12 @@ The `isIdentityEndpoint()` guard covers both `/api/Users/identity/*` and `/api/U
 
 **File:** `angular/src/app/core/auth/auth.service.ts`
 
-Uses `HttpClient` directly (not the NSwag-generated client) to call the custom endpoint:
+Uses the NSwag-generated `UsersClient` to call the custom endpoint:
 
 ```typescript
-login(request: { email: string; password: string }): Observable<UserProfileDto> {
-  return this.http.post<void>(`${this.apiBaseUrl}/api/Users/login`, request).pipe(
-    tap(() => this.#loggingOut.set(false)),
+login(request: LoginCommand): Observable<UserProfileDto> {
+  return this.apiClient.login(request).pipe(
+    finalize(() => this.#loggingOut.set(false)),
     switchMap(() => this.fetchCurrentUserProfile()),
     tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
   );
@@ -317,7 +317,7 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 | `backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min` |
 | `backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                   |
 | `angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast     |
-| `angular/src/app/core/auth/auth.service.ts`                                | Uses `HttpClient` for login (not NSwag client)                |
+| `angular/src/app/core/auth/auth.service.ts`                                | Uses NSwag `UsersClient` for login                            |
 | `backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                          |
 | 6 × localization files                                                     | `Auth.Login.SessionTakenOver` / `auth.sessionTakenOver`       |
 

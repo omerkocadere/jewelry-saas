@@ -10,7 +10,7 @@
 - **Prod-ready.** Current complexity is required by cookie auth + cross-tab sync + concurrent-session takeover + impersonation + re-entrancy guards — not over-engineering.
 - **Not verbose.** Frontend `logout()` is ~10 LOC, interceptor ~30 LOC, backend endpoint 3 LOC. Every line has a specific purpose.
 - **No redundant triggers.** All six call sites are legitimate.
-- **Nothing critical missing.** Admin "force logout" is covered implicitly via `SecurityStamp` rotation (password reset invalidates all sessions within 5 min).
+- **Nothing critical missing.** Admin "force logout" is covered implicitly via `SecurityStamp` rotation (password reset invalidates all sessions within 3 min).
 
 ---
 
@@ -107,7 +107,7 @@ Each concern lives in its own file — Single Responsibility holds.
 
 ## Known Non-Critical Gaps
 
-1. **No self-service "sign out everywhere."** Listed as future work in CONCURRENT-SESSION-LIMIT.md. Changing password achieves the same effect indirectly (SecurityStamp rotation invalidates all sessions within 5 min).
+1. **No self-service "sign out everywhere."** Listed as future work in CONCURRENT-SESSION-LIMIT.md. Changing password achieves the same effect indirectly (SecurityStamp rotation invalidates all sessions within 3 min).
 2. **No admin "force logout this user" button.** `POST /api/users/{id}/reset-password` implicitly covers this by rotating SecurityStamp.
 3. **No login/logout audit log.** Future work for SOC2/GDPR compliance.
 
@@ -119,7 +119,7 @@ There was no single logout doc before — this file is that doc. Related details
 
 | File | Logout-relevant content |
 |---|---|
-| [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) | Cookie config, SecurityStamp revocation (5 min), sliding expiration |
+| [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) | Cookie config, SecurityStamp revocation (3 min), sliding expiration |
 | [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md) | Source vs receiver tab logout semantics, `#loggingOut` guard, test scenarios |
 | [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) | Session takeover flow, `X-Session-Takeover` header, rationale for not bumping SessionVersion on logout |
 | [IMPERSONATION.md](IMPERSONATION.md) | Impersonation exit fallback to logout |

@@ -54,15 +54,15 @@ Result: Active user is never logged out mid-session
 
 ## SecurityStamp Validation
 
-**Interval**: 5 minutes (default is 30)
+**Interval**: 3 minutes (default is 30)
 
 SecurityStamp changes when: password changed, email changed, role changed (Identity's `AddToRoleAsync`/`RemoveFromRolesAsync` call `UpdateUserAsync` → `UpdateSecurityStampInternal` internally), external login added/removed, 2FA toggled. On the next request after the validation interval, the middleware re-validates the stamp against the database. If it doesn't match, **all active sessions for that user are invalidated**.
 
-This is the primary revocation mechanism. Password change → all sessions expire within 5 minutes. Trade-off: one DB query per user per 5 min — negligible for OLTP workloads.
+This is the primary revocation mechanism. Password change → all sessions expire within 3 minutes. Trade-off: one DB query per user per 3 min — negligible for OLTP workloads.
 
 ### Impersonation Claim Preservation
 
-`SecurityStampValidatorOptions.OnRefreshingPrincipal` callback copies the `impersonator_id` claim from the old principal to the new one during stamp revalidation. Without this, the first stamp check after 5 minutes would strip the runtime-only `impersonator_id` claim — the impersonation banner would disappear on page refresh even though the session is still active.
+`SecurityStampValidatorOptions.OnRefreshingPrincipal` callback copies the `impersonator_id` claim from the old principal to the new one during stamp revalidation. Without this, the first stamp check after 3 minutes would strip the runtime-only `impersonator_id` claim — the impersonation banner would disappear on page refresh even though the session is still active.
 
 ---
 
@@ -622,7 +622,7 @@ angular/src/app/
 | Auth type                 | HttpOnly cookie                               | Browser-native, XSS resistant — JavaScript cannot access                         |
 | CSRF protection           | `SameSite=Lax` + no antiforgery               | `[FromBody]` JSON endpoints + `[FromForm]` endpoints use `.DisableAntiforgery()` |
 | Session lifetime          | 7 days sliding                                | Active users never logout; inactive users must re-auth after 7 days              |
-| Session revocation        | SecurityStamp check every 5 min               | Password/email/role changes take effect within 5 minutes                         |
+| Session revocation        | SecurityStamp check every 3 min               | Password/email/role changes take effect within 3 minutes                         |
 | Cookie size               | < 3.5 KB                                      | Claims: UserId, TenantId, Roles, ImpersonatorId                                  |
 | Impersonation cookie      | Session cookie (`IsPersistent=false`)         | Ends on browser close — prevents accidental persistent impersonation             |
 | Impersonation exit        | Claim-based (`impersonator_id`)               | No backup cookie — no size/serialization/concurrency risks                       |

@@ -49,7 +49,9 @@ public class ApplicationUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
         }
 
-        // Concurrent-session version: embedded so OnRefreshingPrincipal can compare against DB.
+        // Concurrent-session version: embedded in the cookie so SessionVersionStampValidator
+        // can compare this claim against ApplicationUser.SessionVersion in the DB on every
+        // validation interval to detect sessions displaced by a newer login.
         identity.AddClaim(
             new Claim(
                 ClaimsPrincipalExtensions.SessionVersionClaimType,
