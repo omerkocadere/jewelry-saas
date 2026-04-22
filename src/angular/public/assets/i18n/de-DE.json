@@ -16,6 +16,7 @@
   "common.total": "Gesamt",
 
   "auth.logout": "Abmelden",
+  "auth.sessionTakenOver": "Ihre Sitzung wurde beendet, weil sich jemand von einem anderen Gerät in dieses Konto eingeloggt hat. Bitte melden Sie sich erneut an.",
 
   "toast.error": "Fehler",
   "toast.info": "Info",

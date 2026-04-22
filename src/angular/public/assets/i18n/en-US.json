@@ -16,6 +16,7 @@
   "common.total": "Total",
 
   "auth.logout": "Sign Out",
+  "auth.sessionTakenOver": "Your session was ended because someone logged into this account from another device. Please sign in again.",
 
   "toast.error": "Error",
   "toast.info": "Info",
