@@ -23,6 +23,16 @@ public static class UserErrors
         "You do not have permission to access this resource."
     );
 
+    public static readonly Error InvalidCredentials = Error.Validation(
+        "User.Auth.InvalidCredentials",
+        "Invalid email or password."
+    );
+
+    public static readonly Error AccountLockedOut = Error.Problem(
+        "User.Auth.AccountLockedOut",
+        "Account is locked due to too many failed attempts. Try again later."
+    );
+
     // User lookup errors
     public static Error NotFound(int? id = null) =>
         id.HasValue

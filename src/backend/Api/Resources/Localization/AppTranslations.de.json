@@ -25,7 +25,6 @@
   "User.Auth.Forbidden": "Sie haben keine Berechtigung, auf diese Ressource zuzugreifen.",
   "User.Auth.InvalidCredentials": "Ungültige E-Mail-Adresse oder Passwort.",
   "User.Auth.AccountLockedOut": "Das Konto ist aufgrund zu vieler fehlgeschlagener Anmeldeversuche vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
-  "User.Auth.SessionTakenOver": "Ihre Sitzung wurde beendet, weil sich jemand von einem anderen Gerät in dieses Konto eingeloggt hat.",
   "User.Get.NotFound": "Benutzer nicht gefunden.",
   "User.Password.AdminResetFailed": "Das Zurücksetzen des Passworts durch den Administrator ist fehlgeschlagen.",
   "User.Update.Failed": "Benutzerprofil konnte nicht aktualisiert werden.",
