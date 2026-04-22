@@ -21,9 +21,8 @@ internal sealed partial class UserAuthService(
     ILogger<UserAuthService> logger
 ) : IUserAuthService
 {
-    // Pre-computed once at class load time (static readonly → no S2696).
-    // Used to equalize response time on the "email not found" path so an attacker
-    // cannot enumerate valid accounts via response timing differences.
+    // Pre-computed once at class load time. Used to equalize response time on the "email not
+    // found" path to prevent timing-based user enumeration.
     private static readonly string s_dummyHash = new PasswordHasher<ApplicationUser>().HashPassword(
         new ApplicationUser(),
         "dummy-sentinel-ks-v1"

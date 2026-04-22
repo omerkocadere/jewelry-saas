@@ -24,6 +24,10 @@ First, complete the implementation work the user asked for.
 If the user gives multiple tasks or items, track all of them and finish them all before you stop.
 Do not wait for the user to separately ask for a review.
 
+## Code Quality
+
+Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off. Keep business logic out of controllers and UI components. Prefer composition over inheritance. Avoid premature abstraction.
+
 ## ⛔ Final Multi-Model Review — NON-NEGOTIABLE
 
 Run the adversarial review using these agents:
