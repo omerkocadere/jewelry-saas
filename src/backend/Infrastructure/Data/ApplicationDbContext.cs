@@ -89,6 +89,65 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         return Database.BeginTransactionAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Atomically increments <c>SessionVersion</c> for the given user and returns the new value
+    /// in a single round-trip, closing the race window where two concurrent logins could both
+    /// read the same post-increment value and share a cookie version.
+    /// <para>
+    /// Uses provider-specific returning syntax:
+    /// SQL Server → <c>OUTPUT INSERTED.SessionVersion</c> |
+    /// PostgreSQL → <c>RETURNING "SessionVersion"</c>
+    /// </para>
+    /// <para>
+    /// <b>PostgreSQL note:</b> If column casing differs from <c>"SessionVersion"</c> after migration
+    /// (e.g. snake_case conventions), update the column name in the Npgsql branch below.
+    /// </para>
+    /// </summary>
+    public async Task<long> IncrementSessionVersionAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var provider = Database.ProviderName;
+
+        if (provider?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var result = await Database
+                .SqlQuery<long>(
+                    $"UPDATE AspNetUsers SET SessionVersion = SessionVersion + 1 OUTPUT INSERTED.SessionVersion WHERE Id = {userId}"
+                )
+                .ToListAsync(cancellationToken);
+
+            if (result.Count == 0)
+                throw new InvalidOperationException(
+                    $"SessionVersion increment matched no row for userId={userId}. The user may have been deleted concurrently."
+                );
+
+            return result[0];
+        }
+
+        if (provider?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // PostgreSQL uses RETURNING instead of OUTPUT INSERTED.
+            // Column names below use PascalCase (EF default). If UseSnakeCaseNamingConvention()
+            // is applied during migration, change to lower-case snake_case names here.
+            var result = await Database
+                .SqlQuery<long>(
+                    $"UPDATE \"AspNetUsers\" SET \"SessionVersion\" = \"SessionVersion\" + 1 WHERE \"Id\" = {userId} RETURNING \"SessionVersion\""
+                )
+                .ToListAsync(cancellationToken);
+
+            if (result.Count == 0)
+                throw new InvalidOperationException(
+                    $"SessionVersion increment matched no row for userId={userId}. The user may have been deleted concurrently."
+                );
+
+            return result[0];
+        }
+
+        throw new NotSupportedException(
+            $"Database provider '{provider}' does not support atomic SessionVersion increment. "
+                + "Add the appropriate returning-syntax branch in ApplicationDbContext.IncrementSessionVersionAsync."
+        );
+    }
+
     private static void ConfigureEntityIndexes(ModelBuilder modelBuilder)
     {
         foreach (var clrType in modelBuilder.Model.GetEntityTypes().Select(entityType => entityType.ClrType))

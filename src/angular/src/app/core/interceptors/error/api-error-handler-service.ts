@@ -31,7 +31,11 @@ export class ApiErrorHandlerService {
   private isCredentialEndpoint(url: string): boolean {
     try {
       const path = new URL(url, location.origin).pathname;
-      return path.startsWith('/api/Users/identity/') || path === '/api/Users/register';
+      return (
+        path.startsWith('/api/Users/identity/') ||
+        path === '/api/Users/register' ||
+        path === '/api/Users/login'
+      );
     } catch {
       return false;
     }

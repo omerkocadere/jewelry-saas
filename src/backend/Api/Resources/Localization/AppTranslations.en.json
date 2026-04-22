@@ -23,6 +23,8 @@
   "User.Register.EmailAlreadyExists": "A user with this email address already exists.",
   "User.Auth.Unauthorized": "User is not authenticated or session is invalid.",
   "User.Auth.Forbidden": "You do not have permission to access this resource.",
+  "User.Auth.InvalidCredentials": "Invalid email or password.",
+  "User.Auth.AccountLockedOut": "Account is temporarily locked due to too many failed login attempts. Please try again later.",
   "User.Get.NotFound": "User not found.",
   "User.Password.AdminResetFailed": "Password reset by an administrator has failed.",
   "User.Update.Failed": "Failed to update user profile.",

@@ -7,6 +7,8 @@ import {
   HttpStatusCode,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/services';
 import { environment } from '@environments/environment';
 import { EMPTY, Observable, catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -21,6 +23,8 @@ export const authInterceptor: HttpInterceptorFn = (
   next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> => {
   const authService = inject(AuthService);
+  const toast = inject(ToastHelper);
+  const t = injectT();
 
   if (!isApiRequest(req.url)) {
     return next(req);
@@ -34,7 +38,13 @@ export const authInterceptor: HttpInterceptorFn = (
         !authService.isLoggingOut() &&
         !isIdentityEndpoint(req.url)
       ) {
-        // Cookie expired or SecurityStamp changed — logout
+        // If the backend set X-Session-Takeover, show a contextual message before logout.
+        // This header is set by SessionVersionStampValidator when a newer login was detected
+        // (SessionVersion mismatch), which is a different UX from an ordinary session expiry.
+        if (error.headers.get('X-Session-Takeover') === 'true') {
+          toast.warn(t('auth.sessionTakenOver'));
+        }
+
         authService.logout();
         return EMPTY;
       }
@@ -59,8 +69,8 @@ function isApiRequest(url: string): boolean {
 }
 
 /**
- * Checks if the URL targets an unauthenticated identity endpoint (login, register, etc.).
- * These endpoints return 401 for bad credentials — that is NOT a session expiry and must
+ * Checks if the URL targets an unauthenticated auth endpoint (login, register, etc.).
+ * These endpoints return 4xx for bad credentials — that is NOT a session expiry and must
  * not trigger logout. The error must propagate to callers (e.g. the login form).
  *
  * Uses URL constructor + try/catch to handle both absolute and relative URLs safely.
@@ -68,7 +78,11 @@ function isApiRequest(url: string): boolean {
 function isIdentityEndpoint(url: string): boolean {
   try {
     const path = new URL(url, location.origin).pathname;
-    return path.startsWith('/api/Users/identity/');
+    return (
+      path.startsWith('/api/Users/identity/') ||
+      // Custom login endpoint — wrong credentials return 4xx and must not trigger logout.
+      path === '/api/Users/login'
+    );
   } catch {
     return false;
   }

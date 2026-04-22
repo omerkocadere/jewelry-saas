@@ -27,5 +27,9 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
         // Without this, EF Core creates a second shadow FK 'ApplicationUserId' on AspNetUserRoles
         // alongside the standard 'UserId', resulting in a spurious extra column and index.
         builder.HasMany(u => u.UserRoles).WithOne().HasForeignKey(ur => ur.UserId).IsRequired();
+
+        // SessionVersion: monotonically-increasing counter for concurrent-session detection.
+        // Incremented on every successful login; stored as "sv" claim in the auth cookie.
+        builder.Property(u => u.SessionVersion).HasDefaultValue(0L);
     }
 }

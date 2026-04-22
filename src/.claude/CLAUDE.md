@@ -385,6 +385,8 @@ groupBuilder.MapPost(CreateProduct).RequireAuthorization(p => p.RequireRole("Ten
 
 `EndpointGroupBase` subclass name → URL prefix: class `Products` → `api/products`. Override `GroupName` only if the URL must differ from the class name.
 
+> **`[FromForm]` endpoints** in this project **must always call `.DisableAntiforgery()`**. .NET 8+ automatically marks `[FromForm]` endpoints as requiring antiforgery validation — omitting `.DisableAntiforgery()` causes a startup exception when `UseAntiforgery()` is not in the pipeline. KuyumSmart deliberately does not use `UseAntiforgery()` middleware; CSRF is handled by `SameSite=Lax` cookies in production instead. Full rationale: `docs/COOKIE-AUTH-MIGRATION.md`. If you ever add `UseAntiforgery()` to the pipeline, this rule must be revisited.
+
 ### Global Extensions (Program.cs)
 
 - `AddExceptionHandling()` / `UseExceptionHandling()`
@@ -526,7 +528,7 @@ readonly core = inject(CoreContext);
 
 1. `credentialsInterceptor` → sets `withCredentials: true`
 2. `languageInterceptor` → adds `Accept-Language` header from `LanguageService`
-3. `authInterceptor` → adds `Authorization: Bearer` token, handles 401
+3. `authInterceptor` → handles 401 responses, skips identity endpoints during auth flows
 4. `loadingInterceptor` → increments/decrements `BusyStore` request counter
 5. `subscriptionStatusInterceptor` → updates `SubscriptionStore` from response headers
 6. `errorInterceptor` → global error handling via `ApiErrorHandlerService`
@@ -547,6 +549,8 @@ readonly t = injectT();
 ```
 
 ### Styling
+
+> **Always consult `docs/DESIGN-SYSTEM.md`** before writing any UI. It defines the canonical patterns for colors (surface tokens, primary gold), components (page header, cards, buttons, tables), and the **error state** and **empty state** standards (Section 17) that every page must follow. Never invent ad-hoc error or empty designs.
 
 - **PrimeNG** for all interactive components (buttons, tables, forms, dialogs, inputs)
 - **Tailwind v4** for layout, spacing, colors
@@ -635,3 +639,21 @@ cd angular && npm run nswag
 ---
 
 **Last Updated:** April 2026 (rev 3) | **Target:** .NET 10 / C# 14 / Angular 21
+
+## Documentation Reference
+
+Deep-dive docs live in `docs/`. Prefer linking over duplicating:
+
+| Doc                                                                      | Covers                                                                                                            |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)           | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
+| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                               | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
+| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                             | UI tokens, component patterns, error/empty state standards                                                        |
+| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                 | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md) | Plans, access levels, billing lifecycle                                                                           |
+| [IMPERSONATION.md](../docs/IMPERSONATION.md)                             | SuperAdmin impersonation flow and session semantics                                                               |
+| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)       | Single active session per user (last-login-wins): SessionVersion, validator, frontend takeover handling           |
+| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)             | Cookie auth architecture, SameSite behavior, CSRF rationale, and identity endpoint flow                           |
+| [LOGOUT-MECHANISM-REVIEW.md](../docs/LOGOUT-MECHANISM-REVIEW.md)         | End-to-end logout flow, call sites, guards, backend endpoint, known gaps                                          |
+| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                   | Transloco setup, pluralization, lazy loading                                                                      |
+| [FIXED-PRICE-PRICING-MODE.md](../docs/FIXED-PRICE-PRICING-MODE.md)       | FixedCost pricing mode details                                                                                    |

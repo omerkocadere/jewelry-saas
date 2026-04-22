@@ -7,6 +7,7 @@ using KuyumSmart.Application.Users.Delete;
 using KuyumSmart.Application.Users.GetAll;
 using KuyumSmart.Application.Users.GetByTenant;
 using KuyumSmart.Application.Users.GetProfile;
+using KuyumSmart.Application.Users.Login;
 using KuyumSmart.Application.Users.Register;
 using KuyumSmart.Application.Users.ResetPassword;
 using KuyumSmart.Application.Users.Update;
@@ -22,87 +23,110 @@ public class Users : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
     {
-        // Map Identity API endpoints to a sub-group to avoid conflicts
-        // This gives us: POST /api/Users/identity/login, /refresh, etc.
-        // We exclude /register since we have our own custom implementation
-
-        // MapIdentityApi provides the following endpoints under the '/identity' subgroup:
-        // POST /identity/register - Register a new user
-        // POST /identity/login - Login with email/password
-        //   → Default (no params):    returns bearer token
-        //   → ?useCookies=true:       sets HttpOnly auth cookie  ← browser client uses this
-        //   → ?useSessionCookies=true sets non-persistent cookie (clears on browser close)
-        // POST /identity/refresh - Refresh the bearer token (not needed with cookie sliding expiration)
-        // GET  /identity/confirmEmail - Confirm email address
-        // POST /identity/resendConfirmationEmail - Resend confirmation email
-        // POST /identity/forgotPassword - Send password reset email
-        // POST /identity/resetPassword - Reset password with token
-        // POST /identity/manage/2fa - Enable/disable 2FA
-        // GET  /identity/manage/info - Get user info (email only)
-        // POST /identity/manage/info - Update user info
+        // ── Identity sub-group ────────────────────────────────────────────────────
+        // Provides: forgotPassword, resetPassword, confirmEmail, resendConfirmationEmail,
+        // manage/2fa, manage/info, refresh.
+        // POST /identity/login and POST /identity/register are blocked — use the
+        // custom endpoints below which handle SessionVersion and tenant setup.
         var identityGroup = groupBuilder.MapGroup("identity");
-        identityGroup.MapIdentityApi<ApplicationUser>();
+        identityGroup
+            .MapIdentityApi<ApplicationUser>()
+            .AddEndpointFilter(
+                async (context, next) =>
+                {
+                    var req = context.HttpContext.Request;
+                    if (req.Method.Equals("POST", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Trim trailing slash before comparison to prevent bypass via
+                        // '/identity/login/' (trailing slash variant).
+                        var path = req.Path.Value?.TrimEnd('/');
+                        if (path?.EndsWith("/login", StringComparison.OrdinalIgnoreCase) == true)
+                            return Results.Problem(
+                                title: "Endpoint Disabled",
+                                detail: "Use POST /api/Users/login instead.",
+                                statusCode: StatusCodes.Status410Gone
+                            );
+                        if (path?.EndsWith("/register", StringComparison.OrdinalIgnoreCase) == true)
+                            return Results.Problem(
+                                title: "Endpoint Disabled",
+                                detail: "Use POST /api/Users/register instead.",
+                                statusCode: StatusCodes.Status410Gone
+                            );
+                    }
+                    return await next(context);
+                }
+            );
 
-        groupBuilder
+        // ── Anonymous ─────────────────────────────────────────────────────────────
+        var anonGroup = groupBuilder.MapGroup(string.Empty).AllowAnonymous();
+
+        anonGroup
             .MapPost(Register, "register")
-            .WithName("RegisterUser")
             .Produces(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .AllowAnonymous();
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
-        groupBuilder
-            .MapGet(GetProfile, "profile")
-            .Produces<UserProfileDto>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+        anonGroup.MapPost(Logout, "logout");
 
-        groupBuilder.MapPost(Logout, "logout").AllowAnonymous();
+        anonGroup
+            .MapPost(Login, "login")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(SecurityExtensions.LoginRateLimitPolicy);
 
-        groupBuilder.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent).RequireAuthorization();
+        // ── Authenticated (any role) ──────────────────────────────────────────────
+        var authGroup = groupBuilder.MapGroup(string.Empty).RequireAuthorization();
 
-        groupBuilder
+        authGroup.MapGet(GetProfile, "profile").Produces<UserProfileDto>(StatusCodes.Status200OK);
+
+        authGroup.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent);
+
+        authGroup
             .MapPatch(UpdateLanguage, "language")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        groupBuilder
-            .MapGet(GetUsersByTenant, "tenant/{tenantId}")
-            .Produces<List<UserProfileDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
-
-        groupBuilder
-            .MapPost(CreateUser, string.Empty)
-            .Produces<string>(StatusCodes.Status201Created)
+        // ── TenantAdmin only ──────────────────────────────────────────────────────
+        var tenantAdminGroup = groupBuilder
+            .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
-        groupBuilder
+        tenantAdminGroup.MapPost(CreateUser, string.Empty).Produces<string>(StatusCodes.Status201Created);
+
+        // ── TenantAdmin or SuperAdmin ─────────────────────────────────────────────
+        var tenantAdminOrSuperGroup = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        tenantAdminOrSuperGroup
+            .MapGet(GetUsersByTenant, "tenant/{tenantId}")
+            .Produces<List<UserProfileDto>>(StatusCodes.Status200OK);
+
+        tenantAdminOrSuperGroup
             .MapPut(UpdateUser, "{id}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        groupBuilder
+        tenantAdminOrSuperGroup
             .MapDelete(DeleteUser, "{id}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
-        groupBuilder
+        tenantAdminOrSuperGroup
             .MapPost(ResetUserPassword, "{id}/reset-password")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        groupBuilder
-            .MapGet(GetAllUsers)
-            .Produces<PaginatedList<UserProfileDto>>(StatusCodes.Status200OK)
+        // ── SuperAdmin only ───────────────────────────────────────────────────────
+        var superAdminGroup = groupBuilder
+            .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        groupBuilder
+        superAdminGroup.MapGet(GetAllUsers).Produces<PaginatedList<UserProfileDto>>(StatusCodes.Status200OK);
+
+        superAdminGroup
             .MapPost(CreateSuperAdmin, "superadmin")
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     [EndpointName(nameof(Register))]
@@ -209,6 +233,17 @@ public class Users : EndpointGroupBase
     {
         await signInManager.SignOutAsync();
         return TypedResults.Ok();
+    }
+
+    [EndpointName(nameof(Login))]
+    [EndpointSummary("Login")]
+    [EndpointDescription(
+        "Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie."
+    )]
+    private static async Task<IResult> Login(LoginCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointName(nameof(GetAllUsers))]

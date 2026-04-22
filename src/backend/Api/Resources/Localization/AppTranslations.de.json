@@ -23,6 +23,8 @@
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
   "User.Auth.Unauthorized": "Benutzer ist nicht authentifiziert oder die Sitzung ist ungültig.",
   "User.Auth.Forbidden": "Sie haben keine Berechtigung, auf diese Ressource zuzugreifen.",
+  "User.Auth.InvalidCredentials": "Ungültige E-Mail-Adresse oder Passwort.",
+  "User.Auth.AccountLockedOut": "Das Konto ist aufgrund zu vieler fehlgeschlagener Anmeldeversuche vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
   "User.Get.NotFound": "Benutzer nicht gefunden.",
   "User.Password.AdminResetFailed": "Das Zurücksetzen des Passworts durch den Administrator ist fehlgeschlagen.",
   "User.Update.Failed": "Benutzerprofil konnte nicht aktualisiert werden.",

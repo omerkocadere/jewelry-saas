@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using KuyumSmart.Api.Middleware;
 
 namespace KuyumSmart.Api.Extensions;
@@ -7,6 +8,9 @@ public static class SecurityExtensions
     public const string SuperAdminPolicy = "SuperAdminOnly";
     public const string TenantAdminPolicy = "TenantAdminOnly";
     public const string TenantAdminOrSuperAdminPolicy = "TenantAdminOrSuperAdmin";
+
+    /// <summary>Rate limiter policy name for the login endpoint.</summary>
+    public const string LoginRateLimitPolicy = "login";
 
     public static IServiceCollection AddSecurity(this IServiceCollection services)
     {
@@ -19,6 +23,27 @@ public static class SecurityExtensions
                 TenantAdminOrSuperAdminPolicy,
                 policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin)
             );
+
+        // Rate limiting — protects the login endpoint against brute-force attacks.
+        // 10 attempts per minute per IP. No queuing: excess requests fail immediately with 429.
+        services.AddRateLimiter(options =>
+        {
+            options.AddPolicy(
+                LoginRateLimitPolicy,
+                context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                            QueueLimit = 0,
+                        }
+                    )
+            );
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        });
 
         // Configure HSTS for production
         services.AddHsts(options =>
@@ -37,6 +62,10 @@ public static class SecurityExtensions
         {
             app.UseHsts();
         }
+
+        // Rate limiter must be registered before authentication so that brute-force
+        // requests are dropped before touching Identity infrastructure.
+        app.UseRateLimiter();
 
         // Authentication & Authorization middleware
         // In Minimal APIs, routing is handled implicitly; these must be called before endpoint mapping.

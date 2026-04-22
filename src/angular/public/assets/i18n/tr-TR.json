@@ -16,6 +16,7 @@
   "common.total": "Toplam",
 
   "auth.logout": "Çıkış Yap",
+  "auth.sessionTakenOver": "Bu hesaba başka bir cihazdan giriş yapıldığı için oturumunuz sonlandırıldı. Lütfen tekrar giriş yapın.",
 
   "toast.error": "Hata",
   "toast.info": "Bilgi",

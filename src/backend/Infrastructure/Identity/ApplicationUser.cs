@@ -55,4 +55,16 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public int? DeletedBy { get; set; }
+
+    // ============================================================
+    // Concurrent session control
+    // ============================================================
+
+    /// <summary>
+    /// Monotonically-increasing counter incremented on every successful login.
+    /// Stored as a claim ("sv") inside the auth cookie; on each SecurityStamp
+    /// re-validation cycle the cookie value is compared to the DB value.
+    /// A mismatch means a newer login occurred on another device → session is rejected.
+    /// </summary>
+    public long SessionVersion { get; set; }
 }

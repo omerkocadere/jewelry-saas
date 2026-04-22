@@ -228,7 +228,7 @@ After finding the SuperAdmin, `signInManager.SignInAsync(user, isPersistent: tru
 
 ### SecurityStamp Claim Preservation
 
-ASP.NET Core's `SecurityStampValidator` re-validates the cookie periodically (configured to 5 minutes). During re-validation, it rebuilds the `ClaimsPrincipal` via `ApplicationUserClaimsPrincipalFactory` — which does **not** produce `impersonator_id` (it's runtime-only). Without intervention, the claim silently disappears after the first re-validation, breaking impersonation detection.
+ASP.NET Core's `SecurityStampValidator` re-validates the cookie periodically (configured to 3 minutes). During re-validation, it rebuilds the `ClaimsPrincipal` via `ApplicationUserClaimsPrincipalFactory` — which does **not** produce `impersonator_id` (it's runtime-only). Without intervention, the claim silently disappears after the first re-validation, breaking impersonation detection.
 
 The `OnRefreshingPrincipal` callback in `IdentityServiceExtensions.cs` prevents this:
 

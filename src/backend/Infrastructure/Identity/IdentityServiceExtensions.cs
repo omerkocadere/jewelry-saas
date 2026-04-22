@@ -4,6 +4,7 @@ using KuyumSmart.Infrastructure.Data;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace KuyumSmart.Infrastructure.Identity;
@@ -21,7 +22,7 @@ public static class IdentityServiceExtensions
     /// Cookie Authentication:
     /// - Auth cookie: 7 days sliding expiration (inactive users auto-logout)
     /// - Active users: never forced to re-authenticate (B2B SaaS standard)
-    /// - SecurityStamp validation every 5 min → password/role changes take effect within 5 min
+    /// - SecurityStamp validation every 3 min → password/role changes + concurrent-session detection take effect within 3 min
     ///
     /// Security Note (Microsoft Learn):
     /// "We recommend using cookies for browser-based apps instead of tokens
@@ -122,7 +123,7 @@ public static class IdentityServiceExtensions
             // │                                                                 │
             // │  ✅ Security concern is mitigated by SecurityStamp validation   │
             // │     (configured below). A stolen cookie from a user whose       │
-            // │     password was changed is invalidated within 5 minutes.       │
+            // │     password was changed is invalidated within 3 minutes.       │
             // │                                                                 │
             // │  ❌ For banking/healthcare: disable sliding, use absolute 1h.   │
             // │     KuyumSmart is store management — not that threat model.     │
@@ -147,18 +148,16 @@ public static class IdentityServiceExtensions
         services.Configure<SecurityStampValidatorOptions>(options =>
         {
             // Default: TimeSpan.FromMinutes(30)
-            // Reduced to 5 minutes: security events (password change, account disable)
-            // take effect quickly. This is the primary revocation mechanism.
-            // Trade-off: one DB query per user per 5 min — negligible for OLTP workloads.
-            options.ValidationInterval = TimeSpan.FromMinutes(5);
+            // Reduced to 3 minutes for concurrent-session detection:
+            // when a new login occurs on another device the old session is invalidated
+            // within ≤ 3 minutes — acceptable UX for a B2B store app.
+            // Trade-off vs 1 min: 3x fewer DB queries (single PK SELECT per user per interval).
+            options.ValidationInterval = TimeSpan.FromMinutes(3);
 
             // ── Impersonation claim preservation ──────────────────────────────
-            // When the SecurityStampValidator fires, it rebuilds the ClaimsPrincipal
-            // via ApplicationUserClaimsPrincipalFactory, which does NOT include the
-            // impersonator_id claim (it's runtime-only, not stored on the user entity).
-            // Without this callback, the first stamp re-validation after 5 minutes
-            // strips impersonator_id from the cookie — the impersonation banner
-            // disappears on the next page refresh even though the session is still active.
+            // When the SecurityStampValidator fires it rebuilds the ClaimsPrincipal
+            // via ApplicationUserClaimsPrincipalFactory. The runtime-only impersonator_id
+            // claim (not stored on the user entity) would be lost without this callback.
             options.OnRefreshingPrincipal = context =>
             {
                 var impersonatorClaim = context.CurrentPrincipal?.FindFirst(
@@ -173,6 +172,13 @@ public static class IdentityServiceExtensions
                 return Task.CompletedTask;
             };
         });
+
+        // Replace the default SecurityStampValidator with SessionVersionStampValidator.
+        // This overrides VerifySecurityStamp to additionally compare the "sv" (SessionVersion)
+        // claim from the cookie against the DB value, rejecting sessions that were displaced
+        // by a newer login on another device. Uses TryAddScoped-safe Replace to avoid
+        // duplicate registrations with the one registered by AddIdentityApiEndpoints.
+        services.Replace(ServiceDescriptor.Scoped<ISecurityStampValidator, SessionVersionStampValidator>());
 
         return services;
     }

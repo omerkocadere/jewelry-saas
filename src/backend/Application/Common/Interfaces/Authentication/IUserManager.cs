@@ -176,4 +176,11 @@ public interface IUserManager
     /// Used to restore the original SuperAdmin session when exiting impersonation.
     /// </summary>
     Task<Result> SignInWithIdAsync(int userId, bool isPersistent, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Validates credentials, atomically increments the user's <c>SessionVersion</c>
+    /// (invalidating any other active sessions), then signs the user in with a persistent cookie.
+    /// Returns failure on invalid credentials or account lockout.
+    /// </summary>
+    Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
 }

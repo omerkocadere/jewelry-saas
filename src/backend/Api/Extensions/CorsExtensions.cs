@@ -13,6 +13,7 @@ public static class CorsExtensions
         "X-Access-Level",
         "X-Days-Remaining",
         "X-Is-Trial",
+        "X-Session-Takeover", // Used by auth.interceptor to show session-takeover toast on 401
     ];
 
     public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)

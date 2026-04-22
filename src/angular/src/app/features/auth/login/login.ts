@@ -2,7 +2,6 @@ import { HttpStatusCode } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { LoginRequest } from '@core/api/api-client';
 import { AuthService } from '@core/auth';
 import { injectT } from '@core/i18n';
 import { ErrorStore } from '@core/ui';
@@ -61,14 +60,7 @@ export class Login {
 
     const { email, password } = this.loginForm.getRawValue();
 
-    const loginRequest: LoginRequest = {
-      email,
-      password,
-      twoFactorCode: undefined,
-      twoFactorRecoveryCode: undefined,
-    };
-
-    this.authService.login(loginRequest).subscribe({
+    this.authService.login({ email, password }).subscribe({
       next: () => {
         // Redirect to returnUrl after login, falling back to /home.
         // Validate that returnUrl is a safe relative path to prevent open-redirect attacks.
@@ -95,7 +87,6 @@ export class Login {
             detail: this.t('authPage.invalidCredentials'),
           });
         } else {
-          // Profile fetch or other errors
           this.errorStore.setFromParsed({
             title: this.t('authPage.errorTitle'),
             detail: this.t('authPage.loginError'),
