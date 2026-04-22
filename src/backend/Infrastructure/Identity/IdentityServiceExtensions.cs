@@ -22,7 +22,7 @@ public static class IdentityServiceExtensions
     /// Cookie Authentication:
     /// - Auth cookie: 7 days sliding expiration (inactive users auto-logout)
     /// - Active users: never forced to re-authenticate (B2B SaaS standard)
-    /// - SecurityStamp validation every 1 min → password/role changes + concurrent-session detection take effect within 1 min
+    /// - SecurityStamp validation every 3 min → password/role changes + concurrent-session detection take effect within 3 min
     ///
     /// Security Note (Microsoft Learn):
     /// "We recommend using cookies for browser-based apps instead of tokens
@@ -123,7 +123,7 @@ public static class IdentityServiceExtensions
             // │                                                                 │
             // │  ✅ Security concern is mitigated by SecurityStamp validation   │
             // │     (configured below). A stolen cookie from a user whose       │
-            // │     password was changed is invalidated within 5 minutes.       │
+            // │     password was changed is invalidated within 3 minutes.       │
             // │                                                                 │
             // │  ❌ For banking/healthcare: disable sliding, use absolute 1h.   │
             // │     KuyumSmart is store management — not that threat model.     │

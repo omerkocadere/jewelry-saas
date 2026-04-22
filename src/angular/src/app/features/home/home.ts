@@ -1,7 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Ripple } from 'primeng/ripple';
-import { AuthService } from '@core/auth/auth.service';
 import { injectT } from '@core/i18n';
 import { getMenuItems } from '@core/layout/menu-items';
 import { SessionStore, SubscriptionStore } from '@core/state';
@@ -24,8 +23,6 @@ export interface QuickAction {
   templateUrl: './home.html',
 })
 export class Home {
-  private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   private readonly subscriptionStore = inject(SubscriptionStore);
   protected readonly t = injectT();
@@ -48,9 +45,4 @@ export class Home {
       route: item.routerLink!,
     }));
   });
-
-  logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
-  }
 }

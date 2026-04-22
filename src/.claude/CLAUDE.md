@@ -385,6 +385,8 @@ groupBuilder.MapPost(CreateProduct).RequireAuthorization(p => p.RequireRole("Ten
 
 `EndpointGroupBase` subclass name → URL prefix: class `Products` → `api/products`. Override `GroupName` only if the URL must differ from the class name.
 
+> **`[FromForm]` endpoints** must call `.DisableAntiforgery()` — CSRF is handled by `SameSite` cookies + CORS origin validation, not antiforgery tokens.
+
 ### Global Extensions (Program.cs)
 
 - `AddExceptionHandling()` / `UseExceptionHandling()`
@@ -548,6 +550,8 @@ readonly t = injectT();
 
 ### Styling
 
+> **Always consult `docs/DESIGN-SYSTEM.md`** before writing any UI. It defines the canonical patterns for colors (surface tokens, primary gold), components (page header, cards, buttons, tables), and the **error state** and **empty state** standards (Section 17) that every page must follow. Never invent ad-hoc error or empty designs.
+
 - **PrimeNG** for all interactive components (buttons, tables, forms, dialogs, inputs)
 - **Tailwind v4** for layout, spacing, colors
 
@@ -635,3 +639,20 @@ cd angular && npm run nswag
 ---
 
 **Last Updated:** April 2026 (rev 3) | **Target:** .NET 10 / C# 14 / Angular 21
+
+## Documentation Reference
+
+Deep-dive docs live in `docs/`. Prefer linking over duplicating:
+
+| Doc                                                                      | Covers                                                                                                            |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)           | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
+| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                               | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
+| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                             | UI tokens, component patterns, error/empty state standards                                                        |
+| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                 | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md) | Plans, access levels, billing lifecycle                                                                           |
+| [IMPERSONATION.md](../docs/IMPERSONATION.md)                             | SuperAdmin impersonation flow and session semantics                                                               |
+| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)       | Single active session per user (last-login-wins): SessionVersion, validator, frontend takeover handling           |
+| [LOGOUT-MECHANISM-REVIEW.md](../docs/LOGOUT-MECHANISM-REVIEW.md)         | End-to-end logout flow, call sites, guards, backend endpoint, known gaps                                          |
+| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                   | Transloco setup, pluralization, lazy loading                                                                      |
+| [FIXED-PRICE-PRICING-MODE.md](../docs/FIXED-PRICE-PRICING-MODE.md)       | FixedCost pricing mode details                                                                                    |

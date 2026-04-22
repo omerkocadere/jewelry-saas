@@ -652,5 +652,7 @@ Deep-dive docs live in `docs/`. Prefer linking over duplicating:
 | [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                 | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
 | [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md) | Plans, access levels, billing lifecycle                                                                           |
 | [IMPERSONATION.md](../docs/IMPERSONATION.md)                             | SuperAdmin impersonation flow and session semantics                                                               |
+| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)       | Single active session per user (last-login-wins): SessionVersion, validator, frontend takeover handling           |
+| [LOGOUT-MECHANISM-REVIEW.md](../docs/LOGOUT-MECHANISM-REVIEW.md)         | End-to-end logout flow, call sites, guards, backend endpoint, known gaps                                          |
 | [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                   | Transloco setup, pluralization, lazy loading                                                                      |
 | [FIXED-PRICE-PRICING-MODE.md](../docs/FIXED-PRICE-PRICING-MODE.md)       | FixedCost pricing mode details                                                                                    |
