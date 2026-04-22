@@ -60,8 +60,14 @@ export class Login {
 
     const { email, password } = this.loginForm.getRawValue();
 
+    // Guard for the edge case where the observable completes without emitting a value.
+    // Can't use finalize() instead — it fires on success too, which would clear the spinner
+    // before navigation and cause a visual flash between routes.
+    let profileReceived = false;
+
     this.authService.login({ email, password }).subscribe({
       next: () => {
+        profileReceived = true;
         // Redirect to returnUrl after login, falling back to /home.
         // Validate that returnUrl is a safe relative path to prevent open-redirect attacks.
         const raw = this.route.snapshot.queryParamMap.get('returnUrl');
@@ -92,6 +98,10 @@ export class Login {
             detail: this.t('authPage.loginError'),
           });
         }
+      },
+      complete: () => {
+        // Guard: stream completed without a value — release the spinner.
+        if (!profileReceived) this.loading.set(false);
       },
     });
   }
