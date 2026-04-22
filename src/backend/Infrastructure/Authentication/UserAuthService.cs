@@ -38,7 +38,7 @@ internal sealed partial class UserAuthService(
             // Equalize response time with the "user found, wrong password" path to prevent
             // timing-based user enumeration. Without this, a missing account returns in ~1ms
             // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
-            new PasswordHasher<ApplicationUser>().VerifyHashedPassword(new ApplicationUser(), s_dummyHash, password);
+            _ = userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), s_dummyHash, password);
             LogLoginFailedUserNotFound(email);
             return Result.Failure(UserErrors.InvalidCredentials);
         }
@@ -80,7 +80,7 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        var user = await userManager.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
@@ -132,7 +132,7 @@ internal sealed partial class UserAuthService(
     [LoggerMessage(LogLevel.Information, "Login succeeded for UserId {UserId}.")]
     private partial void LogLoginSuccess(int userId);
 
-    [LoggerMessage(LogLevel.Warning, "Login failed: no account found for email {Email}.")]
+    [LoggerMessage(LogLevel.Warning, "Login failed: no account found for {Email}.")]
     private partial void LogLoginFailedUserNotFound(string email);
 
     [LoggerMessage(LogLevel.Warning, "Login failed: bad password for UserId {UserId}.")]

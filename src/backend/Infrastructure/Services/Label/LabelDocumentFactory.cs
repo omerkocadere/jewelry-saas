@@ -346,12 +346,12 @@ public static class LabelDocumentFactory
 
                         face1.ConstantItem(1f, Unit.Millimetre); // gap
 
-                        // RotateLeft(): text runs bottom-to-top, fitting the full label height.
+                        // RotateLeft(): text runs bottom-to-top; AlignTop pushes it flush against the gap (QR side).
                         face1
                             .RelativeItem()
                             .RotateLeft()
                             .AlignCenter()
-                            .AlignMiddle()
+                            .AlignTop()
                             .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
                             .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
@@ -415,7 +415,7 @@ public static class LabelDocumentFactory
                                     .RelativeItem()
                                     .RotateLeft()
                                     .AlignCenter()
-                                    .AlignMiddle()
+                                    .AlignTop()
                                     .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
                                     .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                             });
