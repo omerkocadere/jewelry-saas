@@ -71,7 +71,7 @@ export class AuthService {
    * After the cookie is set, the profile is fetched to populate SessionStore.
    */
   login(request: LoginCommand): Observable<UserProfileDto> {
-    return this.apiClient.login(request).pipe(
+    return this.apiClient.loginUser(request).pipe(
       // Reset the guard on success, error, or unsubscription (e.g. component destroyed mid-request).
       finalize(() => this.#loggingOut.set(false)),
       switchMap(() => this.fetchCurrentUserProfile()),

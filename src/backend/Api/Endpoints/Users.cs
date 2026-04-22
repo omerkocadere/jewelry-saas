@@ -62,6 +62,7 @@ public class Users : EndpointGroupBase
 
         anonGroup
             .MapPost(Register, "register")
+            .WithName("RegisterUser")
             .Produces(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
@@ -69,6 +70,7 @@ public class Users : EndpointGroupBase
 
         anonGroup
             .MapPost(Login, "login")
+            .WithName("LoginUser")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(SecurityExtensions.LoginRateLimitPolicy);
