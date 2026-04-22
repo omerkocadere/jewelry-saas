@@ -31,6 +31,8 @@ interface ConfirmActionOptions {
   onSuccess?: () => void;
   /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
   confirmPhrase?: string;
+  /** Override the default success toast message. */
+  successMessage?: string;
 }
 
 /** Options for actions without an onSuccess callback (update, create). */
@@ -82,7 +84,7 @@ export class ConfirmDialogHelper {
       acceptLabel: this.#t('confirm.deleteButton'),
       acceptIcon: 'pi pi-trash',
       acceptSeverity: 'danger',
-      successMessage: this.#t('confirm.deleteSuccess'),
+      successMessage: options?.successMessage ?? this.#t('confirm.deleteSuccess'),
       operation,
       onSuccess: options?.onSuccess,
       confirmPhrase: options?.confirmPhrase,
@@ -98,9 +100,10 @@ export class ConfirmDialogHelper {
       acceptLabel: this.#t('confirm.removeButton'),
       acceptIcon: 'pi pi-minus',
       acceptSeverity: 'danger',
-      successMessage: this.#t('confirm.removeSuccess'),
+      successMessage: options?.successMessage ?? this.#t('confirm.removeSuccess'),
       operation,
       onSuccess: options?.onSuccess,
+      confirmPhrase: options?.confirmPhrase,
     });
   }
 

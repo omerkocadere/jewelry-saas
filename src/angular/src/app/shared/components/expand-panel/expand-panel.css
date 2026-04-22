@@ -1,0 +1,15 @@
+:host {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows 400ms ease,
+    margin-top 400ms ease;
+}
+
+:host(.open) {
+  grid-template-rows: 1fr;
+}
+
+.inner {
+  overflow: hidden;
+}
