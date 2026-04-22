@@ -87,7 +87,6 @@ export class Login {
             detail: this.t('authPage.invalidCredentials'),
           });
         } else {
-          // Profile fetch or other errors
           this.errorStore.setFromParsed({
             title: this.t('authPage.errorTitle'),
             detail: this.t('authPage.loginError'),

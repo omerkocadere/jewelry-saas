@@ -23,12 +23,12 @@ public static class UserErrors
         "You do not have permission to access this resource."
     );
 
-    public static readonly Error InvalidCredentials = Error.Validation(
+    public static readonly Error InvalidCredentials = Error.Unauthorized(
         "User.Auth.InvalidCredentials",
         "Invalid email or password."
     );
 
-    public static readonly Error AccountLockedOut = Error.Problem(
+    public static readonly Error AccountLockedOut = Error.Unauthorized(
         "User.Auth.AccountLockedOut",
         "Account is locked due to too many failed attempts. Try again later."
     );

@@ -22,14 +22,12 @@ internal sealed partial class UserManagerService(
 ) : IUserManager
 {
     /// <summary>
-    /// Dummy hash used to equalize response time when the email is not found.
-    /// Computed from the DI-registered <see cref="IPasswordHasher{TUser}"/> so the
-    /// PBKDF2 iteration count matches the count embedded in real user hashes — including
-    /// any custom <see cref="PasswordHasherOptions.IterationCount"/> set at startup.
-    /// Using a fresh <c>new PasswordHasher&lt;TUser&gt;()</c> would silently re-introduce
-    /// timing divergence if <see cref="PasswordHasherOptions"/> are customized in the future.
+    /// Pre-computed dummy hash for timing equalization in <see cref="LoginAsync"/>.
+    /// Ensures both failure paths — "email not found" and "wrong password" — pay the same
+    /// ~100ms PBKDF2 <c>VerifyHashedPassword</c> cost, preventing timing-based user enumeration.
+    /// Static so the <c>HashPassword</c> work happens once per process, not per request.
     /// </summary>
-    private readonly string _dummyPasswordHash = userManager.PasswordHasher.HashPassword(
+    private static readonly string DummyHash = new PasswordHasher<ApplicationUser>().HashPassword(
         new ApplicationUser(),
         "dummy-sentinel-ks-v1"
     );
@@ -485,7 +483,7 @@ internal sealed partial class UserManagerService(
             // Equalize response time with the "user found, wrong password" path to prevent
             // timing-based user enumeration. Without this, a missing account returns in ~1ms
             // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
-            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), _dummyPasswordHash, password);
+            userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), DummyHash, password);
             return Result.Failure(UserErrors.InvalidCredentials);
         }
 
