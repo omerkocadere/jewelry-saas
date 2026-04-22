@@ -58,47 +58,50 @@ await DatabaseSeeder.SeedAsync(app.Services);
 // 1. Exception handling - must be first to catch all errors
 app.UseExceptionHandling();
 
-// 2. Swagger/OpenAPI (development only)
+// 2. Forwarded headers — must be before HSTS and HTTPS redirection so the correct scheme is known.
+app.UseProxyHeaders();
+
+// 3. HSTS — placed after ForwardedHeaders so the correct scheme is known.
+// Applies to ALL responses (including static files) in production.
+// Must precede UseHttpsRedirection, UseStaticFiles, and UseSecurity.
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+
+// 4. Swagger/OpenAPI (development only — gated inside UseOpenApiWithSecurity)
 app.UseOpenApiWithSecurity();
 
-// 3. Request logging - early in pipeline for complete request/response logging
-app.UseSerilogRequestLogging(options =>
-{
-    // Suppress health check noise to Debug, preserve Error for 5xx, default to Information.
-    options.GetLevel = static (httpContext, _, ex) =>
-    {
-        if (
-            httpContext.Request.Path.StartsWithSegments("/healthz")
-            || httpContext.Request.Path.StartsWithSegments("/readyz")
-        )
-            return Serilog.Events.LogEventLevel.Debug;
+// 5. Request logging - early in pipeline for complete request/response logging
+app.UseObservabilityRequestLogging();
 
-        if (ex is not null || httpContext.Response.StatusCode >= 500)
-            return Serilog.Events.LogEventLevel.Error;
-
-        return Serilog.Events.LogEventLevel.Information;
-    };
-});
-
-// 4. HTTPS redirection - before components that consume the URL
+// 6. HTTPS redirection - before components that consume the URL
 app.UseHttpsRedirection();
 
-// 5-6. Static files - early in pipeline to short-circuit static file requests
+// 7-8. Static files - early in pipeline to short-circuit static file requests
 // No authentication/CORS needed for static files (wwwroot)
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// 7. CORS - MUST be after static files, before authentication
+// 9. CORS - MUST be after static files, before authentication
 // Per Microsoft: "Before components that use CORS"
 // https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0#cors-with-named-policy-and-middleware
 app.UseCorsPolicy();
 
-// 8. Request localization — sets CultureInfo from Accept-Language header
+// 10. Request localization — sets CultureInfo from Accept-Language header
 // MUST be before authentication so that error messages in auth pipeline are localized.
 app.UseRequestLocalization();
 
-// 9. Authentication & Authorization - in this specific order
+// 11. Security: rate limiting (drop brute-force before auth) + authentication
+// Note: HSTS is applied at step 3 so static files also receive the header.
 app.UseSecurity();
+
+// 12. Observability enrichment — after auth so that user claims are available to log enrichers
+app.UseIdentityEnrichment();
+
+// 13. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
+app.UseSubscriptionPolicy();
+
+// 14. Authorization — resolves authorization policies after all enrichment and business rules
+app.UseAuthorization();
 
 app.MapEndpoints();
 app.MapHealthCheckEndpoints();

@@ -46,7 +46,7 @@ public sealed partial class SubscriptionStatusMiddleware(
     private static readonly string[] WhitelistedPaths =
     [
         "/api/subscriptions/record-payment",
-        "/api/users/identity/login",
+        "/api/users/login",
         "/api/users/identity/refresh",
         "/api/users/register",
         "/api/users/profile",

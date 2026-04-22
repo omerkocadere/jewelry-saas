@@ -60,6 +60,28 @@ public static class CorsExtensions
         });
     }
 
+    public static WebApplication UseProxyHeaders(this WebApplication app)
+    {
+        // Reads X-Forwarded-For (real client IP) and X-Forwarded-Proto (https) from reverse proxy headers.
+        // Required when running behind a Linux-based proxy such as AWS ALB + Fargate/App Runner.
+        // On Windows IIS (Azure App Service Windows, dedicated IIS server), UseIISIntegration handles
+        // this automatically — this middleware is a no-op in those environments.
+        //
+        // KnownNetworks and KnownProxies are intentionally cleared so the middleware accepts headers
+        // from any upstream proxy (e.g. AWS ALB whose IPs change dynamically). This is safe because
+        // ALB always appends the real client IP to X-Forwarded-For, so a spoofed header in the chain
+        // ends up on the left while ForwardLimit=1 (default) reads only the rightmost (trustworthy) value.
+        app.UseForwardedHeaders(
+            new ForwardedHeadersOptions
+            {
+                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+                KnownIPNetworks = { },
+                KnownProxies = { },
+            }
+        );
+        return app;
+    }
+
     public static WebApplication UseCorsPolicy(this WebApplication app)
     {
         // Fail fast at startup if AllowedOrigins is missing/empty in non-Development.
@@ -73,13 +95,6 @@ public static class CorsExtensions
                         + "Add at least one allowed origin to appsettings.Production.json or environment variables."
                 );
         }
-
-        // ForwardedHeaders must be applied BEFORE CORS so that X-Forwarded-For /
-        // X-Forwarded-Proto values are trusted when the API runs behind a reverse
-        // proxy (nginx, Azure App Service, load balancer, etc.).
-        app.UseForwardedHeaders(
-            new() { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto }
-        );
 
         var policy = app.Environment.IsDevelopment() ? DevelopmentPolicy : ProductionPolicy;
         app.UseCors(policy);

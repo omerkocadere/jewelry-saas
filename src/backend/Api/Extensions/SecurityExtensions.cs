@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using KuyumSmart.Api.Middleware;
 
 namespace KuyumSmart.Api.Extensions;
 
@@ -37,7 +36,6 @@ public static class SecurityExtensions
                         {
                             PermitLimit = 10,
                             Window = TimeSpan.FromMinutes(1),
-                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                             QueueLimit = 0,
                         }
                     )
@@ -55,29 +53,26 @@ public static class SecurityExtensions
         return services;
     }
 
+    /// <summary>
+    /// Applies the security middleware: rate limiting (before auth to stop brute-force early)
+    /// and cookie authentication.
+    /// </summary>
+    /// <remarks>
+    /// HSTS is intentionally <b>not</b> applied here. Call <c>app.UseHsts()</c> at the very
+    /// start of the pipeline (immediately after exception handling) so that all responses —
+    /// including static files — carry the <c>Strict-Transport-Security</c> header.
+    /// <para>
+    /// The caller is responsible for invoking <c>app.UseAuthorization()</c> after subscription
+    /// policy enforcement so that authorization runs with full identity and business-rule context.
+    /// </para>
+    /// </remarks>
     public static WebApplication UseSecurity(this WebApplication app)
     {
-        // HSTS - Production only
-        if (!app.Environment.IsDevelopment())
-        {
-            app.UseHsts();
-        }
-
         // Rate limiter must be registered before authentication so that brute-force
         // requests are dropped before touching Identity infrastructure.
         app.UseRateLimiter();
 
-        // Authentication & Authorization middleware
-        // In Minimal APIs, routing is handled implicitly; these must be called before endpoint mapping.
         app.UseAuthentication();
-
-        // Enrich Serilog LogContext with UserId/TenantId for every authenticated request.
-        app.UseMiddleware<LogContextMiddleware>();
-
-        // Subscription status middleware (after authentication, before authorization)
-        app.UseMiddleware<SubscriptionStatusMiddleware>();
-
-        app.UseAuthorization();
 
         return app;
     }
