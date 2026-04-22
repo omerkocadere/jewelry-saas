@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  LoginRequest,
+  LoginCommand,
   RegisterUserCommand,
   UserProfileDto,
   UsersClient,
@@ -65,13 +65,15 @@ export class AuthService {
   }
 
   /**
-   * Login — Calls the MapIdentityApi /login endpoint with useCookies=true.
-   * Backend sets an HttpOnly cookie (response body is empty).
-   * Then fetches the profile and updates SessionStore.
+   * Login — Calls the custom /api/Users/login endpoint (LoginCommand).
+   * Backend atomically increments SessionVersion (invalidating all other active sessions),
+   * then sets a persistent 7-day HttpOnly auth cookie.
+   * After the cookie is set, the profile is fetched to populate SessionStore.
    */
-  login(request: LoginRequest): Observable<UserProfileDto> {
-    return this.apiClient.login(request, true).pipe(
-      tap(() => this.#loggingOut.set(false)),
+  login(request: LoginCommand): Observable<UserProfileDto> {
+    return this.apiClient.login(request).pipe(
+      // Reset the guard on success, error, or unsubscription (e.g. component destroyed mid-request).
+      finalize(() => this.#loggingOut.set(false)),
       switchMap(() => this.fetchCurrentUserProfile()),
       tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
     );
