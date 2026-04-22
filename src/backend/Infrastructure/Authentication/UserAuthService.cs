@@ -80,7 +80,7 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        var user = await userManager.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
@@ -124,6 +124,11 @@ internal sealed partial class UserAuthService(
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
+        // Increment SessionVersion before signing in to enforce the one-session-per-user
+        // invariant after impersonation exit. Without this, the admin's pre-impersonation
+        // session and the newly issued exit session would both carry the same sv value and
+        // both pass SessionVersionStampValidator simultaneously.
+        user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
         await signInManager.SignInAsync(user, isPersistent);
         LogImpersonationExited(userId);
         return Result.Success();
