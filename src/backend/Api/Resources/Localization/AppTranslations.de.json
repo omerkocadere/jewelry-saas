@@ -35,6 +35,7 @@
   "User.Update.InvalidUserType": "Benutzertyp-Nichtübereinstimmung.",
   "User.Role.AssignmentFailed": "Rolle konnte dem Benutzer nicht zugewiesen werden.",
   "User.Role.RemovalFailed": "Rolle konnte nicht vom Benutzer entfernt werden.",
+  "User.Role.CannotDemoteLastAdmin": "Der letzte Admin-Benutzer eines Mandanten kann nicht herabgestuft werden.",
   "User.Delete.LastAdmin": "Der letzte Admin-Benutzer eines Mandanten kann nicht gelöscht werden.",
   "User.Delete.LastSuperAdmin": "Das letzte SuperAdmin-Konto kann nicht gelöscht werden.",
   "User.Delete.CannotDeleteSelf": "Sie können Ihr eigenes Konto nicht löschen.",

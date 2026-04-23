@@ -16,6 +16,7 @@ public interface IUser
     int Id { get; set; }
     string? UserName { get; set; }
     string? Email { get; set; }
+    string? NormalizedEmail { get; }
     string FirstName { get; set; }
     string LastName { get; set; }
     string? PhoneNumber { get; set; }

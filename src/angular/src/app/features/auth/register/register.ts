@@ -112,8 +112,6 @@ export class Register {
           };
           return this.authService.login(loginRequest);
         }),
-        // Fetch user profile to get roles
-        switchMap(() => this.authService.fetchCurrentUserProfile()),
       )
       .subscribe({
         next: () => {

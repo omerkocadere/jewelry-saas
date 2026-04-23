@@ -53,7 +53,7 @@ public sealed partial class SubscriptionLimitService(
         var limits = await GetCurrentLimitsAsync(tenantId);
 
         // NOTE: Manual TenantId filter required - SuperAdmin bypasses global filter
-        // NOTE: IUser doesn't implement ISoftDeletable, so no IsDeleted filter needed
+        // NOTE: !IsDeleted filter NOT needed - global soft-delete filter handles this
         var currentCount = await dbContext.Users.CountAsync(u => u.TenantId == tenantId);
 
         return CheckLimit(currentCount, limits.MaxUsers, "user", "kullanıcı");

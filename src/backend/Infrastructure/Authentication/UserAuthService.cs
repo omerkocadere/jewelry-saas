@@ -31,7 +31,15 @@ internal sealed partial class UserAuthService(
     public async Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
         // Step 1: Find the user by email.
-        var user = await userManager.FindByEmailAsync(email);
+        // Use dbContext.Users so the SoftDelete filter is active — soft-deleted users cannot authenticate.
+        // TenantFilter is bypassed: ApplicationUser implements IMayBelongToTenant, so the filter is
+        // active even on the login endpoint. During an impersonation session the cookie carries the
+        // impersonated tenant's ID as CurrentTenantId, which would exclude the SuperAdmin
+        // (TenantId = null) or any user from a different tenant from the lookup.
+        var normalizedEmail = userManager.NormalizeEmail(email);
+        var user = await dbContext
+            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
 
         if (user is null)
         {

@@ -78,6 +78,11 @@ public static class UserErrors
         "The last admin user of the tenant cannot be deleted."
     );
 
+    public static readonly Error CannotDemoteLastAdmin = Error.Conflict(
+        "User.Role.CannotDemoteLastAdmin",
+        "The last admin user of the tenant cannot be demoted."
+    );
+
     public static readonly Error CannotDeleteSelf = Error.Forbidden(
         "User.Delete.CannotDeleteSelf",
         "You cannot delete your own account."

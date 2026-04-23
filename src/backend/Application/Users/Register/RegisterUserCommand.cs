@@ -32,12 +32,10 @@ public sealed class RegisterUserCommandHandler(
 
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
-        // Check if email already exists
-        var existingUser = await userManager.FindByEmailAsync(request.Email);
-        if (existingUser is not null)
-        {
+        // Check before entering the transaction — avoids creating a Tenant unnecessarily.
+        // IsEmailTakenAsync covers soft-deleted accounts via IgnoreQueryFilters() internally.
+        if (await userManager.IsEmailTakenAsync(request.Email, cancellationToken: cancellationToken))
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
-        }
 
         // Use execution strategy to wrap transaction (required with EnableRetryOnFailure)
         var strategy = dbContext.Database.CreateExecutionStrategy();

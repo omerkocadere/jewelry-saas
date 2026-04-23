@@ -35,6 +35,7 @@
   "User.Update.InvalidUserType": "User type mismatch.",
   "User.Role.AssignmentFailed": "Failed to assign role to user.",
   "User.Role.RemovalFailed": "Failed to remove role from user.",
+  "User.Role.CannotDemoteLastAdmin": "Cannot demote the last admin user of a tenant.",
   "User.Delete.LastAdmin": "Cannot delete the last admin user of a tenant.",
   "User.Delete.LastSuperAdmin": "The last SuperAdmin account cannot be deleted.",
   "User.Delete.CannotDeleteSelf": "You cannot delete your own account.",
