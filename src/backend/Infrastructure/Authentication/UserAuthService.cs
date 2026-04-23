@@ -32,14 +32,14 @@ internal sealed partial class UserAuthService(
     {
         // Step 1: Find the user by email.
         // Use dbContext.Users so the SoftDelete filter is active — soft-deleted users cannot authenticate.
-        // TenantFilter is bypassed: ApplicationUser implements IMayBelongToTenant, so the filter is
-        // active even on the login endpoint. During an impersonation session the cookie carries the
-        // impersonated tenant's ID as CurrentTenantId, which would exclude the SuperAdmin
-        // (TenantId = null) or any user from a different tenant from the lookup.
-        var normalizedEmail = userManager.NormalizeEmail(email);
+        // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
+        // (EmailIndex = non-unique) — consistent with UserManagerService.IsEmailTakenAsync.
+        // In this system UserName == Email so NormalizeName and NormalizeEmail produce
+        // identical output, but hitting the unique index is more correct.
+        var normalizedUserName = userManager.NormalizeName(email);
         var user = await dbContext
             .Users.IgnoreQueryFilters(["TenantFilter"])
-            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+            .FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName, cancellationToken);
 
         if (user is null)
         {
@@ -88,7 +88,13 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // Use dbContext.Users so EF query filters are applied consistently:
+        // - SoftDelete filter remains active — impersonating a deleted user must be prevented.
+        // - TenantFilter: SuperAdmin has TenantId = null, so the filter is a no-op here
+        //   (CurrentTenantId == null passes for all entities).
+        // userManager.FindByIdAsync() does not accept a CancellationToken, so dbContext is used
+        // directly to honour request cancellation.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 

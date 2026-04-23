@@ -24,8 +24,11 @@ internal sealed partial class UserManagerService(
         // so no explicit bypass is needed for typical unauthenticated call sites.
         // Callers in authenticated/impersonation contexts must use dbContext directly
         // with IgnoreQueryFilters(["TenantFilter"]) if cross-tenant lookup is required.
-        var normalizedEmail = userManager.NormalizeEmail(email);
-        return await dbContext.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
+        // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
+        // (EmailIndex = non-unique) — consistent with IsEmailTakenAsync. In this system
+        // UserName == Email so NormalizeName and NormalizeEmail produce identical output.
+        var normalizedUserName = userManager.NormalizeName(email);
+        return await dbContext.Users.FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName);
     }
 
     public async Task<IUser?> FindByIdAsync(int userId)
@@ -347,7 +350,17 @@ internal sealed partial class UserManagerService(
             return Result.Success();
         }
 
-        // Remove all current roles
+        // Add the new role BEFORE removing old ones.
+        // This prevents a role-less user if the subsequent remove fails due to a transient
+        // DB error: on failure the user retains their old roles rather than having no role at all.
+        var addResult = await userManager.AddToRoleAsync(appUser, newRole);
+        if (!addResult.Succeeded)
+        {
+            LogAddRoleFailed(appUser.Id, FormatErrors(addResult.Errors));
+            return Result.Failure(UserErrors.RoleAssignmentFailed);
+        }
+
+        // Remove all prior roles after the new one is safely committed.
         if (currentRoles.Count > 0)
         {
             var removeResult = await userManager.RemoveFromRolesAsync(appUser, currentRoles);
@@ -356,14 +369,6 @@ internal sealed partial class UserManagerService(
                 LogRemoveRolesFailed(appUser.Id, FormatErrors(removeResult.Errors));
                 return Result.Failure(UserErrors.RoleRemovalFailed);
             }
-        }
-
-        // Add new role
-        var addResult = await userManager.AddToRoleAsync(appUser, newRole);
-        if (!addResult.Succeeded)
-        {
-            LogAddRoleFailed(appUser.Id, FormatErrors(addResult.Errors));
-            return Result.Failure(UserErrors.RoleAssignmentFailed);
         }
 
         return Result.Success();
