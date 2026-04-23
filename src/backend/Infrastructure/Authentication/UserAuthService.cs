@@ -31,7 +31,15 @@ internal sealed partial class UserAuthService(
     public async Task<Result> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
         // Step 1: Find the user by email.
-        var user = await userManager.FindByEmailAsync(email);
+        // Use dbContext.Users so the SoftDelete filter is active — soft-deleted users cannot authenticate.
+        // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
+        // (EmailIndex = non-unique) — consistent with UserManagerService.IsEmailTakenAsync.
+        // In this system UserName == Email so NormalizeName and NormalizeEmail produce
+        // identical output, but hitting the unique index is more correct.
+        var normalizedUserName = userManager.NormalizeName(email);
+        var user = await dbContext
+            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName, cancellationToken);
 
         if (user is null)
         {
@@ -80,7 +88,13 @@ internal sealed partial class UserAuthService(
         CancellationToken cancellationToken = default
     )
     {
-        var user = await userManager.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        // Use dbContext.Users so EF query filters are applied consistently:
+        // - SoftDelete filter remains active — impersonating a deleted user must be prevented.
+        // - TenantFilter: SuperAdmin has TenantId = null, so the filter is a no-op here
+        //   (CurrentTenantId == null passes for all entities).
+        // userManager.FindByIdAsync() does not accept a CancellationToken, so dbContext is used
+        // directly to honour request cancellation.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
@@ -124,6 +138,11 @@ internal sealed partial class UserAuthService(
         if (user is null)
             return Result.Failure(ImpersonationErrors.UserNotFound);
 
+        // Increment SessionVersion before signing in to enforce the one-session-per-user
+        // invariant after impersonation exit. Without this, the admin's pre-impersonation
+        // session and the newly issued exit session would both carry the same sv value and
+        // both pass SessionVersionStampValidator simultaneously.
+        user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
         await signInManager.SignInAsync(user, isPersistent);
         LogImpersonationExited(userId);
         return Result.Success();

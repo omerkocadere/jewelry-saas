@@ -62,6 +62,7 @@ public class Users : EndpointGroupBase
 
         anonGroup
             .MapPost(Register, "register")
+            .WithName("RegisterUser")
             .Produces(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
@@ -69,6 +70,7 @@ public class Users : EndpointGroupBase
 
         anonGroup
             .MapPost(Login, "login")
+            .WithName("LoginUser")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(SecurityExtensions.LoginRateLimitPolicy);
@@ -129,7 +131,6 @@ public class Users : EndpointGroupBase
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointName(nameof(Register))]
     [EndpointSummary("Register a new user with store")]
     [EndpointDescription(
         "Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session."
@@ -235,7 +236,6 @@ public class Users : EndpointGroupBase
         return TypedResults.Ok();
     }
 
-    [EndpointName(nameof(Login))]
     [EndpointSummary("Login")]
     [EndpointDescription(
         "Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie."

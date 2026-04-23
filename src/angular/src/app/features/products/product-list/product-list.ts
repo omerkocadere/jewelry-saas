@@ -38,6 +38,7 @@ import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
+import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { PageHeaderComponent } from '@shared/ui';
@@ -56,6 +57,7 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
@@ -85,6 +87,7 @@ import {
     FloatLabelModule,
     CardModule,
     ExchangeRateBarComponent,
+    ExpandPanel,
     PageHeaderComponent,
     ProductFormDialog,
     ProductDetail,
@@ -93,6 +96,7 @@ import {
     TooltipModule,
     SkeletonModule,
     MessageModule,
+    ToolbarModule,
     TenantAutocompleteComponent,
   ],
   providers: [TableState],
@@ -137,6 +141,10 @@ export class ProductListComponent implements OnInit {
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
   readonly labelLoading = signal(false);
   readonly savingDefaults = signal(false);
+  // Move to store dialog state
+  readonly showMoveDialog = signal(false);
+  readonly targetStoreId = signal<number | null>(null);
+  readonly movingInProgress = signal(false);
   // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
   // WritableSignal — PrimeNG [(selection)] can still write to it directly.
   readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
@@ -220,10 +228,7 @@ export class ProductListComponent implements OnInit {
 
   // SuperAdmin sees all filter controls. Non-SuperAdmin hides the tenantId filter.
   readonly gridCount = computed(
-    () =>
-      this.sessionStore.isSuperAdmin()
-        ? Object.keys(this.filterForm.controls).length // All filters visible for SuperAdmin
-        : Object.keys(this.filterForm.controls).length - 1, // tenantId hidden for non-SuperAdmin
+    () => Object.keys(this.filterForm.controls).length - (this.sessionStore.isSuperAdmin() ? 0 : 1),
   );
 
   protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
@@ -323,6 +328,50 @@ export class ProductListComponent implements OnInit {
       message: this.t('productList.confirmDelete', { code: product.code }),
       onSuccess: () => this.productsTable.reload(),
     });
+  }
+
+  bulkDelete(): void {
+    const selected = this.selectedProducts();
+    if (selected.length === 0) return;
+
+    this.confirmationHelper.confirmDelete(
+      () => this.api.bulkSoftDeleteProducts({ productIds: selected.map((p) => p.id) }),
+      {
+        header: this.t('productList.bulkDeleteHeader'),
+        message: this.t('productList.bulkDeleteConfirm', { count: selected.length }),
+        successMessage: this.t('productList.bulkDeleteSuccess', { count: selected.length }),
+        onSuccess: () => {
+          this.selectedProducts.set([]);
+          this.productsTable.reload();
+        },
+      },
+    );
+  }
+
+  openMoveDialog(): void {
+    this.targetStoreId.set(null);
+    this.showMoveDialog.set(true);
+  }
+
+  moveToStore(): void {
+    const storeId = this.targetStoreId();
+    const selected = this.selectedProducts();
+    if (!storeId || selected.length === 0) return;
+
+    this.movingInProgress.set(true);
+    this.api
+      .bulkMoveProductsToStore({ productIds: selected.map((p) => p.id), targetStoreId: storeId })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.toastHelper.success(this.t('productList.moveSuccess', { count: result.movedCount }));
+          this.showMoveDialog.set(false);
+          this.selectedProducts.set([]);
+          this.productsTable.reload();
+          this.movingInProgress.set(false);
+        },
+        error: () => this.movingInProgress.set(false),
+      });
   }
 
   openLabelDialog() {

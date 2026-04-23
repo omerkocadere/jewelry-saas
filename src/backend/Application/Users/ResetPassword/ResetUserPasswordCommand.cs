@@ -24,7 +24,7 @@ public sealed class ResetUserPasswordCommandHandler(IUserManager userManager, IC
 
         // Authorization: SuperAdmin can reset any user, Admin only own tenant's users
         if (!currentUser.IsSuperAdmin && (!currentUser.IsTenantAdmin || user.TenantId != currentUser.TenantId))
-            return Result.Failure(UserErrors.Unauthorized);
+            return Result.Failure(UserErrors.Forbidden);
 
         // Reset password using UserManager (already-loaded user)
         return await userManager.AdminResetPasswordAsync(user, request.NewPassword);

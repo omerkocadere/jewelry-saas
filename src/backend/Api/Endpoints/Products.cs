@@ -1,5 +1,7 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Application.Products.BulkDelete;
+using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
@@ -92,6 +94,18 @@ public class Products : EndpointGroupBase
             .MapPost(EmptyTrash, "trash/empty")
             .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        // Bulk action endpoints
+        groupBuilder
+            .MapPost(BulkSoftDeleteProducts, "bulk/soft-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPost(BulkMoveProductsToStore, "bulk/move-to-store")
+            .Produces<BulkMoveResultDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // Helper endpoints for dropdown data
         groupBuilder
@@ -248,5 +262,25 @@ public class Products : EndpointGroupBase
     {
         var result = await sender.Send(new MarkAsAvailableCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Bulk move products to trash (soft delete)")]
+    [EndpointDescription(
+        "Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are silently skipped."
+    )]
+    private static async Task<IResult> BulkSoftDeleteProducts(ISender sender, BulkDeleteProductsCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Bulk move products to a different store")]
+    [EndpointDescription(
+        "Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is not found."
+    )]
+    private static async Task<IResult> BulkMoveProductsToStore(ISender sender, BulkMoveProductsToStoreCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 }

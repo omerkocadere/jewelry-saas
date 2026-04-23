@@ -41,6 +41,11 @@ public static class ProductErrors
         "Store not found."
     );
 
+    public static readonly Error BulkMoveStoreNotFound = Error.NotFound(
+        "Product.BulkMove.StoreNotFound",
+        "Store not found."
+    );
+
     public static Error ImageNotFoundInRemaining(int imageId) =>
         Error.Validation(
             "Product.Update.ImageNotFound",
@@ -100,4 +105,11 @@ public static class ProductErrors
         "Product.EmptyTrash.RequiresTenantSelection",
         "SuperAdmin must select a tenant before emptying trash."
     );
+
+    public static Error BulkMoveProductsNotFound(IEnumerable<int> missingIds) =>
+        Error.NotFound(
+            "Product.BulkMove.MissingIds",
+            "The following product IDs were not found or are in trash: {0}.",
+            string.Join(", ", missingIds)
+        );
 }

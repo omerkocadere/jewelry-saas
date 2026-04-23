@@ -1,8 +1,3 @@
-using KuyumSmart.Application.Common.Extensions;
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
-using KuyumSmart.Application.Common.Interfaces.Messaging;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.Update;
@@ -19,7 +14,8 @@ public sealed record UpdateUserCommand(
     string Role
 ) : ICommand;
 
-public sealed class UpdateUserCommandHandler(IUserManager userManager) : ICommandHandler<UpdateUserCommand>
+public sealed class UpdateUserCommandHandler(IUserManager userManager, ICurrentUser currentUser)
+    : ICommandHandler<UpdateUserCommand>
 {
     public async Task<Result> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
@@ -33,8 +29,23 @@ public sealed class UpdateUserCommandHandler(IUserManager userManager) : IComman
         if (user is null)
             return Result.Failure(UserErrors.NotFound(userId));
 
+        // Authorization: SuperAdmin can update any user, TenantAdmin only own tenant's users
+        if (!currentUser.IsSuperAdmin && (!currentUser.IsTenantAdmin || user.TenantId != currentUser.TenantId))
+            return Result.Failure(UserErrors.Forbidden);
+
+        // Last TenantAdmin protection — check BEFORE committing any changes
+        var currentRoles = await userManager.GetRolesAsync(userId);
+        if (currentRoles.Contains(Roles.TenantAdmin) && request.Role != Roles.TenantAdmin)
+        {
+            if (user.TenantId is null)
+                return Result.Failure(UserErrors.Forbidden);
+
+            if (await userManager.IsLastTenantAdminAsync(user.TenantId, cancellationToken))
+                return Result.Failure(UserErrors.CannotDemoteLastAdmin);
+        }
+
         // Update basic info using already-loaded user (avoids 2nd lookup)
-        var updateResult = await userManager.UpdateUserProfileAsync(
+        var profileResult = await userManager.UpdateUserProfileAsync(
             user,
             request.FirstName,
             request.LastName,
@@ -42,14 +53,9 @@ public sealed class UpdateUserCommandHandler(IUserManager userManager) : IComman
             request.Email
         );
 
-        if (updateResult.IsFailure)
-            return Result.Failure(updateResult.Error);
+        if (profileResult.IsFailure)
+            return Result.Failure(profileResult.Error);
 
-        var roleResult = await userManager.UpdateUserRoleAsync(user, request.Role);
-
-        if (roleResult.IsFailure)
-            return Result.Failure(roleResult.Error);
-
-        return Result.Success();
+        return await userManager.UpdateUserRoleAsync(user, request.Role);
     }
 }

@@ -160,35 +160,58 @@
     </div>
   </form>
 
-  <!-- Selection Action Bar: appears when rows are checked in table mode -->
-  @if (selectedProducts().length > 0) {
-    <p-message severity="info" icon="pi pi-check-square" styleClass="w-full">
-      <div class="flex items-center gap-10 w-full">
-        <span class="text-sm font-medium">
-          {{ t('productList.selectionBar', { count: selectedProducts().length }) }}
-        </span>
-        <div class="ml-auto flex gap-2">
+  <!-- Selection Action Bar -->
+  <app-expand-panel [open]="selectedProducts().length > 0" negateGap="1rem">
+    <p-toolbar class="bg-primary-50/50 border border-primary-200 rounded-lg">
+      <ng-template #start>
+        <div class="flex items-center gap-3">
+          <p-tag
+            severity="info"
+            [value]="t('productList.selectionBar', { count: selectedProducts().length })"
+            icon="pi pi-check-square"
+          />
           <p-button
             icon="pi pi-times"
             [label]="t('productList.clearSelection')"
             severity="secondary"
             size="small"
-            [outlined]="true"
+            [text]="true"
             (onClick)="selectedProducts.set([])"
           />
-          @if (sessionStore.isTenantAdmin()) {
+        </div>
+      </ng-template>
+
+      <ng-template #end>
+        @if (sessionStore.isTenantAdmin()) {
+          <div class="flex items-center gap-2 flex-wrap">
             <p-button
               icon="pi pi-tag"
               [label]="t('labels.printLabels')"
-              severity="primary"
+              severity="warn"
               size="small"
+              [outlined]="true"
               (onClick)="openLabelDialog()"
             />
-          }
-        </div>
-      </div>
-    </p-message>
-  }
+            <p-button
+              icon="pi pi-arrow-right-arrow-left"
+              [label]="t('productList.moveToStore')"
+              severity="info"
+              size="small"
+              [outlined]="true"
+              (onClick)="openMoveDialog()"
+            />
+            <p-button
+              icon="pi pi-trash"
+              [label]="t('productList.bulkDelete')"
+              severity="danger"
+              size="small"
+              (onClick)="bulkDelete()"
+            />
+          </div>
+        }
+      </ng-template>
+    </p-toolbar>
+  </app-expand-panel>
 
   <!-- No Store Prompt: shown when TenantAdmin has no stores yet -->
   @if (hasNoStores()) {
@@ -626,6 +649,7 @@
       [header]="t('labels.printLabels')"
       [modal]="true"
       [closable]="!labelLoading()"
+      [closeOnEscape]="!labelLoading()"
       [style]="{ width: '360px' }"
     >
       <div class="flex flex-col gap-4 pt-2">
@@ -709,6 +733,60 @@
               (onClick)="generateLabels()"
             />
           </div>
+        </div>
+      </ng-template>
+    </p-dialog>
+  }
+
+  <!-- Move to Store Dialog -->
+  @if (sessionStore.isTenantAdmin()) {
+    <p-dialog
+      [(visible)]="showMoveDialog"
+      [header]="t('productList.moveToStoreHeader')"
+      [modal]="true"
+      [closable]="!movingInProgress()"
+      [closeOnEscape]="!movingInProgress()"
+      [style]="{ width: '400px' }"
+    >
+      <div class="flex flex-col gap-4 pt-2">
+        <p class="text-sm text-surface-600">
+          {{ t('productList.moveToStoreDescription', { count: selectedProducts().length }) }}
+        </p>
+
+        <div class="flex flex-col gap-1">
+          <label for="targetStoreSelect" class="text-sm font-medium text-surface-700">
+            {{ t('productList.targetStore') }}
+          </label>
+          <p-select
+            id="targetStoreSelect"
+            [options]="lookupService.stores()"
+            optionLabel="name"
+            optionValue="id"
+            [placeholder]="t('productList.selectStore')"
+            [(ngModel)]="targetStoreId"
+            [filter]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <ng-template #footer>
+        <div class="flex gap-2 justify-end">
+          <p-button
+            [label]="t('common.cancel')"
+            severity="secondary"
+            [text]="true"
+            [disabled]="movingInProgress()"
+            (onClick)="showMoveDialog.set(false)"
+          />
+          <p-button
+            icon="pi pi-arrow-right-arrow-left"
+            [label]="t('productList.moveButton')"
+            [loading]="movingInProgress()"
+            [disabled]="!targetStoreId() || movingInProgress()"
+            (onClick)="moveToStore()"
+          />
         </div>
       </ng-template>
     </p-dialog>

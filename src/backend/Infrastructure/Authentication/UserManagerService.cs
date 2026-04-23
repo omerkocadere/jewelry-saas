@@ -19,12 +19,25 @@ internal sealed partial class UserManagerService(
 {
     public async Task<IUser?> FindByEmailAsync(string email)
     {
-        return await userManager.FindByEmailAsync(email);
+        // SoftDelete filter active — deleted users are invisible by default.
+        // TenantFilter: when CurrentTenantId is null the filter is already a no-op,
+        // so no explicit bypass is needed for typical unauthenticated call sites.
+        // Callers in authenticated/impersonation contexts must use dbContext directly
+        // with IgnoreQueryFilters(["TenantFilter"]) if cross-tenant lookup is required.
+        // Uses NormalizedUserName (UserNameIndex = UNIQUE) rather than NormalizedEmail
+        // (EmailIndex = non-unique) — consistent with IsEmailTakenAsync. In this system
+        // UserName == Email so NormalizeName and NormalizeEmail produce identical output.
+        var normalizedUserName = userManager.NormalizeName(email);
+        return await dbContext.Users.FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName);
     }
 
     public async Task<IUser?> FindByIdAsync(int userId)
     {
-        return await userManager.FindByIdAsync(userId.ToString());
+        // Uses dbContext.Users so EF Core named query filters apply automatically:
+        // - "SoftDelete"  → excludes soft-deleted users (ISoftDeletable)
+        // - "TenantFilter" → scopes results to the current tenant (IMayBelongToTenant);
+        //                    bypassed when CurrentTenantId is null (SuperAdmin)
+        return await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
     }
 
     public async Task<Result<IUser>> CreateUserAsync(
@@ -46,10 +59,7 @@ internal sealed partial class UserManagerService(
             TenantId = tenantId, // null for SuperAdmin users; must not be coerced to 0
         };
 
-        var existingUser = await userManager
-            .Users.IgnoreQueryFilters(["TenantFilter"])
-            .FirstOrDefaultAsync(u => u.UserName == email);
-        if (existingUser is not null)
+        if (await IsEmailTakenAsync(email))
         {
             return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
         }
@@ -66,7 +76,9 @@ internal sealed partial class UserManagerService(
 
     public async Task<Result> DeleteUserAsync(int userId)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
+        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure(UserErrors.NotFound(userId));
@@ -94,7 +106,9 @@ internal sealed partial class UserManagerService(
 
     public async Task<Result> AddToRoleAsync(int userId, string role)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
+        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure(UserErrors.NotFound(userId));
@@ -135,7 +149,9 @@ internal sealed partial class UserManagerService(
 
     public async Task<IList<string>> GetRolesAsync(int userId)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
+        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant data exposure.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return [];
@@ -159,9 +175,14 @@ internal sealed partial class UserManagerService(
             .ToListAsync();
 
         // Group by UserId and convert to dictionary
+        // IdentityRole.Name is string? — filter nulls to avoid empty-string entries
+        // that would silently break downstream Contains("TenantAdmin") checks.
         var result = userRolesList
             .GroupBy(x => x.UserId)
-            .ToDictionary(g => g.Key, g => (IList<string>)[.. g.Select(x => x.RoleName ?? string.Empty)]);
+            .ToDictionary(
+                g => g.Key,
+                g => (IList<string>)[.. g.Where(x => x.RoleName is not null).Select(x => x.RoleName!)]
+            );
 
         return result;
     }
@@ -218,7 +239,9 @@ internal sealed partial class UserManagerService(
         string? preferredLanguage = null
     )
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        // Use dbContext (not userManager.FindByIdAsync) so EF Core named filters
+        // (SoftDelete + TenantFilter) are respected, preventing cross-tenant operations.
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return Result.Failure<IUser>(UserErrors.NotFound(userId));
@@ -247,30 +270,20 @@ internal sealed partial class UserManagerService(
         // Check if email is already in use by another user
         if (emailChanged)
         {
-            var existingUser = await userManager
-                .Users.IgnoreQueryFilters(["TenantFilter"])
-                .FirstOrDefaultAsync(u => u.UserName == email && u.Id != appUser.Id);
-            if (existingUser is not null)
+            if (await IsEmailTakenAsync(email, excludeUserId: appUser.Id))
             {
                 return Result.Failure<IUser>(UserErrors.EmailAlreadyInUse);
             }
 
-            // Update email if changed using UserManager methods
-            // SetEmailAsync automatically:
-            // - Sets Email and NormalizedEmail
-            // - Updates SecurityStamp (invalidates tokens)
-            var emailResult = await userManager.SetEmailAsync(appUser, email);
-            if (!emailResult.Succeeded)
-            {
-                return Result.Failure<IUser>(ConvertIdentityErrors(emailResult.Errors));
-            }
-
-            // SetUserNameAsync automatically sets UserName and NormalizedUserName
-            var usernameResult = await userManager.SetUserNameAsync(appUser, email);
-            if (!usernameResult.Succeeded)
-            {
-                return Result.Failure<IUser>(ConvertIdentityErrors(usernameResult.Errors));
-            }
+            // Directly mutate Email and UserName so that the final UpdateAsync call
+            // normalizes both fields and persists all changes in a single round-trip.
+            // This prevents the partial-write invariant violation that would occur if
+            // SetEmailAsync persisted successfully but SetUserNameAsync then failed,
+            // leaving Email != UserName. SecurityStamp is bumped manually to invalidate
+            // existing sessions when the email (login identity) changes.
+            appUser.Email = email;
+            appUser.UserName = email;
+            appUser.SecurityStamp = Guid.NewGuid().ToString("N");
         }
 
         // Update profile fields
@@ -322,6 +335,12 @@ internal sealed partial class UserManagerService(
             return Result.Failure(UserErrors.InvalidUserType);
         }
 
+        // Ensure the target role exists before removing current roles, so we never
+        // leave the user role-less because the target role row was missing.
+        var ensureResult = await EnsureRoleExistsAsync(newRole);
+        if (ensureResult.IsFailure)
+            return ensureResult;
+
         // Get current roles
         var currentRoles = await userManager.GetRolesAsync(appUser);
 
@@ -331,7 +350,17 @@ internal sealed partial class UserManagerService(
             return Result.Success();
         }
 
-        // Remove all current roles
+        // Add the new role BEFORE removing old ones.
+        // This prevents a role-less user if the subsequent remove fails due to a transient
+        // DB error: on failure the user retains their old roles rather than having no role at all.
+        var addResult = await userManager.AddToRoleAsync(appUser, newRole);
+        if (!addResult.Succeeded)
+        {
+            LogAddRoleFailed(appUser.Id, FormatErrors(addResult.Errors));
+            return Result.Failure(UserErrors.RoleAssignmentFailed);
+        }
+
+        // Remove all prior roles after the new one is safely committed.
         if (currentRoles.Count > 0)
         {
             var removeResult = await userManager.RemoveFromRolesAsync(appUser, currentRoles);
@@ -342,15 +371,42 @@ internal sealed partial class UserManagerService(
             }
         }
 
-        // Add new role
-        var addResult = await userManager.AddToRoleAsync(appUser, newRole);
-        if (!addResult.Succeeded)
-        {
-            LogAddRoleFailed(appUser.Id, FormatErrors(addResult.Errors));
-            return Result.Failure(UserErrors.RoleAssignmentFailed);
-        }
-
         return Result.Success();
+    }
+
+    public async Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default)
+    {
+        var tenantAdminSubquery = GetUserIdsByRoleQueryable(Roles.TenantAdmin);
+        var count = await dbContext.Users.CountAsync(
+            u => u.TenantId == tenantId && tenantAdminSubquery.Contains(u.Id),
+            cancellationToken
+        );
+        return count <= 1;
+    }
+
+    /// <summary>
+    /// Checks whether the given email is already registered (including soft-deleted accounts).
+    /// Uses NormalizedUserName for the lookup: UserNameIndex is UNIQUE (vs EmailIndex which is
+    /// non-unique), so the query hits the unique index directly. In this system UserName == Email,
+    /// so NormalizeName(email) and NormalizeEmail(email) produce identical results.
+    /// IgnoreQueryFilters() bypasses SoftDelete + TenantFilter so that soft-deleted users'
+    /// email addresses remain unavailable for re-registration or re-use.
+    /// </summary>
+    public async Task<bool> IsEmailTakenAsync(
+        string email,
+        int? excludeUserId = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var normalizedUserName = userManager.NormalizeName(email);
+        return await dbContext
+            .Users.IgnoreQueryFilters()
+            .AnyAsync(
+                u =>
+                    u.NormalizedUserName == normalizedUserName
+                    && (excludeUserId == null || u.Id != excludeUserId.Value),
+                cancellationToken
+            );
     }
 
     #region Identity Error Helpers

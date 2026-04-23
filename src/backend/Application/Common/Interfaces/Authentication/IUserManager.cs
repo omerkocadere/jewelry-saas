@@ -128,4 +128,22 @@ public interface IUserManager
     /// Removes all current roles and assigns new role.
     /// </summary>
     Task<Result> UpdateUserRoleAsync(IUser user, string newRole);
+
+    /// <summary>
+    /// Returns true if the given tenant currently has only one TenantAdmin,
+    /// meaning removing this user's admin role would leave the tenant without an admin.
+    /// Used by Update and Delete commands to enforce the last-admin protection rule.
+    /// </summary>
+    Task<bool> IsLastTenantAdminAsync(int? tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns true if the email address is already registered (including soft-deleted accounts).
+    /// Soft-deleted users' email addresses remain reserved to prevent re-registration.
+    /// Pass excludeUserId to allow the current user to keep their own email during updates.
+    /// </summary>
+    Task<bool> IsEmailTakenAsync(
+        string email,
+        int? excludeUserId = null,
+        CancellationToken cancellationToken = default
+    );
 }
