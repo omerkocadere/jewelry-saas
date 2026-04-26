@@ -22,6 +22,7 @@
   "Product.Scan.NotFound": "No product found for the scanned barcode.",
   "Product.Scan.RequiresAuthentication": "Authentication is required to scan custom barcodes.",
   "Product.Scan.RequiresTenantContext": "SuperAdmin must impersonate a tenant before scanning custom barcodes.",
+  "Product.Label.ShortCodeMissing": "Product with ID {0} does not have a short code and cannot be printed.",
 
   "User.Register.EmailAlreadyExists": "A user with this email address already exists.",
   "User.Auth.Unauthorized": "User is not authenticated or session is invalid.",
@@ -85,6 +86,8 @@
   "PropertyName.UserId": "User ID",
   "PropertyName.StoreId": "Store",
   "PropertyName.ProductId": "Product ID",
+  "PropertyName.ProductIds": "Product IDs",
+  "PropertyName.PrintCount": "Print Count",
 
   "PropertyName.TenantName": "Brand Name",
   "PropertyName.StoreName": "Store Name",
@@ -222,6 +225,9 @@
   "Label.Generate.InvalidWeight": "Product weight must be greater than zero.",
   "Label.Generate.EmptyArray": "Product array cannot be empty.",
   "Label.Generate.Failed": "Label generation failed. Please try again.",
+  "Label.Zpl.ProductIds.MaxCount": "Cannot generate ZPL labels for more than {0} products per request.",
+  "Product.Label.EpcTenantIdOverflow": "Tenant ID exceeds the EPC encoding limit. Please contact support.",
+  "Product.Label.EpcStoreIdOverflow": "Store ID {0} exceeds the EPC encoding limit of 4095. Please contact support.",
 
   "InventoryStock.Get.NotFound": "Inventory scan session with ID {0} was not found."
 }

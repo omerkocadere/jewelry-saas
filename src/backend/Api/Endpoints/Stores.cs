@@ -30,7 +30,6 @@ public class Stores : EndpointGroupBase
             .MapPost(CreateStore, "stores")
             .WithSummary("Create a new store")
             .Produces<int>(201)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
@@ -38,7 +37,6 @@ public class Stores : EndpointGroupBase
             .MapPut(UpdateStore, "stores/{id:int}")
             .WithSummary("Update an existing store")
             .Produces(204)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
@@ -47,7 +45,6 @@ public class Stores : EndpointGroupBase
             .MapDelete(DeleteStore, "stores/{id:int}")
             .WithSummary("Delete a store (soft delete)")
             .Produces(204)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);

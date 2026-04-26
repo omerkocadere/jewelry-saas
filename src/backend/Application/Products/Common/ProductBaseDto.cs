@@ -132,7 +132,7 @@ public abstract class ProductBaseDto
     /// Alphanumeric short code for public product access via QR codes and share links
     /// (e.g. "ab12c"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
     /// Length is at least <c>ShortCodeOptions.MinLength</c> characters (default: 5).
-    /// <c>null</c> when the short code has not yet been assigned (two-phase insert).
+    /// <c>null</c> if the short code has not been assigned yet (interrupted transaction edge case).
     /// </summary>
     public string? ShortCode { get; set; }
 

@@ -8,6 +8,7 @@ using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
 using KuyumSmart.Application.Products.EmptyTrash;
 using KuyumSmart.Application.Products.GenerateProductLabels;
+using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
@@ -24,14 +25,13 @@ namespace KuyumSmart.Api.Endpoints;
 public class Products : EndpointGroupBase
 {
     private const string ApplicationPdf = "application/pdf";
+    private const string ApplicationZpl = "application/zpl";
 
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status401Unauthorized) // CustomBarcode requires auth
-            .ProducesProblem(StatusCodes.Status403Forbidden) // SuperAdmin without impersonation
             .ProducesProblem(StatusCodes.Status404NotFound)
             .AllowAnonymous();
 
@@ -116,7 +116,12 @@ public class Products : EndpointGroupBase
         groupBuilder
             .MapPost(GenerateLabels, "labels")
             .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPost(GenerateZplLabels, "labels/zpl")
+            .Produces<string>(StatusCodes.Status200OK, ApplicationZpl)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         // State transition endpoints
@@ -246,12 +251,22 @@ public class Products : EndpointGroupBase
         );
     }
 
+    [EndpointSummary("Generate raw ZPL payload for direct printing via Zebra Browser Print")]
+    [EndpointDescription(
+        "Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template when configured."
+    )]
+    private static async Task<IResult> GenerateZplLabels(ISender sender, GenerateProductLabelsZplCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(zpl => Results.Text(zpl, "application/zpl"), CustomResults.Problem);
+    }
+
     [EndpointSummary("Mark product as sold")]
     [EndpointDescription("Transitions an Active product to Sold state. Only applicable to Active products.")]
     private static async Task<IResult> MarkAsSold(ISender sender, int id)
     {
         var result = await sender.Send(new MarkAsSoldCommand(id));
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Mark sold product as available again")]
@@ -261,7 +276,7 @@ public class Products : EndpointGroupBase
     private static async Task<IResult> MarkAsAvailable(ISender sender, int id)
     {
         var result = await sender.Send(new MarkAsAvailableCommand(id));
-        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     [EndpointSummary("Bulk move products to trash (soft delete)")]

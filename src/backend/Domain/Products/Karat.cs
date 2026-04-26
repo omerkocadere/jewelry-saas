@@ -114,6 +114,15 @@ public static class KaratExtensions
         return KaratFineness.GoldKarats.Contains(karat) ? $"{(int)karat}K ({mark})" : $"{mark}";
     }
 
+    /// <summary>Returns the compact label string used on ZPL thermal labels (e.g. "14K" for gold, "925" for silver).</summary>
+    public static string ToLabelString(this Karat karat)
+    {
+        if (karat == Karat.None)
+            return string.Empty;
+        var n = (int)karat;
+        return n <= 24 ? $"{n}K" : $"{n}";
+    }
+
     /// <summary>Returns true when this purity value is valid for the given metal type.</summary>
     public static bool IsValidFor(this Karat purity, MetalType metalType) =>
         metalType switch

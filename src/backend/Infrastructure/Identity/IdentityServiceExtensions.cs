@@ -35,14 +35,17 @@ public static class IdentityServiceExtensions
             {
                 // ═══════════════════════════════════════════════════════════════
                 // PASSWORD SETTINGS
-                // Strong password policy - protection against brute force and dictionary attacks
+                // Only minimum length is enforced — complexity rules (digit, upper/lower,
+                // special character) are intentionally disabled to avoid friction for
+                // store-staff users who don't benefit from forced complexity.
+                // Brute-force protection is handled by the lockout policy below.
                 // ═══════════════════════════════════════════════════════════════
-                options.Password.RequireDigit = true; // Default: true  - At least 1 digit (0-9)
-                options.Password.RequireLowercase = true; // Default: true  - At least 1 lowercase letter (a-z)
-                options.Password.RequireUppercase = true; // Default: true  - At least 1 uppercase letter (A-Z)
-                options.Password.RequireNonAlphanumeric = true; // Default: true  - At least 1 special character (!@#$%^&* etc.)
-                options.Password.RequiredLength = 6; // Default: 6     - Minimum 6 characters
-                options.Password.RequiredUniqueChars = 1; // Default: 1     - At least 1 unique character
+                options.Password.RequireDigit = false; // Default: true  - disabled: complexity not enforced
+                options.Password.RequireLowercase = false; // Default: true  - disabled: complexity not enforced
+                options.Password.RequireUppercase = false; // Default: true  - disabled: complexity not enforced
+                options.Password.RequireNonAlphanumeric = false; // Default: true  - disabled: complexity not enforced
+                options.Password.RequiredLength = 6; // Default: 6     - Minimum 6 characters (only active constraint)
+                options.Password.RequiredUniqueChars = 0; // Default: 1     - disabled: no unique-character requirement
 
                 // ═══════════════════════════════════════════════════════════════
                 // LOCKOUT SETTINGS

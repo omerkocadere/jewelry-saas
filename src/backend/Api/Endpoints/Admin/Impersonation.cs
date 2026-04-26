@@ -16,8 +16,6 @@ public class Impersonation : EndpointGroupBase
             .MapPost(ImpersonateUser, "{userId:int}")
             .WithSummary("Login as another user — sets impersonated cookie with impersonator_id claim")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ProblemDetails>(StatusCodes.Status400BadRequest)
-            .Produces<ProblemDetails>(StatusCodes.Status403Forbidden)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 

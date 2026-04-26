@@ -113,17 +113,17 @@ ImpersonatorId  // null if not impersonating
 
 | Setting                | Value                             |
 | ---------------------- | --------------------------------- |
-| RequireDigit           | `true`                            |
-| RequireLowercase       | `true`                            |
-| RequireUppercase       | `true`                            |
-| RequireNonAlphanumeric | `true`                            |
-| RequiredLength         | `6`                               |
-| RequiredUniqueChars    | `1`                               |
+| RequireDigit           | `false`                           |
+| RequireLowercase       | `false`                           |
+| RequireUppercase       | `false`                           |
+| RequireNonAlphanumeric | `false`                           |
+| RequiredLength         | `6` (only active constraint)      |
+| RequiredUniqueChars    | `0` (disabled)                    |
 | Lockout after          | 5 failed attempts → 5 min lockout |
 | RequireConfirmedEmail  | `false` (SMTP not configured yet) |
 | RequireUniqueEmail     | `true`                            |
 
----
+> Complexity rules are intentionally disabled. Brute-force protection is provided by the lockout policy above.
 
 ## Login Flow
 

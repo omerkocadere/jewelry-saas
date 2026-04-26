@@ -49,7 +49,6 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // precision(6,2): up to 9999.99 — 4 integer + 2 decimal digits (validator: [0, 10000))
         builder.Property(p => p.ProfitMargin).HasPrecision(6, 2);
 
-        builder.Property(p => p.ShortCode).HasMaxLength(50);
         builder.Property(p => p.CustomBarcode).HasMaxLength(50);
         builder.Property(p => p.Description).HasMaxLength(500);
 
@@ -65,9 +64,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.Code);
 
         // ShortCode: For public URL lookup (https://kuyumsmart.com/p/{ShortCode})
-        // Nullable: null means ShortCode has not been assigned yet (two-phase insert in CreateProductCommand).
-        // Unique + filtered: excludes NULLs so unassigned products don't collide.
+        // Nullable: null during the two-phase insert before the encoded value is written back.
+        // Unique + filtered: excludes null (unassigned) and soft-deleted rows.
         // HasFilter raw SQL is unavoidable in EF Core — there is no strongly-typed expression API.
+        builder.Property(p => p.ShortCode).HasMaxLength(50);
         builder.HasIndex(p => p.ShortCode).IsUnique().HasFilter("[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
 
         // CustomBarcode: legacy/external barcode lookup within a tenant.

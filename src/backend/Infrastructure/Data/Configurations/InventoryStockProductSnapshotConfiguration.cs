@@ -19,5 +19,16 @@ public sealed class InventoryStockProductSnapshotConfiguration : IEntityTypeConf
 
         // ProductId is stored as a historical reference — no FK constraint so
         // sold/deleted products can be removed from Products without blocking.
+
+        // IsRequired(false): InventoryStock has a global TenantFilter query filter.
+        // InventoryStockId is part of the composite PK; NRT (Nullable=enable) keeps
+        // the column NOT NULL in the schema. IsRequired(false) only updates the EF Core
+        // model "required" flag, suppressing the startup "required end filtered out" warning.
+        builder
+            .HasOne(x => x.InventoryStock)
+            .WithMany(s => s.ProductSnapshots)
+            .HasForeignKey(x => x.InventoryStockId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

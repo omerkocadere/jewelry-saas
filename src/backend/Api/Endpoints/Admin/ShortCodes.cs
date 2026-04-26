@@ -17,8 +17,6 @@ public class ShortCodes : EndpointGroupBase
             .WithName("EncodeShortCode")
             .WithSummary("Encode TenantId + ProductId into ShortCode (SuperAdmin only)")
             .Produces<string>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin));
 
         groupBuilder
@@ -26,8 +24,6 @@ public class ShortCodes : EndpointGroupBase
             .WithName("DecodeShortCode")
             .WithSummary("Decode ShortCode into TenantId + ProductId (SuperAdmin only)")
             .Produces<DecodedShortCodeDto>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin));
     }
 

@@ -11,6 +11,5 @@ public sealed class LabelOptions
     /// Example: "https://kuyumsmart.azurewebsites.net" → QR encodes "https://kuyumsmart.azurewebsites.net/p/{shortCode}"
     /// </summary>
     [Required]
-    [Url]
     public string PublicBaseUrl { get; set; } = string.Empty;
 }

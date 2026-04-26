@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import {
   API_BASE_URL,
   GenerateProductLabelsCommand,
+  GenerateProductLabelsZplCommand,
   LabelSheetSize,
   LabelType,
   MetalType,
@@ -33,6 +34,7 @@ import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ToastHelper } from '@core/services/toast.helper';
+import { ZebraPrintService } from '@core/services/zebra-print.service';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
@@ -50,6 +52,7 @@ import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
@@ -80,6 +83,7 @@ import {
     TagModule,
     SelectModule,
     InputTextModule,
+    InputNumberModule,
     IconFieldModule,
     InputIconModule,
     ConfirmDialogModule,
@@ -114,6 +118,7 @@ export class ProductListComponent implements OnInit {
   private readonly settingsClient = inject(SettingsClient);
   private readonly toastHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  readonly zebraPrint = inject(ZebraPrintService);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -139,8 +144,10 @@ export class ProductListComponent implements OnInit {
   readonly showLabelDialog = signal(false);
   readonly selectedLabelType = signal<LabelType>('Flag');
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
-  readonly labelLoading = signal(false);
+  readonly labelActionInProgress = signal(false);
   readonly savingDefaults = signal(false);
+  readonly printCount = signal(1);
+  readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
   // Move to store dialog state
   readonly showMoveDialog = signal(false);
   readonly targetStoreId = signal<number | null>(null);
@@ -151,12 +158,6 @@ export class ProductListComponent implements OnInit {
     source: () => this.productsTable.items(),
     computation: () => [],
   });
-
-  readonly effectiveLabelCount = computed(() =>
-    this.selectedProducts().length > 0
-      ? this.selectedProducts().length
-      : this.productsTable.items().length,
-  );
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeFlag'), value: 'Flag' },
@@ -382,17 +383,22 @@ export class ProductListComponent implements OnInit {
     if (defaults?.defaultLabelSheetSize) {
       this.selectedSheetSize.set(defaults.defaultLabelSheetSize);
     }
+    // detect() sets status='checking' synchronously before its first await, so the
+    // dialog's Send button already shows a loading spinner on first render — no separate
+    // "checking" message needed, and no 3s freeze blocking dialog open.
+    void this.zebraPrint.detect();
     this.showLabelDialog.set(true);
   }
 
-  generateLabels() {
-    const selected = this.selectedProducts();
-    const ids = selected.length
-      ? selected.map((p) => p.id)
-      : this.productsTable.items().map((p) => p.id);
+  private resolveLabelProductIds(): number[] {
+    return this.selectedProducts().map((p) => p.id);
+  }
+
+  downloadPdf() {
+    const ids = this.resolveLabelProductIds();
     if (!ids.length) return;
 
-    this.labelLoading.set(true);
+    this.labelActionInProgress.set(true);
     // ProductsClient.generateLabels() cannot be used: NSwag's Angular template generates
     // processGenerateLabels() which calls blobToText()→JSON.parse() on the binary PDF,
     // corrupting it. Raw HttpClient with responseType:'blob' is the correct approach.
@@ -420,10 +426,49 @@ export class ProductListComponent implements OnInit {
           a.remove();
           // Revoke after a short delay to ensure the browser has initiated the download.
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          this.labelLoading.set(false);
+          this.labelActionInProgress.set(false);
           this.showLabelDialog.set(false);
         },
-        error: () => this.labelLoading.set(false),
+        error: () => this.labelActionInProgress.set(false),
+      });
+  }
+
+  sendToPrinter() {
+    const ids = this.resolveLabelProductIds();
+    if (!ids.length) return;
+
+    this.labelActionInProgress.set(true);
+    // ProductsClient.generateZplLabels() cannot be used: NSwag's Angular template generates
+    // processGenerateZplLabels() which calls JSON.parse() on the raw ZPL string (since the
+    // return type is string), corrupting it with a SyntaxError. Raw HttpClient with
+    // responseType:'text' is the correct approach — same reason downloadPdf() uses 'blob'.
+    const body: GenerateProductLabelsZplCommand = {
+      productIds: ids,
+      printCount: this.printCount(),
+    };
+
+    this.http
+      .post(`${this.baseUrl}/api/Products/labels/zpl`, body, {
+        responseType: 'text',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: async (zpl) => {
+          try {
+            await this.zebraPrint.sendZpl(zpl);
+            this.toastHelper.success(this.t('labels.printerSendSuccess', { count: ids.length }));
+            this.showLabelDialog.set(false);
+          } catch {
+            this.toastHelper.error(this.t('labels.printerSendError'));
+          } finally {
+            this.labelActionInProgress.set(false);
+          }
+        },
+        error: () => {
+          this.toastHelper.error(this.t('labels.printerSendError'));
+          this.labelActionInProgress.set(false);
+        },
       });
   }
 
