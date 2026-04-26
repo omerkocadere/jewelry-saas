@@ -83,7 +83,9 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             return (string.Empty, template); // single-block template — repeat whole thing.
 
         var headerEnd = firstEnd + end.Length;
-        // Consume any trailing newline so the split is clean.
+        // Consume any trailing CRLF or LF so the split is clean on both Windows and Unix.
+        if (headerEnd < template.Length && template[headerEnd] == '\r')
+            headerEnd++;
         if (headerEnd < template.Length && template[headerEnd] == '\n')
             headerEnd++;
 

@@ -226,6 +226,8 @@
   "Label.Generate.EmptyArray": "Produkt-Array darf nicht leer sein.",
   "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "Label.Zpl.ProductIds.MaxCount": "ZPL-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
+  "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
+  "Product.Label.EpcStoreIdOverflow": "Die Filial-ID {0} überschreitet das EPC-Kodierungslimit von 4095. Bitte kontaktieren Sie den Support.",
 
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden."
 }

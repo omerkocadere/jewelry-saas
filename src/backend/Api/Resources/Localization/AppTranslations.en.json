@@ -226,6 +226,8 @@
   "Label.Generate.EmptyArray": "Product array cannot be empty.",
   "Label.Generate.Failed": "Label generation failed. Please try again.",
   "Label.Zpl.ProductIds.MaxCount": "Cannot generate ZPL labels for more than {0} products per request.",
+  "Product.Label.EpcTenantIdOverflow": "Tenant ID exceeds the EPC encoding limit. Please contact support.",
+  "Product.Label.EpcStoreIdOverflow": "Store ID {0} exceeds the EPC encoding limit of 4095. Please contact support.",
 
   "InventoryStock.Get.NotFound": "Inventory scan session with ID {0} was not found."
 }

@@ -56,6 +56,18 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
             .Select(s => s.LabelZplTemplate)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Guard: EPC layout reserves 4 hex chars for tenantId (max 65535) and 3 for storeId (max 4095).
+        // These are hard limits of the 96-bit EPC encoding — exceeded values throw ArgumentOutOfRangeException.
+        const int epcMaxTenantId = 0xFFFF; // 4 hex digits
+        const int epcMaxStoreId = 0xFFF; // 3 hex digits
+
+        if (tenantId > epcMaxTenantId)
+            return Result.Failure<string>(ProductErrors.EpcTenantIdOverflow);
+
+        var overflowStore = products.FirstOrDefault(p => p.StoreId > epcMaxStoreId);
+        if (overflowStore is not null)
+            return Result.Failure<string>(ProductErrors.EpcStoreIdOverflow(overflowStore.StoreId));
+
         var zpl = zplRenderer.Render(products, tenantTemplate, request.PrintCount);
         return Result.Success(zpl);
     }

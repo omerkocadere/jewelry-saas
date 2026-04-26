@@ -6,7 +6,12 @@ import { Injectable, signal } from '@angular/core';
  * Must be installed separately: zebra.com/browserprint
  */
 
-const ZEBRA_BASE_URL = 'http://127.0.0.1:9100';
+// Browser Print listens on HTTP :9100 and HTTPS :9101.
+// Use the HTTPS endpoint when the app itself is on HTTPS to avoid mixed-content blocking.
+const ZEBRA_BASE_URL =
+  typeof globalThis !== 'undefined' && globalThis.location.protocol === 'https:'
+    ? 'https://127.0.0.1:9101'
+    : 'http://127.0.0.1:9100';
 const FETCH_TIMEOUT_MS = 3000;
 
 export type ZebraPrintStatus = 'idle' | 'checking' | 'ready' | 'unavailable' | 'error';
@@ -70,6 +75,7 @@ export class ZebraPrintService {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ device, data: zpl }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -110,14 +116,11 @@ export class ZebraPrintService {
   }
 
   private async probeDevice(device: ZebraDevice): Promise<boolean> {
-    if (device.connection !== 'usb') {
-      // Network and driver printers: trust Browser Print's list.
-      // Probing via /write or HTTP ping is unreliable across firmware versions and models.
-      // If a manually-added network printer is unreachable, sendZpl() will surface the error.
-      return true;
-    }
-    // USB probe: send a no-op ZPL batch to confirm the device is accepting writes.
+    // Probe all device types (USB, network, driver) by sending a no-op ZPL batch.
     // ^XA^XZ is valid ZPL syntax but prints nothing.
+    // For network printers, Browser Print returns HTTP 500 with "Unable to establish
+    // connection" when the printer is unreachable — this filters them out at detect()
+    // time instead of failing silently at sendZpl().
     try {
       const res = await fetch(`${ZEBRA_BASE_URL}/write`, {
         method: 'POST',

@@ -432,6 +432,7 @@
   "labels.printerStatusUnavailable": "Zebra Browser Print not detected. Install from zebra.com/browserprint",
   "labels.printerSendError": "Failed to send to printer.",
   "labels.printerSendSuccess": "Sent {{count}} labels to printer.",
+  "labels.printCount": "Copies",
   "labels.sendToPrinter": "Send to Printer",
   "labels.sheetSize": "Sheet Size",
   "labels.sheetThermal": "Thermal (Individual)",

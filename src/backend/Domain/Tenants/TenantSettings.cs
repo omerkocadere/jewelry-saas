@@ -33,8 +33,11 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Tenant-specific ZPL template used when sending RFID labels to a Zebra printer
     /// via Browser Print. Null means the embedded default template is used.
-    /// Supported placeholders: {PRODUCT_CODE}, {KARAT}, {WEIGHT}, {TITLE},
-    /// {QR_DATA}, {EPC}, {PRINT_COUNT}.
+    /// Supported placeholders:
+    /// {PRODUCT_CODE}, {KARAT}, {WEIGHT}, {BRAND}, {QR_DATA}, {EPC}, {PRINT_COUNT}.
+    /// <list type="bullet">
+    ///   <item><c>{BRAND}</c> — tenant name in uppercase.</item>
+    /// </list>
     /// </summary>
     public string? LabelZplTemplate { get; set; }
 

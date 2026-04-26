@@ -115,4 +115,16 @@ public static class ProductErrors
             "The following product IDs were not found or are in trash: {0}.",
             string.Join(", ", missingIds)
         );
+
+    public static Error EpcStoreIdOverflow(int storeId) =>
+        Error.Problem(
+            "Product.Label.EpcStoreIdOverflow",
+            "Store ID {0} exceeds the EPC encoding limit of 4095. Contact support.",
+            storeId
+        );
+
+    public static readonly Error EpcTenantIdOverflow = Error.Problem(
+        "Product.Label.EpcTenantIdOverflow",
+        "Tenant ID exceeds the EPC encoding limit of 65535. Contact support."
+    );
 }

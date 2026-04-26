@@ -51,6 +51,7 @@ import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PaginatorModule, PaginatorState } from 'primeng/paginator';
@@ -81,6 +82,7 @@ import {
     TagModule,
     SelectModule,
     InputTextModule,
+    InputNumberModule,
     IconFieldModule,
     InputIconModule,
     ConfirmDialogModule,
@@ -143,6 +145,7 @@ export class ProductListComponent implements OnInit {
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
   readonly labelActionInProgress = signal(false);
   readonly savingDefaults = signal(false);
+  readonly printCount = signal(1);
   readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
   // Move to store dialog state
   readonly showMoveDialog = signal(false);
@@ -393,10 +396,7 @@ export class ProductListComponent implements OnInit {
   }
 
   private resolveLabelProductIds(): number[] {
-    const selected = this.selectedProducts();
-    return selected.length
-      ? selected.map((p) => p.id)
-      : this.productsTable.items().map((p) => p.id);
+    return this.selectedProducts().map((p) => p.id);
   }
 
   downloadPdf() {
@@ -448,7 +448,7 @@ export class ProductListComponent implements OnInit {
     this.http
       .post(
         `${this.baseUrl}/api/Products/labels/zpl`,
-        { productIds: ids, printCount: 1 },
+        { productIds: ids, printCount: this.printCount() },
         {
           responseType: 'text',
           headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
@@ -467,7 +467,10 @@ export class ProductListComponent implements OnInit {
             this.labelActionInProgress.set(false);
           }
         },
-        error: () => this.labelActionInProgress.set(false),
+        error: () => {
+          this.toastHelper.error(this.t('labels.printerSendError'));
+          this.labelActionInProgress.set(false);
+        },
       });
   }
 

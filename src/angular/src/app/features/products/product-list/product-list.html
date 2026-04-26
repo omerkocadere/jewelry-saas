@@ -9,6 +9,7 @@
           icon="pi pi-tag"
           [label]="t('labels.printLabels')"
           severity="secondary"
+          [disabled]="selectedProducts().length === 0"
           (onClick)="openLabelDialog()"
         />
         <p-button
@@ -651,7 +652,7 @@
       [closable]="!labelActionInProgress()"
       [closeOnEscape]="!labelActionInProgress()"
       [style]="{ width: '400px' }"
-      (onHide)="zebraPrint.reset()"
+      (onHide)="zebraPrint.reset(); printCount.set(1)"
     >
       <div class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1">
@@ -740,6 +741,23 @@
           }
           <!-- During 'idle'/'checking': no message — the Send button's loading state communicates progress. -->
         }
+
+        <div class="flex items-center gap-2">
+          <label for="printCount" class="text-sm text-surface-600 shrink-0">
+            {{ t('labels.printCount') }}
+          </label>
+          <p-inputnumber
+            inputId="printCount"
+            [(ngModel)]="printCount"
+            [min]="1"
+            [max]="5"
+            [showButtons]="true"
+            buttonLayout="horizontal"
+            decrementButtonIcon="pi pi-minus"
+            incrementButtonIcon="pi pi-plus"
+            inputStyleClass="w-14 text-center"
+          />
+        </div>
 
         <p class="text-xs text-surface-500">
           {{
