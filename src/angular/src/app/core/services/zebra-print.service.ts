@@ -9,7 +9,7 @@ import { Injectable, signal } from '@angular/core';
 // Browser Print listens on HTTP :9100 and HTTPS :9101.
 // Use the HTTPS endpoint when the app itself is on HTTPS to avoid mixed-content blocking.
 const ZEBRA_BASE_URL =
-  typeof globalThis !== 'undefined' && globalThis.location.protocol === 'https:'
+  globalThis.window?.location.protocol === 'https:'
     ? 'https://127.0.0.1:9101'
     : 'http://127.0.0.1:9100';
 const FETCH_TIMEOUT_MS = 3000;

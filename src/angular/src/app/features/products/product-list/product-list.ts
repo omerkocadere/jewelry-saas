@@ -158,12 +158,6 @@ export class ProductListComponent implements OnInit {
     computation: () => [],
   });
 
-  readonly effectiveLabelCount = computed(() =>
-    this.selectedProducts().length > 0
-      ? this.selectedProducts().length
-      : this.productsTable.items().length,
-  );
-
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeFlag'), value: 'Flag' },
     { label: this.t('labels.typeRfid'), value: 'Rfid' },

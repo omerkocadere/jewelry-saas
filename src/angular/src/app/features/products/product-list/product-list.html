@@ -799,7 +799,7 @@
                 [loading]="labelActionInProgress() || zebraPrint.status() === 'checking'"
                 [disabled]="
                   labelActionInProgress() ||
-                  effectiveLabelCount() === 0 ||
+                  !selectedProducts().length ||
                   (zebraPrint.status() !== 'ready' && zebraPrint.status() !== 'checking')
                 "
                 (onClick)="sendToPrinter()"
@@ -809,7 +809,7 @@
                 icon="pi pi-download"
                 [label]="t('labels.downloadPdf')"
                 [loading]="labelActionInProgress()"
-                [disabled]="labelActionInProgress() || effectiveLabelCount() === 0"
+                [disabled]="labelActionInProgress() || !selectedProducts().length"
                 (onClick)="downloadPdf()"
               />
             }
