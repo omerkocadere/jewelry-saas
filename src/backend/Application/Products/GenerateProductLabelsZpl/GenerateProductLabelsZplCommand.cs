@@ -42,7 +42,8 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
         }
 
         // Preserve caller ordering — ToArrayAsync returns DB order.
-        products = [.. request.ProductIds.Select(id => products.First(p => p.Id == id))];
+        var productsById = products.ToDictionary(p => p.Id);
+        products = [.. request.ProductIds.Select(id => productsById[id])];
 
         // Guard: ShortCode is null during the two-phase insert window or in interrupted-transaction edge cases.
         var missingShortCode = products.FirstOrDefault(p => string.IsNullOrEmpty(p.ShortCode));

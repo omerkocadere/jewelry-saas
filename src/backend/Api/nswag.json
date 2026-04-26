@@ -41,7 +41,7 @@
       "generateDtoTypes": true,
       "operationGenerationMode": "MultipleClientsFromFirstTagAndOperationId",
       "includedOperationIds": [],
-      "excludedOperationIds": [],
+      "excludedOperationIds": ["generateZplLabels"],
       "markOptionalProperties": true,
       "generateCloneMethod": false,
       "typeStyle": "Interface",

@@ -2,8 +2,8 @@ namespace KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 
 public sealed class GenerateProductLabelsZplCommandValidator : AbstractValidator<GenerateProductLabelsZplCommand>
 {
-    private const int MaxProductsPerRequest = 500;
-    private const int MaxPrintCount = 50;
+    private const int MaxProductsPerRequest = 50;
+    private const int MaxPrintCount = 5;
 
     public GenerateProductLabelsZplCommandValidator(ILocalizer localizer)
     {

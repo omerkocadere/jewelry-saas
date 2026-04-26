@@ -760,11 +760,7 @@
         </div>
 
         <p class="text-xs text-surface-500">
-          {{
-            selectedProducts().length > 0
-              ? t('labels.printHintSelected', { count: selectedProducts().length })
-              : t('labels.printHint', { count: productsTable.items().length })
-          }}
+          {{ t('labels.printHintSelected', { count: selectedProducts().length }) }}
         </p>
       </div>
 

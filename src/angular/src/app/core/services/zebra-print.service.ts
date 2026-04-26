@@ -6,12 +6,10 @@ import { Injectable, signal } from '@angular/core';
  * Must be installed separately: zebra.com/browserprint
  */
 
-// Browser Print listens on HTTP :9100 and HTTPS :9101.
-// Use the HTTPS endpoint when the app itself is on HTTPS to avoid mixed-content blocking.
-const ZEBRA_BASE_URL =
-  globalThis.window?.location.protocol === 'https:'
-    ? 'https://127.0.0.1:9101'
-    : 'http://127.0.0.1:9100';
+// Browser Print listens on HTTP :9100 and HTTPS :9101 (HTTPS uses a self-signed cert).
+// Browsers treat http://127.0.0.1 as a secure context and exempt loopback from
+// mixed-content blocking, so we always use plain HTTP — no cert prompt, no warnings.
+const ZEBRA_BASE_URL = 'http://127.0.0.1:9100';
 const FETCH_TIMEOUT_MS = 3000;
 
 export type ZebraPrintStatus = 'idle' | 'checking' | 'ready' | 'unavailable' | 'error';
@@ -57,7 +55,6 @@ export class ZebraPrintService {
       this.selectedPrinter.set(preSelected);
       this.status.set('ready');
     } catch {
-      // Browser Print not running → fetch rejects with a network error.
       this.markUnavailable();
     }
   }

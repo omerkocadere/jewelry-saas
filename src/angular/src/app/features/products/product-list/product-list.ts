@@ -438,17 +438,14 @@ export class ProductListComponent implements OnInit {
     if (!ids.length) return;
 
     this.labelActionInProgress.set(true);
-    // ProductsClient.generateZplLabels() cannot be used: NSwag's Angular template generates
-    // processGenerateZplLabels() which calls JSON.parse() on the raw ZPL string (since the
-    // return type is string), corrupting it with a SyntaxError. Raw HttpClient with
-    // responseType:'text' is the correct approach — same reason downloadPdf() uses 'blob'.
-    const body: GenerateProductLabelsZplCommand = {
+    const command: GenerateProductLabelsZplCommand = {
       productIds: ids,
       printCount: this.printCount(),
     };
-
+    // Bypass the NSwag client: it generates JSON.parse() on the 200 response,
+    // but the backend returns raw ZPL text — JSON.parse("^XA...") throws.
     this.http
-      .post(`${this.baseUrl}/api/Products/labels/zpl`, body, {
+      .post(`${this.baseUrl}/api/Products/labels/zpl`, command, {
         responseType: 'text',
         headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
       })
@@ -465,7 +462,8 @@ export class ProductListComponent implements OnInit {
             this.labelActionInProgress.set(false);
           }
         },
-        error: () => {
+        error: (err) => {
+          console.error(err);
           this.toastHelper.error(this.t('labels.printerSendError'));
           this.labelActionInProgress.set(false);
         },
