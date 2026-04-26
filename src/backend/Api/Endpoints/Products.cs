@@ -258,7 +258,7 @@ public class Products : EndpointGroupBase
     private static async Task<IResult> GenerateZplLabels(ISender sender, GenerateProductLabelsZplCommand command)
     {
         var result = await sender.Send(command);
-        return result.Match(zpl => Results.Text(zpl, ApplicationZpl), CustomResults.Problem);
+        return result.Match(zpl => Results.Text(zpl, "application/zpl"), CustomResults.Problem);
     }
 
     [EndpointSummary("Mark product as sold")]

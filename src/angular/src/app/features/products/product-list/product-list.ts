@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import {
   API_BASE_URL,
   GenerateProductLabelsCommand,
+  GenerateProductLabelsZplCommand,
   LabelSheetSize,
   LabelType,
   MetalType,
@@ -437,17 +438,12 @@ export class ProductListComponent implements OnInit {
     if (!ids.length) return;
 
     this.labelActionInProgress.set(true);
-    // Same reason as downloadPdf(): the NSwag-generated ProductsClient.generateZplLabels()
-    // runs JSON.parse on the raw ZPL body, corrupting it. Use HttpClient with responseType:'text'.
-    this.http
-      .post(
-        `${this.baseUrl}/api/Products/labels/zpl`,
-        { productIds: ids, printCount: this.printCount() },
-        {
-          responseType: 'text',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
-        },
-      )
+    const command: GenerateProductLabelsZplCommand = {
+      productIds: ids,
+      printCount: this.printCount(),
+    };
+    this.api
+      .generateZplLabels(command)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async (zpl) => {
