@@ -39,6 +39,9 @@ internal static class InfrastructureServicesExtensions
         // Thermal label generation service — stateless (injecting IQRCodeService, IOptions<LabelOptions> and ILogger only).
         services.AddSingleton<ILabelGenerationService, ThermalLabelService>();
 
+        // ZPL label renderer for Zebra RFID printers — stateless, only depends on IOptions<LabelOptions>.
+        services.AddSingleton<IZplLabelRenderer, ZplLabelRenderer>();
+
         return services;
     }
 }

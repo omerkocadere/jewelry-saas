@@ -46,6 +46,9 @@ public static class ProductErrors
         "Store not found."
     );
 
+    public static Error ShortCodeMissing(int id) =>
+        Error.Problem("Product.Label.ShortCodeMissing", "Product with ID {0} does not have a short code assigned.", id);
+
     public static Error ImageNotFoundInRemaining(int imageId) =>
         Error.Validation(
             "Product.Update.ImageNotFound",

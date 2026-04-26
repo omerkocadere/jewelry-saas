@@ -33,6 +33,7 @@ import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ToastHelper } from '@core/services/toast.helper';
+import { ZebraPrintService } from '@core/services/zebra-print.service';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
@@ -114,6 +115,7 @@ export class ProductListComponent implements OnInit {
   private readonly settingsClient = inject(SettingsClient);
   private readonly toastHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
+  readonly zebraPrint = inject(ZebraPrintService);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -139,8 +141,9 @@ export class ProductListComponent implements OnInit {
   readonly showLabelDialog = signal(false);
   readonly selectedLabelType = signal<LabelType>('Flag');
   readonly selectedSheetSize = signal<LabelSheetSize>('None');
-  readonly labelLoading = signal(false);
+  readonly labelActionInProgress = signal(false);
   readonly savingDefaults = signal(false);
+  readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
   // Move to store dialog state
   readonly showMoveDialog = signal(false);
   readonly targetStoreId = signal<number | null>(null);
@@ -382,17 +385,25 @@ export class ProductListComponent implements OnInit {
     if (defaults?.defaultLabelSheetSize) {
       this.selectedSheetSize.set(defaults.defaultLabelSheetSize);
     }
+    // detect() sets status='checking' synchronously before its first await, so the
+    // dialog's Send button already shows a loading spinner on first render — no separate
+    // "checking" message needed, and no 3s freeze blocking dialog open.
+    void this.zebraPrint.detect();
     this.showLabelDialog.set(true);
   }
 
-  generateLabels() {
+  private resolveLabelProductIds(): number[] {
     const selected = this.selectedProducts();
-    const ids = selected.length
+    return selected.length
       ? selected.map((p) => p.id)
       : this.productsTable.items().map((p) => p.id);
+  }
+
+  downloadPdf() {
+    const ids = this.resolveLabelProductIds();
     if (!ids.length) return;
 
-    this.labelLoading.set(true);
+    this.labelActionInProgress.set(true);
     // ProductsClient.generateLabels() cannot be used: NSwag's Angular template generates
     // processGenerateLabels() which calls blobToText()→JSON.parse() on the binary PDF,
     // corrupting it. Raw HttpClient with responseType:'blob' is the correct approach.
@@ -420,10 +431,43 @@ export class ProductListComponent implements OnInit {
           a.remove();
           // Revoke after a short delay to ensure the browser has initiated the download.
           setTimeout(() => URL.revokeObjectURL(url), 1000);
-          this.labelLoading.set(false);
+          this.labelActionInProgress.set(false);
           this.showLabelDialog.set(false);
         },
-        error: () => this.labelLoading.set(false),
+        error: () => this.labelActionInProgress.set(false),
+      });
+  }
+
+  sendToPrinter() {
+    const ids = this.resolveLabelProductIds();
+    if (!ids.length) return;
+
+    this.labelActionInProgress.set(true);
+    // Same reason as downloadPdf(): the NSwag-generated ProductsClient.generateZplLabels()
+    // runs JSON.parse on the raw ZPL body, corrupting it. Use HttpClient with responseType:'text'.
+    this.http
+      .post(
+        `${this.baseUrl}/api/Products/labels/zpl`,
+        { productIds: ids, printCount: 1 },
+        {
+          responseType: 'text',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
+        },
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: async (zpl) => {
+          try {
+            await this.zebraPrint.sendZpl(zpl);
+            this.toastHelper.success(this.t('labels.printerSendSuccess', { count: ids.length }));
+            this.showLabelDialog.set(false);
+          } catch {
+            this.toastHelper.error(this.t('labels.printerSendError'));
+          } finally {
+            this.labelActionInProgress.set(false);
+          }
+        },
+        error: () => this.labelActionInProgress.set(false),
       });
   }
 

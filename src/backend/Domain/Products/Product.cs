@@ -107,6 +107,13 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public ProductState State { get; set; } = ProductState.Draft;
     public DateTimeOffset? TrashedAt { get; set; }
     public bool IsPublic { get; set; } = true;
+
+    /// <summary>
+    /// Alphanumeric short code for public product access via QR codes and share links
+    /// (e.g. "ab12c"). Encoded from the (TenantId, ProductId) pair via Sqids at creation time.
+    /// <c>null</c> until the two-phase insert transaction completes and assigns the encoded value.
+    /// <c>null</c> on a committed row indicates an edge case (interrupted transaction).
+    /// </summary>
     public string? ShortCode { get; set; }
 
     /// <summary>

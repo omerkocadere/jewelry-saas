@@ -15,13 +15,12 @@ Do this every time you are working with a language, framework, library etc. Neve
 
 After completing your implementation, you MUST run the adversarial review using these agents **simultaneously in parallel**:
 
-- ok-opus
-- ok-sonnet
+- ok-opus (fallback: ok-sonnet)
 - ok-codex
-- ok-gpt
+- ok-gpt-high (fallback: ok-gpt)
 - ok-gemini
 
-If one of these exact models is unavailable, use the closest available equivalent, state the substitution explicitly, and continue.
+If one of these exact models is unavailable, use the specified fallback. If the fallback is also unavailable, use the closest available equivalent, state the substitution explicitly, and continue.
 
 Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Apply SOLID, KISS, DRY **pragmatically** — focus on realistic, high-impact issues — avoid theoretical or highly unlikely scenarios. Must NOT modify code.
 

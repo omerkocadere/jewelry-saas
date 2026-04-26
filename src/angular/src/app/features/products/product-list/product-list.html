@@ -648,9 +648,10 @@
       [(visible)]="showLabelDialog"
       [header]="t('labels.printLabels')"
       [modal]="true"
-      [closable]="!labelLoading()"
-      [closeOnEscape]="!labelLoading()"
-      [style]="{ width: '360px' }"
+      [closable]="!labelActionInProgress()"
+      [closeOnEscape]="!labelActionInProgress()"
+      [style]="{ width: '400px' }"
+      (onHide)="zebraPrint.reset()"
     >
       <div class="flex flex-col gap-4 pt-2">
         <div class="flex flex-col gap-1">
@@ -672,25 +673,73 @@
           />
         </div>
 
-        <div class="flex flex-col gap-1">
-          <label
-            id="sheetSizeLabel"
-            for="sheetSizeSelect"
-            class="text-sm font-medium text-surface-700"
-          >
-            {{ t('labels.sheetSize') }}
-          </label>
-          <p-select
-            id="sheetSizeSelect"
-            [options]="sheetSizeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [showClear]="false"
-            [(ngModel)]="selectedSheetSize"
-            class="w-full"
-            appendTo="body"
-          />
-        </div>
+        @if (!isRfidMode()) {
+          <div class="flex flex-col gap-1">
+            <label
+              id="sheetSizeLabel"
+              for="sheetSizeSelect"
+              class="text-sm font-medium text-surface-700"
+            >
+              {{ t('labels.sheetSize') }}
+            </label>
+            <p-select
+              id="sheetSizeSelect"
+              [options]="sheetSizeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="false"
+              [(ngModel)]="selectedSheetSize"
+              class="w-full"
+              appendTo="body"
+            />
+          </div>
+        } @else {
+          <!-- RFID mode: show Zebra Browser Print status. -->
+          @let printerStatus = zebraPrint.status();
+          @if (printerStatus === 'ready') {
+            @if (zebraPrint.availablePrinters().length > 1) {
+              <div class="flex flex-col gap-1">
+                <label for="printerSelect" class="text-sm font-medium text-surface-700">
+                  {{ t('labels.selectPrinter') }}
+                </label>
+                <p-select
+                  inputId="printerSelect"
+                  [options]="zebraPrint.availablePrinters()"
+                  [(ngModel)]="zebraPrint.selectedPrinter"
+                  optionLabel="name"
+                  dataKey="uid"
+                  appendTo="body"
+                  class="w-full"
+                >
+                  <ng-template #selectedItem let-device>
+                    <div class="flex items-center gap-2">
+                      <i class="pi pi-print text-sm"></i>
+                      <span>{{ device.name }}</span>
+                      <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                    </div>
+                  </ng-template>
+                  <ng-template #item let-device>
+                    <div class="flex items-center gap-2">
+                      <i class="pi pi-print text-sm"></i>
+                      <span>{{ device.name }}</span>
+                      <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                    </div>
+                  </ng-template>
+                </p-select>
+              </div>
+            }
+            <p-message severity="success">
+              {{
+                t('labels.printerStatusReady', { name: zebraPrint.selectedPrinter()?.name ?? '' })
+              }}
+            </p-message>
+          } @else if (printerStatus === 'unavailable') {
+            <p-message severity="warn">{{ t('labels.printerStatusUnavailable') }}</p-message>
+          } @else if (printerStatus === 'error') {
+            <p-message severity="error">{{ t('labels.printerSendError') }}</p-message>
+          }
+          <!-- During 'idle'/'checking': no message — the Send button's loading state communicates progress. -->
+        }
 
         <p class="text-xs text-surface-500">
           {{
@@ -711,7 +760,7 @@
               [outlined]="true"
               size="small"
               [loading]="savingDefaults()"
-              [disabled]="savingDefaults() || labelLoading()"
+              [disabled]="savingDefaults() || labelActionInProgress()"
               (onClick)="saveAsDefault()"
             />
           } @else {
@@ -722,16 +771,30 @@
               [label]="t('common.cancel')"
               severity="secondary"
               [text]="true"
-              [disabled]="labelLoading() || savingDefaults()"
+              [disabled]="labelActionInProgress() || savingDefaults()"
               (onClick)="showLabelDialog.set(false)"
             />
-            <p-button
-              icon="pi pi-download"
-              [label]="t('labels.generate')"
-              [loading]="labelLoading()"
-              [disabled]="labelLoading() || effectiveLabelCount() === 0"
-              (onClick)="generateLabels()"
-            />
+            @if (isRfidMode()) {
+              <p-button
+                icon="pi pi-print"
+                [label]="t('labels.sendToPrinter')"
+                [loading]="labelActionInProgress() || zebraPrint.status() === 'checking'"
+                [disabled]="
+                  labelActionInProgress() ||
+                  effectiveLabelCount() === 0 ||
+                  (zebraPrint.status() !== 'ready' && zebraPrint.status() !== 'checking')
+                "
+                (onClick)="sendToPrinter()"
+              />
+            } @else {
+              <p-button
+                icon="pi pi-download"
+                [label]="t('labels.downloadPdf')"
+                [loading]="labelActionInProgress()"
+                [disabled]="labelActionInProgress() || effectiveLabelCount() === 0"
+                (onClick)="downloadPdf()"
+              />
+            }
           </div>
         </div>
       </ng-template>

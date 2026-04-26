@@ -34,9 +34,7 @@ public sealed class CacheManagement : EndpointGroupBase
                 "Removes all cached entries across all tenants by invalidating the global tag. "
                     + "Use with caution — this causes a temporary spike in database load."
             )
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status204NoContent);
 
         groupBuilder
             .MapDelete(ClearByTag, "tags/{tag}")
@@ -46,9 +44,7 @@ public sealed class CacheManagement : EndpointGroupBase
                     + "For tenant-scoped tags, use the format 't:{tenantId}:{tag}' "
                     + "(e.g., 't:5:stores' to clear store cache for tenant 5)."
             )
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status204NoContent);
     }
 
     private static Ok<IReadOnlyList<CacheTagInfo>> GetTags() => TypedResults.Ok(CacheTags.GetRegisteredTags());

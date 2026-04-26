@@ -22,6 +22,7 @@
   "Product.Scan.NotFound": "Für den gescannten Barcode wurde kein Produkt gefunden.",
   "Product.Scan.RequiresAuthentication": "Zum Scannen benutzerdefinierter Barcodes ist eine Authentifizierung erforderlich.",
   "Product.Scan.RequiresTenantContext": "Der SuperAdmin muss einen Mandanten imitieren, bevor er benutzerdefinierte Barcodes scannt.",
+  "Product.Label.ShortCodeMissing": "Produkt mit ID {0} hat keinen Kurzcode und kann nicht gedruckt werden.",
 
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
   "User.Auth.Unauthorized": "Benutzer ist nicht authentifiziert oder die Sitzung ist ungültig.",
@@ -85,6 +86,8 @@
   "PropertyName.UserId": "Benutzer-ID",
   "PropertyName.StoreId": "Geschäft",
   "PropertyName.ProductId": "Produkt-ID",
+  "PropertyName.ProductIds": "Produkt-IDs",
+  "PropertyName.PrintCount": "Druckanzahl",
 
   "PropertyName.TenantName": "Markenname",
   "PropertyName.StoreName": "Geschäftsname",
@@ -222,6 +225,7 @@
   "Label.Generate.InvalidWeight": "Produktgewicht muss größer als null sein.",
   "Label.Generate.EmptyArray": "Produkt-Array darf nicht leer sein.",
   "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+  "Label.Zpl.ProductIds.MaxCount": "ZPL-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
 
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden."
 }

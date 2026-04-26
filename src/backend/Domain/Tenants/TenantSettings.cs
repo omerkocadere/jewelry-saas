@@ -30,6 +30,14 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public LabelSheetSize? DefaultLabelSheetSize { get; set; }
 
+    /// <summary>
+    /// Tenant-specific ZPL template used when sending RFID labels to a Zebra printer
+    /// via Browser Print. Null means the embedded default template is used.
+    /// Supported placeholders: {PRODUCT_CODE}, {KARAT}, {WEIGHT}, {TITLE},
+    /// {QR_DATA}, {EPC}, {PRINT_COUNT}.
+    /// </summary>
+    public string? LabelZplTemplate { get; set; }
+
     // ============================================================
     // Foreign Key & Navigation
     // ============================================================

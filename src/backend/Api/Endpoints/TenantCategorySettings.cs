@@ -27,7 +27,6 @@ public class TenantCategorySettings : EndpointGroupBase
             .MapDelete(RemoveTenantCategorySetting, "tenant-category-settings/{categoryId:int}")
             .WithSummary("Remove tenant-specific profit margin override")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
     }
 

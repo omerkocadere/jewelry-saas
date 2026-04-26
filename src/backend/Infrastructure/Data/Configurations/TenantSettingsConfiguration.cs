@@ -23,6 +23,9 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
             .HasDefaultValue(DisplayCurrency.TRY)
             .HasSentinel(DisplayCurrency.None);
 
+        // Tenant-custom ZPL template — unbounded length, stored as nvarchar(max).
+        builder.Property(s => s.LabelZplTemplate).HasColumnType("nvarchar(max)");
+
         // One-to-one with Tenant (unique FK constraint)
         builder.HasIndex(s => s.TenantId).IsUnique();
     }

@@ -16,8 +16,6 @@ public class Reports : EndpointGroupBase
                     + "Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role."
             )
             .Produces<TenantReportDto>(200)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
     }
 
