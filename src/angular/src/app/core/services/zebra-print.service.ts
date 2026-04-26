@@ -84,6 +84,10 @@ export class ZebraPrintService {
       this.status.set('error');
       throw new Error('Zebra write failed', { cause: text || `HTTP ${response.status}` });
     }
+
+    // Successful write — clear any stale error state from a previous attempt.
+    this.lastError.set(null);
+    this.status.set('ready');
   }
 
   private async fetchReachablePrinters(): Promise<ZebraDevice[]> {
@@ -116,11 +120,9 @@ export class ZebraPrintService {
   }
 
   private async probeDevice(device: ZebraDevice): Promise<boolean> {
-    // Probe all device types (USB, network, driver) by sending a no-op ZPL batch.
-    // ^XA^XZ is valid ZPL syntax but prints nothing.
+    // Probe by sending a no-op ZPL batch. ^XA^XZ is valid ZPL syntax but prints nothing.
     // For network printers, Browser Print returns HTTP 500 with "Unable to establish
-    // connection" when the printer is unreachable — this filters them out at detect()
-    // time instead of failing silently at sendZpl().
+    // connection" when unreachable — filters them out at detect() instead of sendZpl().
     try {
       const res = await fetch(`${ZEBRA_BASE_URL}/write`, {
         method: 'POST',

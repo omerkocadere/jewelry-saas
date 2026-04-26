@@ -438,12 +438,20 @@ export class ProductListComponent implements OnInit {
     if (!ids.length) return;
 
     this.labelActionInProgress.set(true);
-    const command: GenerateProductLabelsZplCommand = {
+    // ProductsClient.generateZplLabels() cannot be used: NSwag's Angular template generates
+    // processGenerateZplLabels() which calls JSON.parse() on the raw ZPL string (since the
+    // return type is string), corrupting it with a SyntaxError. Raw HttpClient with
+    // responseType:'text' is the correct approach — same reason downloadPdf() uses 'blob'.
+    const body: GenerateProductLabelsZplCommand = {
       productIds: ids,
       printCount: this.printCount(),
     };
-    this.api
-      .generateZplLabels(command)
+
+    this.http
+      .post(`${this.baseUrl}/api/Products/labels/zpl`, body, {
+        responseType: 'text',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: async (zpl) => {
