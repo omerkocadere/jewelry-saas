@@ -38,7 +38,8 @@ internal sealed partial class UserAuthService(
         // identical output, but hitting the unique index is more correct.
         var normalizedUserName = userManager.NormalizeName(email);
         var user = await dbContext
-            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .Users.AsNoTracking()
+            .IgnoreQueryFilters([QueryFilters.Tenant])
             .FirstOrDefaultAsync(u => u.NormalizedUserName == normalizedUserName, cancellationToken);
 
         if (user is null)
@@ -74,6 +75,8 @@ internal sealed partial class UserAuthService(
         //   T0: Login A increments → 6.  T1: Login B increments → 7.
         //   Without atomic return: A reloads 7, B reloads 7 → both cookies get sv=7, both survive.
         //   With atomic return:    A gets 6 returned, B gets 7 returned → unique sv per session.
+        // The user entity is loaded AsNoTracking, so this in-memory assignment cannot be flushed
+        // back by an unrelated SaveChangesAsync; the DB value is owned solely by the raw SQL above.
         user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
 
         // Step 4: Sign in with a persistent 7-day sliding cookie.
@@ -132,7 +135,8 @@ internal sealed partial class UserAuthService(
         // userManager.FindByIdAsync() goes through EF Core and is therefore affected.
         // We bypass only the TenantFilter — the SoftDelete filter remains active.
         var user = await userManager
-            .Users.IgnoreQueryFilters(["TenantFilter"])
+            .Users.AsNoTracking()
+            .IgnoreQueryFilters([QueryFilters.Tenant])
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user is null)
@@ -142,6 +146,7 @@ internal sealed partial class UserAuthService(
         // invariant after impersonation exit. Without this, the admin's pre-impersonation
         // session and the newly issued exit session would both carry the same sv value and
         // both pass SessionVersionStampValidator simultaneously.
+        // user is AsNoTracking; see LoginAsync for the same pattern.
         user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
         await signInManager.SignInAsync(user, isPersistent);
         LogImpersonationExited(userId);

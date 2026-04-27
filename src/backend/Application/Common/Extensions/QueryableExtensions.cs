@@ -112,7 +112,7 @@ public static class QueryableExtensions
     public static IQueryable<T> WithDeleted<T>(this IQueryable<T> query)
         where T : class, ISoftDeletable
     {
-        return query.IgnoreQueryFilters(["SoftDelete"]);
+        return query.IgnoreQueryFilters([QueryFilters.SoftDelete]);
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public static class QueryableExtensions
     public static IQueryable<T> OnlyDeleted<T>(this IQueryable<T> query)
         where T : class, ISoftDeletable
     {
-        return query.IgnoreQueryFilters(["SoftDelete"]).Where(x => x.IsDeleted);
+        return query.IgnoreQueryFilters([QueryFilters.SoftDelete]).Where(x => x.IsDeleted);
     }
 
     /// <summary>
