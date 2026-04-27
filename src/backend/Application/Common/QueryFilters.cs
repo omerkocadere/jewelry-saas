@@ -12,15 +12,18 @@ namespace KuyumSmart.Application.Common;
 /// <list type="bullet">
 /// <item>
 ///   <term><see cref="SoftDelete"/></term>
-///   <description>Excludes rows where <c>IsDeleted = true</c>. Applied to every entity that
-///   implements <c>ISoftDeletable</c>, plus dependents whose principal is soft-deletable
-///   (mirrored via the navigation property).</description>
+///   <description>Excludes rows where <c>IsDeleted = true</c>. Applied only to entities that
+///   themselves implement <c>ISoftDeletable</c>. Dependents are not mirrored automatically;
+///   they rely on principal-side scoping (queries start from the principal via
+///   <c>Include(...)</c> or projections).</description>
 /// </item>
 /// <item>
 ///   <term><see cref="Tenant"/></term>
 ///   <description>Restricts rows to <c>CurrentTenantId</c> (or all rows when SuperAdmin
-///   bypass mode is active and no tenant is set). Applied to every <c>ITenantEntity</c> /
-///   <c>IMayBelongToTenant</c>, plus dependents whose principal carries it.</description>
+///   bypass mode is active and no tenant is set). Applied only to entities that themselves
+///   implement <c>ITenantEntity</c> / <c>IMayBelongToTenant</c>. Dependents without a
+///   tenant column must be scoped by querying through their principal — see
+///   <c>docs/EF-GLOBAL-QUERY-FILTER-WARNING.md</c>.</description>
 /// </item>
 /// </list>
 /// </para>

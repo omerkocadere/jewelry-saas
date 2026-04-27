@@ -14,10 +14,11 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
         builder.HasIndex(sp => new { sp.SubscriptionId, sp.PeriodEnd });
         builder.HasIndex(sp => new { sp.PeriodEnd, sp.GracePeriodEnd });
 
-        // The Subscription.Periods collection uses the _periods backing field, auto-detected by
-        // EF Core via the field-name convention (_<PropertyName>).
+        // The Subscription.Periods collection is exposed as IReadOnlyCollection over a private
+        // _periods backing field; EF auto-detects the field via the _<PropertyName> convention
+        // and writes through it.
         // See ProductImageConfiguration for the rationale behind IsRequired(false).
-        builder.HasOne(sp => sp.Subscription).WithMany("Periods").IsRequired(false);
+        builder.HasOne(sp => sp.Subscription).WithMany(s => s.Periods).IsRequired(false);
 
         // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-many)
     }
