@@ -10,7 +10,7 @@ public class ProductImageDto
 
     /// <summary>
     /// S3 key for the image (without size suffix or extension).
-    /// Format: product-images/{tenantId}/{productId}/{imageId}
+    /// Format: {AWS:S3:ImageKeyPrefix}/{tenantId}/{productId}/{imageId}
     /// Used for: deletion, main image setting, reordering.
     /// </summary>
     public string ImageKey { get; set; } = string.Empty;

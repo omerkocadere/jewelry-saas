@@ -15,8 +15,9 @@ namespace KuyumSmart.Infrastructure.Services.S3;
 /// Manages product images in AWS S3: validates, encodes 3 WebP lossy thumbnails (100 / 400 / 800px longest-side) + 1 lossless WebP source sequentially,
 /// strips EXIF, uploads all 4 variants in parallel, and returns the key prefix.
 /// Aspect ratio is always preserved — no cropping or padding.
-/// Thumbnail pattern: <c>product-images/{tenantId}/{productId}/{imageId}_{size}.webp</c>
-/// Source pattern:    <c>product-images/{tenantId}/{productId}/{imageId}_source.webp</c>
+/// Thumbnail pattern: <c>{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp</c>
+/// Source pattern:    <c>{prefix}/{tenantId}/{productId}/{imageId}_source.webp</c>
+/// The prefix is configurable via <c>AWS:S3:ImageKeyPrefix</c> (default: "product-images").
 /// </summary>
 public partial class S3ImageService(
     IAmazonS3 s3Client,
@@ -87,7 +88,7 @@ public partial class S3ImageService(
             image.Metadata.IptcProfile = null;
 
             // 5. Generate S3 key prefix
-            var keyPrefix = $"product-images/{tenantId}/{productId}/{imageId}";
+            var keyPrefix = $"{awsOptions.S3.ImageKeyPrefix}/{tenantId}/{productId}/{imageId}";
 
             // 6. Encode variants one by one so we don't keep multiple full-size clones alive at once.
             // Upload still happens in parallel after encoding finishes.
@@ -233,6 +234,7 @@ public partial class S3ImageService(
     /// <summary>
     /// Extracts image key prefix from S3 object key.
     /// Example: "product-images/5/123/abc_small.webp" → "product-images/5/123/abc"
+    /// (works for any configured key prefix)
     /// </summary>
     private static string ExtractImageKeyFromS3Key(string s3Key)
     {

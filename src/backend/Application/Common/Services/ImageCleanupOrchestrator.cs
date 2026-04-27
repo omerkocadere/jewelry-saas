@@ -85,7 +85,7 @@ internal sealed partial class ImageCleanupOrchestrator(
     }
 
     /// <summary>
-    /// Extracts product ID from S3 key path: "product-images/{tenantId}/{productId}/{imageId}".
+    /// Extracts product ID from S3 key path: "{prefix}/{tenantId}/{productId}/{imageId}".
     /// Returns 0 if the key doesn't match the expected format.
     /// </summary>
     private static int ExtractProductIdFromKey(string imageKey)

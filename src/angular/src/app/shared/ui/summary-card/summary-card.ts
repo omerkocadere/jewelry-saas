@@ -42,8 +42,6 @@ export class SummaryCard {
 
   readonly cardClasses = computed(() => {
     const color = this.data().iconColor;
-    const bgClasses = TAILWIND_CARD_BG_CLASSES[color];
-
-    return `h-full rounded-xl shadow-sm border p-4 sm:p-5 hover:shadow-md transition-shadow ${bgClasses}`;
+    return TAILWIND_CARD_BG_CLASSES[color] ?? TAILWIND_CARD_BG_CLASSES['slate'];
   });
 }
