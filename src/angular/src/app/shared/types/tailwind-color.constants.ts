@@ -31,3 +31,33 @@ export const TAILWIND_COLOR_CLASSES: Record<TailwindColor, string> = {
   pink: 'bg-pink-100 text-pink-600',
   rose: 'bg-rose-100 text-rose-600',
 };
+
+/**
+ * Subtle card background + border classes per color
+ * Used by SummaryCard to tint the card background based on iconColor
+ * Static class strings required for Tailwind JIT scanner
+ */
+export const TAILWIND_CARD_BG_CLASSES: Record<TailwindColor, string> = {
+  slate: 'bg-slate-50 border-slate-200',
+  gray: 'bg-gray-50 border-gray-200',
+  zinc: 'bg-zinc-50 border-zinc-200',
+  neutral: 'bg-neutral-50 border-neutral-200',
+  stone: 'bg-stone-50 border-stone-200',
+  red: 'bg-red-50 border-red-200',
+  orange: 'bg-orange-50 border-orange-200',
+  amber: 'bg-amber-50 border-amber-200',
+  yellow: 'bg-yellow-50 border-yellow-200',
+  lime: 'bg-lime-50 border-lime-200',
+  green: 'bg-green-50 border-green-200',
+  emerald: 'bg-emerald-50 border-emerald-200',
+  teal: 'bg-teal-50 border-teal-200',
+  cyan: 'bg-cyan-50 border-cyan-200',
+  sky: 'bg-sky-50 border-sky-200',
+  blue: 'bg-blue-50 border-blue-200',
+  indigo: 'bg-indigo-50 border-indigo-200',
+  violet: 'bg-violet-50 border-violet-200',
+  purple: 'bg-purple-50 border-purple-200',
+  fuchsia: 'bg-fuchsia-50 border-fuchsia-200',
+  pink: 'bg-pink-50 border-pink-200',
+  rose: 'bg-rose-50 border-rose-200',
+};

@@ -120,13 +120,15 @@ export interface IInventoryStocksClient {
     /**
      * @param categoryName (optional) 
      * @param metalType (optional) 
+     * @param storeId (optional) 
+     * @param state (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, storeId?: number | undefined, state?: ProductState | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
 }
 
 @Injectable({
@@ -314,13 +316,15 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     /**
      * @param categoryName (optional) 
      * @param metalType (optional) 
+     * @param storeId (optional) 
+     * @param state (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryProductDto> {
+    getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, storeId?: number | undefined, state?: ProductState | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfInventoryProductDto> {
         let url_ = this.baseUrl + "/api/InventoryStocks/{inventoryStockId}/products?";
         if (inventoryStockId === undefined || inventoryStockId === null)
             throw new globalThis.Error("The parameter 'inventoryStockId' must be defined.");
@@ -337,6 +341,14 @@ export class InventoryStocksClient implements IInventoryStocksClient {
             throw new globalThis.Error("The parameter 'metalType' cannot be null.");
         else if (metalType !== undefined)
             url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (state === null)
+            throw new globalThis.Error("The parameter 'state' cannot be null.");
+        else if (state !== undefined)
+            url_ += "State=" + encodeURIComponent("" + state) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -6649,6 +6661,9 @@ export interface InventoryProductDto {
     purity: Karat;
     grossWeight?: number | null;
     netWeight?: number | null;
+    storeId: number;
+    storeName: string;
+    state: ProductState;
     mainImageUrl?: string | null;
 
     [key: string]: any;
@@ -6662,11 +6677,12 @@ export interface InventoryStockSummaryDto {
     storeName: string;
     notes?: string | null;
     created: string;
-    scannedCount: number;
     stockAtCount: number;
     foundCount: number;
     missingCount: number;
     surplusCount: number;
+    tagsScanned: number;
+    unknownTags: number;
     matchPercentage: number;
 
     [key: string]: any;

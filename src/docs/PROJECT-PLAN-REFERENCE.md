@@ -72,11 +72,11 @@
 
 ### Infrastructure
 
-| Service        | Configuration                                            |
-| -------------- | -------------------------------------------------------- |
-| AWS S3         | Image storage (`product-images/` prefix)                 |
-| AWS CloudFront | CDN image delivery (OAC, signed URLs, daily-snap expiry) |
-| Health Checks  | `/healthz` (all checks), `/readyz` (ready-tagged)        |
+| Service        | Configuration                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| AWS S3         | Image storage (configurable key prefix via `AWS:S3:ImageKeyPrefix`, default: `product-images/`) |
+| AWS CloudFront | CDN image delivery (OAC, signed URLs, daily-snap expiry)                                        |
+| Health Checks  | `/healthz` (all checks), `/readyz` (ready-tagged)                                               |
 
 ---
 
@@ -313,7 +313,7 @@ Fetched **once per query** and reused across all items (no N+1).
 - Strips EXIF/XMP/ICC/IPTC metadata
 - Resizes **in parallel** to 4 variants: small (100px), medium (400px), large (800px), original
 - Converts all output to JPEG
-- Key pattern: `product-images/{tenantId}/{productId}/{imageId}_{size}.jpg`
+- Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp` (prefix configured via `AWS:S3:ImageKeyPrefix`, default: `product-images`)
 - Image URLs are **CloudFront Signed URLs** (daily-snap expiry: midnight UTC next day) — see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)
 
 ### ShortCodeService (Singleton)
@@ -567,8 +567,10 @@ See [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md) for full domain m
 ### S3 Key Pattern
 
 ```
-product-images/{tenantId}/{productId}/{imageId}_{size}.jpg
+{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp
 ```
+
+Prefix is configured via `AWS:S3:ImageKeyPrefix` in appsettings (default: `product-images`; override per environment, e.g. `product-images-test` in Development).
 
 ### Image Access
 

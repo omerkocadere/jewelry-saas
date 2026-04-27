@@ -70,7 +70,7 @@
         </ng-template>
         <ng-template #body let-scan>
           <tr class="cursor-pointer" [class]="scan.rowClass" [routerLink]="['/inventory', scan.id]">
-            <td class="font-medium text-surface-500">#{{ scan.id }}</td>
+            <td class="font-medium text-surface-500" [class]="scan.borderClass">#{{ scan.id }}</td>
             <td>
               <div>{{ scan.created | date: 'dd.MM.yyyy' }}</div>
               <div class="text-sm text-surface-400">{{ scan.created | date: 'HH:mm' }}</div>

@@ -46,6 +46,23 @@ public class S3Options
     /// </summary>
     [Required]
     public required string BucketName { get; init; }
+
+    /// <summary>
+    /// S3 key prefix used for all product image uploads.
+    /// Override per environment to isolate data (e.g., "product-images-test" for non-production).
+    /// Default: "product-images"
+    /// <para>
+    /// Allowed characters: letters, digits, hyphens. No leading or trailing slashes.
+    /// </para>
+    /// <para>
+    /// WARNING: Changing this value in a running environment will not migrate existing images.
+    /// All images already uploaded under the old prefix will remain accessible (stored keys in the DB
+    /// are full paths), but new uploads will go to the new prefix. Never change this on a live tenant
+    /// environment without a data migration plan.
+    /// </para>
+    /// </summary>
+    [Required]
+    public required string ImageKeyPrefix { get; init; }
 }
 
 /// <summary>

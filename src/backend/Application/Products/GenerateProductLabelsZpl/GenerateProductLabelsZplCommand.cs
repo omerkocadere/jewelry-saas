@@ -57,10 +57,10 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
             .Select(s => s.LabelZplTemplate)
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Guard: EPC layout reserves 4 hex chars for tenantId (max 65535) and 3 for storeId (max 4095).
-        // These are hard limits of the 96-bit EPC encoding — exceeded values throw ArgumentOutOfRangeException.
-        const int epcMaxTenantId = 0xFFFF; // 4 hex digits
-        const int epcMaxStoreId = 0xFFF; // 3 hex digits
+        // Guard: EPC layout reserves 5 decimal chars for tenantId (max 99 999) and 3 for storeId (max 999).
+        // These are hard limits of the decimal EPC encoding — exceeded values throw ArgumentOutOfRangeException.
+        const int epcMaxTenantId = 99_999; // 5 decimal digits
+        const int epcMaxStoreId = 999; // 3 decimal digits
 
         if (tenantId > epcMaxTenantId)
             return Result.Failure<string>(ProductErrors.EpcTenantIdOverflow);

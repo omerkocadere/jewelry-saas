@@ -17,7 +17,7 @@
 | `backend/Infrastructure/Data/Configurations/TenantSettingsConfiguration.cs` | ✅    | `nvarchar(max)`                                                               |
 | `backend/Infrastructure/Data/Migrations/*_AddTenantLabelZplTemplate.cs`     | ✅    |                                                                               |
 | `backend/Infrastructure/Services/Label/DefaultZplTemplate.cs`               | ✅    | ConfigBlock + LabelBlock, `^PW599 ^LL288`, ZD621R 203dpi 75×36mm              |
-| `backend/Infrastructure/Services/Label/EpcGenerator.cs`                     | ✅    | `4B535{tenantId:X4}{storeId:X3}0000{productId:X8}` (24 hex, 96-bit)           |
+| `backend/Infrastructure/Services/Label/EpcGenerator.cs`                     | ✅    | `4B535{tenantId:D5}{storeId:D3}0{productId:D10}` (24 char, 96-bit)            |
 | `backend/Infrastructure/Services/Label/ZplLabelRenderer.cs`                 | ✅    | `IOptions<LabelOptions>` inject; `ZplTemplateRenderer` ile `{KEY}` replace    |
 | `backend/Infrastructure/Services/Label/ZplTemplateRenderer.cs`              | ✅    | Static yardımcı; `^` ve `~` karakterleri sanitize edilir                      |
 | `backend/Application/Common/Interfaces/Services/IZplLabelRenderer.cs`       | ✅    |                                                                               |
@@ -41,7 +41,9 @@
 
 ## Temel Notlar
 
-**EPC formatı:** `4B535{tenantId:X4}{storeId:X3}0000{productId:X8}` — toplam 24 hex karakter. Sınırlar: `tenantId` 1–65535, `storeId` 1–4095, `productId` ≥ 1.
+**EPC formatı:** `4B535{tenantId:D5}{storeId:D3}0{productId:D10}` — toplam 24 karakter. Tüm değişken segmentler decimal (0–9) olduğundan cihaz tarafında doğrudan `int.Parse` ile okunabilir; hex dönüşümü gerekmez. Decimal rakamlar geçerli hex karakterler olduğundan `^RFW,H` komutu chip'e doğru binary'i yazar. Sınırlar: `tenantId` 1–99999, `storeId` 1–999, `productId` ≥ 1.
+
+**Parse-back** (cihaz veya SP): `int.Parse(epc[14..24])` → productId, `int.Parse(epc[10..13])` → storeId, `int.Parse(epc[5..10])` → tenantId.
 
 **ZPL şablon yapısı:** İki blok — ConfigBlock bir kez (batch başında), LabelBlock her ürün için tekrar. Tek bloklu tenant şablonları da desteklenir (tüm blok tekrar eder).
 

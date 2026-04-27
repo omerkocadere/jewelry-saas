@@ -8,11 +8,11 @@ namespace KuyumSmart.Application.Common.Interfaces.Services;
 /// Small (100px) — list thumbnails | Medium (400px) — product cards | Large (800px) — detail view | Source — full quality
 ///
 /// <b>S3 Key Structure:</b> thumbnails <c>..._small|medium|large.webp</c> + source <c>..._source.webp</c> (lossless)
-/// e.g. <c>product-images/5/123/abc-def-ghi_medium.webp</c> / <c>product-images/5/123/abc-def-ghi_source.webp</c>
+/// e.g. <c>{prefix}/5/123/abc-def-ghi_medium.webp</c> / <c>{prefix}/5/123/abc-def-ghi_source.webp</c> where prefix is <c>AWS:S3:ImageKeyPrefix</c>
 ///
 /// <b>URL Format (direct S3, virtual-hosted-style):</b>
-/// Thumbnails: <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_{size}.webp</c>
-/// Source:     <c>https://kuyumsmart.s3.{region}.amazonaws.com/product-images/{tenantId}/{productId}/{imageId}_source.webp</c>
+/// Thumbnails: <c>https://kuyumsmart.s3.{region}.amazonaws.com/{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp</c>
+/// Source:     <c>https://kuyumsmart.s3.{region}.amazonaws.com/{prefix}/{tenantId}/{productId}/{imageId}_source.webp</c>
 ///
 /// <b>Upload Pipeline:</b> validate magic bytes → strip EXIF → resize 3 WebP lossy variants (Q80) + save lossless WebP source → parallel S3 upload
 ///
@@ -31,7 +31,7 @@ public interface IS3ImageService
     /// <param name="imageStream">Image stream (JPEG, PNG, or WebP; max 5MB; min 200px resolution).</param>
     /// <param name="fileName">Original filename (for format detection).</param>
     /// <returns>
-    /// <see cref="Result{T}"/> with S3 key prefix on success (e.g., <c>product-images/5/123/abc-def-ghi</c>).
+    /// <see cref="Result{T}"/> with S3 key prefix on success (e.g., <c>{prefix}/5/123/abc-def-ghi</c> where prefix is <c>AWS:S3:ImageKeyPrefix</c>).
     /// Fails for invalid format, oversized file, or S3 upload error.
     /// </returns>
     Task<Result<string>> UploadProductImageAsync(int tenantId, int productId, Stream imageStream, string fileName);
