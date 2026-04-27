@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { TAILWIND_COLOR_CLASSES, TailwindColor } from '@shared/types';
+import { TAILWIND_CARD_BG_CLASSES, TAILWIND_COLOR_CLASSES, TailwindColor } from '@shared/types';
 
 export interface SummaryCardData {
   title: string;
@@ -38,5 +38,12 @@ export class SummaryCard {
     const colorClasses = TAILWIND_COLOR_CLASSES[color];
 
     return `${base}${colorClasses}`;
+  });
+
+  readonly cardClasses = computed(() => {
+    const color = this.data().iconColor;
+    const bgClasses = TAILWIND_CARD_BG_CLASSES[color];
+
+    return `h-full rounded-xl shadow-sm border p-4 sm:p-5 hover:shadow-md transition-shadow ${bgClasses}`;
   });
 }

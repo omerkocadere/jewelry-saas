@@ -13,45 +13,12 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
         CancellationToken cancellationToken
     )
     {
-        var stock = await dbContext
+        var dto = await dbContext
             .InventoryStocks.AsNoTracking()
             .Where(s => s.Id == request.Id)
-            .Select(s => new
-            {
-                s.Id,
-                s.StoreId,
-                StoreName = s.Store!.Name,
-                s.Notes,
-                s.Created,
-                s.StockAtCount,
-                s.FoundCount,
-                s.MissingCount,
-                s.SurplusCount,
-                ScannedCount = s.Details!.Count,
-            })
+            .ProjectToType<InventoryStockSummaryDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (stock is null)
-            return Result.Failure<InventoryStockSummaryDto>(InventoryStockErrors.NotFound(request.Id));
-
-        var matchPercentage =
-            stock.StockAtCount > 0
-                ? Math.Min(100m, Math.Round((decimal)stock.FoundCount / stock.StockAtCount * 100, 1))
-                : 0m;
-
-        return new InventoryStockSummaryDto
-        {
-            Id = stock.Id,
-            StoreId = stock.StoreId,
-            StoreName = stock.StoreName,
-            Notes = stock.Notes,
-            Created = stock.Created,
-            ScannedCount = stock.ScannedCount,
-            StockAtCount = stock.StockAtCount,
-            FoundCount = stock.FoundCount,
-            MissingCount = stock.MissingCount,
-            SurplusCount = stock.SurplusCount,
-            MatchPercentage = matchPercentage,
-        };
+        return dto is null ? Result.Failure<InventoryStockSummaryDto>(InventoryStockErrors.NotFound(request.Id)) : dto;
     }
 }

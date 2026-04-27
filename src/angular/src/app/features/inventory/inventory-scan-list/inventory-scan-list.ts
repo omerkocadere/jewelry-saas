@@ -53,6 +53,7 @@ export class InventoryScanList implements OnInit {
     this.inventoryTable.items().map((scan) => ({
       ...scan,
       rowClass: this.resolveRowClass(scan),
+      borderClass: this.resolveFirstCellClass(scan),
       matchSeverity: this.getMatchSeverity(scan.matchPercentage),
     })),
   );
@@ -73,14 +74,26 @@ export class InventoryScanList implements OnInit {
     this.inventoryTable.reload();
   }
 
-  private resolveRowClass(scan: InventoryStockSummaryDto): string {
-    const isPerfectMatch =
+  private isPerfectMatch(scan: InventoryStockSummaryDto): boolean {
+    return (
       scan.stockAtCount > 0 &&
       scan.stockAtCount === scan.foundCount &&
-      scan.stockAtCount === scan.scannedCount;
-    if (isPerfectMatch) return 'bg-green-50';
+      scan.surplusCount === 0 &&
+      scan.unknownTags === 0
+    );
+  }
+
+  private resolveRowClass(scan: InventoryStockSummaryDto): string {
+    if (this.isPerfectMatch(scan)) return 'bg-green-50';
     if (scan.missingCount > 0) return 'bg-red-50';
     if (scan.surplusCount > 0) return 'bg-yellow-50';
+    return '';
+  }
+
+  private resolveFirstCellClass(scan: InventoryStockSummaryDto): string {
+    if (this.isPerfectMatch(scan)) return 'border-l-4 border-l-green-500';
+    if (scan.missingCount > 0) return 'border-l-4 border-l-red-500';
+    if (scan.surplusCount > 0) return 'border-l-4 border-l-yellow-500';
     return '';
   }
 

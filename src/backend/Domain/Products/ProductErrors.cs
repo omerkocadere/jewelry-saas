@@ -119,12 +119,12 @@ public static class ProductErrors
     public static Error EpcStoreIdOverflow(int storeId) =>
         Error.Problem(
             "Product.Label.EpcStoreIdOverflow",
-            "Store ID {0} exceeds the EPC encoding limit of 4095. Contact support.",
+            "Store ID {0} exceeds the EPC encoding limit of 999. Contact support.",
             storeId
         );
 
     public static readonly Error EpcTenantIdOverflow = Error.Problem(
         "Product.Label.EpcTenantIdOverflow",
-        "Tenant ID exceeds the EPC encoding limit of 65535. Contact support."
+        "Tenant ID exceeds the EPC encoding limit of 99999. Contact support."
     );
 }

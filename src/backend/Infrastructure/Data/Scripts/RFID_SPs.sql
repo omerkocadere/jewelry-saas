@@ -1,0 +1,334 @@
+-- =============================================================================
+-- RFID Device Stored Procedures
+-- These SPs are called directly by the RFID device via SQL connection.
+-- SP signatures (name + parameters) are device-defined and must not be changed.
+-- =============================================================================
+
+
+-- =============================================================================
+-- RFID_GetUsers
+-- Returns active (non-deleted) users for the given tenant.
+-- Used by the device to authenticate / identify the operator before scanning.
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_GetUsers]
+    @DeviceId VARCHAR(100) = 'topaloglu.c5.1',
+    @TenantId INT          = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        Id,
+        UserName
+    FROM AspNetUsers
+    WHERE
+        TenantId  = @TenantId
+        AND IsDeleted = 0;
+END;
+GO
+
+
+-- =============================================================================
+-- RFID_GetStores
+-- Returns active (non-deleted) stores for the given tenant.
+-- Used by the device to let the operator select which store to scan.
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_GetStores]
+    @DeviceId VARCHAR(100) = 'topaloglu.c5.1',
+    @TenantId INT          = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        Id,
+        Name
+    FROM Stores
+    WHERE
+        TenantId  = @TenantId
+        AND IsDeleted = 0;
+END;
+GO
+
+
+-- =============================================================================
+-- RFID_GetProductSnapshot
+-- Opens a scan session: creates the InventoryStocks row + a per-product snapshot,
+-- then returns the new InventoryStockId and the product list for the device.
+--
+-- All three writes run in a single transaction so a partial failure cannot
+-- leave an orphan session.
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_GetProductSnapshot]
+    @DeviceId VARCHAR(100)  = 'topaloglu.c5.1',
+    @TenantId INT           = 1,
+    @StoreId  INT           = 1,
+    @UserId   INT           = 1,
+    @Notes    NVARCHAR(2000) = NULL
+AS    
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @InventoryStockId INT;
+
+    BEGIN TRANSACTION;
+
+    -- 1. Create the scan session.
+    --    StoreName is denormalized so reports survive a store rename or deletion.
+    INSERT INTO dbo.InventoryStocks
+        (TenantId, StoreId, StoreName, Notes, Created, CreatedBy)
+    SELECT @TenantId, @StoreId, s.Name, @Notes, SYSDATETIMEOFFSET(), @UserId
+    FROM   dbo.Stores s
+    WHERE  s.Id = @StoreId AND s.TenantId = @TenantId AND s.IsDeleted = 0;
+
+    SET @InventoryStockId = SCOPE_IDENTITY();
+
+    -- Guard: no row means the store doesn't exist, belongs to another tenant, or is deleted.
+    IF @InventoryStockId IS NULL
+        THROW 50001, 'RFID_GetProductSnapshot: StoreId does not belong to TenantId or store is deleted.', 1;
+
+    -- 2. Snapshot every Active product (State = 1) currently in the store.
+    --    All historical references — Tenant, Store, Category, Product attrs —
+    --    are denormalized so reports remain accurate even if the source rows
+    --    are later renamed, reassigned or deleted.
+    --    Kind = 1 (Stock) marks rows produced at scan-open time. Surplus rows
+    --    (Kind = 2) are inserted by RFID_InsInventoryStock at scan-close time.
+    INSERT INTO dbo.InventoryStockProductSnapshots
+        (InventoryStockId, ProductId, TenantId, StoreId, StoreName, Kind,
+         Code, CustomBarcode, ShortCode,
+         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State)
+    SELECT
+        @InventoryStockId,
+        p.Id, @TenantId, @StoreId, s.Name, 1, /* SnapshotKind.Stock */
+        p.Code, p.CustomBarcode, p.ShortCode,
+        c.Id, c.Name,
+        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State
+    FROM   dbo.Products   p
+    JOIN   dbo.Categories c ON c.Id = p.CategoryId
+    JOIN   dbo.Stores     s ON s.Id = @StoreId
+    WHERE  p.TenantId  = @TenantId
+      AND  p.StoreId   = @StoreId
+      AND  p.IsDeleted = 0
+      AND  p.State     = 1; -- only Active products count toward the in-stock baseline
+
+    -- StockAtCount equals the number of rows just inserted — capture via @@ROWCOUNT.
+    UPDATE dbo.InventoryStocks
+    SET    StockAtCount = @@ROWCOUNT
+    WHERE  Id = @InventoryStockId;
+
+    COMMIT TRANSACTION;
+
+    -- Result set 1: session id (device persists this for the follow-up SP call).
+    SELECT @InventoryStockId AS Id;
+
+    -- Result set 2: product list for the device to diff against scanned tags.
+    --   IsInStock is always 1 here because the snapshot now only contains Active
+    --   products (filtered above); it is kept for backwards compatibility with
+    --   the device-defined result-set shape.
+    SELECT ProductId,
+           Code,
+           NetWeight = ISNULL(NetWeight, 0),
+           IsInStock = CAST(1 AS BIT)
+    FROM   dbo.InventoryStockProductSnapshots
+    WHERE  InventoryStockId = @InventoryStockId
+      AND  Kind = 1;
+END;
+GO
+
+
+-- =============================================================================
+-- RFID_InsInventoryStock
+-- Closes a scan session: inserts the scanned tag list, resolves each EPC to a
+-- product, materialises Surplus snapshot rows for products that were scanned
+-- but not in the original Stock snapshot, then computes and persists all
+-- scan statistics.
+--
+-- Expected JSON: [{"Epc":"E28068120000401300000001","Count":3}, ...]
+--   Epc      — the raw Electronic Product Code read from the tag
+--   Count    — how many times the reader physically detected this tag
+--              (preserved by the device contract; not persisted on detail rows)
+--
+-- EPC resolution: EPC is a deterministic 24-char value generated by EpcGenerator:
+--   4B535 {TenantId:D5} {StoreId:D3} 0 {ProductId:D10}
+-- ProductId is extracted directly from chars 15–24 (SUBSTRING(epc, 15, 10)).
+-- The prefix '4B535' and tenant segment are validated so foreign-tenant tags
+-- are treated as unresolved (stored with ProductId = NULL → UnknownTags).
+--
+--
+-- Statistics written to InventoryStocks:
+--   TagsScanned  — EPCs that resolved to a known product
+--   UnknownTags  — EPCs that could not be resolved to any product
+--   FoundCount   — Stock-snapshot products that were scanned
+--   MissingCount — Stock-snapshot products that were NOT scanned
+--   SurplusCount — Surplus-snapshot rows (scanned but not in the Stock snapshot)
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_InsInventoryStock]
+    @DeviceId  VARCHAR(100)   = 'topaloglu.c5.1',
+    @id        INT,
+    @tagsJson  NVARCHAR(MAX)  = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    -- Reject NULL, empty string, and non-array JSON (e.g. 'null', '{}').
+    -- The device is expected to send a JSON array: [{"Epc":"...","Count":N}, ...].
+    -- Property names are case-sensitive in SQL Server JSON; the device MUST use
+    -- PascalCase "Epc" and "Count" as defined in the RFID device contract.
+    -- @DeviceId is reserved for future audit/logging and is currently unused.
+    IF @tagsJson IS NULL OR LEN(@tagsJson) = 0 OR LEFT(LTRIM(@tagsJson), 1) <> '['
+        RETURN;
+
+    BEGIN TRANSACTION;
+
+    -- Lock the parent row for the duration of the transaction to prevent
+    -- concurrent submissions from racing on statistics computation.
+    DECLARE @TenantId INT, @StoreId INT, @StoreName NVARCHAR(200);
+    SELECT @TenantId = TenantId, @StoreId = StoreId, @StoreName = StoreName
+    FROM   dbo.InventoryStocks WITH (UPDLOCK, HOLDLOCK)
+    WHERE  Id = @id;
+
+    IF @TenantId IS NULL
+        THROW 50001, 'InventoryStock not found.', 1;
+
+    -- 1. Parse the JSON tag list, deduplicate EPCs, and insert scan detail rows.
+    --
+    --    • CAST to VARCHAR(200) normalises the NVARCHAR returned by JSON_VALUE.
+    --    • Property-name lookup is case-sensitive in SQL Server JSON, so we
+    --      coalesce PascalCase 'Epc' (the contracted shape) with common variants
+    --      ('epc', 'EPC') as defensive hardening against device firmware drift.
+    --    • The inner GROUP BY collapses duplicate EPCs within a single JSON payload.
+    --    • WHERE NOT EXISTS makes the INSERT idempotent: if the device retries,
+    --      already-inserted tags are silently skipped; stats are recomputed below.
+    --    • LEFT JOIN decodes the EPC: ProductId = SUBSTRING(epc, 15, 10).
+    --      The '4B535' prefix and tenant segment are validated to reject
+    --      foreign-tenant or non-KuyumSmart tags (they land as UnknownTags).
+    --    • IsDeleted is intentionally NOT filtered here — a soft-deleted
+    --      product whose physical tag is still scanned must still resolve to its
+    --      ProductId so it nets out as Surplus rather than a phantom UnknownTag.
+    ;WITH RawTags AS (
+        SELECT
+            Epc = CAST(LTRIM(RTRIM(
+                COALESCE(JSON_VALUE([value], '$.Epc'),
+                         JSON_VALUE([value], '$.epc'),
+                         JSON_VALUE([value], '$.EPC'))
+            )) AS VARCHAR(200))
+        FROM OPENJSON(@tagsJson)
+        WHERE LTRIM(RTRIM(
+            COALESCE(JSON_VALUE([value], '$.Epc'),
+                     JSON_VALUE([value], '$.epc'),
+                     JSON_VALUE([value], '$.EPC'))
+        )) <> ''
+    ),
+    Tags AS (
+        -- DISTINCT: device contract guarantees no duplicate EPC rows (Count field is used instead),
+        -- but defensive deduplication guards against unexpected firmware behaviour.
+        SELECT DISTINCT Epc
+        FROM   RawTags
+    )
+    INSERT INTO dbo.InventoryStockDetails (InventoryStockId, TenantId, ProductId, EPC)
+    SELECT
+        @id,
+        @TenantId,
+        p.Id,
+        t.Epc
+    FROM      Tags             t
+    LEFT JOIN dbo.Products     p ON LEN(t.Epc)                                 = 24
+                                AND LEFT(t.Epc, 5)                             = '4B535'
+                                AND TRY_CAST(SUBSTRING(t.Epc, 6,  5) AS INT)  = @TenantId
+                                AND TRY_CAST(SUBSTRING(t.Epc, 15, 10) AS INT) = p.Id
+                                AND p.TenantId  = @TenantId
+                                -- EPC layout: 4B535{TID:D5}{SID:D3}0{PID:D10} — ProductId at chars 15-24.
+                                -- Soft-deleted products are kept resolvable so a stale physical tag does
+                                -- not falsely inflate UnknownTags; they surface as Surplus instead.
+    -- Idempotency guard: if the device retries (e.g. network timeout after a successful commit),
+    -- already-inserted EPCs are silently skipped so statistics are not double-counted.
+    WHERE NOT EXISTS (
+        SELECT 1 FROM dbo.InventoryStockDetails x
+        WHERE  x.InventoryStockId = @id AND x.EPC = t.Epc
+    );
+
+    -- 2. Materialise Surplus snapshot rows (Kind = 2) for resolved scanned
+    --    products that are NOT already present in the Stock snapshot.
+    --
+    --    These rows capture the product's *current* store/state at scan-close time,
+    --    so the report can show "this surplus item is currently Sold and lives in
+    --    store X" — even months later. The row is idempotent because the snapshot
+    --    PK is (InventoryStockId, ProductId).
+    --
+    --    TenantId on the snapshot row is always @TenantId (the scan session's tenant),
+    --    not p.TenantId, so every snapshot row stays consistent with its parent
+    --    InventoryStocks row. The Stores LEFT JOIN is also scoped to @TenantId to
+    --    ensure the store name lookup belongs to the same session.
+    --    Soft-deleted products are intentionally allowed so stale physical tags can
+    --    still surface as Surplus instead of vanishing into UnknownTags.
+    INSERT INTO dbo.InventoryStockProductSnapshots
+        (InventoryStockId, ProductId, TenantId, StoreId, StoreName, Kind,
+         Code, CustomBarcode, ShortCode,
+         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State)
+    SELECT DISTINCT
+        @id, p.Id, @TenantId, p.StoreId, ISNULL(s.Name, N''), 2, /* SnapshotKind.Surplus */
+        p.Code, p.CustomBarcode, p.ShortCode,
+        c.Id, c.Name,
+        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State
+    FROM   dbo.InventoryStockDetails d
+    JOIN   dbo.Products     p ON p.Id          = d.ProductId
+                             AND p.TenantId    = @TenantId
+    JOIN   dbo.Categories   c ON c.Id          = p.CategoryId
+    LEFT JOIN dbo.Stores    s ON s.Id          = p.StoreId
+                             AND s.TenantId    = @TenantId
+                             AND s.IsDeleted   = 0
+    WHERE  d.InventoryStockId = @id
+      AND  d.ProductId IS NOT NULL
+      -- Skip products already in the snapshot (Kind = 1 Stock rows inserted at scan-open time).
+      -- Without this, a scanned Stock product would get a duplicate Kind = 2 Surplus row
+      -- and be counted as both Found and Surplus simultaneously.
+      AND  NOT EXISTS (
+               SELECT 1 FROM dbo.InventoryStockProductSnapshots x
+               WHERE  x.InventoryStockId = @id AND x.ProductId = p.Id
+           );
+
+    -- 3. Compute and persist all scan statistics in a single UPDATE.
+    --    Two pre-aggregated CTEs replace five correlated subqueries.
+    --    The snapshot CTE uses a LEFT JOIN to a per-product distinct-detail set
+    --    so EXISTS-style logic stays inside the aggregate-friendly SUM(IIF(...)).
+    ;WITH DetailStats AS (
+        SELECT
+            TagsScanned = COUNT_BIG(CASE WHEN ProductId IS NOT NULL THEN 1 END),
+            UnknownTags = COUNT_BIG(CASE WHEN ProductId IS NULL     THEN 1 END)
+        FROM dbo.InventoryStockDetails
+        WHERE InventoryStockId = @id
+    ),
+    DetailProducts AS (
+        SELECT DISTINCT ProductId
+        FROM   dbo.InventoryStockDetails
+        WHERE  InventoryStockId = @id AND ProductId IS NOT NULL
+    ),
+    SnapshotStats AS (
+        SELECT
+            FoundCount   = SUM(CAST(IIF(s.Kind = 1 AND dp.ProductId IS NOT NULL, 1, 0) AS BIGINT)),
+            MissingCount = SUM(CAST(IIF(s.Kind = 1 AND dp.ProductId IS NULL,     1, 0) AS BIGINT)),
+            SurplusCount = SUM(CAST(IIF(s.Kind = 2,                              1, 0) AS BIGINT))
+        FROM      dbo.InventoryStockProductSnapshots s
+        LEFT JOIN DetailProducts                     dp ON dp.ProductId = s.ProductId
+        WHERE     s.InventoryStockId = @id
+    )
+    UPDATE i
+    SET    i.TagsScanned   = ds.TagsScanned,
+           i.UnknownTags   = ds.UnknownTags,
+           i.FoundCount    = ISNULL(ss.FoundCount,   0),
+           i.MissingCount  = ISNULL(ss.MissingCount, 0),
+           i.SurplusCount  = ISNULL(ss.SurplusCount, 0),
+           -- Mirror the EF AuditableEntityInterceptor so a raw SP close still
+           -- updates the audit timestamp; LastModifiedBy is left untouched
+           -- since SPs run outside any user-claim context.
+           i.LastModified  = SYSDATETIMEOFFSET()
+    FROM   dbo.InventoryStocks i
+    CROSS APPLY DetailStats   ds
+    CROSS APPLY SnapshotStats ss
+    WHERE  i.Id = @id;
+
+    COMMIT TRANSACTION;
+END;
+GO

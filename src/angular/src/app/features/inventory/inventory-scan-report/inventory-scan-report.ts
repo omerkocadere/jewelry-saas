@@ -9,10 +9,17 @@ import {
   InventoryStocksClient,
   InventoryStockSummaryDto,
   MetalType,
+  ProductState,
 } from '@core/api/api-client';
+import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import {
+  getProductStateLabel,
+  getProductStateOptions,
+  getProductStateSeverity,
+} from '@features/products/product-list/product-helpers';
 import { PageHeaderComponent, SummaryCard, SummaryCardData } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -52,8 +59,13 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
 export class InventoryScanReport implements OnInit {
   private readonly api = inject(InventoryStocksClient);
   private readonly fb = inject(FormBuilder);
+  protected readonly lookupData = inject(LookupDataService);
   protected readonly t = injectT();
   readonly productsTable = inject<TableState<InventoryProductDto>>(TableState);
+
+  // Expose product-state helpers to the template (Surplus rows show live state).
+  protected readonly stateLabel = getProductStateLabel;
+  protected readonly stateSeverity = getProductStateSeverity;
 
   // Route param
   id = input.required<string>();
@@ -71,10 +83,18 @@ export class InventoryScanReport implements OnInit {
     { label: this.t('productForm.metalTypeSilver'), value: 'Silver' satisfies MetalType },
   ]);
 
+  // Product-state filter options (only meaningful for Surplus rows)
+  readonly stateOptions = computed(() => getProductStateOptions(this.t));
+
+  // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
+  readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
+
   // Filter form for TableState
   readonly filterForm = this.fb.group({
     categoryName: [null as string | null],
     metalType: [null as MetalType | null],
+    storeId: [null as number | null],
+    state: [null as ProductState | null],
   });
 
   // Summary data loading
@@ -104,11 +124,17 @@ export class InventoryScanReport implements OnInit {
         iconColor: 'sky',
       },
       {
-        title: this.t('inventory.report.totalScanned'),
-        value: r.scannedCount,
+        title: this.t('inventory.report.tagsScanned'),
+        value: r.tagsScanned,
         icon: 'pi-wifi',
         iconColor: 'amber',
       },
+      // {
+      //   title: this.t('inventory.report.unknownTags'),
+      //   value: r.unknownTags,
+      //   icon: 'pi-question-circle',
+      //   iconColor: 'slate',
+      // },
       {
         title: this.t('inventory.report.found'),
         value: r.foundCount,
@@ -142,16 +168,19 @@ export class InventoryScanReport implements OnInit {
   });
 
   ngOnInit(): void {
-    const numId = Number(this.id());
-
     this.productsTable
       .withFilter(this.filterForm, { searchFieldName: 'searchTerm' })
       .connectSource((f, args) =>
+        // `id` is a router-bound signal: read it inside the callback so the table
+        // refetches automatically if the route param ever changes while this
+        // component instance is reused.
         this.api.getInventoryScanProducts(
-          numId,
+          Number(this.id()),
           this.activeScanType(),
           f.categoryName,
           f.metalType,
+          this.isSurplusView() ? f.storeId : undefined,
+          this.isSurplusView() ? f.state : undefined,
           ...args,
         ),
       );
@@ -159,6 +188,11 @@ export class InventoryScanReport implements OnInit {
 
   selectCategory(category: InventoryScanProductType): void {
     this.activeScanType.set(category);
+    // Clear store/state filters when leaving the Surplus tab so they don't leak
+    // into Found/Missing queries on the next switch back.
+    if (category !== 'Surplus') {
+      this.filterForm.patchValue({ storeId: null, state: null }, { emitEvent: false });
+    }
     this.productsTable.reset();
   }
 
