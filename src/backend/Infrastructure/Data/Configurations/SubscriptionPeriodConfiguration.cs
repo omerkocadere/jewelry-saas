@@ -14,20 +14,10 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
         builder.HasIndex(sp => new { sp.SubscriptionId, sp.PeriodEnd });
         builder.HasIndex(sp => new { sp.PeriodEnd, sp.GracePeriodEnd });
 
-        // IsRequired(false): Subscription has a global TenantFilter query filter.
-        // When Subscription is filtered out (e.g., different tenant in SuperAdmin context),
-        // the optional relationship allows SubscriptionPeriod.Subscription to be null
-        // instead of triggering an EF Core "required end filtered out" model warning.
-        // NRT (Nullable=enable) keeps the FK column NOT NULL in the schema — only the
-        // EF Core model "required" flag changes, suppressing the startup warning.
-        // NOTE: WithMany uses the backing-field collection; EF Core resolves _periods via
-        // the Periods property name convention (fields named _<PropertyName> are auto-discovered).
-        builder
-            .HasOne(sp => sp.Subscription)
-            .WithMany(s => s.Periods)
-            .HasForeignKey(sp => sp.SubscriptionId)
-            .IsRequired(false)
-            .OnDelete(DeleteBehavior.Cascade);
+        // The Subscription.Periods collection uses the _periods backing field, auto-detected by
+        // EF Core via the field-name convention (_<PropertyName>).
+        // See ProductImageConfiguration for the rationale behind IsRequired(false).
+        builder.HasOne(sp => sp.Subscription).WithMany("Periods").IsRequired(false);
 
         // NOTE: Payment relationship is configured from PaymentConfiguration (one-to-many)
     }

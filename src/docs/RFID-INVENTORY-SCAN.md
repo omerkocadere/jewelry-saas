@@ -6,9 +6,11 @@
 
 ```
 RFID Device ──(SQL)──▶ SQL Server ──(EF Core)──▶ .NET API ──(HTTP)──▶ Angular SPA
-  RFID_GetProducts         InventoryStocks            GET /api/InventoryStocks
-  RFID_InsInventoryStock   InventoryStockDetails      GET /api/InventoryStocks/{id}
-                           InventoryStockProductSnapshots  GET /api/InventoryStocks/{id}/products
+  RFID_GetUsers            AspNetUsers                GET /api/InventoryStocks
+  RFID_GetStores           Stores                     GET /api/InventoryStocks/{id}
+  RFID_GetProducts         InventoryStocks            GET /api/InventoryStocks/{id}/products
+  RFID_InsInventoryStock   InventoryStockDetails
+                           InventoryStockProductSnapshots
 ```
 
 ---
@@ -51,6 +53,24 @@ NetWeight         DECIMAL(9,3)  NULL
 ## Stored Procedures
 
 > **SP signatures are device-defined and must not be changed.**
+
+### RFID_GetUsers
+
+```sql
+EXEC RFID_GetUsers @DeviceId = 'topaloglu.c5.1', @TenantId = 1
+```
+
+Returns active (non-deleted) users for the given tenant: `Id, UserName`.  
+Used by the RFID device to authenticate/identify the operator before scanning.
+
+### RFID_GetStores
+
+```sql
+EXEC RFID_GetStores @DeviceId = 'topaloglu.c5.1', @TenantId = 1
+```
+
+Returns active (non-deleted) stores for the given tenant: `Id, Name`.  
+Used by the RFID device to let the operator select which store to scan.
 
 ### RFID_GetProducts
 

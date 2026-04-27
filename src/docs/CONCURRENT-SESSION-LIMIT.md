@@ -141,9 +141,9 @@ if (user is null)
 
 `_dummyPasswordHash` is pre-computed once during DI construction from the same `IPasswordHasher<TUser>` instance, matching the configured `PasswordHasherOptions.IterationCount`.
 
-### 4. Atomic increment — `IncrementSessionVersionAsync`
+### 4. Atomic increment — `ApplicationDbContext.IncrementSessionVersionAsync`
 
-**File:** `backend/Infrastructure/Data/ApplicationDbContext.cs`
+**File:** `backend/Infrastructure/Data/ApplicationDbContextExtensions.cs`
 
 Prevents the race window where two concurrent logins could both receive the same `sv` value:
 
@@ -292,7 +292,7 @@ SuperAdmin impersonation cookies carry `impersonator_id`. `SessionVersionStampVa
 
 ### Race condition: two concurrent logins
 
-Handled by `IncrementSessionVersionAsync`. The `UPDATE … OUTPUT INSERTED` / `RETURNING` syntax is row-level atomic; two concurrent logins receive distinct `sv` values. The one with the lower value will be displaced on its next validation cycle.
+Handled by `dbContext.IncrementSessionVersionAsync(...)` extension method (Infrastructure/Data/ApplicationDbContextExtensions.cs). The `UPDATE … OUTPUT INSERTED` / `RETURNING` syntax is row-level atomic; two concurrent logins receive distinct `sv` values. The one with the lower value will be displaced on its next validation cycle.
 
 ### Pre-feature cookies (deploy migration)
 
@@ -306,20 +306,20 @@ Sessions issued before `SessionVersion` was deployed do not carry the `"sv"` cla
 
 ## Files Changed
 
-| File                                                                       | Change                                                        |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `backend/Infrastructure/Identity/ApplicationUser.cs`                       | Added `SessionVersion` property                               |
-| `backend/Infrastructure/Data/ApplicationDbContext.cs`                      | Added `IncrementSessionVersionAsync`                          |
-| `backend/Infrastructure/Authentication/ClaimsPrincipalExtensions.cs`       | Added `SessionVersionClaimType`, `GetSessionVersion()`        |
-| `backend/Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` | Embeds `"sv"` claim in every principal                        |
-| `backend/Infrastructure/Authentication/UserManagerService.cs`              | `LoginAsync` — atomic increment + timing equalization         |
-| `backend/Infrastructure/Identity/SessionVersionStampValidator.cs`          | New class — overrides stamp validation with version check     |
-| `backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min` |
-| `backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                   |
-| `angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast     |
-| `angular/src/app/core/auth/auth.service.ts`                                | Uses NSwag `UsersClient` for login                            |
-| `backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                          |
-| 6 × localization files                                                     | `Auth.Login.SessionTakenOver` / `auth.sessionTakenOver`       |
+| File                                                                       | Change                                                           |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `backend/Infrastructure/Identity/ApplicationUser.cs`                       | Added `SessionVersion` property                                  |
+| `backend/Infrastructure/Data/ApplicationDbContextExtensions.cs`            | Extension method: provider-aware atomic SessionVersion increment |
+| `backend/Infrastructure/Authentication/ClaimsPrincipalExtensions.cs`       | Added `SessionVersionClaimType`, `GetSessionVersion()`           |
+| `backend/Infrastructure/Identity/ApplicationUserClaimsPrincipalFactory.cs` | Embeds `"sv"` claim in every principal                           |
+| `backend/Infrastructure/Authentication/UserManagerService.cs`              | `LoginAsync` — atomic increment + timing equalization            |
+| `backend/Infrastructure/Identity/SessionVersionStampValidator.cs`          | New class — overrides stamp validation with version check        |
+| `backend/Infrastructure/Identity/IdentityServiceExtensions.cs`             | Replaces default validator; sets `ValidationInterval = 3 min`    |
+| `backend/Api/Endpoints/Users.cs`                                           | Blocks `POST /identity/login` with 410 Gone                      |
+| `angular/src/app/core/auth/auth.interceptor.ts`                            | Handles `X-Session-Takeover` header, shows takeover toast        |
+| `angular/src/app/core/auth/auth.service.ts`                                | Uses NSwag `UsersClient` for login                               |
+| `backend/Infrastructure/Data/Migrations/`                                  | `AddSessionVersionToApplicationUser`                             |
+| 6 × localization files                                                     | `Auth.Login.SessionTakenOver` / `auth.sessionTakenOver`          |
 
 ---
 

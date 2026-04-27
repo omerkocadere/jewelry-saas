@@ -7,6 +7,9 @@ public class ProductImage : BaseAuditableEntity<int>
     public int DisplayOrder { get; set; }
     public string OriginalFileName { get; set; } = string.Empty;
 
-    // Parent (Product) may be null if soft-deleted.
-    public Product? Product { get; set; } // <--- changed from null! to ?
+    // Required navigation (FK ProductId is non-nullable). Declared nullable so application code
+    // can detect whether the navigation has been loaded without forcing every access to use the
+    // null-forgiving operator. The relationship remains required at the database level.
+    // Reference: https://learn.microsoft.com/ef/core/miscellaneous/nullable-reference-types#required-navigation-properties
+    public Product? Product { get; set; }
 }

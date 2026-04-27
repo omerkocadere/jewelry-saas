@@ -1,3 +1,4 @@
+global using KuyumSmart.Application.Common;
 global using KuyumSmart.Application.Common.Interfaces;
 global using KuyumSmart.Application.Common.Interfaces.Authentication;
 global using KuyumSmart.Application.Common.Interfaces.Localization;

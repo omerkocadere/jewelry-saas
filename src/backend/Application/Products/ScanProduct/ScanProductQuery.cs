@@ -54,7 +54,7 @@ internal sealed class ScanProductQueryHandler(
         var normalizedShortCode = shortCode.ToLowerInvariant();
 
         var dto = await context
-            .Products.IgnoreQueryFilters(["TenantFilter"])
+            .Products.IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(p => p.ShortCode == normalizedShortCode)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);

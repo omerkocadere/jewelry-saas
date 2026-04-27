@@ -56,7 +56,7 @@ public sealed class GetUserProfileQueryHandler(
         if (currentUser.ImpersonatorId is { } impersonatorId)
         {
             impersonatorName = await dbContext
-                .Users.IgnoreQueryFilters(["TenantFilter"])
+                .Users.IgnoreQueryFilters([QueryFilters.Tenant])
                 .Where(u => u.Id == impersonatorId && u.TenantId == null)
                 .Select(u => (u.FirstName + " " + u.LastName).Trim())
                 .FirstOrDefaultAsync(cancellationToken);
