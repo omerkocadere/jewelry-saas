@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260427095847_AddInventoryStockDefaultsAndStoreName")]
-    partial class AddInventoryStockDefaultsAndStoreName
+    [Migration("20260428030947_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -180,10 +180,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<int>("TagsScanned")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<int>("UnknownCount")
+                    b.Property<int>("UnknownTags")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
@@ -209,18 +214,30 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Epc")
+                        .IsRequired()
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("EPC");
+
                     b.Property<int>("InventoryStockId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ProductId")
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
 
-                    b.HasIndex("InventoryStockId", "ProductId")
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("InventoryStockId", "Epc")
                         .IsUnique();
+
+                    b.HasIndex("InventoryStockId", "ProductId");
 
                     b.ToTable("InventoryStockDetails");
                 });
@@ -231,6 +248,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
                     b.Property<string>("CategoryName")
@@ -251,6 +271,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(9, 3)
                         .HasColumnType("decimal(9,3)");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
                     b.Property<int>("MetalType")
                         .HasColumnType("int");
 
@@ -268,7 +291,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("State")
                         .HasColumnType("int");
 
+                    b.Property<int>("StoreId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StoreName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
                     b.HasKey("InventoryStockId", "ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("InventoryStockId", "Kind");
 
                     b.ToTable("InventoryStockProductSnapshots");
                 });
@@ -327,9 +365,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TransactionReference");
-
                     b.HasIndex("TenantId", "PaidAt");
+
+                    b.HasIndex("TenantId", "TransactionReference")
+                        .IsUnique()
+                        .HasFilter("[TransactionReference] IS NOT NULL");
 
                     b.ToTable("Payments");
                 });
@@ -644,6 +684,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("EffectivePricePerSeatSnapshot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("EnabledModulesSnapshot")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("GracePeriodEnd")
                         .HasColumnType("date");
 
@@ -662,7 +709,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("date");
 
-                    b.Property<int>("PlanSnapshot")
+                    b.Property<int>("PlanIdSnapshot")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SeatCountSnapshot")
                         .HasColumnType("int");
 
                     b.Property<int>("SubscriptionId")
@@ -707,7 +757,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<int>("Plan")
+                    b.Property<int>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PricePerSeatOverride")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("ProductLimitOverride")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SeatCount")
                         .HasColumnType("int");
 
                     b.Property<DateOnly>("StartedAt")
@@ -718,10 +778,58 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PlanId");
+
                     b.HasIndex("TenantId")
                         .IsUnique();
 
                     b.ToTable("Subscriptions");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.SubscriptionPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultProductLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EnabledModules")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("PricePerSeat")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("SubscriptionPlans");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.TenantCategorySettings.TenantCategorySetting", b =>
@@ -1142,15 +1250,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("KuyumSmart.Domain.Tenants.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("Store");
-
-                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockDetail", b =>
@@ -1252,11 +1352,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.Subscriptions.Subscription", b =>
                 {
+                    b.HasOne("KuyumSmart.Domain.Subscriptions.SubscriptionPlan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("KuyumSmart.Domain.Tenants.Tenant", null)
                         .WithOne("Subscription")
                         .HasForeignKey("KuyumSmart.Domain.Subscriptions.Subscription", "TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Plan");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.TenantCategorySettings.TenantCategorySetting", b =>

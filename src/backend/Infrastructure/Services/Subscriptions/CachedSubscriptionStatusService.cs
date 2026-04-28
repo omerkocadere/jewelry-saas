@@ -71,12 +71,12 @@ public sealed partial class CachedSubscriptionStatusService(
 
         if (subscription is null)
         {
-            // No active subscription
+            // No subscription on file — fully inactive, no plan info to surface.
             return new SubscriptionStatusDto
             {
                 Status = SubscriptionStatus.Inactive,
                 AccessLevel = AccessLevel.PaymentOnly,
-                Plan = SubscriptionPlan.Basic,
+                Plan = null,
                 DaysRemaining = null,
                 IsTrial = false,
             };
@@ -89,7 +89,13 @@ public sealed partial class CachedSubscriptionStatusService(
         {
             Status = snapshot.Status,
             AccessLevel = snapshot.AccessLevel,
-            Plan = subscription.Plan,
+            Plan = new PlanInfoDto
+            {
+                PlanId = subscription.Plan!.Id,
+                PlanName = subscription.Plan.Name,
+                EnabledModules = subscription.GetEffectiveModules(),
+                PricePerSeat = subscription.GetEffectivePricePerSeat(),
+            },
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
         };
@@ -100,21 +106,29 @@ public sealed partial class CachedSubscriptionStatusService(
     /// Subscription status transitions happen at date boundaries (PeriodEnd, GracePeriodEnd),
     /// so the cache must expire by midnight to ensure fresh status computation.
     /// </summary>
+    /// <remarks>
+    /// WARNING: Do NOT use <c>now.Date</c> or <c>now.LocalDateTime.Date</c> here.
+    /// <c>DateTimeOffset.Date</c> returns <c>DateTime(Kind=Unspecified)</c> which implicitly
+    /// applies the local server offset — this causes cache churn at the wrong time on non-UTC hosts.
+    /// Always construct next midnight via <c>now.UtcDateTime.Date.AddDays(1)</c> with explicit
+    /// <c>TimeSpan.Zero</c> offset to stay in pure UTC.
+    /// </remarks>
     private TimeSpan ComputeCacheTtl()
     {
         var now = timeProvider.GetUtcNow();
-
-        // Use pure DateTimeOffset arithmetic to stay in UTC throughout.
-        // now.Date returns DateTime(Kind=Unspecified) which implicitly casts with local offset —
-        // the following avoids that by constructing the next UTC midnight explicitly.
-        var nextUtcMidnight = new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero);
-        var timeUntilMidnight = nextUtcMidnight - now;
-
-        // Ensure at least 1 minute TTL to avoid rapid cache churn near midnight
-        if (timeUntilMidnight < TimeSpan.FromMinutes(1))
-            timeUntilMidnight = TimeSpan.FromMinutes(1);
-
-        return timeUntilMidnight < MaxCacheDuration ? timeUntilMidnight : MaxCacheDuration;
+        var timeUntilMidnight = new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero) - now;
+        // Clamp between 1 min and 24h.
+        // Floor = 1 min: defensive safety net — if a request arrives at exactly 00:00:00.000
+        // then timeUntilMidnight == 0, and a TTL of 0 is undefined behaviour in HybridCache
+        // (may mean "never cache"). Clock drift or a leap-second adjustment could also produce
+        // a slightly negative value. The floor keeps TTL valid in all edge cases.
+        // Note: there is NO cache-miss storm risk here — a short TTL just before midnight means
+        // one DB hit when the cache expires, after which the new day's TTL is ~24 hours.
+        // Ceiling = 24h: prevents unexpectedly long TTLs when clock drift or leap-second
+        // adjustments make timeUntilMidnight temporarily exceed one day.
+        return TimeSpan.FromTicks(
+            Math.Clamp(timeUntilMidnight.Ticks, TimeSpan.FromMinutes(1).Ticks, MaxCacheDuration.Ticks)
+        );
     }
 
     private static string GetCacheKey(int tenantId) => $"subscription:status:{tenantId}";
