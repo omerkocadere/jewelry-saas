@@ -71,8 +71,7 @@ export class UserFormDialog {
     if (this.isEditMode()) return true; // Edit mode always allowed
     const usageData = this.usage();
     if (!usageData) return true; // Loading state - allow
-    if (usageData.limits.maxUsers === -1) return true; // Unlimited
-    return usageData.userCount < usageData.limits.maxUsers;
+    return usageData.userCount < usageData.limits.seatCount;
   });
 
   readonly saveDisabled = computed(() => this.loading() || !this.submitEnabled());

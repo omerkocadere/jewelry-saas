@@ -1,24 +1,11 @@
 using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Stores.CreateStore;
 
 /// <summary>
 /// Command to create a new store for the current tenant.
+/// Stores have no per-plan cap — tenants may create as many as they need.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Subscription Limit:</b>
-/// The number of stores a tenant can create is limited by their subscription plan:
-/// - Basic: 1 store
-/// - Pro: 3 stores
-/// - Enterprise: Unlimited (-1)
-/// </para>
-/// <para>
-/// <b>Name Uniqueness:</b>
-/// Store names must be unique within a tenant.
-/// </para>
-/// </remarks>
 public sealed record CreateStoreCommand(string Name, string? Description)
     : ICommand<int>,
         ITenantScoped,
@@ -27,25 +14,15 @@ public sealed record CreateStoreCommand(string Name, string? Description)
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Stores, CacheTags.TenantReport];
 }
 
-internal sealed class CreateStoreCommandHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    ISubscriptionLimitService limitService
-) : ICommandHandler<CreateStoreCommand, int>
+internal sealed class CreateStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+    : ICommandHandler<CreateStoreCommand, int>
 {
     public async Task<Result<int>> Handle(CreateStoreCommand request, CancellationToken cancellationToken)
     {
-        // SuperAdmin cannot create stores (they don't have a tenant)
+        // SuperAdmin cannot create stores (they don''t have a tenant)
         if (currentUser.IsSuperAdmin)
         {
             return Result.Failure<int>(StoreErrors.SuperAdminForbidden);
-        }
-
-        // Check subscription limit
-        var limitCheck = await limitService.CanAddStoreAsync(currentUser.TenantId!.Value);
-        if (!limitCheck.IsAllowed)
-        {
-            return Result.Failure<int>(SubscriptionErrors.StoreLimitReached(limitCheck.CurrentCount, limitCheck.Limit));
         }
 
         // Check name uniqueness within tenant
@@ -56,13 +33,8 @@ internal sealed class CreateStoreCommandHandler(
             return Result.Failure<int>(StoreErrors.NameAlreadyExists(request.Name));
         }
 
-        // Create store entity
-        var store = new Store
-        {
-            Name = request.Name,
-            Description = request.Description,
-            // TenantId is automatically set by TenantEntityInterceptor
-        };
+        // Create store entity (TenantId is automatically set by TenantEntityInterceptor)
+        var store = new Store { Name = request.Name, Description = request.Description };
 
         context.Stores.Add(store);
         await context.SaveChangesAsync(cancellationToken);

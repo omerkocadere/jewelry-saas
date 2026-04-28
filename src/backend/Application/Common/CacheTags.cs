@@ -39,6 +39,8 @@ public static class CacheTags
     /// <summary>Tenant label default settings cache (tenant-scoped).</summary>
     public const string LabelDefaults = "label-defaults";
 
+    public const string SubscriptionPlans = "subscription-plans";
+
     /// <summary>
     /// Builds a tenant-scoped tag: <c>"t:{tenantId}:{tag}"</c>.
     /// Used internally by <c>CachingBehaviour</c> and <c>CacheInvalidationBehaviour</c>.

@@ -7,7 +7,7 @@
 
 ## Overview
 
-KuyumSmart is sold on a **per-user license** model. Without this feature, tenants could bypass the `MaxUsers` plan limit by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
+KuyumSmart is sold on a **per-seat license** model. Without this feature, tenants could bypass the licensed `SeatCount` on their subscription by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
 
 > **One account = one active session at any moment.**
 

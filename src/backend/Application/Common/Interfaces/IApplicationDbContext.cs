@@ -30,6 +30,7 @@ public interface IApplicationDbContext
 
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }
+    DbSet<SubscriptionPlan> SubscriptionPlans { get; }
     DbSet<SubscriptionPeriod> SubscriptionPeriods { get; }
     DbSet<Payment> Payments { get; }
 

@@ -28,7 +28,7 @@ public static class SubscriptionQueryExtensions
         PeriodIncludeStrategy includePeriods = PeriodIncludeStrategy.None
     )
     {
-        var filteredQuery = query.Where(s => s.TenantId == tenantId);
+        var filteredQuery = query.Where(s => s.TenantId == tenantId).Include(s => s.Plan);
 
         return includePeriods switch
         {

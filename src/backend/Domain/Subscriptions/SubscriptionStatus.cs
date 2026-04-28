@@ -17,12 +17,12 @@ public enum SubscriptionStatus
     Overdue,
 
     /// <summary>
-    /// Current date is between GracePeriodEnd and GracePeriodEnd+30 days - read-only access.
+    /// Current date is between GracePeriodEnd and GracePeriodEnd + <c>SuspensionPeriodDays</c> (config) - read-only access.
     /// </summary>
     Suspended,
 
     /// <summary>
-    /// Current date is beyond GracePeriodEnd+30 days - payment-only access.
+    /// Current date is beyond GracePeriodEnd + <c>SuspensionPeriodDays</c> (config) - payment-only access.
     /// </summary>
     Inactive,
 }

@@ -195,9 +195,12 @@ export class ProductFormDialog {
 
   // ── Submit Guard ──────────────────────────────────────────────────────
   readonly submitEnabled = computed(() => {
+    if (this.isEditMode()) return true;
     const usageData = this.productUsage();
-    if (this.isEditMode() || !usageData || usageData.limits.maxProducts === -1) return true;
-    return usageData.productCount < usageData.limits.maxProducts;
+    if (!usageData) return true;
+    const limit = usageData.limits.productLimit;
+    if (limit == null) return true; // null = unlimited
+    return usageData.productCount < limit;
   });
 
   readonly isFormDisabled = computed(

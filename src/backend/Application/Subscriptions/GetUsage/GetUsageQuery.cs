@@ -4,9 +4,6 @@ using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.Subscriptions.GetUsage;
 
-/// <summary>
-/// Get current usage and limits for a tenant
-/// </summary>
 public sealed record GetUsageQuery(int TenantId) : IQuery<UsageInfoDto>;
 
 public sealed class GetUsageQueryHandler(
@@ -34,12 +31,9 @@ public sealed class GetUsageQueryHandler(
         }
         else
         {
-            // Authorization failure: User is neither SuperAdmin nor TenantAdmin
             return Result.Failure<UsageInfoDto>(SubscriptionErrors.AccessDenied);
         }
 
-        // Get ACTIVE subscription to determine current plan
-        // CRITICAL: Every tenant MUST have an active subscription to query usage
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.None)
@@ -52,18 +46,25 @@ public sealed class GetUsageQueryHandler(
 
         var usage = await limitService.GetCurrentUsageAsync(tenantId);
 
+        if (subscription.Plan is null)
+            return Result.Failure<UsageInfoDto>(SubscriptionPlanErrors.NotFound);
+
         var dto = new UsageInfoDto
         {
             UserCount = usage.UserCount,
             ProductCount = usage.ProductCount,
             StoreCount = usage.StoreCount,
-            Plan = subscription.Plan,
-            Limits = new PlanLimitsDto
+            Plan = new PlanInfoDto
             {
-                MaxUsers = usage.Limits.MaxUsers,
-                MaxProducts = usage.Limits.MaxProducts,
-                MaxStores = usage.Limits.MaxStores,
-                Features = usage.Limits.Features,
+                PlanId = subscription.Plan.Id,
+                PlanName = subscription.Plan.Name,
+                EnabledModules = subscription.GetEffectiveModules(),
+                PricePerSeat = subscription.GetEffectivePricePerSeat(),
+            },
+            Limits = new SubscriptionLimitsDto
+            {
+                SeatCount = usage.Limits.SeatCount,
+                ProductLimit = usage.Limits.ProductLimit,
             },
         };
 

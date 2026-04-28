@@ -9,7 +9,8 @@ public sealed class SubscriptionPeriodConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<SubscriptionPeriod> builder)
     {
         builder.Property(sp => sp.Amount).HasPrecision(18, 2);
-
+        builder.Property(sp => sp.EffectivePricePerSeatSnapshot).HasPrecision(18, 2);
+        builder.Property(sp => sp.MonthlyDiscountSnapshot).HasPrecision(18, 2).HasDefaultValue(0m);
         // Query by date ranges for status computation
         builder.HasIndex(sp => new { sp.SubscriptionId, sp.PeriodEnd });
         builder.HasIndex(sp => new { sp.PeriodEnd, sp.GracePeriodEnd });

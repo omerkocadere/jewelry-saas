@@ -3,15 +3,36 @@ using KuyumSmart.Domain.SubscriptionPeriods;
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// Tenant subscription: tracks plan, billing cycle, and periods.
-/// Status is computed from dates — never stored.
+/// Tenant subscription: tracks plan reference, seat count, billing cycle, and periods.
+/// Status is computed from dates — never stored. Pricing is per-seat: Plan defines the
+/// default per-seat price and module set. The tenant may receive a flat per-month
+/// negotiated discount (<see cref="MonthlyDiscount"/>) and/or a product-limit override.
 /// </summary>
 public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; } // ITenantEntity requires set — used by TenantEntityInterceptor
-    public SubscriptionPlan Plan { get; private set; }
+
+    /// <summary>FK to the active plan. The plan is a template; per-tenant overrides live on this entity.</summary>
+    public int PlanId { get; private set; }
+
+    /// <summary>Plan navigation. Loaded explicitly when needed for module/price resolution.</summary>
+    public SubscriptionPlan? Plan { get; private set; }
+
     public BillingCycle BillingCycle { get; private set; }
     public DateOnly StartedAt { get; init; }
+
+    /// <summary>Number of paid user seats. Tenant may not have more active users than this.</summary>
+    public int SeatCount { get; private set; }
+
+    /// <summary>
+    /// Flat per-month discount applied to the gross monthly amount
+    /// (<c>SeatCount × Plan.PricePerSeat</c>). Defaults to 0 (no discount).
+    /// Stored in the same currency as <c>Plan.PricePerSeat</c>.
+    /// </summary>
+    public decimal MonthlyDiscount { get; private set; }
+
+    /// <summary>Optional per-tenant override for the product cap. <c>null</c> = use Plan.DefaultProductLimit.</summary>
+    public int? ProductLimitOverride { get; private set; }
 
     /// <summary>
     /// When <c>true</c>, skips grace/suspension on period expiry and transitions directly to Inactive.
@@ -24,41 +45,54 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public IReadOnlyCollection<SubscriptionPeriod> Periods => _periods.AsReadOnly();
     private readonly List<SubscriptionPeriod> _periods = [];
 
+    private Subscription() { }
+
     // ─── Factories ────────────────────────────────────────────────────────────
 
-    /// <summary>Creates a subscription with no active period. First payment activates service via RecordPayment.</summary>
     public static Subscription Create(
         int tenantId,
         SubscriptionPlan plan,
         BillingCycle billingCycle,
-        DateOnly startDate
+        DateOnly startDate,
+        int seatCount,
+        decimal monthlyDiscount = 0m,
+        int? productLimitOverride = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tenantId);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seatCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(monthlyDiscount);
+        if (productLimitOverride is < 1)
+            throw new ArgumentOutOfRangeException(nameof(productLimitOverride));
 
         return new Subscription
         {
             TenantId = tenantId,
+            PlanId = plan.Id,
             Plan = plan,
             BillingCycle = billingCycle,
             StartedAt = startDate,
+            SeatCount = seatCount,
+            MonthlyDiscount = monthlyDiscount,
+            ProductLimitOverride = productLimitOverride,
         };
     }
 
-    /// <summary>Creates a subscription with a free trial period already attached.</summary>
     public static Subscription StartTrial(
         int tenantId,
         SubscriptionPlan plan,
         BillingCycle billingCycle,
         DateOnly startDate,
         int trialDays,
-        int gracePeriodDays
+        int gracePeriodDays,
+        int seatCount = 1
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(trialDays);
         ArgumentOutOfRangeException.ThrowIfNegative(gracePeriodDays);
 
-        var subscription = Create(tenantId, plan, billingCycle, startDate);
+        var subscription = Create(tenantId, plan, billingCycle, startDate, seatCount);
 
         subscription._periods.Add(
             new SubscriptionPeriod
@@ -68,7 +102,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
                 PeriodEnd = startDate.AddDays(trialDays - 1),
                 GracePeriodEnd = startDate.AddDays(trialDays - 1 + gracePeriodDays),
                 Amount = 0,
-                PlanSnapshot = plan,
+                PlanIdSnapshot = plan.Id,
+                EnabledModulesSnapshot = plan.EnabledModules | TenantModules.Core,
+                SeatCountSnapshot = seatCount,
+                EffectivePricePerSeatSnapshot = 0m,
+                MonthlyDiscountSnapshot = 0m,
                 IsTrial = true,
             }
         );
@@ -78,11 +116,41 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
 
     // ─── Domain Logic ─────────────────────────────────────────────────────────
 
-    /// <summary>Changes plan and billing cycle. Takes effect immediately; existing period snapshots are not modified.</summary>
+    /// <summary>Switches plan reference and/or billing cycle. Existing period snapshots are not modified.</summary>
     public void UpdatePlan(SubscriptionPlan plan, BillingCycle billingCycle)
     {
+        ArgumentNullException.ThrowIfNull(plan);
+        PlanId = plan.Id;
         Plan = plan;
         BillingCycle = billingCycle;
+    }
+
+    /// <summary>
+    /// Updates the per-tenant flat monthly discount and product-limit override.
+    /// Pass <c>0</c> to clear the discount; pass <c>null</c> to clear the product-limit override
+    /// and fall back to the plan default.
+    /// </summary>
+    public void SetMonthlyDiscountAndProductLimit(decimal monthlyDiscount, int? productLimitOverride)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(monthlyDiscount);
+        if (productLimitOverride is < 1)
+            throw new ArgumentOutOfRangeException(nameof(productLimitOverride));
+
+        MonthlyDiscount = monthlyDiscount;
+        ProductLimitOverride = productLimitOverride;
+    }
+
+    /// <summary>Changes seat count. Caller must verify <paramref name="currentActiveUsers"/> ≤ <paramref name="newSeatCount"/>.</summary>
+    public Result ChangeSeatCount(int newSeatCount, int currentActiveUsers)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(newSeatCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(currentActiveUsers);
+
+        if (newSeatCount < currentActiveUsers)
+            return Result.Failure(SubscriptionErrors.SeatCountBelowActiveUsers(currentActiveUsers, newSeatCount));
+
+        SeatCount = newSeatCount;
+        return Result.Success();
     }
 
     /// <summary>Schedules cancellation at end of current period. Bypasses grace/suspension; tenant retains access until PeriodEnd.</summary>
@@ -97,6 +165,51 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     {
         CancelAtPeriodEnd = false;
         CancellationReason = null;
+    }
+
+    // ─── Effective value resolution ───────────────────────────────────────────
+
+    /// <summary>Per-seat price from the active plan. The flat <see cref="MonthlyDiscount"/> is applied separately to the gross total.</summary>
+    public decimal GetEffectivePricePerSeat() => Plan?.PricePerSeat ?? 0m;
+
+    /// <summary>
+    /// Net monthly amount actually charged: <c>SeatCount × Plan.PricePerSeat - MonthlyDiscount</c>,
+    /// floored at zero. Used as the base for renewal computation and for /mo display.
+    /// </summary>
+    public decimal GetMonthlyNetAmount()
+    {
+        var gross = SeatCount * GetEffectivePricePerSeat();
+        var net = gross - MonthlyDiscount;
+        return net < 0m ? 0m : net;
+    }
+
+    /// <summary>Product cap: tenant override if set, else plan default. <c>null</c> = unlimited.</summary>
+    public int? GetEffectiveProductLimit() => ProductLimitOverride ?? Plan?.DefaultProductLimit;
+
+    /// <summary>Modules tenant has access to: from plan (Core always included).</summary>
+    public TenantModules GetEffectiveModules() => (Plan?.EnabledModules ?? TenantModules.None) | TenantModules.Core;
+
+    /// <summary>
+    /// Auto-computed amount for a normal renewal:
+    /// <c>monthlyNet × cycleMonths × periodCount</c>, where <c>monthlyNet = seats × pricePerSeat - monthlyDiscount</c>.
+    /// The plan-level yearly discount percentage is applied on top for yearly cycles.
+    /// </summary>
+    public decimal ComputeRenewalAmount(int periodCount, decimal yearlyDiscountPercentage)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(periodCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(yearlyDiscountPercentage);
+
+        var cycleMonths = (int)BillingCycle;
+        var totalMonths = cycleMonths * periodCount;
+        var net = GetMonthlyNetAmount() * totalMonths;
+
+        if (BillingCycle == BillingCycle.Yearly && yearlyDiscountPercentage > 0)
+        {
+            var discountFactor = 1m - (yearlyDiscountPercentage / 100m);
+            return decimal.Round(net * discountFactor, 2);
+        }
+
+        return decimal.Round(net, 2);
     }
 
     /// <summary>
@@ -193,7 +306,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
             PeriodEnd = periodEnd,
             GracePeriodEnd = periodEnd.AddDays(gracePeriodDays),
             Amount = amount,
-            PlanSnapshot = Plan,
+            PlanIdSnapshot = PlanId,
+            EnabledModulesSnapshot = GetEffectiveModules(),
+            SeatCountSnapshot = SeatCount,
+            EffectivePricePerSeatSnapshot = GetEffectivePricePerSeat(),
+            MonthlyDiscountSnapshot = MonthlyDiscount,
             IsTrial = false,
         };
 

@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Tenants.GetAll;
 
 public record GetAllTenantsQuery : QueryParamsBase, IQuery<PaginatedList<TenantDto>>
 {
-    public SubscriptionPlan? SubscriptionPlan { get; init; }
+    public int? SubscriptionPlanId { get; init; }
     public SubscriptionStatus? SubscriptionStatus { get; init; }
 }
 
@@ -39,9 +39,11 @@ public class GetAllTenantsQueryHandler(
         // avoiding pulling full billing history into memory.
         var suspensionCutoff = today.AddDays(-_subscriptionOptions.SuspensionPeriodDays);
 
-        // Build query with filtered eager loading
         var query = dbContext
-            .Tenants.Include(t => t.Subscription)
+            .Tenants.AsSplitQuery()
+            .Include(t => t.Subscription)
+                .ThenInclude(s => s.Plan)
+            .Include(t => t.Subscription)
                 .ThenInclude(s => s.Periods.Where(p => p.PeriodStart <= today && p.GracePeriodEnd >= suspensionCutoff))
                     .ThenInclude(p => p.Payments)
             .WhereIf(
@@ -49,28 +51,16 @@ public class GetAllTenantsQueryHandler(
                 t =>
                     t.Name.Contains(request.SearchTerm!)
                     || (t.ContactEmail != null && t.ContactEmail.Contains(request.SearchTerm!))
-            );
+            )
+            .WhereIf(request.SubscriptionPlanId, t => t.Subscription.PlanId == request.SubscriptionPlanId!.Value);
 
-        // ==================== DB-LEVEL SUBSCRIPTION FILTERS ====================
-        // Filter by subscription plan
-        if (request.SubscriptionPlan.HasValue)
-        {
-            query = query.Where(t => t.Subscription.Plan == request.SubscriptionPlan.Value);
-        }
-
-        // Filter by subscription status
         if (request.SubscriptionStatus.HasValue)
-        {
             query = ApplyStatusFilter(query, request.SubscriptionStatus.Value, today, suspensionCutoff);
-        }
 
-        // Apply ordering
         query = query.OrderBy(request.OrderBy ?? "Created desc");
 
-        // Paginate at DB level (AFTER filtering)
         var paginatedTenants = await query.PageByAsync(request);
 
-        // Map to DTOs
         var tenantDtos = paginatedTenants
             .Items.Select(t => new TenantDto
             {
@@ -84,10 +74,8 @@ public class GetAllTenantsQueryHandler(
             })
             .ToList();
 
-        // Enrich with user and store counts (only for current page)
         var enrichedDtos = await EnrichWithCounts(tenantDtos, cancellationToken);
 
-        // Return paginated result (filtering already applied at DB level)
         return new PaginatedList<TenantDto>(
             enrichedDtos,
             paginatedTenants.TotalCount,
@@ -104,7 +92,13 @@ public class GetAllTenantsQueryHandler(
         {
             Status = snapshot.Status,
             AccessLevel = snapshot.AccessLevel,
-            Plan = subscription.Plan,
+            Plan = new PlanInfoDto
+            {
+                PlanId = subscription.Plan!.Id,
+                PlanName = subscription.Plan.Name,
+                EnabledModules = subscription.GetEffectiveModules(),
+                PricePerSeat = subscription.GetEffectivePricePerSeat(),
+            },
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
         };
@@ -199,17 +193,11 @@ public class GetAllTenantsQueryHandler(
 
     // ==================== ENRICHMENT (Separate Query from Modifier) ====================
 
-    /// <summary>
-    /// Enriches tenant DTOs with user and store counts.
-    /// Efficient: Separate queries for counts avoid loading full Store/User entities.
-    /// Pattern: Martin Fowler's "Separate Query" - fetch only what you need (count vs full entities).
-    /// NOTE: Queries are sequential (not parallel) because DbContext is not thread-safe.
-    /// </summary>
+    // DbContext is not thread-safe — counts are fetched sequentially, not in parallel.
     private async Task<List<TenantDto>> EnrichWithCounts(List<TenantDto> items, CancellationToken cancellationToken)
     {
         var tenantIds = items.Select(t => t.Id).ToList();
 
-        // Sequential queries (DbContext is not thread-safe)
         var userCounts = await userStatistics.GetUserCountsByTenantsAsync(tenantIds, cancellationToken);
 
         var storeCounts = await dbContext

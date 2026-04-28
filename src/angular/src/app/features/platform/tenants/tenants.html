@@ -16,15 +16,15 @@
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
-            id="subscriptionPlan"
-            formControlName="subscriptionPlan"
+            id="subscriptionPlanId"
+            formControlName="subscriptionPlanId"
             [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
             class="w-full"
             [showClear]="true"
           />
-          <label for="subscriptionPlan">{{ t('tenantList.planFilter') }}</label>
+          <label for="subscriptionPlanId">{{ t('tenantList.planFilter') }}</label>
         </p-floatlabel>
       </div>
 
@@ -256,9 +256,13 @@
 />
 
 <!-- Subscription View Dialog -->
-<app-subscription-view
-  [isModal]="true"
-  [(visible)]="subscriptionDialogVisible"
-  [tenantId]="selectedTenant()?.id"
-  (succeeded)="tenantsTable.reload()"
-/>
+<!-- @defer delays component instantiation until first open; once loaded it stays alive
+     so plans are never cleared when the dialog closes and re-opens. -->
+@defer (when subscriptionDialogVisible()) {
+  <app-subscription-view
+    [isModal]="true"
+    [(visible)]="subscriptionDialogVisible"
+    [tenantId]="selectedTenant()?.id"
+    (succeeded)="tenantsTable.reload()"
+  />
+}

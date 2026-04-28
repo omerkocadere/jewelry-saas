@@ -1,5 +1,6 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Subscriptions.Cancel;
+using KuyumSmart.Application.Subscriptions.ChangeSeatCount;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Subscriptions.Create;
 using KuyumSmart.Application.Subscriptions.GetByTenant;
@@ -48,6 +49,12 @@ public sealed class Subscriptions : EndpointGroupBase
         groupBuilder
             .MapPost(UpdateSubscription, "update")
             .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+
+        groupBuilder
+            .MapPost(ChangeSeatCount, "change-seat-count")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
         groupBuilder
@@ -120,6 +127,16 @@ public sealed class Subscriptions : EndpointGroupBase
         "Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only."
     )]
     private static async Task<IResult> UpdateSubscription(UpdateSubscriptionCommand command, IMediator mediator)
+    {
+        var result = await mediator.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Change the licensed seat count for a subscription")]
+    [EndpointDescription(
+        "Adjusts the seat count. Cannot reduce seats below the number of currently active users. SuperAdmin only."
+    )]
+    private static async Task<IResult> ChangeSeatCount(ChangeSeatCountCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

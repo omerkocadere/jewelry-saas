@@ -1,59 +1,36 @@
 namespace KuyumSmart.Application.Common.Interfaces.Subscriptions;
 
 /// <summary>
-/// Service for checking subscription plan limits and feature availability
+/// Service for checking subscription seat and product limits.
 /// </summary>
 public interface ISubscriptionLimitService
 {
-    /// <summary>
-    /// Check if tenant can add a new user
-    /// </summary>
+    /// <summary>Check if the tenant can add a new user (against the paid SeatCount).</summary>
     Task<LimitCheckResult> CanAddUserAsync(int tenantId);
 
-    /// <summary>
-    /// Check if tenant can add a new product
-    /// </summary>
+    /// <summary>Check if the tenant can add a new product (against the effective product limit; null = unlimited).</summary>
     Task<LimitCheckResult> CanAddProductAsync(int tenantId);
 
-    /// <summary>
-    /// Check if tenant can add a new store
-    /// </summary>
-    Task<LimitCheckResult> CanAddStoreAsync(int tenantId);
-
-    /// <summary>
-    /// Check if tenant has access to a specific feature
-    /// </summary>
-    Task<bool> HasFeatureAsync(int tenantId, string feature);
-
-    /// <summary>
-    /// Get current usage information
-    /// </summary>
+    /// <summary>Get the tenant''s current usage and effective limits.</summary>
     Task<UsageInfo> GetCurrentUsageAsync(int tenantId);
 }
 
 /// <summary>
-/// Plan limits configuration
+/// Result of a limit check.
 /// </summary>
-/// <param name="MaxUsers">Maximum users allowed (-1 = unlimited)</param>
-/// <param name="MaxProducts">Maximum products allowed (-1 = unlimited)</param>
-/// <param name="MaxStores">Maximum stores allowed (-1 = unlimited)</param>
-/// <param name="Features">Available features for this plan</param>
-public sealed record PlanLimits(int MaxUsers, int MaxProducts, int MaxStores, string[] Features);
+/// <param name="IsAllowed">Whether the operation is allowed.</param>
+/// <param name="CurrentCount">Current count of the resource.</param>
+/// <param name="Limit">Maximum allowed count. <c>null</c> = unlimited.</param>
+public sealed record LimitCheckResult(bool IsAllowed, int CurrentCount, int? Limit);
 
 /// <summary>
-/// Result of a limit check operation
+/// Effective limits resolved from the subscription (plan default + tenant overrides).
 /// </summary>
-/// <param name="IsAllowed">Whether the operation is allowed</param>
-/// <param name="CurrentCount">Current count of the resource</param>
-/// <param name="Limit">Maximum allowed count (-1 = unlimited)</param>
-/// <param name="Message">Optional message explaining the result</param>
-public sealed record LimitCheckResult(bool IsAllowed, int CurrentCount, int Limit, string? Message = null);
+/// <param name="SeatCount">Paid user seats.</param>
+/// <param name="ProductLimit">Effective product cap. <c>null</c> = unlimited.</param>
+public sealed record SubscriptionLimits(int SeatCount, int? ProductLimit);
 
 /// <summary>
-/// Current usage information for a tenant
+/// Current usage and effective limits for a tenant.
 /// </summary>
-/// <param name="UserCount">Current number of users</param>
-/// <param name="ProductCount">Current number of products</param>
-/// <param name="StoreCount">Current number of stores</param>
-/// <param name="Limits">Plan limits</param>
-public sealed record UsageInfo(int UserCount, int ProductCount, int StoreCount, PlanLimits Limits);
+public sealed record UsageInfo(int UserCount, int ProductCount, int StoreCount, SubscriptionLimits Limits);

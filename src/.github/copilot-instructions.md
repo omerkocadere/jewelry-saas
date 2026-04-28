@@ -401,33 +401,9 @@ SPA hosting: Angular builds to `backend/Api/wwwroot`, served via StaticFiles mid
 
 ## Subscription System
 
-Tenants have a subscription that gates feature access. Inject `ISubscriptionLimitService` in command handlers to enforce limits before writing.
+Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` with per-seat pricing and `TenantModules` flag-based feature gating. Use `ISubscriptionLimitService` for numeric limits and `subscription.GetEffectiveModules()` for module gating. Status (`Active` / `Overdue` / `Suspended` / `Inactive`) is computed at runtime — never stored — and enforced by `SubscriptionStatusMiddleware`.
 
-**Plans** (configured in `appsettings.json → Subscription`):
-
-| Plan         | MaxUsers  | MaxProducts | MaxStores |
-| ------------ | --------- | ----------- | --------- |
-| `Basic`      | 3         | 100         | 1         |
-| `Pro`        | 10        | 1,000       | 5         |
-| `Enterprise` | unlimited | unlimited   | unlimited |
-
-**AccessLevel** — computed from subscription dates, never stored:
-
-| Level         | Meaning                      | What's allowed       |
-| ------------- | ---------------------------- | -------------------- |
-| `Full`        | Active subscription          | Everything           |
-| `ReadOnly`    | Suspended (overdue >30 days) | Read only, no writes |
-| `PaymentOnly` | Inactive                     | Payment page only    |
-
-**Feature gating pattern in command handlers:**
-
-```csharp
-var limitCheck = await limitService.CanAddProductAsync(currentUser.TenantId!.Value);
-if (!limitCheck.IsAllowed)
-    return Result.Failure<int>(SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit));
-```
-
-The `SubscriptionStatusMiddleware` enforces `ReadOnly`/`PaymentOnly` at the HTTP layer — write endpoints automatically return 403 with `Subscription.Suspended.WriteAttempt` when suspended.
+> Full reference (entities, plans, billing math, status lifecycle, middleware, endpoints, cache strategy): **[docs/SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)**.
 
 ---
 

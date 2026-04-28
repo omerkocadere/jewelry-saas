@@ -82,11 +82,14 @@ public sealed class RegisterUserCommandHandler(
             var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
             dbContext.Stores.Add(store);
 
-            // 5. Create trial subscription (Basic plan, Monthly billing)
-            // No duplicate-subscription check needed — tenant was just created above, unique index guards.
+            // 5. Create trial subscription on the active default plan, Monthly billing.
+            var defaultPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.IsActive, cancellationToken);
+            if (defaultPlan is null)
+                return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
+
             var subscription = Subscription.StartTrial(
                 tenant.Id,
-                SubscriptionPlan.Basic,
+                defaultPlan,
                 BillingCycle.Monthly,
                 timeProvider.GetUtcToday(),
                 _subscriptionOptions.DefaultTrialDays,

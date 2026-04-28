@@ -43,9 +43,8 @@ public record DashboardStatisticsDto
     // Subscription Plan Distribution
     // ============================================================
 
-    public int BasicPlanCount { get; init; }
-    public int ProPlanCount { get; init; }
-    public int EnterprisePlanCount { get; init; }
+    /// <summary>Per-plan subscription counts (one entry per active plan).</summary>
+    public IReadOnlyList<PlanCountDto> PlanCounts { get; init; } = [];
 
     // ============================================================
     // Chart Data
@@ -74,6 +73,16 @@ public record MonthlyStatDto
     public string Month { get; init; } = string.Empty;
 
     /// <summary>Count for that month.</summary>
+    public int Count { get; init; }
+}
+
+/// <summary>
+/// Per-plan subscription count for dashboard charts.
+/// </summary>
+public record PlanCountDto
+{
+    public int PlanId { get; init; }
+    public string PlanName { get; init; } = string.Empty;
     public int Count { get; init; }
 }
 

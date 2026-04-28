@@ -58,6 +58,9 @@ public static partial class DatabaseSeeder
             // 3. Seed categories (global data)
             await CategorySeeder.SeedAsync(context, logger);
 
+            // 4. Seed subscription plans (must run before any tenant registration creates a trial)
+            await SubscriptionPlanSeeder.SeedAsync(context, logger);
+
             LogSeedingCompleted(logger);
         }
         catch (Exception ex)

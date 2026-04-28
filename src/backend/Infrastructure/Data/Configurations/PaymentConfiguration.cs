@@ -15,7 +15,13 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Notes).HasMaxLength(1000);
 
         builder.HasIndex(p => new { p.TenantId, p.PaidAt });
-        builder.HasIndex(p => p.TransactionReference);
+
+        // Filtered unique index: prevents duplicate payments via the same TransactionReference
+        // within a tenant, while allowing many cash/manual payments without a reference (NULL).
+        builder
+            .HasIndex(p => new { p.TenantId, p.TransactionReference })
+            .IsUnique()
+            .HasFilter("[TransactionReference] IS NOT NULL");
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
 

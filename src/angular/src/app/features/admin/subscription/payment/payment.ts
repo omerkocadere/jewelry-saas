@@ -16,7 +16,7 @@ import { Tag } from 'primeng/tag';
 import {
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
-  getSubscriptionPlanDisplay,
+  getPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '../subscription.utils';
 
@@ -83,7 +83,7 @@ export class SubscriptionPayment {
     if (!sub) return null;
 
     const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const planDisplay = getPlanDisplay(this.t, sub.plan);
     const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
 
     return {
@@ -93,13 +93,13 @@ export class SubscriptionPayment {
         severity: statusDisplay.severity,
       },
       plan: {
-        value: sub.subscription?.plan,
+        value: sub.plan,
         label: planDisplay.label,
         severity: planDisplay.severity,
       },
       billingCycle: {
-        value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
+        value: sub.billingCycle,
+        label: getBillingCycleLabel(this.t, sub.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       daysUntilExpiryValue: daysUntilExpiryDisplay,

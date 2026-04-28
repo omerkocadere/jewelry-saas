@@ -1,23 +1,24 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import {
-  TenantsClient,
-  SubscriptionPlan,
+  SubscriptionPlansClient,
   SubscriptionStatus,
   TenantDto,
+  TenantsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
-import { UserManagement } from '@features/admin/user-management/user-management';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
   getDaysUntilExpiryDisplay,
-  getSubscriptionPlanDisplay,
+  getPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
+import { UserManagement } from '@features/admin/user-management/user-management';
 import { PageHeaderComponent } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
@@ -58,21 +59,27 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 export class Tenants implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(TenantsClient);
+  private readonly plansClient = inject(SubscriptionPlansClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
     searchTerm: [null],
-    subscriptionPlan: [null],
+    subscriptionPlanId: [null as number | null],
     subscriptionStatus: [null],
   });
 
-  // Filter options - Type-safe, local definitions
+  // Plan options loaded dynamically (plans are DB entities, not enums anymore)
+  // activeOnly=true: backend filters inactive plans — no client-side filtering needed
+  private readonly plansResource = rxResource({
+    stream: () => this.plansClient.getAll(true),
+  });
+
   readonly planOptions = computed(() =>
-    (['Basic', 'Pro', 'Enterprise'] as const satisfies readonly SubscriptionPlan[]).map((plan) => ({
-      label: getSubscriptionPlanDisplay(this.t, plan).label,
-      value: plan,
+    (this.plansResource.hasValue() ? (this.plansResource.value() ?? []) : []).map((plan) => ({
+      label: plan.name,
+      value: plan.id,
     })),
   );
 
@@ -96,13 +103,11 @@ export class Tenants implements OnInit {
   subscriptionDialogVisible = signal(false);
   selectedTenant = signal<TenantDto | null>(null);
 
-  // ==================== COMPUTED DISPLAY DATA (Modern Pattern - No Middleman) ====================
-  // Single computed signal that enriches tenant data with display properties
-  // Avoids multiple function calls in template, memoized for performance
+  // Enriched tenant rows for the table
   readonly enrichedTenants = computed(() =>
     this.tenantsTable.items().map((tenant) => ({
       ...tenant,
-      planDisplay: getSubscriptionPlanDisplay(this.t, tenant.subscription?.plan),
+      planDisplay: getPlanDisplay(this.t, tenant.subscription?.plan),
       statusDisplay: getSubscriptionStatusDisplay(this.t, tenant.subscription?.status),
       daysDisplay: getDaysUntilExpiryDisplay(this.t, tenant.subscription?.daysRemaining),
     })),
@@ -110,7 +115,11 @@ export class Tenants implements OnInit {
 
   ngOnInit(): void {
     this.tenantsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getAllTenants(f.subscriptionPlan, f.subscriptionStatus, ...args);
+      return this.api.getAllTenants(
+        f.subscriptionPlanId ?? undefined,
+        f.subscriptionStatus ?? undefined,
+        ...args,
+      );
     });
   }
 

@@ -8,15 +8,15 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 
 /// <summary>
 /// Record a payment and update subscription period with fair billing logic.
-/// Supports multiplier (e.g., 2-month, 3-month, yearly payments).
-/// IsSupplementary=true: records a payment only, no new period (e.g., upgrade price difference).
+/// Standard payments: amount is auto-computed from seats × effective price × period multiplier (with yearly discount).
+/// Supplementary payments (IsSupplementary=true): caller supplies <see cref="Amount"/>, no new period is created.
 /// </summary>
 public sealed record RecordPaymentCommand(
     int TenantId,
-    decimal Amount,
-    int PeriodCount, // Multiplier: 1=1 month, 3=3 months, 12=yearly. Ignored when IsSupplementary=true.
-    bool IsSupplementary, // True = supplementary payment (e.g., upgrade price difference), no new period created.
+    int PeriodCount,
+    bool IsSupplementary,
     PaymentMethod PaymentMethod,
+    decimal? Amount = null,
     string? TransactionReference = null,
     string? Notes = null
 ) : ICommand<int>;
@@ -33,18 +33,7 @@ public sealed partial class RecordPaymentCommandHandler(
 
     public async Task<Result<int>> Handle(RecordPaymentCommand request, CancellationToken cancellationToken)
     {
-        // ══════════════════════════════════════════════════════════════════════════
-        // FAIR BILLING SYSTEM - Modern SaaS Pattern
-        // ══════════════════════════════════════════════════════════════════════════
-        // Principles:
-        // 1. Customer paid for service they used -> They keep those days
-        // 2. Customer couldn't use service (suspended) -> Days are forgiven
-        // 3. New customer late payment -> Start from today (gap forgiven)
-        // 4. Multiplier support -> 2-month, 3-month, yearly payments
-        // ══════════════════════════════════════════════════════════════════════════
-
-        // CRITICAL: Payments are only accepted for tenants that have an existing subscription.
-        // Use SingleOrDefaultAsync — unique index guarantees exactly one subscription per tenant.
+        // CRITICAL: unique index guarantees exactly one subscription per tenant.
         var subscription = await dbContext
             .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.All)
             .SingleOrDefaultAsync(cancellationToken);
@@ -52,6 +41,21 @@ public sealed partial class RecordPaymentCommandHandler(
         if (subscription is null)
         {
             return Result.Failure<int>(SubscriptionErrors.NotFound);
+        }
+
+        // Determine the payment amount.
+        // Supplementary: caller MUST supply Amount.
+        // Standard:      always auto-compute from current plan/seats/cycle (ignore any caller-supplied Amount).
+        decimal amount;
+        if (request.IsSupplementary)
+        {
+            if (!request.Amount.HasValue || request.Amount.Value <= 0)
+                return Result.Failure<int>(SubscriptionErrors.SupplementaryAmountRequired);
+            amount = request.Amount.Value;
+        }
+        else
+        {
+            amount = subscription.ComputeRenewalAmount(request.PeriodCount, _options.YearlyDiscountPercentage);
         }
 
         // Idempotency: Prevent duplicate payment for the same bank receipt.
@@ -81,7 +85,7 @@ public sealed partial class RecordPaymentCommandHandler(
         var payment = new Payment
         {
             TenantId = request.TenantId,
-            Amount = request.Amount,
+            Amount = amount,
             PaidAt = now,
             PaymentMethod = request.PaymentMethod,
             TransactionReference = request.TransactionReference,
@@ -98,7 +102,7 @@ public sealed partial class RecordPaymentCommandHandler(
             // Standard payment: create a new billing period
             var today = DateOnly.FromDateTime(now.UtcDateTime);
             var newPeriod = subscription.CreatePeriodForPayment(
-                request.Amount,
+                amount,
                 request.PeriodCount,
                 _options.GracePeriodDays,
                 today
@@ -108,14 +112,14 @@ public sealed partial class RecordPaymentCommandHandler(
 
             payment.Notes ??= $"{request.PeriodCount}x {subscription.BillingCycle} period(s)";
 
-            LogPaymentRecorded(request.TenantId, request.Amount, newPeriod.PeriodStart, newPeriod.PeriodEnd);
+            LogPaymentRecorded(request.TenantId, amount, newPeriod.PeriodStart, newPeriod.PeriodEnd);
         }
         else
         {
             // Supplementary payment: record payment only, no new period.
             // Used for upgrade price differences, partial payments, etc.
             // Link to the latest period for reporting/UI grouping.
-            var latestPeriod = subscription.Periods.OrderByDescending(p => p.PeriodStart).FirstOrDefault();
+            var latestPeriod = subscription.Periods.MaxBy(p => p.PeriodStart);
 
             if (latestPeriod is null)
             {
@@ -126,7 +130,7 @@ public sealed partial class RecordPaymentCommandHandler(
 
             payment.Period = latestPeriod;
 
-            LogSupplementaryPaymentRecorded(request.TenantId, request.Amount);
+            LogSupplementaryPaymentRecorded(request.TenantId, amount);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

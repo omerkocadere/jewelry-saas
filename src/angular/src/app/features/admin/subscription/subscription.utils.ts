@@ -1,7 +1,7 @@
 import {
   AccessLevel,
   BillingCycle,
-  SubscriptionPlan,
+  PlanInfoDto,
   SubscriptionStatus,
 } from '@core/api/api-client';
 import type { TranslateFn } from '@core/i18n';
@@ -48,26 +48,28 @@ export function getSubscriptionStatusDisplay(
   }
 }
 
-// ==================== PLAN HELPERS (Modern Pattern) ====================
+// ==================== PLAN HELPERS ====================
 
 /**
- * Get complete plan display info (label + severity) in ONE call
- * MODERN: Replaces separate getLabel() + getSeverity() calls
+ * Get a localized display label + severity for a subscription plan.
+ *
+ * Plans are dynamic (DB-managed entities) — severity is no longer tied to
+ * specific plan names. We return a neutral severity by default and let the
+ * caller override if needed for highlighting.
  */
-export function getSubscriptionPlanDisplay(
+export function getPlanDisplay(
   t: TranslateFn,
-  plan?: SubscriptionPlan | null,
+  plan?: PlanInfoDto | null,
 ): SubscriptionDisplay {
-  switch (plan) {
-    case 'Basic':
-      return { label: t('subscription.plan.basic'), severity: 'secondary' };
-    case 'Pro':
-      return { label: t('subscription.plan.pro'), severity: 'info' };
-    case 'Enterprise':
-      return { label: t('subscription.plan.enterprise'), severity: 'success' };
-    default:
-      return { label: t('subscription.plan.unspecified'), severity: 'secondary' };
+  if (!plan) {
+    return { label: t('subscription.plan.unspecified'), severity: 'secondary' };
   }
+  return { label: plan.planName, severity: 'info' };
+}
+
+/** Convenience: just the plan name, falling back to a localized placeholder. */
+export function getPlanLabel(t: TranslateFn, plan?: PlanInfoDto | null): string {
+  return plan?.planName ?? t('subscription.plan.unspecified');
 }
 
 // ==================== ACCESS LEVEL HELPERS (Modern Pattern) ====================
