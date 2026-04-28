@@ -132,6 +132,15 @@
                     <div class="text-gray-600">{{ t('subscriptionView.billingCycleLabel') }} :</div>
                     <div class="font-semibold">{{ data.billingCycle.label }}</div>
                   </div>
+                  @if (data.effectivePricePerSeat > 0) {
+                    <div class="grid grid-cols-2 gap-4 items-center">
+                      <div class="text-gray-600">{{ t('subscriptionView.priceBreakdownLabel') }} :</div>
+                      <div class="font-semibold text-primary-700">
+                        {{ data.seatCount }} × {{ data.effectivePricePerSeat | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US' }}
+                        = {{ data.seatCount * data.effectivePricePerSeat | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US' }}{{ t('subscriptionView.previewPerMonth') }}
+                      </div>
+                    </div>
+                  }
                   @if (subscription()?.paidUntilDate) {
                     <div class="grid grid-cols-2 gap-4 items-center">
                       <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
@@ -193,7 +202,7 @@
                       <app-usage-indicator
                         [label]="t('subscriptionView.userLabel')"
                         [current]="data.usage.userCount"
-                        [limit]="data.usage.limits.maxUsers"
+                        [limit]="data.usage.limits.seatCount"
                         [unit]="t('subscriptionView.userUnit')"
                       />
                     </div>
@@ -202,7 +211,7 @@
                       <app-usage-indicator
                         [label]="t('subscriptionView.productLabel')"
                         [current]="data.usage.productCount"
-                        [limit]="data.usage.limits.maxProducts"
+                        [limit]="data.usage.limits.productLimit ?? null"
                         [unit]="t('subscriptionView.productUnit')"
                       />
                     </div>
@@ -211,7 +220,7 @@
                       <app-usage-indicator
                         [label]="t('subscriptionView.storeLabel')"
                         [current]="data.usage.storeCount"
-                        [limit]="data.usage.limits.maxStores"
+                        [limit]="null"
                         [unit]="t('subscriptionView.storeUnit')"
                       />
                     </div>
@@ -259,6 +268,7 @@
                       <th scope="col">{{ t('subscriptionView.periodStart') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodEnd') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodPlan') }}</th>
+                      <th scope="col">{{ t('subscriptionView.periodBreakdown') }}</th>
                       <th scope="col">{{ t('subscriptionView.periodAmount') }}</th>
                     </tr>
                   </ng-template>
@@ -267,6 +277,13 @@
                       <td>{{ period.periodStart | date: 'longDate' }}</td>
                       <td>{{ period.periodEnd | date: 'longDate' }}</td>
                       <td>{{ period.planLabel }}</td>
+                      <td>
+                        @if (!period.isTrial) {
+                          {{ period.seatCountSnapshot }} × {{ period.effectivePricePerSeatSnapshot | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US' }}{{ t('subscriptionView.previewPerMonth') }}
+                        } @else {
+                          —
+                        }
+                      </td>
                       <td>
                         {{
                           period.isTrial
@@ -301,7 +318,7 @@
                     </div>
                     <div class="text-base font-semibold">
                       {{
-                        subscription()!.subscription.billingCycle === 'Monthly'
+                        subscription()!.billingCycle === 'Monthly'
                           ? t('subscriptionView.monthly')
                           : t('subscriptionView.yearly')
                       }}
@@ -335,7 +352,7 @@
                           {{
                             t('subscriptionView.periodCountLabel', {
                               unit:
-                                subscription()!.subscription.billingCycle === 'Monthly'
+                                subscription()!.billingCycle === 'Monthly'
                                   ? t('subscriptionView.periodMonth')
                                   : t('subscriptionView.periodYear'),
                             })
@@ -403,8 +420,15 @@
                                   }}</span>
                                 }
                               </span>
-                            </div>
-                            <div class="flex justify-between">
+                            </div>                            @if (sub.effectivePricePerSeat > 0) {
+                              <div class="flex justify-between border-b border-primary-100 pb-1">
+                                <span>{{ t('subscriptionView.previewSeatBreakdown') }}:</span>
+                                <span class="font-medium">
+                                  {{ sub.seatCount }} × {{ sub.effectivePricePerSeat | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US' }}
+                                  = {{ sub.seatCount * sub.effectivePricePerSeat | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US' }}{{ t('subscriptionView.previewPerMonth') }}
+                                </span>
+                              </div>
+                            }                            <div class="flex justify-between">
                               <span>{{ t('subscriptionView.previewPeriodCount') }}:</span>
                               <span class="font-medium">
                                 @if (paymentPreview()!.isSupplementary) {
@@ -508,7 +532,7 @@
               @if (isSubmitting()) {
                 <ng-container *ngTemplateOutlet="formSubmittingSkeleton" />
               } @else {
-                <form [formGroup]="upgradeForm" class="space-y-4">
+                <form [formGroup]="editForm" class="space-y-4">
                   <!-- Current State -->
                   <div class="grid grid-cols-2 gap-4 bg-surface-50 p-4 rounded-lg">
                     <div>
@@ -523,7 +547,7 @@
                       </div>
                       <div class="text-base font-semibold">
                         {{
-                          subscription()!.subscription.billingCycle === 'Monthly'
+                          subscription()!.billingCycle === 'Monthly'
                             ? t('subscriptionView.monthly')
                             : t('subscriptionView.yearly')
                         }}
@@ -533,8 +557,8 @@
 
                   <p-floatlabel variant="on">
                     <p-select
-                      id="newPlan"
-                      formControlName="newPlan"
+                      id="newPlanId"
+                      formControlName="newPlanId"
                       [options]="planOptions()"
                       optionLabel="label"
                       optionValue="value"
@@ -548,7 +572,7 @@
                         </div>
                       </ng-template>
                     </p-select>
-                    <label for="newPlan">{{
+                    <label for="newPlanId">{{
                       t('subscriptionView.newPlanLabel')
                     }}</label></p-floatlabel
                   >
@@ -573,6 +597,38 @@
                     </small>
                   </div>
 
+                  <!-- Override fields -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <p-floatlabel variant="on">
+                        <p-inputnumber
+                          inputId="pricePerSeatOverride"
+                          formControlName="pricePerSeatOverride"
+                          mode="currency"
+                          currency="USD"
+                          locale="en-US"
+                          [minFractionDigits]="2"
+                        />
+                        <label for="pricePerSeatOverride">{{
+                          t('subscriptionView.pricePerSeatOverrideLabel')
+                        }}</label>
+                      </p-floatlabel>
+                    </div>
+                    <div>
+                      <p-floatlabel variant="on">
+                        <p-inputnumber
+                          inputId="productLimitOverride"
+                          formControlName="productLimitOverride"
+                          [min]="1"
+                          [showClear]="true"
+                        />
+                        <label for="productLimitOverride">{{
+                          t('subscriptionView.productLimitOverrideLabel')
+                        }}</label>
+                      </p-floatlabel>
+                    </div>
+                  </div>
+
                   <!-- Warning -->
                   <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
                     <div class="flex items-start gap-3">
@@ -593,8 +649,33 @@
                     [label]="t('subscriptionView.applyChanges')"
                     icon="pi pi-check"
                     (onClick)="upgradePlan()"
-                    [disabled]="!upgradeForm.value.newPlan || !upgradeForm.value.newBillingCycle"
                     styleClass="w-full"
+                  />
+                </form>
+
+                <!-- Seat count change form -->
+                <form [formGroup]="seatForm" class="space-y-3 mt-6 pt-6 border-t border-surface-200">
+                  <h4 class="font-semibold">{{ t('subscriptionView.seatCountTitle') }}</h4>
+                  <p class="text-sm text-surface-600">
+                    {{ t('subscriptionView.seatCountDescription', { current: data.seatCount }) }}
+                  </p>
+                  <p-floatlabel variant="on">
+                    <p-inputnumber
+                      inputId="newSeatCount"
+                      formControlName="newSeatCount"
+                      [min]="1"
+                      [showButtons]="true"
+                    />
+                    <label for="newSeatCount">{{
+                      t('subscriptionView.newSeatCountLabel')
+                    }}</label>
+                  </p-floatlabel>
+                  <p-button
+                    [label]="t('subscriptionView.changeSeatCount')"
+                    icon="pi pi-users"
+                    (onClick)="changeSeatCount()"
+                    [disabled]="seatForm.invalid"
+                    severity="secondary"
                   />
                 </form>
               }
@@ -692,8 +773,8 @@
       <form [formGroup]="createForm" class="space-y-3">
         <p-floatlabel variant="on">
           <p-select
-            id="plan"
-            formControlName="plan"
+            id="planId"
+            formControlName="planId"
             [options]="planOptions()"
             optionLabel="label"
             optionValue="value"
@@ -707,7 +788,18 @@
               </div>
             </ng-template>
           </p-select>
-          <label for="plan">{{ t('subscriptionView.planLabel') }}</label>
+          <label for="planId">{{ t('subscriptionView.planLabel') }}</label>
+        </p-floatlabel>
+
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            inputId="seatCount"
+            formControlName="seatCount"
+            [min]="1"
+            [showButtons]="true"
+            class="w-full"
+          />
+          <label for="seatCount">{{ t('subscriptionView.seatCountLabel') }}</label>
         </p-floatlabel>
 
         <div class="flex items-center gap-4">

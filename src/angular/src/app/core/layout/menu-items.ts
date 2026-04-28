@@ -140,6 +140,12 @@ export function getMenuItems(
           description: t('nav.desc.platformUsers'),
           routerLink: '/platform/users',
         },
+        {
+          label: t('nav.subscriptionPlans'),
+          icon: 'pi pi-id-card',
+          description: t('nav.desc.subscriptionPlans'),
+          routerLink: '/platform/subscription-plans',
+        },
       ],
     });
   }

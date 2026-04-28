@@ -13,13 +13,15 @@ import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   BillingCycle,
-  SubscriptionsClient,
   CancelSubscriptionCommand,
+  ChangeSeatCountCommand,
   CreateSubscriptionCommand,
   PaymentMethod,
-  UndoCancellationCommand,
   RecordPaymentCommand,
-  SubscriptionPlan,
+  SubscriptionPlanDto,
+  SubscriptionPlansClient,
+  SubscriptionsClient,
+  UndoCancellationCommand,
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -48,7 +50,7 @@ import {
   getBillingCycleLabel,
   getDaysUntilExpiryDisplay,
   getPaymentMethodLabel,
-  getSubscriptionPlanDisplay,
+  getPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '../subscription.utils';
 
@@ -92,6 +94,7 @@ import {
 })
 export class SubscriptionView {
   private readonly client = inject(SubscriptionsClient);
+  private readonly plansClient = inject(SubscriptionPlansClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -127,6 +130,22 @@ export class SubscriptionView {
       // Use tenantId (or 0 for current user's tenant)
       return this.client.getSubscriptionByTenant(tenantId ?? 0);
     },
+  });
+
+  // Available plans (DB-driven). SuperAdmin-only endpoint, so TenantAdmin bails out.
+  private readonly plansResource = rxResource({
+    stream: () =>
+      this.sessionStore.isSuperAdmin()
+        ? this.plansClient.getAll()
+        : of([] as SubscriptionPlanDto[]),
+  });
+
+  readonly plans = computed(() => this.plansResource.value() ?? []);
+  readonly activePlans = computed(() => this.plans().filter((p) => p.isActive));
+  private readonly plansById = computed(() => {
+    const map = new Map<number, SubscriptionPlanDto>();
+    for (const plan of this.plans()) map.set(plan.id, plan);
+    return map;
   });
 
   subscription = computed(() =>
@@ -179,8 +198,9 @@ export class SubscriptionView {
     if (!sub) return null; // Only null on initial load
 
     const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
-    const planDisplay = getSubscriptionPlanDisplay(this.t, sub.subscription?.plan);
+    const planDisplay = getPlanDisplay(this.t, sub.plan);
     const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
+    const plansById = this.plansById();
 
     return {
       status: {
@@ -189,13 +209,13 @@ export class SubscriptionView {
         severity: statusDisplay.severity,
       },
       plan: {
-        value: sub.subscription?.plan,
+        value: sub.plan,
         label: planDisplay.label,
         severity: planDisplay.severity,
       },
       billingCycle: {
-        value: sub.subscription?.billingCycle,
-        label: getBillingCycleLabel(this.t, sub.subscription?.billingCycle),
+        value: sub.billingCycle,
+        label: getBillingCycleLabel(this.t, sub.billingCycle),
       },
       isTrial: sub.currentPeriod?.isTrial ?? false,
       currentPeriodEnd: sub.currentPeriod?.periodEnd,
@@ -204,12 +224,17 @@ export class SubscriptionView {
         ...getAccessLevelDisplay(this.t, sub.accessLevel),
       },
       usage: sub.usage,
+      seatCount: sub.seatCount ?? 0,
+      effectivePricePerSeat: sub.effectivePricePerSeat ?? 0,
+      effectiveProductLimit: sub.effectiveProductLimit ?? null,
+      pricePerSeatOverride: sub.pricePerSeatOverride ?? null,
+      productLimitOverride: sub.productLimitOverride ?? null,
       periods:
         sub.periods?.map((p) => {
-          const periodPlanDisplay = getSubscriptionPlanDisplay(this.t, p.planSnapshot);
+          const planSnapshotName = plansById.get(p.planIdSnapshot)?.name;
           return {
             ...p,
-            planLabel: periodPlanDisplay.label,
+            planLabel: planSnapshotName ?? this.t('subscription.plan.unspecified'),
           };
         }) ?? [],
       payments:
@@ -222,9 +247,12 @@ export class SubscriptionView {
 
   // Forms
   createForm = this.fb.group({
-    plan: ['Basic' as SubscriptionPlan, Validators.required],
+    planId: [null as number | null, Validators.required],
     billingCycle: ['Monthly' as BillingCycle, Validators.required],
+    seatCount: [1, [Validators.required, Validators.min(1)]],
     isTrial: [true],
+    pricePerSeatOverride: [null as number | null],
+    productLimitOverride: [null as number | null],
   });
 
   paymentForm = this.fb.group({
@@ -236,29 +264,27 @@ export class SubscriptionView {
     notes: [undefined as string | undefined],
   });
 
-  upgradeForm = this.fb.group({
-    newPlan: [null as SubscriptionPlan | null],
+  editForm = this.fb.group({
+    newPlanId: [null as number | null],
     newBillingCycle: [null as BillingCycle | null],
+    pricePerSeatOverride: [null as number | null],
+    productLimitOverride: [null as number | null],
+  });
+
+  seatForm = this.fb.group({
+    newSeatCount: [1, [Validators.required, Validators.min(1)]],
   });
 
   // Options - Labels from utils (single source of truth)
-  planOptions = computed(() => [
-    {
-      label: getSubscriptionPlanDisplay(this.t, 'Basic').label,
-      value: 'Basic' as SubscriptionPlan,
-      description: this.t('subscriptionView.planDescBasic'),
-    },
-    {
-      label: getSubscriptionPlanDisplay(this.t, 'Pro').label,
-      value: 'Pro' as SubscriptionPlan,
-      description: this.t('subscriptionView.planDescPro'),
-    },
-    {
-      label: getSubscriptionPlanDisplay(this.t, 'Enterprise').label,
-      value: 'Enterprise' as SubscriptionPlan,
-      description: this.t('subscriptionView.planDescEnterprise'),
-    },
-  ]);
+  planOptions = computed(() =>
+    this.activePlans().map((plan) => ({
+      label: plan.name,
+      value: plan.id,
+      description: this.t('subscriptionView.planPriceHint', {
+        price: plan.pricePerSeat.toFixed(2),
+      }),
+    })),
+  );
 
   billingCycleOptions = computed(() => [
     { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' as BillingCycle },
@@ -270,7 +296,7 @@ export class SubscriptionView {
   ]);
 
   maxPeriodCount = computed(() => {
-    const billingCycle = this.subscription()?.subscription.billingCycle;
+    const billingCycle = this.subscription()?.billingCycle;
     return billingCycle === 'Yearly' ? 3 : 36;
   });
 
@@ -288,7 +314,7 @@ export class SubscriptionView {
 
     if (!sub) return null;
 
-    const billingCycle = sub.subscription.billingCycle;
+    const billingCycle = sub.billingCycle;
     const isMonthly = billingCycle === 'Monthly';
     const cycleMonths = isMonthly ? 1 : 12;
 
@@ -352,25 +378,27 @@ export class SubscriptionView {
   });
 
   constructor() {
-    // Update upgrade form when subscription changes
+    // Update edit form + seat form when subscription changes
     toObservable(this.subscription)
       .pipe(
         filter((sub) => sub !== null && sub !== undefined),
-        // Trigger when ID or billing cycle changes
+        // Trigger when ID, billing cycle, or seat count changes
         distinctUntilChanged(
           (prev, curr) =>
-            prev.subscription.id === curr.subscription.id &&
-            prev.subscription.billingCycle === curr.subscription.billingCycle,
+            prev.id === curr.id &&
+            prev.billingCycle === curr.billingCycle &&
+            prev.seatCount === curr.seatCount,
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((sub) => {
-        if (sub.subscription) {
-          this.upgradeForm.patchValue({
-            newPlan: sub.subscription.plan,
-            newBillingCycle: sub.subscription.billingCycle,
-          });
-        }
+        this.editForm.patchValue({
+          newPlanId: sub.plan.planId,
+          newBillingCycle: sub.billingCycle,
+          pricePerSeatOverride: sub.pricePerSeatOverride ?? null,
+          productLimitOverride: sub.productLimitOverride ?? null,
+        });
+        this.seatForm.patchValue({ newSeatCount: sub.seatCount });
         // Initial amount calculation with default periodCount (1)
         this.updatePaymentAmount(1);
       });
@@ -415,7 +443,7 @@ export class SubscriptionView {
     const sub = this.subscription();
     if (sub?.standardPrice == null) return;
 
-    const billingCycle = sub.subscription.billingCycle;
+    const billingCycle = sub.billingCycle;
 
     // standardPrice is MONTHLY price (even for yearly plans)
     // For yearly: standardPrice * 12 * periodCount
@@ -444,9 +472,16 @@ export class SubscriptionView {
     if (!this.validateTenantId()) return;
 
     const formValues = this.createForm.getRawValue();
+    if (formValues.planId == null) return;
+
     const command: CreateSubscriptionCommand = {
       tenantId: this.tenantId() ?? 0,
-      ...formValues,
+      planId: formValues.planId,
+      billingCycle: formValues.billingCycle,
+      seatCount: formValues.seatCount,
+      isTrial: formValues.isTrial,
+      pricePerSeatOverride: formValues.pricePerSeatOverride,
+      productLimitOverride: formValues.productLimitOverride,
     };
 
     this.isSubmitting.set(true);
@@ -465,7 +500,7 @@ export class SubscriptionView {
 
   recordPayment() {
     this.paymentForm.markAllAsTouched();
-    if (this.paymentForm.invalid || !this.subscription()?.subscription.id) return;
+    if (this.paymentForm.invalid || !this.subscription()?.id) return;
 
     if (!this.validateTenantId()) return;
 
@@ -500,19 +535,17 @@ export class SubscriptionView {
   }
 
   upgradePlan() {
-    if (!this.upgradeForm.value.newPlan || !this.upgradeForm.value.newBillingCycle) {
-      this.messageHelper.error(this.t('subscriptionView.upgradeError'));
-      return;
-    }
-
-    if (!this.subscription()?.subscription?.id) return;
-
+    if (!this.subscription()?.id) return;
     if (!this.validateTenantId()) return;
+
+    const formValues = this.editForm.getRawValue();
 
     const command: UpdateSubscriptionCommand = {
       tenantId: this.tenantId() ?? 0,
-      newPlan: this.upgradeForm.value.newPlan!,
-      newBillingCycle: this.upgradeForm.value.newBillingCycle!,
+      newPlanId: formValues.newPlanId,
+      newBillingCycle: formValues.newBillingCycle,
+      pricePerSeatOverride: formValues.pricePerSeatOverride,
+      productLimitOverride: formValues.productLimitOverride,
     };
 
     this.isSubmitting.set(true);
@@ -529,9 +562,33 @@ export class SubscriptionView {
       });
   }
 
+  changeSeatCount() {
+    this.seatForm.markAllAsTouched();
+    if (this.seatForm.invalid) return;
+    if (!this.subscription()?.id) return;
+    if (!this.validateTenantId()) return;
+
+    const command: ChangeSeatCountCommand = {
+      tenantId: this.tenantId() ?? 0,
+      newSeatCount: this.seatForm.value.newSeatCount ?? 1,
+    };
+
+    this.isSubmitting.set(true);
+    this.client
+      .changeSeatCount(command)
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageHelper.success(this.t('subscriptionView.seatCountChanged'));
+          this.subscriptionResource.reload();
+          this.succeeded.emit();
+        },
+      });
+  }
+
   cancelSubscription() {
     const sub = this.subscription();
-    if (!sub?.subscription?.id) return;
+    if (!sub?.id) return;
     if (!this.validateTenantId()) return;
 
     this.cancelReasonValue.set('');

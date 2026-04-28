@@ -5,7 +5,8 @@ namespace KuyumSmart.Application.Subscriptions.Update;
 
 /// <summary>
 /// Patch a subscription: change plan, billing cycle, and/or per-tenant overrides.
-/// Any field left null is left untouched. Existing period snapshots are not modified.
+/// Null override values are ignored (keep existing). To update an override, supply the new value.
+/// Existing period snapshots are not modified.
 /// Downgrade follows the grandfather rule: existing data is preserved, new additions are blocked when over-limit.
 /// </summary>
 public sealed record UpdateSubscriptionCommand(
@@ -13,9 +14,7 @@ public sealed record UpdateSubscriptionCommand(
     int? NewPlanId,
     BillingCycle? NewBillingCycle,
     decimal? PricePerSeatOverride,
-    int? ProductLimitOverride,
-    bool ClearPricePerSeatOverride = false,
-    bool ClearProductLimitOverride = false
+    int? ProductLimitOverride
 ) : ICommand;
 
 public sealed class UpdateSubscriptionCommandHandler(
@@ -43,12 +42,8 @@ public sealed class UpdateSubscriptionCommandHandler(
         }
 
         var newCycle = request.NewBillingCycle ?? subscription.BillingCycle;
-        var newPriceOverride = request.ClearPricePerSeatOverride
-            ? null
-            : request.PricePerSeatOverride ?? subscription.PricePerSeatOverride;
-        var newProductLimitOverride = request.ClearProductLimitOverride
-            ? null
-            : request.ProductLimitOverride ?? subscription.ProductLimitOverride;
+        var newPriceOverride = request.PricePerSeatOverride ?? subscription.PricePerSeatOverride;
+        var newProductLimitOverride = request.ProductLimitOverride ?? subscription.ProductLimitOverride;
 
         var planCycleChanged = newPlan != subscription.Plan || newCycle != subscription.BillingCycle;
         var overridesChanged =

@@ -87,7 +87,7 @@
                 <app-usage-indicator
                   [label]="t('subscriptionView.users')"
                   [current]="data.usage.userCount"
-                  [limit]="data.usage.limits.maxUsers"
+                  [limit]="data.usage.limits.seatCount"
                   [unit]="t('subscriptionView.users')"
                 />
               </div>
@@ -96,17 +96,8 @@
                 <app-usage-indicator
                   [label]="t('subscriptionView.products')"
                   [current]="data.usage.productCount"
-                  [limit]="data.usage.limits.maxProducts"
+                  [limit]="data.usage.limits.productLimit"
                   [unit]="t('subscriptionView.products')"
-                />
-              </div>
-
-              <div>
-                <app-usage-indicator
-                  [label]="t('subscriptionView.stores')"
-                  [current]="data.usage.storeCount"
-                  [limit]="data.usage.limits.maxStores"
-                  [unit]="t('subscriptionView.stores')"
                 />
               </div>
             </div>

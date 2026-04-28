@@ -1,6 +1,8 @@
 # Subscription & Billing System
 
-Production-ready multi-tenant subscription system with fair billing, plan-based feature gating, grace periods, and tiered access control.
+Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven plans**, **module-flag feature gating**, **fair billing**, **grace / suspension windows**, and **per-tenant overrides** for negotiated deals.
+
+> Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
 
 ---
 
@@ -9,336 +11,267 @@ Production-ready multi-tenant subscription system with fair billing, plan-based 
 - [Design Principles](#design-principles)
 - [Architecture Overview](#architecture-overview)
 - [Domain Model](#domain-model)
-  - [Entity Hierarchy](#entity-hierarchy)
+  - [SubscriptionPlan (catalog)](#subscriptionplan-catalog)
+  - [Subscription (aggregate root)](#subscription-aggregate-root)
+  - [SubscriptionPeriod (snapshot)](#subscriptionperiod-snapshot)
+  - [Payment](#payment)
   - [Enums](#enums)
   - [Status Computation](#status-computation)
-  - [Domain Errors](#domain-errors)
+- [Pricing & Renewal Math](#pricing--renewal-math)
 - [Fair Billing](#fair-billing)
-  - [Rules](#fair-billing-rules)
-  - [Multiplier Support](#multiplier-support)
+  - [Standard Payments](#standard-payments)
   - [Supplementary Payments](#supplementary-payments)
-- [Feature Gating & Plan Limits](#feature-gating--plan-limits)
+- [Limits & Feature Gating](#limits--feature-gating)
 - [Access Control & Middleware](#access-control--middleware)
-  - [Access Levels by Status](#access-levels-by-status)
-  - [Status Lifecycle Timeline](#status-lifecycle-timeline)
-  - [Middleware Flow](#middleware-flow)
-  - [Response Headers](#response-headers)
 - [Caching Strategy](#caching-strategy)
 - [API Endpoints](#api-endpoints)
 - [Frontend Integration](#frontend-integration)
-  - [Subscription Store](#subscription-store)
-  - [HTTP Interceptor](#http-interceptor)
-  - [UI Components](#ui-components)
 - [Configuration Reference](#configuration-reference)
-- [Query Patterns](#query-patterns)
-- [Scenarios & Edge Cases](#scenarios--edge-cases)
-- [Future Considerations](#future-considerations)
 
 ---
 
 ## Design Principles
 
-| Principle                     | Description                                                                 |
-| ----------------------------- | --------------------------------------------------------------------------- |
-| **Status = Computed**         | Status is never stored — always calculated from period dates and payments.  |
-| **Single Subscription**       | Each tenant has exactly one `Subscription` for its entire lifetime.         |
-| **Soft Lock Over Hard Lock**  | Users are never fully blocked — payment page is always accessible.          |
-| **Fair Billing**              | Customers are never charged for service they couldn't use.                  |
-| **SuperAdmin = Full Control** | SuperAdmin can override any rule; all write operations are SuperAdmin-only. |
-| **Audit Everything**          | All entities inherit auditable fields and soft-delete where applicable.     |
+| Principle                    | Description                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Per-seat pricing**         | Tenant pays `seats × price`. No tiered user buckets — buy as many seats as you need.                            |
+| **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.            |
+| **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.            |
+| **Per-tenant overrides**     | `Subscription.PricePerSeatOverride` and `ProductLimitOverride` allow negotiated deals without forking plans.    |
+| **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                    |
+| **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                |
+| **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven. |
+| **Period Snapshots**         | Each `SubscriptionPeriod` immutably snapshots plan, modules, seats, and effective price for clean history.      |
+| **Soft Lock Over Hard Lock** | Users are never fully blocked from logging in or viewing their subscription/payment status, even when Inactive. |
 
 ---
 
 ## Architecture Overview
 
 ```
-Tenant (1:1) ─→ Subscription (1:N) ─→ SubscriptionPeriod (1:N) ─→ Payment
+SubscriptionPlan (1)──(N) Subscription (1:1) Tenant
+                                │
+                                └──(N) SubscriptionPeriod (1)──(N) Payment
 ```
 
-**Single Subscription Principle:** A tenant has exactly one `Subscription` throughout its lifetime. The EF unique index on `Subscriptions(TenantId)` enforces this. Reactivation adds a new `SubscriptionPeriod` to the existing subscription — never a new row.
+- A **`SubscriptionPlan`** is a template (name, modules, default per-seat price, default product limit).
+- A **`Subscription`** binds a tenant to a plan and stores per-tenant overrides + seat count + billing cycle.
+- A **`SubscriptionPeriod`** is the unit of billing: each payment that opens a new cycle creates a fresh period, snapshotting the plan/modules/seats/price at the moment of payment.
+- A **`Payment`** is always linked to a period (standard or supplementary).
 
-**Why?**
-
-- No `EndedAt` field needed — status is always derived from periods
-- Query simplicity: `WHERE TenantId = @id` (unique index, no filters)
-- Pay-to-reactivate: a new payment creates a new period → status becomes Active
-- Churn/reactivation dates are tracked via period history, not subscription rows
+Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscription — never a new `Subscription` row. Plan changes update the FK on `Subscription` and take effect for future periods only; existing snapshots are immutable.
 
 ---
 
 ## Domain Model
 
-### Entity Hierarchy
+### SubscriptionPlan (catalog)
 
-```
-BaseEntity<int>              → Id
-└─ BaseAuditableEntity<int>  → + Created, CreatedBy, LastModified, LastModifiedBy
-   └─ Subscription           ← ITenantEntity
-   └─ SubscriptionPeriod
-   └─ Payment                ← ITenantEntity
-```
+`Domain/Subscriptions/SubscriptionPlan.cs` — `BaseAuditableEntity<int>`. SuperAdmin-managed catalog row.
 
-#### Subscription
+| Property              | Type            | Description                                                                                             |
+| --------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
+| `Id`                  | `int`           | Primary key                                                                                             |
+| `Name`                | `string` (≤100) | Display label (e.g. `"Starter"`, `"Pro-RFID"`, `"Enterprise+EInvoice"`) — free-form, no enum            |
+| `EnabledModules`      | `TenantModules` | Bitmask of features. Factories always OR `Core` so every active plan has Core.                          |
+| `PricePerSeat`        | `decimal(18,2)` | Default per-seat monthly price **in TRY**                                                               |
+| `DefaultProductLimit` | `int?`          | Default product cap. `null` = unlimited                                                                 |
+| `IsActive`            | `bool`          | When `false`, plan can no longer be assigned to new subscriptions (existing subscriptions keep working) |
 
-| Property             | Type                                      | Description                                                              |
-| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `Id`                 | `int`                                     | Primary key                                                              |
-| `TenantId`           | `int`                                     | FK to Tenant (unique index — one per tenant)                             |
-| `Plan`               | `SubscriptionPlan`                        | Current plan tier (Basic / Pro / Enterprise)                             |
-| `BillingCycle`       | `BillingCycle`                            | Monthly or Yearly                                                        |
-| `StartedAt`          | `DateOnly`                                | Date when subscription was first activated                               |
-| `CancelAtPeriodEnd`  | `bool`                                    | When `true`, skips grace/suspended windows and goes directly to Inactive |
-| `CancellationReason` | `string?`                                 | Operator note (max 1000 chars)                                           |
-| `Periods`            | `IReadOnlyCollection<SubscriptionPeriod>` | All billing periods                                                      |
+Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` history on past periods.
 
-**Key Methods:**
+### Subscription (aggregate root)
 
-- `GetStatusSnapshot(suspensionBufferDays, referenceDate)` → `SubscriptionStatusSnapshot` — Single source of truth for status
-- `GetCurrentPeriod(suspensionBufferDays, referenceDate)` → `SubscriptionPeriod?` — _(private)_ Period covering the reference date
-- `GetLatestValidPeriod()` → `SubscriptionPeriod?` — Latest paid or trial period
-- `CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)` → `SubscriptionPeriod` — Fair billing logic
-- `AddPeriod(period)` — Adds a period to the backing collection
+`Domain/Subscriptions/Subscription.cs` — `BaseAuditableEntity<int>, ITenantEntity`. Encapsulated; private setters with intention-revealing methods (`UpdatePlan`, `SetOverrides`, `ChangeSeatCount`, `Cancel`, `UndoCancellation`, `CreatePeriodForPayment`).
 
-#### SubscriptionPeriod
+| Property               | Type                | Description                                                                                             |
+| ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Id`                   | `int`               | Primary key                                                                                             |
+| `TenantId`             | `int`               | FK to `Tenant` — **unique index** enforces 1:1                                                          |
+| `PlanId`               | `int`               | FK to current `SubscriptionPlan`                                                                        |
+| `Plan`                 | `SubscriptionPlan?` | Navigation — eagerly loaded by `SubscriptionQueryExtensions.ForTenant(...)` (always materialized)       |
+| `BillingCycle`         | `BillingCycle`      | `Monthly` (1) or `Yearly` (12) — int value = months per cycle                                           |
+| `StartedAt`            | `DateOnly`          | Date subscription was first activated (immutable `init`)                                                |
+| `SeatCount`            | `int`               | Paid user seats — tenant cannot have more active users than this                                        |
+| `PricePerSeatOverride` | `decimal?`          | Per-tenant override. `null` → fall back to `Plan.PricePerSeat`                                          |
+| `ProductLimitOverride` | `int?`              | Per-tenant override. `null` → fall back to `Plan.DefaultProductLimit`                                   |
+| `CancelAtPeriodEnd`    | `bool`              | When `true`, skips grace/suspension on expiry → goes directly to `Inactive`. Auto-reset by new payment. |
+| `CancellationReason`   | `string?`           | Operator note (≤1000)                                                                                   |
+| `Periods`              | read-only list      | All billing periods (encapsulated)                                                                      |
 
-| Property         | Type               | Description                                            |
-| ---------------- | ------------------ | ------------------------------------------------------ |
-| `Id`             | `int`              | Primary key                                            |
-| `SubscriptionId` | `int`              | FK to parent Subscription                              |
-| `PeriodStart`    | `DateOnly`         | Inclusive start date                                   |
-| `PeriodEnd`      | `DateOnly`         | Inclusive end date                                     |
-| `GracePeriodEnd` | `DateOnly`         | Typically `PeriodEnd + 7 days` (configurable)          |
-| `Amount`         | `decimal(18,2)`    | Charged amount                                         |
-| `PlanSnapshot`   | `SubscriptionPlan` | Immutable — set once at period creation, never updated |
-| `IsTrial`        | `bool`             | `true` = free trial (Amount=0, no payment required)    |
-| `Payments`       | `List<Payment>`    | 1:N — primary payment + supplementary payments         |
+**Effective resolution helpers:**
 
-#### Payment
+| Method                       | Returns                                                            |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `GetEffectivePricePerSeat()` | `PricePerSeatOverride ?? Plan.PricePerSeat`                        |
+| `GetEffectiveProductLimit()` | `ProductLimitOverride ?? Plan.DefaultProductLimit` (`null`=unlim.) |
+| `GetEffectiveModules()`      | `Plan.EnabledModules \| TenantModules.Core`                        |
 
-| Property               | Type             | Description                                         |
-| ---------------------- | ---------------- | --------------------------------------------------- |
-| `Id`                   | `int`            | Primary key                                         |
-| `TenantId`             | `int`            | FK to paying tenant                                 |
-| `Amount`               | `decimal(18,2)`  | Payment amount                                      |
-| `PaidAt`               | `DateTimeOffset` | When payment was received                           |
-| `PaymentMethod`        | `PaymentMethod`  | Manual / BankTransfer / CreditCard                  |
-| `TransactionReference` | `string?`        | Bank receipt number, gateway ID (unique per tenant) |
-| `InvoiceUrl`           | `string?`        | URL to invoice PDF                                  |
-| `Notes`                | `string?`        | Additional notes                                    |
-| `SubscriptionPeriodId` | `int?`           | FK to billing period (nullable for legacy data)     |
+### SubscriptionPeriod (snapshot)
 
-#### SubscriptionStatusSnapshot
+`Domain/SubscriptionPeriods/SubscriptionPeriod.cs` — billing-cycle snapshot.
 
-Immutable record returned by `GetStatusSnapshot()`:
+| Property                        | Type            | Description                                                       |
+| ------------------------------- | --------------- | ----------------------------------------------------------------- |
+| `Id`                            | `int`           | Primary key                                                       |
+| `SubscriptionId`                | `int`           | FK to parent `Subscription`                                       |
+| `PeriodStart`                   | `DateOnly`      | Inclusive start                                                   |
+| `PeriodEnd`                     | `DateOnly`      | Inclusive end                                                     |
+| `GracePeriodEnd`                | `DateOnly`      | `PeriodEnd + GracePeriodDays`                                     |
+| `Amount`                        | `decimal(18,2)` | Charged amount for this period                                    |
+| `PlanIdSnapshot`                | `int`           | Plan at moment of period creation                                 |
+| `EnabledModulesSnapshot`        | `TenantModules` | Effective modules at creation (`Plan ∪ Core`)                     |
+| `SeatCountSnapshot`             | `int`           | Seats at creation                                                 |
+| `EffectivePricePerSeatSnapshot` | `decimal`       | Effective price at creation (override or plan default)            |
+| `IsTrial`                       | `bool`          | `true` for `Amount=0` trial period (no payment required)          |
+| `Payments`                      | `List<Payment>` | Standard payment that opened this period + any supplementary tops |
 
-```csharp
-public sealed record SubscriptionStatusSnapshot(
-    SubscriptionStatus Status,
-    AccessLevel AccessLevel,
-    int? DaysRemaining,        // null when Inactive
-    bool IsTrial,
-    SubscriptionPeriod? CurrentPeriod
-);
-```
+Snapshots are immutable historical records — neither plan changes nor override edits ever mutate past periods.
+
+### Payment
+
+`Domain/Payments/Payment.cs` — `BaseAuditableEntity<int>, ITenantEntity`.
+
+| Property               | Type             | Description                                                                                                                     |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Id`                   | `int`            | Primary key                                                                                                                     |
+| `TenantId`             | `int`            | FK to paying tenant                                                                                                             |
+| `Amount`               | `decimal(18,2)`  | Charged / received amount **in TRY**                                                                                            |
+| `PaidAt`               | `DateTimeOffset` | Receipt timestamp (UTC offset preserved)                                                                                        |
+| `PaymentMethod`        | `PaymentMethod`  | `Manual` / `BankTransfer` / `CreditCard`                                                                                        |
+| `TransactionReference` | `string?`        | Bank dekont / gateway tx — used for idempotency (unique per tenant). **Required for `BankTransfer`**, ≤ 100 chars               |
+| `InvoiceUrl`           | `string?`        | URL to invoice PDF (future)                                                                                                     |
+| `Notes`                | `string?`        | Operator notes                                                                                                                  |
+| `SubscriptionPeriodId` | `int?`           | FK to the period this payment belongs to (always set in current flows; nullable for forward-compat with future credits/refunds) |
 
 ### Enums
 
 ```csharp
-public enum SubscriptionPlan
+// Domain/Subscriptions/TenantModules.cs
+[Flags]
+public enum TenantModules
 {
-    Basic = 1,
-    Pro = 2,
-    Enterprise = 3,
+    None       = 0,
+    Core       = 1 << 0,  // Always included for active plans
+    Rfid       = 1 << 1,  // RFID inventory scan workflow
+    Ecommerce  = 1 << 2,  // E-commerce integrations / public storefront
+    EInvoice   = 1 << 3,  // E-Fatura / E-Arşiv
+    Accounting = 1 << 4,  // Accounting integrations / GL exports
 }
 
 public enum BillingCycle
 {
-    Monthly = 1,
-    Yearly = 12,
+    Monthly = 1,   // value = months per cycle
+    Yearly  = 12,
 }
 
-// Computed — NEVER stored in database
-public enum SubscriptionStatus
-{
-    Active,     // date ≤ PeriodEnd
-    Overdue,    // PeriodEnd < date ≤ GracePeriodEnd
-    Suspended,  // GracePeriodEnd < date ≤ GracePeriodEnd + SuspensionPeriodDays
-    Inactive,   // beyond all windows, or no valid period
-}
+// Computed at runtime — NEVER stored
+public enum SubscriptionStatus { Active, Overdue, Suspended, Inactive }
 
-public enum AccessLevel
-{
-    Full,        // Active or Overdue
-    ReadOnly,    // Suspended
-    PaymentOnly, // Inactive
-}
+public enum AccessLevel { Full, ReadOnly, PaymentOnly }
 
-public enum PaymentMethod
-{
-    Manual = 0,       // SuperAdmin entry
-    BankTransfer = 1, // EFT/Havale — requires TransactionReference
-    CreditCard = 2,   // Manual entry (future: gateway integration)
-}
+public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 ```
 
 ### Status Computation
 
-`Subscription.GetStatusSnapshot()` is the **single source of truth**. No status is ever persisted.
+`Subscription.GetStatusSnapshot(suspensionBufferDays, referenceDate)` is the **single source of truth**. Returns `SubscriptionStatusSnapshot(Status, AccessLevel, DaysRemaining, IsTrial, CurrentPeriod)`.
 
+```text
+Decision flow (first match wins):
+─────────────────────────────────
+1. No current period                                  → Inactive   / PaymentOnly
+2. Non-trial period with no payments                  → Inactive   / PaymentOnly
+3. Trial period and date > PeriodEnd                  → Inactive   / PaymentOnly  (trials skip grace)
+4. CancelAtPeriodEnd and date > PeriodEnd             → Inactive   / PaymentOnly  (clean exit, skip grace)
+5. date ≤ PeriodEnd                                   → Active     / Full
+6. date ≤ GracePeriodEnd                              → Overdue    / Full
+7. date ≤ GracePeriodEnd + SuspensionPeriodDays       → Suspended  / ReadOnly
+8. else                                               → Inactive   / PaymentOnly
 ```
-Logic Flow (sequential, first match wins):
-─────────────────────────────────────────
-1. No current period           → Inactive / PaymentOnly
-2. Non-trial + no payments     → Inactive / PaymentOnly
-3. Trial + date > PeriodEnd    → Inactive / PaymentOnly  (trials skip grace/suspension)
-4. CancelAtPeriodEnd + expired → Inactive / PaymentOnly  (clean exit, skip grace/suspension)
-5. date ≤ PeriodEnd            → Active  / Full
-6. date ≤ GracePeriodEnd       → Overdue / Full
-7. date ≤ Grace + Suspension   → Suspended / ReadOnly
-8. else                        → Inactive / PaymentOnly
+
+`DaysRemaining` is the count to the **next status transition** (PeriodEnd → GracePeriodEnd → suspension end), or `null` for `Inactive`.
+
+---
+
+## Pricing & Renewal Math
+
+`Subscription.ComputeRenewalAmount(periodCount, yearlyDiscountPercentage)` deterministically computes a normal renewal amount:
+
+```text
+gross = SeatCount × EffectivePricePerSeat × (BillingCycle months) × periodCount
+
+Yearly cycle:  amount = round(gross × (1 − yearlyDiscountPercentage / 100), 2)
+Monthly cycle: amount = round(gross, 2)
 ```
 
-**DaysRemaining** indicates days until the _next_ status transition:
-
-- Active → days until PeriodEnd
-- Overdue → days until GracePeriodEnd
-- Suspended → days until end of suspension window
-- Inactive → `null`
-
-**Current Period Resolution:**
-A period is "current" if `PeriodStart ≤ date ≤ GracePeriodEnd + SuspensionPeriodDays`. When multiple periods overlap, the one with the latest `PeriodStart` wins.
-
-### Domain Errors
-
-Errors are defined as `static readonly` in `SubscriptionErrors` and `PaymentErrors` — never created inline.
-
-**SubscriptionErrors:**
-
-| Code                                                        | Type       | Description                           |
-| ----------------------------------------------------------- | ---------- | ------------------------------------- |
-| `Subscription.NotFound`                                     | NotFound   | Subscription not found                |
-| `Subscription.Create.AlreadyExists`                         | Conflict   | Tenant already has a subscription     |
-| `Subscription.Cancel.AlreadyCancelled`                      | Conflict   | Already marked for cancellation       |
-| `Subscription.Update.NoChange`                              | Validation | At least one field must change        |
-| `Subscription.Payment.DuplicateReference`                   | Conflict   | TransactionReference already exists   |
-| `Subscription.Payment.NoPeriodToSupplement`                 | Validation | No period to attach supplementary to  |
-| `Subscription.UndoCancellation.NotScheduledForCancellation` | Conflict   | Not scheduled for cancellation        |
-| `Subscription.GetByTenant.Unauthorized`                     | Forbidden  | Not authorized to view                |
-| `Subscription.Limit.UsersReached`                           | Forbidden  | User limit reached (parameterized)    |
-| `Subscription.Limit.StoresReached`                          | Forbidden  | Store limit reached (parameterized)   |
-| `Subscription.Limit.ProductsReached`                        | Forbidden  | Product limit reached (parameterized) |
-
-**PaymentErrors:**
-
-| Code                              | Type       | Description                      |
-| --------------------------------- | ---------- | -------------------------------- |
-| `Payment.Record.InvalidAmount`    | Validation | Amount must be > 0               |
-| `Payment.Record.InvalidDate`      | Validation | Cannot be in the future          |
-| `Payment.Record.InvalidMethod`    | Validation | Invalid payment method           |
-| `Payment.Record.MissingReference` | Validation | Required for bank transfers      |
-| `Payment.Record.AlreadyPaid`      | Conflict   | Period already paid              |
-| `Payment.Duplicate`               | Conflict   | Duplicate payment for period     |
-| `Payment.Record.AmountMismatch`   | Validation | Amount doesn't match period      |
-| `Payment.NotFound`                | NotFound   | Payment not found                |
-| `Payment.Tenant.NoPayments`       | NotFound   | Tenant has no payment history    |
-| `Payment.Modify.AlreadyProcessed` | Validation | Cannot modify processed payment  |
-| `Payment.Delete.ActivePeriod`     | Validation | Cannot delete with active period |
+`RecordPaymentCommand` always uses this for **standard** payments — the caller cannot override the standard amount. Supplementary payments require an explicit `Amount` from the caller (used for upgrade differences, partial top-ups, etc.).
 
 ---
 
 ## Fair Billing
 
-### Fair Billing Rules
+The fair-billing logic lives in `Subscription.CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)`.
 
-The fair billing logic lives in `Subscription.CreatePeriodForPayment()`. It determines the period start date based on subscription history:
+### Standard Payments
 
-| Scenario                      | Condition                               | Period Start                   | Reason                                          |
-| ----------------------------- | --------------------------------------- | ------------------------------ | ----------------------------------------------- |
-| **First Payment**             | No previous paid/trial period           | TODAY                          | Service starts on payment date                  |
-| **Renewal (within grace)**    | `today ≤ lastPaidPeriod.GracePeriodEnd` | `lastPaidPeriod.PeriodEnd + 1` | Continuity — customer keeps their billing cycle |
-| **Reactivation (past grace)** | `today > lastPaidPeriod.GracePeriodEnd` | TODAY                          | Fresh start — old cycle ended                   |
+| Scenario              | Condition                           | Period Start               | Reason                                |
+| --------------------- | ----------------------------------- | -------------------------- | ------------------------------------- |
+| **First payment**     | No previous paid/trial period       | `today`                    | Service starts on payment day         |
+| **Renewal in grace**  | `today ≤ lastPeriod.GracePeriodEnd` | `lastPeriod.PeriodEnd + 1` | Continuity — keep their billing cycle |
+| **Late reactivation** | `today > lastPeriod.GracePeriodEnd` | `today`                    | Fresh start — old cycle long expired  |
 
-```csharp
-// Actual implementation in Subscription.CreatePeriodForPayment()
-var lastPaidPeriod = GetLatestValidPeriod(); // Latest paid or trial period
-
-if (lastPaidPeriod is null)
-{
-    periodStart = today;                              // No history → fresh start
-}
-else
-{
-    var daysSinceGraceEnd = today.DayNumber - lastPaidPeriod.GracePeriodEnd.DayNumber;
-
-    if (daysSinceGraceEnd <= 0)
-        periodStart = lastPaidPeriod.PeriodEnd.AddDays(1);  // Within grace → continuity
-    else
-        periodStart = today;                                  // Past grace → fresh start
-}
+```text
+PeriodEnd = PeriodStart + (BillingCycle months × periodCount) − 1 day
+GracePeriodEnd = PeriodEnd + GracePeriodDays
 ```
 
-### Multiplier Support
-
-`PeriodCount` controls how many billing cycles a single payment covers:
-
-- **Formula:** `PeriodEnd = PeriodStart + (BillingCycle months × PeriodCount) − 1 day`
-- **Monthly plan, 3-month payment:** `PeriodEnd = Start + (1 × 3) months − 1 day`
-- **Yearly plan, 2-year payment:** `PeriodEnd = Start + (12 × 2) months − 1 day`
-- **Valid range:** 1–36 for standard payments
-
-```csharp
-var cycleMonths = BillingCycle == BillingCycle.Monthly ? 1 : 12;
-var totalMonths = cycleMonths * periodCount;
-var periodEnd = periodStart.AddMonths(totalMonths).AddDays(-1);
-var gracePeriodEnd = periodEnd.AddDays(gracePeriodDays);
-```
+A new-period payment **resets** `CancelAtPeriodEnd` (= "the operator decided to continue").
 
 ### Supplementary Payments
 
-When `IsSupplementary = true` in `RecordPaymentCommand`:
+Set `IsSupplementary = true` in `RecordPaymentCommand`:
 
-- No new period is created
-- The payment is linked to the latest existing period _(by `PeriodStart` descending — regardless of payment status)_
-- Use case: upgrade price difference, partial payment, top-up
-- Requires at least one existing period (returns `NoPeriodToSupplement` otherwise)
-- Does **not** reset `CancelAtPeriodEnd` (only new-period payments do)
+- No new period is created.
+- Payment is linked to the latest existing period (`OrderByDescending(PeriodStart)`).
+- Caller supplies `Amount` (required, > 0).
+- Use case: upgrade price difference, partial payment, retroactive top-up.
+- Returns `NoPeriodToSupplement` when the subscription has no periods yet.
+- **Does not** reset `CancelAtPeriodEnd` (only standard payments do).
 
 ---
 
-## Feature Gating & Plan Limits
+## Limits & Feature Gating
 
-Plan limits are enforced via `ISubscriptionLimitService`:
+Two orthogonal concerns:
+
+1. **Numeric limits** (seats, products) — enforced by `ISubscriptionLimitService` in command handlers.
+2. **Module access** — enforced by checking `subscription.GetEffectiveModules().HasFlag(TenantModules.X)` before invoking module-specific features.
 
 ```csharp
 public interface ISubscriptionLimitService
 {
-    Task<LimitCheckResult> CanAddUserAsync(int tenantId);
-    Task<LimitCheckResult> CanAddProductAsync(int tenantId);
-    Task<LimitCheckResult> CanAddStoreAsync(int tenantId);
-    Task<bool> HasFeatureAsync(int tenantId, string feature);
-    Task<UsageInfo> GetCurrentUsageAsync(int tenantId);
+    Task<LimitCheckResult> CanAddUserAsync(int tenantId);     // current users < SeatCount
+    Task<LimitCheckResult> CanAddProductAsync(int tenantId);  // null limit = unlimited
+    Task<UsageInfo> GetCurrentUsageAsync(int tenantId);       // returns counts + effective limits
 }
+
+public sealed record LimitCheckResult(bool IsAllowed, int CurrentCount, int? Limit);
+public sealed record SubscriptionLimits(int SeatCount, int? ProductLimit);
+public sealed record UsageInfo(int UserCount, int ProductCount, int StoreCount, SubscriptionLimits Limits);
 ```
 
-**Limit checking is explicit in command handlers** — not in a pipeline behavior:
+> **Note**: there is no store limit. `StoreCount` is reported for UI but never enforced.
+
+**Limit checks are explicit in handlers**, not in a pipeline behavior:
 
 ```csharp
-public async Task<Result<int>> Handle(CreateStoreCommand request, CancellationToken ct)
-{
-    var check = await limitService.CanAddStoreAsync(tenantId, ct);
-    if (!check.IsAllowed)
-        return Result.Failure<int>(SubscriptionErrors.StoreLimitReached(check.CurrentCount, check.Limit));
-    // ... create store
-}
+var check = await limitService.CanAddProductAsync(tenantId);
+if (!check.IsAllowed)
+    return Result.Failure<int>(SubscriptionErrors.ProductLimitReached(check.CurrentCount, check.Limit));
 ```
 
-**Downgrade follows the Grandfather Clause pattern:**
-
-- Existing data is preserved (never deleted)
-- Viewing and editing existing resources is always allowed
-- New additions are blocked when over the new limit
-- `PlanSnapshot` on existing periods is never updated — it's an immutable historical record
-- Access control reads `Subscription.Plan`, not `PlanSnapshot`
+**Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 
 ---
 
@@ -346,265 +279,276 @@ public async Task<Result<int>> Handle(CreateStoreCommand request, CancellationTo
 
 ### Access Levels by Status
 
-| Status        | Login | View Data      | Edit Data | Add New | Payment Page      |
-| ------------- | ----- | -------------- | --------- | ------- | ----------------- |
-| **Active**    | ✅    | ✅             | ✅        | ✅      | ✅                |
-| **Overdue**   | ✅    | ✅             | ✅        | ✅      | ✅ (+ warning)    |
-| **Suspended** | ✅    | ✅ (read-only) | ❌        | ❌      | ✅                |
-| **Inactive**  | ✅    | ❌             | ❌        | ❌      | ✅ (payment only) |
+| Status        | Login | View Data      | Edit Data | Add New | Payment Page                                                                     |
+| ------------- | ----- | -------------- | --------- | ------- | -------------------------------------------------------------------------------- |
+| **Active**    | ✅    | ✅             | ✅        | ✅      | ✅                                                                               |
+| **Overdue**   | ✅    | ✅             | ✅        | ✅      | ✅ (+ banner)                                                                    |
+| **Suspended** | ✅    | ✅ (read-only) | ❌        | ❌      | ✅                                                                               |
+| **Inactive**  | ✅    | ❌             | ❌        | ❌      | ⚠️ payment recording is currently SuperAdmin-only — tenants must contact support |
 
 ### Status Lifecycle Timeline
 
 ```
-                Grace (7 days)          Suspension (30 days)
-   PeriodEnd ──────────────────────────────────────────────────→ Inactive
+                Grace (cfg)            Suspension (cfg)
+   PeriodEnd ─────────────────────────────────────────────────→ Inactive
        │                  │                       │                  │
     Active             Overdue                Suspended          Inactive
    (Full)           (Full + banner)          (ReadOnly)       (PaymentOnly)
 ```
 
-**Trial periods skip grace/suspension entirely** — once `PeriodEnd` passes, status goes directly to Inactive.
-
-**CancelAtPeriodEnd** also skips the Overdue→Suspended cycle — once `PeriodEnd` passes, status goes directly to Inactive.
+Trial periods and `CancelAtPeriodEnd` subscriptions skip the Overdue/Suspended windows entirely and become Inactive the day after `PeriodEnd` (status flips when `today > PeriodEnd`).
 
 ### Middleware Flow
 
-`SubscriptionStatusMiddleware` runs for every authenticated tenant request:
+`Api/Middleware/SubscriptionStatusMiddleware.cs` runs for every authenticated tenant request:
 
 ```
 Request
-  │
-  ├─ CORS preflight / favicon? → pass through (no headers, no enforcement)
-  │
+  ├─ CORS preflight / favicon? → pass through
   ├─ Unauthenticated or no TenantId (SuperAdmin)? → pass through
-  │
   ├─ Fetch status from ISubscriptionStatusService (cached)
-  │
-  ├─ Append X-Subscription-* headers to response
-  │
+  ├─ Append X-Subscription-* headers (only when status is available — skipped on cache/DB failure)
   ├─ Whitelisted path? → pass through
-  │
   ├─ Status fetch failed? → 503 Service Unavailable
-  │
   └─ Enforce access policy:
-       ├─ Full       → pass through
-       ├─ ReadOnly   → allow GET/HEAD on read-only paths, block writes (403)
-       └─ PaymentOnly → block all (402 Payment Required)
+       ├─ Full        → next
+       ├─ ReadOnly    → allow GET/HEAD on read-only paths, else 403 (Subscription.Suspended.WriteAttempt)
+       └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)
 ```
 
-**Whitelisted paths** (always accessible regardless of status):
+**Whitelisted paths** (always accessible): `/api/subscriptions/record-payment`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`.
 
-- `/api/subscriptions/record-payment`
-- `/api/users/identity/login`, `/api/users/identity/refresh`, `/api/users/identity/logout`
-- `/api/users/register`, `/api/users/profile`, `/api/users/logout`
-- `/api/admin/impersonation`
-- `/swagger/`
-
-**Read-only paths** (accessible during Suspended status for GET/HEAD):
-
-- `/api/products`, `/api/stores`, `/api/users`
-- `/api/subscriptions`, `/api/tenantcategorysettings`
+**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`.
 
 ### Response Headers
 
 Every authenticated tenant response includes:
 
-| Header                  | Values                                       | Description                       |
-| ----------------------- | -------------------------------------------- | --------------------------------- |
-| `X-Subscription-Status` | `Active`, `Overdue`, `Suspended`, `Inactive` | Current computed status           |
-| `X-Access-Level`        | `Full`, `ReadOnly`, `PaymentOnly`            | Derived access level              |
-| `X-Days-Remaining`      | Integer or absent                            | Days until next status transition |
-| `X-Is-Trial`            | `true` / `false`                             | Whether current period is a trial |
+| Header                  | Values                                          |
+| ----------------------- | ----------------------------------------------- |
+| `X-Subscription-Status` | `Active` / `Overdue` / `Suspended` / `Inactive` |
+| `X-Access-Level`        | `Full` / `ReadOnly` / `PaymentOnly`             |
+| `X-Days-Remaining`      | int (omitted for `Inactive`)                    |
+| `X-Is-Trial`            | `true` / `false`                                |
 
 ---
 
 ## Caching Strategy
 
-`CachedSubscriptionStatusService` uses **HybridCache** (L1 in-process + optional L2 distributed):
+`Infrastructure/Services/Subscriptions/CachedSubscriptionStatusService.cs` uses **HybridCache** (L1 in-memory + optional L2 distributed).
 
-- **Cache key:** `subscription:status:{tenantId}`
-- **TTL:** `min(24 hours, time-until-midnight-UTC)` — ensures date-boundary transitions are picked up
-- **Stampede protection:** HybridCache coalesces concurrent requests for the same key into a single DB fetch
-- **Invalidation:** Event-driven via `SubscriptionStatusChangedEvent` (published on creation, payment, update, cancel, undo-cancellation)
-- **Self-healing:** Midnight-boundary TTL is a safety net for date-based transitions that occur without events
+- **Cache key**: `subscription:status:{tenantId}`
+- **TTL**: `min(24 h, time-until-midnight-UTC)` — guarantees date-boundary transitions are detected even without an event
+- **Stampede protection**: HybridCache coalesces concurrent fetches for the same key
+- **Invalidation**: pure key-based via `cache.RemoveAsync("subscription:status:{tenantId}")`. Triggered by `InvalidateSubscriptionCacheHandler` when `SubscriptionStatusChangedEvent` is published from any state-mutating command (create, payment, update, cancel, undo, change-seat-count). **No cache tags are used for the status entry.** The separate `SubscriptionPlans` list cache uses the `CacheTags.SubscriptionPlans` tag and is invalidated on plan create/update/set-active.
 
-```csharp
-// Cache invalidation flow
-RecordPaymentCommandHandler
-  → dbContext.SaveChangesAsync()
+```text
+RecordPaymentCommandHandler.SaveChangesAsync()
   → statusChangeNotifier.NotifyChangedAsync(tenantId)
     → MediatR publishes SubscriptionStatusChangedEvent
-      → InvalidateSubscriptionCache handler
-        → cache.RemoveAsync("subscription:status:{tenantId}")
+      → cache.RemoveAsync("subscription:status:{tenantId}")
 ```
 
 ---
 
 ## API Endpoints
 
-All endpoints are grouped under `/api/subscriptions`.
+All endpoints under `/api/subscriptions` (subscription management) and `/api/subscriptionplans` (catalog).
 
-### Admin Endpoints (TenantAdmin or SuperAdmin)
+### Subscription endpoints
 
-| Method | Route                | Description                                    | Response                |
-| ------ | -------------------- | ---------------------------------------------- | ----------------------- |
-| GET    | `/tenant/{tenantId}` | Full subscription details + periods + payments | `SubscriptionDetailDto` |
-| GET    | `/usage/{tenantId}`  | Current resource usage vs plan limits          | `UsageInfoDto`          |
+| Method | Route                                  | Auth                            | Description                                                                                                                                                                                                                    |
+| ------ | -------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/subscriptions/tenant/{id}`       | TenantAdmin (own) or SuperAdmin | Full subscription details. **TenantAdmin: `{id}` is silently overridden to caller's tenant** (cannot view other tenants); `Periods` and `CancellationReason` are returned **only for SuperAdmin** (empty/null for TenantAdmin) |
+| GET    | `/api/subscriptions/usage/{id}`        | TenantAdmin (own) or SuperAdmin | Current resource usage vs effective limits. **TenantAdmin: `{id}` is silently overridden to caller's tenant**                                                                                                                  |
+| POST   | `/api/subscriptions`                   | SuperAdmin                      | Create subscription. Creates an **initial trial period only when `IsTrial=true`**; for paid subscriptions the first period is created by the first `RecordPayment` call                                                        |
+| POST   | `/api/subscriptions/record-payment`    | SuperAdmin                      | Record manual payment (standard or supplementary). Self-service tenant payments are not yet exposed                                                                                                                            |
+| POST   | `/api/subscriptions/update`            | SuperAdmin                      | Patch plan / cycle / overrides                                                                                                                                                                                                 |
+| POST   | `/api/subscriptions/change-seat-count` | SuperAdmin                      | Change seat count (cannot drop below active users)                                                                                                                                                                             |
+| POST   | `/api/subscriptions/cancel`            | SuperAdmin                      | Schedule cancel-at-period-end                                                                                                                                                                                                  |
+| POST   | `/api/subscriptions/undo-cancellation` | SuperAdmin                      | Revert pending cancellation                                                                                                                                                                                                    |
 
-- **SuperAdmin:** can query any tenant
-- **TenantAdmin:** restricted to own tenant
+### SubscriptionPlan endpoints (SuperAdmin only)
 
-### Platform Endpoints (SuperAdmin only)
-
-| Method | Route                | Description                         | Response                |
-| ------ | -------------------- | ----------------------------------- | ----------------------- |
-| POST   | `/`                  | Create subscription for a tenant    | `int` (subscription ID) |
-| POST   | `/record-payment`    | Record payment with fair billing    | `int` (payment ID)      |
-| POST   | `/update`            | Change plan and/or billing cycle    | 204 No Content          |
-| POST   | `/cancel`            | Schedule cancellation at period end | 204 No Content          |
-| POST   | `/undo-cancellation` | Revert a pending cancellation       | 204 No Content          |
+| Method | Route                                    | Description                         |
+| ------ | ---------------------------------------- | ----------------------------------- |
+| GET    | `/api/subscriptionplans`                 | List all plans                      |
+| POST   | `/api/subscriptionplans`                 | Create plan                         |
+| PUT    | `/api/subscriptionplans/{id}`            | Update plan                         |
+| POST   | `/api/subscriptionplans/{id}/set-active` | Activate / deactivate (soft-retire) |
 
 ### Command Signatures
 
 ```csharp
-// Create
 public sealed record CreateSubscriptionCommand(
     int TenantId,
-    SubscriptionPlan Plan,
+    int PlanId,
     BillingCycle BillingCycle,
+    int SeatCount,
+    decimal? PricePerSeatOverride,
+    int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
 
-// Record Payment
 public sealed record RecordPaymentCommand(
     int TenantId,
-    decimal Amount,
-    int PeriodCount,            // 1–36 (ignored when IsSupplementary=true)
-    bool IsSupplementary,       // true = no new period, links to existing
+    int PeriodCount,                   // 1–36 (ignored when IsSupplementary=true)
+    bool IsSupplementary,
     PaymentMethod PaymentMethod,
+    decimal? Amount = null,            // required for IsSupplementary; ignored otherwise (auto-computed)
     string? TransactionReference = null,
     string? Notes = null
 ) : ICommand<int>;
 
-// Update Plan/Cycle
 public sealed record UpdateSubscriptionCommand(
     int TenantId,
-    SubscriptionPlan NewPlan,
-    BillingCycle NewBillingCycle
+    int? NewPlanId,
+    BillingCycle? NewBillingCycle,
+    decimal? PricePerSeatOverride,
+    int? ProductLimitOverride,
+    bool ClearPricePerSeatOverride = false,
+    bool ClearProductLimitOverride = false
 ) : ICommand;
 
-// Cancel
-public sealed record CancelSubscriptionCommand(
-    int TenantId,
-    string? Reason = null       // max 1000 chars
-) : ICommand;
-
-// Undo Cancellation
+public sealed record ChangeSeatCountCommand(int TenantId, int NewSeatCount) : ICommand;
+public sealed record CancelSubscriptionCommand(int TenantId, string? Reason = null) : ICommand;
 public sealed record UndoCancellationCommand(int TenantId) : ICommand;
+
+public sealed record CreateSubscriptionPlanCommand(
+    string Name,
+    TenantModules EnabledModules,
+    decimal PricePerSeat,
+    int? DefaultProductLimit
+) : ICommand<int>;
+
+public sealed record UpdateSubscriptionPlanCommand(
+    int Id,
+    string Name,
+    TenantModules EnabledModules,
+    decimal PricePerSeat,
+    int? DefaultProductLimit
+) : ICommand;
+
+public sealed record SetSubscriptionPlanActiveCommand(int Id, bool IsActive) : ICommand;
 ```
 
 ### Response DTOs
 
 ```csharp
-// Full subscription detail (returned by GetSubscriptionByTenant)
-public sealed record SubscriptionDetailDto
+public sealed record PlanInfoDto
 {
-    public required SubscriptionDto Subscription { get; init; }
-    public required List<SubscriptionPeriodDto> Periods { get; init; }
-    public required List<PaymentDto> Payments { get; init; }
-    public required SubscriptionStatus CurrentStatus { get; init; }
-    public required AccessLevel AccessLevel { get; init; }
-    public int? DaysUntilExpiry { get; init; }            // [JsonIgnore WhenWritingNull]
-    public DateOnly? PaidUntilDate { get; init; }          // [JsonIgnore WhenWritingNull]
-    public SubscriptionPeriodDto? CurrentPeriod { get; init; } // [JsonIgnore WhenWritingNull]
-    public required UsageInfo Usage { get; init; }
-    public decimal? StandardPrice { get; init; }           // [JsonIgnore WhenWritingNull]
-    public bool CancelAtPeriodEnd { get; init; }
-    public string? CancellationReason { get; init; }       // [JsonIgnore WhenWritingNull]
+    public required int PlanId { get; init; }
+    public required string PlanName { get; init; }
+    public required TenantModules EnabledModules { get; init; }
+    public required decimal PricePerSeat { get; init; }
 }
 
-// Cached status (used by middleware)
+public sealed record SubscriptionDto
+{
+    public required int Id { get; init; }
+    public required PlanInfoDto Plan { get; init; }
+    public required BillingCycle BillingCycle { get; init; }
+    public required int SeatCount { get; init; }
+    public required decimal EffectivePricePerSeat { get; init; }
+    public int? EffectiveProductLimit { get; init; }
+    public decimal? PricePerSeatOverride { get; init; }
+    public int? ProductLimitOverride { get; init; }
+}
+
+public sealed record SubscriptionPeriodDto
+{
+    public required DateOnly PeriodStart { get; init; }
+    public required DateOnly PeriodEnd { get; init; }
+    public required decimal Amount { get; init; }
+    public required int PlanIdSnapshot { get; init; }
+    public required TenantModules EnabledModulesSnapshot { get; init; }
+    public required int SeatCountSnapshot { get; init; }
+    public required decimal EffectivePricePerSeatSnapshot { get; init; }
+    public required bool IsTrial { get; init; }
+}
+
+public sealed record UsageInfoDto
+{
+    public required int UserCount { get; init; }
+    public required int ProductCount { get; init; }
+    public required int StoreCount { get; init; }
+    public required PlanInfoDto Plan { get; init; }
+    public required SubscriptionLimitsDto Limits { get; init; }
+}
+
 public sealed record SubscriptionStatusDto
 {
     public required SubscriptionStatus Status { get; init; }
     public required AccessLevel AccessLevel { get; init; }
-    public required SubscriptionPlan Plan { get; init; }
+    public PlanInfoDto? Plan { get; init; }
     public int? DaysRemaining { get; init; }
     public bool IsTrial { get; init; }
 }
-```
 
-> **Note:** `Periods` and `Payments` in `SubscriptionDetailDto` are populated in full for SuperAdmin only. TenantAdmin receives a filtered view.
+public sealed record SubscriptionDetailDto
+{
+    public required SubscriptionDto Subscription { get; init; }
+    public required List<SubscriptionPeriodDto> Periods { get; init; }   // SuperAdmin only — empty list for TenantAdmin
+    public required List<PaymentDto> Payments { get; init; }
+    public required SubscriptionStatus CurrentStatus { get; init; }
+    public required AccessLevel AccessLevel { get; init; }
+    public int? DaysUntilExpiry { get; init; }
+    public DateOnly? PaidUntilDate { get; init; }
+    public SubscriptionPeriodDto? CurrentPeriod { get; init; }
+    public required UsageInfoDto Usage { get; init; }
+    public decimal? StandardPrice { get; init; }                          // EffectivePricePerSeat × SeatCount
+    public bool CancelAtPeriodEnd { get; init; }
+    public string? CancellationReason { get; init; }                      // SuperAdmin only
+}
+```
 
 ---
 
 ## Frontend Integration
 
-### Subscription Store
+### State
 
-Signal-based reactive state in `SubscriptionStore`:
+`SubscriptionStore` (`core/state/subscription.store.ts`) — signal-based reactive store fed by the response interceptor. Defaults to a deny-by-default state until the first response arrives.
 
 ```typescript
-// core/state/subscription.store.ts
 @Injectable({ providedIn: "root" })
 export class SubscriptionStore {
-  // Defaults to restrictive state until first API response (deny-by-default)
-  readonly #status = signal<SubscriptionStatus>("Inactive");
-  readonly #accessLevel = signal<AccessLevel>("PaymentOnly");
-  readonly #daysRemaining = signal<number | null>(null);
-  readonly #isTrial = signal(false);
+  readonly status = signal<SubscriptionStatus>("Inactive");
+  readonly accessLevel = signal<AccessLevel>("PaymentOnly");
+  readonly daysRemaining = signal<number | null>(null);
+  readonly isTrial = signal(false);
 
-  // Computed signals
-  readonly isReadOnly = computed(() => this.#accessLevel() === "ReadOnly");
-  readonly isPaymentOnly = computed(() => this.#accessLevel() === "PaymentOnly");
-  readonly canEdit = computed(() => this.#accessLevel() === "Full");
+  readonly isReadOnly = computed(() => this.accessLevel() === "ReadOnly");
+  readonly isPaymentOnly = computed(() => this.accessLevel() === "PaymentOnly");
+  readonly canEdit = computed(() => this.accessLevel() === "Full");
 }
 ```
 
-### HTTP Interceptor
+### Interceptor
 
-`subscriptionStatusInterceptor` reads the middleware headers from every response (including error responses) and updates the store:
-
-```typescript
-// core/interceptors/subscription-status.interceptor.ts
-export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
-  const store = inject(SubscriptionStore);
-  return next(req).pipe(
-    tap({
-      next: (event) => {
-        if (event instanceof HttpResponse) extractSubscriptionHeaders(event, store);
-      },
-      error: (error: HttpErrorResponse) => {
-        extractSubscriptionHeaders(error, store);
-      },
-    }),
-  );
-};
-```
-
-Headers parsed: `X-Subscription-Status`, `X-Access-Level`, `X-Days-Remaining`, `X-Is-Trial`.
+`subscriptionStatusInterceptor` reads `X-Subscription-*` headers from every response (including errors) and updates the store.
 
 ### UI Components
 
-| Component                       | Location                                                         | Purpose                                        |
-| ------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------- |
-| `SubscriptionBanner`            | `core/components/subscription-banner/`                           | Warning banner for Overdue/Suspended status    |
-| `SubscriptionNotifications`     | `core/components/subscription-notifications/`                    | Bell icon with badge                           |
-| `SubscriptionView`              | `features/admin/subscription/subscription-view/`                 | Unified subscription management panel          |
-| `SubscriptionRequiredDirective` | `features/admin/subscription/subscription-required.directive.ts` | Disables form elements in ReadOnly/PaymentOnly |
-| `SubscriptionUtils`             | `features/admin/subscription/subscription.utils.ts`              | Display functions for labels + severity        |
-
-**SubscriptionRequiredDirective** disables interactive elements when the subscription is not active:
+| Component                       | Purpose                                              |
+| ------------------------------- | ---------------------------------------------------- |
+| `SubscriptionBanner`            | Warning banner for `Overdue` / `Suspended`           |
+| `SubscriptionNotifications`     | Bell icon with badge                                 |
+| `SubscriptionView`              | Unified subscription management panel                |
+| `subscription-plans` (platform) | SuperAdmin CRUD for `SubscriptionPlan` catalog       |
+| `SubscriptionRequiredDirective` | Disables form controls when not Full access          |
+| `subscription.utils.ts`         | Severity / label helpers for status & access display |
 
 ```html
-<button pButton label="Kaydet" appSubscriptionRequired (click)="save()"></button>
+<!-- Auto-disabled in ReadOnly / PaymentOnly -->
+<button pButton label="{{ t('common.save') }}" appSubscriptionRequired (click)="save()"></button>
 ```
 
 ---
 
 ## Configuration Reference
 
-Configuration is bound from `appsettings.json` → `SubscriptionOptions`:
+`appsettings.json → Subscription` is bound to `SubscriptionOptions`:
 
 ```json
 {
@@ -612,183 +556,30 @@ Configuration is bound from `appsettings.json` → `SubscriptionOptions`:
     "GracePeriodDays": 7,
     "SuspensionPeriodDays": 30,
     "DefaultTrialDays": 30,
-    "Pricing": {
-      "BasicMonthly": 99.0,
-      "ProMonthly": 299.0,
-      "EnterpriseMonthly": 999.0,
-      "YearlyDiscountPercentage": 15.0
-    },
-    "Basic": {
-      "MaxUsers": 3,
-      "MaxProducts": 100,
-      "MaxStores": 1,
-      "Features": ["BasicReports", "ProductManagement", "StoreManagement"]
-    },
-    "Pro": {
-      "MaxUsers": 10,
-      "MaxProducts": 1000,
-      "MaxStores": 5,
-      "Features": [
-        "BasicReports",
-        "AdvancedReports",
-        "ProductManagement",
-        "StoreManagement",
-        "InventoryTracking",
-        "PurchaseOrders"
-      ]
-    },
-    "Enterprise": {
-      "MaxUsers": -1,
-      "MaxProducts": -1,
-      "MaxStores": -1,
-      "Features": [
-        "BasicReports",
-        "AdvancedReports",
-        "ProductManagement",
-        "StoreManagement",
-        "InventoryTracking",
-        "PurchaseOrders",
-        "CustomIntegrations",
-        "PrioritySupport"
-      ]
-    }
+    "YearlyDiscountPercentage": 15.0
   }
 }
 ```
 
-> `-1` = Unlimited
-
-**Startup validation** (`SubscriptionOptionsValidator`) ensures:
-
-- Grace period: 1–30 days
-- Suspension period: 1–30 days
-- Trial days: 1–60 days
-- Pricing hierarchy: Basic < Pro < Enterprise
-- Features arrays: non-empty
-
----
-
-## Query Patterns
-
-The `ForTenant()` extension is the canonical helper for subscription queries:
-
 ```csharp
-// Subscription-level fields only (no periods loaded)
-await dbContext.Subscriptions
-    .ForTenant(tenantId, PeriodIncludeStrategy.None)
-    .SingleOrDefaultAsync();
+public sealed class SubscriptionOptions
+{
+    public const string SectionName = "Subscription";
 
-// Full detail with all periods + their payments
-await dbContext.Subscriptions
-    .ForTenant(tenantId, PeriodIncludeStrategy.All)
-    .SingleOrDefaultAsync();
+    [Range(1, 30)]  public required int GracePeriodDays      { get; init; }
+    [Range(1, 60)]  public required int SuspensionPeriodDays { get; init; }
+    [Range(1, 90)]  public required int DefaultTrialDays     { get; init; }
+    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 15m;
+}
 ```
 
-**`PeriodIncludeStrategy`** has exactly two modes:
-
-- `None` — subscription-level fields only
-- `All` — all periods + their payments (ordered by PeriodStart ascending)
-
-**Never use `.Take(1)` on period includes** — it can hide the current period when future periods exist.
+> Plan-specific limits and per-seat prices are **NOT** in `appsettings`. They live on the `SubscriptionPlan` rows in the database, edited via the SuperAdmin platform UI at `/platform/subscription-plans`.
 
 ---
 
-## Scenarios & Edge Cases
+## Related Docs
 
-### Trial → First Payment
-
-```
-Day 0:  CreateSubscription(IsTrial=true)           // DefaultTrialDays = 30
-        → Period: 1 Jan – 31 Jan, Amount=0, IsTrial=true
-        (PeriodEnd = today.AddDays(30); 31 inclusive days)
-
-Day 31: Trial expired → Status = Inactive (trials skip grace/suspension)
-
-Day 35: RecordPayment(PeriodCount=1, Amount=99)
-        → Fair billing: no previous paid period → fresh start from today
-        → New Period: 5 Feb – 4 Mar, Amount=99
-```
-
-> **Non-trial creation:** `CreateSubscription(IsTrial=false)` does **not** create an initial period.
-> The subscription starts in Inactive/PaymentOnly state until the first `RecordPayment` call.
-
-### Grace Period Payment (Continuity)
-
-```
-Period: 1 Jan – 31 Jan (GracePeriodEnd = 7 Feb)
-Today: 5 Feb (within grace window)
-
-RecordPayment(PeriodCount=1, Amount=99)
-→ Fair billing: today ≤ GracePeriodEnd → continuity
-→ New Period: 1 Feb – 28 Feb (charges grace days)
-```
-
-### Reactivation After Long Gap
-
-```
-Last paid period: 1 Jan – 30 Jun 2024 (GracePeriodEnd = 7 Jul 2024)
-Today: 20 Jan 2026 (18 months past grace)
-
-RecordPayment(PeriodCount=1, Amount=299)
-→ Fair billing: today > GracePeriodEnd → fresh start
-→ New Period: 20 Jan – 19 Feb 2026
-→ Same Subscription entity — never replaced
-```
-
-### Multi-Period Payment
-
-```
-RecordPayment(PeriodCount=3, Amount=897)
-→ Single Period: 1 Jan – 31 Mar (3 months in one period)
-→ One payment (897₺) linked to this period
-```
-
-### Supplementary Payment (Upgrade)
-
-```
-Period: 1 Jan – 31 Jan, PlanSnapshot=Basic (Payment: 99₺)
-
-Day 15: UpdateSubscription(Plan=Pro) → subscription.Plan changes immediately
-Day 15: RecordPayment(IsSupplementary=true, Amount=200)
-        → Payment linked to existing period (no new period)
-        → Period now has 2 payments: 99₺ + 200₺
-```
-
-### CancelAtPeriodEnd
-
-```
-CancelSubscription(TenantId=50, Reason="Closing business")
-→ subscription.CancelAtPeriodEnd = true
-
-Status timeline:
-  today ≤ PeriodEnd  → Active (full access until period ends)
-  today > PeriodEnd  → Inactive (directly, skips Overdue/Suspended)
-
-Later: RecordPayment(PeriodCount=1) → auto-resets CancelAtPeriodEnd to false
-Later: UndoCancellationCommand     → manually resets without payment
-```
-
-### PaymentOnly (Unpaid Non-Trial Period)
-
-```
-CreateSubscription(IsTrial=false) → Period created with Amount, no payments
-→ Status = Inactive (PaymentOnly)
-→ User can log in but only access payment page
-
-RecordPayment(...) → Payment linked to period
-→ Status = Active
-```
-
----
-
-## Future Considerations
-
-- **Payment Gateway Integration** — Automated billing with Stripe/Paddle; `CancelAtPeriodEnd` already signals the provider to stop renewals
-- **Auto-Renewal Background Job** — Period creation before PeriodEnd, proactive payment reminders
-- **Grace Period Extension** — SuperAdmin ability to extend grace for individual tenants
-- **Usage-Based Billing** — Metered billing alongside base subscription (e.g., per-image AI processing)
-- **Multi-Currency Support** — Currently all amounts are in a single currency; extend `Payment.Amount` with currency code
-- **Invoice Generation** — `Payment.InvoiceUrl` field exists but PDF generation is not yet implemented
-- **Self-Service Plan Changes** — Allow TenantAdmin to upgrade/downgrade via a payment flow (currently SuperAdmin-only)
-- **Webhook Notifications** — Notify external systems on status changes (currently only internal MediatR events)
-- **Redis L2 Cache** — `HybridCache` is Redis-ready; add `AddStackExchangeRedisCache()` for multi-instance deployments
+- [CACHE-SYSTEM.md](CACHE-SYSTEM.md) — cache tags, invalidation patterns
+- [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md) — single-active-session enforcement (relies on `SeatCount`)
+- [IMPERSONATION.md](IMPERSONATION.md) — SuperAdmin impersonation flow
+- [PROJECT-PLAN-REFERENCE.md](PROJECT-PLAN-REFERENCE.md) — system reference index
