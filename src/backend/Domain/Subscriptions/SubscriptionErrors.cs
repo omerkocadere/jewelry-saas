@@ -33,6 +33,11 @@ public static class SubscriptionErrors
         "No existing billing period found to attach a supplementary payment to."
     );
 
+    public static readonly Error SupplementaryAmountRequired = Error.Validation(
+        "Subscription.Payment.SupplementaryAmountRequired",
+        "Supplementary payments must specify an explicit amount."
+    );
+
     public static readonly Error NotScheduledForCancellation = Error.Conflict(
         "Subscription.UndoCancellation.NotScheduledForCancellation",
         "Subscription is not scheduled for cancellation. Only subscriptions marked for cancellation at period end can have the cancellation undone."
@@ -43,26 +48,26 @@ public static class SubscriptionErrors
         "You are not authorized to view this subscription's details."
     );
 
-    public static Error UserLimitReached(int current, int max) =>
+    public static Error SeatLimitReached(int current, int seatCount) =>
         Error.Forbidden(
-            "Subscription.Limit.UsersReached",
-            "User limit reached ({0}/{1}). Upgrade your plan to add more users.",
+            "Subscription.Limit.SeatsReached",
+            "Seat limit reached ({0}/{1}). Increase your seat count to add more users.",
             current,
-            max
+            seatCount
         );
 
-    public static Error StoreLimitReached(int current, int max) =>
-        Error.Forbidden(
-            "Subscription.Limit.StoresReached",
-            "Store limit reached ({0}/{1}). Upgrade your plan to add more stores.",
-            current,
-            max
+    public static Error SeatCountBelowActiveUsers(int activeUsers, int requestedSeats) =>
+        Error.Validation(
+            "Subscription.Seats.BelowActiveUsers",
+            "Cannot reduce seats to {1}: {0} users are currently active. Deactivate users first.",
+            activeUsers,
+            requestedSeats
         );
 
     public static Error ProductLimitReached(int current, int max) =>
         Error.Forbidden(
             "Subscription.Limit.ProductsReached",
-            "Product limit reached ({0}/{1}). Upgrade your plan to add more products.",
+            "Product limit reached ({0}/{1}). Contact support to increase your product cap.",
             current,
             max
         );

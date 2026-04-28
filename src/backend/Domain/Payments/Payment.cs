@@ -14,7 +14,7 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>
-    /// Amount paid (in USD).
+    /// Amount paid (in TRY). Matches the billing currency used by <c>SubscriptionPlan.PricePerSeat</c>.
     /// </summary>
     public decimal Amount { get; set; }
 
@@ -47,7 +47,9 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Foreign key to the subscription period this payment belongs to.
-    /// Null for standalone payments (legacy data).
+    /// Standard and supplementary payments are always linked to a period; the FK is
+    /// kept nullable for forward-compatibility with future flows (e.g. unallocated
+    /// credits, refunds) that may record a payment before period assignment.
     /// </summary>
     public int? SubscriptionPeriodId { get; set; }
 

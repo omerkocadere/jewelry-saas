@@ -36,10 +36,19 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     public decimal Amount { get; set; }
 
     /// <summary>
-    /// Snapshot of subscription plan at period creation.
-    /// Preserved even if plan changes mid-period.
+    /// Snapshot of the plan's ID at the moment this period was created.
+    /// Preserved even if the subscription's plan or overrides change mid-period.
     /// </summary>
-    public SubscriptionPlan PlanSnapshot { get; set; }
+    public int PlanIdSnapshot { get; set; }
+
+    /// <summary>Snapshot of the modules enabled when this period was created.</summary>
+    public TenantModules EnabledModulesSnapshot { get; set; }
+
+    /// <summary>Snapshot of seat count when this period was created.</summary>
+    public int SeatCountSnapshot { get; set; }
+
+    /// <summary>Snapshot of the effective per-seat price (override ?? plan default) when this period was created.</summary>
+    public decimal EffectivePricePerSeatSnapshot { get; set; }
 
     /// <summary>
     /// Indicates if this period is a free trial (Amount = 0).
