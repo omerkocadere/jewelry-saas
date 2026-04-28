@@ -11,7 +11,7 @@ public sealed class CreateSubscriptionPlanCommandValidator : AbstractValidator<C
             .WithName(localizer["PropertyName.Name"]);
 
         RuleFor(x => x.PricePerSeat)
-            .GreaterThanOrEqualTo(0m)
+            .GreaterThan(0m)
             .WithMessage(localizer["Validation.Subscription.Price.Invalid"])
             .WithName(localizer["PropertyName.PricePerSeat"]);
 

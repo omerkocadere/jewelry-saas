@@ -44,9 +44,9 @@ public sealed class SubscriptionPlans : EndpointGroupBase
     }
 
     [EndpointSummary("List all subscription plans")]
-    private static async Task<IResult> GetAll(IMediator mediator)
+    private static async Task<IResult> GetAll(IMediator mediator, bool activeOnly = false)
     {
-        var result = await mediator.Send(new GetAllSubscriptionPlansQuery());
+        var result = await mediator.Send(new GetAllSubscriptionPlansQuery(activeOnly));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

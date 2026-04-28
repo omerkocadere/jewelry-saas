@@ -3,11 +3,14 @@ using KuyumSmart.Application.SubscriptionPlans.Common;
 namespace KuyumSmart.Application.SubscriptionPlans.GetAll;
 
 /// <summary>
-/// SuperAdmin-facing list of subscription plans (active and inactive).
+/// SuperAdmin-facing list of subscription plans.
 /// </summary>
-public sealed record GetAllSubscriptionPlansQuery : IQuery<IReadOnlyList<SubscriptionPlanDto>>, ICacheableQuery
+/// <param name="ActiveOnly">When true, returns only active plans (e.g. for dropdowns). Default: false (all plans).</param>
+public sealed record GetAllSubscriptionPlansQuery(bool ActiveOnly = false)
+    : IQuery<IReadOnlyList<SubscriptionPlanDto>>,
+        ICacheableQuery
 {
-    string ICacheableQuery.CacheKey => "subscription-plans:all";
+    string ICacheableQuery.CacheKey => ActiveOnly ? "subscription-plans:active" : "subscription-plans:all";
     TimeSpan? ICacheableQuery.Expiration => TimeSpan.FromHours(1);
     IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.SubscriptionPlans];
 }
@@ -22,6 +25,7 @@ internal sealed class GetAllSubscriptionPlansQueryHandler(IApplicationDbContext 
     {
         var plans = await dbContext
             .SubscriptionPlans.AsNoTracking()
+            .WhereIf(request.ActiveOnly, p => p.IsActive)
             .OrderByDescending(p => p.IsActive)
             .ThenBy(p => p.PricePerSeat)
             .Select(p => new SubscriptionPlanDto

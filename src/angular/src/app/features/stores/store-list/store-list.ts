@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { StoreDto, StoresClient, SubscriptionsClient } from '@core/api/api-client';
+import { Component, inject, signal } from '@angular/core';
+import { StoreDto, StoresClient } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
@@ -33,7 +32,6 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
 export class StoreList {
   private readonly api = inject(StoresClient);
   readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly lookupService = inject(LookupDataService);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
@@ -45,15 +43,6 @@ export class StoreList {
   // Use cached stores from lookup service
   readonly stores = this.lookupService.stores;
   readonly loading = this.lookupService.storesLoading;
-
-  // Usage resource
-  protected readonly usageResource = rxResource({
-    stream: () => this.subscriptionsClient.getUsage(0),
-  });
-
-  readonly usage = computed(() =>
-    this.usageResource.hasValue() ? this.usageResource.value() : undefined,
-  );
 
   openCreateDialog(): void {
     this.selectedStore.set(null);
@@ -69,14 +58,12 @@ export class StoreList {
     this.confirmationHelper.confirmDelete(() => this.api.deleteStore(store.id), {
       message: this.t('storeList.confirmDelete', { name: store.name }),
       onSuccess: () => {
-        this.usageResource.reload();
         this.lookupService.refresh();
       },
     });
   }
 
   onDialogSaved(): void {
-    this.usageResource.reload();
     this.lookupService.refresh();
   }
 }

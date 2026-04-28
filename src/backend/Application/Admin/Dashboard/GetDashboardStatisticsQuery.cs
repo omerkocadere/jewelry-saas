@@ -23,13 +23,14 @@ internal sealed class GetDashboardStatisticsQueryHandler(
     IOptions<SubscriptionOptions> subscriptionOptions
 ) : IQueryHandler<GetDashboardStatisticsQuery, DashboardStatisticsDto>
 {
-    private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
+    private static readonly CultureInfo TurkishCulture = new("tr-TR");
 
     public async Task<Result<DashboardStatisticsDto>> Handle(
         GetDashboardStatisticsQuery request,
         CancellationToken cancellationToken
     )
     {
+        var suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
         var now = timeProvider.GetUtcNow();
         var sevenDaysAgo = now.AddDays(-7);
         var thirtyDaysAgo = now.AddDays(-30);
@@ -50,9 +51,9 @@ internal sealed class GetDashboardStatisticsQueryHandler(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(s => !s.IsDeleted, cancellationToken);
+        var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(cancellationToken);
 
-        var totalProducts = await dbContext.Products.AsNoTracking().CountAsync(p => !p.IsDeleted, cancellationToken);
+        var totalProducts = await dbContext.Products.AsNoTracking().CountAsync(cancellationToken);
 
         // User statistics from UserManager
         var totalUsers = await userStatistics.CountAllUsersAsync(cancellationToken);
@@ -65,7 +66,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
 
         var today = DateOnly.FromDateTime(now.DateTime);
 
-        // Load active subscriptions with their periods AND payments (domain entities).
+        // Load subscriptions with their periods AND payments (domain entities).
         // GetStatusSnapshot checks currentPeriod.Payments.Count — Payments must be included
         // or all non-trial paid subscriptions will appear Inactive.
         var subscriptions = await dbContext
@@ -75,54 +76,28 @@ internal sealed class GetDashboardStatisticsQueryHandler(
                 .ThenInclude(p => p.Payments)
             .ToListAsync(cancellationToken);
 
-        var activeCount = 0;
-        var overdueCount = 0;
-        var suspendedCount = 0;
-        var inactiveCount = 0;
-
-        var planCounts = new Dictionary<int, (string Name, int Count)>();
-
-        foreach (var subscription in subscriptions)
-        {
-            if (subscription.Plan is { } plan)
+        // Plan distribution — group in-memory over already-loaded entities
+        var planCountsDto = subscriptions
+            .Where(s => s.Plan is not null)
+            .GroupBy(s => new { s.Plan!.Id, s.Plan!.Name })
+            .Select(g => new PlanCountDto
             {
-                if (planCounts.TryGetValue(plan.Id, out var entry))
-                    planCounts[plan.Id] = (entry.Name, entry.Count + 1);
-                else
-                    planCounts[plan.Id] = (plan.Name, 1);
-            }
-
-            // Use domain method for status calculation (DRY - single source of truth)
-            var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, today);
-            var status = snapshot.Status;
-
-            // Count by status
-            switch (status)
-            {
-                case SubscriptionStatus.Active:
-                    activeCount++;
-                    break;
-                case SubscriptionStatus.Overdue:
-                    overdueCount++;
-                    break;
-                case SubscriptionStatus.Suspended:
-                    suspendedCount++;
-                    break;
-                case SubscriptionStatus.Inactive:
-                    inactiveCount++;
-                    break;
-            }
-        }
-
-        var planCountsDto = planCounts
-            .Select(kvp => new PlanCountDto
-            {
-                PlanId = kvp.Key,
-                PlanName = kvp.Value.Name,
-                Count = kvp.Value.Count,
+                PlanId = g.Key.Id,
+                PlanName = g.Key.Name,
+                Count = g.Count(),
             })
             .OrderBy(p => p.PlanName)
             .ToList();
+
+        // Status distribution — use domain method as single source of truth
+        var statusCounts = subscriptions
+            .GroupBy(s => s.GetStatusSnapshot(suspensionPeriodDays, today).Status)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        var activeCount = statusCounts.GetValueOrDefault(SubscriptionStatus.Active);
+        var overdueCount = statusCounts.GetValueOrDefault(SubscriptionStatus.Overdue);
+        var suspendedCount = statusCounts.GetValueOrDefault(SubscriptionStatus.Suspended);
+        var inactiveCount = statusCounts.GetValueOrDefault(SubscriptionStatus.Inactive);
 
         // ============================================================
         // Monthly Chart Data (last 12 months)
@@ -130,8 +105,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
 
         var monthlyTenantData = await dbContext
             .Tenants.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(t => !t.IsDeleted && t.Created >= twelveMonthsAgo)
+            .Where(t => t.Created >= twelveMonthsAgo)
             .GroupBy(t => new { t.Created.Year, t.Created.Month })
             .Select(g => new
             {
@@ -154,8 +128,6 @@ internal sealed class GetDashboardStatisticsQueryHandler(
 
         var recentTenantIds = await dbContext
             .Tenants.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(t => !t.IsDeleted)
             .OrderByDescending(t => t.Created)
             .Take(5)
             .Select(t => new
@@ -163,7 +135,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
                 t.Id,
                 t.Name,
                 t.Created,
-                StoreCount = t.Stores.Count(s => !s.IsDeleted),
+                StoreCount = t.Stores.Count,
             })
             .ToListAsync(cancellationToken);
 
@@ -213,18 +185,18 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         DateTimeOffset now
     )
     {
-        var turkishCulture = new CultureInfo("tr-TR");
         List<MonthlyStatDto> result = [];
 
         for (int i = 11; i >= 0; i--)
         {
             var date = now.AddMonths(-i);
-            var year = date.Year;
-            var month = date.Month;
-
-            data.TryGetValue((year, month), out var count);
-
-            result.Add(new MonthlyStatDto { Month = date.ToString("MMM yyyy", turkishCulture), Count = count });
+            result.Add(
+                new MonthlyStatDto
+                {
+                    Month = date.ToString("MMM yyyy", TurkishCulture),
+                    Count = data.GetValueOrDefault((date.Year, date.Month)),
+                }
+            );
         }
 
         return result;

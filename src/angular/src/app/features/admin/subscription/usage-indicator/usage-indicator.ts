@@ -1,7 +1,7 @@
-import { Component, input, computed } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { ProgressBar } from 'primeng/progressbar';
 import { Message } from 'primeng/message';
+import { ProgressBar } from 'primeng/progressbar';
 
 /**
  * Usage Indicator Component
@@ -21,29 +21,30 @@ export class UsageIndicator {
   protected readonly t = injectT();
 
   // Input signals (Angular 21 pattern)
+  // limit: null/undefined => unlimited (matches backend `productLimit: int?` semantics)
   readonly label = input.required<string>();
   readonly current = input.required<number>();
-  readonly limit = input.required<number>();
+  readonly limit = input<number | null | undefined>(undefined);
   readonly unit = input<string>('');
+
+  readonly isUnlimited = computed(() => this.limit() == null);
 
   // Computed values
   readonly percentage = computed(() => {
     const limit = this.limit();
-    if (limit === -1) return 0; // Unlimited
+    if (limit == null) return 0;
     if (limit === 0) return 100;
     return Math.min(100, (this.current() / limit) * 100);
   });
 
-  readonly isUnlimited = computed(() => this.limit() === -1);
-
   readonly isOverLimit = computed(() => {
     const limit = this.limit();
-    return limit !== -1 && this.current() > limit;
+    return limit != null && this.current() > limit;
   });
 
   readonly isAtLimit = computed(() => {
     const limit = this.limit();
-    return limit !== -1 && this.current() === limit;
+    return limit != null && this.current() === limit;
   });
 
   readonly isNearLimit = computed(() => {
@@ -68,15 +69,17 @@ export class UsageIndicator {
     if (this.isUnlimited()) {
       return '';
     }
+    const limit = this.limit();
+    if (limit == null) return '';
     if (this.isOverLimit()) {
-      const excess = this.current() - this.limit();
+      const excess = this.current() - limit;
       return this.t('usage.overLimit', { excess, unit: this.unit() });
     }
     if (this.isAtLimit()) {
       return this.t('usage.atLimit', { unit: this.unit() });
     }
     if (this.isNearLimit()) {
-      const remaining = this.limit() - this.current();
+      const remaining = limit - this.current();
       return this.t('usage.nearLimit', { remaining, unit: this.unit() });
     }
     return '';
@@ -86,6 +89,6 @@ export class UsageIndicator {
     if (this.isUnlimited()) {
       return `${this.current()} ${this.unit()}`;
     }
-    return `${this.current()} / ${this.limit()} ${this.unit()}`;
+    return `${this.current()} / ${this.limit()} ${this.unit()}`.trim();
   });
 }

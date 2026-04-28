@@ -11,7 +11,6 @@ import {
 import { injectT } from '@core/i18n';
 import {
   getAccessLevelDisplay,
-  getSubscriptionPlanDisplay,
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
 import {
@@ -190,43 +189,27 @@ export class Dashboard {
     ];
   });
 
-  // Subscription plan distribution cards
+  // Subscription plan distribution cards (dynamic — driven by DB-managed plans)
   readonly planCards = computed<SummaryCardData[]>(() => {
     const stats = this.stats();
     if (!stats) return [];
 
-    const total = stats.basicPlanCount + stats.proPlanCount + stats.enterprisePlanCount;
+    const planCounts = stats.planCounts ?? [];
+    const total = planCounts.reduce((sum, p) => sum + p.count, 0);
     if (total === 0) return [];
 
-    return [
-      {
-        title: `${getSubscriptionPlanDisplay(this.t, 'Basic').label}`,
-        value: stats.basicPlanCount,
-        subtitle: this.t('dashboard.distribution', {
-          percent: total > 0 ? Math.round((stats.basicPlanCount / total) * 100) : 0,
-        }),
-        icon: 'pi-shield',
-        iconColor: 'slate',
-      },
-      {
-        title: `${getSubscriptionPlanDisplay(this.t, 'Pro').label}`,
-        value: stats.proPlanCount,
-        subtitle: this.t('dashboard.distribution', {
-          percent: total > 0 ? Math.round((stats.proPlanCount / total) * 100) : 0,
-        }),
-        icon: 'pi-star',
-        iconColor: 'pink',
-      },
-      {
-        title: `${getSubscriptionPlanDisplay(this.t, 'Enterprise').label}`,
-        value: stats.enterprisePlanCount,
-        subtitle: this.t('dashboard.distribution', {
-          percent: total > 0 ? Math.round((stats.enterprisePlanCount / total) * 100) : 0,
-        }),
-        icon: 'pi-crown',
-        iconColor: 'indigo',
-      },
-    ];
+    // Rotate through a small palette of icon colors for variety
+    const palette: SummaryCardData['iconColor'][] = ['slate', 'pink', 'indigo', 'teal', 'amber'];
+
+    return planCounts.map((p, idx) => ({
+      title: p.planName,
+      value: p.count,
+      subtitle: this.t('dashboard.distribution', {
+        percent: Math.round((p.count / total) * 100),
+      }),
+      icon: 'pi-shield',
+      iconColor: palette[idx % palette.length],
+    }));
   });
 
   readonly haremCurrencies = computed<CurrencyCardData[]>(() => {

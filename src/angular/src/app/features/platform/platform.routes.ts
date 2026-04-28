@@ -33,5 +33,11 @@ export const platformRoutes: Routes = [
       import('./users/platform-user-management').then((m) => m.PlatformUserManagement),
     title: 'platformUsers',
   },
+  {
+    path: 'subscription-plans',
+    loadComponent: () =>
+      import('./subscription-plans/subscription-plans').then((m) => m.SubscriptionPlans),
+    title: 'subscriptionPlans',
+  },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 ];

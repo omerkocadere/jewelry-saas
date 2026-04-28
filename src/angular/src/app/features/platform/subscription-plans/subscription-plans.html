@@ -1,0 +1,202 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('plans.title')" [subtitle]="t('plans.subtitle')">
+    <ng-template #actions>
+      <p-button [label]="t('plans.create')" icon="pi pi-plus" (onClick)="openCreate()" />
+    </ng-template>
+  </app-page-header>
+
+  @if (plansResource.isLoading() && !plansResource.value()) {
+    <p-card>
+      <div class="flex flex-col gap-3">
+        @for (_ of [1, 2, 3, 4]; track $index) {
+          <p-skeleton height="2.5rem" />
+        }
+      </div>
+    </p-card>
+  }
+
+  @if (plansResource.value()) {
+    <p-card>
+      <p-table
+        [value]="plans()"
+        [tableStyle]="{ 'min-width': '60rem' }"
+        [rowHover]="true"
+        size="small"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" style="width: 3rem" class="text-center">#</th>
+            <th scope="col">{{ t('plans.columnName') }}</th>
+            <th scope="col">{{ t('plans.columnModules') }}</th>
+            <th scope="col" style="width: 12rem" class="text-right">
+              {{ t('plans.columnPricePerSeat') }}
+            </th>
+            <th scope="col" style="width: 12rem" class="text-right">
+              {{ t('plans.columnProductLimit') }}
+            </th>
+            <th scope="col" style="width: 8rem" class="text-center">
+              {{ t('plans.columnStatus') }}
+            </th>
+            <th scope="col" style="width: 10rem" class="text-center">
+              {{ t('plans.columnActions') }}
+            </th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-plan let-rowIndex="rowIndex">
+          <tr>
+            <td class="text-center text-muted-color">{{ rowIndex + 1 }}</td>
+            <td class="font-semibold">{{ plan.name }}</td>
+            <td>
+              <div class="flex flex-wrap gap-1">
+                @for (mod of formatModules(plan.enabledModules); track mod) {
+                  <p-tag [value]="t('plans.module.' + mod)" severity="info" />
+                }
+              </div>
+            </td>
+            <td class="text-right font-mono">{{ plan.pricePerSeat | currency: 'USD' }}</td>
+            <td class="text-right font-mono">
+              @if (plan.defaultProductLimit === null || plan.defaultProductLimit === undefined) {
+                <span class="text-muted-color">{{ t('plans.unlimited') }}</span>
+              } @else {
+                {{ plan.defaultProductLimit }}
+              }
+            </td>
+            <td class="text-center">
+              @if (plan.isActive) {
+                <p-tag [value]="t('plans.active')" severity="success" icon="pi pi-check" />
+              } @else {
+                <p-tag [value]="t('plans.inactive')" severity="secondary" icon="pi pi-ban" />
+              }
+            </td>
+            <td class="text-center">
+              <div class="flex justify-center gap-1">
+                <p-button
+                  icon="pi pi-pencil"
+                  [text]="true"
+                  [raised]="true"
+                  size="small"
+                  severity="secondary"
+                  [pTooltip]="t('plans.edit')"
+                  tooltipPosition="left"
+                  (onClick)="openEdit(plan)"
+                />
+                <p-button
+                  [icon]="plan.isActive ? 'pi pi-ban' : 'pi pi-check-circle'"
+                  [text]="true"
+                  [raised]="true"
+                  size="small"
+                  [severity]="plan.isActive ? 'warn' : 'success'"
+                  [pTooltip]="t(plan.isActive ? 'plans.deactivate' : 'plans.activate')"
+                  tooltipPosition="left"
+                  (onClick)="toggleActive(plan)"
+                />
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="7" class="text-center py-8">
+              <div class="flex flex-col items-center gap-2 text-muted-color">
+                <i class="pi pi-inbox text-4xl"></i>
+                <span>{{ t('plans.empty') }}</span>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>
+
+<p-dialog
+  [visible]="dialogVisible()"
+  (visibleChange)="!$event && closeDialog()"
+  [modal]="true"
+  [closable]="!submitting()"
+  [draggable]="false"
+  [resizable]="false"
+  styleClass="w-full max-w-2xl"
+  [header]="t(editingId() === null ? 'plans.dialogCreateTitle' : 'plans.dialogEditTitle')"
+>
+  <form [formGroup]="form" class="flex flex-col gap-5 pt-2" (ngSubmit)="save()">
+    <div class="flex flex-col gap-1">
+      <p-floatlabel variant="on">
+        <input id="name" pInputText formControlName="name" class="w-full" autocomplete="off" />
+        <label for="name">{{ t('plans.fieldName') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="name" [label]="t('plans.fieldName')" />
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="flex flex-col gap-1">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            inputId="pricePerSeat"
+            formControlName="pricePerSeat"
+            mode="currency"
+            currency="USD"
+            locale="en-US"
+            [min]="1"
+            [minFractionDigits]="2"
+            class="w-full"
+          />
+          <label for="pricePerSeat">{{ t('plans.fieldPricePerSeat') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="pricePerSeat" [label]="t('plans.fieldPricePerSeat')" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            inputId="defaultProductLimit"
+            formControlName="defaultProductLimit"
+            [min]="1"
+            [showClear]="true"
+            class="w-full"
+          />
+          <label for="defaultProductLimit">{{ t('plans.fieldProductLimit') }}</label>
+        </p-floatlabel>
+        <small class="text-muted-color">{{ t('plans.productLimitHint') }}</small>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <span class="font-semibold">{{ t('plans.modulesLabel') }}</span>
+      <div class="flex flex-wrap gap-3 p-3 bg-surface-50 rounded-lg" formGroupName="modules">
+        <div class="flex items-center gap-2 px-3 py-2 bg-primary-100 rounded">
+          <i class="pi pi-check text-primary"></i>
+          <span class="font-medium">{{ t('plans.module.Core') }}</span>
+          <small class="text-muted-color">({{ t('plans.coreAlwaysIncluded') }})</small>
+        </div>
+        @for (mod of optionalModules; track mod) {
+          <div class="flex items-center gap-2 px-3 py-2 bg-white border border-surface-200 rounded">
+            <p-checkbox [inputId]="'mod-' + mod" [formControlName]="mod" [binary]="true" />
+            <label [for]="'mod-' + mod" class="cursor-pointer">{{
+              t('plans.module.' + mod)
+            }}</label>
+          </div>
+        }
+      </div>
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <p-button
+      [label]="t('common.cancel')"
+      severity="secondary"
+      variant="outlined"
+      [disabled]="submitting()"
+      (onClick)="closeDialog()"
+    />
+    <p-button
+      [label]="t('common.save')"
+      icon="pi pi-check"
+      [loading]="submitting()"
+      [disabled]="submitting()"
+      (onClick)="save()"
+    />
+  </ng-template>
+</p-dialog>

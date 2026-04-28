@@ -12,15 +12,13 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  StoresClient,
   CreateStoreCommand,
   StoreDto,
+  StoresClient,
   UpdateStoreCommand,
-  UsageInfoDto,
 } from '@core/api/api-client';
-import { ToastHelper } from '@core/services';
 import { injectT } from '@core/i18n';
-import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { ToastHelper } from '@core/services';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -43,7 +41,6 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     InputTextModule,
     TextareaModule,
     CheckboxModule,
-    UsageIndicator,
     FieldErrors,
   ],
   templateUrl: './store-form-dialog.html',
@@ -58,7 +55,6 @@ export class StoreFormDialog {
   // Inputs/Outputs
   visible = model.required<boolean>();
   store = input<StoreDto | null>(null);
-  usage = input<UsageInfoDto | null>(null);
   saved = output<void>();
 
   // State
@@ -70,15 +66,7 @@ export class StoreFormDialog {
     this.isEditMode() ? this.t('storeForm.editTitle') : this.t('storeForm.createTitle'),
   );
 
-  readonly submitEnabled = computed(() => {
-    if (this.isEditMode()) return true; // Edit mode always allowed
-    const usageData = this.usage();
-    if (!usageData) return true; // Loading state - allow
-    if (usageData.limits.maxStores === -1) return true; // Unlimited
-    return usageData.storeCount < usageData.limits.maxStores;
-  });
-
-  readonly saveDisabled = computed(() => this.loading() || !this.submitEnabled());
+  readonly saveDisabled = computed(() => this.loading());
 
   // Form
   readonly storeForm = this.fb.group({

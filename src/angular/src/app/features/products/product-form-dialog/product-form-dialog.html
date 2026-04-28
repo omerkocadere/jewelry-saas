@@ -18,7 +18,7 @@
       <app-usage-indicator
         [label]="t('productForm.usageLabel')"
         [current]="usage.productCount"
-        [limit]="usage.limits.maxProducts"
+        [limit]="usage.limits.productLimit"
         [unit]="t('productForm.usageUnit')"
       />
     </div>
@@ -496,7 +496,10 @@
             class="w-full font-mono"
             [placeholder]="t('productForm.codePlaceholder')"
           />
-          <label for="code">{{ t('productForm.code') }} <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label>
+          <label for="code"
+            >{{ t('productForm.code') }}
+            <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label
+          >
         </p-floatlabel>
         <app-field-errors for="code" [label]="t('productForm.code')" />
       </div>
@@ -512,7 +515,10 @@
             maxlength="50"
             [placeholder]="t('productForm.customBarcodePlaceholder')"
           />
-          <label for="customBarcode">{{ t('productForm.customBarcode') }} <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label>
+          <label for="customBarcode"
+            >{{ t('productForm.customBarcode') }}
+            <span class="text-xs text-surface-400">({{ t('common.optional') }})</span></label
+          >
         </p-floatlabel>
         <app-field-errors for="customBarcode" [label]="t('productForm.customBarcode')" />
       </div>
@@ -540,7 +546,7 @@
       <p-message icon="pi pi-minus-circle" severity="error">
         <strong>{{ t('productForm.limitReached') }}</strong> {{ t('common.current') }}:
         {{ usageData.productCount }} /
-        {{ usageData.limits.maxProducts }}
+        {{ usageData.limits.productLimit }}
       </p-message>
     }
 
