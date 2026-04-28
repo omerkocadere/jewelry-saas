@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260428030947_InitialCreate")]
+    [Migration("20260428131604_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -703,6 +703,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("MonthlyDiscountSnapshot")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date");
 
@@ -757,12 +763,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("MonthlyDiscount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<int>("PlanId")
                         .HasColumnType("int");
-
-                    b.Property<decimal?>("PricePerSeatOverride")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("ProductLimitOverride")
                         .HasColumnType("int");
