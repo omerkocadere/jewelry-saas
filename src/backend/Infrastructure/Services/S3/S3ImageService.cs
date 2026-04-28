@@ -136,7 +136,7 @@ public partial class S3ImageService(
         catch (Exception ex)
         {
             LogImageProcessingFailed(ex, productId);
-            return Result.Failure<string>(S3ImageErrors.ProcessingFailed);
+            return Result.Failure<string>(Error.Failure("Image.Process.Failed", ex.ToString()));
         }
     }
 
