@@ -58,7 +58,14 @@ public sealed class CreateSubscriptionCommandHandler(
             : Subscription.Create(request.TenantId, plan, request.BillingCycle, today, request.SeatCount);
 
         if (request.MonthlyDiscount.HasValue || request.ProductLimitOverride.HasValue)
-            subscription.SetMonthlyDiscountAndProductLimit(request.MonthlyDiscount ?? 0m, request.ProductLimitOverride);
+        {
+            var discount = request.MonthlyDiscount ?? 0m;
+            var grossMonthly = request.SeatCount * plan.PricePerSeat;
+            if (discount > grossMonthly)
+                return Result.Failure<int>(SubscriptionErrors.DiscountExceedsGross(discount, grossMonthly));
+
+            subscription.SetMonthlyDiscountAndProductLimit(discount, request.ProductLimitOverride);
+        }
 
         dbContext.Subscriptions.Add(subscription);
 
