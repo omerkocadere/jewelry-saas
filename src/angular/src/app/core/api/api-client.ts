@@ -6922,7 +6922,7 @@ export interface CreateSubscriptionCommand {
     planId: number;
     billingCycle: BillingCycle;
     seatCount: number;
-    pricePerSeatOverride: number | null;
+    monthlyDiscount: number | null;
     productLimitOverride: number | null;
     isTrial: boolean;
 
@@ -7481,7 +7481,7 @@ export interface SubscriptionDetailDto {
     seatCount: number;
     effectivePricePerSeat: number;
     effectiveProductLimit?: number | null;
-    pricePerSeatOverride?: number | null;
+    monthlyDiscount: number;
     productLimitOverride?: number | null;
     periods: SubscriptionPeriodDto[];
     payments: PaymentDto[];
@@ -7492,6 +7492,7 @@ export interface SubscriptionDetailDto {
     currentPeriod?: SubscriptionPeriodDto | null;
     usage: UsageInfoDto;
     standardPrice?: number | null;
+    monthlyNet?: number | null;
     cancelAtPeriodEnd: boolean;
     cancellationReason?: string | null;
 
@@ -7513,6 +7514,7 @@ export interface SubscriptionPeriodDto {
     enabledModulesSnapshot: string;
     seatCountSnapshot: number;
     effectivePricePerSeatSnapshot: number;
+    monthlyDiscountSnapshot: number;
     isTrial: boolean;
 
     [key: string]: any;
@@ -7653,7 +7655,8 @@ export interface UpdateSubscriptionCommand {
     tenantId: number;
     newPlanId: number | null;
     newBillingCycle: BillingCycle | null;
-    pricePerSeatOverride: number | null;
+    newSeatCount: number | null;
+    monthlyDiscount: number | null;
     productLimitOverride: number | null;
 
     [key: string]: any;

@@ -14,7 +14,6 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import {
   BillingCycle,
   CancelSubscriptionCommand,
-  ChangeSeatCountCommand,
   CreateSubscriptionCommand,
   PaymentMethod,
   RecordPaymentCommand,
@@ -227,7 +226,8 @@ export class SubscriptionView {
       seatCount: sub.seatCount ?? 0,
       effectivePricePerSeat: sub.effectivePricePerSeat ?? 0,
       effectiveProductLimit: sub.effectiveProductLimit ?? null,
-      pricePerSeatOverride: sub.pricePerSeatOverride ?? null,
+      monthlyDiscount: sub.monthlyDiscount ?? 0,
+      monthlyNet: sub.monthlyNet ?? null,
       productLimitOverride: sub.productLimitOverride ?? null,
       periods:
         sub.periods?.map((p) => {
@@ -251,7 +251,7 @@ export class SubscriptionView {
     billingCycle: ['Monthly' as BillingCycle, Validators.required],
     seatCount: [1, [Validators.required, Validators.min(1)]],
     isTrial: [true],
-    pricePerSeatOverride: [null as number | null],
+    monthlyDiscount: [0, [Validators.min(0)]],
     productLimitOverride: [null as number | null],
   });
 
@@ -267,12 +267,9 @@ export class SubscriptionView {
   editForm = this.fb.group({
     newPlanId: [null as number | null],
     newBillingCycle: [null as BillingCycle | null],
-    pricePerSeatOverride: [null as number | null],
-    productLimitOverride: [null as number | null],
-  });
-
-  seatForm = this.fb.group({
     newSeatCount: [1, [Validators.required, Validators.min(1)]],
+    monthlyDiscount: [0, [Validators.min(0)]],
+    productLimitOverride: [null as number | null],
   });
 
   // Options - Labels from utils (single source of truth)
@@ -318,6 +315,10 @@ export class SubscriptionView {
     const isMonthly = billingCycle === 'Monthly';
     const cycleMonths = isMonthly ? 1 : 12;
 
+    const monthlyDiscount = sub.monthlyDiscount ?? 0;
+    const monthlySubtotal = sub.seatCount * sub.effectivePricePerSeat;
+    const monthlyNet = sub.monthlyNet ?? Math.max(0, monthlySubtotal - monthlyDiscount);
+
     // Supplementary payment (upgrade difference) — no new period
     if (isSupplementary) {
       return {
@@ -329,6 +330,9 @@ export class SubscriptionView {
         isYearly: !isMonthly,
         isFreshStart: false,
         isSupplementary: true,
+        monthlyDiscount,
+        monthlySubtotal,
+        monthlyNet,
       };
     }
 
@@ -374,6 +378,9 @@ export class SubscriptionView {
       isYearly: !isMonthly,
       isFreshStart: status === 'Suspended' || status === 'Inactive', // ✅ Indicate forgiveness
       isSupplementary: false,
+      monthlyDiscount,
+      monthlySubtotal,
+      monthlyNet,
     };
   });
 
@@ -395,10 +402,10 @@ export class SubscriptionView {
         this.editForm.patchValue({
           newPlanId: sub.plan.planId,
           newBillingCycle: sub.billingCycle,
-          pricePerSeatOverride: sub.pricePerSeatOverride ?? null,
+          newSeatCount: sub.seatCount,
+          monthlyDiscount: sub.monthlyDiscount ?? 0,
           productLimitOverride: sub.productLimitOverride ?? null,
         });
-        this.seatForm.patchValue({ newSeatCount: sub.seatCount });
         // Initial amount calculation with default periodCount (1)
         this.updatePaymentAmount(1);
       });
@@ -441,15 +448,16 @@ export class SubscriptionView {
     if (this.paymentForm.controls.isSupplementary.value) return;
 
     const sub = this.subscription();
-    if (sub?.standardPrice == null) return;
+    if (sub == null) return;
+
+    // Prefer the net monthly amount (gross − flat discount).
+    // Falls back to gross standardPrice for older payloads.
+    const monthlyBase = sub.monthlyNet ?? sub.standardPrice;
+    if (monthlyBase == null) return;
 
     const billingCycle = sub.billingCycle;
-
-    // standardPrice is MONTHLY price (even for yearly plans)
-    // For yearly: standardPrice * 12 * periodCount
-    // For monthly: standardPrice * periodCount
     const multiplier = billingCycle === 'Yearly' ? 12 : 1;
-    const amount = sub.standardPrice * multiplier * periodCount;
+    const amount = monthlyBase * multiplier * periodCount;
 
     // emitEvent: true to update paymentFormChanges signal
     this.paymentForm.patchValue({ amount });
@@ -480,7 +488,7 @@ export class SubscriptionView {
       billingCycle: formValues.billingCycle,
       seatCount: formValues.seatCount,
       isTrial: formValues.isTrial,
-      pricePerSeatOverride: formValues.pricePerSeatOverride,
+      monthlyDiscount: formValues.monthlyDiscount,
       productLimitOverride: formValues.productLimitOverride,
     };
 
@@ -535,6 +543,8 @@ export class SubscriptionView {
   }
 
   upgradePlan() {
+    this.editForm.markAllAsTouched();
+    if (this.editForm.invalid) return;
     if (!this.subscription()?.id) return;
     if (!this.validateTenantId()) return;
 
@@ -544,7 +554,8 @@ export class SubscriptionView {
       tenantId: this.tenantId() ?? 0,
       newPlanId: formValues.newPlanId,
       newBillingCycle: formValues.newBillingCycle,
-      pricePerSeatOverride: formValues.pricePerSeatOverride,
+      newSeatCount: formValues.newSeatCount,
+      monthlyDiscount: formValues.monthlyDiscount,
       productLimitOverride: formValues.productLimitOverride,
     };
 
@@ -558,30 +569,6 @@ export class SubscriptionView {
           this.subscriptionResource.reload();
           this.succeeded.emit();
           // Don't reset form - constructor will repopulate it after reload
-        },
-      });
-  }
-
-  changeSeatCount() {
-    this.seatForm.markAllAsTouched();
-    if (this.seatForm.invalid) return;
-    if (!this.subscription()?.id) return;
-    if (!this.validateTenantId()) return;
-
-    const command: ChangeSeatCountCommand = {
-      tenantId: this.tenantId() ?? 0,
-      newSeatCount: this.seatForm.value.newSeatCount ?? 1,
-    };
-
-    this.isSubmitting.set(true);
-    this.client
-      .changeSeatCount(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.messageHelper.success(this.t('subscriptionView.seatCountChanged'));
-          this.subscriptionResource.reload();
-          this.succeeded.emit();
         },
       });
   }

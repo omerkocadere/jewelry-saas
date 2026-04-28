@@ -20,8 +20,16 @@ public static class SubscriptionErrors
 
     public static readonly Error UpdateNoChange = Error.Validation(
         "Subscription.Update.NoChange",
-        "At least one change is required (Plan or Billing Cycle)."
+        "At least one change is required (plan, billing cycle, seat count, monthly discount, or product limit)."
     );
+
+    public static Error DiscountExceedsGross(decimal discount, decimal gross) =>
+        Error.Validation(
+            "Subscription.Update.DiscountExceedsGross",
+            "Monthly discount ({0}) cannot exceed the gross monthly amount ({1}).",
+            discount,
+            gross
+        );
 
     public static readonly Error DuplicateTransactionReference = Error.Conflict(
         "Subscription.Payment.DuplicateReference",

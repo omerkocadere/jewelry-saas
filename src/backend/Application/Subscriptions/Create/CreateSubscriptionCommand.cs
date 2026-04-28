@@ -10,7 +10,7 @@ public sealed record CreateSubscriptionCommand(
     int PlanId,
     BillingCycle BillingCycle,
     int SeatCount,
-    decimal? PricePerSeatOverride,
+    decimal? MonthlyDiscount,
     int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
@@ -57,8 +57,8 @@ public sealed class CreateSubscriptionCommandHandler(
             )
             : Subscription.Create(request.TenantId, plan, request.BillingCycle, today, request.SeatCount);
 
-        if (request.PricePerSeatOverride.HasValue || request.ProductLimitOverride.HasValue)
-            subscription.SetOverrides(request.PricePerSeatOverride, request.ProductLimitOverride);
+        if (request.MonthlyDiscount.HasValue || request.ProductLimitOverride.HasValue)
+            subscription.SetMonthlyDiscountAndProductLimit(request.MonthlyDiscount ?? 0m, request.ProductLimitOverride);
 
         dbContext.Subscriptions.Add(subscription);
 

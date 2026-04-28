@@ -47,8 +47,11 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     /// <summary>Snapshot of seat count when this period was created.</summary>
     public int SeatCountSnapshot { get; set; }
 
-    /// <summary>Snapshot of the effective per-seat price (override ?? plan default) when this period was created.</summary>
+    /// <summary>Snapshot of the effective per-seat price (plan default) when this period was created.</summary>
     public decimal EffectivePricePerSeatSnapshot { get; set; }
+
+    /// <summary>Snapshot of the flat monthly discount applied when this period was created.</summary>
+    public decimal MonthlyDiscountSnapshot { get; set; }
 
     /// <summary>
     /// Indicates if this period is a free trial (Amount = 0).

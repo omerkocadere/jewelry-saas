@@ -21,10 +21,16 @@ public sealed class UpdateSubscriptionCommandValidator : AbstractValidator<Updat
             .WithMessage(localizer["Validation.Subscription.BillingCycle.Invalid"])
             .WithName(localizer["PropertyName.BillingCycle"]);
 
-        RuleFor(x => x.PricePerSeatOverride)
+        RuleFor(x => x.NewSeatCount)
+            .GreaterThan(0)
+            .When(x => x.NewSeatCount.HasValue)
+            .WithMessage(localizer["Validation.Subscription.SeatCount.Invalid"])
+            .WithName(localizer["PropertyName.SeatCount"]);
+
+        RuleFor(x => x.MonthlyDiscount)
             .GreaterThanOrEqualTo(0m)
-            .WithMessage(localizer["Validation.Subscription.Price.Invalid"])
-            .When(x => x.PricePerSeatOverride.HasValue);
+            .When(x => x.MonthlyDiscount.HasValue)
+            .WithMessage(localizer["Validation.Subscription.Discount.Invalid"]);
 
         RuleFor(x => x.ProductLimitOverride)
             .GreaterThan(0)

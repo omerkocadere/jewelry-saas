@@ -12,6 +12,7 @@ public sealed record SubscriptionPeriodDto
     public required TenantModules EnabledModulesSnapshot { get; init; }
     public required int SeatCountSnapshot { get; init; }
     public required decimal EffectivePricePerSeatSnapshot { get; init; }
+    public required decimal MonthlyDiscountSnapshot { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public required bool IsTrial { get; init; }

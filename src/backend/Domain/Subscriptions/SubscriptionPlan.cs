@@ -14,7 +14,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
     /// <summary>Bitmask of enabled feature modules. <see cref="TenantModules.Core"/> is always included for assigned subscriptions.</summary>
     public TenantModules EnabledModules { get; private set; }
 
-    /// <summary>Default monthly price per seat (TRY). Subscriptions may override per-tenant via <c>PricePerSeatOverride</c>.</summary>
+    /// <summary>Default monthly price per seat (TRY). Per-tenant flat discounts are applied via <c>Subscription.MonthlyDiscount</c>.</summary>
     public decimal PricePerSeat { get; private set; }
 
     /// <summary>Default product cap. <c>null</c> = unlimited. Subscriptions may override via <c>ProductLimitOverride</c>.</summary>

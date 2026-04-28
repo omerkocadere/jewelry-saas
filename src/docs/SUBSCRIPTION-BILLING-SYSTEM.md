@@ -3,6 +3,7 @@
 Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven plans**, **module-flag feature gating**, **fair billing**, **grace / suspension windows**, and **per-tenant overrides** for negotiated deals.
 
 > Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
+> **Rev 2 (April 2026):** the per-tenant `PricePerSeatOverride` was removed in favour of a flat `MonthlyDiscount` applied to the gross monthly amount. Per-seat unit price is always the plan price; the override only reduces the total. `SubscriptionDto` was inlined into `SubscriptionDetailDto`.
 
 ---
 
@@ -37,7 +38,7 @@ Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven pla
 | **Per-seat pricing**         | Tenant pays `seats × price`. No tiered user buckets — buy as many seats as you need.                            |
 | **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.            |
 | **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.            |
-| **Per-tenant overrides**     | `Subscription.PricePerSeatOverride` and `ProductLimitOverride` allow negotiated deals without forking plans.    |
+| **Per-tenant overrides**     | `Subscription.MonthlyDiscount` (flat per-month discount) and `ProductLimitOverride` allow negotiated deals without forking plans. Per-seat price is **never** overridden — the displayed unit price always matches the plan. |
 | **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                    |
 | **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                |
 | **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven. |
@@ -82,30 +83,31 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 
 ### Subscription (aggregate root)
 
-`Domain/Subscriptions/Subscription.cs` — `BaseAuditableEntity<int>, ITenantEntity`. Encapsulated; private setters with intention-revealing methods (`UpdatePlan`, `SetOverrides`, `ChangeSeatCount`, `Cancel`, `UndoCancellation`, `CreatePeriodForPayment`).
+`Domain/Subscriptions/Subscription.cs` — `BaseAuditableEntity<int>, ITenantEntity`. Encapsulated; private setters with intention-revealing methods (`UpdatePlan`, `SetMonthlyDiscountAndProductLimit`, `ChangeSeatCount`, `Cancel`, `UndoCancellation`, `CreatePeriodForPayment`).
 
-| Property               | Type                | Description                                                                                             |
-| ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Id`                   | `int`               | Primary key                                                                                             |
-| `TenantId`             | `int`               | FK to `Tenant` — **unique index** enforces 1:1                                                          |
-| `PlanId`               | `int`               | FK to current `SubscriptionPlan`                                                                        |
-| `Plan`                 | `SubscriptionPlan?` | Navigation — eagerly loaded by `SubscriptionQueryExtensions.ForTenant(...)` (always materialized)       |
-| `BillingCycle`         | `BillingCycle`      | `Monthly` (1) or `Yearly` (12) — int value = months per cycle                                           |
-| `StartedAt`            | `DateOnly`          | Date subscription was first activated (immutable `init`)                                                |
-| `SeatCount`            | `int`               | Paid user seats — tenant cannot have more active users than this                                        |
-| `PricePerSeatOverride` | `decimal?`          | Per-tenant override. `null` → fall back to `Plan.PricePerSeat`                                          |
-| `ProductLimitOverride` | `int?`              | Per-tenant override. `null` → fall back to `Plan.DefaultProductLimit`                                   |
-| `CancelAtPeriodEnd`    | `bool`              | When `true`, skips grace/suspension on expiry → goes directly to `Inactive`. Auto-reset by new payment. |
-| `CancellationReason`   | `string?`           | Operator note (≤1000)                                                                                   |
-| `Periods`              | read-only list      | All billing periods (encapsulated)                                                                      |
+| Property               | Type                | Description                                                                                                                                                                  |
+| ---------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Id`                   | `int`               | Primary key                                                                                                                                                                  |
+| `TenantId`             | `int`               | FK to `Tenant` — **unique index** enforces 1:1                                                                                                                                |
+| `PlanId`               | `int`               | FK to current `SubscriptionPlan`                                                                                                                                             |
+| `Plan`                 | `SubscriptionPlan?` | Navigation — eagerly loaded by `SubscriptionQueryExtensions.ForTenant(...)` (always materialized)                                                                            |
+| `BillingCycle`         | `BillingCycle`      | `Monthly` (1) or `Yearly` (12) — int value = months per cycle                                                                                                                |
+| `StartedAt`            | `DateOnly`          | Date subscription was first activated (immutable `init`)                                                                                                                     |
+| `SeatCount`            | `int`               | Paid user seats — tenant cannot have more active users than this                                                                                                             |
+| `MonthlyDiscount`      | `decimal`           | Flat per-month discount (TRY) applied to gross monthly amount (`SeatCount × Plan.PricePerSeat`). Default `0`. Per-seat unit price is **never** overridden — only the total. |
+| `ProductLimitOverride` | `int?`              | Per-tenant override. `null` → fall back to `Plan.DefaultProductLimit`                                                                                                         |
+| `CancelAtPeriodEnd`    | `bool`              | When `true`, skips grace/suspension on expiry → goes directly to `Inactive`. Auto-reset by new payment.                                                                      |
+| `CancellationReason`   | `string?`           | Operator note (≤1000)                                                                                                                                                        |
+| `Periods`              | read-only list      | All billing periods (encapsulated)                                                                                                                                           |
 
 **Effective resolution helpers:**
 
-| Method                       | Returns                                                            |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `GetEffectivePricePerSeat()` | `PricePerSeatOverride ?? Plan.PricePerSeat`                        |
-| `GetEffectiveProductLimit()` | `ProductLimitOverride ?? Plan.DefaultProductLimit` (`null`=unlim.) |
-| `GetEffectiveModules()`      | `Plan.EnabledModules \| TenantModules.Core`                        |
+| Method                       | Returns                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GetEffectivePricePerSeat()` | `Plan.PricePerSeat` (no per-seat override exists; the unit price is always the plan price)                         |
+| `GetMonthlyNetAmount()`      | `max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)` — net monthly charge, used as the base for renewal math |
+| `GetEffectiveProductLimit()` | `ProductLimitOverride ?? Plan.DefaultProductLimit` (`null`=unlim.)                                                 |
+| `GetEffectiveModules()`      | `Plan.EnabledModules \| TenantModules.Core`                                                                        |
 
 ### SubscriptionPeriod (snapshot)
 
@@ -122,7 +124,8 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `PlanIdSnapshot`                | `int`           | Plan at moment of period creation                                 |
 | `EnabledModulesSnapshot`        | `TenantModules` | Effective modules at creation (`Plan ∪ Core`)                     |
 | `SeatCountSnapshot`             | `int`           | Seats at creation                                                 |
-| `EffectivePricePerSeatSnapshot` | `decimal`       | Effective price at creation (override or plan default)            |
+| `EffectivePricePerSeatSnapshot` | `decimal`       | Effective per-seat price at creation (snapshot of `Plan.PricePerSeat`)                            |
+| `MonthlyDiscountSnapshot`       | `decimal`       | Flat per-month discount in effect at period creation (`0` if none)                                |
 | `IsTrial`                       | `bool`          | `true` for `Amount=0` trial period (no payment required)          |
 | `Payments`                      | `List<Payment>` | Standard payment that opened this period + any supplementary tops |
 
@@ -199,11 +202,14 @@ Decision flow (first match wins):
 `Subscription.ComputeRenewalAmount(periodCount, yearlyDiscountPercentage)` deterministically computes a normal renewal amount:
 
 ```text
-gross = SeatCount × EffectivePricePerSeat × (BillingCycle months) × periodCount
+monthlyNet = max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)
+gross      = monthlyNet × (BillingCycle months) × periodCount
 
 Yearly cycle:  amount = round(gross × (1 − yearlyDiscountPercentage / 100), 2)
 Monthly cycle: amount = round(gross, 2)
 ```
+
+The flat `MonthlyDiscount` is applied **before** the yearly percentage discount, so customers receive both reductions on yearly cycles.
 
 `RecordPaymentCommand` always uses this for **standard** payments — the caller cannot override the standard amount. Supplementary payments require an explicit `Amount` from the caller (used for upgrade differences, partial top-ups, etc.).
 
@@ -385,7 +391,7 @@ public sealed record CreateSubscriptionCommand(
     int PlanId,
     BillingCycle BillingCycle,
     int SeatCount,
-    decimal? PricePerSeatOverride,
+    decimal? MonthlyDiscount,
     int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
@@ -404,11 +410,13 @@ public sealed record UpdateSubscriptionCommand(
     int TenantId,
     int? NewPlanId,
     BillingCycle? NewBillingCycle,
-    decimal? PricePerSeatOverride,
-    int? ProductLimitOverride,
-    bool ClearPricePerSeatOverride = false,
-    bool ClearProductLimitOverride = false
+    int? NewSeatCount,
+    decimal? MonthlyDiscount,
+    int? ProductLimitOverride
 ) : ICommand;
+// Pure PATCH semantics: any null field is ignored (left unchanged).
+// To clear a discount, pass 0. The product-limit override cannot currently be cleared
+// via this command — once set, only a non-null new value replaces it.
 
 public sealed record ChangeSeatCountCommand(int TenantId, int NewSeatCount) : ICommand;
 public sealed record CancelSubscriptionCommand(int TenantId, string? Reason = null) : ICommand;
@@ -443,16 +451,37 @@ public sealed record PlanInfoDto
     public required decimal PricePerSeat { get; init; }
 }
 
-public sealed record SubscriptionDto
+public sealed record SubscriptionDetailDto
 {
+    // Subscription core
     public required int Id { get; init; }
     public required PlanInfoDto Plan { get; init; }
     public required BillingCycle BillingCycle { get; init; }
     public required int SeatCount { get; init; }
-    public required decimal EffectivePricePerSeat { get; init; }
+    public required decimal EffectivePricePerSeat { get; init; }       // = Plan.PricePerSeat
     public int? EffectiveProductLimit { get; init; }
-    public decimal? PricePerSeatOverride { get; init; }
+    public required decimal MonthlyDiscount { get; init; }             // 0 if none
     public int? ProductLimitOverride { get; init; }
+
+    // Status
+    public required SubscriptionStatus CurrentStatus { get; init; }
+    public required AccessLevel AccessLevel { get; init; }
+    public int? DaysUntilExpiry { get; init; }
+    public DateOnly? PaidUntilDate { get; init; }
+    public SubscriptionPeriodDto? CurrentPeriod { get; init; }
+
+    // Pricing
+    public decimal? StandardPrice { get; init; }                       // SeatCount × EffectivePricePerSeat (gross)
+    public decimal? MonthlyNet { get; init; }                          // max(0, StandardPrice − MonthlyDiscount)
+
+    // History
+    public required List<SubscriptionPeriodDto> Periods { get; init; } // SuperAdmin only — empty for TenantAdmin
+    public required List<PaymentDto> Payments { get; init; }
+    public required UsageInfoDto Usage { get; init; }
+
+    // Cancellation
+    public bool CancelAtPeriodEnd { get; init; }
+    public string? CancellationReason { get; init; }                   // SuperAdmin only
 }
 
 public sealed record SubscriptionPeriodDto
@@ -464,6 +493,7 @@ public sealed record SubscriptionPeriodDto
     public required TenantModules EnabledModulesSnapshot { get; init; }
     public required int SeatCountSnapshot { get; init; }
     public required decimal EffectivePricePerSeatSnapshot { get; init; }
+    public required decimal MonthlyDiscountSnapshot { get; init; }
     public required bool IsTrial { get; init; }
 }
 
@@ -483,22 +513,6 @@ public sealed record SubscriptionStatusDto
     public PlanInfoDto? Plan { get; init; }
     public int? DaysRemaining { get; init; }
     public bool IsTrial { get; init; }
-}
-
-public sealed record SubscriptionDetailDto
-{
-    public required SubscriptionDto Subscription { get; init; }
-    public required List<SubscriptionPeriodDto> Periods { get; init; }   // SuperAdmin only — empty list for TenantAdmin
-    public required List<PaymentDto> Payments { get; init; }
-    public required SubscriptionStatus CurrentStatus { get; init; }
-    public required AccessLevel AccessLevel { get; init; }
-    public int? DaysUntilExpiry { get; init; }
-    public DateOnly? PaidUntilDate { get; init; }
-    public SubscriptionPeriodDto? CurrentPeriod { get; init; }
-    public required UsageInfoDto Usage { get; init; }
-    public decimal? StandardPrice { get; init; }                          // EffectivePricePerSeat × SeatCount
-    public bool CancelAtPeriodEnd { get; init; }
-    public string? CancellationReason { get; init; }                      // SuperAdmin only
 }
 ```
 

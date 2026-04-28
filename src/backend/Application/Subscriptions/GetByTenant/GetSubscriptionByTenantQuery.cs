@@ -106,6 +106,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         };
 
         var standardPrice = effectivePricePerSeat * subscription.SeatCount;
+        var monthlyNet = subscription.GetMonthlyNetAmount();
 
         return Result.Success<SubscriptionDetailDto?>(
             new SubscriptionDetailDto
@@ -116,7 +117,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 SeatCount = subscription.SeatCount,
                 EffectivePricePerSeat = effectivePricePerSeat,
                 EffectiveProductLimit = subscription.GetEffectiveProductLimit(),
-                PricePerSeatOverride = subscription.PricePerSeatOverride,
+                MonthlyDiscount = subscription.MonthlyDiscount,
                 ProductLimitOverride = subscription.ProductLimitOverride,
                 Periods = periodsDto,
                 Payments = paymentsDto,
@@ -127,6 +128,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 CurrentPeriod = currentPeriodDto,
                 Usage = usageDto,
                 StandardPrice = standardPrice,
+                MonthlyNet = monthlyNet,
                 CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
                 // CancellationReason is an internal operator note — not disclosed to TenantAdmin.
                 CancellationReason = currentUser.IsSuperAdmin ? subscription.CancellationReason : null,

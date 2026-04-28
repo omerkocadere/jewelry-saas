@@ -15,7 +15,9 @@ public sealed record SubscriptionDetailDto
     public required int SeatCount { get; init; }
     public required decimal EffectivePricePerSeat { get; init; }
     public int? EffectiveProductLimit { get; init; }
-    public decimal? PricePerSeatOverride { get; init; }
+
+    /// <summary>Flat per-month negotiated discount (0 if none). In same currency as <see cref="EffectivePricePerSeat"/>.</summary>
+    public required decimal MonthlyDiscount { get; init; }
     public int? ProductLimitOverride { get; init; }
 
     public required List<SubscriptionPeriodDto> Periods { get; init; }
@@ -37,6 +39,10 @@ public sealed record SubscriptionDetailDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? StandardPrice { get; init; }
+
+    /// <summary>Net monthly amount actually charged (gross monthly minus <see cref="MonthlyDiscount"/>, floored at 0).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? MonthlyNet { get; init; }
 
     public bool CancelAtPeriodEnd { get; init; }
 
