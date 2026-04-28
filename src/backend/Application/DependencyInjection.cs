@@ -1,7 +1,5 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
-using KuyumSmart.Application.Common.Options;
-using KuyumSmart.Application.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application;

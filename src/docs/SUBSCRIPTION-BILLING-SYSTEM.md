@@ -75,7 +75,7 @@ Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscri
 | `Id`                  | `int`           | Primary key                                                                                             |
 | `Name`                | `string` (≤100) | Display label (e.g. `"Starter"`, `"Pro-RFID"`, `"Enterprise+EInvoice"`) — free-form, no enum            |
 | `EnabledModules`      | `TenantModules` | Bitmask of features. Factories always OR `Core` so every active plan has Core.                          |
-| `PricePerSeat`        | `decimal(18,2)` | Default per-seat monthly price **in TRY**                                                               |
+| `PricePerSeat`        | `decimal(18,2)` | Default per-seat monthly price **in USD**                                                               |
 | `DefaultProductLimit` | `int?`          | Default product cap. `null` = unlimited                                                                 |
 | `IsActive`            | `bool`          | When `false`, plan can no longer be assigned to new subscriptions (existing subscriptions keep working) |
 
@@ -94,7 +94,7 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `BillingCycle`         | `BillingCycle`      | `Monthly` (1) or `Yearly` (12) — int value = months per cycle                                                                                                               |
 | `StartedAt`            | `DateOnly`          | Date subscription was first activated (immutable `init`)                                                                                                                    |
 | `SeatCount`            | `int`               | Paid user seats — tenant cannot have more active users than this                                                                                                            |
-| `MonthlyDiscount`      | `decimal`           | Flat per-month discount (TRY) applied to gross monthly amount (`SeatCount × Plan.PricePerSeat`). Default `0`. Per-seat unit price is **never** overridden — only the total. |
+| `MonthlyDiscount`      | `decimal`           | Flat per-month discount (USD) applied to gross monthly amount (`SeatCount × Plan.PricePerSeat`). Default `0`. Per-seat unit price is **never** overridden — only the total. |
 | `ProductLimitOverride` | `int?`              | Per-tenant override. `null` → fall back to `Plan.DefaultProductLimit`                                                                                                       |
 | `CancelAtPeriodEnd`    | `bool`              | When `true`, skips grace/suspension on expiry → goes directly to `Inactive`. Auto-reset by new payment.                                                                     |
 | `CancellationReason`   | `string?`           | Operator note (≤1000)                                                                                                                                                       |

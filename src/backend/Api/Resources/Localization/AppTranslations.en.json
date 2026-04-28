@@ -66,18 +66,15 @@
   "Subscription.Payment.SupplementaryAmountRequired": "Supplementary payments must specify an explicit amount.",
   "Subscription.Limit.SeatsReached": "Seat limit reached ({0}/{1}). Increase seat count to add more users.",
   "Subscription.Seats.BelowActiveUsers": "Seat count cannot be reduced below the number of active users ({0}).",
-  "Subscription.Seats.Invalid": "Seat count must be greater than zero.",
-  "Subscription.Module.NotEnabled": "Module '{0}' is not enabled in your current plan.",
+
   "SubscriptionPlan.Get.NotFound": "Subscription plan not found.",
   "SubscriptionPlan.Assign.Inactive": "An inactive subscription plan cannot be assigned.",
   "SubscriptionPlan.Create.NameExists": "A subscription plan named '{0}' already exists.",
-  "SubscriptionPlan.Delete.HasActiveSubscriptions": "This plan cannot be deactivated while it has active subscriptions.",
+
   "Subscription.Get.NotFound": "Subscription not found.",
   "Subscription.Update.NoChange": "At least one change is required (plan, billing cycle, seat count, monthly discount, or product limit).",
   "Subscription.Update.DiscountExceedsGross": "Monthly discount ({0}) cannot exceed the gross monthly amount ({1}).",
   "Subscription.Auth.AccessDenied": "You are not authorized to view this subscription's details.",
-  "Subscription.Limit.UsersReached": "User limit reached ({0}/{1}). Upgrade your plan to add more users.",
-  "Subscription.Limit.StoresReached": "Store limit reached ({0}/{1}). Upgrade your plan to add more stores.",
   "Subscription.Limit.ProductsReached": "Product limit reached ({0}/{1}). Upgrade your plan to add more products.",
   "Subscription.Suspended.WriteAttempt": "Write operations are not allowed while your subscription is suspended.",
 
@@ -98,7 +95,6 @@
   "PropertyName.ProductId": "Product ID",
   "PropertyName.ProductIds": "Product IDs",
   "PropertyName.PrintCount": "Print Count",
-
   "PropertyName.TenantName": "Brand Name",
   "PropertyName.StoreName": "Store Name",
   "PropertyName.Name": "Name",
@@ -113,7 +109,6 @@
   "PropertyName.PreferredCurrency": "Display Currency",
   "PropertyName.DefaultLabelType": "Default Label Type",
   "PropertyName.DefaultLabelSheetSize": "Default Sheet Size",
-
   "PropertyName.Code": "Product Code",
   "PropertyName.CustomBarcode": "Custom Barcode",
   "PropertyName.ShortCode": "Short Code",
@@ -131,17 +126,12 @@
   "PropertyName.IsPublic": "Public Access",
   "PropertyName.Images": "Images",
   "PropertyName.NewImages": "New Images",
-
   "PropertyName.Amount": "Amount",
   "PropertyName.PeriodCount": "Period Count",
   "PropertyName.PaymentMethod": "Payment Method",
-  "PropertyName.NewPlan": "New Plan",
-  "PropertyName.NewBillingCycle": "New Billing Cycle",
-
   "PropertyName.SearchTerm": "Search Term",
   "PropertyName.PageNumber": "Page Number",
   "PropertyName.PageSize": "Page Size",
-
   "PropertyName.FileName": "File Name",
   "PropertyName.Reason": "Reason",
   "PropertyName.ContactEmail": "Contact Email",
@@ -213,6 +203,7 @@
   "Identity.DefaultError": "An unknown error has occurred.",
   "Identity.DuplicateRoleName": "Role name '{0}' is already taken.",
   "Identity.InvalidRoleName": "'{0}' is not a valid role name.",
+
   "Image.Upload.FileTooLarge": "File size exceeds the {0}MB limit.",
   "Image.Upload.ResolutionTooLow": "Image resolution is too low. Minimum {0}x{0}px required.",
   "Image.Upload.ResolutionTooHigh": "Image resolution is too high. Maximum {0}x{0}px.",
@@ -241,6 +232,7 @@
   "Label.Generate.EmptyArray": "Product array cannot be empty.",
   "Label.Generate.Failed": "Label generation failed. Please try again.",
   "Label.Zpl.ProductIds.MaxCount": "Cannot generate ZPL labels for more than {0} products per request.",
+
   "Product.Label.EpcTenantIdOverflow": "Tenant ID exceeds the EPC encoding limit. Please contact support.",
   "Product.Label.EpcStoreIdOverflow": "Store ID {0} exceeds the EPC encoding limit of 4095. Please contact support.",
 

@@ -66,18 +66,15 @@
   "Subscription.Payment.SupplementaryAmountRequired": "Ek ödemeler için tutar açıkça belirtilmelidir.",
   "Subscription.Limit.SeatsReached": "Koltuk limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için koltuk sayısını artırın.",
   "Subscription.Seats.BelowActiveUsers": "Koltuk sayısı aktif kullanıcı sayısının ({0}) altına düşürülemez.",
-  "Subscription.Seats.Invalid": "Koltuk sayısı sıfırdan büyük olmalıdır.",
-  "Subscription.Module.NotEnabled": "'{0}' modülü mevcut planınızda etkin değil.",
+
   "SubscriptionPlan.Get.NotFound": "Abonelik planı bulunamadı.",
   "SubscriptionPlan.Assign.Inactive": "Pasif bir abonelik planı atanamaz.",
   "SubscriptionPlan.Create.NameExists": "'{0}' adında bir abonelik planı zaten mevcut.",
-  "SubscriptionPlan.Delete.HasActiveSubscriptions": "Bu plana bağlı aktif abonelikler olduğu için pasifleştirilemez.",
+
   "Subscription.Get.NotFound": "Abonelik bulunamadı.",
   "Subscription.Update.NoChange": "En az bir değişiklik yapılmalıdır (plan, faturalama döngüsü, koltuk sayısı, aylık indirim veya ürün limiti).",
   "Subscription.Update.DiscountExceedsGross": "Aylık indirim ({0}), brüt aylık tutarı ({1}) geçemez.",
   "Subscription.Auth.AccessDenied": "Abonelik detaylarını görüntüleme yetkiniz yok.",
-  "Subscription.Limit.UsersReached": "Kullanıcı limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için planınızı yükseltin.",
-  "Subscription.Limit.StoresReached": "Mağaza limitine ulaşıldı ({0}/{1}). Daha fazla mağaza eklemek için planınızı yükseltin.",
   "Subscription.Limit.ProductsReached": "Ürün limitine ulaşıldı ({0}/{1}). Daha fazla ürün eklemek için planınızı yükseltin.",
   "Subscription.Suspended.WriteAttempt": "Aboneliğiniz askıya alındığından yazma işlemleri kullanılamaz.",
 
@@ -98,7 +95,6 @@
   "PropertyName.ProductId": "Ürün ID",
   "PropertyName.ProductIds": "Ürün ID Listesi",
   "PropertyName.PrintCount": "Baskı Adedi",
-
   "PropertyName.TenantName": "Marka Adı",
   "PropertyName.StoreName": "Mağaza Adı",
   "PropertyName.Name": "Ad",
@@ -113,7 +109,6 @@
   "PropertyName.PreferredCurrency": "Fiyat Gösterim Para Birimi",
   "PropertyName.DefaultLabelType": "Varsayılan Etiket Türü",
   "PropertyName.DefaultLabelSheetSize": "Varsayılan Sayfa Boyutu",
-
   "PropertyName.Code": "Ürün Kodu",
   "PropertyName.CustomBarcode": "Özel Barkod",
   "PropertyName.ShortCode": "Kısa Kod",
@@ -131,17 +126,12 @@
   "PropertyName.IsPublic": "Herkese Açık",
   "PropertyName.Images": "Görseller",
   "PropertyName.NewImages": "Yeni Görseller",
-
   "PropertyName.Amount": "Tutar",
   "PropertyName.PeriodCount": "Dönem Sayısı",
   "PropertyName.PaymentMethod": "Ödeme Yöntemi",
-  "PropertyName.NewPlan": "Yeni Plan",
-  "PropertyName.NewBillingCycle": "Yeni Faturalama Döngüsü",
-
   "PropertyName.SearchTerm": "Arama Terimi",
   "PropertyName.PageNumber": "Sayfa Numarası",
   "PropertyName.PageSize": "Sayfa Boyutu",
-
   "PropertyName.FileName": "Dosya Adı",
   "PropertyName.Reason": "Neden",
   "PropertyName.ContactEmail": "İletişim E-postası",
@@ -213,6 +203,7 @@
   "Identity.DefaultError": "Bilinmeyen bir hata oluştu.",
   "Identity.DuplicateRoleName": "'{0}' rol adı zaten kullanılıyor.",
   "Identity.InvalidRoleName": "'{0}' geçerli bir rol adı değil.",
+
   "Image.Upload.FileTooLarge": "Dosya boyutu {0}MB sınırını aşıyor.",
   "Image.Upload.ResolutionTooLow": "Görüntü çözünürlüğü çok düşük. Minimum {0}x{0}px gereklidir.",
   "Image.Upload.ResolutionTooHigh": "Görüntü çözünürlüğü çok yüksek. Maksimum {0}x{0}px.",
@@ -241,6 +232,7 @@
   "Label.Generate.EmptyArray": "Ürün dizisi boş olamaz.",
   "Label.Generate.Failed": "Etiket oluşturulamadı. Lütfen tekrar deneyin.",
   "Label.Zpl.ProductIds.MaxCount": "Tek istekte en fazla {0} ürün için ZPL etiket oluşturulabilir.",
+
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
   "Product.Label.EpcStoreIdOverflow": "{0} ID'li mağaza, EPC kodlamasının maksimum mağaza ID sınırını (4095) aşıyor. Lütfen destek ile iletişime geçin.",
 

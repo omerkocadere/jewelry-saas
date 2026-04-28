@@ -306,11 +306,7 @@
                   <div
                     class="rounded-lg overflow-hidden border border-surface-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
                   >
-                    <img
-                      [src]="image.smallUrl"
-                      [alt]="p.code"
-                      class="w-full h-14 object-cover"
-                    />
+                    <img [src]="image.smallUrl" [alt]="p.code" class="w-full h-14 object-cover" />
                   </div>
                 </ng-template>
               </p-galleria>
@@ -420,29 +416,30 @@
               </div>
             </div>
 
-            <!-- Price -->
-            <div>
-              <p
-                class="text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
-              >
-                {{ t('productDetail.priceLabel') }}
-              </p>
-              <div
-                class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-primary-600"
-              >
-                {{ p.price | appCurrency: p.currencyCode }}
+            <!-- Price + Sell/Available Button — same row -->
+            <div class="flex items-end justify-between gap-4">
+              <div class="flex-1">
+                <p
+                  class="text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+                >
+                  {{ t('productDetail.priceLabel') }}
+                </p>
+                <div
+                  class="text-4xl lg:text-5xl xl:text-6xl leading-none tracking-wider text-primary-600"
+                >
+                  {{ p.price | appCurrency: p.currencyCode }}
+                </div>
               </div>
-            </div>
 
-            <!-- Sell / Make Available actions — admin only -->
-            @if (showAdminFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
-              <div class="flex justify-end">
+              <!-- Sell / Make Available actions — admin only -->
+              @if (showAdminFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
                 @if (p.state === 'Active') {
                   <p-button
                     [label]="t('productDetail.markAsSold')"
                     icon="pi pi-tag"
                     severity="success"
                     (onClick)="confirmMarkAsSold()"
+                    class="shrink-0"
                   />
                 } @else {
                   <p-button
@@ -450,10 +447,11 @@
                     icon="pi pi-replay"
                     severity="warn"
                     (onClick)="confirmMarkAsAvailable()"
+                    class="shrink-0"
                   />
                 }
-              </div>
-            }
+              }
+            </div>
 
             <!-- Breathing room for mobile scroll -->
             <div class="h-8 lg:hidden"></div>

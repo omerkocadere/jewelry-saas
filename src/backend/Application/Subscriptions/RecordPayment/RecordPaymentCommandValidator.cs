@@ -39,7 +39,7 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
             .WithMessage(localizer["Validation.Payment.TransactionReference.Required"])
             .When(x => x.PaymentMethod == PaymentMethod.BankTransfer);
 
-        RuleFor(x => x.TransactionReference).MaximumLength(100);
+        RuleFor(x => x.TransactionReference).MaximumLength(200);
 
         RuleFor(x => x.Notes).MaximumLength(1000);
     }

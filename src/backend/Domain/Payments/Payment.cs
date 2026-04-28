@@ -14,7 +14,7 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>
-    /// Amount paid (in TRY). Matches the billing currency used by <c>SubscriptionPlan.PricePerSeat</c>.
+    /// Amount paid (in USD). Matches the billing currency used by <c>SubscriptionPlan.PricePerSeat</c>.
     /// </summary>
     public decimal Amount { get; set; }
 

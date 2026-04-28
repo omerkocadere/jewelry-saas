@@ -21,6 +21,6 @@ public sealed class SubscriptionOptions
     public required int DefaultTrialDays { get; init; }
 
     /// <summary>Discount percentage applied to yearly billing renewals (e.g. 15 → 15% off).</summary>
-    [Range(0, 100, ErrorMessage = "YearlyDiscountPercentage must be between 0 and 100.")]
+    [Range(typeof(decimal), "0", "100", ErrorMessage = "YearlyDiscountPercentage must be between 0 and 100.")]
     public decimal YearlyDiscountPercentage { get; init; } = 15m;
 }

@@ -66,18 +66,15 @@
   "Subscription.Payment.SupplementaryAmountRequired": "Ergänzungszahlungen müssen einen ausdrücklichen Betrag enthalten.",
   "Subscription.Limit.SeatsReached": "Sitzplatzlimit erreicht ({0}/{1}). Erhöhen Sie die Sitzplatzanzahl, um weitere Benutzer hinzuzufügen.",
   "Subscription.Seats.BelowActiveUsers": "Die Sitzplatzanzahl kann nicht unter die Anzahl aktiver Benutzer ({0}) reduziert werden.",
-  "Subscription.Seats.Invalid": "Die Sitzplatzanzahl muss größer als null sein.",
-  "Subscription.Module.NotEnabled": "Modul '{0}' ist in Ihrem aktuellen Plan nicht aktiviert.",
+
   "SubscriptionPlan.Get.NotFound": "Abonnementplan nicht gefunden.",
   "SubscriptionPlan.Assign.Inactive": "Ein inaktiver Abonnementplan kann nicht zugewiesen werden.",
   "SubscriptionPlan.Create.NameExists": "Ein Abonnementplan mit dem Namen '{0}' existiert bereits.",
-  "SubscriptionPlan.Delete.HasActiveSubscriptions": "Dieser Plan kann nicht deaktiviert werden, solange aktive Abonnements bestehen.",
+
   "Subscription.Get.NotFound": "Abonnement nicht gefunden.",
   "Subscription.Update.NoChange": "Mindestens eine Änderung ist erforderlich (Plan, Abrechnungszyklus, Sitzanzahl, monatlicher Rabatt oder Produktlimit).",
   "Subscription.Update.DiscountExceedsGross": "Monatlicher Rabatt ({0}) darf den monatlichen Bruttobetrag ({1}) nicht überschreiten.",
   "Subscription.Auth.AccessDenied": "Sie sind nicht berechtigt, die Abonnementdetails anzuzeigen.",
-  "Subscription.Limit.UsersReached": "Benutzerlimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Benutzer hinzuzufügen.",
-  "Subscription.Limit.StoresReached": "Filiallimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Filialen hinzuzufügen.",
   "Subscription.Limit.ProductsReached": "Produktlimit erreicht ({0}/{1}). Upgraden Sie Ihren Plan, um weitere Produkte hinzuzufügen.",
   "Subscription.Suspended.WriteAttempt": "Schreibvorgänge sind nicht zulässig, solange Ihr Abonnement gesperrt ist.",
 
@@ -98,7 +95,6 @@
   "PropertyName.ProductId": "Produkt-ID",
   "PropertyName.ProductIds": "Produkt-IDs",
   "PropertyName.PrintCount": "Druckanzahl",
-
   "PropertyName.TenantName": "Markenname",
   "PropertyName.StoreName": "Geschäftsname",
   "PropertyName.Name": "Name",
@@ -113,7 +109,6 @@
   "PropertyName.PreferredCurrency": "Anzeigewährung",
   "PropertyName.DefaultLabelType": "Standard-Etikettentyp",
   "PropertyName.DefaultLabelSheetSize": "Standard-Seitengröße",
-
   "PropertyName.Code": "Produktcode",
   "PropertyName.CustomBarcode": "Benutzerdefinierter Barcode",
   "PropertyName.ShortCode": "Kurzcode",
@@ -131,17 +126,12 @@
   "PropertyName.IsPublic": "Öffentlich",
   "PropertyName.Images": "Bilder",
   "PropertyName.NewImages": "Neue Bilder",
-
   "PropertyName.Amount": "Betrag",
   "PropertyName.PeriodCount": "Periodenanzahl",
   "PropertyName.PaymentMethod": "Zahlungsmethode",
-  "PropertyName.NewPlan": "Neuer Plan",
-  "PropertyName.NewBillingCycle": "Neuer Abrechnungszyklus",
-
   "PropertyName.SearchTerm": "Suchbegriff",
   "PropertyName.PageNumber": "Seitennummer",
   "PropertyName.PageSize": "Seitengröße",
-
   "PropertyName.FileName": "Dateiname",
   "PropertyName.Reason": "Grund",
   "PropertyName.ContactEmail": "Kontakt-E-Mail",
@@ -213,6 +203,7 @@
   "Identity.DefaultError": "Ein unbekannter Fehler ist aufgetreten.",
   "Identity.DuplicateRoleName": "Der Rollenname '{0}' wird bereits verwendet.",
   "Identity.InvalidRoleName": "'{0}' ist kein gültiger Rollenname.",
+
   "Image.Upload.FileTooLarge": "Die Dateigröße überschreitet das Limit von {0}MB.",
   "Image.Upload.ResolutionTooLow": "Die Bildauflösung ist zu niedrig. Mindestens {0}x{0}px erforderlich.",
   "Image.Upload.ResolutionTooHigh": "Die Bildauflösung ist zu hoch. Maximal {0}x{0}px.",
@@ -241,6 +232,7 @@
   "Label.Generate.EmptyArray": "Produkt-Array darf nicht leer sein.",
   "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "Label.Zpl.ProductIds.MaxCount": "ZPL-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
+
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
   "Product.Label.EpcStoreIdOverflow": "Die Filial-ID {0} überschreitet das EPC-Kodierungslimit von 4095. Bitte kontaktieren Sie den Support.",
 
