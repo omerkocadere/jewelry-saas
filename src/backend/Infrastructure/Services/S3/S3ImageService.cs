@@ -12,7 +12,7 @@ using SixLabors.ImageSharp.Processing;
 namespace KuyumSmart.Infrastructure.Services.S3;
 
 /// <summary>
-/// Manages product images in AWS S3: validates, encodes 3 WebP lossy thumbnails (100 / 400 / 800px longest-side) + 1 lossless WebP source sequentially,
+/// Manages product images in AWS S3: validates, encodes 3 WebP lossy Q80 thumbnails (100 / 400 / 800px longest-side) + 1 WebP lossy Q95 source sequentially,
 /// strips EXIF, uploads all 4 variants in parallel, and returns the key prefix.
 /// Aspect ratio is always preserved — no cropping or padding.
 /// Thumbnail pattern: <c>{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp</c>
@@ -136,7 +136,7 @@ public partial class S3ImageService(
         catch (Exception ex)
         {
             LogImageProcessingFailed(ex, productId);
-            return Result.Failure<string>(Error.Failure("Image.Process.DebugFailed", ex.ToString()));
+            return Result.Failure<string>(S3ImageErrors.ProcessingFailed);
         }
     }
 
@@ -279,16 +279,17 @@ public partial class S3ImageService(
     } // clone disposed here; ms is returned to caller
 
     /// <summary>
-    /// Encodes <paramref name="image"/> as lossless WebP at original resolution and returns a stream positioned at 0.
-    /// WebP lossless is pixel-perfect (same guarantee as PNG) and ~30% smaller than PNG for photographic content.
+    /// Encodes <paramref name="image"/> as high-quality lossy WebP (Q95) at original resolution and returns a stream positioned at 0.
+    /// Visually indistinguishable from lossless for photographic content, but uses Vp8Encoder instead of Vp8LEncoder,
+    /// avoiding the O(width*height) unmanaged buffer pre-allocation that triggers OOM at MaxResolution (8000px).
     /// Caller disposes the returned stream.
     /// </summary>
     private async Task<MemoryStream> EncodeSourceAsync(Image image)
     {
-        // Lossless WebP — pixel-perfect source copy (EXIF already stripped).
-        // ~30% smaller than PNG lossless for photographic content; all pipeline consumers (AI APIs, browsers) support WebP.
+        // Q95 lossy WebP — preserves perceptual fidelity for downstream AI APIs and browser display
+        // while sidestepping Vp8LEncoder's huge unmanaged allocation that OOMs at MaxResolution.
         var ms = new MemoryStream();
-        await image.SaveAsWebpAsync(ms, new WebpEncoder { FileFormat = WebpFileFormatType.Lossless });
+        await image.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 95, FileFormat = WebpFileFormatType.Lossy });
         ms.Position = 0;
         return ms;
     }
