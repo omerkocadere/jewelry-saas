@@ -98,7 +98,7 @@ internal sealed class CreateProductCommandHandler(
         if (!limitCheck.IsAllowed)
         {
             return Result.Failure<int>(
-                SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit)
+                SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit ?? 0)
             );
         }
 

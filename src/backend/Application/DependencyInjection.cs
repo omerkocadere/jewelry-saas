@@ -3,7 +3,6 @@ using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Common.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application;
 
@@ -28,9 +27,6 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));
         });
-
-        // Options validation - Will fail at startup if configuration is invalid
-        services.AddSingleton<IValidateOptions<SubscriptionOptions>, SubscriptionOptionsValidator>();
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();

@@ -70,6 +70,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         // or all non-trial paid subscriptions will appear Inactive.
         var subscriptions = await dbContext
             .Subscriptions.AsNoTracking()
+            .Include(s => s.Plan)
             .Include(s => s.Periods)
                 .ThenInclude(p => p.Payments)
             .ToListAsync(cancellationToken);
@@ -79,24 +80,16 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         var suspendedCount = 0;
         var inactiveCount = 0;
 
-        var basicCount = 0;
-        var proCount = 0;
-        var enterpriseCount = 0;
+        var planCounts = new Dictionary<int, (string Name, int Count)>();
 
         foreach (var subscription in subscriptions)
         {
-            // Count by plan
-            switch (subscription.Plan)
+            if (subscription.Plan is { } plan)
             {
-                case SubscriptionPlan.Basic:
-                    basicCount++;
-                    break;
-                case SubscriptionPlan.Pro:
-                    proCount++;
-                    break;
-                case SubscriptionPlan.Enterprise:
-                    enterpriseCount++;
-                    break;
+                if (planCounts.TryGetValue(plan.Id, out var entry))
+                    planCounts[plan.Id] = (entry.Name, entry.Count + 1);
+                else
+                    planCounts[plan.Id] = (plan.Name, 1);
             }
 
             // Use domain method for status calculation (DRY - single source of truth)
@@ -120,6 +113,16 @@ internal sealed class GetDashboardStatisticsQueryHandler(
                     break;
             }
         }
+
+        var planCountsDto = planCounts
+            .Select(kvp => new PlanCountDto
+            {
+                PlanId = kvp.Key,
+                PlanName = kvp.Value.Name,
+                Count = kvp.Value.Count,
+            })
+            .OrderBy(p => p.PlanName)
+            .ToList();
 
         // ============================================================
         // Monthly Chart Data (last 12 months)
@@ -197,9 +200,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
                 OverdueSubscriptions = overdueCount,
                 SuspendedSubscriptions = suspendedCount,
                 InactiveSubscriptions = inactiveCount,
-                BasicPlanCount = basicCount,
-                ProPlanCount = proCount,
-                EnterprisePlanCount = enterpriseCount,
+                PlanCounts = planCountsDto,
                 MonthlyTenantRegistrations = monthlyTenantRegistrations,
                 MonthlyUserRegistrations = monthlyUserRegistrations,
                 RecentTenants = recentTenants,
