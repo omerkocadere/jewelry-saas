@@ -27,7 +27,7 @@ public sealed class CreateUserCommandHandler(
             if (!limitCheck.IsAllowed)
             {
                 return Result.Failure<int>(
-                    SubscriptionErrors.UserLimitReached(limitCheck.CurrentCount, limitCheck.Limit)
+                    SubscriptionErrors.SeatLimitReached(limitCheck.CurrentCount, limitCheck.Limit ?? 0)
                 );
             }
         }

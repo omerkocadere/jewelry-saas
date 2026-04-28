@@ -7,8 +7,11 @@ namespace KuyumSmart.Application.Subscriptions.Create;
 
 public sealed record CreateSubscriptionCommand(
     int TenantId,
-    SubscriptionPlan Plan,
+    int PlanId,
     BillingCycle BillingCycle,
+    int SeatCount,
+    decimal? PricePerSeatOverride,
+    int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
 
@@ -24,28 +27,38 @@ public sealed class CreateSubscriptionCommandHandler(
     public async Task<Result<int>> Handle(CreateSubscriptionCommand request, CancellationToken cancellationToken)
     {
         // The unique constraint on Subscriptions(TenantId) enforces one subscription per tenant.
-        // A second subscription must never be created for the same tenant.
         var subscriptionExists = await dbContext
             .Subscriptions.ForTenant(request.TenantId, PeriodIncludeStrategy.None)
             .AnyAsync(cancellationToken);
 
         if (subscriptionExists)
-        {
             return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasSubscription);
-        }
+
+        var plan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(
+            p => p.Id == request.PlanId,
+            cancellationToken
+        );
+        if (plan is null)
+            return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
+        if (!plan.IsActive)
+            return Result.Failure<int>(SubscriptionPlanErrors.Inactive);
 
         var today = timeProvider.GetUtcToday();
 
         var subscription = request.IsTrial
             ? Subscription.StartTrial(
                 request.TenantId,
-                request.Plan,
+                plan,
                 request.BillingCycle,
                 today,
                 _options.DefaultTrialDays,
-                _options.GracePeriodDays
+                _options.GracePeriodDays,
+                request.SeatCount
             )
-            : Subscription.Create(request.TenantId, request.Plan, request.BillingCycle, today);
+            : Subscription.Create(request.TenantId, plan, request.BillingCycle, today, request.SeatCount);
+
+        if (request.PricePerSeatOverride.HasValue || request.ProductLimitOverride.HasValue)
+            subscription.SetOverrides(request.PricePerSeatOverride, request.ProductLimitOverride);
 
         dbContext.Subscriptions.Add(subscription);
 

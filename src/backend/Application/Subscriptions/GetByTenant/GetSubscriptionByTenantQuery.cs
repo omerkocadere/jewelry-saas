@@ -29,7 +29,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         {
             tenantId = request.TenantId;
 
-            // Validate tenant exists
             var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Id == tenantId, cancellationToken);
             if (!tenantExists)
                 return Result.Failure<SubscriptionDetailDto?>(TenantErrors.NotFound);
@@ -40,12 +39,11 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         }
         else
         {
-            // Explicit authorization failure for unauthorized users
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.AccessDenied);
         }
 
-        // Fetch ACTIVE subscription with periods (need full entity for GetCurrentStatus domain logic)
-        // CRITICAL: Database constraint guarantees only one active subscription per tenant
+        // CRITICAL: Database constraint guarantees only one active subscription per tenant.
+        // Full entity needed (not projection) because status is computed via domain methods.
         var subscription = await dbContext
             .Subscriptions.AsNoTracking()
             .ForTenant(tenantId, PeriodIncludeStrategy.All)
@@ -56,10 +54,17 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.NotFound);
         }
 
-        // Mapster for subscription (only maps Id, Plan, BillingCycle)
-        var subscriptionDto = subscription.Adapt<SubscriptionDto>();
+        // Plan is always loaded: ForTenant() always calls .Include(s => s.Plan).
+        var effectivePricePerSeat = subscription.GetEffectivePricePerSeat();
 
-        // Projection for payments - only fetch needed columns from database
+        var planInfo = new PlanInfoDto
+        {
+            PlanId = subscription.Plan!.Id,
+            PlanName = subscription.Plan.Name,
+            EnabledModules = subscription.GetEffectiveModules(),
+            PricePerSeat = effectivePricePerSeat,
+        };
+
         var paymentsDto = await dbContext
             .Payments.AsNoTracking()
             .Where(p => p.TenantId == tenantId)
@@ -68,42 +73,51 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         var now = timeProvider.GetUtcToday();
 
-        // Compute status snapshot in single call - contains everything we need
         var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, now);
 
         // CurrentPeriod can be null for Inactive subscriptions (all periods expired)
-        // This is NOT a data integrity issue — it's the expected state for expired/new subscriptions
         var currentPeriodDto = snapshot.CurrentPeriod?.Adapt<SubscriptionPeriodDto>();
 
         // Security: Only SuperAdmin can see full period history
-        // TenantAdmin only needs current period (already in currentPeriodDto)
         var periodsDto = currentUser.IsSuperAdmin ? subscription.Periods.Adapt<List<SubscriptionPeriodDto>>() : [];
 
-        // Days until expiry & Paid until date (based on LATEST PAID OR TRIAL period's PeriodEnd)
-        int? daysUntilExpiry = null;
-        DateOnly? paidUntilDate = null;
-        if (snapshot.Status is SubscriptionStatus.Active or SubscriptionStatus.Overdue)
-        {
-            // Use domain method for consistent logic across queries
-            var latestValidPeriod = subscription.GetLatestValidPeriod();
+        // Days until expiry based on latest paid/trial period (null for Inactive/Suspended)
+        var latestValidPeriod = snapshot.Status is SubscriptionStatus.Active or SubscriptionStatus.Overdue
+            ? subscription.GetLatestValidPeriod()
+            : null;
 
-            if (latestValidPeriod is not null)
-            {
-                daysUntilExpiry = latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber;
-                paidUntilDate = latestValidPeriod.PeriodEnd;
-            }
-        }
+        var daysUntilExpiry = latestValidPeriod is not null
+            ? (int?)(latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber)
+            : null;
+        var paidUntilDate = latestValidPeriod?.PeriodEnd;
 
-        // Get current usage information
         var usage = await subscriptionLimitService.GetCurrentUsageAsync(tenantId);
+        var usageDto = new UsageInfoDto
+        {
+            UserCount = usage.UserCount,
+            ProductCount = usage.ProductCount,
+            StoreCount = usage.StoreCount,
+            Plan = planInfo,
+            Limits = new SubscriptionLimitsDto
+            {
+                SeatCount = usage.Limits.SeatCount,
+                ProductLimit = usage.Limits.ProductLimit,
+            },
+        };
 
-        // Get standard price for current plan
-        var standardPrice = subscriptionOptions.Value.GetMonthlyPrice(subscription.Plan);
+        var standardPrice = effectivePricePerSeat * subscription.SeatCount;
 
         return Result.Success<SubscriptionDetailDto?>(
             new SubscriptionDetailDto
             {
-                Subscription = subscriptionDto,
+                Id = subscription.Id,
+                Plan = planInfo,
+                BillingCycle = subscription.BillingCycle,
+                SeatCount = subscription.SeatCount,
+                EffectivePricePerSeat = effectivePricePerSeat,
+                EffectiveProductLimit = subscription.GetEffectiveProductLimit(),
+                PricePerSeatOverride = subscription.PricePerSeatOverride,
+                ProductLimitOverride = subscription.ProductLimitOverride,
                 Periods = periodsDto,
                 Payments = paymentsDto,
                 CurrentStatus = snapshot.Status,
@@ -111,7 +125,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 DaysUntilExpiry = daysUntilExpiry,
                 PaidUntilDate = paidUntilDate,
                 CurrentPeriod = currentPeriodDto,
-                Usage = usage,
+                Usage = usageDto,
                 StandardPrice = standardPrice,
                 CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
                 // CancellationReason is an internal operator note — not disclosed to TenantAdmin.

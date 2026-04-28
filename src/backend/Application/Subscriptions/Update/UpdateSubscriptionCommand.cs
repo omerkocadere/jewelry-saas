@@ -4,27 +4,19 @@ using KuyumSmart.Domain.Subscriptions;
 namespace KuyumSmart.Application.Subscriptions.Update;
 
 /// <summary>
-/// Change subscription plan and/or billing cycle (takes effect immediately).
-/// Supports upgrade, downgrade, and billing cycle changes.
-///
-/// This command is the ONLY way to modify plan or billing cycle - no separate ChangeBillingCycle command exists.
-///
-/// Downgrade Pattern (Grandfather Clause):
-/// - Mevcut veri korunur (ürünler silinmez)
-/// - Yeni ekleme bloklanır eğer limit aşılmışsa (over-limit durumda)
-/// - Örnek: Pro (1000) → Basic (100) geçiş, 500 mevcut ürün korunur
-///   → 500 ürün düzenlenebilir/silinebilir
-///   → Yeni ürün eklemesi bloklanır (500 > 100)
-///
-/// Billing Cycle Change:
-/// - Monthly ↔ Yearly switching supported
-/// - Changes take effect immediately on current period
-/// - Next period uses new billing cycle
-///
-/// Referans: GitHub, Notion, Slack downgrade pattern'ı
+/// Patch a subscription: change plan, billing cycle, and/or per-tenant overrides.
+/// Any field left null is left untouched. Existing period snapshots are not modified.
+/// Downgrade follows the grandfather rule: existing data is preserved, new additions are blocked when over-limit.
 /// </summary>
-public sealed record UpdateSubscriptionCommand(int TenantId, SubscriptionPlan NewPlan, BillingCycle NewBillingCycle)
-    : ICommand;
+public sealed record UpdateSubscriptionCommand(
+    int TenantId,
+    int? NewPlanId,
+    BillingCycle? NewBillingCycle,
+    decimal? PricePerSeatOverride,
+    int? ProductLimitOverride,
+    bool ClearPricePerSeatOverride = false,
+    bool ClearProductLimitOverride = false
+) : ICommand;
 
 public sealed class UpdateSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
@@ -40,16 +32,38 @@ public sealed class UpdateSubscriptionCommandHandler(
         if (subscription is null)
             return Result.Failure(SubscriptionErrors.NotFound);
 
-        if (request.NewPlan == subscription.Plan && request.NewBillingCycle == subscription.BillingCycle)
+        var newPlan = subscription.Plan;
+        if (request.NewPlanId is { } planId && planId != subscription.PlanId)
+        {
+            newPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.Id == planId, cancellationToken);
+            if (newPlan is null)
+                return Result.Failure(SubscriptionPlanErrors.NotFound);
+            if (!newPlan.IsActive)
+                return Result.Failure(SubscriptionPlanErrors.Inactive);
+        }
+
+        var newCycle = request.NewBillingCycle ?? subscription.BillingCycle;
+        var newPriceOverride = request.ClearPricePerSeatOverride
+            ? null
+            : request.PricePerSeatOverride ?? subscription.PricePerSeatOverride;
+        var newProductLimitOverride = request.ClearProductLimitOverride
+            ? null
+            : request.ProductLimitOverride ?? subscription.ProductLimitOverride;
+
+        var planCycleChanged = newPlan != subscription.Plan || newCycle != subscription.BillingCycle;
+        var overridesChanged =
+            newPriceOverride != subscription.PricePerSeatOverride
+            || newProductLimitOverride != subscription.ProductLimitOverride;
+
+        if (!planCycleChanged && !overridesChanged)
             return Result.Failure(SubscriptionErrors.UpdateNoChange);
 
-        // Plan and billing cycle changes take effect immediately on access control.
-        // PlanSnapshot on existing periods is NOT updated — it records what was paid for.
-        // Next payment will automatically get the new plan via CreatePeriodForPayment.
-        subscription.UpdatePlan(request.NewPlan, request.NewBillingCycle);
+        if (planCycleChanged)
+            subscription.UpdatePlan(newPlan!, newCycle);
+        if (overridesChanged)
+            subscription.SetOverrides(newPriceOverride, newProductLimitOverride);
 
         await dbContext.SaveChangesAsync(cancellationToken);
-
         await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 
         return Result.Success();
