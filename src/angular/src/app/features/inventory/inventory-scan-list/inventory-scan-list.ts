@@ -98,7 +98,7 @@ export class InventoryScanList implements OnInit {
   }
 
   private getMatchSeverity(percentage: number): 'success' | 'warn' | 'danger' | 'secondary' {
-    if (percentage >= 90) return 'success';
+    if (percentage === 100) return 'success';
     if (percentage >= 70) return 'warn';
     if (percentage > 0) return 'danger';
     return 'secondary';
