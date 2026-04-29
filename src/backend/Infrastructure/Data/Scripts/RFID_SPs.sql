@@ -128,6 +128,7 @@ BEGIN
     --   the device-defined result-set shape.
     SELECT ProductId,
            Code,
+           EPC = CONCAT('4B535', FORMAT(@TenantId, 'd5'), FORMAT(@StoreId, 'd3'), FORMAT(ProductId, 'd11') ),
            NetWeight = ISNULL(NetWeight, 0),
            IsInStock = CAST(1 AS BIT)
     FROM   dbo.InventoryStockProductSnapshots

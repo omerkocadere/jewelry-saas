@@ -52,13 +52,17 @@ export function getMenuItems(
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
     },
-    {
+  ];
+
+  // Inventory is restricted to TenantAdmin and SuperAdmin — not visible to TenantStaff
+  if (session.isAnyAdmin()) {
+    items.push({
       label: t('nav.inventory'),
       icon: 'pi pi-wifi',
       description: t('nav.desc.inventory'),
       routerLink: '/inventory',
-    },
-  ];
+    });
+  }
 
   // Tenant Management menu for Admin role (with nested children)
   if (session.isTenantAdmin()) {

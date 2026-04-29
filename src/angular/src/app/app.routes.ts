@@ -4,6 +4,7 @@ import { adminGuard } from './core/auth/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { superAdminGuard } from './core/auth/super-admin.guard';
+import { tenantAdminOrSuperAdminGuard } from './core/auth/tenant-admin-or-super-admin.guard';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 
 export const routes: Routes = [
@@ -85,6 +86,7 @@ export const routes: Routes = [
       },
       {
         path: 'inventory',
+        canMatch: [tenantAdminOrSuperAdminGuard],
         loadChildren: () =>
           import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
       },

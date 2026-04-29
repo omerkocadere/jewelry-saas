@@ -14,19 +14,19 @@ public sealed class InventoryStocks : EndpointGroupBase
         groupBuilder
             .MapGet(GetInventoryStockList, string.Empty)
             .Produces<PaginatedList<InventoryStockSummaryDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapGet(GetInventoryScanReport, "{id:int}")
             .Produces<InventoryStockSummaryDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         groupBuilder
             .MapGet(GetInventoryScanProducts, "{inventoryStockId:int}/products")
             .Produces<PaginatedList<InventoryProductDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
     }
 
     private static async Task<IResult> GetInventoryStockList(

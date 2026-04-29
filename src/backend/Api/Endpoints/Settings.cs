@@ -24,7 +24,7 @@ public class Settings : EndpointGroupBase
             .MapGet(GetLabelDefaults, "label-defaults")
             .WithSummary("Get tenant default label type and sheet size")
             .Produces<TenantLabelDefaultsDto>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization();
 
         groupBuilder
             .MapPut(UpdateLabelDefaults, "label-defaults")

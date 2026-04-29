@@ -11,3 +11,4 @@ export * from './cross-tab-auth.channel';
 export * from './guest.guard';
 export * from './impersonation.service';
 export * from './super-admin.guard';
+export * from './tenant-admin-or-super-admin.guard';
