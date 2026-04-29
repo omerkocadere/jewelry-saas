@@ -26,7 +26,8 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
         var dateEnd = dateStart?.AddDays(1);
 
         var paged = await dbContext
-            .InventoryStocks.WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
+            .InventoryStocks.Where(s => s.Details.Any())
+            .WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
             .WhereIf(request.DateOn, s => s.Created >= dateStart!.Value && s.Created < dateEnd!.Value)
             .OrderBy(request.OrderBy ?? "Created desc")
             .ProjectToPagedAsync<InventoryStockSummaryDto>(request);
