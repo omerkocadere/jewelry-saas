@@ -47,15 +47,57 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
 
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["PRODUCT_CODE"] = product.Code.ToUpperInvariant(),
-            ["KARAT"] = karat, // ToLabelString() already returns uppercase (e.g. "14K", "925")
-            ["WEIGHT"] = weight,
-            ["BRAND"] = brand,
-            // QR_DATA is a URL — must NOT be uppercased (case-sensitive path).
+            // EncodeUtf8HexForZpl converts any non-ASCII characters to \XX hex byte sequences
+            // that ZPL's ^FH\ indicator can decode under ^CI28 (UTF-8). This ensures Turkish
+            // characters (Ğ, Ş, İ, etc.) survive Zebra Browser Print's /write API, which does
+            // not reliably forward raw multi-byte Unicode through its internal encoding layer.
+            ["PRODUCT_CODE"] = EncodeUtf8HexForZpl(product.Code.ToUpperInvariant()),
+            ["KARAT"] = karat, // ToLabelString() always returns ASCII-only strings (e.g. "14K", "925")
+            ["WEIGHT"] = weight, // Numeric + "GR" — always ASCII
+            ["BRAND"] = EncodeUtf8HexForZpl(brand),
+            // QR_DATA is a URL — must NOT be uppercased (case-sensitive path). URLs are ASCII-safe.
             ["QR_DATA"] = $"{publicBaseUrl}/p/{product.ShortCode}",
             ["EPC"] = EpcGenerator.Generate(product.TenantId, product.StoreId, product.Id),
             ["PRINT_COUNT"] = printCount.ToString(CultureInfo.InvariantCulture),
         };
+    }
+
+    /// <summary>
+    /// Encodes a string for use in a ZPL field guarded by <c>^FH\</c> (backslash hex indicator)
+    /// and <c>^CI28</c> (UTF-8). Each non-ASCII byte in the UTF-8 representation is written as
+    /// <c>\XX</c> so the full payload remains ASCII-safe in transit through Zebra Browser Print.
+    /// The printer reconstructs the original characters via its UTF-8 decoder.
+    /// </summary>
+    /// <remarks>
+    /// Without this encoding, raw multi-byte Unicode characters (e.g. Ğ = 0xC4 0x9E in UTF-8)
+    /// are embedded literally in the ZPL string. Zebra Browser Print's <c>/write</c> endpoint
+    /// processes the JSON payload using its own internal encoding, which may strip or corrupt
+    /// bytes outside the ASCII range — causing characters like Ğ, Ş, or İ to disappear entirely
+    /// (printing "TOPALO LU" instead of "TOPALOĞLU").
+    /// </remarks>
+    private static string EncodeUtf8HexForZpl(string value)
+    {
+        // Fast path — all ASCII and no backslash: return as-is.
+        // Backslash must be excluded from the fast path: with ^FH\ active the printer
+        // treats any \XX sequence as a hex byte, so a literal \ must be encoded as \5C.
+        if (value.Length == 0 || (Ascii.IsValid(value) && !value.Contains('\\')))
+            return value;
+
+        var utf8Bytes = Encoding.UTF8.GetBytes(value);
+        var sb = new StringBuilder(utf8Bytes.Length * 3); // Worst case: \XX per byte
+        foreach (var b in utf8Bytes)
+        {
+            // Encode non-ASCII bytes AND the backslash (0x5C) as \XX hex sequences.
+            // Non-ASCII: multi-byte UTF-8 characters (e.g. Ğ = \C4\9E) that Zebra
+            //   Browser Print's /write API may corrupt when forwarded to the printer.
+            // Backslash: would otherwise be misread as a ^FH\ hex introducer, silently
+            //   corrupting the printed value (e.g. CODE\AB → byte 0xAB instead of "\AB").
+            if (b is < 128 and not (byte)'\\')
+                sb.Append((char)b);
+            else
+                sb.Append('\\').Append(b.ToString("X2"));
+        }
+        return sb.ToString();
     }
 
     /// <summary>
