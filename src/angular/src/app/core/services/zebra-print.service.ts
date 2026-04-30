@@ -117,20 +117,29 @@ export class ZebraPrintService {
   }
 
   private async probeDevice(device: ZebraDevice): Promise<boolean> {
-    // Probe by sending a no-op ZPL batch. ^XA^XZ is valid ZPL syntax but prints nothing.
-    // For network printers, Browser Print returns HTTP 500 with "Unable to establish
-    // connection" when unreachable — filters them out at detect() instead of sendZpl().
-    try {
-      const res = await fetch(`${ZEBRA_BASE_URL}/write`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device, data: '^XA^XZ' }),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
+    // Sends a no-op ZPL batch (^XA^XZ starts and immediately ends a label — prints nothing).
+    // Used to filter unreachable network printers from the available list at detect() time.
+    //
+    // WHY RETRY ONCE: Browser Print Agent initializes its USB/TCP handle lazily on the very
+    // first /write call after startup. That initialization causes the first call to return an
+    // error even though the printer is physically connected and working. The second call finds
+    // the handle ready and succeeds. Retrying here — rather than in sendZpl() — is safe because
+    // ^XA^XZ prints nothing, so there is zero duplicate-label risk.
+    const attempt = async (): Promise<boolean> => {
+      try {
+        const res = await fetch(`${ZEBRA_BASE_URL}/write`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device, data: '^XA^XZ' }),
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    };
+
+    return (await attempt()) || attempt();
   }
 
   private markUnavailable(): void {
