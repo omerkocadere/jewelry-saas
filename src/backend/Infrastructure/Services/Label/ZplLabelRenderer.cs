@@ -57,7 +57,7 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             ["BRAND"] = EncodeUtf8HexForZpl(brand),
             // QR_DATA is a URL — must NOT be uppercased (case-sensitive path). URLs are ASCII-safe.
             ["QR_DATA"] = $"{publicBaseUrl}/p/{product.ShortCode}",
-            ["EPC"] = EpcGenerator.Generate(product.TenantId, product.StoreId, product.Id),
+            ["EPC"] = EpcGenerator.Generate(product.TenantId, product.Id),
             ["PRINT_COUNT"] = printCount.ToString(CultureInfo.InvariantCulture),
         };
     }
