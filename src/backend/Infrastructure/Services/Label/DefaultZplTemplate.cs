@@ -23,7 +23,7 @@ internal static class DefaultZplTemplate
         + "^LH0,0\n"
         + "^JMA\n"
         + "^PR2,2\n"
-        + "~SD30\n"
+        + "~SD15\n"
         + "^JUS\n"
         + "^LRN\n"
         + "^CI27\n"

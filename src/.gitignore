@@ -1,0 +1,10 @@
+# Build outputs
+publish/
+publish/**
+*.PublishSettings
+*.azurePubxml
+
+# Publish logs and artifacts
+PublishProfiles/
+bin/
+obj/
