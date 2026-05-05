@@ -1,6 +1,13 @@
 # KuyumSmart — Full Stack Publish Script
 # Builds the Angular frontend and publishes the .NET API.
-# Run from the repository root.
+# Run from src/ (the workspace root that contains angular/ and backend/).
+#
+# Parameters:
+#   -NonInteractive  Suppress all Read-Host pauses (for CI/CD or automated invocation)
+
+param (
+    [switch]$NonInteractive
+)
 
 function Log {
     param ([string]$message)
@@ -13,7 +20,7 @@ function Fail {
     $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
     Write-Host "[$timestamp] ERROR: $message" -ForegroundColor Red
     Write-Host ""
-    Read-Host "Press Enter to close"
+    if (-not $NonInteractive) { Read-Host "Press Enter to close" }
     exit 1
 }
 
@@ -57,4 +64,4 @@ Write-Host ""
 Write-Host "  Output folder : $outputPath" -ForegroundColor White
 Write-Host "  Duration       : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
 Write-Host ""
-Read-Host "Press Enter to close"
+if (-not $NonInteractive) { Read-Host "Press Enter to close" }

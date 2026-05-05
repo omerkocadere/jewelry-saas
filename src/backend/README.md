@@ -59,7 +59,7 @@ Run these commands from the repository root (project workspace root). When runni
 
 ## Publish
 
-Run from the **repository root**. The Angular frontend is built first (outputs to `backend/Api/wwwroot`), then the .NET API is published.
+Run from **`src/`** (the workspace root that contains `angular/` and `backend/`). The Angular frontend is built first (outputs to `backend/Api/wwwroot`), then the .NET API is published.
 
 **Step 1 — Build Angular frontend:**
 
@@ -75,12 +75,18 @@ cd ..
 dotnet publish backend/Api --configuration Release --output publish
 ```
 
-Output is placed in the `publish/` folder at the repository root.
+Output is placed in the `src/publish/` folder.
 
-Or run the single-command publish script from the repository root:
+Or run the single-command publish script from `src/`:
 
 ```pwsh
 .\Publish.ps1
+```
+
+Pass `-NonInteractive` to suppress all prompts (CI/CD):
+
+```pwsh
+.\Publish.ps1 -NonInteractive
 ```
 
 ---
