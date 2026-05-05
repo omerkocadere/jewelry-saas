@@ -19,6 +19,7 @@ public static class DependencyInjection
     )
     {
         services.AddCachingServices();
+        services.AddDefaultAWSOptions(configuration.GetAWSOptions());
         services.AddInfrastructureServices();
         services.AddInfrastructureOptions();
         services.AddLocalizationServices();
