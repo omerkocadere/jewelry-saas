@@ -1,0 +1,60 @@
+# KuyumSmart — Full Stack Publish Script
+# Builds the Angular frontend and publishes the .NET API.
+# Run from the repository root.
+
+function Log {
+    param ([string]$message)
+    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    Write-Host "[$timestamp] $message" -ForegroundColor Cyan
+}
+
+function Fail {
+    param ([string]$message)
+    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    Write-Host "[$timestamp] ERROR: $message" -ForegroundColor Red
+    Write-Host ""
+    Read-Host "Press Enter to close"
+    exit 1
+}
+
+$scriptDir   = $PSScriptRoot
+$angularPath = Join-Path $scriptDir "angular"
+$outputPath  = Join-Path $scriptDir "publish"
+$startTime   = Get-Date
+
+# ── Step 1: Angular build ────────────────────────────────────────────────────
+Log "Building Angular frontend..."
+Push-Location $angularPath
+
+if (!(Test-Path "node_modules")) {
+    Log "node_modules not found. Running npm install..."
+    npm install --legacy-peer-deps
+    if ($LASTEXITCODE -ne 0) { Fail "npm install failed." }
+}
+
+npm run build
+if ($LASTEXITCODE -ne 0) { Fail "Angular build failed." }
+
+Pop-Location
+Log "Angular build complete. Output: backend/Api/wwwroot"
+
+# ── Step 2: .NET publish ─────────────────────────────────────────────────────
+Log "Publishing .NET API (Release)..."
+Push-Location $scriptDir
+
+dotnet publish backend/Api --configuration Release --output publish
+if ($LASTEXITCODE -ne 0) { Fail ".NET publish failed." }
+
+Pop-Location
+
+$duration = (Get-Date) - $startTime
+
+Write-Host ""
+Write-Host "╔══════════════════════════════════════════════════╗" -ForegroundColor Green
+Write-Host "║           PUBLISH COMPLETED SUCCESSFULLY         ║" -ForegroundColor Green
+Write-Host "╚══════════════════════════════════════════════════╝" -ForegroundColor Green
+Write-Host ""
+Write-Host "  Output folder : $outputPath" -ForegroundColor White
+Write-Host "  Duration       : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
+Write-Host ""
+Read-Host "Press Enter to close"

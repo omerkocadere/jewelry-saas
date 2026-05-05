@@ -19,7 +19,7 @@ internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context, I
     public async Task<Result<List<CategoryDto>>> Handle(GetCategoriesQuery request, CancellationToken cancellationToken)
     {
         var categories = await context
-            .Categories.OrderBy(s => s.DisplayOrder)
+            .Categories.OrderBy(s => s.Name)
             .ProjectToListAsync<CategoryDto>(cancellationToken);
 
         // Localize Name and Description using Accept-Language-aware resource lookup.
