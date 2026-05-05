@@ -53,7 +53,6 @@ Run these commands from the repository root (project workspace root). When runni
   ```
 
   Notes:
-
   - These secrets are stored locally in the user secrets store and are NOT committed to git.
   - DO NOT use these secrets in production. For production use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
   - To change/remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
