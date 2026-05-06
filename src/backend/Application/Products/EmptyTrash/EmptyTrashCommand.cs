@@ -50,14 +50,14 @@ internal sealed class EmptyTrashCommandHandler(
             return Result.Success(new BulkDeleteResultDto(0));
         }
 
-        // Collect ALL image keys before clearing collections
+        // Collect ALL image keys before removing images
         var allImageKeys = products.SelectMany(p => p.Images.Select(i => i.ImageKey)).ToList();
 
-        // Clear images and remove products in a single transaction
-        foreach (var product in products)
-        {
-            product.Images.Clear();
-        }
+        // Explicitly remove images so EF marks them EntityState.Deleted (hard delete).
+        // Calling product.Images.Clear() would sever the navigation and cause EF to attempt
+        // ClientSetNull on the non-nullable ProductId FK, throwing InvalidOperationException.
+        var allImages = products.SelectMany(p => p.Images).ToList();
+        context.ProductImages.RemoveRange(allImages);
 
         context.Products.RemoveRange(products);
 

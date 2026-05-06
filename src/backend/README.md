@@ -53,10 +53,43 @@ Run these commands from the repository root (project workspace root). When runni
   ```
 
   Notes:
-
   - These secrets are stored locally in the user secrets store and are NOT committed to git.
   - DO NOT use these secrets in production. For production use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
   - To change/remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
+
+## Publish
+
+Run from **`src/`** (the workspace root that contains `angular/` and `backend/`). The Angular frontend is built first (outputs to `backend/Api/wwwroot`), then the .NET API is published.
+
+**Step 1 — Build Angular frontend:**
+
+```pwsh
+cd angular
+npm run build
+cd ..
+```
+
+**Step 2 — Publish .NET API:**
+
+```pwsh
+dotnet publish backend/Api --configuration Release --output publish
+```
+
+Output is placed in the `src/publish/` folder.
+
+Or run the single-command publish script from `src/`:
+
+```pwsh
+.\Publish.ps1
+```
+
+Pass `-NonInteractive` to suppress all prompts (CI/CD):
+
+```pwsh
+.\Publish.ps1 -NonInteractive
+```
+
+---
 
 ## Local SQL Server with Docker
 
