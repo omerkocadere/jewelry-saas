@@ -49,6 +49,8 @@ internal sealed class MarkAsSoldCommandHandler(IApplicationDbContext context) : 
 
         await context.SaveChangesAsync(cancellationToken);
 
+        KuyumSmartTelemetry.Metrics.ProductsSold.Add(1);
+
         return Result.Success();
     }
 }

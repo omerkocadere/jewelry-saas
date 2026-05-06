@@ -34,12 +34,17 @@ internal sealed class GenerateProductLabelsCommandHandler(
 
         var shortCodes = products.Select(p => shortCodeService.Encode(p.TenantId, p.Id)).ToArray();
 
-        return await labelService.GenerateLabelsAsync(
+        var result = await labelService.GenerateLabelsAsync(
             products,
             shortCodes,
             request.LabelType,
             request.SheetSize,
             cancellationToken
         );
+
+        if (result.IsSuccess)
+            KuyumSmartTelemetry.Metrics.LabelsGenerated.Add(products.Length);
+
+        return result;
     }
 }

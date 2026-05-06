@@ -4,8 +4,7 @@ namespace KuyumSmart.Api.Extensions;
 
 public static class CorsExtensions
 {
-    private const string DevelopmentPolicy = "DevelopmentPolicy";
-    private const string ProductionPolicy = "ProductionPolicy";
+    private const string CorsPolicy = "CorsPolicy";
 
     private static readonly string[] ExposedHeaders =
     [
@@ -16,42 +15,23 @@ public static class CorsExtensions
         "X-Session-Takeover", // Used by auth.interceptor to show session-takeover toast on 401
     ];
 
-    public static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddCorsPolicy(this IServiceCollection services)
     {
-        // Production origins are sourced from configuration (never hardcoded).
-        // Dev: no value needed — SetIsOriginAllowed(_ => true) is used instead.
-        var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
-
         return services.AddCors(options =>
         {
-            // ── Development ──────────────────────────────────────────────────────────
-            // Allows any origin so localhost, ngrok tunnels, and emulators all work
-            // without touching config. Never applied in non-Development environments.
+            // Angular and backend are always served from the same origin in production
+            // (Angular is built into wwwroot and served by the .NET host), so CORS is
+            // never triggered there. This policy exists for development cross-origin
+            // scenarios: localhost:4200 (Angular) → localhost:5122 (API), ngrok tunnels, etc.
+            //
+            // SetIsOriginAllowed(_ => true) + AllowCredentials() is required for
+            // HttpOnly cookie auth to work in cross-origin dev setups.
+            // WithExposedHeaders exposes custom subscription/session headers to Angular.
             options.AddPolicy(
-                DevelopmentPolicy,
+                CorsPolicy,
                 policy =>
                     policy
-                        .SetIsOriginAllowed(_ => true) // Allow any origin for development/ngrok
-                        .AllowAnyMethod()
-                        .AllowAnyHeader()
-                        // AllowCredentials is CRITICAL for cookie-based auth
-                        // Without this, browsers won't send cookies in cross-origin requests
-                        // This allows the HttpOnly auth cookies to flow between Angular and API
-                        .AllowCredentials()
-                        // CRITICAL: Expose custom headers to JavaScript
-                        // Without this, Angular cannot read custom headers from responses
-                        // Browser security restricts custom headers unless explicitly exposed via CORS
-                        .WithExposedHeaders(ExposedHeaders)
-            );
-
-            // ── Production ───────────────────────────────────────────────────────────
-            // Strict allow-list from appsettings.Production.json → "AllowedOrigins".
-            // AllowCredentials() is required for HttpOnly cookie auth to flow correctly.
-            options.AddPolicy(
-                ProductionPolicy,
-                policy =>
-                    policy
-                        .WithOrigins(allowedOrigins)
+                        .SetIsOriginAllowed(_ => true)
                         .AllowAnyMethod()
                         .AllowAnyHeader()
                         .AllowCredentials()
@@ -84,21 +64,7 @@ public static class CorsExtensions
 
     public static WebApplication UseCorsPolicy(this WebApplication app)
     {
-        // Fail fast at startup if AllowedOrigins is missing/empty in non-Development.
-        // WithOrigins([]) would silently reject every cross-origin request otherwise.
-        if (!app.Environment.IsDevelopment())
-        {
-            var configuredOrigins = app.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
-            if (configuredOrigins.Length == 0)
-                throw new InvalidOperationException(
-                    "'AllowedOrigins' configuration is required in non-Development environments. "
-                        + "Add at least one allowed origin to appsettings.Production.json or environment variables."
-                );
-        }
-
-        var policy = app.Environment.IsDevelopment() ? DevelopmentPolicy : ProductionPolicy;
-        app.UseCors(policy);
-
+        app.UseCors(CorsPolicy);
         return app;
     }
 }

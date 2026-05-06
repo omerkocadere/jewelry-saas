@@ -53,6 +53,11 @@ public sealed class CancelSubscriptionCommandHandler(
 
         await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 
+        KuyumSmartTelemetry.Metrics.SubscriptionsCancelled.Add(
+            1,
+            new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, request.TenantId)
+        );
+
         return Result.Success();
     }
 }
