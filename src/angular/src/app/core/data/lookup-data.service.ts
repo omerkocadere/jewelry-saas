@@ -4,11 +4,9 @@ import {
   CategoryDto,
   PricingMode,
   ProductsClient,
-  SettingsClient,
   StoreDto,
   StoresClient,
   TenantCategorySettingsClient,
-  TenantLabelDefaultsDto,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
@@ -27,7 +25,6 @@ export class LookupDataService {
   private readonly productsClient = inject(ProductsClient);
   private readonly storesClient = inject(StoresClient);
   private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
-  private readonly settingsClient = inject(SettingsClient);
   private readonly sessionStore = inject(SessionStore);
   private readonly translocoService = inject(TranslocoService);
 
@@ -83,17 +80,6 @@ export class LookupDataService {
     },
   });
 
-  private readonly labelDefaultsResource = rxResource({
-    params: () => ({
-      isAuth: this.sessionStore.isAuthenticated(),
-      refresh: this.refreshTrigger(),
-    }),
-    stream: ({ params }) => {
-      if (!params.isAuth) return of(undefined);
-      return this.settingsClient.getLabelDefaults();
-    },
-  });
-
   // Public readonly computed signals (Angular best practice)
   readonly categories = computed(() =>
     this.categoriesResource.hasValue() ? this.categoriesResource.value() : [],
@@ -112,10 +98,6 @@ export class LookupDataService {
   );
   readonly tenantCategorySettingsLoading = computed(() =>
     this.tenantCategorySettingsResource.isLoading(),
-  );
-
-  readonly labelDefaults = computed<TenantLabelDefaultsDto | undefined>(() =>
-    this.labelDefaultsResource.hasValue() ? this.labelDefaultsResource.value() : undefined,
   );
 
   /**
