@@ -320,9 +320,9 @@ Adversarial review (Faz 2.5 BusinessMetrics implementasyonu sonrası, 4 model pa
    - **Query compile cache hit ratio**: EF Core 10'da `DbContext.Model.GetCompiledQueryCache` üzerinden ölçülebilir; sadece "neden bu request yavaş" diye bakıldığında compile-cache miss şüphesi varsa eklenir.
    - **Çift span sorunu**: SqlClient (ham SQL) ve EF (entity context) span'leri kardeş değil, EF parent + SqlClient child olarak nest olur — bu istenen davranış, çift sayım değil.
 
-3. **`tenants.active` isim revizyonu** — şu anki anlamı: "soft-delete edilmemiş tenant sayısı". "Active" kelimesi ileride "ödeme yapan abone" diye yorumlanırsa karışıklık çıkar. O zaman ya `kuyumsmart.tenants.count` (toplam) + `kuyumsmart.tenants.paying` (subscribed) ayrı gauge'lar olur, ya da bu metrik `tenants.count` olarak yeniden adlandırılır.
+3. ✅ **`tenants.active` → `tenants.count` rename** — `kuyumsmart.tenants.active` → `kuyumsmart.tenants.count` olarak yeniden adlandırıldı. Açıklama da güncellendi: "Total number of tenants (excluding soft-deleted)." Böylece "active = paying subscriber" yanılgısı önlendi.
 
-4. **Metrics pipeline health gauge** — `kuyumsmart.metrics.refresh.last_success_timestamp` veya `..._failures_total` counter. Refresh sürekli fail ederse şu an sadece `LogWarning` var; cached değerler taze görünür ama bayat olur. Stale-metrics alerting senaryosu kritikleşirse eklenir.
+4. ✅ **Metrics pipeline health gauge** — `kuyumsmart.metrics.refresh.failures` Counter'ı `KuyumSmartTelemetry.Metrics.MetricsRefreshFailures` olarak eklendi. `BusinessMetricsService.RefreshAsync` catch bloğu her exception'da bu counter'ı +1 artırıyor. Alert önerisi: `increase(kuyumsmart_metrics_refresh_failures_total[5m]) > 0`.
 
 5. **Local-timezone aware status cutoff** — `RefreshAsync` tek bir UTC `today` kullanıyor. UTC gece yarısı civarında, billing day'i lokal timezone'a bağlı tenant'lar için ±24h sınıflandırma drift olabilir. Per-tenant TZ bilgisi domain'e girerse bu hesap da TZ-aware yapılmalı; şu anki tek-TZ deployment'ta önemsiz.
 

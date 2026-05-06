@@ -116,6 +116,9 @@ public static class OpenTelemetryExtensions
                     .AddOtlpExporter(o => o.Protocol = OtlpExportProtocol.HttpProtobuf);
             });
 
+        // Registered here (after the OTLP endpoint guard above) so the service
+        // only runs when OTel is actually enabled, preventing unnecessary DB polling
+        // when running without an OTLP backend (e.g. unit tests, CI).
         // services.AddHostedService<BusinessMetricsService>();
 
         return services;

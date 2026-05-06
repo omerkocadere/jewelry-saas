@@ -60,10 +60,10 @@ public sealed class BusinessMetricsService : BackgroundService
         _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
 
         KuyumSmartTelemetry.Meter.CreateObservableGauge(
-            name: "kuyumsmart.tenants.active",
+            name: "kuyumsmart.tenants.count",
             observeValue: () => Volatile.Read(ref _activeTenantCount),
             unit: "{tenant}",
-            description: "Number of non-soft-deleted tenants."
+            description: "Total number of tenants (excluding soft-deleted)."
         );
 
         KuyumSmartTelemetry.Meter.CreateObservableGauge(
@@ -165,6 +165,7 @@ public sealed class BusinessMetricsService : BackgroundService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "BusinessMetricsService refresh failed; gauges will retain previous values.");
+            KuyumSmartTelemetry.Metrics.MetricsRefreshFailures.Add(1);
         }
     }
 }
