@@ -1,3 +1,4 @@
 {
-  "tailwindCSS.rootFontSize": 14
+  "tailwindCSS.rootFontSize": 14,
+  "sonarlint.analysisExcludesStandalone": "**/Api/.env"
 }

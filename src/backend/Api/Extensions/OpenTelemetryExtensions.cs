@@ -1,0 +1,189 @@
+using KuyumSmart.Application.Common.Telemetry;
+using KuyumSmart.Infrastructure.Configuration;
+using KuyumSmart.Infrastructure.Services.Telemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Serilog;
+using Serilog.Sinks.OpenTelemetry;
+
+namespace KuyumSmart.Api.Extensions;
+
+/// <summary>
+/// OpenTelemetry — vendor-neutral observability. Exports traces, metrics, and logs
+/// to any OTLP-compatible backend (Grafana Cloud, Aspire Dashboard, self-host LGTM).
+/// </summary>
+/// <remarks>
+/// Endpoint and credentials come from standard OTel env vars
+/// (<c>OTEL_EXPORTER_OTLP_ENDPOINT</c>, <c>OTEL_EXPORTER_OTLP_HEADERS</c>) so the same code
+/// works in dev (Aspire Dashboard at <c>http://localhost:4318</c>) and prod (Grafana Cloud
+/// OTLP gateway). Exporter is auto-disabled when no endpoint is configured.
+/// </remarks>
+public static class OpenTelemetryExtensions
+{
+    // Standard OpenTelemetry environment variable names (spec-defined, not custom).
+    private const string OtlpEndpointKey = "OTEL_EXPORTER_OTLP_ENDPOINT";
+    private const string OtlpHeadersKey = "OTEL_EXPORTER_OTLP_HEADERS";
+
+    // OTel resource semantic convention attribute keys (opentelemetry-specification/tree/main/specification/resource/semantic_conventions).
+    // No separate NuGet package exists for these — defining them as constants avoids magic strings and makes them refactor-safe.
+    private const string AttributeServiceName = "service.name";
+    private const string AttributeServiceVersion = "service.version";
+    private const string AttributeServiceInstanceId = "service.instance.id";
+    private const string AttributeDeploymentEnvironment = "deployment.environment";
+
+    // Evaluated once at startup — avoids repeated reflection calls.
+    private static readonly string ServiceVersion =
+        typeof(OpenTelemetryExtensions).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+
+    /// <summary>
+    /// Registers OpenTelemetry tracing and metrics. Logs are bridged through Serilog
+    /// (see <see cref="ConfigureSerilogOpenTelemetrySink"/>).
+    /// </summary>
+    public static IServiceCollection AddOpenTelemetryObservability(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        string serviceInstanceId
+    )
+    {
+        var otelOptions =
+            configuration.GetSection(OpenTelemetryOptions.SectionName).Get<OpenTelemetryOptions>() ?? new();
+        var serviceName = otelOptions.ServiceName;
+
+        // IConfiguration already includes environment variables (AddEnvironmentVariables is added
+        // automatically by WebApplication.CreateBuilder). No need for a secondary
+        // Environment.GetEnvironmentVariable fallback.
+        var otlpEndpoint = configuration[OtlpEndpointKey];
+
+        // No endpoint configured → skip the OTel pipeline entirely.
+        // Avoids exporter retry storms when running without an OTLP collector (e.g. unit tests).
+        if (string.IsNullOrWhiteSpace(otlpEndpoint))
+            return services;
+
+        var sampleRatio = Math.Clamp(environment.IsDevelopment() ? 1.0 : otelOptions.SamplingRatio, 0.0, 1.0);
+
+        services
+            .AddOpenTelemetry()
+            .ConfigureResource(r =>
+                r.AddService(serviceName, serviceVersion: ServiceVersion, serviceInstanceId: serviceInstanceId)
+                    .AddAttributes([
+                        new KeyValuePair<string, object>(AttributeDeploymentEnvironment, environment.EnvironmentName),
+                    ])
+            )
+            .WithTracing(tracing =>
+            {
+                tracing
+                    .SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(sampleRatio)))
+                    .AddSource($"{KuyumSmartTelemetry.SourceNamePrefix}.*")
+                    .AddAspNetCoreInstrumentation(options =>
+                    {
+                        // Health-check probes are noisy and chew through the trace quota.
+                        options.Filter = ctx =>
+                        {
+                            var path = ctx.Request.Path.Value;
+                            if (string.IsNullOrEmpty(path))
+                                return true;
+                            return !(
+                                path.StartsWith("/healthz", StringComparison.OrdinalIgnoreCase)
+                                || path.StartsWith("/readyz", StringComparison.OrdinalIgnoreCase)
+                                || path.StartsWith("/metrics", StringComparison.OrdinalIgnoreCase)
+                            );
+                        };
+                    })
+                    .AddHttpClientInstrumentation()
+                    .AddSqlClientInstrumentation(options => options.RecordException = true)
+                    // EF Core instrumentation: emits a parent span per LINQ/SaveChanges call.
+                    // Nests over the SqlClient child span — gives the entity name + EF context
+                    // (DbContext, IsAsync, command type) the raw ADO span lacks.
+                    .AddEntityFrameworkCoreInstrumentation()
+                    // AWS SDK instrumentation: traces S3 PutObject/GetObject calls only.
+                    // Note: CloudFront URL signing (AWSSDK.Extensions.CloudFront.Signers) is
+                    // purely local RSA computation — it makes no network calls and produces no spans.
+                    .AddAWSInstrumentation()
+                    .AddOtlpExporter(o => o.Protocol = OtlpExportProtocol.HttpProtobuf);
+            })
+            .WithMetrics(metrics =>
+            {
+                metrics
+                    .AddMeter($"{KuyumSmartTelemetry.SourceNamePrefix}.*")
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddProcessInstrumentation()
+                    .AddOtlpExporter(o => o.Protocol = OtlpExportProtocol.HttpProtobuf);
+            });
+
+        // services.AddHostedService<BusinessMetricsService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Adds the OpenTelemetry sink to the existing Serilog pipeline so log events flow to the
+    /// same OTLP backend (preserving Serilog enrichers and request logging context).
+    /// Call from the <see cref="HostBuilder"/> when configuring Serilog.
+    /// </summary>
+    public static LoggerConfiguration ConfigureSerilogOpenTelemetrySink(
+        this LoggerConfiguration loggerConfiguration,
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        string serviceInstanceId
+    )
+    {
+        var endpoint = configuration[OtlpEndpointKey];
+
+        if (string.IsNullOrWhiteSpace(endpoint))
+            return loggerConfiguration;
+
+        var otelOptions =
+            configuration.GetSection(OpenTelemetryOptions.SectionName).Get<OpenTelemetryOptions>() ?? new();
+        var headersRaw = configuration[OtlpHeadersKey];
+
+        var headers = ParseOtlpHeaders(headersRaw);
+
+        // Guard against double-appending: some OTLP proxies already include the /v1/logs path.
+        var baseUrl = endpoint.TrimEnd('/');
+        var logsEndpoint = baseUrl.EndsWith("/v1/logs", StringComparison.OrdinalIgnoreCase)
+            ? baseUrl
+            : baseUrl + "/v1/logs";
+
+        loggerConfiguration.WriteTo.OpenTelemetry(o =>
+        {
+            o.Endpoint = logsEndpoint;
+            o.Protocol = OtlpProtocol.HttpProtobuf;
+            o.Headers = headers;
+            o.ResourceAttributes = new Dictionary<string, object>
+            {
+                [AttributeServiceName] = otelOptions.ServiceName,
+                [AttributeServiceVersion] = ServiceVersion,
+                [AttributeServiceInstanceId] = serviceInstanceId,
+                [AttributeDeploymentEnvironment] = environment.EnvironmentName,
+            };
+        });
+
+        return loggerConfiguration;
+    }
+
+    private static IDictionary<string, string> ParseOtlpHeaders(string? raw)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(raw))
+            return headers;
+
+        foreach (var entry in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var idx = entry.IndexOf('=');
+            if (idx <= 0)
+                continue;
+            var key = entry[..idx].Trim();
+            var value = entry[(idx + 1)..].Trim();
+            if (key.Length > 0)
+                headers[key] = value;
+        }
+
+        return headers;
+    }
+}

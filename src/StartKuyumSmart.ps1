@@ -1,3 +1,7 @@
+param(
+    [switch]$WithObservability   # Brings up local Aspire Dashboard (docker-compose.observability.yml)
+)
+
 # Function to log messages with timestamp
 function Log {
     param ([string]$message)
@@ -11,6 +15,15 @@ $scriptDir = $PSScriptRoot
 # Set paths (relative to script directory)
 $angularClientPath = Join-Path $scriptDir "angular"                        # Angular frontend
 $WebApiPath = Join-Path $scriptDir "backend\Api"                           # Main Web API
+$observabilityCompose = Join-Path $scriptDir "docker-compose.observability.yml"
+
+if ($WithObservability) {
+    Log "Starting Aspire Dashboard (OTLP collector) on http://localhost:18888 ..."
+    docker compose -f "$observabilityCompose" up -d | Out-Null
+    Log "OTLP HTTP endpoint: http://localhost:4318  |  gRPC: http://localhost:4317"
+    # Make the API export to the local dashboard for this session.
+    $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
+}
 
 # Start Angular Client
 Log "Checking Angular dependencies in '$angularClientPath'..."

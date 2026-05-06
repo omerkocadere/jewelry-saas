@@ -9,10 +9,17 @@ Env.TraversePath().NoClobber().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configure Serilog early
+// A single instance ID shared between the OTel SDK and the Serilog OTLP sink so that
+// every trace, metric, and log record for this process carries the same service.instance.id.
+// This enables Grafana exemplar / log-correlation queries across signals.
+var serviceInstanceId = Guid.NewGuid().ToString();
+
+// Configure Serilog early. The OpenTelemetry sink is added when an OTLP endpoint is configured;
+// without one, this is a no-op so Serilog stays exactly as it was before observability was added.
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
+    .ConfigureSerilogOpenTelemetrySink(builder.Configuration, builder.Environment, serviceInstanceId)
     .CreateLogger();
 
 // Use Serilog as the logging provider
@@ -35,9 +42,10 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 
 // Add custom extensions
 builder.Services.AddExceptionHandling();
+builder.Services.AddOpenTelemetryObservability(builder.Configuration, builder.Environment, serviceInstanceId);
 builder.Services.AddSecurity();
 builder.Services.AddOpenApiWithSecurity();
-builder.Services.AddCorsPolicy(builder.Configuration);
+builder.Services.AddCorsPolicy();
 builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();

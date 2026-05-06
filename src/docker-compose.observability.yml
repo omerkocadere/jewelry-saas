@@ -1,0 +1,26 @@
+# Local-only OpenTelemetry collector dashboard for KuyumSmart.
+#
+# Launches the .NET Aspire Dashboard, which speaks OTLP/HTTP and OTLP/gRPC and
+# renders traces, metrics, and logs in a browser. It is meant strictly for a
+# developer workstation: ports are bound to 127.0.0.1 and anonymous access is
+# enabled, so it MUST NOT be deployed to any shared environment.
+#
+# Usage:
+#   docker compose -f docker-compose.observability.yml up -d
+#   # then point the API at it:
+#   $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
+#   # browse the dashboard:
+#   http://localhost:18888
+#
+# StartKuyumSmart.ps1 -WithObservability does both steps automatically.
+
+services:
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    container_name: kuyumsmart-aspire-dashboard
+    ports:
+      - "127.0.0.1:18888:18888"   # Dashboard UI
+      - "127.0.0.1:4317:18889"   # OTLP gRPC
+      - "127.0.0.1:4318:18890"   # OTLP HTTP (KuyumSmart uses this)
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
