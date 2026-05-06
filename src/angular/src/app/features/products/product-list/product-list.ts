@@ -148,6 +148,12 @@ export class ProductListComponent implements OnInit {
   readonly savingDefaults = signal(false);
   readonly printCount = signal(1);
   readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
+  // Lazy-loaded per-component — not fetched at app startup like lookup data.
+  // Backend returns {null, null} when no preferences are saved (or for SuperAdmin),
+  // which causes the UI to keep its own hard-coded defaults ('Flag' / 'None').
+  private readonly labelDefaultsResource = rxResource({
+    stream: () => this.settingsClient.getLabelDefaults(),
+  });
   // Move to store dialog state
   readonly showMoveDialog = signal(false);
   readonly targetStoreId = signal<number | null>(null);
@@ -376,7 +382,7 @@ export class ProductListComponent implements OnInit {
   }
 
   openLabelDialog() {
-    const defaults = this.lookupService.labelDefaults();
+    const defaults = this.labelDefaultsResource.value();
     if (defaults?.defaultLabelType) {
       this.selectedLabelType.set(defaults.defaultLabelType);
     }
@@ -481,7 +487,7 @@ export class ProductListComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toastHelper.success(this.t('labels.defaultsSaved'));
-          this.lookupService.refresh();
+          this.labelDefaultsResource.reload();
           this.savingDefaults.set(false);
         },
         error: () => this.savingDefaults.set(false),
