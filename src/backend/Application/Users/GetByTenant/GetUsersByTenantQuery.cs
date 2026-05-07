@@ -49,7 +49,7 @@ public sealed class GetUsersByTenantQueryHandler(
                 return new UserProfileDto
                 {
                     Id = user.Id,
-                    Email = user.Email ?? string.Empty,
+                    Email = user.Email!,
                     FirstName = user.FirstName,
                     LastName = user.LastName,
                     FullName = $"{user.FirstName} {user.LastName}".Trim(),

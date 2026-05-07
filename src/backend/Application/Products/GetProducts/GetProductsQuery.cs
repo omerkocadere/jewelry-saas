@@ -22,6 +22,15 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     public int? TenantId { get; init; }
     public PricingMode? PricingMode { get; init; }
     public MetalType? MetalType { get; init; }
+
+    /// <summary>Filter to products sold by this user (matches <c>Product.SoldByUserId</c>).</summary>
+    public int? SoldByUserId { get; init; }
+
+    /// <summary>Inclusive lower bound for the sale timestamp (UTC).</summary>
+    public DateTimeOffset? SoldAfter { get; init; }
+
+    /// <summary>Inclusive upper bound for the sale timestamp (UTC).</summary>
+    public DateTimeOffset? SoldBefore { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -70,12 +79,16 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(
                 request.MetalType,
                 p => p.PricingMode == PricingMode.GramBased && p.MetalType == request.MetalType!.Value
-            );
+            )
+            .WhereIf(request.SoldByUserId, p => p.SoldByUserId == request.SoldByUserId!.Value)
+            .WhereIf(request.SoldAfter, p => p.SoldAt >= request.SoldAfter!.Value)
+            .WhereIf(request.SoldBefore, p => p.SoldAt <= request.SoldBefore!.Value);
 
         var orderByClause = request.OrderBy ?? "Created desc";
         // Translate DTO-level field names that don't map directly to entity properties.
         // Dynamic LINQ supports dot notation for navigation properties; EF Core translates them to JOINs in SQL.
         orderByClause = orderByClause.Replace("categoryName", "Category.Name", StringComparison.OrdinalIgnoreCase);
+        orderByClause = orderByClause.Replace("tenantName", "Tenant.Name", StringComparison.OrdinalIgnoreCase);
 
         IQueryable<Product> query;
         var isPriceSort = orderByClause.ToLowerInvariant() is "price" or "price asc" or "price desc";

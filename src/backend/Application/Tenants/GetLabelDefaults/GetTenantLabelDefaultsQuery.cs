@@ -16,8 +16,16 @@ internal sealed class GetTenantLabelDefaultsQueryHandler(IApplicationDbContext c
         CancellationToken cancellationToken
     )
     {
+        // SuperAdmin has no tenant context — return empty defaults so the UI uses its
+        // own hard-coded fallback values. This is semantically identical to a tenant
+        // that has never saved preferences.
+        if (!currentUser.TenantId.HasValue)
+            return Result.Success(new TenantLabelDefaultsDto(null, null));
+
+        var tenantId = currentUser.TenantId.Value;
+
         var dto = await context
-            .TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)
+            .TenantSettings.Where(s => s.TenantId == tenantId)
             .ProjectToType<TenantLabelDefaultsDto>()
             .FirstOrDefaultAsync(cancellationToken);
 

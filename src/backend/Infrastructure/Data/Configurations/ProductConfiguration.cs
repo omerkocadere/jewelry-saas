@@ -89,6 +89,25 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // NOTE: Single-column indexes support both ASC and DESC scans efficiently (reverse scan)
         builder.HasIndex(p => p.TrashedAt);
 
+        // ============================================================
+        // Sale metadata — populated by MarkAsSoldCommand. Indexed for tenant-scoped reports
+        // and the "filter by seller" UI in the product list.
+        // ============================================================
+        builder.Property(p => p.SoldPrice).HasPrecision(18, 2);
+        builder.Property(p => p.SoldCurrencyCode).HasDefaultValue(DisplayCurrency.None);
+        builder.Property(p => p.SoldByUserFullName).HasMaxLength(200);
+
+        // FK to ApplicationUser. SetNull on delete: a user removal must not orphan the sale record;
+        // the denormalised SoldByUserFullName preserves the historical seller name regardless.
+        builder
+            .HasOne<Identity.ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(p => p.SoldByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(p => new { p.TenantId, p.SoldAt });
+        builder.HasIndex(p => new { p.TenantId, p.SoldByUserId });
+
         // NOTE: TenantId standalone index is automatically added by ApplicationDbContext.ConfigureEntityIndexes()
         // NOTE: State index removed - low cardinality (3 values), not useful for index scan
 
