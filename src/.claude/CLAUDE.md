@@ -92,7 +92,7 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 | Field                   | Type              | Description                                              |
 | ----------------------- | ----------------- | -------------------------------------------------------- |
 | `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access       |
-| `PreferredCurrency`     | `DisplayCurrency` | Display currency (prices stored in TRY, shown converted) |
+| `PreferredCurrency`     | `DisplayCurrency` | Tenant's preferred display currency (TRY / USD / EUR)    |
 | `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation             |
 | `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation             |
 

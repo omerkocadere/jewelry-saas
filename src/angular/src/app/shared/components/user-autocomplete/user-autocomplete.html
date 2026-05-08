@@ -1,0 +1,9 @@
+<app-entity-autocomplete
+  [searchFn]="searchFn"
+  optionLabel="fullName"
+  [placeholder]="t('userAutocomplete.placeholder')"
+  [selectedItem]="selectedUser()"
+  [isDisabled]="isDisabled()"
+  (selectionChange)="onSelectionChange($event)"
+  (touched)="onTouched()"
+/>

@@ -1,0 +1,63 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('tenantSettings.title')"
+    [subtitle]="t('tenantSettings.subtitle')"
+  />
+
+  <!-- Currency Card -->
+  <p-card [header]="t('tenantSettings.currencySection')">
+    <div class="flex flex-col gap-4">
+      <p-message severity="secondary" size="small" variant="simple">{{
+        t('tenantSettings.currencyHint')
+      }}</p-message>
+      <div class="flex flex-wrap gap-3">
+        @for (option of currencyOptions; track option.value) {
+          <p-button
+            [severity]="settings()?.preferredCurrency === option.value ? 'primary' : 'secondary'"
+            [variant]="settings()?.preferredCurrency === option.value ? undefined : 'outlined'"
+            [loading]="pendingCurrency() === option.value"
+            [disabled]="pendingCurrency() !== null && pendingCurrency() !== option.value"
+            (onClick)="onCurrencyChange(option.value)"
+            size="small"
+            styleClass="rounded-xl font-medium transition-all"
+          >
+            <div class="flex items-center gap-2">
+              <img
+                [src]="'assets/flags/' + option.flagCode + '.png'"
+                [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
+                width="20"
+                height="15"
+                alt=""
+                aria-hidden="true"
+                class="rounded-sm"
+              />
+              <span>{{ option.label }}</span>
+            </div>
+          </p-button>
+        }
+      </div>
+    </div>
+  </p-card>
+
+  <!-- Public Product Access Card -->
+  <p-card [header]="t('tenantSettings.publicProductsSection')">
+    <div class="flex flex-col gap-4">
+      <p-message severity="secondary" size="small" variant="simple">{{
+        t('tenantSettings.publicProductsHint')
+      }}</p-message>
+      <div class="flex items-center gap-3">
+        <p-toggleswitch
+          [ngModel]="settings()?.allowPublicProducts ?? true"
+          (ngModelChange)="onAllowPublicProductsChange($event)"
+          [disabled]="savingPublicProducts()"
+        />
+        <span class="text-sm text-surface-700">
+          {{ t('tenantSettings.allowPublicProductsLabel') }}
+        </span>
+        @if (savingPublicProducts()) {
+          <i class="pi pi-spin pi-spinner text-surface-400 text-sm"></i>
+        }
+      </div>
+    </div>
+  </p-card>
+</div>

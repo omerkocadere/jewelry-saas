@@ -152,6 +152,24 @@ Provide both in the component's `providers` array: `providers: [TableState, Tabl
 
 ---
 
+## Grid / Card View (standalone p-paginator)
+
+When the view uses a `p-paginator` outside a `p-table` (e.g. a card/grid layout), wire `onPageChange` directly to `TableState`:
+
+```html
+<p-paginator
+  [first]="productsTable.first()"
+  [rows]="productsTable.pageSize()"
+  [totalRecords]="productsTable.totalCount()"
+  [rowsPerPageOptions]="[10, 25, 50]"
+  (onPageChange)="productsTable.onPageChange($event)"
+/>
+```
+
+No component method needed — `onPageChange` is built into `TableState`.
+
+---
+
 ## After Mutations
 
 Call `reload()` after successful create/update/delete to refresh the current page without resetting pagination:

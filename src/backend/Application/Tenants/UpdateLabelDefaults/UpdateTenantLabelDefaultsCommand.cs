@@ -1,5 +1,3 @@
-using KuyumSmart.Domain.Tenants;
-
 namespace KuyumSmart.Application.Tenants.UpdateLabelDefaults;
 
 public sealed record UpdateTenantLabelDefaultsCommand(
@@ -7,20 +5,15 @@ public sealed record UpdateTenantLabelDefaultsCommand(
     LabelSheetSize? DefaultLabelSheetSize
 ) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.LabelDefaults];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantSettings];
 }
 
-internal sealed class UpdateTenantLabelDefaultsCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class UpdateTenantLabelDefaultsCommandHandler(IApplicationDbContext context)
     : ICommandHandler<UpdateTenantLabelDefaultsCommand>
 {
     public async Task<Result> Handle(UpdateTenantLabelDefaultsCommand request, CancellationToken cancellationToken)
     {
-        var settings = await context
-            .TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (settings is null)
-            return Result.Failure(TenantErrors.NotFound);
+        var settings = await context.TenantSettings.SingleAsync(cancellationToken);
 
         settings.DefaultLabelType = request.DefaultLabelType;
         settings.DefaultLabelSheetSize = request.DefaultLabelSheetSize;

@@ -447,13 +447,18 @@ export interface IProductsClient {
      * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
+     * @param soldByUserIds (optional) 
+     * @param soldAfter (optional) 
+     * @param soldBefore (optional) 
+     * @param soldPriceMin (optional) 
+     * @param soldPriceMax (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -570,7 +575,7 @@ export interface IProductsClient {
      * Mark product as sold
      * @return No Content
      */
-    markAsSold(id: number): Observable<void>;
+    markAsSold(id: number, body: MarkAsSoldCommand): Observable<void>;
     /**
      * Mark sold product as available again
      * @return No Content
@@ -667,13 +672,18 @@ export class ProductsClient implements IProductsClient {
      * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
+     * @param soldByUserIds (optional) 
+     * @param soldAfter (optional) 
+     * @param soldBefore (optional) 
+     * @param soldPriceMin (optional) 
+     * @param soldPriceMax (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
@@ -703,6 +713,26 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'metalType' cannot be null.");
         else if (metalType !== undefined)
             url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
+        if (soldByUserIds === null)
+            throw new globalThis.Error("The parameter 'soldByUserIds' cannot be null.");
+        else if (soldByUserIds !== undefined)
+            soldByUserIds && soldByUserIds.forEach(item => { url_ += "SoldByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        if (soldAfter === null)
+            throw new globalThis.Error("The parameter 'soldAfter' cannot be null.");
+        else if (soldAfter !== undefined)
+            url_ += "SoldAfter=" + encodeURIComponent("" + soldAfter) + "&";
+        if (soldBefore === null)
+            throw new globalThis.Error("The parameter 'soldBefore' cannot be null.");
+        else if (soldBefore !== undefined)
+            url_ += "SoldBefore=" + encodeURIComponent("" + soldBefore) + "&";
+        if (soldPriceMin === null)
+            throw new globalThis.Error("The parameter 'soldPriceMin' cannot be null.");
+        else if (soldPriceMin !== undefined)
+            url_ += "SoldPriceMin=" + encodeURIComponent("" + soldPriceMin) + "&";
+        if (soldPriceMax === null)
+            throw new globalThis.Error("The parameter 'soldPriceMax' cannot be null.");
+        else if (soldPriceMax !== undefined)
+            url_ += "SoldPriceMax=" + encodeURIComponent("" + soldPriceMax) + "&";
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -1956,18 +1986,22 @@ export class ProductsClient implements IProductsClient {
      * Mark product as sold
      * @return No Content
      */
-    markAsSold(id: number, httpContext?: HttpContext): Observable<void> {
+    markAsSold(id: number, body: MarkAsSoldCommand, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}/sold";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
         url_ = url_.replace("{id}", encodeURIComponent("" + id));
         url_ = url_.replace(/[?&]$/, "");
 
+        const content_ = JSON.stringify(body);
+
         let options_ : any = {
+            body: content_,
             observe: "response",
             responseType: "blob",
             context: httpContext,
             headers: new HttpHeaders({
+                "Content-Type": "application/json",
             })
         };
 
@@ -2193,15 +2227,20 @@ export class ReportsClient implements IReportsClient {
 
 export interface ISettingsClient {
     /**
+     * Get all tenant settings
+     * @return OK
+     */
+    getSettings(): Observable<TenantSettingsDto>;
+    /**
      * Update the tenant's preferred display currency
      * @return No Content
      */
     updateCurrency(body: UpdateTenantCurrencyCommand): Observable<void>;
     /**
-     * Get tenant default label type and sheet size
-     * @return OK
+     * Toggle tenant-wide public product access via QR/shortcode URLs
+     * @return No Content
      */
-    getLabelDefaults(): Observable<TenantLabelDefaultsDto>;
+    updateAllowPublicProducts(body: UpdateAllowPublicProductsCommand): Observable<void>;
     /**
      * Update tenant default label type and sheet size
      * @return No Content
@@ -2220,6 +2259,72 @@ export class SettingsClient implements ISettingsClient {
     constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
         this.http = http;
         this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * Get all tenant settings
+     * @return OK
+     */
+    getSettings(httpContext?: HttpContext): Observable<TenantSettingsDto> {
+        let url_ = this.baseUrl + "/api/Settings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetSettings(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetSettings(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<TenantSettingsDto>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<TenantSettingsDto>;
+        }));
+    }
+
+    protected processGetSettings(response: HttpResponseBase): Observable<TenantSettingsDto> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantSettingsDto;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
     }
 
     /**
@@ -2281,12 +2386,6 @@ export class SettingsClient implements ISettingsClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
             }));
-        } else if (status === 404) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result404: any = null;
-            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Not Found", status, _responseText, _headers, result404);
-            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -2296,48 +2395,49 @@ export class SettingsClient implements ISettingsClient {
     }
 
     /**
-     * Get tenant default label type and sheet size
-     * @return OK
+     * Toggle tenant-wide public product access via QR/shortcode URLs
+     * @return No Content
      */
-    getLabelDefaults(httpContext?: HttpContext): Observable<TenantLabelDefaultsDto> {
-        let url_ = this.baseUrl + "/api/Settings/label-defaults";
+    updateAllowPublicProducts(body: UpdateAllowPublicProductsCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Settings/public-products";
         url_ = url_.replace(/[?&]$/, "");
 
+        const content_ = JSON.stringify(body);
+
         let options_ : any = {
+            body: content_,
             observe: "response",
             responseType: "blob",
             context: httpContext,
             headers: new HttpHeaders({
-                "Accept": "application/json"
+                "Content-Type": "application/json",
             })
         };
 
-        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
-            return this.processGetLabelDefaults(response_);
+        return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processUpdateAllowPublicProducts(response_);
         })).pipe(_observableCatch((response_: any) => {
             if (response_ instanceof HttpResponseBase) {
                 try {
-                    return this.processGetLabelDefaults(response_ as any);
+                    return this.processUpdateAllowPublicProducts(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<TenantLabelDefaultsDto>;
+                    return _observableThrow(e) as any as Observable<void>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<TenantLabelDefaultsDto>;
+                return _observableThrow(response_) as any as Observable<void>;
         }));
     }
 
-    protected processGetLabelDefaults(response: HttpResponseBase): Observable<TenantLabelDefaultsDto> {
+    protected processUpdateAllowPublicProducts(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
+        if (status === 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as TenantLabelDefaultsDto;
-            return _observableOf(result200);
+            return _observableOf(null as any);
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -4145,6 +4245,12 @@ export interface IUsersClient {
      */
     updateProfile(body: UpdateUserProfileCommand): Observable<void>;
     /**
+     * Search users in the current tenant (autocomplete)
+     * @param term (optional) 
+     * @return OK
+     */
+    searchUsers(term?: string | undefined): Observable<UserSearchDto[]>;
+    /**
      * Update current user's preferred language
      * @return No Content
      */
@@ -5141,6 +5247,77 @@ export class UsersClient implements IUsersClient {
         if (status === 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Search users in the current tenant (autocomplete)
+     * @param term (optional) 
+     * @return OK
+     */
+    searchUsers(term?: string | undefined, httpContext?: HttpContext): Observable<UserSearchDto[]> {
+        let url_ = this.baseUrl + "/api/Users/search?";
+        if (term === null)
+            throw new globalThis.Error("The parameter 'term' cannot be null.");
+        else if (term !== undefined)
+            url_ += "term=" + encodeURIComponent("" + term) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processSearchUsers(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processSearchUsers(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<UserSearchDto[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<UserSearchDto[]>;
+        }));
+    }
+
+    protected processSearchUsers(response: HttpResponseBase): Observable<UserSearchDto[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as UserSearchDto[];
+            return _observableOf(result200);
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -7154,6 +7331,14 @@ export interface LoginRequest {
     [key: string]: any;
 }
 
+export interface MarkAsSoldCommand {
+    id: number;
+    salePrice: number;
+    currencyCode: DisplayCurrency;
+
+    [key: string]: any;
+}
+
 export type MetalType = "Gold" | "Silver";
 
 export interface MonthlyStatDto {
@@ -7304,6 +7489,12 @@ export interface ProductDto {
     customBarcode?: string | null;
     storeId: number;
     storeName: string;
+    tenantName?: string | null;
+    soldPrice?: number | null;
+    soldCurrencyCode: DisplayCurrency;
+    soldAt?: string | null;
+    soldByUserId?: number | null;
+    soldByUserFullName?: string | null;
 
     [key: string]: any;
 }
@@ -7345,6 +7536,12 @@ export interface ProductSummaryDto {
     customBarcode?: string | null;
     storeId: number;
     storeName: string;
+    tenantName?: string | null;
+    soldPrice?: number | null;
+    soldCurrencyCode: DisplayCurrency;
+    soldAt?: string | null;
+    soldByUserId?: number | null;
+    soldByUserFullName?: string | null;
 
     [key: string]: any;
 }
@@ -7470,6 +7667,7 @@ export interface StoreDto {
     id: number;
     name: string;
     description?: string | null;
+    tenantId: number;
 
     [key: string]: any;
 }
@@ -7565,13 +7763,6 @@ export interface TenantDto {
     [key: string]: any;
 }
 
-export interface TenantLabelDefaultsDto {
-    defaultLabelType: LabelType | null;
-    defaultLabelSheetSize: LabelSheetSize | null;
-
-    [key: string]: any;
-}
-
 export interface TenantReportDto {
     totalProducts: number;
     totalPureGoldGrams: number;
@@ -7589,6 +7780,15 @@ export interface TenantReportDto {
 export interface TenantSearchDto {
     id: number;
     name: string;
+
+    [key: string]: any;
+}
+
+export interface TenantSettingsDto {
+    allowPublicProducts: boolean;
+    preferredCurrency: DisplayCurrency;
+    defaultLabelType: LabelType | null;
+    defaultLabelSheetSize: LabelSheetSize | null;
 
     [key: string]: any;
 }
@@ -7615,6 +7815,12 @@ export interface TwoFactorResponse {
 
 export interface UndoCancellationCommand {
     tenantId: number;
+
+    [key: string]: any;
+}
+
+export interface UpdateAllowPublicProductsCommand {
+    allowPublicProducts: boolean;
 
     [key: string]: any;
 }
@@ -7753,7 +7959,13 @@ export interface UserProfileDto {
     isImpersonating: boolean;
     impersonatorName?: string | null;
     preferredLanguage?: string | null;
-    preferredCurrency: DisplayCurrency;
+
+    [key: string]: any;
+}
+
+export interface UserSearchDto {
+    id: number;
+    fullName: string;
 
     [key: string]: any;
 }

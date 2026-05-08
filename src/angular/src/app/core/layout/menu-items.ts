@@ -102,6 +102,12 @@ export function getMenuItems(
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
         },
+        {
+          label: t('nav.tenantSettings'),
+          icon: 'pi pi-sliders-v',
+          description: t('nav.desc.tenantSettings'),
+          routerLink: '/admin/settings',
+        },
       ],
     });
   }

@@ -1,0 +1,50 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="t('productList.moveToStoreHeader')"
+  [modal]="true"
+  [closable]="!inProgress()"
+  [closeOnEscape]="!inProgress()"
+  [style]="{ width: '400px' }"
+>
+  <div class="flex flex-col gap-4 pt-2">
+    <p class="text-sm text-surface-600">
+      {{ t('productList.moveToStoreDescription', { count: selectedProducts().length }) }}
+    </p>
+
+    <div class="flex flex-col gap-1">
+      <label for="targetStoreSelect" class="text-sm font-medium text-surface-700">
+        {{ t('productList.targetStore') }}
+      </label>
+      <p-select
+        id="targetStoreSelect"
+        [options]="lookupService.stores()"
+        optionLabel="name"
+        optionValue="id"
+        [placeholder]="t('productList.selectStore')"
+        [(ngModel)]="targetStoreId"
+        [filter]="true"
+        appendTo="body"
+        class="w-full"
+      />
+    </div>
+  </div>
+
+  <ng-template #footer>
+    <div class="flex gap-2 justify-end">
+      <p-button
+        [label]="t('common.cancel')"
+        severity="secondary"
+        [text]="true"
+        [disabled]="inProgress()"
+        (onClick)="visible.set(false)"
+      />
+      <p-button
+        icon="pi pi-arrow-right-arrow-left"
+        [label]="t('productList.moveButton')"
+        [loading]="inProgress()"
+        [disabled]="!targetStoreId() || inProgress()"
+        (onClick)="move()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

@@ -34,19 +34,6 @@ public sealed class GetUserProfileQueryHandler(
         // Roles come from UserManager — can change without re-login (not in DB projection)
         var roles = await userManager.GetRolesAsync(userId);
 
-        // Load tenant's preferred display currency (SuperAdmin has no tenant → default TRY)
-        var preferredCurrency = DisplayCurrency.TRY;
-        if (user.TenantId is { } tenantId)
-        {
-            preferredCurrency =
-                await dbContext
-                    .TenantSettings.AsNoTracking()
-                    .Where(s => s.TenantId == tenantId)
-                    .Select(s => (DisplayCurrency?)s.PreferredCurrency)
-                    .FirstOrDefaultAsync(cancellationToken)
-                ?? DisplayCurrency.TRY;
-        }
-
         // Resolve impersonator's display name when this is an impersonated session.
         // IgnoreQueryFilters(["TenantFilter"]): during impersonation the tenant context is that of
         // the impersonated user, so the TenantFilter would exclude the SuperAdmin (TenantId = null).
@@ -69,7 +56,6 @@ public sealed class GetUserProfileQueryHandler(
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
                 ImpersonatorName = impersonatorName,
-                PreferredCurrency = preferredCurrency,
             }
         );
     }

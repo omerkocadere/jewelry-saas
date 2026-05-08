@@ -91,6 +91,7 @@
   "nav.subscription": "Abonnement",
   "nav.subscriptionInfo": "Abonnementinformationen",
   "nav.tenantManagement": "Mandantenverwaltung",
+  "nav.tenantSettings": "Konto-Einstellungen",
   "nav.userManagement": "Benutzerverwaltung",
   "nav.desc.cacheManagement": "Cache-Tags anzeigen und leeren",
   "nav.desc.categoryMargins": "Kategorie-Gewinnmargen bearbeiten",
@@ -104,6 +105,7 @@
   "nav.desc.stores": "Filialdaten verwalten",
   "nav.desc.subscriptionInfo": "Plan- und Zahlungsdetails anzeigen",
   "nav.desc.tenantManagement": "Mandanten und Pläne verwalten",
+  "nav.desc.tenantSettings": "Währung und kontoweite Einstellungen",
   "nav.desc.userManagement": "Mitarbeiterkonten verwalten",
 
   "routes.cacheManagement": "Cache-Verwaltung",
@@ -129,6 +131,7 @@
   "routes.userManagement": "Benutzerverwaltung",
 
   "tenantAutocomplete.placeholder": "Mandantenname",
+  "userAutocomplete.placeholder": "Benutzer suchen...",
 
   "landing.copyright": "© 2026 KuyumSmart. Alle Rechte vorbehalten.",
   "landing.ctaSubtitle": "Präsentieren Sie Ihre Produkte mit QR-Codes, steigern Sie Ihren Umsatz.",
@@ -237,6 +240,10 @@
   "productList.columnStatus": "Status",
   "productList.columnStore": "Filiale",
   "productList.columnTenant": "Mandant",
+  "productList.columnSoldAt": "Verkaufsdatum",
+  "productList.columnSoldBy": "Verkäufer",
+  "productList.columnSoldPrice": "Verkaufspreis",
+  "productList.filterSoldByUser": "Verkäufer",
   "productList.columnVisibility": "Sichtbarkeit",
   "productList.columnWeight": "Bruttogewicht (g)",
   "productList.confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
@@ -266,6 +273,10 @@
   "productList.moveButton": "Verschieben",
   "productList.moveSuccess": "{{count}} Produkte erfolgreich verschoben.",
   "productList.statusFilter": "Status",
+  "productList.soldAtRangeFilter": "Verkaufszeitraum",
+  "productList.soldByFilter": "Verkäufer",
+  "productList.soldPriceMaxFilter": "Max. Verkaufspreis",
+  "productList.soldPriceMinFilter": "Min. Verkaufspreis",
   "productList.storeFilter": "Filiale",
   "productList.subtitle": "Alle Produkte anzeigen und verwalten",
   "productList.title": "Produktverwaltung",
@@ -356,6 +367,11 @@
   "productDetail.markAsAvailableSuccess": "Produkt wurde wieder als verfügbar markiert.",
   "productDetail.markAsSold": "Als verkauft markieren",
   "productDetail.markAsSoldSuccess": "Produkt wurde als verkauft markiert.",
+  "productDetail.markAsSoldDialog.title": "Verkauf erfassen",
+  "productDetail.markAsSoldDialog.priceLabel": "Verkaufspreis",
+  "productDetail.markAsSoldDialog.currencyLabel": "Währung",
+  "productDetail.markAsSoldDialog.confirm": "Verkauf bestätigen",
+  "productDetail.markAsSoldDialog.cancel": "Abbrechen",
   "productDetail.netWeight": "Nettogewicht",
   "productDetail.noImage": "Kein Bild",
   "productDetail.notFound": "Produkt nicht gefunden",
@@ -554,10 +570,6 @@
 
   "profilePage.changePasswordButton": "Passwort ändern",
   "profilePage.confirmPassword": "Neues Passwort bestätigen",
-  "profilePage.currencyHint": "Die gewählte Währung wird für alle Produktpreise verwendet und in Ihrem Konto gespeichert",
-  "profilePage.currencySaved": "Währungseinstellung gespeichert",
-  "profilePage.currencySection": "Währungseinstellungen",
-  "profilePage.currencyUpdateError": "Währung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
   "profilePage.currentPassword": "Aktuelles Passwort",
   "profilePage.email": "E-Mail",
   "profilePage.firstName": "Vorname",
@@ -957,5 +969,17 @@
   "subscriptionView.productLimitOverrideLabel": "Individuelles Produktlimit",
   "subscriptionView.clearProductLimitOverride": "Individuelles Produktlimit entfernen",
 
-  "usage.unlimited": "Unbegrenzt"
+  "usage.unlimited": "Unbegrenzt",
+
+  "tenantSettings.title": "Konto-Einstellungen",
+  "tenantSettings.subtitle": "Allgemeine Einstellungen Ihres Kontos verwalten",
+  "tenantSettings.currencySection": "Währung",
+  "tenantSettings.currencyHint": "Die gewählte Währung wird für die Anzeige aller Produktpreise verwendet",
+  "tenantSettings.currencySaved": "Währung aktualisiert",
+  "tenantSettings.currencyUpdateError": "Währung konnte nicht aktualisiert werden",
+  "tenantSettings.publicProductsSection": "Öffentlicher Produktzugang",
+  "tenantSettings.publicProductsHint": "Wenn aktiviert, können Kunden über QR-Code und Kurzlinks auf Ihre Produkte zugreifen",
+  "tenantSettings.allowPublicProductsLabel": "Öffentlichen Zugang erlauben",
+  "tenantSettings.publicProductsSaved": "Einstellung gespeichert",
+  "tenantSettings.publicProductsError": "Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 }

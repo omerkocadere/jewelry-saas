@@ -7,10 +7,11 @@ public record UserSearchDto(int Id, string FullName);
 /// Used by the product-list "filter by seller" autocomplete.
 /// </summary>
 /// <remarks>
-/// Tenant scoping is applied explicitly here because the global tenant filter targets
-/// <see cref="ITenantEntity"/> entities; <c>ApplicationUser</c> is <c>IMayBelongToTenant</c>
-/// and is not auto-scoped. SuperAdmins (TenantId == null) bypass tenant filtering and receive
-/// users across all tenants.
+/// Tenant scoping is handled by the global EF query filter in <c>QueryFilterConventions</c>,
+/// which applies to both <see cref="ITenantEntity"/> and <see cref="IMayBelongToTenant"/> entities.
+/// <c>ApplicationUser</c> implements <c>IMayBelongToTenant</c> and is therefore auto-scoped.
+/// SuperAdmins (<c>TenantId == null</c>) satisfy the <c>CurrentTenantId == null</c> branch of
+/// the filter and receive users across all tenants.
 /// <para>
 /// <b>Why no caching (unlike <see cref="SearchTenantsQuery"/>):</b>
 /// Caching is appropriate for <c>SearchTenantsQuery</c> because the tenant list is small,
@@ -22,19 +23,13 @@ public record UserSearchDto(int Id, string FullName);
 /// </remarks>
 public record SearchUsersQuery(string? Term = null) : IQuery<List<UserSearchDto>>, ITenantScoped;
 
-internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
+internal sealed class SearchUsersQueryHandler(IApplicationDbContext dbContext)
     : IQueryHandler<SearchUsersQuery, List<UserSearchDto>>
 {
     private const int MaxResults = 20;
 
     public async Task<Result<List<UserSearchDto>>> Handle(SearchUsersQuery request, CancellationToken cancellationToken)
     {
-        // var tenantId = currentUser.TenantId;
-        // if (tenantId is null)
-        // {
-        //     return Result.Success(new List<UserSearchDto>());
-        // }
-
         var term = request.Term?.Trim();
         var hasTerm = !string.IsNullOrWhiteSpace(term);
 

@@ -36,8 +36,8 @@ public static class CacheTags
     /// <summary>SuperAdmin dashboard statistics cache (global).</summary>
     public const string Dashboard = "dashboard";
 
-    /// <summary>Tenant label default settings cache (tenant-scoped).</summary>
-    public const string LabelDefaults = "label-defaults";
+    /// <summary>Tenant settings cache (currency, label defaults) — tenant-scoped.</summary>
+    public const string TenantSettings = "tenant-settings";
 
     public const string SubscriptionPlans = "subscription-plans";
 
