@@ -133,7 +133,11 @@ export class ProductDetail {
     // while the dialog is open; resume on close (or on destroy if the component is torn down
     // while the dialog is still open).
     effect((onCleanup) => {
-      if (this.createOrEditDialogVisible()) {
+      // Pause whenever ANY dialog that requires keyboard input is open.
+      // Both the create/edit dialog and the mark-as-sold dialog have text fields;
+      // in kiosk mode (intercept:true) every keystroke is captured at the document
+      // level and would never reach the form inputs unless the scanner is paused.
+      if (this.createOrEditDialogVisible() || this.markAsSoldDialogVisible()) {
         this.barcodeScanner.pause();
         onCleanup(() => this.barcodeScanner.resume());
       }

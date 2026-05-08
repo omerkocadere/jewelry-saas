@@ -430,5 +430,4 @@ export class ProductListComponent implements OnInit {
   onSoldByAutocompleteChange(userId: number | null): void {
     this.filterForm.controls.soldByUserIds.setValue(userId ? [userId] : null);
   }
-
 }
