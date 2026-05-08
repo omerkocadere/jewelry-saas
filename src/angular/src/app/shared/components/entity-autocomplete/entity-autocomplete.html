@@ -1,0 +1,23 @@
+<p-autocomplete
+  [ngModel]="internalItem()"
+  (ngModelChange)="onSelectionChange($event)"
+  (onBlur)="touched.emit()"
+  (completeMethod)="search($event)"
+  [suggestions]="suggestions()"
+  [optionLabel]="optionLabel()"
+  [forceSelection]="true"
+  [showClear]="true"
+  [minQueryLength]="1"
+  [delay]="300"
+  [disabled]="isDisabled()"
+  [placeholder]="placeholder()"
+  fluid
+>
+  <ng-template #item let-item>
+    @if (itemTemplate()) {
+      <ng-container *ngTemplateOutlet="itemTemplate()!; context: { $implicit: item }" />
+    } @else {
+      {{ item[optionLabel()] }}
+    }
+  </ng-template>
+</p-autocomplete>

@@ -51,6 +51,7 @@ import { OverlayBadgeModule } from 'primeng/overlaybadge';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
+import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
@@ -123,6 +124,7 @@ const UPLOAD_STATE_RESET: UploadState = {
     ProgressBarModule,
     ProgressSpinnerModule,
     SelectModule,
+    SelectButtonModule,
     TextareaModule,
     CheckboxModule,
     ToastModule,
@@ -343,7 +345,7 @@ export class ProductFormDialog {
           this.costControl.setValue(null, { emitEvent: false });
           // Pre-select tenant currency in create mode only; edit mode uses patchFormFromProduct
           if (!this.isEditMode() && !ctrl.fixedCostCurrency.value) {
-            ctrl.fixedCostCurrency.setValue(this.sessionStore.tenantCurrency());
+            ctrl.fixedCostCurrency.setValue(this.lookup.preferredCurrency());
           }
         } else {
           ctrl.purity.setValidators([Validators.required]);
@@ -535,7 +537,7 @@ export class ProductFormDialog {
         fixedCost: product.fixedCost ?? null,
         fixedCostCurrency:
           product.pricingMode !== 'FixedCost' && product.fixedCostCurrency === 'None'
-            ? this.sessionStore.tenantCurrency()
+            ? this.lookup.preferredCurrency()
             : product.fixedCostCurrency,
         categoryId: product.categoryId,
         storeId: product.storeId,

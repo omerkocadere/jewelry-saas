@@ -91,6 +91,7 @@
   "nav.subscription": "Abonelik",
   "nav.subscriptionInfo": "Abonelik Bilgileri",
   "nav.tenantManagement": "Tenant Yönetimi",
+  "nav.tenantSettings": "Hesap Ayarları",
   "nav.userManagement": "Kullanıcı Yönetimi",
   "nav.desc.cacheManagement": "Cache tag'lerini görüntüle ve temizle",
   "nav.desc.categoryMargins": "Kategori kar marjlarını düzenle",
@@ -104,6 +105,7 @@
   "nav.desc.stores": "Mağaza bilgilerini yönet",
   "nav.desc.subscriptionInfo": "Plan ve ödeme bilgilerini görüntüle",
   "nav.desc.tenantManagement": "Kiracıları ve planları yönet",
+  "nav.desc.tenantSettings": "Para birimi ve hesap geneli ayarlar",
   "nav.desc.userManagement": "Personel hesaplarını yönet",
 
   "routes.cacheManagement": "Önbellek Yönetimi",
@@ -129,6 +131,7 @@
   "routes.userManagement": "Kullanıcı Yönetimi",
 
   "tenantAutocomplete.placeholder": "Kiracı Adı",
+  "userAutocomplete.placeholder": "Kullanıcı ara...",
 
   "landing.copyright": "© 2026 KuyumSmart. Tüm hakları saklıdır.",
   "landing.ctaSubtitle": "Ürünlerinizi QR kodlarla müşterilerinize sunun, satışlarınızı artırın.",
@@ -237,6 +240,10 @@
   "productList.columnStatus": "Durum",
   "productList.columnStore": "Mağaza",
   "productList.columnTenant": "Kiracı",
+  "productList.columnSoldAt": "Satış Tarihi",
+  "productList.columnSoldBy": "Satan",
+  "productList.columnSoldPrice": "Satış Fiyatı",
+  "productList.filterSoldByUser": "Satan Kullanıcı",
   "productList.columnVisibility": "Görünüm",
   "productList.columnWeight": "Tartı Ağırlığı (g)",
   "productList.confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
@@ -266,6 +273,10 @@
   "productList.moveButton": "Taşı",
   "productList.moveSuccess": "{{count}} ürün başarıyla taşındı.",
   "productList.statusFilter": "Durum",
+  "productList.soldAtRangeFilter": "Satış Tarihi Aralığı",
+  "productList.soldByFilter": "Satan Kişi",
+  "productList.soldPriceMaxFilter": "Maks. Satış Fiyatı",
+  "productList.soldPriceMinFilter": "Min. Satış Fiyatı",
   "productList.storeFilter": "Mağaza",
   "productList.subtitle": "Tüm ürünleri görüntüleyin ve yönetin",
   "productList.title": "Ürün Yönetimi",
@@ -356,6 +367,11 @@
   "productDetail.markAsAvailableSuccess": "Ürün tekrar müsait olarak işaretlendi.",
   "productDetail.markAsSold": "Sat",
   "productDetail.markAsSoldSuccess": "Ürün satıldı olarak işaretlendi.",
+  "productDetail.markAsSoldDialog.title": "Satış Kaydı",
+  "productDetail.markAsSoldDialog.priceLabel": "Satış Fiyatı",
+  "productDetail.markAsSoldDialog.currencyLabel": "Para Birimi",
+  "productDetail.markAsSoldDialog.confirm": "Satışı Onayla",
+  "productDetail.markAsSoldDialog.cancel": "İptal",
   "productDetail.netWeight": "Net Ağırlık",
   "productDetail.noImage": "Görsel yok",
   "productDetail.notFound": "Ürün Bulunamadı",
@@ -554,10 +570,6 @@
 
   "profilePage.changePasswordButton": "Şifreyi Değiştir",
   "profilePage.confirmPassword": "Yeni Şifre Tekrar",
-  "profilePage.currencyHint": "Seçilen para birimi tüm ürün fiyatlarında kullanılır ve hesabınıza kaydedilir",
-  "profilePage.currencySaved": "Para birimi tercihiniz kaydedildi",
-  "profilePage.currencySection": "Para Birimi Ayarları",
-  "profilePage.currencyUpdateError": "Para birimi güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
   "profilePage.currentPassword": "Mevcut Şifre",
   "profilePage.email": "E-posta",
   "profilePage.firstName": "Ad",
@@ -957,5 +969,17 @@
   "subscriptionView.productLimitOverrideLabel": "Özel Ürün Limiti",
   "subscriptionView.clearProductLimitOverride": "Özel ürün limitini kaldır",
 
-  "usage.unlimited": "Sınırsız"
+  "usage.unlimited": "Sınırsız",
+
+  "tenantSettings.title": "Hesap Ayarları",
+  "tenantSettings.subtitle": "Hesabınıza ait genel ayarları yönetin",
+  "tenantSettings.currencySection": "Para Birimi",
+  "tenantSettings.currencyHint": "Seçilen para birimi tüm ürün fiyatlarında gösterilir",
+  "tenantSettings.currencySaved": "Para birimi güncellendi",
+  "tenantSettings.currencyUpdateError": "Para birimi güncellenirken hata oluştu",
+  "tenantSettings.publicProductsSection": "Genel Ürün Erişimi",
+  "tenantSettings.publicProductsHint": "Bu ayar aktifken müşteriler ürünlerinize QR kod ve kısa bağlantı ile erişebilir",
+  "tenantSettings.allowPublicProductsLabel": "Genel erişime izin ver",
+  "tenantSettings.publicProductsSaved": "Ayar kaydedildi",
+  "tenantSettings.publicProductsError": "Ayar kaydedilemedi. Lütfen tekrar deneyin."
 }

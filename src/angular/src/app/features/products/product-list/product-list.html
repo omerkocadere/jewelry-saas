@@ -10,7 +10,7 @@
           [label]="t('labels.printLabels')"
           severity="secondary"
           [disabled]="selectedProducts().length === 0"
-          (onClick)="openLabelDialog()"
+          (onClick)="showLabelDialog.set(true)"
         />
         <p-button
           [label]="t('productList.newProduct')"
@@ -76,7 +76,7 @@
 
       <p-select
         formControlName="storeId"
-        [options]="lookupService.stores()"
+        [options]="filteredStores()"
         optionLabel="name"
         optionValue="id"
         [placeholder]="t('productList.storeFilter')"
@@ -112,15 +112,63 @@
         <app-tenant-autocomplete formControlName="tenantId" />
       }
 
+      <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
+           onSelect commits when range is complete; onClose resets partial selections. -->
+      <p-datepicker
+        [(ngModel)]="soldAtRangeModel"
+        [ngModelOptions]="{ standalone: true }"
+        selectionMode="range"
+        dateFormat="dd.mm.yy"
+        [placeholder]="t('productList.soldAtRangeFilter')"
+        [showButtonBar]="true"
+        [showClear]="true"
+        (onSelect)="onDateRangeSelect()"
+        (onClose)="onDateRangeClose()"
+        (onClear)="onDateRangeClear()"
+        class="w-full"
+      />
+
+      <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
+      <p-inputnumber
+        formControlName="soldPriceMin"
+        [placeholder]="t('productList.soldPriceMinFilter')"
+        [min]="0"
+        [suffix]="soldPriceSuffix()"
+        [showClear]="true"
+        inputStyleClass="w-full"
+      />
+
+      <p-inputnumber
+        formControlName="soldPriceMax"
+        [placeholder]="t('productList.soldPriceMaxFilter')"
+        [min]="0"
+        [suffix]="soldPriceSuffix()"
+        [showClear]="true"
+        inputStyleClass="w-full"
+      />
+
+      <!-- Sold By User Filter -->
+      @if (showUserMultiSelect()) {
+        <p-multiselect
+          formControlName="soldByUserIds"
+          [options]="tenantUsers()"
+          optionLabel="fullName"
+          optionValue="id"
+          [placeholder]="t('productList.soldByFilter')"
+          [filter]="true"
+          [showClear]="true"
+          class="w-full"
+        />
+      } @else {
+        <app-user-autocomplete
+          [ngModel]="soldByAutocompleteValue()"
+          (ngModelChange)="onSoldByAutocompleteChange($event)"
+          class="w-full"
+        />
+      }
+
       <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
-      <div
-        class="flex gap-2 justify-end items-center"
-        [class]="
-          gridCount() === 8
-            ? 'sm:col-span-2 md:col-span-4 xl:col-span-2'
-            : 'sm:col-span-2 md:col-span-4 xl:col-span-3'
-        "
-      >
+      <div class="flex gap-2 justify-end items-center" [class]="actionsColSpanClass()">
         <p-button
           icon="pi pi-trash"
           [label]="t('productList.trash')"
@@ -183,7 +231,7 @@
       </ng-template>
 
       <ng-template #end>
-        @if (sessionStore.isTenantAdmin()) {
+        @if (sessionStore.isAnyAdmin()) {
           <div class="flex items-center gap-2 flex-wrap">
             <p-button
               icon="pi pi-tag"
@@ -191,16 +239,18 @@
               severity="warn"
               size="small"
               [outlined]="true"
-              (onClick)="openLabelDialog()"
+              (onClick)="showLabelDialog.set(true)"
             />
-            <p-button
-              icon="pi pi-arrow-right-arrow-left"
-              [label]="t('productList.moveToStore')"
-              severity="info"
-              size="small"
-              [outlined]="true"
-              (onClick)="openMoveDialog()"
-            />
+            @if (sessionStore.isTenantAdmin()) {
+              <p-button
+                icon="pi pi-arrow-right-arrow-left"
+                [label]="t('productList.moveToStore')"
+                severity="info"
+                size="small"
+                [outlined]="true"
+                (onClick)="showMoveDialog.set(true)"
+              />
+            }
             <p-button
               icon="pi pi-trash"
               [label]="t('productList.bulkDelete')"
@@ -332,6 +382,14 @@
                 </div>
               </th>
             }
+            <th pSortableColumn="soldAt" scope="col">
+              <div class="flex items-center gap-2">
+                {{ t('productList.columnSoldAt') }}
+                <p-sortIcon field="soldAt" />
+              </div>
+            </th>
+            <th scope="col">{{ t('productList.columnSoldBy') }}</th>
+            <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
             <th scope="col" style="width: 120px">{{ t('common.actions') }}</th>
           </tr>
         </ng-template>
@@ -421,6 +479,24 @@
                 {{ product.tenantName || '-' }}
               </td>
             }
+            <td class="whitespace-nowrap">
+              @if (product.soldAt) {
+                <div>{{ product.soldAt | date: 'dd.MM.yyyy' }}</div>
+                <div class="text-sm text-surface-400">{{ product.soldAt | date: 'HH:mm' }}</div>
+              } @else {
+                —
+              }
+            </td>
+            <td>{{ product.soldByUserFullName || '—' }}</td>
+            <td>
+              @if (product.soldPrice) {
+                <span class="whitespace-nowrap">{{
+                  product.soldPrice | appCurrency: product.soldCurrencyCode
+                }}</span>
+              } @else {
+                <span>—</span>
+              }
+            </td>
             <td>
               <div class="flex gap-2">
                 <p-button
@@ -448,7 +524,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 16 : 15" class="text-center">
+            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 19 : 18" class="text-center">
               <div class="p-4">
                 <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
                 <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>
@@ -621,7 +697,7 @@
           [rowsPerPageOptions]="[10, 25, 50]"
           [showCurrentPageReport]="true"
           [currentPageReportTemplate]="t('productList.pageReport')"
-          (onPageChange)="onGridPageChange($event)"
+          (onPageChange)="productsTable.onPageChange($event)"
         />
       }
     </div>
@@ -644,228 +720,16 @@
   />
 
   <!-- Label Print Dialog -->
-  @if (sessionStore.isTenantAdmin()) {
-    <p-dialog
-      [(visible)]="showLabelDialog"
-      [header]="t('labels.printLabels')"
-      [modal]="true"
-      [closable]="!labelActionInProgress()"
-      [closeOnEscape]="!labelActionInProgress()"
-      [style]="{ width: '400px' }"
-      (onHide)="zebraPrint.reset(); printCount.set(1)"
-    >
-      <div class="flex flex-col gap-4 pt-2">
-        <div class="flex flex-col gap-1">
-          <label
-            id="labelTypeLabel"
-            for="labelTypeSelect"
-            class="text-sm font-medium text-surface-700"
-          >
-            {{ t('labels.labelType') }}
-          </label>
-          <p-select
-            id="labelTypeSelect"
-            [options]="labelTypeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [(ngModel)]="selectedLabelType"
-            class="w-full"
-            appendTo="body"
-          />
-        </div>
-
-        @if (!isRfidMode()) {
-          <div class="flex flex-col gap-1">
-            <label
-              id="sheetSizeLabel"
-              for="sheetSizeSelect"
-              class="text-sm font-medium text-surface-700"
-            >
-              {{ t('labels.sheetSize') }}
-            </label>
-            <p-select
-              id="sheetSizeSelect"
-              [options]="sheetSizeOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [showClear]="false"
-              [(ngModel)]="selectedSheetSize"
-              class="w-full"
-              appendTo="body"
-            />
-          </div>
-        } @else {
-          <!-- RFID mode: show Zebra Browser Print status. -->
-          @let printerStatus = zebraPrint.status();
-          @if (printerStatus === 'ready') {
-            @if (zebraPrint.availablePrinters().length > 1) {
-              <div class="flex flex-col gap-1">
-                <label for="printerSelect" class="text-sm font-medium text-surface-700">
-                  {{ t('labels.selectPrinter') }}
-                </label>
-                <p-select
-                  inputId="printerSelect"
-                  [options]="zebraPrint.availablePrinters()"
-                  [(ngModel)]="zebraPrint.selectedPrinter"
-                  optionLabel="name"
-                  dataKey="uid"
-                  appendTo="body"
-                  class="w-full"
-                >
-                  <ng-template #selectedItem let-device>
-                    <div class="flex items-center gap-2">
-                      <i class="pi pi-print text-sm"></i>
-                      <span>{{ device.name }}</span>
-                      <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
-                    </div>
-                  </ng-template>
-                  <ng-template #item let-device>
-                    <div class="flex items-center gap-2">
-                      <i class="pi pi-print text-sm"></i>
-                      <span>{{ device.name }}</span>
-                      <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
-                    </div>
-                  </ng-template>
-                </p-select>
-              </div>
-            }
-            <p-message severity="success">
-              {{
-                t('labels.printerStatusReady', { name: zebraPrint.selectedPrinter()?.name ?? '' })
-              }}
-            </p-message>
-          } @else if (printerStatus === 'unavailable') {
-            <p-message severity="warn">{{ t('labels.printerStatusUnavailable') }}</p-message>
-          } @else if (printerStatus === 'error') {
-            <p-message severity="error">{{ t('labels.printerSendError') }}</p-message>
-          }
-          <!-- During 'idle'/'checking': no message — the Send button's loading state communicates progress. -->
-        }
-
-        <div class="flex items-center gap-2">
-          <label for="printCount" class="text-sm text-surface-600 shrink-0">
-            {{ t('labels.printCount') }}
-          </label>
-          <p-inputnumber
-            inputId="printCount"
-            [(ngModel)]="printCount"
-            [min]="1"
-            [max]="5"
-            [showButtons]="true"
-            buttonLayout="horizontal"
-            decrementButtonIcon="pi pi-minus"
-            incrementButtonIcon="pi pi-plus"
-            inputStyleClass="w-14 text-center"
-          />
-        </div>
-
-        <p class="text-xs text-surface-500">
-          {{ t('labels.printHintSelected', { count: selectedProducts().length }) }}
-        </p>
-      </div>
-
-      <ng-template #footer>
-        <div class="flex w-full items-center justify-between">
-          @if (sessionStore.isTenantAdmin()) {
-            <p-button
-              icon="pi pi-save"
-              [label]="t('labels.saveAsDefault')"
-              severity="secondary"
-              [outlined]="true"
-              size="small"
-              [loading]="savingDefaults()"
-              [disabled]="savingDefaults() || labelActionInProgress()"
-              (onClick)="saveAsDefault()"
-            />
-          } @else {
-            <span></span>
-          }
-          <div class="flex gap-2">
-            <p-button
-              [label]="t('common.cancel')"
-              severity="secondary"
-              [text]="true"
-              [disabled]="labelActionInProgress() || savingDefaults()"
-              (onClick)="showLabelDialog.set(false)"
-            />
-            @if (isRfidMode()) {
-              <p-button
-                icon="pi pi-print"
-                [label]="t('labels.sendToPrinter')"
-                [loading]="labelActionInProgress() || zebraPrint.status() === 'checking'"
-                [disabled]="
-                  labelActionInProgress() ||
-                  !selectedProducts().length ||
-                  (zebraPrint.status() !== 'ready' && zebraPrint.status() !== 'checking')
-                "
-                (onClick)="sendToPrinter()"
-              />
-            } @else {
-              <p-button
-                icon="pi pi-download"
-                [label]="t('labels.downloadPdf')"
-                [loading]="labelActionInProgress()"
-                [disabled]="labelActionInProgress() || !selectedProducts().length"
-                (onClick)="downloadPdf()"
-              />
-            }
-          </div>
-        </div>
-      </ng-template>
-    </p-dialog>
+  @if (sessionStore.isAnyAdmin()) {
+    <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
   }
 
   <!-- Move to Store Dialog -->
   @if (sessionStore.isTenantAdmin()) {
-    <p-dialog
+    <app-product-move-dialog
       [(visible)]="showMoveDialog"
-      [header]="t('productList.moveToStoreHeader')"
-      [modal]="true"
-      [closable]="!movingInProgress()"
-      [closeOnEscape]="!movingInProgress()"
-      [style]="{ width: '400px' }"
-    >
-      <div class="flex flex-col gap-4 pt-2">
-        <p class="text-sm text-surface-600">
-          {{ t('productList.moveToStoreDescription', { count: selectedProducts().length }) }}
-        </p>
-
-        <div class="flex flex-col gap-1">
-          <label for="targetStoreSelect" class="text-sm font-medium text-surface-700">
-            {{ t('productList.targetStore') }}
-          </label>
-          <p-select
-            id="targetStoreSelect"
-            [options]="lookupService.stores()"
-            optionLabel="name"
-            optionValue="id"
-            [placeholder]="t('productList.selectStore')"
-            [(ngModel)]="targetStoreId"
-            [filter]="true"
-            appendTo="body"
-            class="w-full"
-          />
-        </div>
-      </div>
-
-      <ng-template #footer>
-        <div class="flex gap-2 justify-end">
-          <p-button
-            [label]="t('common.cancel')"
-            severity="secondary"
-            [text]="true"
-            [disabled]="movingInProgress()"
-            (onClick)="showMoveDialog.set(false)"
-          />
-          <p-button
-            icon="pi pi-arrow-right-arrow-left"
-            [label]="t('productList.moveButton')"
-            [loading]="movingInProgress()"
-            [disabled]="!targetStoreId() || movingInProgress()"
-            (onClick)="moveToStore()"
-          />
-        </div>
-      </ng-template>
-    </p-dialog>
+      [selectedProducts]="selectedProducts()"
+      (moved)="onProductsMoved()"
+    />
   }
 </div>

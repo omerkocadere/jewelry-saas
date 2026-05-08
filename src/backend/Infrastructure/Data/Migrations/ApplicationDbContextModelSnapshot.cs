@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.6")
+                .HasAnnotation("ProductVersion", "10.0.7")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -499,6 +499,25 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<DateTimeOffset?>("SoldAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SoldByUserFullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("SoldByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SoldCurrencyCode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<decimal?>("SoldPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("State")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -529,6 +548,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("[ShortCode] IS NOT NULL AND [IsDeleted] = 0");
 
+                    b.HasIndex("SoldByUserId");
+
                     b.HasIndex("StoreId");
 
                     b.HasIndex("TenantId");
@@ -543,6 +564,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "CustomBarcode")
                         .IsUnique()
                         .HasFilter("[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("TenantId", "SoldAt");
+
+                    b.HasIndex("TenantId", "SoldByUserId");
 
                     b.HasIndex("TenantId", "StoreId");
 
@@ -1023,6 +1048,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Email")
+                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
@@ -1306,6 +1332,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SoldByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("KuyumSmart.Domain.Stores.Store", "Store")
                         .WithMany("Products")

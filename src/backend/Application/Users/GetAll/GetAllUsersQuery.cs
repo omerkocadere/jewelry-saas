@@ -30,7 +30,7 @@ public sealed class GetAllUsersQueryHandler(
             .Users.Include(u => u.Tenant)
             .WhereIf(request.FirstName, u => u.FirstName.Contains(request.FirstName!))
             .WhereIf(request.LastName, u => u.LastName.Contains(request.LastName!))
-            .WhereIf(request.Email, u => u.Email != null && u.Email.Contains(request.Email!))
+            .WhereIf(request.Email, u => u.NormalizedEmail!.Contains(request.Email!.ToUpperInvariant()))
             .WhereIf(request.TenantName, u => u.Tenant != null && u.Tenant.Name.Contains(request.TenantName!));
 
         // Role filter: composable subquery avoids IN-clause parameter limit on large datasets

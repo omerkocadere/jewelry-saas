@@ -91,6 +91,7 @@
   "nav.subscription": "Subscription",
   "nav.subscriptionInfo": "Subscription Info",
   "nav.tenantManagement": "Tenant Management",
+  "nav.tenantSettings": "Account Settings",
   "nav.userManagement": "User Management",
   "nav.desc.cacheManagement": "View and clear cache tags",
   "nav.desc.categoryMargins": "Edit category profit margins",
@@ -104,6 +105,7 @@
   "nav.desc.stores": "Manage store information",
   "nav.desc.subscriptionInfo": "View plan and payment details",
   "nav.desc.tenantManagement": "Manage tenants and plans",
+  "nav.desc.tenantSettings": "Currency and account-level settings",
   "nav.desc.userManagement": "Manage staff accounts",
 
   "routes.cacheManagement": "Cache Management",
@@ -129,6 +131,7 @@
   "routes.userManagement": "User Management",
 
   "tenantAutocomplete.placeholder": "Tenant Name",
+  "userAutocomplete.placeholder": "Search user...",
 
   "landing.copyright": "© 2026 KuyumSmart. All rights reserved.",
   "landing.ctaSubtitle": "Showcase your products to customers with QR codes, boost your sales.",
@@ -237,6 +240,10 @@
   "productList.columnStatus": "Status",
   "productList.columnStore": "Store",
   "productList.columnTenant": "Tenant",
+  "productList.columnSoldAt": "Sold At",
+  "productList.columnSoldBy": "Sold By",
+  "productList.columnSoldPrice": "Sale Price",
+  "productList.filterSoldByUser": "Sold By User",
   "productList.columnVisibility": "Visibility",
   "productList.columnWeight": "Gross Weight (g)",
   "productList.confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
@@ -266,6 +273,10 @@
   "productList.moveButton": "Move",
   "productList.moveSuccess": "{{count}} products successfully moved.",
   "productList.statusFilter": "Status",
+  "productList.soldAtRangeFilter": "Sale Date Range",
+  "productList.soldByFilter": "Sold By",
+  "productList.soldPriceMaxFilter": "Max. Sale Price",
+  "productList.soldPriceMinFilter": "Min. Sale Price",
   "productList.storeFilter": "Store",
   "productList.subtitle": "View and manage all products",
   "productList.title": "Product Management",
@@ -356,6 +367,11 @@
   "productDetail.markAsAvailableSuccess": "Product has been marked as available again.",
   "productDetail.markAsSold": "Mark as Sold",
   "productDetail.markAsSoldSuccess": "Product has been marked as sold.",
+  "productDetail.markAsSoldDialog.title": "Record Sale",
+  "productDetail.markAsSoldDialog.priceLabel": "Sale Price",
+  "productDetail.markAsSoldDialog.currencyLabel": "Currency",
+  "productDetail.markAsSoldDialog.confirm": "Confirm Sale",
+  "productDetail.markAsSoldDialog.cancel": "Cancel",
   "productDetail.netWeight": "Net Weight",
   "productDetail.noImage": "No image",
   "productDetail.notFound": "Product Not Found",
@@ -554,10 +570,6 @@
 
   "profilePage.changePasswordButton": "Change Password",
   "profilePage.confirmPassword": "Confirm New Password",
-  "profilePage.currencyHint": "The selected currency is used for all product prices and saved to your account",
-  "profilePage.currencySaved": "Currency preference saved",
-  "profilePage.currencySection": "Currency Settings",
-  "profilePage.currencyUpdateError": "Failed to update currency. Please try again.",
   "profilePage.currentPassword": "Current Password",
   "profilePage.email": "Email",
   "profilePage.firstName": "First Name",
@@ -957,5 +969,17 @@
   "subscriptionView.productLimitOverrideLabel": "Custom Product Limit",
   "subscriptionView.clearProductLimitOverride": "Remove custom product limit",
 
-  "usage.unlimited": "Unlimited"
+  "usage.unlimited": "Unlimited",
+
+  "tenantSettings.title": "Account Settings",
+  "tenantSettings.subtitle": "Manage general settings for your account",
+  "tenantSettings.currencySection": "Currency",
+  "tenantSettings.currencyHint": "The selected currency is used to display all product prices",
+  "tenantSettings.currencySaved": "Currency updated",
+  "tenantSettings.currencyUpdateError": "Failed to update currency",
+  "tenantSettings.publicProductsSection": "Public Product Access",
+  "tenantSettings.publicProductsHint": "When enabled, customers can access your products via QR code and short links",
+  "tenantSettings.allowPublicProductsLabel": "Allow public access",
+  "tenantSettings.publicProductsSaved": "Setting saved",
+  "tenantSettings.publicProductsError": "Failed to save setting. Please try again."
 }

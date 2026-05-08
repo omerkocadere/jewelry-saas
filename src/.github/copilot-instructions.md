@@ -89,12 +89,12 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 
 `TenantSettings` is a **dedicated table** with a 1:1 relationship to `Tenant` — every tenant has exactly one row. It holds all mutable tenant-level preferences:
 
-| Field                   | Type              | Description                                              |
-| ----------------------- | ----------------- | -------------------------------------------------------- |
-| `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access       |
-| `PreferredCurrency`     | `DisplayCurrency` | Display currency (prices stored in TRY, shown converted) |
-| `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation             |
-| `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation             |
+| Field                   | Type              | Description                                           |
+| ----------------------- | ----------------- | ----------------------------------------------------- |
+| `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access    |
+| `PreferredCurrency`     | `DisplayCurrency` | Tenant's preferred display currency (TRY / USD / EUR) |
+| `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation          |
+| `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation          |
 
 **Do not add settings columns to `Tenant` itself** — all new tenant preferences go in `TenantSettings`. Access via `dbContext.TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)`.
 

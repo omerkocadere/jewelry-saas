@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { debounceTime, filter, fromEvent, map, merge, Observable, scan, share, tap } from 'rxjs';
 
 const BUFFER_TIMEOUT_MS = 3000;
@@ -46,6 +46,23 @@ export function extractBarcode(raw: string): string | null {
 
 @Injectable({ providedIn: 'root' })
 export class BarcodeScannerService {
+  /**
+   * When paused, the scanner ignores all keystrokes and stops calling preventDefault on
+   * intercept-mode events — letting form inputs and dialogs receive keyboard input normally.
+   * Used by product-detail when its edit dialog opens while running inside the kiosk drawer
+   * (kiosk subscribes with intercept:true, which would otherwise swallow every keystroke).
+   */
+  readonly #paused = signal(false);
+  readonly paused = this.#paused.asReadonly();
+
+  pause(): void {
+    this.#paused.set(true);
+  }
+
+  resume(): void {
+    this.#paused.set(false);
+  }
+
   scans$({ intercept = false }: BarcodeScanOptions = {}): Observable<string> {
     // share() makes keydown$ multicast: both reset$ below and the final merge() share
     // a single addEventListener on document. Without it, two separate listeners would
@@ -55,6 +72,7 @@ export class BarcodeScannerService {
       // from interactive input elements. Without this filter, typing in the search box and
       // pressing Enter would flush the barcode buffer and spuriously open the product detail.
       filter((e) => {
+        if (this.#paused()) return false;
         if (intercept) return true;
         if (!(e.target instanceof HTMLElement)) return true;
         const target = e.target;

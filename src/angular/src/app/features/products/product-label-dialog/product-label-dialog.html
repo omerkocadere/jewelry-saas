@@ -1,0 +1,156 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="t('labels.printLabels')"
+  [modal]="true"
+  [closable]="!actionInProgress()"
+  [closeOnEscape]="!actionInProgress()"
+  [style]="{ width: '400px' }"
+  (onHide)="onHide()"
+>
+  <div class="flex flex-col gap-4 pt-2">
+    <div class="flex flex-col gap-1">
+      <label id="labelTypeLabel" for="labelTypeSelect" class="text-sm font-medium text-surface-700">
+        {{ t('labels.labelType') }}
+      </label>
+      <p-select
+        id="labelTypeSelect"
+        [options]="labelTypeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="selectedLabelType"
+        class="w-full"
+        appendTo="body"
+      />
+    </div>
+
+    @if (!isRfidMode()) {
+      <div class="flex flex-col gap-1">
+        <label id="sheetSizeLabel" for="sheetSizeSelect" class="text-sm font-medium text-surface-700">
+          {{ t('labels.sheetSize') }}
+        </label>
+        <p-select
+          id="sheetSizeSelect"
+          [options]="sheetSizeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="false"
+          [(ngModel)]="selectedSheetSize"
+          class="w-full"
+          appendTo="body"
+        />
+      </div>
+    } @else {
+      @let printerStatus = zebraPrint.status();
+      @if (printerStatus === 'ready') {
+        @if (zebraPrint.availablePrinters().length > 1) {
+          <div class="flex flex-col gap-1">
+            <label for="printerSelect" class="text-sm font-medium text-surface-700">
+              {{ t('labels.selectPrinter') }}
+            </label>
+            <p-select
+              inputId="printerSelect"
+              [options]="zebraPrint.availablePrinters()"
+              [(ngModel)]="zebraPrint.selectedPrinter"
+              optionLabel="name"
+              dataKey="uid"
+              appendTo="body"
+              class="w-full"
+            >
+              <ng-template #selectedItem let-device>
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-print text-sm"></i>
+                  <span>{{ device.name }}</span>
+                  <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                </div>
+              </ng-template>
+              <ng-template #item let-device>
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-print text-sm"></i>
+                  <span>{{ device.name }}</span>
+                  <span class="ml-auto text-xs text-surface-400">{{ device.connection }}</span>
+                </div>
+              </ng-template>
+            </p-select>
+          </div>
+        }
+        <p-message severity="success">
+          {{ t('labels.printerStatusReady', { name: zebraPrint.selectedPrinter()?.name ?? '' }) }}
+        </p-message>
+      } @else if (printerStatus === 'unavailable') {
+        <p-message severity="warn">{{ t('labels.printerStatusUnavailable') }}</p-message>
+      } @else if (printerStatus === 'error') {
+        <p-message severity="error">{{ t('labels.printerSendError') }}</p-message>
+      }
+    }
+
+    <div class="flex items-center gap-2">
+      <label for="printCount" class="text-sm text-surface-600 shrink-0">
+        {{ t('labels.printCount') }}
+      </label>
+      <p-inputnumber
+        inputId="printCount"
+        [(ngModel)]="printCount"
+        [min]="1"
+        [max]="5"
+        [showButtons]="true"
+        buttonLayout="horizontal"
+        decrementButtonIcon="pi pi-minus"
+        incrementButtonIcon="pi pi-plus"
+        inputStyleClass="w-14 text-center"
+      />
+    </div>
+
+    <p class="text-xs text-surface-500">
+      {{ t('labels.printHintSelected', { count: productIds().length }) }}
+    </p>
+  </div>
+
+  <ng-template #footer>
+    <div class="flex w-full items-center justify-between">
+      @if (sessionStore.isTenantAdmin()) {
+        <p-button
+          icon="pi pi-save"
+          [label]="t('labels.saveAsDefault')"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          [loading]="savingDefaults()"
+          [disabled]="savingDefaults() || actionInProgress() || labelDefaultsLoading()"
+          (onClick)="saveAsDefault()"
+        />
+      } @else {
+        <span></span>
+      }
+      <div class="flex gap-2">
+        <p-button
+          [label]="t('common.cancel')"
+          severity="secondary"
+          [text]="true"
+          [disabled]="actionInProgress() || savingDefaults()"
+          (onClick)="visible.set(false)"
+        />
+        @if (isRfidMode()) {
+          <p-button
+            icon="pi pi-print"
+            [label]="t('labels.sendToPrinter')"
+            [loading]="actionInProgress() || zebraPrint.status() === 'checking'"
+            [disabled]="
+              actionInProgress() ||
+              !productIds().length ||
+              (zebraPrint.status() !== 'ready' && zebraPrint.status() !== 'checking')
+            "
+            (onClick)="sendToPrinter()"
+          />
+        } @else {
+          <p-button
+            icon="pi pi-download"
+            [label]="t('labels.downloadPdf')"
+            [loading]="actionInProgress()"
+            [disabled]="actionInProgress() || !productIds().length"
+            (onClick)="downloadPdf()"
+          />
+        }
+      </div>
+    </div>
+  </ng-template>
+</p-dialog>

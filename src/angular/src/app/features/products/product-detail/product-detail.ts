@@ -2,6 +2,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -17,6 +18,7 @@ import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
+import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
@@ -53,6 +55,7 @@ interface DetailItem {
     AppCurrencyPipe,
     SkeletonModule,
     ProductFormDialog,
+    MarkAsSoldDialog,
     GalleriaModule,
     ButtonModule,
     DrawerModule,
@@ -77,6 +80,7 @@ export class ProductDetail {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
+  private readonly barcodeScanner = inject(BarcodeScannerService);
   protected readonly t = injectT();
   protected readonly themeService = inject(ThemeService);
 
@@ -106,7 +110,7 @@ export class ProductDetail {
     // already subscribes to scans and updates shortCode. If this component also listened,
     // it would cause duplicate API calls and compete with the parent for state ownership.
     // In standalone mode (/product/:shortCode) there is no parent, so this component owns scanning.
-    inject(BarcodeScannerService)
+    this.barcodeScanner
       .scans$()
       .pipe(
         filter(() => !this.drawerMode()),
@@ -123,6 +127,21 @@ export class ProductDetail {
           this.currentCode.set(code);
         }
       });
+
+    // Kiosk subscribes with intercept:true, calling preventDefault on every keystroke at capture
+    // phase — form inputs in the edit dialog would never receive characters. Pause the scanner
+    // while the dialog is open; resume on close (or on destroy if the component is torn down
+    // while the dialog is still open).
+    effect((onCleanup) => {
+      // Pause whenever ANY dialog that requires keyboard input is open.
+      // Both the create/edit dialog and the mark-as-sold dialog have text fields;
+      // in kiosk mode (intercept:true) every keystroke is captured at the document
+      // level and would never reach the form inputs unless the scanner is paused.
+      if (this.createOrEditDialogVisible() || this.markAsSoldDialogVisible()) {
+        this.barcodeScanner.pause();
+        onCleanup(() => this.barcodeScanner.resume());
+      }
+    });
   }
 
   // Exposed reactive state from resource
@@ -136,6 +155,7 @@ export class ProductDetail {
   // Dialog state
   readonly createOrEditDialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
+  readonly markAsSoldDialogVisible = signal(false);
 
   // Product details computation
   readonly productDetails = computed<DetailItem[]>(() => {
@@ -286,23 +306,13 @@ export class ProductDetail {
   }
 
   confirmMarkAsSold(): void {
-    const p = this.product();
-    if (!p) return;
+    if (!this.product()) return;
+    this.markAsSoldDialogVisible.set(true);
+  }
 
-    this.confirmationHelper.confirmAction(() => this.client.markAsSold(p.id), {
-      header: this.t('productDetail.markAsSold'),
-      message: this.t('productDetail.confirmMarkAsSold'),
-      severity: 'success',
-      acceptLabel: this.t('productDetail.markAsSold'),
-      acceptIcon: 'pi pi-tag',
-      acceptSeverity: 'success',
-      successMessage: this.t('productDetail.markAsSoldSuccess'),
-      messageHeader: this.t('productDetail.markAsSold'),
-      onSuccess: () => {
-        this.productResource.reload();
-        this.productSaved.emit();
-      },
-    });
+  onMarkAsSoldSaved(): void {
+    this.productResource.reload();
+    this.productSaved.emit();
   }
 
   confirmMarkAsAvailable(): void {

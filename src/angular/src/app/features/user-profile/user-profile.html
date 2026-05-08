@@ -183,38 +183,4 @@
     </div>
   </p-card>
 
-  <!-- Currency Settings Card -->
-  <p-card [header]="t('profilePage.currencySection')">
-    <div class="flex flex-col gap-4">
-      <p-message severity="secondary" size="small" variant="simple">{{
-        t('profilePage.currencyHint')
-      }}</p-message>
-      <div class="flex flex-wrap gap-3">
-        @for (option of currencyOptions; track option.value) {
-          <p-button
-            [severity]="currentCurrency() === option.value ? 'primary' : 'secondary'"
-            [variant]="currentCurrency() === option.value ? undefined : 'outlined'"
-            [loading]="pendingCurrency() === option.value"
-            [disabled]="pendingCurrency() !== null && pendingCurrency() !== option.value"
-            (onClick)="onCurrencyChange(option.value)"
-            styleClass="rounded-xl font-medium transition-all"
-            size="small"
-          >
-            <div class="flex items-center gap-2">
-              <img
-                [src]="'assets/flags/' + option.flagCode + '.png'"
-                [srcset]="'assets/flags/' + option.flagCode + '@2x.png 2x'"
-                width="20"
-                height="15"
-                alt=""
-                aria-hidden="true"
-                class="rounded-sm"
-              />
-              <span>{{ option.label }}</span>
-            </div>
-          </p-button>
-        }
-      </div>
-    </div>
-  </p-card>
 </div>

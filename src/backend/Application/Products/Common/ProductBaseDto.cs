@@ -147,4 +147,31 @@ public abstract class ProductBaseDto
 
     /// <summary>Display name of the store that owns this product.</summary>
     public string StoreName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Display name of the tenant that owns this product. Populated by Mapster from
+    /// <c>Product.Tenant.Name</c>. Primarily intended for the SuperAdmin product list view —
+    /// regular tenant users see only their own tenant's products.
+    /// </summary>
+    public string? TenantName { get; set; }
+
+    // ============================================================
+    // Sale metadata — populated only when State == Sold (via MarkAsSoldCommand).
+    // Cleared back to null when the product reverts to Active via MarkAsAvailableCommand.
+    // ============================================================
+
+    /// <summary>Final sale price agreed at checkout. <c>null</c> until the product is sold.</summary>
+    public decimal? SoldPrice { get; set; }
+
+    /// <summary>Currency in which <see cref="SoldPrice"/> is denominated.</summary>
+    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+
+    /// <summary>UTC timestamp when the product was marked as sold.</summary>
+    public DateTimeOffset? SoldAt { get; set; }
+
+    /// <summary>FK to the seller's user account at the time of sale; null if seller account was later removed.</summary>
+    public int? SoldByUserId { get; set; }
+
+    /// <summary>Snapshot of the seller's full name at the time of sale (preserved if user is later renamed/deleted).</summary>
+    public string? SoldByUserFullName { get; set; }
 }

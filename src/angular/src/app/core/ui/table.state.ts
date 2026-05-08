@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { PaginatedList } from '@core/models/common.model';
+import { PaginatorState } from 'primeng/paginator';
 import { Table, TableLazyLoadEvent } from 'primeng/table';
 import { debounceTime, distinctUntilChanged, Observable, of, skip, startWith } from 'rxjs';
 
@@ -292,6 +293,20 @@ export class TableState<TDto> {
     this.filterForm?.reset(undefined, { emitEvent: false });
     this.tableRef?.reset();
     this.reload();
+  }
+
+  /**
+   * Handle standalone p-paginator events (grid/card views without p-table).
+   * Wire to (onPageChange) on p-paginator.
+   */
+  onPageChange(event: PaginatorState): void {
+    const first = event.first ?? 0;
+    const rows = event.rows ?? this.pageSize();
+    this.page.set(Math.floor(first / rows) + 1);
+    this.first.set(first);
+    if (rows !== this.pageSize()) {
+      this.pageSize.set(rows);
+    }
   }
 
   /**

@@ -468,3 +468,14 @@
   [productId]="editProductId()"
   (saved)="onProductSaved()"
 />
+
+<!-- Mark As Sold Dialog -->
+@if (product()) {
+  <app-mark-as-sold-dialog
+    [(visible)]="markAsSoldDialogVisible"
+    [productId]="product()!.id"
+    [defaultPrice]="product()!.price"
+    [defaultCurrency]="product()!.currencyCode"
+    (saved)="onMarkAsSoldSaved()"
+  />
+}

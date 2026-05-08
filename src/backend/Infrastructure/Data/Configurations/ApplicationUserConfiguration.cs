@@ -20,6 +20,7 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
         builder.Property(u => u.PreferredLanguage).HasMaxLength(10);
 
         // Identity properties - make non-nullable
+        builder.Property(u => u.Email).IsRequired();
         builder.Property(u => u.NormalizedEmail).IsRequired();
         builder.Property(u => u.NormalizedUserName).IsRequired();
 

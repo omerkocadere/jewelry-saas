@@ -1,5 +1,5 @@
-import { DOCUMENT } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
+import { format } from 'date-fns';
 import {
   Component,
   computed,
@@ -11,58 +11,56 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  API_BASE_URL,
-  GenerateProductLabelsCommand,
-  GenerateProductLabelsZplCommand,
-  LabelSheetSize,
-  LabelType,
   MetalType,
   PricingMode,
   ProductsClient,
   ProductState,
   ProductSummaryDto,
-  SettingsClient,
   SubscriptionsClient,
   UsageInfoDto,
+  UserProfileDto,
+  UsersClient,
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
 import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
-import { ToastHelper } from '@core/services/toast.helper';
-import { ZebraPrintService } from '@core/services/zebra-print.service';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { ProductLabelDialog } from '@features/products/product-label-dialog/product-label-dialog';
+import { ProductMoveDialog } from '@features/products/product-move-dialog/product-move-dialog';
 import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
+import { UserAutocompleteComponent } from '@shared/components/user-autocomplete/user-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
-import { PaginatorModule, PaginatorState } from 'primeng/paginator';
+import { MultiSelectModule } from 'primeng/multiselect';
+import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -74,6 +72,7 @@ import {
   selector: 'app-products-list',
   imports: [
     AppCurrencyPipe,
+    DatePipe,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -81,6 +80,8 @@ import {
     ButtonModule,
     ButtonGroup,
     TagModule,
+    DatePickerModule,
+    MultiSelectModule,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -95,30 +96,28 @@ import {
     PageHeaderComponent,
     ProductFormDialog,
     ProductDetail,
+    ProductLabelDialog,
+    ProductMoveDialog,
     TableStateDirective,
     PaginatorModule,
     TooltipModule,
     SkeletonModule,
-    MessageModule,
     ToolbarModule,
     TenantAutocompleteComponent,
+    UserAutocompleteComponent,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
 })
 export class ProductListComponent implements OnInit {
+  // ── Dependencies ─────────────────────────────────────────────
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly api = inject(ProductsClient);
-  private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
-  private readonly document = inject(DOCUMENT);
+  private readonly productsClient = inject(ProductsClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
-  private readonly settingsClient = inject(SettingsClient);
-  private readonly toastHelper = inject(ToastHelper);
+  private readonly usersClient = inject(UsersClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
-  readonly zebraPrint = inject(ZebraPrintService);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupDataService);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
@@ -133,72 +132,52 @@ export class ProductListComponent implements OnInit {
     tenantId: [null as number | null],
     pricingMode: [null as PricingMode | null],
     metalType: [null as MetalType | null],
+    soldByUserIds: new FormControl<number[] | null>(null),
+    soldAtRange: new FormControl<Date[] | null>(null),
+    soldPriceMin: [null as number | null],
+    soldPriceMax: [null as number | null],
   });
 
-  readonly viewMode = signal<'table' | 'grid'>('table');
-  protected readonly skeletonItems = Array.from({ length: 10 });
-  readonly dialogVisible = signal(false);
-  readonly selectedProductId = signal<number | null>(null);
-
-  // Label printing signals
-  readonly showLabelDialog = signal(false);
-  readonly selectedLabelType = signal<LabelType>('Flag');
-  readonly selectedSheetSize = signal<LabelSheetSize>('None');
-  readonly labelActionInProgress = signal(false);
-  readonly savingDefaults = signal(false);
-  readonly printCount = signal(1);
-  readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
-  // Lazy-loaded per-component — not fetched at app startup like lookup data.
-  // Backend returns {null, null} when no preferences are saved (or for SuperAdmin),
-  // which causes the UI to keep its own hard-coded defaults ('Flag' / 'None').
-  private readonly labelDefaultsResource = rxResource({
-    stream: () => this.settingsClient.getLabelDefaults(),
+  // Narrows the store dropdown to stores belonging to the selected tenant (SuperAdmin only).
+  private readonly selectedTenantId = toSignal(this.filterForm.controls.tenantId.valueChanges, {
+    initialValue: null,
   });
-  // Move to store dialog state
-  readonly showMoveDialog = signal(false);
-  readonly targetStoreId = signal<number | null>(null);
-  readonly movingInProgress = signal(false);
+  readonly filteredStores = computed(() => {
+    const stores = this.lookupService.stores();
+    const tenantId = this.selectedTenantId();
+    if (!tenantId) return stores;
+    return stores.filter((s) => s.tenantId === tenantId);
+  });
+
+  // Drives the sold-by filter: multi-select when a tenant is known, user-autocomplete otherwise.
+  // TenantAdmin: always loaded (passes 0; handler resolves own tenantId).
+  // SuperAdmin without tenant filter: returns [] — autocomplete is shown instead.
+  private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
+    params: () => {
+      if (this.sessionStore.isTenantAdmin()) return 0;
+      return this.selectedTenantId();
+    },
+    stream: ({ params: tenantId }) => {
+      if (tenantId === null) return of([]);
+      return this.usersClient.getUsersByTenant(tenantId);
+    },
+  });
+
+  readonly tenantUsers = computed<UserProfileDto[]>(() =>
+    this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [],
+  );
+
+  readonly showUserMultiSelect = computed(
+    () => this.sessionStore.isTenantAdmin() || this.selectedTenantId() !== null,
+  );
+
+  // ── Table & selection ────────────────────────────────────────
   // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
-  // WritableSignal — PrimeNG [(selection)] can still write to it directly.
   readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
     source: () => this.productsTable.items(),
     computation: () => [],
   });
-
-  readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
-    { label: this.t('labels.typeFlag'), value: 'Flag' },
-    { label: this.t('labels.typeRfid'), value: 'Rfid' },
-  ]);
-
-  readonly sheetSizeOptions = computed<{ label: string; value: LabelSheetSize }[]>(() => [
-    { label: this.t('labels.sheetThermal'), value: 'None' },
-    { label: 'A4', value: 'A4' },
-    { label: 'A5', value: 'A5' },
-    { label: 'Letter', value: 'Letter' },
-  ]);
-
-  // Product detail modal signals
-  readonly detailDrawerVisible = signal(false);
-  readonly selectedProductShortCode = signal<string | null>(null);
-  private readonly productDetailComponent = viewChild(ProductDetail);
-  private readonly detailModalHistorySync: ModalHistorySync;
-
-  constructor() {
-    this.detailModalHistorySync = createModalHistorySync({
-      destroyRef: this.destroyRef,
-      injector: this.injector,
-      modalState: 'productDetail',
-      isVisible: this.detailDrawerVisible,
-      close: () => {
-        this.detailDrawerVisible.set(false);
-      },
-    });
-
-    inject(BarcodeScannerService)
-      .scans$()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code) => this.openDetailByShortCode(code));
-  }
+  readonly selectedProductIds = computed(() => this.selectedProducts().map((p) => p.id));
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
@@ -208,6 +187,9 @@ export class ProductListComponent implements OnInit {
     })),
   );
 
+  protected readonly skeletonItems = Array.from({ length: 10 });
+
+  // ── Select options ────────────────────────────────────────────
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
   readonly publicOptions = computed(() => [
     { label: this.t('productList.public'), value: true },
@@ -222,10 +204,10 @@ export class ProductListComponent implements OnInit {
     { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
   ]);
 
-  // Show a "no store" prompt when a TenantAdmin has no stores yet.
-  // storesLoading guard prevents a flash of the empty state on first load.
-  // Only for TenantAdmin — TenantStaff cannot create stores so hiding the product list
-  // and showing an inaccessible CTA would be confusing and incorrect.
+  // ── Layout helpers ────────────────────────────────────────────
+  readonly viewMode = signal<'table' | 'grid'>('table');
+
+  // TenantAdmin only — TenantStaff cannot create stores, so showing the prompt would be confusing.
   readonly hasNoStores = computed(
     () =>
       this.sessionStore.isTenantAdmin() &&
@@ -233,27 +215,65 @@ export class ProductListComponent implements OnInit {
       this.lookupService.stores().length === 0,
   );
 
-  // SuperAdmin sees all filter controls. Non-SuperAdmin hides the tenantId filter.
-  readonly gridCount = computed(
-    () => Object.keys(this.filterForm.controls).length - (this.sessionStore.isSuperAdmin() ? 0 : 1),
+  private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());
+  readonly soldPriceSuffix = computed(() => {
+    switch (this.preferredCurrency()) {
+      case 'TRY':
+        return ' ₺';
+      case 'USD':
+        return ' $';
+      case 'EUR':
+        return ' €';
+      default:
+        return '';
+    }
+  });
+
+  // With xl:grid-cols-5: non-SA has 12 inputs → col-span-3 (12+3=15=3×5); SA has 13 → col-span-2 (13+2=15=3×5).
+  // With md:grid-cols-4: non-SA 12 → 3 full rows → col-span-4; SA 13 → 1 leftover → col-span-3.
+  readonly actionsColSpanClass = computed(() =>
+    this.sessionStore.isSuperAdmin()
+      ? 'sm:col-span-2 md:col-span-4 xl:col-span-3'
+      : 'sm:col-span-2 md:col-span-4 xl:col-span-4',
   );
 
+  // ── Subscription usage ────────────────────────────────────────
   protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
-    // Backend requires TenantAdminOrSuperAdmin policy.
-    // Only TenantAdmin needs usage info on this page; SuperAdmin and TenantStaff skip.
     params: () => this.sessionStore.isTenantAdmin(),
     stream: ({ params: isTenantAdmin }) => {
-      if (!isTenantAdmin) {
-        return EMPTY;
-      }
+      if (!isTenantAdmin) return EMPTY;
       return this.subscriptionsClient.getUsage(0);
     },
   });
-
-  // Computed usage values
   readonly productUsage = computed(() =>
     this.usageResource.hasValue() ? this.usageResource.value() : undefined,
   );
+
+  // ── Dialog & drawer state ─────────────────────────────────────
+  readonly dialogVisible = signal(false);
+  readonly selectedProductId = signal<number | null>(null);
+  readonly showLabelDialog = signal(false);
+  readonly showMoveDialog = signal(false);
+  readonly detailDrawerVisible = signal(false);
+  readonly selectedProductShortCode = signal<string | null>(null);
+  private readonly productDetailComponent = viewChild(ProductDetail);
+  private readonly detailModalHistorySync: ModalHistorySync;
+
+  // ── Lifecycle ─────────────────────────────────────────────────
+  constructor() {
+    this.detailModalHistorySync = createModalHistorySync({
+      destroyRef: this.destroyRef,
+      injector: this.injector,
+      modalState: 'productDetail',
+      isVisible: this.detailDrawerVisible,
+      close: () => this.detailDrawerVisible.set(false),
+    });
+
+    inject(BarcodeScannerService)
+      .scans$()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((code) => this.openDetailByShortCode(code));
+  }
 
   ngOnInit() {
     // MetalType is only meaningful for GramBased products.
@@ -265,6 +285,13 @@ export class ProductListComponent implements OnInit {
     if (this.filterForm.controls.pricingMode.value !== 'GramBased') {
       metalCtrl.disable({ emitEvent: false });
     }
+
+    this.filterForm.controls.tenantId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
+        this.filterForm.controls.soldByUserIds.setValue(null, { emitEvent: false });
+      });
 
     this.filterForm.controls.pricingMode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -278,7 +305,11 @@ export class ProductListComponent implements OnInit {
       });
 
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getProducts(
+      const range = f.soldAtRange as Date[] | null;
+      const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
+      const soldAfter = isComplete ? format(range[0], 'yyyy-MM-dd') : undefined;
+      const soldBefore = isComplete ? format(range[1], 'yyyy-MM-dd') : undefined;
+      return this.productsClient.getProducts(
         f.categoryId,
         f.state,
         f.isPublic,
@@ -286,11 +317,17 @@ export class ProductListComponent implements OnInit {
         f.tenantId,
         f.pricingMode,
         f.metalType,
+        f.soldByUserIds,
+        soldAfter,
+        soldBefore,
+        f.soldPriceMin,
+        f.soldPriceMax,
         ...args,
       );
     });
   }
 
+  // ── Product form (create / edit) ───────────────────────────────
   openCreateDialog() {
     this.selectedProductId.set(null);
     this.dialogVisible.set(true);
@@ -303,7 +340,7 @@ export class ProductListComponent implements OnInit {
 
   onProductSaved() {
     this.productsTable.reload();
-    // If product detail modal is open, reload it to show updated data
+    // If product detail modal is open, reload it to show updated data.
     this.productDetailComponent()?.reloadProduct();
   }
 
@@ -314,24 +351,9 @@ export class ProductListComponent implements OnInit {
     this.productsTable.reload();
   }
 
-  openDetailByShortCode(shortCode: string | null | undefined) {
-    if (!shortCode) return;
-    const sameCode = this.selectedProductShortCode() === shortCode;
-    this.selectedProductShortCode.set(shortCode);
-    if (!this.detailDrawerVisible()) {
-      this.detailDrawerVisible.set(true);
-      this.detailModalHistorySync.pushEntry();
-    }
-    // If the same product is opened again (dialog already open or same code as last time),
-    // force a fresh fetch since shortCode input didn't change (resource won't auto-refetch).
-    // For a different code, the shortCode input change already drives a fresh resource fetch.
-    if (sameCode) {
-      this.productDetailComponent()?.reloadProduct();
-    }
-  }
-
+  // ── Delete & bulk actions ─────────────────────────────────────
   confirmDelete(product: ProductSummaryDto) {
-    this.confirmationHelper.confirmDelete(() => this.api.deleteProduct(product.id), {
+    this.confirmationHelper.confirmDelete(() => this.productsClient.deleteProduct(product.id), {
       message: this.t('productList.confirmDelete', { code: product.code }),
       onSuccess: () => this.productsTable.reload(),
     });
@@ -342,7 +364,7 @@ export class ProductListComponent implements OnInit {
     if (selected.length === 0) return;
 
     this.confirmationHelper.confirmDelete(
-      () => this.api.bulkSoftDeleteProducts({ productIds: selected.map((p) => p.id) }),
+      () => this.productsClient.bulkSoftDeleteProducts({ productIds: selected.map((p) => p.id) }),
       {
         header: this.t('productList.bulkDeleteHeader'),
         message: this.t('productList.bulkDeleteConfirm', { count: selected.length }),
@@ -355,152 +377,57 @@ export class ProductListComponent implements OnInit {
     );
   }
 
-  openMoveDialog(): void {
-    this.targetStoreId.set(null);
-    this.showMoveDialog.set(true);
+  onProductsMoved(): void {
+    this.selectedProducts.set([]);
+    this.productsTable.reload();
   }
 
-  moveToStore(): void {
-    const storeId = this.targetStoreId();
-    const selected = this.selectedProducts();
-    if (!storeId || selected.length === 0) return;
-
-    this.movingInProgress.set(true);
-    this.api
-      .bulkMoveProductsToStore({ productIds: selected.map((p) => p.id), targetStoreId: storeId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.toastHelper.success(this.t('productList.moveSuccess', { count: result.movedCount }));
-          this.showMoveDialog.set(false);
-          this.selectedProducts.set([]);
-          this.productsTable.reload();
-          this.movingInProgress.set(false);
-        },
-        error: () => this.movingInProgress.set(false),
-      });
-  }
-
-  openLabelDialog() {
-    const defaults = this.labelDefaultsResource.value();
-    if (defaults?.defaultLabelType) {
-      this.selectedLabelType.set(defaults.defaultLabelType);
+  // ── Detail drawer ─────────────────────────────────────────────
+  openDetailByShortCode(shortCode: string | null | undefined) {
+    if (!shortCode) return;
+    const sameCode = this.selectedProductShortCode() === shortCode;
+    this.selectedProductShortCode.set(shortCode);
+    if (!this.detailDrawerVisible()) {
+      this.detailDrawerVisible.set(true);
+      this.detailModalHistorySync.pushEntry();
     }
-    if (defaults?.defaultLabelSheetSize) {
-      this.selectedSheetSize.set(defaults.defaultLabelSheetSize);
+    if (sameCode) this.productDetailComponent()?.reloadProduct();
+  }
+
+  // ── Date range filter ─────────────────────────────────────────
+  // filterForm.valueChanges → debounce 500ms → reload() → rxResource → API call akışını önlemek için
+  // soldAtRangeModel ayrı tutulur; form sadece range tamamlandığında güncellenir.
+  soldAtRangeModel: Date[] | null = null;
+
+  onDateRangeSelect(): void {
+    const range = this.soldAtRangeModel;
+    if (Array.isArray(range) && range.length === 2 && range[1] != null) {
+      this.filterForm.controls.soldAtRange.setValue(range);
     }
-    // detect() sets status='checking' synchronously before its first await, so the
-    // dialog's Send button already shows a loading spinner on first render — no separate
-    // "checking" message needed, and no 3s freeze blocking dialog open.
-    void this.zebraPrint.detect();
-    this.showLabelDialog.set(true);
   }
 
-  private resolveLabelProductIds(): number[] {
-    return this.selectedProducts().map((p) => p.id);
-  }
-
-  downloadPdf() {
-    const ids = this.resolveLabelProductIds();
-    if (!ids.length) return;
-
-    this.labelActionInProgress.set(true);
-    // ProductsClient.generateLabels() cannot be used: NSwag's Angular template generates
-    // processGenerateLabels() which calls blobToText()→JSON.parse() on the binary PDF,
-    // corrupting it. Raw HttpClient with responseType:'blob' is the correct approach.
-    const body: GenerateProductLabelsCommand = {
-      productIds: ids,
-      labelType: this.selectedLabelType(),
-      sheetSize: this.selectedSheetSize(),
-    };
-
-    this.http
-      .post(`${this.baseUrl}/api/Products/labels`, body, {
-        responseType: 'blob',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const a = this.document.createElement('a');
-          a.href = url;
-          a.download = `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`;
-          // Anchor must be in the DOM for Safari to honour the download attribute on click().
-          this.document.body.appendChild(a);
-          a.click();
-          a.remove();
-          // Revoke after a short delay to ensure the browser has initiated the download.
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          this.labelActionInProgress.set(false);
-          this.showLabelDialog.set(false);
-        },
-        error: () => this.labelActionInProgress.set(false),
-      });
-  }
-
-  sendToPrinter() {
-    const ids = this.resolveLabelProductIds();
-    if (!ids.length) return;
-
-    this.labelActionInProgress.set(true);
-    const command: GenerateProductLabelsZplCommand = {
-      productIds: ids,
-      printCount: this.printCount(),
-    };
-    // Bypass the NSwag client: it generates JSON.parse() on the 200 response,
-    // but the backend returns raw ZPL text — JSON.parse("^XA...") throws.
-    this.http
-      .post(`${this.baseUrl}/api/Products/labels/zpl`, command, {
-        responseType: 'text',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: async (zpl) => {
-          try {
-            await this.zebraPrint.sendZpl(zpl);
-            this.toastHelper.success(this.t('labels.printerSendSuccess', { count: ids.length }));
-            this.showLabelDialog.set(false);
-          } catch {
-            this.toastHelper.error(this.t('labels.printerSendError'));
-          } finally {
-            this.labelActionInProgress.set(false);
-          }
-        },
-        error: (err) => {
-          console.error(err);
-          this.toastHelper.error(this.t('labels.printerSendError'));
-          this.labelActionInProgress.set(false);
-        },
-      });
-  }
-
-  saveAsDefault() {
-    this.savingDefaults.set(true);
-    this.settingsClient
-      .updateLabelDefaults({
-        defaultLabelType: this.selectedLabelType(),
-        defaultLabelSheetSize: this.selectedSheetSize(),
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.toastHelper.success(this.t('labels.defaultsSaved'));
-          this.labelDefaultsResource.reload();
-          this.savingDefaults.set(false);
-        },
-        error: () => this.savingDefaults.set(false),
-      });
-  }
-
-  onGridPageChange(event: PaginatorState) {
-    const first = event.first ?? 0;
-    const rows = event.rows ?? this.productsTable.pageSize();
-    this.productsTable.page.set(Math.floor(first / rows) + 1);
-    this.productsTable.first.set(first);
-    if (rows !== this.productsTable.pageSize()) {
-      this.productsTable.pageSize.set(rows);
+  onDateRangeClose(): void {
+    // If panel closes with only a start date, discard it and restore the last committed range.
+    const range = this.soldAtRangeModel;
+    const isPartial = Array.isArray(range) && (range.length < 2 || range[1] == null);
+    if (isPartial) {
+      this.soldAtRangeModel = this.filterForm.controls.soldAtRange.value;
     }
+  }
+
+  onDateRangeClear(): void {
+    this.soldAtRangeModel = null;
+    this.filterForm.controls.soldAtRange.setValue(null);
+  }
+
+  private readonly soldByUserIdsValue = toSignal(
+    this.filterForm.controls.soldByUserIds.valueChanges,
+    { initialValue: this.filterForm.controls.soldByUserIds.value },
+  );
+
+  readonly soldByAutocompleteValue = computed(() => this.soldByUserIdsValue()?.[0] ?? null);
+
+  onSoldByAutocompleteChange(userId: number | null): void {
+    this.filterForm.controls.soldByUserIds.setValue(userId ? [userId] : null);
   }
 }

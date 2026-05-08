@@ -1,6 +1,7 @@
 using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Tenants.Common;
-using KuyumSmart.Application.Tenants.GetLabelDefaults;
+using KuyumSmart.Application.Tenants.GetSettings;
+using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
 
@@ -15,22 +16,33 @@ public class Settings : EndpointGroupBase
     public override void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
+            .MapGet(GetSettings, "")
+            .WithSummary("Get all tenant settings")
+            .Produces<TenantSettingsDto>(StatusCodes.Status200OK)
+            .RequireAuthorization();
+
+        groupBuilder
             .MapPut(UpdateCurrency, "currency")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
-            .MapGet(GetLabelDefaults, "label-defaults")
-            .WithSummary("Get tenant default label type and sheet size")
-            .Produces<TenantLabelDefaultsDto>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+            .MapPut(UpdateAllowPublicProducts, "public-products")
+            .WithSummary("Toggle tenant-wide public product access via QR/shortcode URLs")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
             .MapPut(UpdateLabelDefaults, "label-defaults")
             .WithSummary("Update tenant default label type and sheet size")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+    }
+
+    private static async Task<IResult> GetSettings(ISender sender)
+    {
+        var result = await sender.Send(new GetTenantSettingsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointName(nameof(UpdateCurrency))]
@@ -44,10 +56,13 @@ public class Settings : EndpointGroupBase
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    private static async Task<IResult> GetLabelDefaults(ISender sender)
+    private static async Task<IResult> UpdateAllowPublicProducts(
+        ISender sender,
+        UpdateAllowPublicProductsCommand command
+    )
     {
-        var result = await sender.Send(new GetTenantLabelDefaultsQuery());
-        return result.Match(Results.Ok, CustomResults.Problem);
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateLabelDefaults(ISender sender, UpdateTenantLabelDefaultsCommand command)

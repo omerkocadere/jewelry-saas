@@ -262,10 +262,17 @@ public class Products : EndpointGroupBase
     }
 
     [EndpointSummary("Mark product as sold")]
-    [EndpointDescription("Transitions an Active product to Sold state. Only applicable to Active products.")]
-    private static async Task<IResult> MarkAsSold(ISender sender, int id)
+    [EndpointDescription(
+        "Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller."
+    )]
+    private static async Task<IResult> MarkAsSold(ISender sender, int id, MarkAsSoldCommand command)
     {
-        var result = await sender.Send(new MarkAsSoldCommand(id));
+        // Body carries SalePrice + CurrencyCode; route value overrides any Id supplied in the body.
+        var commandWithId = command with
+        {
+            Id = id,
+        };
+        var result = await sender.Send(commandWithId);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

@@ -4,9 +4,11 @@ import {
   CategoryDto,
   PricingMode,
   ProductsClient,
+  SettingsClient,
   StoreDto,
   StoresClient,
   TenantCategorySettingsClient,
+  type DisplayCurrency,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
@@ -24,6 +26,7 @@ import { of } from 'rxjs';
 export class LookupDataService {
   private readonly productsClient = inject(ProductsClient);
   private readonly storesClient = inject(StoresClient);
+  private readonly settingsClient = inject(SettingsClient);
   private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
   private readonly sessionStore = inject(SessionStore);
   private readonly translocoService = inject(TranslocoService);
@@ -65,6 +68,20 @@ export class LookupDataService {
     },
   });
 
+  // rxResource for tenant settings (currency, label defaults) - loads when authenticated
+  private readonly tenantSettingsResource = rxResource({
+    params: () => ({
+      isAuth: this.sessionStore.isAuthenticated(),
+      refresh: this.refreshTrigger(),
+    }),
+    stream: ({ params }) => {
+      if (!params.isAuth) {
+        return of(null);
+      }
+      return this.settingsClient.getSettings();
+    },
+  });
+
   // rxResource for tenant category settings - loads when authenticated AND user is admin
   // Backend requires TenantAdminOrSuperAdmin policy; TenantStaff has no access.
   private readonly tenantCategorySettingsResource = rxResource({
@@ -81,6 +98,13 @@ export class LookupDataService {
   });
 
   // Public readonly computed signals (Angular best practice)
+  readonly preferredCurrency = computed<DisplayCurrency>(
+    () => this.tenantSettingsResource.value()?.preferredCurrency ?? 'TRY',
+  );
+  readonly allowPublicProducts = computed<boolean>(
+    () => this.tenantSettingsResource.value()?.allowPublicProducts ?? true,
+  );
+
   readonly categories = computed(() =>
     this.categoriesResource.hasValue() ? this.categoriesResource.value() : [],
   );

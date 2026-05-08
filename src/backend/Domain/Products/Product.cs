@@ -126,6 +126,20 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public string? CustomBarcode { get; set; }
 
     public string? Description { get; set; }
+
+    // ============================================================
+    // Sale metadata — populated when State transitions to Sold via MarkAsSoldCommand,
+    // cleared back to null when reverted to Active via MarkAsAvailableCommand.
+    // All fields are null for products that have never been sold.
+    // SoldByUserFullName is a denormalised snapshot of the seller's name at the time of
+    // sale so the historical record survives later renames or user deletion.
+    // ============================================================
+    public decimal? SoldPrice { get; set; }
+    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+    public DateTimeOffset? SoldAt { get; set; }
+    public int? SoldByUserId { get; set; }
+    public string? SoldByUserFullName { get; set; }
+
     public int TenantId { get; set; }
     public virtual Tenant? Tenant { get; set; }
     public int StoreId { get; set; }

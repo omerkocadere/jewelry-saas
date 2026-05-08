@@ -11,7 +11,8 @@ public sealed record GenerateProductLabelsCommand(
 internal sealed class GenerateProductLabelsCommandHandler(
     IApplicationDbContext context,
     IShortCodeService shortCodeService,
-    ILabelGenerationService labelService
+    ILabelGenerationService labelService,
+    ICurrentUser currentUser
 ) : ICommandHandler<GenerateProductLabelsCommand, byte[]>
 {
     public async Task<Result<byte[]>> Handle(GenerateProductLabelsCommand request, CancellationToken cancellationToken)
@@ -43,7 +44,10 @@ internal sealed class GenerateProductLabelsCommandHandler(
         );
 
         if (result.IsSuccess)
-            KuyumSmartTelemetry.Metrics.LabelsGenerated.Add(products.Length);
+        {
+            var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
+            KuyumSmartTelemetry.Metrics.LabelsGenerated.Add(products.Length, tenantTag);
+        }
 
         return result;
     }

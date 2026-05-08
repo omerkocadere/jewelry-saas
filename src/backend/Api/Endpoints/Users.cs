@@ -10,6 +10,7 @@ using KuyumSmart.Application.Users.GetProfile;
 using KuyumSmart.Application.Users.Login;
 using KuyumSmart.Application.Users.Register;
 using KuyumSmart.Application.Users.ResetPassword;
+using KuyumSmart.Application.Users.Search;
 using KuyumSmart.Application.Users.Update;
 using KuyumSmart.Application.Users.UpdateLanguage;
 using KuyumSmart.Application.Users.UpdateProfile;
@@ -80,6 +81,8 @@ public class Users : EndpointGroupBase
 
         authGroup.MapGet(GetProfile, "profile").Produces<UserProfileDto>(StatusCodes.Status200OK);
 
+        authGroup.MapGet(SearchUsers, "search").Produces<List<UserSearchDto>>(StatusCodes.Status200OK);
+
         authGroup.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent);
 
         authGroup
@@ -139,6 +142,18 @@ public class Users : EndpointGroupBase
     {
         var result = await sender.Send(command);
         return result.Match(Results.Created, CustomResults.Problem);
+    }
+
+    [EndpointName(nameof(SearchUsers))]
+    [EndpointSummary("Search users in the current tenant (autocomplete)")]
+    [EndpointDescription(
+        "Returns up to 20 users matching the optional search term. "
+            + "Scoped to the caller's tenant; SuperAdmins see users across all tenants."
+    )]
+    private static async Task<IResult> SearchUsers(ISender sender, string? term)
+    {
+        var result = await sender.Send(new SearchUsersQuery(term));
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointName(nameof(GetProfile))]

@@ -44,6 +44,14 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
 
         product.State = ProductState.Active;
 
+        // Reset sale metadata so the next MarkAsSold gets a fresh snapshot — and so reports
+        // do not still associate the product with a cancelled/returned transaction.
+        product.SoldPrice = null;
+        product.SoldCurrencyCode = DisplayCurrency.None;
+        product.SoldAt = null;
+        product.SoldByUserId = null;
+        product.SoldByUserFullName = null;
+
         await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

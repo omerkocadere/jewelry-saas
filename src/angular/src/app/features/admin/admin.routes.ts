@@ -37,4 +37,12 @@ export const adminRoutes: Routes = [
       import('@features/admin/user-management/user-management').then((m) => m.UserManagement),
     title: 'userManagement',
   },
+  {
+    path: 'settings',
+    loadComponent: () =>
+      import('@features/admin/tenant-settings/tenant-settings').then(
+        (m) => m.TenantSettingsComponent,
+      ),
+    title: 'tenantSettings',
+  },
 ];
