@@ -10,7 +10,7 @@ import { TableStateDirective } from '@core/ui/table-state.directive';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -46,6 +46,7 @@ type EnrichedUser = UserProfileDto & {
     SuperAdminFormDialog,
     TableStateDirective,
     Card,
+    FilterPanel,
   ],
   providers: [TableState],
   templateUrl: './platform-user-management.html',

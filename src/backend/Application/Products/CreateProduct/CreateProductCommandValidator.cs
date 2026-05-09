@@ -108,6 +108,26 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
             .WithMessage(localizer["Validation.Product.State.Invalid"])
             .WithName(localizer["PropertyName.State"]);
 
+        When(
+            x => x.State == ProductState.Sold,
+            () =>
+            {
+                RuleFor(x => x.SoldPrice)
+                    .NotNull()
+                    .WithMessage(localizer["Validation.SoldPrice.Required"])
+                    .GreaterThanOrEqualTo(0.01m)
+                    .WithMessage(localizer["Validation.SoldPrice.Required"])
+                    .WithName(localizer["PropertyName.SoldPrice"]);
+
+                RuleFor(x => x.SoldCurrencyCode)
+                    .NotNull()
+                    .IsInEnum()
+                    .Must(c => c != DisplayCurrency.None)
+                    .WithMessage(localizer["Validation.SoldCurrencyCode.Required"])
+                    .WithName(localizer["PropertyName.SoldCurrencyCode"]);
+            }
+        );
+
         RuleFor(x => x.IsPublic).NotNull().WithName(localizer["PropertyName.IsPublic"]);
 
         // Gorsel dogrulama (gorseller saglandiginda)

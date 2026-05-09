@@ -485,6 +485,49 @@
         <app-field-errors for="state" [label]="t('productForm.status')" />
       </div>
 
+      <!-- Sale Price & Currency (visible only when State = Sold) -->
+      @if (isSold()) {
+        <div class="md:col-span-2 min-w-0 flex flex-col gap-2">
+          <div class="flex gap-2 items-end">
+            <!-- Currency selector -->
+            <div class="shrink-0 flex flex-col gap-2">
+              <span class="text-xs text-surface-500 font-medium">{{
+                t('productForm.soldCurrencyCode')
+              }}</span>
+              <p-selectbutton
+                formControlName="soldCurrencyCode"
+                [options]="currencyOptions"
+                optionLabel="label"
+                optionValue="value"
+                size="small"
+              />
+              <app-field-errors
+                for="soldCurrencyCode"
+                [label]="t('productForm.soldCurrencyCode')"
+              />
+            </div>
+
+            <!-- Sale Price input -->
+            <div class="flex-1 flex flex-col gap-2">
+              <p-floatlabel variant="on">
+                <p-inputnumber
+                  inputId="soldPrice"
+                  formControlName="soldPrice"
+                  mode="decimal"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="2"
+                  [min]="0.01"
+                  class="w-full"
+                  appInputNumberLocale
+                />
+                <label for="soldPrice">{{ t('productForm.soldPrice') }}</label>
+              </p-floatlabel>
+              <app-field-errors for="soldPrice" [label]="t('productForm.soldPrice')" />
+            </div>
+          </div>
+        </div>
+      }
+
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <input

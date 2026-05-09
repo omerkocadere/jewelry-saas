@@ -68,6 +68,17 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public int CategoryId { get; init; }
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
+
+    /// <summary>
+    /// Sale price. Required when State is Sold.
+    /// </summary>
+    public decimal? SoldPrice { get; init; }
+
+    /// <summary>
+    /// Currency of the sale price. Required when State is Sold.
+    /// </summary>
+    public DisplayCurrency? SoldCurrencyCode { get; init; }
+
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -167,6 +178,24 @@ internal sealed class CreateProductCommandHandler(
         else // GramBased
         {
             product.FixedCostInfo = null;
+        }
+
+        // Set sale metadata — always explicit to override any Mapster-mapped nulls
+        if (request.State == ProductState.Sold)
+        {
+            product.SoldPrice = request.SoldPrice!.Value;
+            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
+            product.SoldAt = DateTimeOffset.UtcNow;
+            product.SoldByUserId = currentUser.UserId;
+            product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+        }
+        else
+        {
+            product.SoldPrice = null;
+            product.SoldCurrencyCode = DisplayCurrency.None;
+            product.SoldAt = null;
+            product.SoldByUserId = null;
+            product.SoldByUserFullName = null;
         }
 
         // TenantId is automatically set by TenantEntityInterceptor

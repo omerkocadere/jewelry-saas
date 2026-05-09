@@ -20,7 +20,7 @@ import {
   getProductStateOptions,
   getProductStateSeverity,
 } from '@features/products/product-list/product-helpers';
-import { PageHeaderComponent, SummaryCard, SummaryCardData } from '@shared/ui';
+import { FilterPanel, PageHeaderComponent, SummaryCard, SummaryCardData } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DrawerModule } from 'primeng/drawer';
@@ -52,6 +52,7 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     TableStateDirective,
     TagModule,
     Card,
+    FilterPanel,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-report.html',

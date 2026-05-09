@@ -18,7 +18,7 @@ Run the adversarial review using these agents **simultaneously in parallel**:
 
 If one of these exact models is unavailable, use the specified fallback. If the fallback is also unavailable, use the closest available equivalent, state the substitution explicitly, and continue.
 
-Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Apply SOLID, KISS, DRY **pragmatically** — focus on realistic, high-impact issues — avoid theoretical or highly unlikely scenarios. Must NOT modify code.
+Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Focus on realistic, high-impact issues — avoid theoretical or unlikely scenarios. Apply SOLID, KISS, DRY **pragmatically**. Must NOT modify code.
 
 👉 **Important addition:**
 If findings point to improvements that are already pre-existing in the codebase, you MUST still evaluate and implement them **if they are logical and beneficial**. Do not ignore improvements solely because they are not newly introduced.

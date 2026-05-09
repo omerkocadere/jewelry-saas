@@ -29,13 +29,13 @@ public static class KuyumSmartTelemetry
 
     public static class Metrics
     {
-        public static readonly Counter<long> ProductsCreated = Meter.CreateCounter<long>(
+        public static readonly Counter<int> ProductsCreated = Meter.CreateCounter<int>(
             name: "kuyumsmart.products.created",
             unit: "{product}",
             description: "Total number of products created."
         );
 
-        public static readonly Counter<long> ImagesUploaded = Meter.CreateCounter<long>(
+        public static readonly Counter<int> ImagesUploaded = Meter.CreateCounter<int>(
             name: "kuyumsmart.images.uploaded",
             unit: "{image}",
             description: "Total number of product images successfully uploaded."

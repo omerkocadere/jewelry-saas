@@ -5,6 +5,7 @@ import { PaginatedList } from '@core/models/common.model';
 import { PaginatorState } from 'primeng/paginator';
 import { Table, TableLazyLoadEvent } from 'primeng/table';
 import { debounceTime, distinctUntilChanged, Observable, of, skip, startWith } from 'rxjs';
+import { isFilterValueActive } from '@core/utils/form.utils';
 
 /**
  * Extracts the raw value type directly from the FormGroup's behavior.
@@ -281,10 +282,26 @@ export class TableState<TDto> {
     this.reloadTrigger.update((v) => v + 1);
   }
 
+  private formIsEmpty(): boolean {
+    if (!this.filterForm) return true;
+    return Object.values(this.filterForm.value as Record<string, unknown>).every(
+      (val) => !isFilterValueActive(val),
+    );
+  }
+
   /**
    * Reset to initial state, restoring any configured default sort.
+   * No-ops when form values, page, and sort are already at defaults.
    */
   reset(): void {
+    const alreadyDefault =
+      this.formIsEmpty() &&
+      this.page() === 1 &&
+      this.sortField() === this.defaultSortField &&
+      this.sortOrder() === this.defaultSortOrder;
+
+    if (alreadyDefault) return;
+
     this.page.set(1);
     this.first.set(0);
     this.sortField.set(this.defaultSortField);

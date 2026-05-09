@@ -233,6 +233,8 @@ export class ProductFormDialog {
       ],
       description: ['', [Validators.maxLength(500)]],
       state: ['Draft' as ProductState, [Validators.required]],
+      soldPrice: [null as number | null],
+      soldCurrencyCode: [null as DisplayCurrency | null],
       isPublic: [false],
     },
     { validators: netWeightExceedsGrossWeightValidator },
@@ -263,6 +265,8 @@ export class ProductFormDialog {
 
   readonly selectedPricingMode = controlSignal(this.productForm.controls.pricingMode);
   readonly selectedMetalType = controlSignal(this.productForm.controls.metalType);
+  readonly selectedState = controlSignal(this.productForm.controls.state);
+  readonly isSold = computed(() => this.selectedState() === 'Sold');
 
   // ── Form Control Signals ──────────────────────────────────────────────
   private readonly purity = controlSignal(this.productForm.controls.purity);
@@ -317,6 +321,7 @@ export class ProductFormDialog {
   constructor() {
     this.destroyRef.onDestroy(() => this.stopProcessingSimulation());
     this.setupPricingModeValidation();
+    this.setupStateValidation();
     this.setupCostWorkmanshipSync();
     this.setupAutoFillEffects();
     this.setupFormStateEffects();
@@ -369,6 +374,25 @@ export class ProductFormDialog {
           ctrl.fixedCost,
           ctrl.fixedCostCurrency,
         ].forEach((c) => c.updateValueAndValidity());
+      });
+  }
+
+  private setupStateValidation(): void {
+    this.productForm.controls.state.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((state) => {
+        const ctrl = this.productForm.controls;
+        if (state === 'Sold') {
+          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.01)]);
+          ctrl.soldCurrencyCode.setValidators([Validators.required]);
+        } else {
+          ctrl.soldPrice.clearValidators();
+          ctrl.soldPrice.setValue(null);
+          ctrl.soldCurrencyCode.clearValidators();
+          ctrl.soldCurrencyCode.setValue(null);
+        }
+        ctrl.soldPrice.updateValueAndValidity();
+        ctrl.soldCurrencyCode.updateValueAndValidity();
       });
   }
 
@@ -544,6 +568,11 @@ export class ProductFormDialog {
         profitMargin: product.profitMargin ?? null,
         description: product.description ?? '',
         state: product.state,
+        soldPrice: product.soldPrice ?? null,
+        soldCurrencyCode:
+          product.soldCurrencyCode && product.soldCurrencyCode !== 'None'
+            ? product.soldCurrencyCode
+            : null,
         isPublic: product.isPublic,
       },
       { emitEvent: true },
@@ -698,6 +727,10 @@ export class ProductFormDialog {
     append('storeId', f.storeId);
     append('description', f.description); // append's != null check lets empty string through (clears on update)
     append('state', f.state);
+    if (f.state === 'Sold') {
+      append('soldPrice', f.soldPrice);
+      append('soldCurrencyCode', f.soldCurrencyCode);
+    }
     append('isPublic', f.isPublic ?? false);
 
     return fd;

@@ -1,0 +1,35 @@
+<p-card [pt]="{ root: { class: 'overflow-hidden' }, body: { class: '!p-0' } }">
+  <p-panel
+    [toggleable]="true"
+    toggler="header"
+    [collapsed]="collapsed()"
+    (collapsedChange)="collapsed.set($event!)"
+    [pt]="{
+      root: { class: 'border-0 shadow-none rounded-none' },
+      header: { class: 'cursor-pointer' },
+    }"
+  >
+    <ng-template #header>
+      <span class="flex items-center gap-2 flex-1 min-w-0">
+        <i class="pi pi-filter text-surface-500"></i>
+        <span class="font-semibold">{{ t('common.filters') }}</span>
+        @if (activeCount() > 0) {
+          <p-badge [value]="activeCount()"  />
+        }
+      </span>
+    </ng-template>
+    <ng-template #icons>
+      <p-button
+        icon="pi pi-filter-slash"
+        [label]="t('common.clearFilters')"
+        [severity]="hasActiveFilters() ? 'danger' : 'secondary'"
+        [text]="!hasActiveFilters()"
+        [outlined]="hasActiveFilters()"
+        size="small"
+        [ariaLabel]="t('common.clearFilters')"
+        (onClick)="onClearClick($event)"
+      />
+    </ng-template>
+    <ng-content />
+  </p-panel>
+</p-card>

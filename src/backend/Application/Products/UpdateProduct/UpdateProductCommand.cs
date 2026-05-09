@@ -71,6 +71,17 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public int CategoryId { get; init; }
     public int StoreId { get; init; }
     public ProductState State { get; init; }
+
+    /// <summary>
+    /// Sale price. Required when State is Sold.
+    /// </summary>
+    public decimal? SoldPrice { get; init; }
+
+    /// <summary>
+    /// Currency of the sale price. Required when State is Sold.
+    /// </summary>
+    public DisplayCurrency? SoldCurrencyCode { get; init; }
+
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -189,6 +200,31 @@ internal sealed class UpdateProductCommandHandler(
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
         product.Description = request.Description;
+
+        // Handle sale metadata transitions
+        if (request.State == ProductState.Sold)
+        {
+            product.SoldPrice = request.SoldPrice!.Value;
+            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
+            if (product.State != ProductState.Sold)
+            {
+                // Transitioning to Sold — record timestamp and seller
+                product.SoldAt = DateTimeOffset.UtcNow;
+                product.SoldByUserId = currentUser.UserId;
+                product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+            }
+            // If already Sold, preserve SoldAt/SoldByUser — only price/currency can be corrected
+        }
+        else if (product.State == ProductState.Sold)
+        {
+            // Transitioning away from Sold — clear all sale metadata
+            product.SoldPrice = null;
+            product.SoldCurrencyCode = DisplayCurrency.None;
+            product.SoldAt = null;
+            product.SoldByUserId = null;
+            product.SoldByUserFullName = null;
+        }
+
         product.State = request.State;
         product.IsPublic = request.IsPublic;
         product.Code = normalizedCode;

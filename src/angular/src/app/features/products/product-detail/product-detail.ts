@@ -1,8 +1,9 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   effect,
+  HostListener,
   inject,
   input,
   linkedSignal,
@@ -52,6 +53,7 @@ interface DetailItem {
   styleUrl: './product-detail.css',
   imports: [
     NgTemplateOutlet,
+    DatePipe,
     AppCurrencyPipe,
     SkeletonModule,
     ProductFormDialog,
@@ -221,6 +223,9 @@ export class ProductDetail {
   readonly showAdminFeatures = computed(
     () => !!this.product()?.isOwner && this.session.isTenantAdmin(),
   );
+  readonly showSaleInfo = computed(
+    () => this.product()?.state === 'Sold' && this.session.isAnyAdmin(),
+  );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);
 
@@ -262,8 +267,15 @@ export class ProductDetail {
     this.navigateOnClose();
   }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.drawerMode() && !this.createOrEditDialogVisible() && !this.markAsSoldDialogVisible()) {
+      this.navigateOnClose();
+    }
+  }
+
   onDrawerHide(): void {
-    // Fires when PrimeNG closes internally (Escape key, backdrop click).
+    // Fires when PrimeNG closes internally (backdrop click).
     this.navigateOnClose();
   }
 

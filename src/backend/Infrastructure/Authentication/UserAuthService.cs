@@ -83,7 +83,10 @@ internal sealed partial class UserAuthService(
         // Step 4: Sign in with a persistent 7-day sliding cookie.
         await signInManager.SignInAsync(user, isPersistent: true);
         LogLoginSuccess(user.Id);
-        KuyumSmartTelemetry.Metrics.UserLogins.Add(1);
+        KuyumSmartTelemetry.Metrics.UserLogins.Add(
+            1,
+            new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, user.TenantId)
+        );
         return Result.Success();
     }
 

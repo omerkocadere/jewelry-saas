@@ -1,5 +1,41 @@
 # KuyumSmart Backend
 
+## Git Worktrees
+
+Worktree'ler `Saas/` ile **aynı seviyede** (sibling) oluşturulur — repo içine değil.
+
+```
+KuyumSmart/
+├── Saas/            ← ana worktree (develop)
+├── worktree-dev/    ← linked worktree (örnek)
+└── worktree-feat/   ← başka bir worktree
+```
+
+Tüm komutlar `src/` (workspace root) içinden çalıştırılır:
+
+- **Yeni worktree oluştur (develop'tan):**
+  ```pwsh
+  git worktree add ../worktree-dev -b worktree-dev develop
+  ```
+
+- **Mevcut worktree listesi:**
+  ```pwsh
+  git worktree list
+  ```
+
+- **Worktree'yi kaldır:**
+  ```pwsh
+  git worktree remove ../worktree-dev
+  git branch -d worktree-dev
+  ```
+
+- **Eski/silinmiş worktree kayıtlarını temizle:**
+  ```pwsh
+  git worktree prune
+  ```
+
+---
+
 ## Migrations
 
 Run these commands from the repository root (project workspace root). When running from root we need to pass both the target project and the startup project so EF and user-secrets know which projects to operate on.

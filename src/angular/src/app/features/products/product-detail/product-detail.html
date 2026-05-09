@@ -1,16 +1,38 @@
+@let headerBtnDt =
+  {
+    'text.primary.hover.background': 'transparent',
+    'text.primary.active.background': 'transparent',
+  };
+
 @if (drawerMode()) {
+  <!-- Drawer mode: PrimeNG renders its own X close button via #header + #content slots -->
   <p-drawer
-    #drawerRef
     [visible]="visible() !== false"
     (visibleChange)="visible.set($event)"
     (onHide)="onDrawerHide()"
     [fullScreen]="true"
     [blockScroll]="true"
-    [pt]="{ root: { style: { borderRight: 'none', boxShadow: 'none' } } }"
+    [closeOnEscape]="false"
+    styleClass="product-detail-drawer"
+    [pt]="{
+      root: { style: { borderRight: 'none', boxShadow: 'none' } },
+      header: { class: 'px-6 h-10 xl:h-18 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
+      title: { class: 'flex-1 flex' },
+      content: {
+        class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
+      },
+      pcCloseButton: {
+        root: {
+          class:
+            'text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80',
+          style:
+            '--p-button-text-secondary-hover-background: transparent; --p-button-text-secondary-active-background: transparent',
+        },
+      },
+    }"
   >
-    <ng-template #headless>
-      <ng-container *ngTemplateOutlet="shellContent" />
-    </ng-template>
+    <ng-template #header><ng-container *ngTemplateOutlet="headerActions" /></ng-template>
+    <ng-template #content><ng-container *ngTemplateOutlet="mainContent" /></ng-template>
   </p-drawer>
 } @else {
   <!-- Page mode: no PrimeNG drawer, no modal backdrop -->
@@ -19,126 +41,105 @@
   </div>
 }
 
-<!-- Shell: header + gold divider + scrollable product content.
-    Shared between drawer mode (via headless template) and page mode. -->
+<!-- Page-mode shell: wraps shared templates and adds the navigation close button -->
 <ng-template #shellContent>
   <div class="flex flex-col h-full bg-surface-0 dark:bg-surface-950 overflow-hidden">
-    <!-- ─── Header ─── -->
-    <header class="flex items-center justify-between px-6 h-10 lg:h-10 xl:h-18">
-      <!-- Brand logo — click navigates home -->
-      <button
-        type="button"
-        class="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-        (click)="goHome()"
-      >
-        <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="size-5 text-primary-700 shrink-0"
-          aria-hidden="true"
-        >
-          <path d="M6 3h12l4 6-10 12L2 9Z" />
-          <path d="M11 3 8 9l4 12 4-12-3-6" />
-          <path d="M2 9h20" />
-        </svg>
-        <span class="text-primary-700 tracking-[0.25em] font-light uppercase truncate">
-          KUYUMSMART
-        </span>
-      </button>
-
-      <!-- Right: action buttons -->
-      <div class="flex items-center gap-1">
-        <!-- Home icon button -->
-        <p-button
-          icon="pi pi-home"
-          variant="text"
-          size="large"
-          [rounded]="true"
-          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
-          [dt]="{
-            'text.primary.hover.background': 'transparent',
-            'text.primary.active.background': 'transparent',
-          }"
-          [ariaLabel]="t('common.home')"
-          (onClick)="goHome()"
-        />
-
-        <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
-        <p-button
-          [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
-          variant="text"
-          size="large"
-          [rounded]="true"
-          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
-          [dt]="{
-            'text.primary.hover.background': 'transparent',
-            'text.primary.active.background': 'transparent',
-          }"
-          (onClick)="themeService.toggle()"
-        />
-
-        <!-- Edit icon button — admin only -->
-        @if (showAdminFeatures()) {
-          <p-button
-            icon="pi pi-pen-to-square"
-            variant="text"
-            size="large"
-            [rounded]="true"
-            styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80!"
-            [dt]="{
-              'text.primary.hover.background': 'transparent',
-              'text.primary.active.background': 'transparent',
-            }"
-            (onClick)="openEditDialog()"
-          />
-        }
-
-        <!-- Close button -->
-        <p-button
-          icon="pi pi-times"
-          variant="text"
-          size="large"
-          [label]="t('common.close')"
-          [pt]="{ label: { class: 'tracking-widest uppercase hidden sm:block' } }"
-          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900! dark:hover:text-white/80! pl-2"
-          [dt]="{
-            'text.primary.hover.background': 'transparent',
-            'text.primary.active.background': 'transparent',
-          }"
-          (onClick)="close()"
-        />
-      </div>
+    <header class="flex items-center px-6 h-10 lg:h-10 xl:h-18">
+      <ng-container *ngTemplateOutlet="headerActions" />
+      <!-- Close: page mode only — drawer uses PrimeNG's native X button -->
+      <p-button
+        icon="pi pi-times"
+        variant="text"
+        size="large"
+        [rounded]="true"
+        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
+        [dt]="headerBtnDt"
+        (onClick)="close()"
+      />
     </header>
+    <ng-container *ngTemplateOutlet="mainContent" />
+  </div>
+</ng-template>
 
-    <!-- ─── Gold Divider ─── -->
-    <div
-      class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
-      style="
-        background: linear-gradient(
-          90deg,
-          #b8860b 10%,
-          #ffc107 30%,
-          #ffb300 60%,
-          #ffc107 90%,
-          #b8860b 100%
-        );
-      "
+<!-- Shared: brand logo + home / theme / edit action buttons (no close — added by each consumer) -->
+<ng-template #headerActions>
+  <button
+    type="button"
+    class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+    (click)="goHome()"
+  >
+    <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="size-5 text-primary-700 shrink-0"
+      aria-hidden="true"
     >
-      {{ product()?.storeName }}
-    </div>
+      <path d="M6 3h12l4 6-10 12L2 9Z" />
+      <path d="M11 3 8 9l4 12 4-12-3-6" />
+      <path d="M2 9h20" />
+    </svg>
+    <span class="text-primary-700 tracking-[0.25em] font-light uppercase truncate">KUYUMSMART</span>
+  </button>
+  <div class="flex items-center gap-1">
+    <p-button
+      icon="pi pi-home"
+      variant="text"
+      size="large"
+      [rounded]="true"
+      styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
+      [dt]="headerBtnDt"
+      [ariaLabel]="t('common.home')"
+      (onClick)="goHome()"
+    />
+    <p-button
+      [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+      variant="text"
+      size="large"
+      [rounded]="true"
+      styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
+      [dt]="headerBtnDt"
+      (onClick)="themeService.toggle()"
+    />
+    @if (showAdminFeatures()) {
+      <p-button
+        icon="pi pi-pen-to-square"
+        variant="text"
+        size="large"
+        [rounded]="true"
+        styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
+        [dt]="headerBtnDt"
+        (onClick)="openEditDialog()"
+      />
+    }
+  </div>
+</ng-template>
 
-    <!-- ─── Scrollable Content ─── -->
-    <!-- min-h-0 is required: flex children default to min-height:auto which prevents
-          the child from shrinking below its content size, causing overflow/scrollbar. -->
-    <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-surface-900 dark:text-white">
-      <div class="max-w-9xl mx-auto">
-        <ng-container *ngTemplateOutlet="productContent" />
-      </div>
+<!-- Shared: gold store divider + scrollable product content -->
+<ng-template #mainContent>
+  <div
+    class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
+    style="
+      background: linear-gradient(
+        90deg,
+        #b8860b 10%,
+        #ffc107 30%,
+        #ffb300 60%,
+        #ffc107 90%,
+        #b8860b 100%
+      );
+    "
+  >
+    {{ product()?.storeName }}
+  </div>
+  <!-- min-h-0 prevents flex children from overflowing their parent -->
+  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-surface-900 dark:text-white">
+    <div class="max-w-9xl mx-auto">
+      <ng-container *ngTemplateOutlet="productContent" />
     </div>
   </div>
 </ng-template>
@@ -293,7 +294,7 @@
                 <ng-template #item let-image>
                   <div
                     class="w-full flex items-center justify-center dark:bg-surface-900 rounded-2xl overflow-hidden"
-                    style="height: clamp(280px, 67dvh, 740px)"
+                    style="height: clamp(280px, 65dvh, 740px)"
                   >
                     <img
                       [src]="image.largeUrl"
@@ -452,6 +453,51 @@
                 }
               }
             </div>
+
+            <!-- Sale Info Card — admin only, visible when product is Sold -->
+            @if (showSaleInfo()) {
+              <div
+                class="border border-amber-200 dark:border-amber-800/30 rounded-2xl p-4 bg-amber-50/50 dark:bg-amber-950/20"
+              >
+                <p
+                  class="text-[9px] text-amber-700 dark:text-amber-400 uppercase tracking-[0.3em] font-medium mb-3"
+                >
+                  {{ t('productDetail.saleInfo') }}
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldPrice') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldBy') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldByUserFullName ?? '—' }}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldAt') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldAt ? (p.soldAt | date: 'dd.MM.yyyy HH:mm') : '—' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
 
             <!-- Breathing room for mobile scroll -->
             <div class="h-8 lg:hidden"></div>

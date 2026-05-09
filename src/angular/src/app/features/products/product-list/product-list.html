@@ -22,192 +22,208 @@
     }
   </app-page-header>
 
-  <app-exchange-rate-bar />
-
-  <!-- Compact Filter Bar: Fixed Grid Layout -->
-  <form [formGroup]="filterForm">
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
-      <p-iconfield iconPosition="left">
-        <p-inputicon class="pi pi-search" />
-        <input
-          pInputText
-          type="text"
-          formControlName="searchTerm"
-          [placeholder]="t('productList.searchPlaceholder')"
-          [attr.aria-label]="t('productList.searchPlaceholder')"
-          title="Search products by code, name, category, price, or weight"
-          class="w-full"
-        />
-      </p-iconfield>
-
-      <!-- Secondary filters (auto-grid) -->
-      <p-select
-        formControlName="categoryId"
-        [options]="lookupService.categories()"
-        optionLabel="name"
-        optionValue="id"
-        [placeholder]="t('productList.categoryFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by category"
-        class="w-full"
+  <!-- Exchange Rate Bar + View Controls: same row -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <app-exchange-rate-bar />
+    <div class="flex items-center gap-2 ml-auto">
+      <p-button
+        icon="pi pi-trash"
+        [label]="t('productList.trash')"
+        severity="secondary"
+        [text]="true"
+        routerLink="/products/trash"
       />
-
-      <p-select
-        formControlName="state"
-        [options]="stateOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.statusFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by status"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="isPublic"
-        [options]="publicOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.visibilityFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by visibility"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="storeId"
-        [options]="filteredStores()"
-        optionLabel="name"
-        optionValue="id"
-        [placeholder]="t('productList.storeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by store"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="pricingMode"
-        [options]="pricingModeOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.pricingModeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by pricing mode"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="metalType"
-        [options]="metalTypeOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.metalTypeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by metal type"
-        class="w-full"
-      />
-
-      <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
-      @if (sessionStore.isSuperAdmin()) {
-        <app-tenant-autocomplete formControlName="tenantId" />
-      }
-
-      <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
-           onSelect commits when range is complete; onClose resets partial selections. -->
-      <p-datepicker
-        [(ngModel)]="soldAtRangeModel"
-        [ngModelOptions]="{ standalone: true }"
-        selectionMode="range"
-        dateFormat="dd.mm.yy"
-        [placeholder]="t('productList.soldAtRangeFilter')"
-        [showButtonBar]="true"
-        [showClear]="true"
-        (onSelect)="onDateRangeSelect()"
-        (onClose)="onDateRangeClose()"
-        (onClear)="onDateRangeClear()"
-        class="w-full"
-      />
-
-      <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
-      <p-inputnumber
-        formControlName="soldPriceMin"
-        [placeholder]="t('productList.soldPriceMinFilter')"
-        [min]="0"
-        [suffix]="soldPriceSuffix()"
-        [showClear]="true"
-        inputStyleClass="w-full"
-      />
-
-      <p-inputnumber
-        formControlName="soldPriceMax"
-        [placeholder]="t('productList.soldPriceMaxFilter')"
-        [min]="0"
-        [suffix]="soldPriceSuffix()"
-        [showClear]="true"
-        inputStyleClass="w-full"
-      />
-
-      <!-- Sold By User Filter -->
-      @if (showUserMultiSelect()) {
+      @if (mode === 'table') {
         <p-multiselect
-          formControlName="soldByUserIds"
-          [options]="tenantUsers()"
-          optionLabel="fullName"
-          optionValue="id"
-          [placeholder]="t('productList.soldByFilter')"
+          [ngModel]="selectedColumnKeys()"
+          (ngModelChange)="onColumnSelectionChange($event)"
+          [options]="columnOptions()"
+          optionLabel="label"
+          optionValue="key"
+          [placeholder]="t('productList.columnToggle')"
+          [selectedItemsLabel]="t('productList.columnToggle')"
+          [maxSelectedLabels]="0"
+          [showToggleAll]="true"
           [filter]="true"
-          [showClear]="true"
-          class="w-full"
-        />
-      } @else {
-        <app-user-autocomplete
-          [ngModel]="soldByAutocompleteValue()"
-          (ngModelChange)="onSoldByAutocompleteChange($event)"
-          class="w-full"
+          appendTo="body"
+          [style]="{ 'min-width': '160px' }"
         />
       }
-
-      <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
-      <div class="flex gap-2 justify-end items-center" [class]="actionsColSpanClass()">
+      <p-buttongroup>
         <p-button
-          icon="pi pi-trash"
-          [label]="t('productList.trash')"
-          severity="secondary"
-          [text]="true"
-          routerLink="/products/trash"
+          icon="pi pi-list"
+          [severity]="mode === 'table' ? 'primary' : 'secondary'"
+          [pTooltip]="t('productList.viewTable')"
+          [ariaLabel]="t('productList.viewTable')"
+          tooltipPosition="top"
+          (onClick)="viewMode.set('table')"
         />
-
         <p-button
-          icon="pi pi-filter-slash"
-          [label]="t('productList.clearFilters')"
-          severity="secondary"
-          [text]="true"
-          [ariaLabel]="t('productList.clearFilters')"
-          (onClick)="productsTable.reset()"
+          icon="pi pi-th-large"
+          [severity]="mode === 'grid' ? 'primary' : 'secondary'"
+          [pTooltip]="t('productList.viewGrid')"
+          [ariaLabel]="t('productList.viewGrid')"
+          tooltipPosition="top"
+          (onClick)="viewMode.set('grid')"
         />
-
-        <!-- View Mode Toggle -->
-        <p-buttongroup>
-          <p-button
-            icon="pi pi-list"
-            [severity]="mode === 'table' ? 'primary' : 'secondary'"
-            [pTooltip]="t('productList.viewTable')"
-            [ariaLabel]="t('productList.viewTable')"
-            tooltipPosition="top"
-            (onClick)="viewMode.set('table')"
-          />
-          <p-button
-            icon="pi pi-th-large"
-            [severity]="mode === 'grid' ? 'primary' : 'secondary'"
-            [pTooltip]="t('productList.viewGrid')"
-            [ariaLabel]="t('productList.viewGrid')"
-            tooltipPosition="top"
-            (onClick)="viewMode.set('grid')"
-          />
-        </p-buttongroup>
-      </div>
+      </p-buttongroup>
     </div>
-  </form>
+  </div>
+
+  <!-- Collapsible Filter Panel: closed by default, clear button always visible in header -->
+  <app-filter-panel [filterForm]="filterForm" (clearFilters)="productsTable.reset()">
+    <form [formGroup]="filterForm">
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            type="text"
+            formControlName="searchTerm"
+            [placeholder]="t('productList.searchPlaceholder')"
+            [attr.aria-label]="t('productList.searchPlaceholder')"
+            title="Search products by code, name, category, price, or weight"
+            class="w-full"
+          />
+        </p-iconfield>
+
+        <!-- Secondary filters (auto-grid) -->
+        <p-select
+          formControlName="categoryId"
+          [options]="lookupService.categories()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('productList.categoryFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by category"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="state"
+          [options]="stateOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.statusFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by status"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="isPublic"
+          [options]="publicOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.visibilityFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by visibility"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="storeId"
+          [options]="filteredStores()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('productList.storeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by store"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="pricingMode"
+          [options]="pricingModeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.pricingModeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by pricing mode"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="metalType"
+          [options]="metalTypeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.metalTypeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by metal type"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
+        @if (sessionStore.isSuperAdmin()) {
+          <app-tenant-autocomplete formControlName="tenantId" />
+        }
+
+        <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
+             onSelect commits when range is complete; onClose resets partial selections. -->
+        <p-datepicker
+          [(ngModel)]="soldAtRangeModel"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productList.soldAtRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="onDateRangeSelect()"
+          (onClose)="onDateRangeClose()"
+          (onClear)="onDateRangeClear()"
+          class="w-full"
+        />
+
+        <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
+        <p-inputnumber
+          formControlName="soldPriceMin"
+          [placeholder]="t('productList.soldPriceMinFilter')"
+          [min]="0"
+          [suffix]="soldPriceSuffix()"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
+        <p-inputnumber
+          formControlName="soldPriceMax"
+          [placeholder]="t('productList.soldPriceMaxFilter')"
+          [min]="0"
+          [suffix]="soldPriceSuffix()"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
+        <!-- Sold By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="soldByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productList.soldByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="soldByAutocompleteValue()"
+            (ngModelChange)="onSoldByAutocompleteChange($event)"
+            class="w-full"
+          />
+        }
+      </div>
+    </form>
+  </app-filter-panel>
 
   <!-- Selection Action Bar -->
   <app-expand-panel [open]="selectedProducts().length > 0" negateGap="1rem">
@@ -321,60 +337,82 @@
                 <p-sortIcon field="code" />
               </div>
             </th>
-            <th pSortableColumn="purity" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnPurity') }}
-                <p-sortIcon field="purity" />
-              </div>
-            </th>
-            <th scope="col">{{ t('productList.columnMetalType') }}</th>
-            <th pSortableColumn="state" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnStatus') }}
-                <p-sortIcon field="state" />
-              </div>
-            </th>
-            <th pSortableColumn="isPublic" scope="col">
-              <div class="flex items-center gap-2 justify-center">
-                {{ t('productList.columnVisibility') }}
-                <p-sortIcon field="isPublic" />
-              </div>
-            </th>
-            <th pSortableColumn="grossWeight" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnWeight') }}
-                <p-sortIcon field="grossWeight" />
-              </div>
-            </th>
-            <th pSortableColumn="netWeight" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnNetWeight') }}
-                <p-sortIcon field="netWeight" />
-              </div>
-            </th>
-            <th scope="col">
-              {{ t('productList.columnFixedCost') }}
-            </th>
-            <th pSortableColumn="profitMargin" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnProfitMargin') }}
-                <p-sortIcon field="profitMargin" />
-              </div>
-            </th>
-            <th pSortableColumn="price" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnPrice') }}
-                <p-sortIcon field="price" />
-              </div>
-            </th>
-            <th pSortableColumn="categoryName" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnCategory') }}
-                <p-sortIcon field="categoryName" />
-              </div>
-            </th>
-            <th scope="col">{{ t('productList.columnStore') }}</th>
-            @if (sessionStore.isSuperAdmin()) {
+            @if (isColVisible('purity')) {
+              <th pSortableColumn="purity" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnPurity') }}
+                  <p-sortIcon field="purity" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('metalType')) {
+              <th scope="col">{{ t('productList.columnMetalType') }}</th>
+            }
+            @if (isColVisible('state')) {
+              <th pSortableColumn="state" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnStatus') }}
+                  <p-sortIcon field="state" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('isPublic')) {
+              <th pSortableColumn="isPublic" scope="col">
+                <div class="flex items-center gap-2 justify-center">
+                  {{ t('productList.columnVisibility') }}
+                  <p-sortIcon field="isPublic" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('grossWeight')) {
+              <th pSortableColumn="grossWeight" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnWeight') }}
+                  <p-sortIcon field="grossWeight" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('netWeight')) {
+              <th pSortableColumn="netWeight" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnNetWeight') }}
+                  <p-sortIcon field="netWeight" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('fixedCost')) {
+              <th scope="col">
+                {{ t('productList.columnFixedCost') }}
+              </th>
+            }
+            @if (isColVisible('profitMargin')) {
+              <th pSortableColumn="profitMargin" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnProfitMargin') }}
+                  <p-sortIcon field="profitMargin" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('price')) {
+              <th pSortableColumn="price" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnPrice') }}
+                  <p-sortIcon field="price" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('categoryName')) {
+              <th pSortableColumn="categoryName" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnCategory') }}
+                  <p-sortIcon field="categoryName" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('storeName')) {
+              <th scope="col">{{ t('productList.columnStore') }}</th>
+            }
+            @if (sessionStore.isSuperAdmin() && isColVisible('tenantName')) {
               <th pSortableColumn="tenantName" scope="col">
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnTenant') }}
@@ -382,14 +420,20 @@
                 </div>
               </th>
             }
-            <th pSortableColumn="soldAt" scope="col">
-              <div class="flex items-center gap-2">
-                {{ t('productList.columnSoldAt') }}
-                <p-sortIcon field="soldAt" />
-              </div>
-            </th>
-            <th scope="col">{{ t('productList.columnSoldBy') }}</th>
-            <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
+            @if (isColVisible('soldAt')) {
+              <th pSortableColumn="soldAt" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnSoldAt') }}
+                  <p-sortIcon field="soldAt" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('soldByUserFullName')) {
+              <th scope="col">{{ t('productList.columnSoldBy') }}</th>
+            }
+            @if (isColVisible('soldPrice')) {
+              <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
+            }
             <th scope="col" style="width: 120px">{{ t('common.actions') }}</th>
           </tr>
         </ng-template>
@@ -416,87 +460,115 @@
               }
             </td>
             <td class="font-mono font-semibold">{{ product.code }}</td>
-            <td>
-              @if (product.pricingMode === 'FixedCost') {
-                <p-tag [value]="t('productForm.pricingModeFixedCost')" severity="warn" />
-              } @else {
-                {{ product.purity ?? '—' }}
-              }
-            </td>
-            <td>
-              @if (product.pricingMode === 'GramBased') {
-                @if (product.metalType === 'Gold') {
-                  <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
-                } @else if (product.metalType === 'Silver') {
-                  <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
+            @if (isColVisible('purity')) {
+              <td>
+                @if (product.pricingMode === 'FixedCost') {
+                  <p-tag [value]="t('productForm.pricingModeFixedCost')" severity="warn" />
+                } @else {
+                  {{ product.purity ?? '—' }}
+                }
+              </td>
+            }
+            @if (isColVisible('metalType')) {
+              <td>
+                @if (product.pricingMode === 'GramBased') {
+                  @if (product.metalType === 'Gold') {
+                    <p-tag [value]="t('productForm.metalTypeGold')" severity="warn" />
+                  } @else if (product.metalType === 'Silver') {
+                    <p-tag [value]="t('productForm.metalTypeSilver')" severity="secondary" />
+                  } @else {
+                    <span>—</span>
+                  }
                 } @else {
                   <span>—</span>
                 }
-              } @else {
-                <span>—</span>
-              }
-            </td>
-            <td>
-              <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
-            </td>
-            <td class="text-center">
-              <i
-                class="pi"
-                [class.pi-check]="product.isPublic"
-                [class.text-green-500]="product.isPublic"
-                [class.pi-times]="!product.isPublic"
-                [class.text-red-500]="!product.isPublic"
-                [attr.aria-label]="
-                  product.isPublic ? t('productList.public') : t('productList.private')
-                "
-              ></i>
-            </td>
-            <td>{{ product.grossWeight }}</td>
-            <td>{{ product.netWeight }}</td>
-            <td>
-              @if (product.fixedCost !== null && product.fixedCost !== undefined) {
-                <span class="whitespace-nowrap">{{
-                  product.fixedCost | appCurrency: $any(product.fixedCostCurrency)
-                }}</span>
-              } @else {
-                <span>—</span>
-              }
-            </td>
-            <td>{{ product.profitMargin }}%</td>
-            <td>
-              @if (product.price === 0) {
-                <span>{{ t('productList.priceError') }}</span>
-              } @else {
-                <span class="whitespace-nowrap">{{
-                  product.price | appCurrency: product.currencyCode
-                }}</span>
-              }
-            </td>
-            <td>{{ product.categoryName || '-' }}</td>
-            <td>{{ product.storeName }}</td>
-            @if (sessionStore.isSuperAdmin()) {
+              </td>
+            }
+            @if (isColVisible('state')) {
+              <td>
+                <p-tag [value]="product.stateLabel" [severity]="product.stateSeverity" />
+              </td>
+            }
+            @if (isColVisible('isPublic')) {
+              <td class="text-center">
+                <i
+                  class="pi"
+                  [class.pi-check]="product.isPublic"
+                  [class.text-green-500]="product.isPublic"
+                  [class.pi-times]="!product.isPublic"
+                  [class.text-red-500]="!product.isPublic"
+                  [attr.aria-label]="
+                    product.isPublic ? t('productList.public') : t('productList.private')
+                  "
+                ></i>
+              </td>
+            }
+            @if (isColVisible('grossWeight')) {
+              <td>{{ product.grossWeight }}</td>
+            }
+            @if (isColVisible('netWeight')) {
+              <td>{{ product.netWeight }}</td>
+            }
+            @if (isColVisible('fixedCost')) {
+              <td>
+                @if (product.fixedCost !== null && product.fixedCost !== undefined) {
+                  <span class="whitespace-nowrap">{{
+                    product.fixedCost | appCurrency: $any(product.fixedCostCurrency)
+                  }}</span>
+                } @else {
+                  <span>—</span>
+                }
+              </td>
+            }
+            @if (isColVisible('profitMargin')) {
+              <td>{{ product.profitMargin }}%</td>
+            }
+            @if (isColVisible('price')) {
+              <td>
+                @if (product.price === 0) {
+                  <span>{{ t('productList.priceError') }}</span>
+                } @else {
+                  <span class="whitespace-nowrap">{{
+                    product.price | appCurrency: product.currencyCode
+                  }}</span>
+                }
+              </td>
+            }
+            @if (isColVisible('categoryName')) {
+              <td>{{ product.categoryName || '-' }}</td>
+            }
+            @if (isColVisible('storeName')) {
+              <td>{{ product.storeName }}</td>
+            }
+            @if (sessionStore.isSuperAdmin() && isColVisible('tenantName')) {
               <td>
                 {{ product.tenantName || '-' }}
               </td>
             }
-            <td class="whitespace-nowrap">
-              @if (product.soldAt) {
-                <div>{{ product.soldAt | date: 'dd.MM.yyyy' }}</div>
-                <div class="text-sm text-surface-400">{{ product.soldAt | date: 'HH:mm' }}</div>
-              } @else {
-                —
-              }
-            </td>
-            <td>{{ product.soldByUserFullName || '—' }}</td>
-            <td>
-              @if (product.soldPrice) {
-                <span class="whitespace-nowrap">{{
-                  product.soldPrice | appCurrency: product.soldCurrencyCode
-                }}</span>
-              } @else {
-                <span>—</span>
-              }
-            </td>
+            @if (isColVisible('soldAt')) {
+              <td class="whitespace-nowrap">
+                @if (product.soldAt) {
+                  <div>{{ product.soldAt | date: 'dd.MM.yyyy' }}</div>
+                  <div class="text-sm text-surface-400">{{ product.soldAt | date: 'HH:mm' }}</div>
+                } @else {
+                  —
+                }
+              </td>
+            }
+            @if (isColVisible('soldByUserFullName')) {
+              <td>{{ product.soldByUserFullName || '—' }}</td>
+            }
+            @if (isColVisible('soldPrice')) {
+              <td>
+                @if (product.soldPrice) {
+                  <span class="whitespace-nowrap">{{
+                    product.soldPrice | appCurrency: product.soldCurrencyCode
+                  }}</span>
+                } @else {
+                  <span>—</span>
+                }
+              </td>
+            }
             <td>
               <div class="flex gap-2">
                 <p-button
@@ -524,7 +596,7 @@
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="sessionStore.isSuperAdmin() ? 19 : 18" class="text-center">
+            <td [attr.colspan]="tableColspan()" class="text-center">
               <div class="p-4">
                 <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
                 <p class="text-surface-600">{{ t('productList.emptyMessage') }}</p>
