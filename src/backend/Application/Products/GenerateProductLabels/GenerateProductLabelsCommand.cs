@@ -45,7 +45,10 @@ internal sealed class GenerateProductLabelsCommandHandler(
 
         if (result.IsSuccess)
         {
-            var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
+            var tenantTag = new KeyValuePair<string, object?>(
+                KuyumSmartTelemetry.Tags.TenantId,
+                currentUser.TenantId!.Value
+            );
             KuyumSmartTelemetry.Metrics.LabelsGenerated.Add(products.Length, tenantTag);
         }
 
