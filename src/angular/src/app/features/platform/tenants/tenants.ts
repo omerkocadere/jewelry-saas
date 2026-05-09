@@ -19,7 +19,7 @@ import {
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
 import { UserManagement } from '@features/admin/user-management/user-management';
-import { PageHeaderComponent } from '@shared/ui';
+import { PageHeaderComponent, FilterPanel } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -52,6 +52,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     SubscriptionView,
     Card,
     DialogModule,
+    FilterPanel,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',

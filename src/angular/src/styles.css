@@ -62,3 +62,24 @@
     @apply px-4 py-3.5 rounded-xl border-surface-200 hover:border-primary-300 focus:border-primary-500 transition-all shadow-none bg-surface-50/50 focus:bg-surface-0 font-medium placeholder:font-normal;
   }
 }
+
+/* ============================================================ */
+/* Third-party bug fixes & intentional overrides                */
+/* (unlayered — always wins over @layer rules)                  */
+/* ============================================================ */
+
+/*
+ * Restore body scroll-lock after a nested PrimeNG Dialog closes inside the
+ * full-screen product-detail Drawer.
+ *
+ * Root cause: PrimeNG Dialog.onContainerDestroy() unconditionally removes the
+ * `p-overflow-hidden` class from <body> as a safety-net, even when a
+ * scroll-blocking Drawer is still open.  This rule re-asserts `overflow:hidden`
+ * for the exact lifetime of this specific Drawer (identified by its
+ * `product-detail-drawer` styleClass + PrimeNG's own `p-drawer-open` state
+ * class).  Any other Drawer in the app that does NOT carry this styleClass is
+ * unaffected.
+ */
+body:has(.product-detail-drawer.p-drawer-open) {
+  overflow: hidden;
+}

@@ -6,6 +6,7 @@
     (onHide)="onDrawerHide()"
     [fullScreen]="true"
     [blockScroll]="true"
+    styleClass="product-detail-drawer"
     [pt]="{ root: { style: { borderRight: 'none', boxShadow: 'none' } } }"
   >
     <ng-template #headless>
@@ -293,7 +294,7 @@
                 <ng-template #item let-image>
                   <div
                     class="w-full flex items-center justify-center dark:bg-surface-900 rounded-2xl overflow-hidden"
-                    style="height: clamp(280px, 67dvh, 740px)"
+                    style="height: clamp(280px, 65dvh, 740px)"
                   >
                     <img
                       [src]="image.largeUrl"
@@ -452,6 +453,51 @@
                 }
               }
             </div>
+
+            <!-- Sale Info Card — admin only, visible when product is Sold -->
+            @if (showSaleInfo()) {
+              <div
+                class="border border-amber-200 dark:border-amber-800/30 rounded-2xl p-4 bg-amber-50/50 dark:bg-amber-950/20"
+              >
+                <p
+                  class="text-[9px] text-amber-700 dark:text-amber-400 uppercase tracking-[0.3em] font-medium mb-3"
+                >
+                  {{ t('productDetail.saleInfo') }}
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldPrice') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldPrice | appCurrency: p.soldCurrencyCode }}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldBy') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldByUserFullName ?? '—' }}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                    >
+                      {{ t('productDetail.soldAt') }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-wider">
+                      {{ p.soldAt ? (p.soldAt | date: 'dd.MM.yyyy HH:mm') : '—' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
 
             <!-- Breathing room for mobile scroll -->
             <div class="h-8 lg:hidden"></div>

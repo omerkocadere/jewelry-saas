@@ -1,5 +1,4 @@
 import { DatePipe } from '@angular/common';
-import { format } from 'date-fns';
 import {
   Component,
   computed,
@@ -40,7 +39,8 @@ import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { UserAutocompleteComponent } from '@shared/components/user-autocomplete/user-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeaderComponent } from '@shared/ui';
+import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
@@ -99,6 +99,7 @@ import {
     ProductLabelDialog,
     ProductMoveDialog,
     TableStateDirective,
+    FilterPanel,
     PaginatorModule,
     TooltipModule,
     SkeletonModule,

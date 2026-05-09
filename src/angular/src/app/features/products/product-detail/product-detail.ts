@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -52,6 +52,7 @@ interface DetailItem {
   styleUrl: './product-detail.css',
   imports: [
     NgTemplateOutlet,
+    DatePipe,
     AppCurrencyPipe,
     SkeletonModule,
     ProductFormDialog,
@@ -220,6 +221,9 @@ export class ProductDetail {
   // Derived State (Computed)
   readonly showAdminFeatures = computed(
     () => !!this.product()?.isOwner && this.session.isTenantAdmin(),
+  );
+  readonly showSaleInfo = computed(
+    () => this.product()?.state === 'Sold' && this.session.isAnyAdmin(),
   );
   readonly isDraft = computed(() => this.product()?.state === 'Draft');
   readonly images = computed(() => this.product()?.images ?? []);

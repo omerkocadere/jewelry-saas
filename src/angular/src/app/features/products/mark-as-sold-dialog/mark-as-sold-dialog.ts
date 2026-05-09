@@ -1,4 +1,14 @@
-import { Component, DestroyRef, effect, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
@@ -51,13 +61,22 @@ export class MarkAsSoldDialog {
   constructor() {
     effect(() => {
       if (this.visible()) {
-        const defaultCurrency = this.defaultCurrency();
+        const defaultCurrency = untracked(() => this.defaultCurrency());
         this.form.reset({
-          salePrice: this.defaultPrice() || null,
+          salePrice: null,
           currencyCode: defaultCurrency === 'None' ? 'TRY' : defaultCurrency,
         });
       }
     });
+  }
+
+  fillDefaultPrice(): void {
+    const price = this.defaultPrice();
+    const currency = this.defaultCurrency();
+    if (price > 0) {
+      this.form.controls.salePrice.setValue(price);
+      this.form.controls.currencyCode.setValue(currency === 'None' ? 'TRY' : currency);
+    }
   }
 
   submit(): void {

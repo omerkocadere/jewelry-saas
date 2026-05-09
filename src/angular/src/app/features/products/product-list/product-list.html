@@ -22,192 +22,192 @@
     }
   </app-page-header>
 
-  <app-exchange-rate-bar />
-
-  <!-- Compact Filter Bar: Fixed Grid Layout -->
-  <form [formGroup]="filterForm">
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
-      <p-iconfield iconPosition="left">
-        <p-inputicon class="pi pi-search" />
-        <input
-          pInputText
-          type="text"
-          formControlName="searchTerm"
-          [placeholder]="t('productList.searchPlaceholder')"
-          [attr.aria-label]="t('productList.searchPlaceholder')"
-          title="Search products by code, name, category, price, or weight"
-          class="w-full"
-        />
-      </p-iconfield>
-
-      <!-- Secondary filters (auto-grid) -->
-      <p-select
-        formControlName="categoryId"
-        [options]="lookupService.categories()"
-        optionLabel="name"
-        optionValue="id"
-        [placeholder]="t('productList.categoryFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by category"
-        class="w-full"
+  <!-- Exchange Rate Bar + View Controls: same row -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <app-exchange-rate-bar />
+    <div class="flex items-center gap-2 ml-auto">
+      <p-button
+        icon="pi pi-trash"
+        [label]="t('productList.trash')"
+        severity="secondary"
+        [text]="true"
+        routerLink="/products/trash"
       />
-
-      <p-select
-        formControlName="state"
-        [options]="stateOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.statusFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by status"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="isPublic"
-        [options]="publicOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.visibilityFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by visibility"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="storeId"
-        [options]="filteredStores()"
-        optionLabel="name"
-        optionValue="id"
-        [placeholder]="t('productList.storeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by store"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="pricingMode"
-        [options]="pricingModeOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.pricingModeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by pricing mode"
-        class="w-full"
-      />
-
-      <p-select
-        formControlName="metalType"
-        [options]="metalTypeOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('productList.metalTypeFilter')"
-        [showClear]="true"
-        ariaLabel="Filter by metal type"
-        class="w-full"
-      />
-
-      <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
-      @if (sessionStore.isSuperAdmin()) {
-        <app-tenant-autocomplete formControlName="tenantId" />
-      }
-
-      <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
-           onSelect commits when range is complete; onClose resets partial selections. -->
-      <p-datepicker
-        [(ngModel)]="soldAtRangeModel"
-        [ngModelOptions]="{ standalone: true }"
-        selectionMode="range"
-        dateFormat="dd.mm.yy"
-        [placeholder]="t('productList.soldAtRangeFilter')"
-        [showButtonBar]="true"
-        [showClear]="true"
-        (onSelect)="onDateRangeSelect()"
-        (onClose)="onDateRangeClose()"
-        (onClear)="onDateRangeClear()"
-        class="w-full"
-      />
-
-      <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
-      <p-inputnumber
-        formControlName="soldPriceMin"
-        [placeholder]="t('productList.soldPriceMinFilter')"
-        [min]="0"
-        [suffix]="soldPriceSuffix()"
-        [showClear]="true"
-        inputStyleClass="w-full"
-      />
-
-      <p-inputnumber
-        formControlName="soldPriceMax"
-        [placeholder]="t('productList.soldPriceMaxFilter')"
-        [min]="0"
-        [suffix]="soldPriceSuffix()"
-        [showClear]="true"
-        inputStyleClass="w-full"
-      />
-
-      <!-- Sold By User Filter -->
-      @if (showUserMultiSelect()) {
-        <p-multiselect
-          formControlName="soldByUserIds"
-          [options]="tenantUsers()"
-          optionLabel="fullName"
-          optionValue="id"
-          [placeholder]="t('productList.soldByFilter')"
-          [filter]="true"
-          [showClear]="true"
-          class="w-full"
-        />
-      } @else {
-        <app-user-autocomplete
-          [ngModel]="soldByAutocompleteValue()"
-          (ngModelChange)="onSoldByAutocompleteChange($event)"
-          class="w-full"
-        />
-      }
-
-      <!-- Actions - mobile: right-aligned, desktop: right-aligned -->
-      <div class="flex gap-2 justify-end items-center" [class]="actionsColSpanClass()">
+      <p-buttongroup>
         <p-button
-          icon="pi pi-trash"
-          [label]="t('productList.trash')"
-          severity="secondary"
-          [text]="true"
-          routerLink="/products/trash"
+          icon="pi pi-list"
+          [severity]="mode === 'table' ? 'primary' : 'secondary'"
+          [pTooltip]="t('productList.viewTable')"
+          [ariaLabel]="t('productList.viewTable')"
+          tooltipPosition="top"
+          (onClick)="viewMode.set('table')"
         />
-
         <p-button
-          icon="pi pi-filter-slash"
-          [label]="t('productList.clearFilters')"
-          severity="secondary"
-          [text]="true"
-          [ariaLabel]="t('productList.clearFilters')"
-          (onClick)="productsTable.reset()"
+          icon="pi pi-th-large"
+          [severity]="mode === 'grid' ? 'primary' : 'secondary'"
+          [pTooltip]="t('productList.viewGrid')"
+          [ariaLabel]="t('productList.viewGrid')"
+          tooltipPosition="top"
+          (onClick)="viewMode.set('grid')"
         />
-
-        <!-- View Mode Toggle -->
-        <p-buttongroup>
-          <p-button
-            icon="pi pi-list"
-            [severity]="mode === 'table' ? 'primary' : 'secondary'"
-            [pTooltip]="t('productList.viewTable')"
-            [ariaLabel]="t('productList.viewTable')"
-            tooltipPosition="top"
-            (onClick)="viewMode.set('table')"
-          />
-          <p-button
-            icon="pi pi-th-large"
-            [severity]="mode === 'grid' ? 'primary' : 'secondary'"
-            [pTooltip]="t('productList.viewGrid')"
-            [ariaLabel]="t('productList.viewGrid')"
-            tooltipPosition="top"
-            (onClick)="viewMode.set('grid')"
-          />
-        </p-buttongroup>
-      </div>
+      </p-buttongroup>
     </div>
-  </form>
+  </div>
+
+  <!-- Collapsible Filter Panel: closed by default, clear button always visible in header -->
+  <app-filter-panel [filterForm]="filterForm" (clearFilters)="productsTable.reset()">
+    <form [formGroup]="filterForm">
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            type="text"
+            formControlName="searchTerm"
+            [placeholder]="t('productList.searchPlaceholder')"
+            [attr.aria-label]="t('productList.searchPlaceholder')"
+            title="Search products by code, name, category, price, or weight"
+            class="w-full"
+          />
+        </p-iconfield>
+
+        <!-- Secondary filters (auto-grid) -->
+        <p-select
+          formControlName="categoryId"
+          [options]="lookupService.categories()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('productList.categoryFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by category"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="state"
+          [options]="stateOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.statusFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by status"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="isPublic"
+          [options]="publicOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.visibilityFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by visibility"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="storeId"
+          [options]="filteredStores()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('productList.storeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by store"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="pricingMode"
+          [options]="pricingModeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.pricingModeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by pricing mode"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <p-select
+          formControlName="metalType"
+          [options]="metalTypeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('productList.metalTypeFilter')"
+          [showClear]="true"
+          ariaLabel="Filter by metal type"
+          appendTo="body"
+          class="w-full"
+        />
+
+        <!-- SuperAdmin Tenant Filter (optional - affects grid) -->
+        @if (sessionStore.isSuperAdmin()) {
+          <app-tenant-autocomplete formControlName="tenantId" />
+        }
+
+        <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
+             onSelect commits when range is complete; onClose resets partial selections. -->
+        <p-datepicker
+          [(ngModel)]="soldAtRangeModel"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productList.soldAtRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="onDateRangeSelect()"
+          (onClose)="onDateRangeClose()"
+          (onClear)="onDateRangeClear()"
+          class="w-full"
+        />
+
+        <!-- Sale Price Min / Max: normalized to tenant's preferred currency on the backend. -->
+        <p-inputnumber
+          formControlName="soldPriceMin"
+          [placeholder]="t('productList.soldPriceMinFilter')"
+          [min]="0"
+          [suffix]="soldPriceSuffix()"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
+        <p-inputnumber
+          formControlName="soldPriceMax"
+          [placeholder]="t('productList.soldPriceMaxFilter')"
+          [min]="0"
+          [suffix]="soldPriceSuffix()"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
+        <!-- Sold By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="soldByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productList.soldByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="soldByAutocompleteValue()"
+            (ngModelChange)="onSoldByAutocompleteChange($event)"
+            class="w-full"
+          />
+        }
+      </div>
+    </form>
+  </app-filter-panel>
 
   <!-- Selection Action Bar -->
   <app-expand-panel [open]="selectedProducts().length > 0" negateGap="1rem">

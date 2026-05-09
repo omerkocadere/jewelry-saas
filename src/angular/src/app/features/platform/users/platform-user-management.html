@@ -10,8 +10,8 @@
   </app-page-header>
 
   <!-- Filters -->
-  <p-card>
-    <form [formGroup]="filterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+  <app-filter-panel [filterForm]="filterForm" (clearFilters)="usersTable.reset()">
+    <form [formGroup]="filterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
       <p-floatlabel variant="on">
         <input pInputText id="firstName" formControlName="firstName" class="w-full" />
         <label for="firstName">{{ t('platformUsers.filterFirstName') }}</label>
@@ -41,16 +41,6 @@
         />
         <label for="role">{{ t('platformUsers.filterAll') }}</label>
       </p-floatlabel>
-      <div class="flex lg:justify-end">
-        <p-button
-          [label]="t('platformUsers.clearFilters')"
-          icon="pi pi-filter-slash"
-          severity="secondary"
-          variant="outlined"
-          (onClick)="usersTable.reset()"
-          styleClass="w-full lg:w-auto"
-        />
-      </div>
     </form>
     <div aria-live="polite" aria-atomic="true">
       @if (usersTable.shortCriteriaWarning()) {
@@ -59,7 +49,7 @@
         </p-message>
       }
     </div>
-  </p-card>
+  </app-filter-panel>
 
   <!-- Table -->
   <p-card>
