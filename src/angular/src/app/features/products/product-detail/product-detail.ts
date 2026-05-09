@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  HostListener,
   inject,
   input,
   linkedSignal,
@@ -266,8 +267,15 @@ export class ProductDetail {
     this.navigateOnClose();
   }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.drawerMode() && !this.createOrEditDialogVisible() && !this.markAsSoldDialogVisible()) {
+      this.navigateOnClose();
+    }
+  }
+
   onDrawerHide(): void {
-    // Fires when PrimeNG closes internally (Escape key, backdrop click).
+    // Fires when PrimeNG closes internally (backdrop click).
     this.navigateOnClose();
   }
 

@@ -108,7 +108,12 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             x => x.State == ProductState.Sold,
             () =>
             {
-                RuleFor(x => x.SoldPrice).NotNull().GreaterThan(0m).WithName(localizer["PropertyName.SoldPrice"]);
+                RuleFor(x => x.SoldPrice)
+                    .NotNull()
+                    .WithMessage(localizer["Validation.SoldPrice.Required"])
+                    .GreaterThanOrEqualTo(0.01m)
+                    .WithMessage(localizer["Validation.SoldPrice.Required"])
+                    .WithName(localizer["PropertyName.SoldPrice"]);
 
                 RuleFor(x => x.SoldCurrencyCode)
                     .NotNull()

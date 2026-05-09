@@ -60,7 +60,11 @@ internal sealed class MarkAsSoldCommandHandler(IApplicationDbContext context, IC
 
         await context.SaveChangesAsync(cancellationToken);
 
-        KuyumSmartTelemetry.Metrics.ProductsSold.Add(1);
+        var tenantTag = new KeyValuePair<string, object?>(
+            KuyumSmartTelemetry.Tags.TenantId,
+            currentUser.TenantId!.Value
+        );
+        KuyumSmartTelemetry.Metrics.ProductsSold.Add(1, tenantTag);
 
         return Result.Success();
     }

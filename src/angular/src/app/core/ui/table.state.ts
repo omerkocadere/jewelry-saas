@@ -307,7 +307,7 @@ export class TableState<TDto> {
     this.sortField.set(this.defaultSortField);
     this.sortOrder.set(this.defaultSortOrder);
     this.shortCriteriaWarning.set(false);
-    this.filterForm?.reset();
+    this.filterForm?.reset(undefined, { emitEvent: false });
     this.tableRef?.reset();
     this.reload();
   }
@@ -358,10 +358,6 @@ export class TableState<TDto> {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((formValues) => {
-        // Skip the debounced reload triggered by a programmatic reset() call;
-        // reset() already calls reload() immediately and marks the form pristine.
-        if (this.filterForm?.pristine) return;
-
         const searchFieldName = this.filterOptions.searchFieldName ?? 'searchTerm';
         const minCriteriaLength = this.filterOptions.minCriteriaLength ?? 2;
         const criteriaValues = { ...formValues };

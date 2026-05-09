@@ -1,4 +1,8 @@
-@let headerBtnDt = { 'text.primary.hover.background': 'transparent', 'text.primary.active.background': 'transparent' };
+@let headerBtnDt =
+  {
+    'text.primary.hover.background': 'transparent',
+    'text.primary.active.background': 'transparent',
+  };
 
 @if (drawerMode()) {
   <!-- Drawer mode: PrimeNG renders its own X close button via #header + #content slots -->
@@ -8,13 +12,23 @@
     (onHide)="onDrawerHide()"
     [fullScreen]="true"
     [blockScroll]="true"
+    [closeOnEscape]="false"
     styleClass="product-detail-drawer"
     [pt]="{
       root: { style: { borderRight: 'none', boxShadow: 'none' } },
       header: { class: 'px-6 h-10 xl:h-18 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
-      content: { class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950' },
-      pcCloseButton: { root: { class: 'text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80', style: '--p-button-text-secondary-hover-background: transparent; --p-button-text-secondary-active-background: transparent' } }
+      content: {
+        class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
+      },
+      pcCloseButton: {
+        root: {
+          class:
+            'text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80',
+          style:
+            '--p-button-text-secondary-hover-background: transparent; --p-button-text-secondary-active-background: transparent',
+        },
+      },
     }"
   >
     <ng-template #header><ng-container *ngTemplateOutlet="headerActions" /></ng-template>
@@ -33,9 +47,15 @@
     <header class="flex items-center px-6 h-10 lg:h-10 xl:h-18">
       <ng-container *ngTemplateOutlet="headerActions" />
       <!-- Close: page mode only — drawer uses PrimeNG's native X button -->
-      <p-button icon="pi pi-times" variant="text" size="large" [rounded]="true"
+      <p-button
+        icon="pi pi-times"
+        variant="text"
+        size="large"
+        [rounded]="true"
         styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-        [dt]="headerBtnDt" (onClick)="close()" />
+        [dt]="headerBtnDt"
+        (onClick)="close()"
+      />
     </header>
     <ng-container *ngTemplateOutlet="mainContent" />
   </div>
@@ -49,7 +69,16 @@
     (click)="goHome()"
   >
     <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-primary-700 shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="size-5 text-primary-700 shrink-0"
+      aria-hidden="true"
+    >
       <path d="M6 3h12l4 6-10 12L2 9Z" />
       <path d="M11 3 8 9l4 12 4-12-3-6" />
       <path d="M2 9h20" />
@@ -57,16 +86,35 @@
     <span class="text-primary-700 tracking-[0.25em] font-light uppercase truncate">KUYUMSMART</span>
   </button>
   <div class="flex items-center gap-1">
-    <p-button icon="pi pi-home" variant="text" size="large" [rounded]="true"
+    <p-button
+      icon="pi pi-home"
+      variant="text"
+      size="large"
+      [rounded]="true"
       styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-      [dt]="headerBtnDt" [ariaLabel]="t('common.home')" (onClick)="goHome()" />
-    <p-button [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'" variant="text" size="large" [rounded]="true"
+      [dt]="headerBtnDt"
+      [ariaLabel]="t('common.home')"
+      (onClick)="goHome()"
+    />
+    <p-button
+      [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+      variant="text"
+      size="large"
+      [rounded]="true"
       styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-      [dt]="headerBtnDt" (onClick)="themeService.toggle()" />
+      [dt]="headerBtnDt"
+      (onClick)="themeService.toggle()"
+    />
     @if (showAdminFeatures()) {
-      <p-button icon="pi pi-pen-to-square" variant="text" size="large" [rounded]="true"
+      <p-button
+        icon="pi pi-pen-to-square"
+        variant="text"
+        size="large"
+        [rounded]="true"
         styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
-        [dt]="headerBtnDt" (onClick)="openEditDialog()" />
+        [dt]="headerBtnDt"
+        (onClick)="openEditDialog()"
+      />
     }
   </div>
 </ng-template>
@@ -75,7 +123,16 @@
 <ng-template #mainContent>
   <div
     class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
-    style="background: linear-gradient(90deg, #b8860b 10%, #ffc107 30%, #ffb300 60%, #ffc107 90%, #b8860b 100%);"
+    style="
+      background: linear-gradient(
+        90deg,
+        #b8860b 10%,
+        #ffc107 30%,
+        #ffb300 60%,
+        #ffc107 90%,
+        #b8860b 100%
+      );
+    "
   >
     {{ product()?.storeName }}
   </div>

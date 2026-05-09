@@ -383,7 +383,7 @@ export class ProductFormDialog {
       .subscribe((state) => {
         const ctrl = this.productForm.controls;
         if (state === 'Sold') {
-          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.001)]);
+          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.01)]);
           ctrl.soldCurrencyCode.setValidators([Validators.required]);
         } else {
           ctrl.soldPrice.clearValidators();
