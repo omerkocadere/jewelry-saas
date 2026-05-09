@@ -248,6 +248,7 @@
   "productList.filterSoldByUser": "Sold By User",
   "productList.columnVisibility": "Visibility",
   "productList.columnWeight": "Gross Weight (g)",
+  "productList.columnToggle": "Columns",
   "productList.confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
   "productList.emptyMessage": "No products found",
   "productList.emptySubtitle": "Add a product to start selling right away.",

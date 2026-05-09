@@ -248,6 +248,7 @@
   "productList.filterSoldByUser": "Verkäufer",
   "productList.columnVisibility": "Sichtbarkeit",
   "productList.columnWeight": "Bruttogewicht (g)",
+  "productList.columnToggle": "Spalten",
   "productList.confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
   "productList.emptyMessage": "Keine Produkte gefunden",
   "productList.emptySubtitle": "Fügen Sie ein Produkt hinzu, um sofort mit dem Verkauf zu beginnen.",

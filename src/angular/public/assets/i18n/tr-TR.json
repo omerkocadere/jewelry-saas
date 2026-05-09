@@ -248,6 +248,7 @@
   "productList.filterSoldByUser": "Satan Kullanıcı",
   "productList.columnVisibility": "Görünüm",
   "productList.columnWeight": "Tartı Ağırlığı (g)",
+  "productList.columnToggle": "Sütunlar",
   "productList.confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
   "productList.emptyMessage": "Ürün bulunamadı",
   "productList.emptySubtitle": "Ürün ekleyerek hemen satışa başlayın.",

@@ -238,6 +238,85 @@ export class ProductListComponent implements OnInit {
       : 'sm:col-span-2 md:col-span-4 xl:col-span-4',
   );
 
+  // ── Column visibility toggle ──────────────────────────────────
+  readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
+  private readonly visibleColumnSet = computed(() => new Set(this.selectedColumnKeys()));
+
+  readonly columnOptions = computed(() => {
+    const opts: { key: string; label: string }[] = [
+      { key: 'purity', label: this.t('productList.columnPurity') },
+      { key: 'metalType', label: this.t('productList.columnMetalType') },
+      { key: 'state', label: this.t('productList.columnStatus') },
+      { key: 'isPublic', label: this.t('productList.columnVisibility') },
+      { key: 'grossWeight', label: this.t('productList.columnWeight') },
+      { key: 'netWeight', label: this.t('productList.columnNetWeight') },
+      { key: 'fixedCost', label: this.t('productList.columnFixedCost') },
+      { key: 'profitMargin', label: this.t('productList.columnProfitMargin') },
+      { key: 'price', label: this.t('productList.columnPrice') },
+      { key: 'categoryName', label: this.t('productList.columnCategory') },
+      { key: 'storeName', label: this.t('productList.columnStore') },
+      { key: 'soldAt', label: this.t('productList.columnSoldAt') },
+      { key: 'soldByUserFullName', label: this.t('productList.columnSoldBy') },
+      { key: 'soldPrice', label: this.t('productList.columnSoldPrice') },
+    ];
+    if (this.sessionStore.isSuperAdmin()) {
+      opts.push({ key: 'tenantName', label: this.t('productList.columnTenant') });
+    }
+    return opts;
+  });
+
+  // Fixed columns that cannot be hidden: checkbox + image + code + actions
+  private readonly fixedColumnCount = 4;
+
+  readonly tableColspan = computed(() => {
+    const visible = this.visibleColumnSet();
+    return this.fixedColumnCount + this.columnOptions().filter((c) => visible.has(c.key)).length;
+  });
+
+  isColVisible(key: string): boolean {
+    return this.visibleColumnSet().has(key);
+  }
+
+  onColumnSelectionChange(keys: string[]): void {
+    this.selectedColumnKeys.set(keys);
+    try {
+      localStorage.setItem('ks-product-cols', JSON.stringify(keys));
+    } catch {
+      /* storage not available */
+    }
+  }
+
+  private loadColumnKeys(): string[] {
+    const defaults = [
+      'purity',
+      'metalType',
+      'state',
+      'isPublic',
+      'grossWeight',
+      'netWeight',
+      'fixedCost',
+      'profitMargin',
+      'price',
+      'categoryName',
+      'storeName',
+      'soldAt',
+      'soldByUserFullName',
+      'soldPrice',
+    ];
+    try {
+      const saved = localStorage.getItem('ks-product-cols');
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed) && (parsed as unknown[]).length > 0) {
+          return parsed as string[];
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return defaults;
+  }
+
   // ── Subscription usage ────────────────────────────────────────
   protected readonly usageResource = rxResource<UsageInfoDto, boolean>({
     params: () => this.sessionStore.isTenantAdmin(),
