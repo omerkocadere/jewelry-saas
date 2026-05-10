@@ -15,6 +15,7 @@ public record TenantDto
     public DateTimeOffset Created { get; init; }
     public int StoreCount { get; init; }
     public int UserCount { get; init; }
+    public bool IsVip { get; init; }
 
     /// <summary>
     /// Subscription status snapshot. Every tenant has exactly one subscription.

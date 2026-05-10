@@ -97,6 +97,7 @@ export class AuthService {
 
     this.crossTab.broadcast({ type: 'LOGOUT' });
     this.sessionStore.clearSession();
+    this.subscriptionStore.reset();
     this.router.navigate(['/login']);
     this.apiClient
       .logout()
@@ -146,6 +147,7 @@ export class AuthService {
           if (this.#loggingOut()) return;
           this.#loggingOut.set(true);
           this.sessionStore.clearSession();
+          this.subscriptionStore.reset();
           this.router.navigate(['/login']);
           break;
       }

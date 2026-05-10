@@ -50,6 +50,7 @@ public sealed partial class CachedSubscriptionStatusService(
                 return await FetchFromDatabaseAsync(tenantId, ct2);
             },
             entryOptions,
+            tags: [CacheTags.All, CacheTags.SubscriptionStatus],
             cancellationToken: ct
         );
     }
@@ -62,6 +63,16 @@ public sealed partial class CachedSubscriptionStatusService(
 
     private async Task<SubscriptionStatusDto> FetchFromDatabaseAsync(int tenantId, CancellationToken ct = default)
     {
+        // Queries run sequentially — EF Core DbContext does not support concurrent async operations
+        // on the same instance. Parallelism here would cause "second operation started" exceptions.
+        // Cache miss is a rare event (only on cold start or explicit invalidation), so the
+        // sequential overhead is negligible.
+        var isVip = await dbContext
+            .Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => t.IsVip)
+            .SingleOrDefaultAsync(ct);
+
         // CRITICAL: Fetch subscription for specific tenant.
         // The unique constraint on Subscriptions(TenantId) guarantees at most 1 result.
         var subscription = await dbContext
@@ -79,6 +90,7 @@ public sealed partial class CachedSubscriptionStatusService(
                 Plan = null,
                 DaysRemaining = null,
                 IsTrial = false,
+                IsVip = isVip,
             };
         }
 
@@ -98,6 +110,7 @@ public sealed partial class CachedSubscriptionStatusService(
             },
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
+            IsVip = isVip,
         };
     }
 

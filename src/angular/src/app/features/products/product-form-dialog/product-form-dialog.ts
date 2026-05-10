@@ -193,7 +193,7 @@ export class ProductFormDialog {
   });
 
   readonly isLoadingProduct = computed(() => this.productResource.isLoading());
-  readonly productData = computed(() => this.productResource.value());
+  readonly productData = computed(() => (this.productResource.hasValue() ? this.productResource.value() : null));
 
   // ── Submit Guard ──────────────────────────────────────────────────────
   readonly submitEnabled = computed(() => {

@@ -24,6 +24,6 @@ export class SubscriptionBanner {
   private readonly router = inject(Router);
 
   goToPayment(): void {
-    this.router.navigate(['/subscription/payment']);
+    this.router.navigate(['/payment']);
   }
 }

@@ -15,6 +15,13 @@ public class Tenant : FullAuditableEntity<int>
     public string? ContactPhone { get; set; }
     public string? LogoImageKey { get; set; }
 
+    /// <summary>
+    /// When true, this tenant bypasses all subscription enforcement.
+    /// VIP tenants receive full access regardless of subscription status (Active, Overdue, Suspended, Inactive).
+    /// Managed exclusively by SuperAdmin via PUT /api/admin/tenants/{id}/vip.
+    /// </summary>
+    public bool IsVip { get; set; }
+
     // ============================================================
     // Navigation Properties
     // ============================================================

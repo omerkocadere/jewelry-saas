@@ -124,6 +124,17 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <p-card [header]="t('subscriptionView.statusCard')">
                 <div class="space-y-2">
+                  @if (currentIsVip()) {
+                    <div class="mb-3">
+                      <p-message severity="warn" styleClass="w-full">
+                        <div class="flex items-center gap-2">
+                          <i class="pi pi-star-fill"></i>
+                          <span class="font-semibold">{{ t('subscription.vipBadge') }}</span>
+                          <span class="text-sm">— {{ t('subscription.vipDescription') }}</span>
+                        </div>
+                      </p-message>
+                    </div>
+                  }
                   <div class="grid grid-cols-2 gap-4 items-center">
                     <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
                     <div class="font-semibold">{{ data.plan.label }}</div>
@@ -704,6 +715,28 @@
 
             <!-- Tab 5: Actions (SuperAdmin only) -->
             <p-tabpanel [value]="5">
+              <!-- VIP Toggle -->
+              <div
+                class="p-4 border border-surface-200 rounded mb-4 flex items-center justify-between gap-4"
+              >
+                <div>
+                  <h4 class="font-semibold mb-1">{{ t('subscriptionView.vipSectionTitle') }}</h4>
+                  <p class="text-sm text-surface-600">
+                    {{ t('subscriptionView.vipSectionDescription') }}
+                  </p>
+                </div>
+                <p-button
+                  [icon]="currentIsVip() ? 'pi pi-star-fill' : 'pi pi-star'"
+                  [label]="
+                    currentIsVip() ? t('tenantList.removeVipAction') : t('tenantList.makeVipAction')
+                  "
+                  [severity]="currentIsVip() ? 'warn' : 'secondary'"
+                  [outlined]="true"
+                  [loading]="isVipLoading()"
+                  (onClick)="toggleVip()"
+                />
+              </div>
+
               @if (subscription()?.cancelAtPeriodEnd) {
                 <!-- Already scheduled for cancellation -->
                 <div class="p-4 border border-orange-200 bg-orange-50 rounded">

@@ -8,7 +8,6 @@ import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { PageHeaderComponent } from '@shared/ui';
 
-import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
@@ -29,7 +28,7 @@ import {
  */
 @Component({
   selector: 'app-subscription-payment',
-  imports: [DatePipe, Card, Message, Skeleton, Tag, Button, UsageIndicator, PageHeaderComponent],
+  imports: [DatePipe, Card, Message, Skeleton, Tag, UsageIndicator, PageHeaderComponent],
   templateUrl: './payment.html',
   styleUrl: './payment.css',
 })

@@ -41,11 +41,12 @@ public sealed partial class SubscriptionStatusMiddleware(
     private const string HeaderAccessLevel = "X-Access-Level";
     private const string HeaderDaysRemaining = "X-Days-Remaining";
     private const string HeaderIsTrial = "X-Is-Trial";
+    private const string HeaderIsVip = "X-Is-Vip";
 
     // Whitelist: Endpoints that are always accessible regardless of subscription status
     private static readonly string[] WhitelistedPaths =
     [
-        "/api/subscriptions/record-payment",
+        "/api/subscriptions", // View subscription info + record payment (payment page must load even when Inactive)
         "/api/users/login",
         "/api/users/identity/refresh",
         "/api/users/register",
@@ -134,7 +135,16 @@ public sealed partial class SubscriptionStatusMiddleware(
             return;
         }
 
-        // 7. Enforce Access Control for non-whitelisted paths.
+        // 7. VIP bypass: VIP tenants receive full access regardless of subscription status.
+        //    Headers are already set (step 4) so the frontend SubscriptionStore receives IsVip=true
+        //    and can suppress banners/notifications on the client side.
+        if (status.IsVip)
+        {
+            await next(context);
+            return;
+        }
+
+        // 8. Enforce Access Control for non-whitelisted paths.
         await EnforceAccessPolicyAsync(context, status.AccessLevel, tenantId, localizer);
     }
 
@@ -151,6 +161,12 @@ public sealed partial class SubscriptionStatusMiddleware(
         )
             return true;
 
+        // Non-API paths are SPA routes (Angular client-side navigation).
+        // These must always pass through so the browser receives index.html.
+        // Subscription enforcement for actual data lives in the /api/* handlers above.
+        if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            return true;
+
         return false;
     }
 
@@ -159,6 +175,7 @@ public sealed partial class SubscriptionStatusMiddleware(
         response.Headers[HeaderSubscriptionStatus] = status.Status.ToString();
         response.Headers[HeaderAccessLevel] = status.AccessLevel.ToString();
         response.Headers[HeaderIsTrial] = status.IsTrial.ToString().ToLowerInvariant();
+        response.Headers[HeaderIsVip] = status.IsVip.ToString().ToLowerInvariant();
 
         // Set days remaining (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
         if (status.DaysRemaining.HasValue)

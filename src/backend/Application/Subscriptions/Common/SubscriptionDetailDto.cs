@@ -48,4 +48,7 @@ public sealed record SubscriptionDetailDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CancellationReason { get; init; }
+
+    /// <summary>True when the tenant has been granted VIP status, bypassing all subscription enforcement.</summary>
+    public bool IsVip { get; init; }
 }

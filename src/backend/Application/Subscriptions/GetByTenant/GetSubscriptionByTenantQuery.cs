@@ -28,10 +28,6 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         if (currentUser.IsSuperAdmin)
         {
             tenantId = request.TenantId;
-
-            var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Id == tenantId, cancellationToken);
-            if (!tenantExists)
-                return Result.Failure<SubscriptionDetailDto?>(TenantErrors.NotFound);
         }
         else if (currentUser.IsTenantAdmin)
         {
@@ -41,6 +37,18 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         {
             return Result.Failure<SubscriptionDetailDto?>(SubscriptionErrors.AccessDenied);
         }
+
+        // Fetch the tenant's VIP flag and validate existence (for SuperAdmin requests).
+        // TenantAdmin: tenant is always valid from auth claims, but we still need IsVip.
+        var tenant = await dbContext
+            .Tenants.Where(t => t.Id == tenantId)
+            .Select(t => new { t.IsVip })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (tenant is null)
+            return Result.Failure<SubscriptionDetailDto?>(TenantErrors.NotFound);
+
+        var tenantIsVip = tenant.IsVip;
 
         // CRITICAL: Database constraint guarantees only one active subscription per tenant.
         // Full entity needed (not projection) because status is computed via domain methods.
@@ -132,6 +140,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
                 // CancellationReason is an internal operator note — not disclosed to TenantAdmin.
                 CancellationReason = currentUser.IsSuperAdmin ? subscription.CancellationReason : null,
+                IsVip = tenantIsVip,
             }
         );
     }

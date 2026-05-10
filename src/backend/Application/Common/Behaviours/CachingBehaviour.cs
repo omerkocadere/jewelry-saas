@@ -37,9 +37,10 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
         var isTenantScoped = request is ITenantScoped;
         var tenantId = currentUser.TenantId;
 
-        // Defense-in-depth: tenant-scoped query without TenantId → skip caching entirely.
-        // TenantValidationBehaviour runs before this behavior in the pipeline and will return Forbidden,
-        // but we skip the cache here as a precaution against future pipeline reordering.
+        // SuperAdmin has no TenantId by design — skip caching for tenant-scoped queries to avoid
+        // storing results under an unprefixed key that could bleed across tenants.
+        // For non-SuperAdmin users this branch is unreachable: TenantValidationBehaviour (earlier
+        // in the pipeline) returns Forbidden before we get here when TenantId is missing.
         if (isTenantScoped && !tenantId.HasValue)
         {
             LogSkippingCacheDueToMissingTenant(typeof(TRequest).Name);
@@ -89,7 +90,10 @@ public sealed partial class CachingBehaviour<TRequest, TResponse>(
     /// Intentionally <c>private</c>: this is an internal control-flow signal, not a real error condition.
     /// It never escapes <see cref="CachingBehaviour{TRequest,TResponse}"/>, so S3871 does not apply.
     /// </remarks>
-    [LoggerMessage(LogLevel.Warning, "Skipping cache for tenant-scoped query {QueryType} because TenantId is missing.")]
+    [LoggerMessage(
+        LogLevel.Debug,
+        "Skipping cache for tenant-scoped query {QueryType}: no TenantId (SuperAdmin context)."
+    )]
     private partial void LogSkippingCacheDueToMissingTenant(string queryType);
 
 #pragma warning disable S3871 // Intentionally private sentinel — never escapes this class

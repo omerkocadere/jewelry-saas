@@ -23,24 +23,36 @@ export class SubscriptionStore {
   // Days remaining until status changes (meaning depends on status: Active=period end, Overdue=grace end, Suspended=suspension end)
   readonly #daysRemaining = signal<number | null>(null);
   readonly #isTrial = signal(false);
+  readonly #isVip = signal(false);
   readonly #t = injectT();
 
+  /** True when the current session belongs to a VIP tenant (bypasses all subscription enforcement). */
+  readonly isVip = this.#isVip.asReadonly();
+
   // Computed signals (derived state)
-  readonly isReadOnly = computed(() => this.#accessLevel() === 'ReadOnly');
-  readonly isPaymentOnly = computed(() => this.#accessLevel() === 'PaymentOnly');
-  readonly canEdit = computed(() => this.#accessLevel() === 'Full');
+  // VIP tenants receive full server-side access regardless of AccessLevel header value.
+  // The backend sets X-Access-Level to the real subscription state even for VIP tenants;
+  // we override the gates here so the UI stays unlocked for VIP sessions.
+  readonly isReadOnly = computed(() => this.#accessLevel() === 'ReadOnly' && !this.#isVip());
+  readonly isPaymentOnly = computed(() => this.#accessLevel() === 'PaymentOnly' && !this.#isVip());
+  readonly canEdit = computed(() => this.#accessLevel() === 'Full' || this.#isVip());
 
   /**
-   * Show payment banner in three phases:
-   * 1. Active + ≤5 days until expiry (pre-expiry warning)
-   * 2. Overdue (grace period - subscription expired but still have access)
-   * 3. Suspended (grace period expired - read-only access)
+   * Show payment banner in two phases:
+   * 1. Suspended (grace period expired - read-only access)
+   * 2. Inactive (subscription fully expired - payment required)
+   *
+   * Note: Active (pre-expiry) and Overdue warnings use showNotification, not this banner.
+   * VIP tenants bypass all subscription enforcement — banner is always hidden.
    */
   readonly showPaymentBanner = computed(() => {
-    return this.#status() === 'Suspended';
+    if (this.#isVip()) return false;
+    const status = this.#status();
+    return status === 'Suspended' || status === 'Inactive';
   });
 
   readonly showNotification = computed(() => {
+    if (this.#isVip()) return false;
     const status = this.#status();
     const days = this.#daysRemaining();
 
@@ -48,10 +60,12 @@ export class SubscriptionStore {
     // 1. Active + ≤5 days remaining (pre-expiry warning)
     // 2. Overdue (grace period)
     // 3. Suspended (read-only mode)
+    // 4. Inactive (fully expired)
     return (
       (status === 'Active' && days !== null && days <= 5) ||
       status === 'Overdue' ||
-      status === 'Suspended'
+      status === 'Suspended' ||
+      status === 'Inactive'
     );
   });
 
@@ -78,6 +92,9 @@ export class SubscriptionStore {
       case 'Suspended':
         // Grace period expired - read-only access only
         return { severity: 'danger', icon: 'pi pi-times-circle', messageSeverity: 'error' };
+      case 'Inactive':
+        // Subscription fully expired - payment required
+        return { severity: 'danger', icon: 'pi pi-ban', messageSeverity: 'error' };
       default:
         return { severity: 'info', icon: 'pi pi-info-circle', messageSeverity: 'info' };
     }
@@ -151,6 +168,19 @@ export class SubscriptionStore {
           message: this.#t('subscription.banner.suspendedMessage'),
         };
 
+      case 'Inactive':
+        // Subscription fully expired — no access
+        if (isTrial) {
+          return {
+            title: this.#t('subscription.banner.trialExpiredTitle'),
+            message: this.#t('subscription.banner.trialExpiredMessage'),
+          };
+        }
+        return {
+          title: this.#t('subscription.banner.inactiveTitle'),
+          message: this.#t('subscription.banner.inactiveMessage'),
+        };
+
       default:
         return { title: '', message: '' };
     }
@@ -180,17 +210,23 @@ export class SubscriptionStore {
     this.#isTrial.set(isTrial);
   }
 
+  setIsVip(isVip: boolean): void {
+    this.#isVip.set(isVip);
+  }
+
   // Bulk update (called by interceptor)
   updateSubscriptionState(
     status: SubscriptionStatus,
     accessLevel: AccessLevel,
     daysRemaining: number | null,
     isTrial = false,
+    isVip = false,
   ): void {
     this.#status.set(status);
     this.#accessLevel.set(accessLevel);
     this.#daysRemaining.set(daysRemaining);
     this.#isTrial.set(isTrial);
+    this.#isVip.set(isVip);
   }
 
   // Reset to default (on logout)
@@ -199,5 +235,6 @@ export class SubscriptionStore {
     this.#accessLevel.set('Full');
     this.#daysRemaining.set(null);
     this.#isTrial.set(false);
+    this.#isVip.set(false);
   }
 }

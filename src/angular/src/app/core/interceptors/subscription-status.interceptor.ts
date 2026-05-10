@@ -55,6 +55,7 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
     const accessLevelHeader = headers.get('X-Access-Level');
     const daysRemainingHeader = headers.get('X-Days-Remaining');
     const isTrialHeader = headers.get('X-Is-Trial');
+    const isVipHeader = headers.get('X-Is-Vip');
 
     if (statusHeader && accessLevelHeader) {
       const status = parseHeaderValue<SubscriptionStatus>(statusHeader, SUBSCRIPTION_STATUS_VALUES);
@@ -71,8 +72,11 @@ export const subscriptionStatusInterceptor: HttpInterceptorFn = (req, next) => {
       // Parse isTrial (default false if not present or invalid)
       const isTrial = isTrialHeader?.toLowerCase() === 'true';
 
+      // Parse isVip (default false if not present or invalid)
+      const isVip = isVipHeader?.toLowerCase() === 'true';
+
       // Update store with latest subscription state (data only, no messages)
-      subscriptionStore.updateSubscriptionState(status, accessLevel, daysRemaining, isTrial);
+      subscriptionStore.updateSubscriptionState(status, accessLevel, daysRemaining, isTrial, isVip);
     }
   };
 

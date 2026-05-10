@@ -158,13 +158,14 @@ return result.Match(Results.Ok, CustomResults.Problem);
 
 ### MediatR Pipeline Behaviors
 
-1. UnhandledExceptionBehaviour → Catches/logs exceptions
-2. LoggingBehaviour → Logs request/response
-3. ValidationBehaviour → FluentValidation, returns ValidationError
+Registered in this order (`Application/DependencyInjection.cs`):
+
+1. LoggingBehaviour → Logs request/response
+2. ValidationBehaviour → FluentValidation, returns ValidationError
+3. TenantValidationBehaviour → Validates tenant context on tenant-scoped operations (blocks non-SuperAdmin without TenantId before reaching cache/handler)
 4. PerformanceBehaviour → Warns if >500ms
-5. CachingBehaviour → Query caching (`ICacheableQuery`)
+5. CachingBehaviour → Query caching (`ICacheableQuery`); skips caching for SuperAdmin (no TenantId, can't prefix cache key)
 6. CacheInvalidationBehaviour → Tag-based cache invalidation after command success
-7. TenantValidationBehaviour → Validates tenant context on tenant-scoped operations
 
 ### CQRS Pattern
 

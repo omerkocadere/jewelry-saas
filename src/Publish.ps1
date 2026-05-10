@@ -55,6 +55,17 @@ if ($LASTEXITCODE -ne 0) { Fail ".NET publish failed." }
 
 Pop-Location
 
+# ── Step 3: Copy .env ───────────────────────────────────────────────────────
+$envSource = Join-Path $scriptDir "backend/Api/.env"
+$envDest   = Join-Path $outputPath ".env"
+
+if (Test-Path $envSource) {
+    Copy-Item -Path $envSource -Destination $envDest -Force
+    Log ".env copied to publish folder."
+} else {
+    Write-Host "  [WARN] .env not found at: $envSource — skipped." -ForegroundColor Yellow
+}
+
 $duration = (Get-Date) - $startTime
 
 Write-Host ""

@@ -85,19 +85,19 @@
             <div class="space-y-3">
               <div>
                 <app-usage-indicator
-                  [label]="t('subscriptionView.users')"
+                  [label]="t('subscriptionView.userLabel')"
                   [current]="data.usage.userCount"
                   [limit]="data.usage.limits.seatCount"
-                  [unit]="t('subscriptionView.users')"
+                  [unit]="t('subscriptionView.userUnit')"
                 />
               </div>
 
               <div>
                 <app-usage-indicator
-                  [label]="t('subscriptionView.products')"
+                  [label]="t('subscriptionView.productLabel')"
                   [current]="data.usage.productCount"
-                  [limit]="data.usage.limits.productLimit"
-                  [unit]="t('subscriptionView.products')"
+                  [limit]="data.usage.limits.productLimit ?? null"
+                  [unit]="t('subscriptionView.productUnit')"
                 />
               </div>
             </div>
@@ -106,8 +106,9 @@
       </div>
 
       <!-- Right Column: Bank Details + Instructions -->
+      <!-- TODO: Banka hesabı henüz açılmadı, hazır olunca açılacak -->
+      <!--
       <div class="space-y-4">
-        <!-- Bank Details Card -->
         <p-card [header]="t('paymentPage.bankDetails')">
           <div class="space-y-3">
             <div class="flex justify-between items-center p-3 bg-surface-50 rounded">
@@ -151,7 +152,6 @@
           </div>
         </p-card>
 
-        <!-- Payment Instructions Card -->
         <p-card [header]="t('paymentPage.instructions')">
           <ol class="list-decimal list-inside space-y-2">
             @for (instruction of paymentInstructions(); track $index) {
@@ -162,16 +162,15 @@
           <div class="mt-4 pt-4 border-t border-surface-200">
             <div class="flex items-center gap-2 text-sm">
               <i class="pi pi-info-circle text-primary-500"></i>
-              <span
-                >{{ t('paymentPage.support') }}
+              <span>{{ t('paymentPage.support') }}
                 <a [href]="'mailto:' + supportContact" class="text-primary-600 hover:underline">{{
                   supportContact
-                }}</a></span
-              >
+                }}</a></span>
             </div>
           </div>
         </p-card>
       </div>
+      -->
     </div>
   } @else {
     <p-message severity="info" styleClass="w-full">{{ t('paymentPage.noInfo') }}</p-message>
