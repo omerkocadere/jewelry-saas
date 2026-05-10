@@ -16,7 +16,7 @@
     styleClass="product-detail-drawer"
     [pt]="{
       root: { style: { borderRight: 'none', boxShadow: 'none' } },
-      header: { class: 'px-6 h-10 xl:h-18 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
+      header: { class: ' h-8 xl:h-10 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
       content: {
         class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
@@ -65,7 +65,7 @@
 <ng-template #headerActions>
   <button
     type="button"
-    class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+    class="flex items-center gap-3 min-w-0 mr-auto cursor-pointer hover:opacity-80 transition-opacity duration-200"
     (click)="goHome()"
   >
     <!-- Lucide Gem icon (pi-gem does not exist in PrimeIcons) -->
@@ -83,7 +83,9 @@
       <path d="M11 3 8 9l4 12 4-12-3-6" />
       <path d="M2 9h20" />
     </svg>
-    <span class="text-primary-700 tracking-[0.25em] font-light uppercase truncate">KUYUMSMART</span>
+    <span class="text-primary-700 tracking-[0.25em] font-light uppercase leading-tight"
+      >KUYUMSMART</span
+    >
   </button>
   <div class="flex items-center gap-1">
     <p-button
@@ -121,20 +123,11 @@
 
 <!-- Shared: gold store divider + scrollable product content -->
 <ng-template #mainContent>
-  <div
-    class="flex items-center justify-center h-8 xl:h-10 shrink-0 text-center tracking-[0.25em] font-light text-2xl xl:text-3xl uppercase truncate"
-    style="
-      background: linear-gradient(
-        90deg,
-        #b8860b 10%,
-        #ffc107 30%,
-        #ffb300 60%,
-        #ffc107 90%,
-        #b8860b 100%
-      );
-    "
-  >
-    {{ product()?.storeName }}
+  <!-- Tenant identity strip -->
+  <div class="shrink-0 h-7 flex items-center justify-center bg-primary-500 dark:bg-primary-600">
+    <span class="text-2xl text-white tracking-[0.3em] uppercase font-medium">
+      {{ product()?.tenantName }}
+    </span>
   </div>
   <!-- min-h-0 prevents flex children from overflowing their parent -->
   <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden text-surface-900 dark:text-white">
@@ -293,7 +286,7 @@
               >
                 <ng-template #item let-image>
                   <div
-                    class="w-full flex items-center justify-center dark:bg-surface-900 rounded-2xl overflow-hidden"
+                    class="w-full flex items-center justify-center rounded-2xl overflow-hidden"
                     style="height: clamp(280px, 65dvh, 740px)"
                   >
                     <img
@@ -305,7 +298,7 @@
                 </ng-template>
                 <ng-template #thumbnail let-image>
                   <div
-                    class="rounded-lg overflow-hidden border border-surface-200 dark:border-white/10 hover:border-primary-500/40 transition-colors"
+                    class="rounded-lg overflow-hidden opacity-50 hover:opacity-100 transition-opacity duration-300"
                   >
                     <img [src]="image.smallUrl" [alt]="p.code" class="w-full h-14 object-cover" />
                   </div>
@@ -338,7 +331,6 @@
               </div>
             }
           </div>
-
           <!-- ─── Vertical Gold Separator (desktop only) ─── -->
           <div
             class="hidden lg:block w-px shrink-0 self-stretch"
@@ -353,10 +345,9 @@
               );
             "
           ></div>
-
           <!-- ─── Right: Product Info ─── -->
-          <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-8 xl:gap-4">
-            <!-- Category + Code + Store -->
+          <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-6">
+            <!-- Category + Store Name -->
             <div>
               <p
                 class="text-xs text-primary-700 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2"
@@ -364,18 +355,16 @@
                 {{ p.categoryName }}
               </p>
               <h2
-                class="text-3xl lg:text-4xl xl:text-5xl font-light text-surface-900 dark:text-white leading-tight mb-1"
+                class="text-2xl font-light text-surface-900 dark:text-white leading-tight mb-1"
               >
-                {{ p.code }}
+                {{ p.storeName }}
               </h2>
             </div>
 
             <!-- Description -->
             @if (p.description) {
               <div>
-                <p
-                  class="text-[10px] text-primary uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3"
-                >
+                <p class="text-xs text-primary uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3">
                   {{ t('productDetail.descriptionLabel') }}
                 </p>
                 <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed">
@@ -385,43 +374,45 @@
             }
 
             <!-- Specs Grid -->
-            <div class="border-t border-b border-surface-200 dark:border-white/20 py-4 xl:py-8">
-              <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
-                @for (item of productDetails(); track item.label) {
-                  <div>
-                    <span
-                      class="block text-[9px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
-                    >
-                      {{ item.label }}
-                    </span>
-                    <span class="text-surface-800 dark:text-white font-light tracking-widest">
-                      @switch (item.type) {
-                        @case ('currency') {
-                          {{ item.value | appCurrency: item.currencyCode }}
-                          @if (item.provider) {
-                            <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
-                              >({{ item.provider }})</span
-                            >
+            @if (productDetails().length > 0) {
+              <div class="border-t border-surface-200 dark:border-white/10 pt-6">
+                <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
+                  @for (item of productDetails(); track item.label) {
+                    <div>
+                      <span
+                        class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
+                      >
+                        {{ item.label }}
+                      </span>
+                      <span class="text-surface-800 dark:text-white font-light tracking-widest">
+                        @switch (item.type) {
+                          @case ('currency') {
+                            {{ item.value | appCurrency: item.currencyCode }}
+                            @if (item.provider) {
+                              <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
+                                >({{ item.provider }})</span
+                              >
+                            }
+                          }
+                          @case ('text') {
+                            {{ item.value ?? '—' }}
+                          }
+                          @default {
+                            {{ item.value | number: '1.3-3' }} gr
                           }
                         }
-                        @case ('text') {
-                          {{ item.value ?? '—' }}
-                        }
-                        @default {
-                          {{ item.value | number: '1.3-3' }} gr
-                        }
-                      }
-                    </span>
-                  </div>
-                }
+                      </span>
+                    </div>
+                  }
+                </div>
               </div>
-            </div>
+            }
 
             <!-- Price + Sell/Available Button — same row -->
             <div class="flex items-end justify-between gap-4">
               <div class="flex-1">
                 <p
-                  class="text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
+                  class="text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
                 >
                   {{ t('productDetail.priceLabel') }}
                 </p>
@@ -460,14 +451,14 @@
                 class="border border-amber-200 dark:border-amber-800/30 rounded-2xl p-4 bg-amber-50/50 dark:bg-amber-950/20"
               >
                 <p
-                  class="text-[9px] text-amber-700 dark:text-amber-400 uppercase tracking-[0.3em] font-medium mb-3"
+                  class="text-[10px] text-amber-700 dark:text-amber-400 uppercase tracking-[0.3em] font-medium mb-3"
                 >
                   {{ t('productDetail.saleInfo') }}
                 </p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <span
-                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldPrice') }}
                     </span>
@@ -477,7 +468,7 @@
                   </div>
                   <div>
                     <span
-                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldBy') }}
                     </span>
@@ -487,7 +478,7 @@
                   </div>
                   <div>
                     <span
-                      class="block text-[9px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
+                      class="block text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.2em] mb-1.5 font-medium"
                     >
                       {{ t('productDetail.soldAt') }}
                     </span>
