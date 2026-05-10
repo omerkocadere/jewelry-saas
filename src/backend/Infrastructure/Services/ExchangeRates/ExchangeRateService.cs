@@ -120,7 +120,12 @@ public partial class ExchangeRateService(
         var decision = DetermineOperationalValidity(haremStatus, altinkaynakStatus, haremRate, altinkaynakRate);
 
         if (!decision.IsValid)
-            LogExchangeRateInvalid(currencyCode, decision.RejectionReason ?? string.Empty);
+        {
+            if (s_secondaryCurrencyCodes.Contains(currencyCode))
+                LogExchangeRateInvalidWarning(currencyCode, decision.RejectionReason ?? string.Empty);
+            else
+                LogExchangeRateInvalid(currencyCode, decision.RejectionReason ?? string.Empty);
+        }
 
         return Result.Success(
             new RateItem
@@ -441,8 +446,21 @@ public partial class ExchangeRateService(
         return $"Harem {GetStatusText(haremStatus)}, Altinkaynak {GetStatusText(altinkaynakStatus)}";
     }
 
+    // Currency codes that are secondary/optional — invalid state is expected during off-hours
+    // and should not trigger an Error alert.
+    private static readonly FrozenSet<CurrencyCode> s_secondaryCurrencyCodes = FrozenSet.ToFrozenSet([
+        CurrencyCode.XAU_USD,
+        CurrencyCode.XAU_EUR,
+        CurrencyCode.XAG_USD,
+        CurrencyCode.XAG_EUR,
+        CurrencyCode.EUR_USD,
+    ]);
+
     [LoggerMessage(LogLevel.Error, "Exchange rate invalid for {CurrencyCode}. Reason: {Reason}")]
     private partial void LogExchangeRateInvalid(CurrencyCode currencyCode, string reason);
+
+    [LoggerMessage(LogLevel.Warning, "Exchange rate invalid (secondary pair) for {CurrencyCode}. Reason: {Reason}")]
+    private partial void LogExchangeRateInvalidWarning(CurrencyCode currencyCode, string reason);
 
     [LoggerMessage(
         LogLevel.Warning,
