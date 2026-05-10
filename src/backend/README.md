@@ -1,44 +1,8 @@
 # KuyumSmart Backend
 
-## Git Worktrees
-
-Worktree'ler `Saas/` ile **aynı seviyede** (sibling) oluşturulur — repo içine değil.
-
-```
-KuyumSmart/
-├── Saas/            ← ana worktree (develop)
-├── worktree-dev/    ← linked worktree (örnek)
-└── worktree-feat/   ← başka bir worktree
-```
-
-Tüm komutlar `src/` (workspace root) içinden çalıştırılır:
-
-- **Yeni worktree oluştur (develop'tan):**
-  ```pwsh
-  git worktree add ../worktree-dev -b worktree-dev develop
-  ```
-
-- **Mevcut worktree listesi:**
-  ```pwsh
-  git worktree list
-  ```
-
-- **Worktree'yi kaldır:**
-  ```pwsh
-  git worktree remove ../worktree-dev
-  git branch -d worktree-dev
-  ```
-
-- **Eski/silinmiş worktree kayıtlarını temizle:**
-  ```pwsh
-  git worktree prune
-  ```
-
----
-
 ## Migrations
 
-Run these commands from the repository root (project workspace root). When running from root we need to pass both the target project and the startup project so EF and user-secrets know which projects to operate on.
+Run these commands from the repository root (project workspace root). When running from root, you must pass both the target project and the startup project so EF and user-secrets know which projects to operate on.
 
 - **Add migration:**
   ```pwsh
@@ -79,10 +43,9 @@ Run these commands from the repository root (project workspace root). When runni
 
 - **Seed SuperAdmin (local development only):**
 
-  These values are used by the `SuperAdminSeeder` to create/update the SuperAdmin account on startup.
+  These values are used by the `SuperAdminSeeder` to create or update the SuperAdmin account on startup.
 
   ```pwsh
-
   # Set SuperAdmin email and password (local only)
   dotnet user-secrets set "SuperAdmin:Email" "<Value>" --project backend/Api/Api.csproj
   dotnet user-secrets set "SuperAdmin:Password" "<Value>" --project backend/Api/Api.csproj
@@ -90,8 +53,8 @@ Run these commands from the repository root (project workspace root). When runni
 
   Notes:
   - These secrets are stored locally in the user secrets store and are NOT committed to git.
-  - DO NOT use these secrets in production. For production use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
-  - To change/remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
+  - DO NOT use these secrets in production. For production, use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
+  - To change or remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
 
 ## Publish
 
@@ -116,14 +79,53 @@ Output is placed in the `src/publish/` folder.
 Or run the single-command publish script from `src/`:
 
 ```pwsh
-.\Publish.ps1
+./Publish.ps1
 ```
 
 Pass `-NonInteractive` to suppress all prompts (CI/CD):
 
 ```pwsh
-.\Publish.ps1 -NonInteractive
+./Publish.ps1 -NonInteractive
 ```
+
+---
+
+## Git Worktrees
+
+Worktrees are created as **siblings** of `Saas/` (at the same directory level), not inside the repo folder.
+
+```
+KuyumSmart/
+├── Saas/            ← main worktree (develop)
+├── worktree-dev/    ← linked worktree (example)
+└── worktree-feat/   ← another worktree
+```
+
+All commands are run from inside the `src/` (workspace root):
+
+- **Create a new worktree (from develop):**
+
+  ```pwsh
+  git worktree add ../worktree-dev -b worktree-dev develop
+  ```
+
+- **List existing worktrees:**
+
+  ```pwsh
+  git worktree list
+  ```
+
+- **Remove a worktree:**
+
+  ```pwsh
+  git worktree remove ../worktree-dev
+  git branch -d worktree-dev
+  ```
+
+- **Prune old/deleted worktree records:**
+  ```pwsh
+  git worktree prune
+  ```
 
 ---
 
