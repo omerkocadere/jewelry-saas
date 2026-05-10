@@ -263,7 +263,6 @@
     [isModal]="true"
     [(visible)]="subscriptionDialogVisible"
     [tenantId]="selectedTenant()?.id"
-    [isVip]="selectedTenant()?.isVip ?? false"
     (succeeded)="tenantsTable.reload()"
   />
 }

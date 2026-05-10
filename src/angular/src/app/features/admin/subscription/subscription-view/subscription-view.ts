@@ -27,7 +27,7 @@ import {
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/services';
-import { SessionStore, SubscriptionStore } from '@core/state';
+import { SessionStore } from '@core/state';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -104,16 +104,11 @@ export class SubscriptionView {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
-  private readonly subscriptionStore = inject(SubscriptionStore);
   protected readonly t = injectT();
 
   isModal = input<boolean>(false);
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
-  isVip = input<boolean>(false); // Pre-load hint from parent; subscription()?.isVip takes over once loaded
-  /** Current VIP state — from subscription data (source of truth), falling back to parent input while loading, or SubscriptionStore for page mode. */
-  protected readonly currentIsVip = computed(
-    () => (this.subscription()?.isVip ?? this.isVip()) || this.subscriptionStore.isVip(),
-  );
+  protected readonly currentIsVip = computed(() => this.subscription()?.isVip ?? false);
   protected readonly isVipLoading = signal(false);
   visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
@@ -657,6 +652,7 @@ export class SubscriptionView {
           this.subscriptionResource.reload();
           this.succeeded.emit();
         },
+        error: () => this.messageHelper.error(this.t('tenantList.vipToggleError')),
       });
   }
 }

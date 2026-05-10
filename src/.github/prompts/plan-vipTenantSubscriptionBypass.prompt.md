@@ -1,6 +1,7 @@
 # Plan: VIP Tenant — Subscription Bypass
 
 ## Overview
+
 VIP tenants are flagged on the `Tenant` entity (`IsVip`). When VIP, subscription enforcement is bypassed in middleware (tenant can use everything), but actual subscription status is still computed and visible. SuperAdmin toggles VIP via a dedicated command. Frontend shows VIP badge in platform tenant list.
 
 ---
@@ -36,7 +37,7 @@ VIP tenants are flagged on the `Tenant` entity (`IsVip`). When VIP, subscription
 
 ## Phase 5 — API Endpoint
 
-15. `backend/Api/Endpoints/Tenants.cs` — add `PUT /{id}/vip` endpoint, `SuperAdminPolicy`.
+15. `backend/Api/Endpoints/Admin/Tenants.cs` — add `PUT /{id}/vip` endpoint, `SuperAdminPolicy`.
 
 ## Phase 6 — Localization (6 files)
 

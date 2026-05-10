@@ -18,7 +18,7 @@ public class Tenant : FullAuditableEntity<int>
     /// <summary>
     /// When true, this tenant bypasses all subscription enforcement.
     /// VIP tenants receive full access regardless of subscription status (Active, Overdue, Suspended, Inactive).
-    /// Managed exclusively by SuperAdmin via PUT /api/admin/tenants/{id}/vip.
+    /// Managed exclusively by SuperAdmin via PUT /api/Tenants/{id}/vip.
     /// </summary>
     public bool IsVip { get; set; }
 
