@@ -125,22 +125,9 @@
 <ng-template #mainContent>
   <!-- Tenant identity strip -->
   <div
-    class="shrink-0 h-8 flex items-center justify-center bg-primary-500 dark:bg-primary-600 relative overflow-hidden"
+    class="shrink-0 h-8 flex items-center justify-center bg-radial from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
   >
-    <!-- Spotlight: bright centre, soft shadow on edges -->
-    <div
-      class="absolute inset-0 pointer-events-none"
-      style="
-        background: radial-gradient(
-          ellipse 55% 130% at 50% 50%,
-          rgba(255, 255, 255, 0.26) 0%,
-          rgba(255, 255, 255, 0.06) 45%,
-          transparent 60%,
-          rgba(0, 0, 0, 0.2) 100%
-        );
-      "
-    ></div>
-    <span class="relative text-2xl tracking-[0.3em] uppercase truncate leading-none">
+    <span class="font-light text-2xl tracking-[0.2em] uppercase truncate leading-none">
       {{ product()?.tenantName }}
     </span>
   </div>
