@@ -12,7 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 // A single instance ID shared between the OTel SDK and the Serilog OTLP sink so that
 // every trace, metric, and log record for this process carries the same service.instance.id.
 // This enables Grafana exemplar / log-correlation queries across signals.
-var serviceInstanceId = Guid.NewGuid().ToString();
+// Priority: OTEL_SERVICE_INSTANCE_ID env var (set per deployment) → MachineName (stable across restarts).
+// Avoids the Guid.NewGuid() anti-pattern where every restart creates a new time series in Grafana.
+var serviceInstanceId = Environment.GetEnvironmentVariable("OTEL_SERVICE_INSTANCE_ID") is { Length: > 0 } instanceId
+    ? instanceId
+    : Environment.MachineName;
 
 // Configure Serilog early. The OpenTelemetry sink is added when an OTLP endpoint is configured;
 // without one, this is a no-op so Serilog stays exactly as it was before observability was added.
