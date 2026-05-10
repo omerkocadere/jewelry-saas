@@ -165,7 +165,6 @@ export class ProductDetail {
     if (!p) return [];
 
     const details: DetailItem[] = [
-      { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
       { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
     ];
 
@@ -233,19 +232,19 @@ export class ProductDetail {
   readonly galleriaNumVisible = computed(() => this.images().length);
   readonly galleriaPassThrough = {
     root: {
-      class: 'w-full rounded-2xl overflow-hidden border border-surface-200 dark:border-white/10',
+      class: 'w-full rounded-2xl overflow-hidden border-none',
     },
-    thumbnails: { class: 'bg-surface-50 dark:bg-surface-950' },
-    thumbnailContent: { class: 'bg-surface-50 dark:bg-surface-950 pt-2' },
+    thumbnails: { class: 'bg-transparent' },
+    thumbnailContent: { class: 'bg-transparent pt-2' },
     thumbnailItems: { class: 'flex justify-center w-full gap-10' },
     thumbnailItem: { style: 'flex: none' },
     prevButton: {
       class:
-        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-surface-500 dark:text-white/60 bg-transparent hover:bg-surface-200/50 dark:hover:bg-white/10 hover:text-surface-900 dark:hover:text-white transition-all',
     },
     nextButton: {
       class:
-        'text-primary-400/80 bg-surface-900/20 dark:bg-black/40 hover:bg-surface-900/30 dark:hover:bg-black/60 hover:text-primary-400',
+        'text-surface-500 dark:text-white/60 bg-transparent hover:bg-surface-200/50 dark:hover:bg-white/10 hover:text-surface-900 dark:hover:text-white transition-all',
     },
   };
 

@@ -26,13 +26,6 @@
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
     <app-exchange-rate-bar />
     <div class="flex items-center gap-2 ml-auto">
-      <p-button
-        icon="pi pi-trash"
-        [label]="t('productList.trash')"
-        severity="secondary"
-        [text]="true"
-        routerLink="/products/trash"
-      />
       @if (mode === 'table') {
         <p-multiselect
           [ngModel]="selectedColumnKeys()"
@@ -49,6 +42,13 @@
           [style]="{ 'min-width': '160px' }"
         />
       }
+      <p-button
+        icon="pi pi-trash"
+        [label]="t('productList.trash')"
+        severity="secondary"
+        [text]="true"
+        routerLink="/products/trash"
+      />
       <p-buttongroup>
         <p-button
           icon="pi pi-list"
