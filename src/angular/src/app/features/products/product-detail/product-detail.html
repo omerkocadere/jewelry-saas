@@ -16,7 +16,7 @@
     styleClass="product-detail-drawer"
     [pt]="{
       root: { style: { borderRight: 'none', boxShadow: 'none' } },
-      header: { class: ' h-8 xl:h-10 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
+      header: { class: 'h-8 xl:h-10 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
       content: {
         class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
@@ -124,8 +124,8 @@
 <!-- Shared: gold store divider + scrollable product content -->
 <ng-template #mainContent>
   <!-- Tenant identity strip -->
-  <div class="shrink-0 h-7 flex items-center justify-center bg-primary-500 dark:bg-primary-600">
-    <span class="text-2xl text-white tracking-[0.3em] uppercase font-medium">
+  <div class="shrink-0 h-8 flex items-center justify-center bg-primary-500 dark:bg-primary-600">
+    <span class="text-2xl text-white tracking-[0.3em] uppercase font-medium truncate leading-none">
       {{ product()?.tenantName }}
     </span>
   </div>
@@ -362,7 +362,9 @@
             <!-- Description -->
             @if (p.description) {
               <div>
-                <p class="text-xs text-primary uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3">
+                <p
+                  class="text-xs text-primary-700 uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3"
+                >
                   {{ t('productDetail.descriptionLabel') }}
                 </p>
                 <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed">

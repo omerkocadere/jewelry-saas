@@ -165,7 +165,6 @@ export class ProductDetail {
     if (!p) return [];
 
     const details: DetailItem[] = [
-      // { type: 'text', label: this.t('productDetail.category'), value: p.categoryName },
       { type: 'text', label: this.t('productDetail.productCode'), value: p.code },
     ];
 
