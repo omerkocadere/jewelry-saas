@@ -125,7 +125,7 @@
 <ng-template #mainContent>
   <!-- Tenant identity strip -->
   <div
-    class="shrink-0 h-8 flex items-center justify-center bg-radial from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
+    class="shrink-0 h-8 flex items-center justify-center bg-radial-[ellipse_50%_100%_at_center] from-primary-400 from-0% via-primary-500 via-50% to-primary-700 to-100%"
   >
     <span class="font-light text-2xl tracking-[0.2em] uppercase truncate leading-none">
       {{ product()?.tenantName }}
@@ -354,7 +354,7 @@
               <p
                 class="text-xs text-primary-700 tracking-[0.3em] uppercase font-medium mb-1 xl:mb-2"
               >
-                {{ p.categoryName }}
+                {{ t('productDetail.store') }}
               </p>
               <h2 class="text-2xl font-light text-surface-900 dark:text-white leading-tight mb-1">
                 {{ p.storeName }}

@@ -1,6 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
@@ -132,6 +133,10 @@ public partial class S3ImageService(
             }
 
             LogS3UploadSucceeded(productId, keyPrefix);
+            KuyumSmartTelemetry.Metrics.ImagesUploaded.Add(
+                1,
+                new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId)
+            );
 
             // 8. Return key prefix (without size suffix)
             return Result.Success(keyPrefix);

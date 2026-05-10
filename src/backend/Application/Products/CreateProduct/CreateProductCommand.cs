@@ -266,8 +266,6 @@ internal sealed class CreateProductCommandHandler(
 
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId);
         KuyumSmartTelemetry.Metrics.ProductsCreated.Add(1, tenantTag);
-        if (request.Images?.Count > 0)
-            KuyumSmartTelemetry.Metrics.ImagesUploaded.Add(request.Images.Count, tenantTag);
 
         return Result.Success(product.Id);
     }

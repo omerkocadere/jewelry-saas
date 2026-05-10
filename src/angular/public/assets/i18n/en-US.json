@@ -357,6 +357,7 @@
   "productImages.fallbackName": "Image {{index}}",
 
   "productDetail.category": "Category",
+  "productDetail.store": "Store",
   "productDetail.confirmMarkAsAvailable": "Are you sure you want to mark this product as available again?",
   "productDetail.confirmMarkAsSold": "Are you sure you want to mark this product as sold?",
   "productDetail.descriptionLabel": "Description",

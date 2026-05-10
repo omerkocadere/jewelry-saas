@@ -357,6 +357,7 @@
   "productImages.fallbackName": "Bild {{index}}",
 
   "productDetail.category": "Kategorie",
+  "productDetail.store": "Geschäft",
   "productDetail.confirmMarkAsAvailable": "Sind Sie sicher, dass Sie dieses Produkt wieder als verfügbar markieren möchten?",
   "productDetail.confirmMarkAsSold": "Sind Sie sicher, dass Sie dieses Produkt als verkauft markieren möchten?",
   "productDetail.descriptionLabel": "Beschreibung",

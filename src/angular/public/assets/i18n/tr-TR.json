@@ -357,6 +357,7 @@
   "productImages.fallbackName": "Resim {{index}}",
 
   "productDetail.category": "Kategori",
+  "productDetail.store": "Mağaza",
   "productDetail.confirmMarkAsAvailable": "Bu ürünü tekrar müsait olarak işaretlemek istediğinizden emin misiniz?",
   "productDetail.confirmMarkAsSold": "Bu ürünü satıldı olarak işaretlemek istediğinizden emin misiniz?",
   "productDetail.descriptionLabel": "Açıklama",
