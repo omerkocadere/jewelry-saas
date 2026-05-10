@@ -70,7 +70,8 @@ public class GetAllTenantsQueryHandler(
                 ContactEmail = t.ContactEmail,
                 ContactPhone = t.ContactPhone,
                 Created = t.Created,
-                Subscription = MapSubscriptionStatus(t.Subscription, today),
+                IsVip = t.IsVip,
+                Subscription = MapSubscriptionStatus(t.Subscription, today, t.IsVip),
             })
             .ToList();
 
@@ -84,7 +85,7 @@ public class GetAllTenantsQueryHandler(
         );
     }
 
-    private SubscriptionStatusDto MapSubscriptionStatus(Subscription subscription, DateOnly today)
+    private SubscriptionStatusDto MapSubscriptionStatus(Subscription subscription, DateOnly today, bool isVip = false)
     {
         var snapshot = subscription.GetStatusSnapshot(_subscriptionOptions.SuspensionPeriodDays, today);
 
@@ -101,6 +102,7 @@ public class GetAllTenantsQueryHandler(
             },
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
+            IsVip = isVip,
         };
     }
 

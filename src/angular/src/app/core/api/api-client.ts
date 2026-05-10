@@ -475,12 +475,14 @@ export interface IProductsClient {
      * @param categoryId (optional) 
      * @param storeId (optional) 
      * @param state (optional) 
+     * @param soldPrice (optional) 
+     * @param soldCurrencyCode (optional) 
      * @param isPublic (optional) 
      * @param customBarcode (optional) 
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -502,6 +504,8 @@ export interface IProductsClient {
      * @param categoryId (optional) 
      * @param storeId (optional) 
      * @param state (optional) 
+     * @param soldPrice (optional) 
+     * @param soldCurrencyCode (optional) 
      * @param isPublic (optional) 
      * @param customBarcode (optional) 
      * @param newImages (optional) 
@@ -509,7 +513,7 @@ export interface IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
     /**
      * Move product to trash (soft delete)
      * @return No Content
@@ -825,12 +829,14 @@ export class ProductsClient implements IProductsClient {
      * @param categoryId (optional) 
      * @param storeId (optional) 
      * @param state (optional) 
+     * @param soldPrice (optional) 
+     * @param soldCurrencyCode (optional) 
      * @param isPublic (optional) 
      * @param customBarcode (optional) 
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -875,6 +881,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'state' cannot be null.");
         else if (state !== undefined)
             content_ += encodeURIComponent("state") + "=" + encodeURIComponent("" + state) + "&";
+        if (soldPrice !== undefined)
+            content_ += encodeURIComponent("soldPrice") + "=" + encodeURIComponent("" + soldPrice) + "&";
+        if (soldCurrencyCode !== undefined)
+            content_ += encodeURIComponent("soldCurrencyCode") + "=" + encodeURIComponent("" + soldCurrencyCode) + "&";
         if (isPublic === null)
             throw new globalThis.Error("The parameter 'isPublic' cannot be null.");
         else if (isPublic !== undefined)
@@ -1042,6 +1052,8 @@ export class ProductsClient implements IProductsClient {
      * @param categoryId (optional) 
      * @param storeId (optional) 
      * @param state (optional) 
+     * @param soldPrice (optional) 
+     * @param soldCurrencyCode (optional) 
      * @param isPublic (optional) 
      * @param customBarcode (optional) 
      * @param newImages (optional) 
@@ -1049,7 +1061,7 @@ export class ProductsClient implements IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -1099,6 +1111,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'state' cannot be null.");
         else if (state !== undefined)
             content_ += encodeURIComponent("state") + "=" + encodeURIComponent("" + state) + "&";
+        if (soldPrice !== undefined)
+            content_ += encodeURIComponent("soldPrice") + "=" + encodeURIComponent("" + soldPrice) + "&";
+        if (soldCurrencyCode !== undefined)
+            content_ += encodeURIComponent("soldCurrencyCode") + "=" + encodeURIComponent("" + soldCurrencyCode) + "&";
         if (isPublic === null)
             throw new globalThis.Error("The parameter 'isPublic' cannot be null.");
         else if (isPublic !== undefined)
@@ -6649,6 +6665,11 @@ export interface ITenantsClient {
      * @return No Content
      */
     deleteTenant(id: number): Observable<void>;
+    /**
+     * Set tenant VIP status
+     * @return No Content
+     */
+    setTenantVip(id: number, body: SetTenantVipCommand): Observable<void>;
 }
 
 @Injectable({
@@ -6978,6 +6999,82 @@ export class TenantsClient implements ITenantsClient {
         }
         return _observableOf(null as any);
     }
+
+    /**
+     * Set tenant VIP status
+     * @return No Content
+     */
+    setTenantVip(id: number, body: SetTenantVipCommand, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/Tenants/{id}/vip";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+            })
+        };
+
+        return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processSetTenantVip(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processSetTenantVip(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processSetTenantVip(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
 }
 
 export type AccessLevel = "Full" | "ReadOnly" | "PaymentOnly";
@@ -7080,6 +7177,8 @@ export interface CreateProductCommand {
     categoryId: number;
     storeId: number;
     state: ProductState;
+    soldPrice?: number | null;
+    soldCurrencyCode?: DisplayCurrency | null;
     isPublic: boolean;
     customBarcode?: string | null;
     images?: string[] | null;
@@ -7653,6 +7752,13 @@ export interface SetActiveRequest {
     [key: string]: any;
 }
 
+export interface SetTenantVipCommand {
+    tenantId: number;
+    isVip: boolean;
+
+    [key: string]: any;
+}
+
 export interface StoreDistributionDto {
     storeId: number;
     storeName: string;
@@ -7693,6 +7799,7 @@ export interface SubscriptionDetailDto {
     monthlyNet?: number | null;
     cancelAtPeriodEnd: boolean;
     cancellationReason?: string | null;
+    isVip: boolean;
 
     [key: string]: any;
 }
@@ -7737,6 +7844,7 @@ export interface SubscriptionStatusDto {
     plan?: PlanInfoDto | null;
     daysRemaining?: number | null;
     isTrial: boolean;
+    isVip: boolean;
 
     [key: string]: any;
 }
@@ -7758,6 +7866,7 @@ export interface TenantDto {
     created: string;
     storeCount: number;
     userCount: number;
+    isVip: boolean;
     subscription: SubscriptionStatusDto;
 
     [key: string]: any;
@@ -7840,6 +7949,8 @@ export interface UpdateProductCommand {
     categoryId: number;
     storeId: number;
     state: ProductState;
+    soldPrice?: number | null;
+    soldCurrencyCode?: DisplayCurrency | null;
     isPublic: boolean;
     customBarcode?: string | null;
     newImages?: string[] | null;

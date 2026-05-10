@@ -230,8 +230,9 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         if (currentPeriod is null)
             return Inactive(isTrial: false, currentPeriod: null);
 
-        // Non-trial unpaid periods are inactive (trial periods with Amount=0 are exempt)
-        if (!currentPeriod.IsTrial && currentPeriod.Payments.Count == 0)
+        // Non-trial unpaid periods are inactive.
+        // Zero-amount (free/promo) periods are exempt — no payment is ever required.
+        if (!currentPeriod.IsTrial && currentPeriod.Amount > 0 && currentPeriod.Payments.Count == 0)
             return Inactive(isTrial: false, currentPeriod);
 
         // Trials expire immediately at PeriodEnd — no grace or suspension window

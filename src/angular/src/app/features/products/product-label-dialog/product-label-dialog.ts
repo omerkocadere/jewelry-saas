@@ -53,6 +53,9 @@ export class ProductLabelDialog {
     stream: () => this.settingsClient.getSettings(),
   });
   readonly labelDefaultsLoading = computed(() => this.labelDefaultsResource.isLoading());
+  readonly labelDefaults = computed(() =>
+    this.labelDefaultsResource.hasValue() ? this.labelDefaultsResource.value() : null,
+  );
 
   readonly labelTypeOptions = computed<{ label: string; value: LabelType }[]>(() => [
     { label: this.t('labels.typeFlag'), value: 'Flag' },
@@ -70,7 +73,7 @@ export class ProductLabelDialog {
     toObservable(this.visible)
       .pipe(filter(Boolean), takeUntilDestroyed())
       .subscribe(() => {
-        const defaults = this.labelDefaultsResource.value();
+        const defaults = this.labelDefaults();
         this.selectedLabelType.set(defaults?.defaultLabelType ?? 'Flag');
         this.selectedSheetSize.set(defaults?.defaultLabelSheetSize ?? 'None');
         // detect() sets status='checking' synchronously before its first await, so the
@@ -162,11 +165,13 @@ export class ProductLabelDialog {
       .subscribe({
         next: () => {
           this.toastHelper.success(this.t('labels.defaultsSaved'));
-          this.labelDefaultsResource.value.update((s) => ({
-            ...s!,
-            defaultLabelType: savedType,
-            defaultLabelSheetSize: savedSize,
-          }));
+          if (this.labelDefaultsResource.hasValue()) {
+            this.labelDefaultsResource.value.update((s) => ({
+              ...s!,
+              defaultLabelType: savedType,
+              defaultLabelSheetSize: savedSize,
+            }));
+          }
           this.savingDefaults.set(false);
         },
         error: () => this.savingDefaults.set(false),

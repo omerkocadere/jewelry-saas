@@ -17,9 +17,11 @@ import {
   CreateSubscriptionCommand,
   PaymentMethod,
   RecordPaymentCommand,
+  SetTenantVipCommand,
   SubscriptionPlanDto,
   SubscriptionPlansClient,
   SubscriptionsClient,
+  TenantsClient,
   UndoCancellationCommand,
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
@@ -43,6 +45,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
+import { TooltipModule } from 'primeng/tooltip';
 import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
 import {
   getAccessLevelDisplay,
@@ -87,6 +90,7 @@ import {
     UsageIndicator,
     PageHeaderComponent,
     DialogHeaderComponent,
+    TooltipModule,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
@@ -94,6 +98,7 @@ import {
 export class SubscriptionView {
   private readonly client = inject(SubscriptionsClient);
   private readonly plansClient = inject(SubscriptionPlansClient);
+  private readonly tenantsClient = inject(TenantsClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -103,6 +108,8 @@ export class SubscriptionView {
 
   isModal = input<boolean>(false);
   tenantId = input<number | undefined>(undefined); // Required for modal mode, auto-derived for page mode
+  protected readonly currentIsVip = computed(() => this.subscription()?.isVip ?? false);
+  protected readonly isVipLoading = signal(false);
   visible = model<boolean>(false); // For modal mode
   succeeded = output<void>();
 
@@ -624,5 +631,28 @@ export class SubscriptionView {
         this.succeeded.emit();
       },
     });
+  }
+
+  toggleVip(): void {
+    const tenantId = this.tenantId();
+    if (tenantId == null) return;
+
+    const newIsVip = !this.currentIsVip();
+    const command: SetTenantVipCommand = { tenantId, isVip: newIsVip };
+
+    this.isVipLoading.set(true);
+    this.tenantsClient
+      .setTenantVip(tenantId, command)
+      .pipe(finalize(() => this.isVipLoading.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageHelper.success(
+            this.t(newIsVip ? 'tenantList.vipSetSuccess' : 'tenantList.vipRemovedSuccess'),
+          );
+          this.subscriptionResource.reload();
+          this.succeeded.emit();
+        },
+        error: () => this.messageHelper.error(this.t('tenantList.vipToggleError')),
+      });
   }
 }

@@ -4,6 +4,7 @@ using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;
 using KuyumSmart.Application.Tenants.Search;
+using KuyumSmart.Application.Tenants.SetVip;
 using KuyumSmart.Application.Tenants.Update;
 using Microsoft.AspNetCore.Mvc;
 
@@ -44,6 +45,16 @@ public class Tenants : EndpointGroupBase
             .WithDescription("Soft-deletes a tenant and all related data (users, stores, products). SuperAdmin only.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
+
+        groupBuilder
+            .MapPut(SetTenantVip, "{id:int}/vip")
+            .WithSummary("Set tenant VIP status")
+            .WithDescription(
+                "Grants or revokes VIP status for a tenant. VIP tenants bypass all subscription enforcement "
+                    + "and receive full access regardless of their subscription state. SuperAdmin only."
+            )
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ProblemDetails>(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> GetAllTenants(ISender sender, [AsParameters] GetAllTenantsQuery query)
@@ -72,6 +83,12 @@ public class Tenants : EndpointGroupBase
     private static async Task<IResult> DeleteTenant(ISender sender, int id)
     {
         var result = await sender.Send(new DeleteTenantCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> SetTenantVip(ISender sender, int id, [FromBody] SetTenantVipCommand command)
+    {
+        var result = await sender.Send(command with { TenantId = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

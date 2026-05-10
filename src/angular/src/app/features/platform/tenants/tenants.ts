@@ -9,7 +9,7 @@ import {
   TenantsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services';
+import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
@@ -19,7 +19,7 @@ import {
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
 import { UserManagement } from '@features/admin/user-management/user-management';
-import { PageHeaderComponent, FilterPanel } from '@shared/ui';
+import { FilterPanel, PageHeaderComponent } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -62,6 +62,7 @@ export class Tenants implements OnInit {
   private readonly api = inject(TenantsClient);
   private readonly plansClient = inject(SubscriptionPlansClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
+  private readonly toast = inject(ToastHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
   protected readonly t = injectT();
 
@@ -149,6 +150,18 @@ export class Tenants implements OnInit {
       header: this.t('tenantList.deleteHeader'),
       message: this.t('tenantList.deleteConfirm', { name: tenant.name }),
       onSuccess: () => this.tenantsTable.reload(),
+    });
+  }
+
+  toggleVip(tenant: TenantDto): void {
+    const newIsVip = !tenant.isVip;
+    this.api.setTenantVip(tenant.id, { tenantId: tenant.id, isVip: newIsVip }).subscribe({
+      next: () => {
+        tenant.isVip = newIsVip;
+        this.toast.success(
+          this.t(newIsVip ? 'tenantList.vipSetSuccess' : 'tenantList.vipRemovedSuccess'),
+        );
+      },
     });
   }
 }
