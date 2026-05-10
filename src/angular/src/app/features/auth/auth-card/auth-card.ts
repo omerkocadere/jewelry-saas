@@ -39,6 +39,8 @@ export class AuthCard {
     'authPage.panelFeature1',
     'authPage.panelFeature2',
     'authPage.panelFeature3',
+    'authPage.panelFeature4',
+    'authPage.panelFeature5',
   ];
 
   switchLanguage(lang: SupportedLang): void {
