@@ -16,7 +16,7 @@
     styleClass="product-detail-drawer"
     [pt]="{
       root: { style: { borderRight: 'none', boxShadow: 'none' } },
-      header: { class: 'h-8 xl:h-10 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
+      header: { class: 'h-16 xl:h-12 bg-surface-0 dark:bg-surface-950 shrink-0 border-none' },
       title: { class: 'flex-1 flex' },
       content: {
         class: 'p-0 flex flex-col min-h-0 overflow-hidden bg-surface-0 dark:bg-surface-950',
@@ -44,7 +44,7 @@
 <!-- Page-mode shell: wraps shared templates and adds the navigation close button -->
 <ng-template #shellContent>
   <div class="flex flex-col h-full bg-surface-0 dark:bg-surface-950 overflow-hidden">
-    <header class="flex items-center px-6 h-10 lg:h-10 xl:h-18">
+    <header class="flex items-center h-16 xl:h-12">
       <ng-container *ngTemplateOutlet="headerActions" />
       <!-- Close: page mode only — drawer uses PrimeNG's native X button -->
       <p-button
@@ -87,7 +87,7 @@
       >KUYUMSMART</span
     >
   </button>
-  <div class="flex items-center gap-1">
+  <div class="flex items-center gap-0 xl:gap-1">
     <p-button
       icon="pi pi-home"
       variant="text"
@@ -124,8 +124,23 @@
 <!-- Shared: gold store divider + scrollable product content -->
 <ng-template #mainContent>
   <!-- Tenant identity strip -->
-  <div class="shrink-0 h-8 flex items-center justify-center bg-primary-500 dark:bg-primary-600">
-    <span class="text-2xl text-white tracking-[0.3em] uppercase font-medium truncate leading-none">
+  <div
+    class="shrink-0 h-8 flex items-center justify-center bg-primary-500 dark:bg-primary-600 relative overflow-hidden"
+  >
+    <!-- Spotlight: bright centre, soft shadow on edges -->
+    <div
+      class="absolute inset-0 pointer-events-none"
+      style="
+        background: radial-gradient(
+          ellipse 55% 130% at 50% 50%,
+          rgba(255, 255, 255, 0.26) 0%,
+          rgba(255, 255, 255, 0.06) 45%,
+          transparent 60%,
+          rgba(0, 0, 0, 0.2) 100%
+        );
+      "
+    ></div>
+    <span class="relative text-2xl tracking-[0.3em] uppercase truncate leading-none">
       {{ product()?.tenantName }}
     </span>
   </div>

@@ -81,7 +81,14 @@ public partial class S3ImageService(
                 return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
             }
 
-            // 4. Strip all embedded metadata (privacy: removes GPS, camera info, author data, IPTC copyright fields; also reduces file size)
+            // 4. Apply EXIF orientation to pixel data before stripping metadata.
+            // Mobile cameras store images in the sensor's native orientation and encode the
+            // correct viewing rotation in the EXIF Orientation tag. Without AutoOrient() the
+            // rotation is baked into the metadata — stripping EXIF first discards it, causing
+            // the stored image to appear 90° (or 180°) rotated when displayed.
+            image.Mutate(x => x.AutoOrient());
+
+            // Strip all embedded metadata (privacy: removes GPS, camera info, author data, IPTC copyright fields; also reduces file size)
             image.Metadata.ExifProfile = null;
             image.Metadata.XmpProfile = null;
             image.Metadata.IccProfile = null;
