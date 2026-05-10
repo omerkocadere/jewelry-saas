@@ -42,7 +42,7 @@
 
       <!-- Deviation Percent -->
       @let devPct = data().deviationPercent;
-      @if (devPct != null) {
+      @if (devPct !== null && devPct !== undefined) {
         <div class="flex items-center justify-between text-slate-600">
           <span class="font-medium flex items-center gap-1">
             <i class="pi pi-chart-bar text-xs"></i>

@@ -19,6 +19,7 @@ import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 
 @Component({
   selector: 'app-mark-as-sold-dialog',
@@ -28,6 +29,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
     ReactiveFormsModule,
     ButtonModule,
     InputNumberModule,
+    InputNumberLocaleDirective,
     SelectButtonModule,
     FloatLabelModule,
   ],

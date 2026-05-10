@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { injectT } from '@core/i18n';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { AuthService, ImpersonationService } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { SubscriptionNotificationsComponent } from '@core/components/subscription-notifications/subscription-notifications';
+import { injectT } from '@core/i18n';
 import { NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
 import { ErrorStore } from '@core/ui/error.store';
 import { MenuItem } from 'primeng/api';
@@ -15,7 +15,9 @@ import { MenuModule } from 'primeng/menu';
 import { Ripple } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter } from 'rxjs';
+import { DesktopNavMenuComponent } from './desktop-nav-menu';
 import { getMenuItems, NavMenuItem } from './menu-items';
+import { MobileNavMenuComponent } from './mobile-nav-menu';
 
 /**
  * AppShellComponent — Root layout for all authenticated routes.
@@ -46,12 +48,12 @@ import { getMenuItems, NavMenuItem } from './menu-items';
     DrawerModule,
     ButtonModule,
     MenuModule,
-    RouterLink,
-    RouterLinkActive,
     Ripple,
     SubscriptionNotificationsComponent,
     SubscriptionBanner,
     TooltipModule,
+    MobileNavMenuComponent,
+    DesktopNavMenuComponent,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',

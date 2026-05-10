@@ -32,13 +32,22 @@ export const DevLogger = {
     console.groupEnd();
   },
 
-  logResponse: (id: string, duration: number, res?: HttpResponse<unknown>, err?: any) => {
+  logResponse: (
+    id: string,
+    duration: number,
+    res?: HttpResponse<unknown>,
+    err?: HttpErrorResponse,
+  ) => {
     const icon = err ? '❌ Err' : '✅ Res';
     const status = err ? err.status : res?.status;
     const data = err ? err.error || err.message : res?.body;
 
     console.groupCollapsed(`${icon} [${id}] ${status} (${duration}ms)`);
-    err ? console.error(data) : console.log(data);
+    if (err) {
+      console.error(data);
+    } else {
+      console.log(data);
+    }
     console.groupEnd();
   },
 };

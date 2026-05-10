@@ -10,12 +10,13 @@ import { TableState } from '@core/ui';
  * <p-table [tableState]="productsTable" ...>
  */
 @Directive({
-  selector: 'p-table[tableState]',
+  selector: 'p-table[appTableState]',
 })
 export class TableStateDirective implements AfterViewInit {
   private readonly table = inject(Table);
 
-  @Input() tableState!: TableState<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  @Input('appTableState') tableState!: TableState<any>;
 
   ngAfterViewInit(): void {
     if (this.tableState) {

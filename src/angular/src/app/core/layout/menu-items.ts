@@ -11,6 +11,15 @@ export interface NavMenuItem {
   expanded?: boolean; // For parent items collapse state
   /** Stable key for tracking expanded state (must not change with language). */
   key?: string;
+  /** When true the item is rendered as non-clickable with a "coming soon" badge. */
+  disabled?: boolean;
+}
+
+export const NAV_ACTIVE_CLASS =
+  'bg-surface-100 text-primary-800 font-bold relative after:absolute after:inset-y-1.5 after:left-0 after:w-1 after:bg-primary-600 after:rounded-r-md';
+
+export function isNavItemExpanded(item: NavMenuItem, expandedItems: Set<string>): boolean {
+  return item.key !== undefined && expandedItems.has(item.key);
 }
 
 /**
@@ -62,6 +71,24 @@ export function getMenuItems(
       description: t('nav.desc.inventory'),
       routerLink: '/inventory',
     });
+  }
+
+  // Coming-soon features — visible but disabled for all tenant users
+  if (session.isTenantAdmin()) {
+    items.push(
+      {
+        label: t('nav.eInvoice'),
+        icon: 'pi pi-file-edit',
+        description: t('nav.desc.eInvoice'),
+        disabled: true,
+      },
+      {
+        label: t('nav.eCommerce'),
+        icon: 'pi pi-shopping-cart',
+        description: t('nav.desc.eCommerce'),
+        disabled: true,
+      },
+    );
   }
 
   // Tenant Management menu for Admin role (with nested children)

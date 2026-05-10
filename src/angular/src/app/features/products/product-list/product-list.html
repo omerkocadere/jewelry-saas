@@ -309,7 +309,7 @@
   @if (!hasNoStores() && mode === 'table') {
     <p-card>
       <p-table
-        [tableState]="productsTable"
+        [appTableState]="productsTable"
         [value]="items"
         [(selection)]="selectedProducts"
         [lazy]="true"

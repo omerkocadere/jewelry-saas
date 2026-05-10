@@ -78,7 +78,7 @@ export class App {
         filter((event) => event instanceof NavigationStart),
         takeUntilDestroyed(),
       )
-      .subscribe((event) => {
+      .subscribe(() => {
         this.errorStore.clearErrors();
         // Optionally, you can also close the dialog:
         this.globalDialogHelper.close();
