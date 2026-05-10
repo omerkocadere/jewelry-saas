@@ -6,7 +6,8 @@
 #   -NonInteractive  Suppress all Read-Host pauses (for CI/CD or automated invocation)
 
 param (
-    [switch]$NonInteractive
+    [switch]$NonInteractive,
+    [string]$OutputPath = ""
 )
 
 function Log {
@@ -26,7 +27,7 @@ function Fail {
 
 $scriptDir   = $PSScriptRoot
 $angularPath = Join-Path $scriptDir "angular"
-$outputPath  = Join-Path $scriptDir "publish"
+$outputPath  = if ($OutputPath) { $OutputPath } else { Join-Path ([Environment]::GetFolderPath("Desktop")) "KuyumSmart-publish" }
 $startTime   = Get-Date
 
 # ── Step 1: Angular build ────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ Log "Angular build complete. Output: backend/Api/wwwroot"
 Log "Publishing .NET API (Release)..."
 Push-Location $scriptDir
 
-dotnet publish backend/Api --configuration Release --output publish
+dotnet publish backend/Api --configuration Release --output $outputPath
 if ($LASTEXITCODE -ne 0) { Fail ".NET publish failed." }
 
 Pop-Location
