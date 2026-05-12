@@ -134,7 +134,12 @@
       </ng-template>
 
       <ng-template pTemplate="body" let-product>
-        <tr>
+        <tr
+          class="cursor-pointer"
+          (click)="openDetail(product)"
+          (keydown.enter)="openDetail(product)"
+          tabindex="0"
+        >
           @if (sessionStore.isAnyAdmin()) {
             <td>
               <p-tableCheckbox [value]="product" />
@@ -167,7 +172,11 @@
             <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity">
             </p-tag>
           </td>
-          <td class="text-center">
+          <td
+            class="text-center"
+            (click)="$event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+          >
             <div class="flex justify-center gap-2">
               @if (sessionStore.isAnyAdmin() && product.canRestore) {
                 <p-button
@@ -212,3 +221,9 @@
     </p-table>
   </p-card>
 </div>
+<!-- Product Detail Drawer -->
+<app-product-detail
+  [productId]="selectedProductId()"
+  [drawerMode]="true"
+  [(visible)]="detailDrawerVisible"
+/>

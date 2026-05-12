@@ -59,10 +59,16 @@ public static class KuyumSmartTelemetry
             description: "Total number of subscriptions scheduled for cancellation."
         );
 
-        public static readonly Counter<int> LabelsGenerated = Meter.CreateCounter<int>(
-            name: "kuyumsmart.labels.generated",
+        public static readonly Counter<int> PdfLabelsGenerated = Meter.CreateCounter<int>(
+            name: "kuyumsmart.labels.pdf.generated",
             unit: "{label}",
-            description: "Total number of product labels generated."
+            description: "Total number of PDF product labels generated."
+        );
+
+        public static readonly Counter<int> ZplLabelsGenerated = Meter.CreateCounter<int>(
+            name: "kuyumsmart.labels.zpl.generated",
+            unit: "{label}",
+            description: "Total number of ZPL product labels generated for direct Zebra printer output."
         );
 
         /// <summary>

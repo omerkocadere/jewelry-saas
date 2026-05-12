@@ -1,0 +1,17 @@
+info:
+  name: GetProductByShortCode Copy
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: http://localhost:5122/api/products/short/pnyndf
+  auth:
+    type: bearer
+    token: CfDJ8KD-UzdwQ75DugbxmDydydzJSv3m_kBb_ndl1-5grdiObJz11F5YDi9DPF6sHJt4QRAC9AFGmH_V2FEfiulhifiip9TqgTqMRX-y6d-upBBI2oYgIUYmSY4ZgbEjVv4ORQxZ-Q9rqLSpQG2XkfV8d4RVVLHZQ7V8Ob9rNVnp_4AX2TGFwFCj7bFtBfhsFs712t4QdAS4AfRMoNurlRMpVpl5wDIRhxH9njKvAgocny7QDzJUNDnAvOyyt_9S0Vmq5HMQ2K0iTqqs7k_QJEXq6_gGr_5176Hpjbksz_g5NYJvlPPJ_izZvpc-9yPFsCMq_yvrqzNoTa3fxUKUpFMndmHP6sScQ-dXvLQLFgarY3yNjUMq5x-YoLIeefQiwyQces9fgjyWXLGKlU5x5KuK1gONslR8tUaOaMVwfFT35q-7quq0c2KMw7fPfDpw-pWH_91qjsZtKUqHxAfaBN1DkNL_HQjGumwe-4kcq1FDxQGs_yOA03-o7Wbx9hCZHRGIimfwAPgMMI-l5LuPAzLqda3Gmc8UgN3KoQeVqJRIjIE505KS1TY_dXqkr3GeBlL5pVNoTsYNa42HFdGJxv5Ddt2eo_r0T1A8TvKvtRZP2CjIva4lCOOqlq9cvp2BTFYpZzO9Cs33v-ECz0w8b7asKDrK1ehjyMv7uYk5TC6I7wiaT4h6xmLkXqVjm64LTF7iujmzIR0WPwwC9pfs9QB18Rhk4kwY7BGFCRr874c0rYvU4gCbmBCWcf4uv9S1BmjhI4jHPP3xgUvWo24Rwq0hhV437rNNl9pgOcgt8XKbpCpB
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

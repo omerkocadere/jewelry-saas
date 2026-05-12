@@ -1,0 +1,28 @@
+info:
+  name: Register
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:5122/api/Users/register
+  body:
+    type: json
+    data: "{\r
+
+      \    \"storeName\": \"qwe\",\r
+
+      \    \"email\": \"\",\r
+
+      \    \"password\": \"Asd123!!\",\r
+
+      \    \"confirmPassword\": \"Asd123!!\"\r
+
+      }"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -68,7 +68,7 @@
     </div>
 
     <!-- Filter bar -->
-    <app-filter-panel [filterForm]="filterForm" (clearFilters)="productsTable.reset()">
+    <app-filter-panel>
       <div class="flex flex-wrap items-end gap-3" [formGroup]="filterForm">
         <div class="flex flex-col gap-1">
           <label for="filterCategoryName" class="text-sm font-medium text-surface-600">{{
@@ -184,8 +184,10 @@
                   <p-sortIcon field="storeName" />
                 </div>
               </th>
-              <th scope="col" pSortableColumn="state">
-                <div class="flex items-center gap-2">
+            }
+            @if (showStateColumn()) {
+              <th scope="col" pSortableColumn="state" class="text-center">
+                <div class="flex items-center justify-center gap-2">
                   {{ t('inventory.col.currentState') }}
                   <p-sortIcon field="state" />
                 </div>
@@ -195,8 +197,8 @@
         </ng-template>
         <ng-template #body let-p>
           <tr
-            (click)="openDetail(p.shortCode)"
-            (keydown.enter)="openDetail(p.shortCode)"
+            (click)="openDetail(p.id)"
+            (keydown.enter)="openDetail(p.id)"
             tabindex="0"
             class="cursor-pointer"
           >
@@ -241,7 +243,9 @@
             <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
             @if (isSurplusView()) {
               <td>{{ p.storeName }}</td>
-              <td>
+            }
+            @if (showStateColumn()) {
+              <td class="text-center">
                 <p-tag [value]="stateLabel(t, p.state)" [severity]="stateSeverity(p.state)" />
               </td>
             }
@@ -249,7 +253,7 @@
         </ng-template>
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="isSurplusView() ? 9 : 7" class="text-center py-6 text-surface-500">
+            <td [attr.colspan]="isSurplusView() ? 9 : showStateColumn() ? 8 : 7" class="text-center py-6 text-surface-500">
               @switch (activeScanType()) {
                 @case ('Found') {
                   {{ t('inventory.report.emptyFound') }}
@@ -271,7 +275,7 @@
 
 <!-- Product Detail Drawer -->
 <app-product-detail
-  [shortCode]="selectedCode()"
+  [productId]="selectedProductId()"
   [drawerMode]="true"
   [(visible)]="detailDrawerVisible"
 />

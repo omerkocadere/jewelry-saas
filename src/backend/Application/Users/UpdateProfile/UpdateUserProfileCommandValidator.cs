@@ -10,11 +10,7 @@ public class UpdateUserProfileCommandValidator : AbstractValidator<UpdateUserPro
 
         RuleFor(x => x.PhoneNumber).MaximumLength(15).WithName(localizer["PropertyName.PhoneNumber"]);
 
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(50)
-            .WithName(localizer["PropertyName.Email"]);
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(50).WithName(localizer["PropertyName.Email"]);
 
         RuleFor(x => x.PreferredLanguage)
             .Must(lang => LanguageCodes.All.Contains(lang))

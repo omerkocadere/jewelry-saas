@@ -94,7 +94,7 @@ export class PlatformUserManagement implements OnInit {
   );
 
   ngOnInit(): void {
-    this.usersTable.withFilter(this.filterForm).connectSource((f, args) => {
+    this.usersTable.withFilter(this.filterForm, { minLength: 2 }).connectSource((f, args) => {
       return this.usersClient.getAllUsers(
         f.firstName,
         f.lastName,

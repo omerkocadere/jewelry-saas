@@ -15,4 +15,5 @@ public class DeletedProductDto
     public string? MainImageUrl { get; set; }
     public string StoreName { get; set; } = string.Empty;
     public DateTimeOffset TrashedAt { get; set; }
+    public string? ShortCode { get; set; }
 }

@@ -3,11 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Common;
 
-/// <summary>
-/// Last-resort safety net for truly unhandled exceptions (HTTP 500).
-/// Domain outcomes (NotFound, Forbidden, Conflict, etc.) are handled via the Result pattern
-/// and never reach this handler.
-/// </summary>
+// Last-resort safety net for truly unhandled exceptions (HTTP 500).
+// Domain outcomes (NotFound, Forbidden, Conflict, etc.) are handled via the Result pattern
+// and never reach this handler.
 public sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger,
@@ -22,13 +20,18 @@ public sealed partial class GlobalExceptionHandler(
     {
         var path = httpContext.Request.Path;
         var traceId = httpContext.TraceIdentifier;
-
-        LogUnhandledException(exception, exception.GetType().Name, path, traceId);
-
-        // Never leak internal exception messages in production.
-        var detail = env.IsDevelopment() ? exception.ToString() : "An unexpected error occurred.";
-
         httpContext.Response.Headers["X-Trace-Id"] = traceId;
+
+        // BadHttpRequestException already carries the correct status code (e.g. 400).
+        var statusCode = exception is BadHttpRequestException bad
+            ? bad.StatusCode
+            : StatusCodes.Status500InternalServerError;
+
+        // 4xx errors are client mistakes — don't pollute server error logs.
+        if (statusCode >= StatusCodes.Status500InternalServerError)
+            LogUnhandledException(exception, exception.GetType().Name, path, traceId);
+
+        var detail = env.IsDevelopment() ? exception.ToString() : null;
 
         return await problemDetailsService.TryWriteAsync(
             new ProblemDetailsContext
@@ -37,7 +40,7 @@ public sealed partial class GlobalExceptionHandler(
                 Exception = exception,
                 ProblemDetails = new ProblemDetails
                 {
-                    Status = StatusCodes.Status500InternalServerError,
+                    Status = statusCode,
                     Detail = detail,
                     Extensions = { ["traceId"] = traceId },
                 },

@@ -107,6 +107,8 @@
   "PropertyName.NewPassword": "New Password",
   "PropertyName.PreferredLanguage": "Preferred Language",
   "PropertyName.PreferredCurrency": "Display Currency",
+  "PropertyName.LabelType": "Label Type",
+  "PropertyName.SheetSize": "Sheet Size",
   "PropertyName.DefaultLabelType": "Default Label Type",
   "PropertyName.DefaultLabelSheetSize": "Default Sheet Size",
   "PropertyName.Code": "Product Code",
@@ -171,6 +173,8 @@
   "Validation.SoldCurrencyCode.Required": "A valid sale currency must be selected (TRY, USD or EUR).",
   "Validation.SearchTerm.MinLength": "Search term must be at least {0} characters.",
   "Validation.SearchTerm.MaxLength": "Search term may not exceed {0} characters.",
+  "Validation.Code.MinLength": "Product code must be at least {0} characters.",
+  "Validation.Code.MaxLength": "Product code may not exceed {0} characters.",
   "Validation.Password.Required": "Password is required.",
   "Validation.Password.MinLength": "Password must be at least {0} characters.",
   "Validation.Product.State.Invalid": "Invalid product status.",
@@ -183,6 +187,7 @@
   "Validation.Product.Images.TotalMaxCount": "Total image count (existing + new) cannot exceed {0}.",
   "Validation.BulkMove.TooManyIds": "Cannot move more than {0} products at once.",
   "Validation.BulkDelete.TooManyIds": "Cannot delete more than {0} products at once.",
+  "Validation.Enum.Invalid": "A valid value must be selected.",
   "Validation.ProductIds.Duplicate": "Duplicate product IDs are not allowed.",
 
   "Identity.DuplicateEmail": "Email '{0}' is already taken.",
@@ -236,6 +241,7 @@
   "Label.Generate.EmptyArray": "Product array cannot be empty.",
   "Label.Generate.Failed": "Label generation failed. Please try again.",
   "Label.Zpl.ProductIds.MaxCount": "Cannot generate ZPL labels for more than {0} products per request.",
+  "Label.Pdf.ProductIds.MaxCount": "Cannot generate PDF labels for more than {0} products per request.",
 
   "Product.Label.EpcTenantIdOverflow": "Tenant ID exceeds the EPC encoding limit. Please contact support.",
 

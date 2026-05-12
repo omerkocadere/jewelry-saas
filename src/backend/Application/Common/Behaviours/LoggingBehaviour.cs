@@ -25,18 +25,32 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
                 LogCompletedRequest(logger, requestName);
                 break;
             case { Error.ValidationErrors: not null }:
-                LogCompletedRequestWithValidationError(logger, requestName, result.Error.ValidationErrors.Count);
+                var fields = string.Join(
+                    ", ",
+                    result.Error.ValidationErrors.Select(e => $"{e.Key}: {string.Join("; ", e.Value)}")
+                );
+                LogCompletedRequestWithValidationError(
+                    logger,
+                    requestName,
+                    result.Error.ValidationErrors.Count,
+                    fields
+                );
                 break;
             case { Error.Type: ErrorType.Failure or ErrorType.ServiceUnavailable }:
                 LogCompletedRequestWithSystemError(
                     logger,
                     requestName,
                     result.Error.Code,
-                    result.Error.DeveloperMessage
+                    result.Error.ApplyArgs(result.Error.DeveloperMessage)
                 );
                 break;
             case { Error.Type: ErrorType.Forbidden }:
-                LogCompletedRequestForbidden(logger, requestName, result.Error.Code, result.Error.DeveloperMessage);
+                LogCompletedRequestForbidden(
+                    logger,
+                    requestName,
+                    result.Error.Code,
+                    result.Error.ApplyArgs(result.Error.DeveloperMessage)
+                );
                 break;
             default:
                 // Problem, NotFound, Conflict, Unauthorized — expected domain outcomes
@@ -44,7 +58,7 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
                     logger,
                     requestName,
                     result.Error.Code,
-                    result.Error.DeveloperMessage
+                    result.Error.ApplyArgs(result.Error.DeveloperMessage)
                 );
                 break;
         }
@@ -58,11 +72,15 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
     [LoggerMessage(LogLevel.Debug, "Completed request {RequestName}")]
     private static partial void LogCompletedRequest(ILogger logger, string requestName);
 
-    [LoggerMessage(LogLevel.Information, "Completed request {RequestName} with {FieldCount} invalid field(s)")]
+    [LoggerMessage(
+        LogLevel.Information,
+        "Completed request {RequestName} with {FieldCount} invalid field(s): {Fields}"
+    )]
     private static partial void LogCompletedRequestWithValidationError(
         ILogger logger,
         string requestName,
-        int fieldCount
+        int fieldCount,
+        string fields
     );
 
     [LoggerMessage(LogLevel.Information, "Completed request {RequestName}: {ErrorCode} — {ErrorDescription}")]

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, linkedSignal, OnInit } from '@angular/core';
+import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -15,12 +15,14 @@ import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
 import { PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DrawerModule } from 'primeng/drawer';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
@@ -53,6 +55,8 @@ import { TooltipModule } from 'primeng/tooltip';
     TableStateDirective,
     TooltipModule,
     TenantAutocompleteComponent,
+    DrawerModule,
+    ProductDetail,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
@@ -91,6 +95,10 @@ export class ProductTrashComponent implements OnInit {
     return cols;
   });
 
+  // Detail drawer state
+  readonly detailDrawerVisible = signal(false);
+  readonly selectedProductId = signal<number | null>(null);
+
   // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
   // WritableSignal — PrimeNG [(selection)] can still write to it directly.
   readonly selectedProducts = linkedSignal<DeletedProductDto[], DeletedProductDto[]>({
@@ -106,6 +114,11 @@ export class ProductTrashComponent implements OnInit {
 
   clearFilters(): void {
     this.trashTable.reset();
+  }
+
+  openDetail(product: DeletedProductDto): void {
+    this.selectedProductId.set(product.id);
+    this.detailDrawerVisible.set(true);
   }
 
   backToProducts(): void {

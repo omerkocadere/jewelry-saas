@@ -73,6 +73,8 @@ export class ProductDetail {
    * NEVER writes to shortCode in any mode; TypeScript enforces this at compile time.
    */
   shortCode = input<string | null>(null);
+  /** When set, bypasses scanProduct and loads the product via the authenticated getProductById endpoint. */
+  productId = input<number | null>(null);
   visible = model<boolean>(true);
   drawerMode = input<boolean>(false);
   productSaved = output<void>();
@@ -103,8 +105,12 @@ export class ProductDetail {
    * was used here, which put the resource into an error state before any scan.
    */
   private readonly productResource = rxResource({
-    params: () => this.currentCode(),
-    stream: ({ params }) => (params ? this.client.scanProduct(params) : EMPTY),
+    params: () => ({ code: this.currentCode(), id: this.productId() }),
+    stream: ({ params }) => {
+      if (params.id) return this.client.getProductById(params.id);
+      if (params.code) return this.client.scanProduct(params.code);
+      return EMPTY;
+    },
   });
 
   constructor() {
@@ -205,7 +211,7 @@ export class ProductDetail {
     // No code yet — show the loading skeleton/placeholder. productResource returns EMPTY
     // (not throwError), so the resource itself stays in idle state; this guard prevents
     // viewState from falling through to 'error' before a product code is available.
-    if (!this.currentCode()) return 'loading';
+    if (!this.currentCode() && !this.productId()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';
     if (this.error()) return 'error';

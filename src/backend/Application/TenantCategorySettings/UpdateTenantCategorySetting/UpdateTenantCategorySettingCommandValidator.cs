@@ -14,6 +14,9 @@ public sealed class UpdateTenantCategorySettingCommandValidator : AbstractValida
             .WithMessage(localizer["Validation.ProfitMargin.Invalid"])
             .WithName(localizer["PropertyName.ProfitMargin"]);
 
-        RuleFor(x => x.DefaultPricingMode).IsInEnum().WithName(localizer["PropertyName.PricingMode"]);
+        RuleFor(x => x.DefaultPricingMode)
+            .IsInEnum()
+            .WithMessage(localizer["Validation.Enum.Invalid"])
+            .WithName(localizer["PropertyName.PricingMode"]);
     }
 }

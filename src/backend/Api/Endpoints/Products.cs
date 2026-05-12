@@ -7,7 +7,7 @@ using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
 using KuyumSmart.Application.Products.EmptyTrash;
-using KuyumSmart.Application.Products.GenerateProductLabels;
+using KuyumSmart.Application.Products.GenerateProductLabelsPdf;
 using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
@@ -242,7 +242,7 @@ public class Products : EndpointGroupBase
     [EndpointDescription(
         "Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf."
     )]
-    private static async Task<IResult> GenerateLabels(ISender sender, GenerateProductLabelsCommand command)
+    private static async Task<IResult> GenerateLabels(ISender sender, GenerateProductLabelsPdfCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(

@@ -15,6 +15,8 @@ namespace KuyumSmart.Application.Products.GetProducts;
 /// </remarks>
 public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<ProductSummaryDto>>
 {
+    /// <summary>Filters by product code (partial match against <c>Product.Code</c>).</summary>
+    public string? ProductCode { get; init; }
     public int? CategoryId { get; init; }
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
@@ -106,7 +108,7 @@ internal sealed class GetProductsQueryHandler(
             .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
             .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value)
-            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
+            .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
             .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
             .WhereIf(
                 request.MetalType,

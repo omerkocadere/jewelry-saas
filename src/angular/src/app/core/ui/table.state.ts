@@ -2,25 +2,23 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { PaginatedList } from '@core/models/common.model';
+import { isFilterValueActive } from '@core/utils/form.utils';
 import { PaginatorState } from 'primeng/paginator';
 import { Table, TableLazyLoadEvent } from 'primeng/table';
-import { debounceTime, distinctUntilChanged, Observable, of, skip, startWith } from 'rxjs';
-import { isFilterValueActive } from '@core/utils/form.utils';
+import { debounceTime, distinctUntilChanged, Observable, of } from 'rxjs';
 
 /**
- * Extracts the raw value type directly from the FormGroup's behavior.
- * - Handles nested FormGroups/FormArrays automatically.
- * - Converts `null` -> `undefined` for API compatibility.
+ * Strips `null` from a FormGroup's raw value type — backend criteria are typed
+ * with optional fields, not nullable ones, so NSwag-generated clients accept `T | undefined`.
  */
 type RawFormValue<T extends FormGroup> = ReturnType<T['getRawValue']>;
-
 export type FormCriteria<T extends FormGroup> = {
   [K in keyof RawFormValue<T>]: Exclude<RawFormValue<T>[K], null> | undefined;
 };
 
 /**
- * Pagination arguments tuple for backend API calls.
- * Backend uses [AsParameters] QueryParamsBase - accepts individual parameters.
+ * Pagination tuple spread as the trailing arguments of every paginated NSwag method
+ * (`QueryParamsBase` on the backend: `[page, pageSize, orderBy, searchTerm]`).
  */
 export type PaginationArgs = readonly [
   pageNumber: number,
@@ -29,67 +27,66 @@ export type PaginationArgs = readonly [
   searchTerm: string | undefined,
 ];
 
-/**
- * Filter configuration options
- */
 export interface FilterOptions {
-  /** Debounce time in milliseconds (default: 500) */
+  /** Debounce on form value changes. Default 500ms. */
   debounceMs?: number;
-  /** Minimum search term length before triggering API call (default: 2) */
-  minSearchLength?: number;
-  /** Form field name for search term (default: 'searchTerm') */
+  /** Form field name treated as the free-text search param. Default `'searchTerm'`. */
   searchFieldName?: string;
   /**
-   * Minimum character length for individual text criteria fields (not searchTerm).
-   * Any non-empty string criterion shorter than this value suppresses the request and shows a warning.
-   * Default: 2.
+   * Minimum text length before a request fires. When any string field is non-empty
+   * but shorter than this, the request is suppressed and `shortCriteriaWarning`
+   * flips on. Set to 0 to disable.
    */
-  minCriteriaLength?: number;
+  minLength?: number;
 }
 
-/**
- * Recursively converts null → undefined (NSwag compatibility).
- */
+const DEFAULTS: Required<FilterOptions> = {
+  debounceMs: 500,
+  searchFieldName: 'searchTerm',
+  minLength: 2,
+};
+
+/** Treat `null`, `undefined`, and `''` as the same "empty" so a typed-then-cleared field doesn't refetch. */
+function normalizeForCompare(v: unknown): unknown {
+  if (v === '' || v === null) return undefined;
+  if (Array.isArray(v)) return v.map(normalizeForCompare);
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    return Object.fromEntries(Object.entries(v).map(([k, val]) => [k, normalizeForCompare(val)]));
+  }
+  return v;
+}
+
+/** Deep equality with `null` / `''` normalization. */
+const deepEqual = (a: unknown, b: unknown) =>
+  JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
+
+/** Recursively converts `null` → `undefined` so criteria match NSwag's optional types. */
 function removeNulls<T>(obj: unknown): T {
   if (obj === null) return undefined as T;
   if (obj instanceof Date) return obj as T;
   if (typeof obj !== 'object' || obj === undefined) return obj as T;
   if (Array.isArray(obj)) return obj.map(removeNulls) as T;
-
-  const result: Record<string, unknown> = {};
-  for (const key in obj) {
-    if (Object.hasOwn(obj, key)) {
-      result[key] = removeNulls((obj as Record<string, unknown>)[key]);
-    }
+  const out: Record<string, unknown> = {};
+  for (const k in obj) {
+    if (Object.hasOwn(obj, k)) out[k] = removeNulls((obj as Record<string, unknown>)[k]);
   }
-  return result as T;
+  return out as T;
 }
 
 /**
- * Modern type-safe table state management for PrimeNG lazy tables.
+ * Lazy table state for PrimeNG: pagination, sorting, debounced filtering, caching.
  *
- * **Pattern**: Fluent API with automatic type inference via Proxy Object
- * **Best Practice**: Form → connectSource order for clean type flow
- * **No DI Issues**: Single instance, no context violations
+ * **Reactivity model:** every state signal feeds into one `rxResource`. A single
+ * `.set()` on any of them triggers exactly one API call — no manual `reload()`
+ * orchestration is needed. Angular batches concurrent signal writes.
  *
  * @example
- * export class ProductsComponent {
- *   readonly filterForm = this.fb.group({
- *     categoryId: [null as number | null],
- *     state: [null as ProductState | null],
- *   });
+ * readonly table = inject(TableState<ProductDto>);
  *
- *   readonly table = inject(TableState<ProductDto>);
- *
- *   ngOnInit() {
- *     this.table
- *       .withFilter(this.filterForm)
- *       .connectSource((f, args) => {
- *         return this.api.getProducts(
- *           f.categoryId, f.state, ...args
- *         );
- *       });
- *   }
+ * ngOnInit() {
+ *   this.table
+ *     .withFilter(this.filterForm, { minLength: 2 })
+ *     .connectSource((f, args) => this.api.getProducts(f.categoryId, ...args));
  * }
  */
 @Injectable()
@@ -100,278 +97,224 @@ export class TableState<TDto> {
   readonly pageSize = signal(10);
   readonly first = signal(0);
   readonly sortField = signal<string | undefined>(undefined);
-  readonly sortOrder = signal<number>(1);
+  readonly sortOrder = signal(1);
 
-  private filterForm?: FormGroup;
-  private filterOptions: FilterOptions = {
-    debounceMs: 500,
-    minSearchLength: 2,
-    searchFieldName: 'searchTerm',
-    minCriteriaLength: 2,
-  };
+  /** Set by `withFilter()`. Public so `FilterPanel` can subscribe via DI. */
+  filterForm?: FormGroup;
 
-  /** True when any text criteria field is non-empty but shorter than minCriteriaLength. */
+  /** Exposed for `FilterPanel` so it can apply the same `minLength` to the badge count. */
+  readonly minLengthValue = signal(DEFAULTS.minLength);
+
+  /** True when any text field is non-empty but shorter than `minLength`. */
   readonly shortCriteriaWarning = signal(false);
-  /** Configured minimum criteria length (default: 2). Reactive — safe to use in templates. */
-  readonly minCriteriaLengthValue = signal(2);
 
-  private apiFn?: (
-    criteria: unknown,
-    pagination: PaginationArgs,
-  ) => Observable<PaginatedList<TDto>>;
+  /** Number of filters applied to the API. Drives `FilterPanel`'s badge. */
+  readonly activeFilterCount = signal(0);
+
+  private opts = DEFAULTS;
   private tableRef?: Table;
-  private readonly reloadTrigger = signal(0);
   private defaultSortField?: string;
   private defaultSortOrder = 1;
+  private apiFn?: (criteria: unknown, p: PaginationArgs) => Observable<PaginatedList<TDto>>;
 
-  // rxResource for reactive data loading - Angular v21 best practice
-  private readonly dataResource = rxResource({
+  /**
+   * Drives `rxResource`. Deep equality is essential: `reset()` uses `emitEvent: true`
+   * so the badge updates immediately, then the debounce fires the same empty values
+   * 500ms later — deep equality short-circuits that into a no-op.
+   */
+  private readonly apiValues = signal<Record<string, unknown>>({}, { equal: deepEqual });
+
+  /** Incremented by `reload()` to force a refetch without changing form/pagination state. */
+  private readonly reloadTrigger = signal(0);
+
+  private readonly resource = rxResource({
     params: () => ({
       trigger: this.reloadTrigger(),
       page: this.page(),
       pageSize: this.pageSize(),
       sortField: this.sortField(),
       sortOrder: this.sortOrder(),
-      filterValues: this.filterForm?.getRawValue(),
+      values: this.apiValues(),
     }),
     stream: ({ params }) => {
-      if (!this.apiFn) {
-        return of({ items: [] as TDto[], totalCount: 0 });
-      }
+      if (!this.apiFn) return of({ items: [] as TDto[], totalCount: 0 });
 
-      // Get all form values and separate searchTerm from filter criteria
-      const searchFieldName = this.filterOptions.searchFieldName || 'searchTerm';
-      const formValues = params.filterValues || {};
-      const searchTerm = formValues[searchFieldName];
-      const criteriaValues = { ...formValues };
-      delete criteriaValues[searchFieldName];
-
-      // Minimum search length validation (configurable)
-      const minLength = this.filterOptions.minSearchLength ?? 2;
-      if (searchTerm && searchTerm.length > 0 && searchTerm.length < minLength) {
-        return of({ items: [] as TDto[], totalCount: 0 });
-      }
-
-      // Minimum criteria length: suppress request if any text filter value is too short
-      const minCriteriaLength = this.filterOptions.minCriteriaLength ?? 2;
-      const tooShort = Object.values(criteriaValues).some(
-        (v) => typeof v === 'string' && v.length > 0 && v.length < minCriteriaLength,
+      const searchTerm = params.values[this.opts.searchFieldName] as string | undefined;
+      const criteria = Object.fromEntries(
+        Object.entries(params.values).filter(([k]) => k !== this.opts.searchFieldName),
       );
-      if (tooShort) {
-        return of({ items: [] as TDto[], totalCount: 0 });
-      }
+      const direction = params.sortOrder === 1 ? 'asc' : 'desc';
+      const orderBy = params.sortField ? `${params.sortField} ${direction}` : undefined;
 
-      // Prepare filter criteria (categoryId, state, storeId, etc.) - excludes searchTerm
-      const criteria = removeNulls(criteriaValues);
-
-      // Prepare pagination tuple for spread operator
-      const sortDirection = params.sortOrder === 1 ? 'asc' : 'desc';
-      const orderBy = params.sortField ? `${params.sortField} ${sortDirection}` : undefined;
-
-      const pagination: PaginationArgs = [
+      return this.apiFn(removeNulls(criteria), [
         params.page,
         params.pageSize,
         orderBy,
         searchTerm || undefined,
-      ];
-
-      return this.apiFn(criteria, pagination);
+      ]);
     },
   });
 
-  // Computed signals from rxResource - NO manual subscriptions needed!
-  // hasValue() returns false when status is 'error' or value is undefined — safe to call .value() after.
+  // `hasValue()` guards against the brief error/undefined window so consumers never see `null`.
   readonly items = computed(() =>
-    this.dataResource.hasValue() ? (this.dataResource.value()?.items ?? []) : ([] as TDto[]),
+    this.resource.hasValue() ? (this.resource.value()?.items ?? []) : ([] as TDto[]),
   );
   readonly totalCount = computed(() =>
-    this.dataResource.hasValue() ? (this.dataResource.value()?.totalCount ?? 0) : 0,
+    this.resource.hasValue() ? (this.resource.value()?.totalCount ?? 0) : 0,
   );
   readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
-    if (this.dataResource.error()) return 'error';
-    if (this.dataResource.isLoading()) return 'loading';
-    return this.dataResource.value() ? 'success' : 'idle';
+    if (this.resource.error()) return 'error';
+    if (this.resource.isLoading()) return 'loading';
+    return this.resource.value() ? 'success' : 'idle';
   });
 
-  /**
-   * Connect API source WITHOUT a filter form.
-   * Useful for simple lists or dashboard tables.
-   *
-   * @example
-   * this.table.connectSource((args) => {
-   *   return this.api.getRecentProducts(...args);
-   * });
-   */
-  connectSource(factoryFn: (pagination: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
-    this.apiFn = (_, pagination) => factoryFn(pagination);
+  /** Wire a source without a filter form — simple lists, dashboard tables. */
+  connectSource(fn: (p: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
+    this.apiFn = (_, p) => fn(p);
     return this;
   }
 
   /**
-   * Fluent API: Attach filter form and chain to connectSource.
-   *
-   * @example
-   * this.table
-   *   .withFilter(this.filterForm, { minSearchLength: 3 })
-   *   .connectSource((f, args) => {
-   *     return this.api.getProducts(f.categoryId, ...args);
-   *   });
+   * Attach a filter form and chain `.connectSource()`. On each debounced change:
+   * if any string field is shorter than `minLength`, the request is suppressed and
+   * the existing list stays intact — `apiValues` is only written with applied values.
    */
   withFilter<TForm extends FormGroup>(form: TForm, options?: FilterOptions) {
     this.filterForm = form;
-    this.filterOptions = { ...this.filterOptions, ...options };
-    this.minCriteriaLengthValue.set(this.filterOptions.minCriteriaLength ?? 2);
-    this.setupFilterListener(this.filterOptions.debounceMs ?? 500);
+    this.opts = { ...DEFAULTS, ...options };
+    this.minLengthValue.set(this.opts.minLength);
+    this.apiValues.set(form.getRawValue());
+
+    form.valueChanges
+      .pipe(
+        debounceTime(this.opts.debounceMs),
+        distinctUntilChanged(deepEqual),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        const values = form.getRawValue();
+        this.activeFilterCount.set(this.countActive(values));
+
+        if (this.opts.minLength > 0) {
+          const tooShort = Object.values(values).some(
+            (v) => typeof v === 'string' && v.length > 0 && v.length < this.opts.minLength,
+          );
+          this.shortCriteriaWarning.set(tooShort);
+          if (tooShort) return; // apiValues untouched → list stays, no request fires
+        }
+
+        this.page.set(1);
+        this.first.set(0);
+        this.apiValues.set(values);
+      });
 
     return {
       connectSource: (
-        factoryFn: (
-          criteria: FormCriteria<TForm>,
-          pagination: PaginationArgs,
-        ) => Observable<PaginatedList<TDto>>,
+        fn: (criteria: FormCriteria<TForm>, p: PaginationArgs) => Observable<PaginatedList<TDto>>,
       ): TableState<TDto> => {
-        this.apiFn = (criteria, pagination) =>
-          factoryFn(criteria as FormCriteria<TForm>, pagination);
+        this.apiFn = (c, p) => fn(c as FormCriteria<TForm>, p);
         return this;
       },
     };
   }
 
-  /**
-   * Set initial page size.
-   */
   withPageSize(size: number): this {
     this.pageSize.set(size);
     return this;
   }
 
   /**
-   * Set default sort field and order before the table renders.
-   * Prevents a double-request on initialization caused by PrimeNG firing an
-   * unsorted lazyLoad event first and then a sorted one when the static
-   * sortField attribute is applied.
-   * Bind [sortField]="table.sortField()" and [sortOrder]="table.sortOrder()"
-   * on the p-table so PrimeNG starts with the same state.
-   *
-   * @example
-   * this.table
-   *   .withFilter(this.filterForm)
-   *   .connectSource(...)
-   *   .withDefaultSort('code');
+   * Set the default sort before the first render. Without this, PrimeNG emits an
+   * unsorted lazyLoad first, then a sorted one when the template's static `sortField`
+   * applies — two requests instead of one. Bind `[sortField]` / `[sortOrder]` on
+   * `<p-table>` so PrimeNG and TableState start in lockstep.
    */
-  withDefaultSort(sortField: string, sortOrder = 1): this {
-    this.defaultSortField = sortField;
-    this.defaultSortOrder = sortOrder;
-    this.sortField.set(sortField);
-    this.sortOrder.set(sortOrder);
+  withDefaultSort(field: string, order = 1): this {
+    this.defaultSortField = field;
+    this.defaultSortOrder = order;
+    this.sortField.set(field);
+    this.sortOrder.set(order);
     return this;
   }
 
-  /**
-   * Bind PrimeNG Table reference for full reset capability.
-   */
-  withTableRef(tableRef: Table): this {
-    this.tableRef = tableRef;
+  /** Bind the underlying PrimeNG table so `reset()` can clear its internal pagination state. */
+  withTableRef(ref: Table): this {
+    this.tableRef = ref;
     return this;
   }
 
-  /**
-   * Reload table with current filters and pagination.
-   */
+  /** Refetch with current filters and pagination, jumping back to page 1. */
   reload(): void {
+    this.page.set(1);
+    this.first.set(0);
     this.reloadTrigger.update((v) => v + 1);
   }
 
-  private formIsEmpty(): boolean {
-    if (!this.filterForm) return true;
-    return Object.values(this.filterForm.value as Record<string, unknown>).every(
-      (val) => !isFilterValueActive(val),
-    );
-  }
-
   /**
-   * Reset to initial state, restoring any configured default sort.
-   * No-ops when form values, page, and sort are already at defaults.
+   * Restore filter form, pagination, and sort to their defaults. No-op when
+   * already at defaults — keeps the FilterPanel "clear" button cheap to spam.
    */
   reset(): void {
-    const alreadyDefault =
-      this.formIsEmpty() &&
-      this.page() === 1 &&
-      this.sortField() === this.defaultSortField &&
-      this.sortOrder() === this.defaultSortOrder;
-
-    if (alreadyDefault) return;
+    if (this.isAtDefaults()) return;
 
     this.page.set(1);
     this.first.set(0);
     this.sortField.set(this.defaultSortField);
     this.sortOrder.set(this.defaultSortOrder);
-    this.shortCriteriaWarning.set(false);
-    this.filterForm?.reset(undefined, { emitEvent: false });
     this.tableRef?.reset();
-    this.reload();
+
+    if (this.filterForm) {
+      this.shortCriteriaWarning.set(false);
+      this.activeFilterCount.set(0);
+      this.filterForm.reset();
+      this.apiValues.set(this.filterForm.getRawValue());
+    } else {
+      this.reloadTrigger.update((v) => v + 1);
+    }
   }
 
-  /**
-   * Handle standalone p-paginator events (grid/card views without p-table).
-   * Wire to (onPageChange) on p-paginator.
-   */
-  onPageChange(event: PaginatorState): void {
-    const first = event.first ?? 0;
-    const rows = event.rows ?? this.pageSize();
+  private countActive(values: Record<string, unknown>): number {
+    const min = Math.max(this.opts.minLength, 1);
+    return Object.values(values).filter(
+      (v) => isFilterValueActive(v) && (typeof v !== 'string' || v.length >= min),
+    ).length;
+  }
+
+  /** Standalone `<p-paginator>` handler — for grid/card views without `<p-table>`. */
+  onPageChange(e: PaginatorState): void {
+    const first = e.first ?? 0;
+    const rows = e.rows ?? this.pageSize();
     this.page.set(Math.floor(first / rows) + 1);
     this.first.set(first);
-    if (rows !== this.pageSize()) {
-      this.pageSize.set(rows);
-    }
+    if (rows !== this.pageSize()) this.pageSize.set(rows);
   }
 
-  /**
-   * Handle PrimeNG lazy load events.
-   */
-  onLazyLoad(event: TableLazyLoadEvent): void {
-    const pageNumber = Math.floor((event.first ?? 0) / (event.rows ?? 10)) + 1;
-    this.page.set(pageNumber);
-    this.first.set(event.first ?? 0);
-
-    if (event.rows) {
-      this.pageSize.set(event.rows);
-    }
-
-    if (event.sortField) {
-      this.sortField.set(event.sortField as string);
-      this.sortOrder.set(event.sortOrder ?? 1);
+  /** `<p-table (onLazyLoad)>` handler — pagination + sort in one event. */
+  onLazyLoad(e: TableLazyLoadEvent): void {
+    this.page.set(Math.floor((e.first ?? 0) / (e.rows ?? 10)) + 1);
+    this.first.set(e.first ?? 0);
+    if (e.rows) this.pageSize.set(e.rows);
+    if (e.sortField) {
+      this.sortField.set(e.sortField as string);
+      this.sortOrder.set(e.sortOrder ?? 1);
     } else {
       this.sortField.set(undefined);
     }
   }
 
-  private setupFilterListener(debounce: number): void {
-    if (!this.filterForm) return;
+  private isAtDefaults(): boolean {
+    return (
+      this.formIsEmpty() &&
+      this.page() === 1 &&
+      this.sortField() === this.defaultSortField &&
+      this.sortOrder() === this.defaultSortOrder
+    );
+  }
 
-    this.filterForm.valueChanges
-      .pipe(
-        startWith(this.filterForm.value),
-        skip(1), // always drops the startWith sentinel synchronously before debounce
-        debounceTime(debounce),
-        distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((formValues) => {
-        const searchFieldName = this.filterOptions.searchFieldName ?? 'searchTerm';
-        const minCriteriaLength = this.filterOptions.minCriteriaLength ?? 2;
-        const criteriaValues = { ...formValues };
-        delete criteriaValues[searchFieldName];
-
-        const tooShort = Object.values(criteriaValues).some(
-          (v) => typeof v === 'string' && v.length > 0 && v.length < minCriteriaLength,
-        );
-        this.shortCriteriaWarning.set(tooShort);
-        if (tooShort) return;
-
-        this.page.set(1);
-        this.first.set(0);
-        this.reload();
-      });
+  private formIsEmpty(): boolean {
+    if (!this.filterForm) return true;
+    return Object.values(this.filterForm.value as Record<string, unknown>).every(
+      (v) => !isFilterValueActive(v),
+    );
   }
 }

@@ -107,6 +107,8 @@
   "PropertyName.NewPassword": "Neues Passwort",
   "PropertyName.PreferredLanguage": "Bevorzugte Sprache",
   "PropertyName.PreferredCurrency": "Anzeigewährung",
+  "PropertyName.LabelType": "Etikettentyp",
+  "PropertyName.SheetSize": "Blattgröße",
   "PropertyName.DefaultLabelType": "Standard-Etikettentyp",
   "PropertyName.DefaultLabelSheetSize": "Standard-Seitengröße",
   "PropertyName.Code": "Produktcode",
@@ -171,6 +173,8 @@
   "Validation.SoldCurrencyCode.Required": "Eine gültige Verkaufswährung muss ausgewählt werden (TRY, USD oder EUR).",
   "Validation.SearchTerm.MinLength": "Suchbegriff muss mindestens {0} Zeichen lang sein.",
   "Validation.SearchTerm.MaxLength": "Suchbegriff darf nicht mehr als {0} Zeichen enthalten.",
+  "Validation.Code.MinLength": "Produktcode muss mindestens {0} Zeichen lang sein.",
+  "Validation.Code.MaxLength": "Produktcode darf nicht mehr als {0} Zeichen enthalten.",
   "Validation.Password.Required": "Passwort ist erforderlich.",
   "Validation.Password.MinLength": "Das Passwort muss mindestens {0} Zeichen lang sein.",
   "Validation.Product.State.Invalid": "Ungültiger Produktstatus.",
@@ -182,6 +186,7 @@
   "Validation.Product.Image.ContentType.Invalid": "Datei muss ein Bild sein.",
   "Validation.BulkMove.TooManyIds": "Es können nicht mehr als {0} Produkte auf einmal verschoben werden.",
   "Validation.BulkDelete.TooManyIds": "Es können nicht mehr als {0} Produkte auf einmal gelöscht werden.",
+  "Validation.Enum.Invalid": "Ein gültiger Wert muss ausgewählt werden.",
   "Validation.ProductIds.Duplicate": "Doppelte Produkt-IDs sind nicht erlaubt.",
   "Validation.Product.Images.TotalMaxCount": "Gesamtbildanzahl (bestehend + neu) darf {0} nicht überschreiten.",
 
@@ -236,6 +241,7 @@
   "Label.Generate.EmptyArray": "Produkt-Array darf nicht leer sein.",
   "Label.Generate.Failed": "Etikettenerstellung fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "Label.Zpl.ProductIds.MaxCount": "ZPL-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
+  "Label.Pdf.ProductIds.MaxCount": "PDF-Etiketten können für maximal {0} Produkte pro Anfrage generiert werden.",
 
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 

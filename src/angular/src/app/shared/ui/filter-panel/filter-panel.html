@@ -13,8 +13,14 @@
       <span class="flex items-center gap-2 flex-1 min-w-0">
         <i class="pi pi-filter text-surface-500"></i>
         <span class="font-semibold">{{ t('common.filters') }}</span>
-        @if (activeCount() > 0) {
-          <p-badge [value]="activeCount()"  />
+        @if (tableState.activeFilterCount(); as count) {
+          <p-badge [value]="count" />
+        }
+        @if (tableState.shortCriteriaWarning()) {
+          <span class="flex items-center gap-1 text-sm font-medium text-amber-700 ml-2">
+            <i class="pi pi-exclamation-triangle"></i>
+            {{ t('common.filterMinLength', { min: tableState.minLengthValue() }) }}
+          </span>
         }
       </span>
     </ng-template>
