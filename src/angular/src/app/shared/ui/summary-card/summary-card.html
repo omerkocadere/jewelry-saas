@@ -1,29 +1,33 @@
 <div
   class="h-full rounded-xl shadow-sm border p-4 sm:p-5 hover:shadow-md transition-shadow"
-  [class]="cardClasses()"
+  [class]="colors().card"
 >
   <div class="flex items-center justify-between">
     <div class="min-w-0 flex-1">
-      <p class="text-surface-500 text-xs sm:text-sm font-medium mb-1">{{ data().title }}</p>
+      <p class="text-xs sm:text-sm font-medium mb-1" [class]="colors().title">{{ data().title }}</p>
       @if (data().inlineSubtitle && data().subtitle) {
         <p class="flex items-baseline gap-2 flex-wrap">
-          <span class="text-2xl sm:text-3xl font-bold text-surface-800">{{ data().value }}</span>
-          <span class="text-xs sm:text-sm font-medium text-surface-400">{{ data().subtitle }}</span>
+          <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">{{
+            data().value
+          }}</span>
+          <span class="text-xs sm:text-sm font-medium" [class]="colors().secondary">{{
+            data().subtitle
+          }}</span>
         </p>
       } @else {
-        <p class="text-2xl sm:text-3xl font-bold text-surface-800">{{ data().value }}</p>
+        <p class="text-2xl sm:text-3xl font-bold" [class]="colors().value">{{ data().value }}</p>
       }
       @if (data().badge) {
         <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
-          <i class="pi pi-arrow-up text-emerald-600 text-xs"></i>
-          <span class="text-emerald-600 font-semibold">{{ data().badge!.value }}</span>
-          <span class="text-surface-400">{{ data().badge!.label }}</span>
+          <i class="pi pi-arrow-up text-xs" [class]="colors().secondary"></i>
+          <span class="font-semibold" [class]="colors().secondary">{{ data().badge!.value }}</span>
+          <span [class]="colors().secondary">{{ data().badge!.label }}</span>
         </p>
       } @else if (data().subtitle && !data().inlineSubtitle) {
-        <p class="text-xs sm:text-sm mt-2 text-surface-400">{{ data().subtitle }}</p>
+        <p class="text-xs sm:text-sm mt-2" [class]="colors().secondary">{{ data().subtitle }}</p>
       }
     </div>
-    <div [class]="iconContainerClasses()">
+    <div [class]="iconClasses()">
       <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
     </div>
   </div>

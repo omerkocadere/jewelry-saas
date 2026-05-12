@@ -11,7 +11,6 @@ import { map, startWith, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-filter-panel',
-  standalone: true,
   imports: [BadgeModule, PanelModule, ButtonModule, CardModule],
   templateUrl: './filter-panel.html',
 })
@@ -24,8 +23,7 @@ export class FilterPanel {
   private readonly activeCount$ = toObservable(this.filterForm).pipe(
     switchMap((form) => form.valueChanges.pipe(startWith(form.value))),
     map(
-      (values: Record<string, unknown>) =>
-        Object.values(values).filter(isFilterValueActive).length,
+      (values: Record<string, unknown>) => Object.values(values).filter(isFilterValueActive).length,
     ),
   );
 

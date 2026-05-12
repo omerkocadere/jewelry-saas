@@ -279,6 +279,8 @@ export class TableState<TDto> {
    * Reload table with current filters and pagination.
    */
   reload(): void {
+    this.page.set(1);
+    this.first.set(0);
     this.reloadTrigger.update((v) => v + 1);
   }
 

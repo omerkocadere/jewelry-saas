@@ -194,7 +194,7 @@ export class InventoryScanReport implements OnInit {
     if (category !== 'Surplus') {
       this.filterForm.patchValue({ storeId: null, state: null }, { emitEvent: false });
     }
-    this.productsTable.reset();
+    this.productsTable.reload();
   }
 
   openDetail(shortCode: string | undefined): void {

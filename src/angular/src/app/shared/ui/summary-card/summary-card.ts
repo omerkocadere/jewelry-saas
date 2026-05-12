@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { TAILWIND_CARD_BG_CLASSES, TAILWIND_COLOR_CLASSES, TailwindColor } from '@shared/types';
+import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
 
 export interface SummaryCardData {
   title: string;
@@ -27,21 +27,10 @@ export interface SummaryCardData {
 export class SummaryCard {
   data = input.required<SummaryCardData>();
 
-  /**
-   * Computed icon classes based on color
-   * Cached via computed signal - only recalculates when data() changes
-   */
-  readonly iconContainerClasses = computed(() => {
-    const base =
-      'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ml-3 ';
-    const color = this.data().iconColor;
-    const colorClasses = TAILWIND_COLOR_CLASSES[color];
+  readonly colors = computed(() => TAILWIND_COLORS[this.data().iconColor]);
 
-    return `${base}${colorClasses}`;
-  });
-
-  readonly cardClasses = computed(() => {
-    const color = this.data().iconColor;
-    return TAILWIND_CARD_BG_CLASSES[color] ?? TAILWIND_CARD_BG_CLASSES['slate'];
-  });
+  readonly iconClasses = computed(
+    () =>
+      `w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ml-3 ${this.colors().icon}`,
+  );
 }
