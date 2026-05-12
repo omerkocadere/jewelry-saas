@@ -440,6 +440,7 @@ export interface IProductsClient {
     scanProduct(code: string): Observable<ProductDto>;
     /**
      * Get product list (paginated)
+     * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -458,7 +459,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -669,6 +670,7 @@ export class ProductsClient implements IProductsClient {
 
     /**
      * Get product list (paginated)
+     * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -687,8 +689,12 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
+        if (productCode === null)
+            throw new globalThis.Error("The parameter 'productCode' cannot be null.");
+        else if (productCode !== undefined)
+            url_ += "ProductCode=" + encodeURIComponent("" + productCode) + "&";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
         else if (categoryId !== undefined)

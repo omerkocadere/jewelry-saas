@@ -1,37 +1,29 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormGroup } from '@angular/forms';
-import { isFilterValueActive } from '@core/utils/form.utils';
+import { Component, computed, inject, signal } from '@angular/core';
+import { TableState } from '@core/ui';
 import { injectT } from '@core/i18n';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { PanelModule } from 'primeng/panel';
-import { map, startWith, switchMap } from 'rxjs';
 
+/**
+ * Collapsible filter shell. Reads everything (form badge count, minLength warning,
+ * reset action) from the parent's `TableState` via DI — parent only needs
+ * `providers: [TableState]` and `tableState.withFilter(form)` in `ngOnInit`.
+ */
 @Component({
   selector: 'app-filter-panel',
   imports: [BadgeModule, PanelModule, ButtonModule, CardModule],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
-  readonly filterForm = input.required<FormGroup>();
-  readonly clearFilters = output<void>();
+  protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
-  readonly collapsed = signal(true);
+  protected readonly collapsed = signal(true);
+  protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
 
-  private readonly activeCount$ = toObservable(this.filterForm).pipe(
-    switchMap((form) => form.valueChanges.pipe(startWith(form.value))),
-    map(
-      (values: Record<string, unknown>) => Object.values(values).filter(isFilterValueActive).length,
-    ),
-  );
-
-  readonly activeCount = toSignal(this.activeCount$, { initialValue: 0 });
-  protected readonly hasActiveFilters = computed(() => this.activeCount() > 0);
-
-  protected onClearClick(event: MouseEvent): void {
-    event.stopPropagation();
-    this.clearFilters.emit();
+  protected onClearClick(e: Event): void {
+    e.stopPropagation();
+    this.tableState.reset();
   }
 }

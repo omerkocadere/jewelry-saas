@@ -10,7 +10,7 @@
   </app-page-header>
 
   <!-- Filters -->
-  <app-filter-panel [filterForm]="filterForm" (clearFilters)="usersTable.reset()">
+  <app-filter-panel>
     <form [formGroup]="filterForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
       <p-floatlabel variant="on">
         <input pInputText id="firstName" formControlName="firstName" class="w-full" />
@@ -42,13 +42,6 @@
         <label for="role">{{ t('platformUsers.filterAll') }}</label>
       </p-floatlabel>
     </form>
-    <div aria-live="polite" aria-atomic="true">
-      @if (usersTable.shortCriteriaWarning()) {
-        <p-message severity="warn" size="small" variant="simple" styleClass="mt-3">
-          {{ t('common.filterMinLength', { min: usersTable.minCriteriaLengthValue() }) }}
-        </p-message>
-      }
-    </div>
   </app-filter-panel>
 
   <!-- Table -->

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -16,7 +17,7 @@ public static class OpenApiExtensions
         // Configure JSON options for enum serialization
         services.ConfigureHttpJsonOptions(options =>
         {
-            options.SerializerOptions.Converters.Add(new LenientJsonStringEnumConverterFactory());
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
 
         services.AddOpenApi(options =>

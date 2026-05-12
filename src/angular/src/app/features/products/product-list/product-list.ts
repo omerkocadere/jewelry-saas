@@ -125,7 +125,7 @@ export class ProductListComponent implements OnInit {
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
-    searchTerm: [null],
+    productCode: [null],
     categoryId: [null as number | null],
     state: [null as ProductState | null],
     isPublic: [null as boolean | null],
@@ -390,6 +390,7 @@ export class ProductListComponent implements OnInit {
       const soldAfter = isComplete ? format(range[0], 'yyyy-MM-dd') : undefined;
       const soldBefore = isComplete ? format(range[1], 'yyyy-MM-dd') : undefined;
       return this.productsClient.getProducts(
+        f.productCode,
         f.categoryId,
         f.state,
         f.isPublic,

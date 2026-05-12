@@ -16,14 +16,14 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
             .WithMessage(localizer.Format("Validation.PageSize.Range", 1, 100))
             .WithName(localizer["PropertyName.PageSize"]);
 
-        RuleFor(x => x.SearchTerm)
+        RuleFor(x => x.ProductCode)
             .MinimumLength(2)
             .WithMessage(localizer.Format("Validation.SearchTerm.MinLength", 2))
-            .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
+            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
             .MaximumLength(100)
             .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", 100))
-            .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithName(localizer["PropertyName.SearchTerm"]);
+            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
+            .WithName(localizer["PropertyName.Code"]);
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)
