@@ -35,7 +35,7 @@ export interface FilterOptions {
   /**
    * Minimum text length before a request fires. When any string field is non-empty
    * but shorter than this, the request is suppressed and `shortCriteriaWarning`
-   * flips on. Set to 0 (default) to disable.
+   * flips on. Set to 0 to disable.
    */
   minLength?: number;
 }

@@ -17,10 +17,10 @@
           <p-badge [value]="count" />
         }
         @if (tableState.shortCriteriaWarning()) {
-          <small class="flex items-center gap-1 text-amber-600 dark:text-amber-400 ml-2">
-            <i class="pi pi-exclamation-triangle text-xs"></i>
+          <span class="flex items-center gap-1 text-sm font-medium text-amber-700 ml-2">
+            <i class="pi pi-exclamation-triangle"></i>
             {{ t('common.filterMinLength', { min: tableState.minLengthValue() }) }}
-          </small>
+          </span>
         }
       </span>
     </ng-template>
