@@ -44,6 +44,10 @@ internal sealed class GetProductByIdQueryHandler(
         ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);
 
+        // This endpoint is authenticated and protected by the global tenant filter,
+        // so the product is always owned by the current tenant.
+        product.IsOwner = true;
+
         return product;
     }
 }

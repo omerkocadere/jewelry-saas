@@ -91,7 +91,7 @@ export class InventoryScanReport implements OnInit {
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
 
   // True for Missing and Surplus — shows the live current-state column.
-  readonly showStateColumn = computed(() => this.activeScanType() !== 'Found');
+  readonly showStateColumn = computed(() => this.activeScanType() === 'Surplus');
 
   // Filter form for TableState
   readonly filterForm = this.fb.group({
