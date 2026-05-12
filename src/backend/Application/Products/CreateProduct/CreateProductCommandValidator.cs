@@ -6,6 +6,8 @@ namespace KuyumSmart.Application.Products.CreateProduct;
 
 public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
 {
+    private const string EnumInvalidKey = "Validation.Enum.Invalid";
+
     public CreateProductCommandValidator(IOptions<ImageOptions> imageOptions, ILocalizer localizer)
     {
         var options = imageOptions.Value;
@@ -20,9 +22,15 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.CustomBarcode).MaximumLength(50).WithName(localizer["PropertyName.CustomBarcode"]);
 
-        RuleFor(x => x.PricingMode).IsInEnum().WithName(localizer["PropertyName.PricingMode"]);
+        RuleFor(x => x.PricingMode)
+            .IsInEnum()
+            .WithMessage(localizer[EnumInvalidKey])
+            .WithName(localizer["PropertyName.PricingMode"]);
 
-        RuleFor(x => x.MetalType).IsInEnum().WithName(localizer["PropertyName.MetalType"]);
+        RuleFor(x => x.MetalType)
+            .IsInEnum()
+            .WithMessage(localizer[EnumInvalidKey])
+            .WithName(localizer["PropertyName.MetalType"]);
 
         When(
             x => x.PricingMode == PricingMode.GramBased,
@@ -80,6 +88,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                 RuleFor(x => x.FixedCostCurrency)
                     .NotNull()
                     .IsInEnum()
+                    .WithMessage(localizer[EnumInvalidKey])
                     .Must(c => c != DisplayCurrency.None)
                     .WithMessage(localizer["Validation.FixedCostCurrency.Required"])
                     .WithName(localizer["PropertyName.FixedCostCurrency"]);
@@ -122,6 +131,7 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                 RuleFor(x => x.SoldCurrencyCode)
                     .NotNull()
                     .IsInEnum()
+                    .WithMessage(localizer[EnumInvalidKey])
                     .Must(c => c != DisplayCurrency.None)
                     .WithMessage(localizer["Validation.SoldCurrencyCode.Required"])
                     .WithName(localizer["PropertyName.SoldCurrencyCode"]);

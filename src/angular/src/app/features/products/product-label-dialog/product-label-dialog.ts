@@ -5,7 +5,7 @@ import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs
 import { FormsModule } from '@angular/forms';
 import {
   API_BASE_URL,
-  GenerateProductLabelsCommand,
+  GenerateProductLabelsPdfCommand,
   GenerateProductLabelsZplCommand,
   LabelSheetSize,
   LabelType,
@@ -92,7 +92,7 @@ export class ProductLabelDialog {
     if (!ids.length) return;
 
     this.actionInProgress.set(true);
-    const body: GenerateProductLabelsCommand = {
+    const body: GenerateProductLabelsPdfCommand = {
       productIds: ids,
       labelType: this.selectedLabelType(),
       sheetSize: this.selectedSheetSize(),

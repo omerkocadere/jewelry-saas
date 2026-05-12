@@ -569,7 +569,7 @@ export interface IProductsClient {
      * Generate bulk thermal-label PDF for selected products
      * @return OK
      */
-    generateLabels(body: GenerateProductLabelsCommand): Observable<string>;
+    generateLabels(body: GenerateProductLabelsPdfCommand): Observable<string>;
     /**
      * Generate raw ZPL payload for direct printing via Zebra Browser Print
      * @return OK
@@ -1856,7 +1856,7 @@ export class ProductsClient implements IProductsClient {
      * Generate bulk thermal-label PDF for selected products
      * @return OK
      */
-    generateLabels(body: GenerateProductLabelsCommand, httpContext?: HttpContext): Observable<string> {
+    generateLabels(body: GenerateProductLabelsPdfCommand, httpContext?: HttpContext): Observable<string> {
         let url_ = this.baseUrl + "/api/Products/labels";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -7329,7 +7329,7 @@ export interface ForgotPasswordRequest {
     [key: string]: any;
 }
 
-export interface GenerateProductLabelsCommand {
+export interface GenerateProductLabelsPdfCommand {
     productIds: number[];
     labelType: LabelType;
     sheetSize: LabelSheetSize;

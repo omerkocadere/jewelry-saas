@@ -1,0 +1,27 @@
+info:
+  name: Generate Pdf Label
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: http://localhost:5122/api/Products/labels
+  headers:
+    - name: Accept-Language
+      value: tr-Tr
+  body:
+    type: json
+    data: |-
+      {
+          "productIds": [
+              214
+          ],
+          "sheetSize": "a4e"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

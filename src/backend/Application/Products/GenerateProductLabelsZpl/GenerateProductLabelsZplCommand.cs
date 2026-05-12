@@ -30,7 +30,7 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
         var products = await context
             .Products.AsNoTracking()
             .Include(p => p.Tenant)
-            .Where(p => p.TenantId == tenantId && request.ProductIds.Contains(p.Id))
+            .Where(p => request.ProductIds.Contains(p.Id))
             .ToArrayAsync(cancellationToken);
 
         var productIdSet = products.Select(p => p.Id).ToHashSet();
@@ -53,7 +53,6 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
         // Null when the tenant hasn't uploaded a custom template — renderer falls back to the embedded default.
         var tenantTemplate = await context
             .TenantSettings.AsNoTracking()
-            .Where(s => s.TenantId == tenantId)
             .Select(s => s.LabelZplTemplate)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -65,6 +64,10 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
             return Result.Failure<string>(ProductErrors.EpcTenantIdOverflow);
 
         var zpl = zplRenderer.Render(products, tenantTemplate, request.PrintCount);
+
+        var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
+        KuyumSmartTelemetry.Metrics.ZplLabelsGenerated.Add(products.Length * request.PrintCount, tenantTag);
+
         return Result.Success(zpl);
     }
 }

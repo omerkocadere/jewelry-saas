@@ -109,6 +109,8 @@
   "PropertyName.PreferredCurrency": "Fiyat Gösterim Para Birimi",
   "PropertyName.DefaultLabelType": "Varsayılan Etiket Türü",
   "PropertyName.DefaultLabelSheetSize": "Varsayılan Sayfa Boyutu",
+  "PropertyName.LabelType": "Etiket Türü",
+  "PropertyName.SheetSize": "Sayfa Boyutu",
   "PropertyName.Code": "Ürün Kodu",
   "PropertyName.CustomBarcode": "Özel Barkod",
   "PropertyName.ShortCode": "Kısa Kod",
@@ -182,6 +184,7 @@
   "Validation.Product.Image.ContentType.Invalid": "Dosya bir görsel olmalıdır.",
   "Validation.BulkMove.TooManyIds": "Tek seferde en fazla {0} ürün taşınabilir.",
   "Validation.BulkDelete.TooManyIds": "Tek seferde en fazla {0} ürün silinebilir.",
+  "Validation.Enum.Invalid": "Geçerli bir değer seçilmelidir.",
   "Validation.ProductIds.Duplicate": "Tekrar eden ürün ID'leri kabul edilmez.",
   "Validation.Product.Images.TotalMaxCount": "Toplam görsel sayısı (mevcut + yeni) {0} adedi geçemez.",
 
@@ -236,6 +239,7 @@
   "Label.Generate.EmptyArray": "Ürün dizisi boş olamaz.",
   "Label.Generate.Failed": "Etiket oluşturulamadı. Lütfen tekrar deneyin.",
   "Label.Zpl.ProductIds.MaxCount": "Tek istekte en fazla {0} ürün için ZPL etiket oluşturulabilir.",
+  "Label.Pdf.ProductIds.MaxCount": "Tek istekte en fazla {0} ürün için PDF etiket oluşturulabilir.",
 
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
 

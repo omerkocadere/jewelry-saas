@@ -1,0 +1,33 @@
+info:
+  name: Update Profile
+  type: http
+  seq: 7
+
+http:
+  method: PUT
+  url: http://localhost:5122/api/Users/profile
+  headers:
+    - name: Accept-Language
+      value: tr-Tr
+  body:
+    type: json
+    data: "{\r
+
+      \r
+
+      \    \"lastName\": \"Goldman\",\r
+
+      \    \"phoneNumber\": null,\r
+
+      \    \"email\": \"customer3@example.com\",\r
+
+      \    \"preferredLanguage\": null\r
+
+      }"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
