@@ -119,7 +119,9 @@ internal sealed class CreateProductCommandHandler(
         if (!string.IsNullOrWhiteSpace(request.Code))
         {
             code = request.Code.Trim();
-            if (await context.Products.AnyAsync(p => p.Code == code, cancellationToken))
+            // WithDeleted() bypasses the soft-delete filter so that trashed products
+            // also block re-use of their code (tenant filter still applies).
+            if (await context.Products.WithDeleted().AnyAsync(p => p.Code == code, cancellationToken))
                 return Result.Failure<int>(ProductErrors.CodeAlreadyExists(code));
         }
         else
@@ -132,8 +134,15 @@ internal sealed class CreateProductCommandHandler(
             if (category is null)
                 return Result.Failure<int>(ProductErrors.CategoryNotFound);
 
-            var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
-            code = $"{category.Code}-{seq:D5}";
+            // Loop until we land on a code that is not taken by any product (including
+            // trashed / soft-deleted ones whose unique-index slot is still occupied).
+            // In the normal case this executes exactly once; it only iterates when a
+            // manually-entered code has already consumed a sequence number.
+            do
+            {
+                var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
+                code = $"{category.Code}-{seq:D5}";
+            } while (await context.Products.WithDeleted().AnyAsync(p => p.Code == code, cancellationToken));
         }
 
         // Validate CustomBarcode uniqueness within tenant (if provided)
