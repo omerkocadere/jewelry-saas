@@ -173,6 +173,8 @@
   "Validation.SoldCurrencyCode.Required": "Eine gültige Verkaufswährung muss ausgewählt werden (TRY, USD oder EUR).",
   "Validation.SearchTerm.MinLength": "Suchbegriff muss mindestens {0} Zeichen lang sein.",
   "Validation.SearchTerm.MaxLength": "Suchbegriff darf nicht mehr als {0} Zeichen enthalten.",
+  "Validation.Code.MinLength": "Produktcode muss mindestens {0} Zeichen lang sein.",
+  "Validation.Code.MaxLength": "Produktcode darf nicht mehr als {0} Zeichen enthalten.",
   "Validation.Password.Required": "Passwort ist erforderlich.",
   "Validation.Password.MinLength": "Das Passwort muss mindestens {0} Zeichen lang sein.",
   "Validation.Product.State.Invalid": "Ungültiger Produktstatus.",

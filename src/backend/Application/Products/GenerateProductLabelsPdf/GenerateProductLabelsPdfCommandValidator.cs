@@ -17,8 +17,14 @@ public sealed class GenerateProductLabelsPdfCommandValidator : AbstractValidator
 
         RuleForEach(x => x.ProductIds).GreaterThan(0).WithName(localizer["PropertyName.ProductId"]);
 
-        RuleFor(x => x.LabelType).IsInEnum();
+        RuleFor(x => x.LabelType)
+            .IsInEnum()
+            .WithMessage(localizer["Validation.Enum.Invalid"])
+            .WithName(localizer["PropertyName.LabelType"]);
 
-        RuleFor(x => x.SheetSize).IsInEnum().WithName(localizer["PropertyName.SheetSize"]);
+        RuleFor(x => x.SheetSize)
+            .IsInEnum()
+            .WithMessage(localizer["Validation.Enum.Invalid"])
+            .WithName(localizer["PropertyName.SheetSize"]);
     }
 }

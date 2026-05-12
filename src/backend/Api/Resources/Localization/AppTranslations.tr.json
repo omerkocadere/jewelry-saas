@@ -173,6 +173,8 @@
   "Validation.SoldCurrencyCode.Required": "Satış için geçerli bir para birimi seçmelisiniz (TRY, USD veya EUR).",
   "Validation.SearchTerm.MinLength": "Arama terimi en az {0} karakter olmalıdır.",
   "Validation.SearchTerm.MaxLength": "Arama terimi en fazla {0} karakter olabilir.",
+  "Validation.Code.MinLength": "Ürün kodu en az {0} karakter olmalıdır.",
+  "Validation.Code.MaxLength": "Ürün kodu en fazla {0} karakter olabilir.",
   "Validation.Password.Required": "Şifre gereklidir.",
   "Validation.Password.MinLength": "Şifre en az {0} karakter olmalıdır.",
   "Validation.Product.State.Invalid": "Geçersiz ürün durumu.",

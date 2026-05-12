@@ -18,10 +18,10 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
 
         RuleFor(x => x.ProductCode)
             .MinimumLength(2)
-            .WithMessage(localizer.Format("Validation.SearchTerm.MinLength", 2))
+            .WithMessage(localizer.Format("Validation.Code.MinLength", 2))
             .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
             .MaximumLength(100)
-            .WithMessage(localizer.Format("Validation.SearchTerm.MaxLength", 100))
+            .WithMessage(localizer.Format("Validation.Code.MaxLength", 100))
             .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
             .WithName(localizer["PropertyName.Code"]);
 
