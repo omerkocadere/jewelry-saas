@@ -75,7 +75,7 @@ export class InventoryScanReport implements OnInit {
   readonly activeScanType = signal<InventoryScanProductType>('Found');
 
   // Detail drawer state
-  readonly selectedCode = signal<string | null>(null);
+  readonly selectedProductId = signal<number | null>(null);
   readonly detailDrawerVisible = signal(false);
 
   // Metal type filter options (localized)
@@ -89,6 +89,9 @@ export class InventoryScanReport implements OnInit {
 
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
+
+  // True for Missing and Surplus — shows the live current-state column.
+  readonly showStateColumn = computed(() => this.activeScanType() !== 'Found');
 
   // Filter form for TableState
   readonly filterForm = this.fb.group({
@@ -197,9 +200,8 @@ export class InventoryScanReport implements OnInit {
     this.productsTable.reload();
   }
 
-  openDetail(shortCode: string | undefined): void {
-    if (!shortCode) return;
-    this.selectedCode.set(shortCode);
+  openDetail(id: number): void {
+    this.selectedProductId.set(id);
     this.detailDrawerVisible.set(true);
   }
 }

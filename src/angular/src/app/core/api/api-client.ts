@@ -7285,6 +7285,7 @@ export interface DeletedProductDto {
     mainImageUrl?: string | null;
     storeName: string;
     trashedAt: string;
+    shortCode?: string | null;
 
     [key: string]: any;
 }

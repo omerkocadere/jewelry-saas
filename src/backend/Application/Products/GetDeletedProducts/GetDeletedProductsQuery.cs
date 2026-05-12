@@ -64,6 +64,7 @@ internal sealed class GetDeletedProductsQueryHandler(
                     : retentionPeriodDays,
                 CanRestore = p.TrashedAt.HasValue && (retentionPeriodDays - (now - p.TrashedAt.Value).TotalDays) > 0,
                 TrashedAt = p.TrashedAt ?? default,
+                ShortCode = p.ShortCode,
             })
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
 
