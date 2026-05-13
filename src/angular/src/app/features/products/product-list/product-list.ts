@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   Injector,
   linkedSignal,
@@ -349,10 +350,22 @@ export class ProductListComponent implements OnInit {
       close: () => this.detailDrawerVisible.set(false),
     });
 
-    inject(BarcodeScannerService)
+    const barcodeScanner = inject(BarcodeScannerService);
+    barcodeScanner
       .scans$()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((code) => this.openDetailByShortCode(code));
+
+    // Pause the scanner whenever a keyboard-input dialog is open — same pattern as product-detail.
+    // Without this, keystrokes on non-INPUT elements (PrimeNG SelectButton, Dropdown, Button)
+    // inside the dialogs accumulate in the scanner buffer and trigger spurious scan requests
+    // when Enter is pressed (e.g. Save button, keyboard dialog confirm).
+    effect((onCleanup) => {
+      if (this.dialogVisible() || this.showLabelDialog() || this.showMoveDialog()) {
+        barcodeScanner.pause();
+        onCleanup(() => barcodeScanner.resume());
+      }
+    });
   }
 
   ngOnInit() {
