@@ -144,7 +144,7 @@ Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessag
 
 **Shared**: `PricingMode`, `ProfitMargin`, `State`, `IsPublic`, `ShortCode`, `Description`, `TrashedAt`
 
-**Sale snapshot fields** (populated by `MarkAsSoldCommand`): `SoldPrice (decimal?)`, `SoldCurrencyCode (DisplayCurrency, default None)`, `SoldAt (DateTimeOffset?)`, `SoldByUserId (int?)`, `SoldByUserFullName (string?)` — denormalized snapshot of the seller at the time of sale; preserved when reverting back to Active via `MarkAsAvailableCommand`.
+**Sale snapshot fields** (populated by `MarkAsSoldCommand`): `SoldPrice (decimal?)`, `SoldCurrencyCode (DisplayCurrency, default None)`, `SoldAt (DateTimeOffset?)`, `SoldByUserId (int?)`, `SoldByUserFullName (string?)` — denormalized snapshot of the seller at the time of sale; cleared (reset to `null`/`None`) when reverting back to Active via `MarkAsAvailableCommand`.
 
 **Navigation**: `Tenant`, `Store`, `Category`, `Images` (ICollection\<ProductImage\>)
 
@@ -196,7 +196,7 @@ Per-tenant category configuration (visibility, ordering). Unique constraint: `Te
 
 `Tenant` extends `FullAuditableEntity<int>`.
 
-Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`, `IsVip (bool)` — when `true`, bypasses ALL subscription enforcement (status, seat limits, module gating); set via `SetTenantVipCommand` (SuperAdmin only).
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`, `IsVip (bool)` — when `true`, bypasses subscription **status enforcement in middleware** (access-level gating: Full/ReadOnly/PaymentOnly); numeric limits (`ISubscriptionLimitService`) and module gating (`GetEffectiveModules()`) in command handlers are **not** bypassed; set via `SetTenantVipCommand` (SuperAdmin only).
 
 Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
 
@@ -488,11 +488,11 @@ Caches computed subscription status per tenant. Invalidated when `Tenant.IsVip` 
 | **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                                                                                                                                                     |
 | **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                                                                                                                                                       |
 | **Settings**               | `/api/settings`               | `GET /` (get all, any auth), `PUT /currency`, `PUT /public-products`, `PUT /label-defaults` (all `TenantAdminPolicy`)                                                                                                                         |
-| **Admin/Dashboard**        | `/api/admin/dashboard`        | SuperAdmin aggregated stats                                                                                                                                                                                                                   |
-| **Admin/Tenants**          | `/api/admin/tenants`          | `GET /` (list), `GET /search`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/vip` (SuperAdmin)                                                                                                                                                      |
-| **Admin/CacheManagement**  | `/api/admin/cache`            | `GET /tags`, `DELETE /` (clear all), `DELETE /tags/{tag}` (SuperAdmin)                                                                                                                                                                        |
-| **Admin/Impersonation**    | `/api/admin/impersonation`    | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                                                                                                                                      |
-| **Admin/ShortCodes**       | `/api/admin/shortcodes`       | `POST /encode`, `POST /decode` utilities (SuperAdmin)                                                                                                                                                                                         |
+| **Admin/Dashboard**        | `/api/Dashboard`              | SuperAdmin aggregated stats                                                                                                                                                                                                                   |
+| **Admin/Tenants**          | `/api/Tenants`                | `GET /` (list), `GET /search`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/vip` (SuperAdmin)                                                                                                                                                      |
+| **Admin/CacheManagement**  | `/api/CacheManagement`        | `GET /tags`, `DELETE /` (clear all), `DELETE /tags/{tag}` (SuperAdmin)                                                                                                                                                                        |
+| **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                                                                                                                                      |
+| **Admin/ShortCodes**       | `/api/ShortCodes`             | `POST /encode`, `POST /decode` utilities (SuperAdmin)                                                                                                                                                                                         |
 | **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                                                                                                                                           |
 | **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                                                                                                                                             |
 
@@ -830,7 +830,7 @@ See [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) for full cookie configu
 
 > Full reference: [IMPERSONATION.md](IMPERSONATION.md)
 
-SuperAdmin can temporarily authenticate as any tenant user for support/debugging. `POST /api/admin/impersonation/{userId}` sets the impersonated user's auth cookie with an `impersonator_id` claim. The frontend shows a yellow warning banner when `isImpersonating=true`. Exit via `POST /api/admin/impersonation/exit` restores the original SuperAdmin session.
+SuperAdmin can temporarily authenticate as any tenant user for support/debugging. `POST /api/Impersonation/{userId}` sets the impersonated user's auth cookie with an `impersonator_id` claim. The frontend shows a yellow warning banner when `isImpersonating=true`. Exit via `POST /api/Impersonation/exit` restores the original SuperAdmin session.
 
 See [IMPERSONATION.md](IMPERSONATION.md) for the full session lifecycle diagram, SecurityStamp claim preservation, security constraints, cross-tab sync behavior, and API reference.
 

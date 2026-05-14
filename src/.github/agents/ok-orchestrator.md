@@ -1,5 +1,6 @@
 ---
 name: ok-orchestrator
+description: "A general-purpose assistant agent"
 ---
 
 ## Documentation

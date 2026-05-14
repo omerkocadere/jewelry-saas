@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { debounceTime, filter, fromEvent, map, merge, Observable, scan, share, tap } from 'rxjs';
 
 const BUFFER_TIMEOUT_MS = 3000;
@@ -47,20 +47,22 @@ export function extractBarcode(raw: string): string | null {
 @Injectable({ providedIn: 'root' })
 export class BarcodeScannerService {
   /**
-   * When paused, the scanner ignores all keystrokes and stops calling preventDefault on
-   * intercept-mode events — letting form inputs and dialogs receive keyboard input normally.
-   * Used by product-detail when its edit dialog opens while running inside the kiosk drawer
-   * (kiosk subscribes with intercept:true, which would otherwise swallow every keystroke).
+   * Reference-counted pause state. Multiple callers (e.g. ProductListComponent and
+   * ProductDetailComponent) can independently pause the scanner; the scanner resumes
+   * only when ALL callers have released their pause (count reaches 0).
+   *
+   * Each call to pause() must be paired with exactly one call to resume().
+   * Angular effect onCleanup() guarantees this pairing automatically.
    */
-  readonly #paused = signal(false);
-  readonly paused = this.#paused.asReadonly();
+  readonly #pauseCount = signal(0);
+  readonly paused = computed(() => this.#pauseCount() > 0);
 
   pause(): void {
-    this.#paused.set(true);
+    this.#pauseCount.update((n) => n + 1);
   }
 
   resume(): void {
-    this.#paused.set(false);
+    this.#pauseCount.update((n) => Math.max(0, n - 1));
   }
 
   scans$({ intercept = false }: BarcodeScanOptions = {}): Observable<string> {
@@ -72,7 +74,7 @@ export class BarcodeScannerService {
       // from interactive input elements. Without this filter, typing in the search box and
       // pressing Enter would flush the barcode buffer and spuriously open the product detail.
       filter((e) => {
-        if (this.#paused()) return false;
+        if (this.paused()) return false;
         if (intercept) return true;
         if (!(e.target instanceof HTMLElement)) return true;
         const target = e.target;
