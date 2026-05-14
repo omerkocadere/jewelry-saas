@@ -33,17 +33,18 @@ Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven pla
 
 ## Design Principles
 
-| Principle                    | Description                                                                                                                                                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Per-seat pricing**         | Tenant pays `seats × price`. No tiered user buckets — buy as many seats as you need.                                                                                                                                         |
-| **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.                                                                                                                         |
-| **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.                                                                                                                         |
-| **Per-tenant overrides**     | `Subscription.MonthlyDiscount` (flat per-month discount) and `ProductLimitOverride` allow negotiated deals without forking plans. Per-seat price is **never** overridden — the displayed unit price always matches the plan. |
-| **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                                                                                                                                 |
-| **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                                                                                                                             |
-| **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven.                                                                                                              |
-| **Period Snapshots**         | Each `SubscriptionPeriod` immutably snapshots plan, modules, seats, effective per-seat price, and monthly discount for clean history.                                                                                        |
-| **Soft Lock Over Hard Lock** | Users are never fully blocked from logging in or viewing their subscription/payment status, even when Inactive.                                                                                                              |
+| Principle                    | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Per-seat pricing**         | Tenant pays `seats × price`. No tiered user buckets — buy as many seats as you need.                                                                                                                                                                                                                                                                                                                                   |
+| **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.                                                                                                                                                                                                                                                                                                                   |
+| **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.                                                                                                                                                                                                                                                                                                                   |
+| **Per-tenant overrides**     | `Subscription.MonthlyDiscount` (flat per-month discount) and `ProductLimitOverride` allow negotiated deals without forking plans. Per-seat price is **never** overridden — the displayed unit price always matches the plan.                                                                                                                                                                                           |
+| **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                                                                                                                                                                                                                                                                                                                           |
+| **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                                                                                                                                                                                                                                                                                                                       |
+| **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven.                                                                                                                                                                                                                                                                                                        |
+| **Period Snapshots**         | Each `SubscriptionPeriod` immutably snapshots plan, modules, seats, effective per-seat price, and monthly discount for clean history.                                                                                                                                                                                                                                                                                  |
+| **Soft Lock Over Hard Lock** | Users are never fully blocked from logging in or viewing their subscription/payment status, even when Inactive.                                                                                                                                                                                                                                                                                                        |
+| **VIP Bypass**               | Tenants flagged `IsVip = true` on the `Tenant` entity bypass **all** subscription enforcement. Status is still computed and returned in headers/DTOs, but the middleware never restricts access. VIP is a business-relationship flag — `CancelAtPeriodEnd` does **not** remove VIP access; only SuperAdmin removing `IsVip` restores normal enforcement. Managed via `PUT /api/tenants/{id}/vip` (`SuperAdminPolicy`). |
 
 ---
 
@@ -180,6 +181,8 @@ public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 
 `Subscription.GetStatusSnapshot(suspensionBufferDays, referenceDate)` is the **single source of truth**. Returns `SubscriptionStatusSnapshot(Status, AccessLevel, DaysRemaining, IsTrial, CurrentPeriod)`.
 
+> **VIP bypass (middleware-only):** When `Tenant.IsVip = true`, `SubscriptionStatusMiddleware` skips enforcement regardless of the computed status below. `GetStatusSnapshot` still runs and its result is included in response headers and DTOs — VIP only suppresses enforcement, not visibility.
+
 ```text
 Decision flow (first match wins):
 ─────────────────────────────────
@@ -291,6 +294,9 @@ if (!check.IsAllowed)
 | **Overdue**   | ✅    | ✅             | ✅        | ✅      | ✅ (+ banner)                                                                    |
 | **Suspended** | ✅    | ✅ (read-only) | ❌        | ❌      | ✅                                                                               |
 | **Inactive**  | ✅    | ❌             | ❌        | ❌      | ⚠️ payment recording is currently SuperAdmin-only — tenants must contact support |
+| **VIP**       | ✅    | ✅             | ✅        | ✅      | ✅ (no banner shown, regardless of underlying status)                            |
+
+> **VIP overrides all status rows.** When `Tenant.IsVip = true`, enforcement is fully skipped — the tenant always has Full access and no banners are shown, even if the underlying computed status is Suspended or Inactive.
 
 ### Status Lifecycle Timeline
 
@@ -313,8 +319,9 @@ Request
   ├─ CORS preflight / favicon? → pass through
   ├─ Unauthenticated or no TenantId (SuperAdmin)? → pass through
   ├─ Fetch status from ISubscriptionStatusService (cached)
-  ├─ Append X-Subscription-* headers (only when status is available — skipped on cache/DB failure)
+  ├─ Append X-Subscription-* and X-Is-Vip headers (only when status is available — skipped on cache/DB failure)
   ├─ Whitelisted path? → pass through
+  ├─ Tenant.IsVip = true? → pass through (full access regardless of computed status)
   ├─ Status fetch failed? → 503 Service Unavailable
   └─ Enforce access policy:
        ├─ Full        → next
@@ -336,6 +343,7 @@ Every authenticated tenant response includes:
 | `X-Access-Level`        | `Full` / `ReadOnly` / `PaymentOnly`             |
 | `X-Days-Remaining`      | int (omitted for `Inactive`)                    |
 | `X-Is-Trial`            | `true` / `false`                                |
+| `X-Is-Vip`              | `true` / `false`                                |
 
 ---
 
@@ -382,6 +390,16 @@ All endpoints under `/api/subscriptions` (subscription management) and `/api/sub
 | POST   | `/api/subscriptionplans`                 | Create plan                         |
 | PUT    | `/api/subscriptionplans/{id}`            | Update plan                         |
 | POST   | `/api/subscriptionplans/{id}/set-active` | Activate / deactivate (soft-retire) |
+
+### VIP management (SuperAdmin only)
+
+Endpoint lives under `/api/tenants`, not `/api/subscriptions`. VIP is a business-relationship flag, not a billing concept.
+
+| Method | Route                   | Auth       | Description                                                                                                                 |
+| ------ | ----------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| PUT    | `/api/tenants/{id}/vip` | SuperAdmin | Set or clear `Tenant.IsVip`. Immediately invalidates the subscription status cache so the next request reflects the change. |
+
+**Cache invalidation:** `SetTenantVipCommandHandler` calls `ISubscriptionStatusService.InvalidateCacheAsync(tenantId)` directly after persisting the flag change.
 
 ### Command Signatures
 
@@ -482,6 +500,9 @@ public sealed record SubscriptionDetailDto
     // Cancellation
     public bool CancelAtPeriodEnd { get; init; }
     public string? CancellationReason { get; init; }                   // SuperAdmin only
+
+    // VIP
+    public bool IsVip { get; init; }                                   // mirrors Tenant.IsVip
 }
 
 public sealed record SubscriptionPeriodDto
@@ -513,6 +534,7 @@ public sealed record SubscriptionStatusDto
     public PlanInfoDto? Plan { get; init; }
     public int? DaysRemaining { get; init; }
     public bool IsTrial { get; init; }
+    public bool IsVip { get; init; }                                   // mirrors Tenant.IsVip
 }
 ```
 
@@ -531,16 +553,24 @@ export class SubscriptionStore {
   readonly accessLevel = signal<AccessLevel>("PaymentOnly");
   readonly daysRemaining = signal<number | null>(null);
   readonly isTrial = signal(false);
+  readonly isVip = signal(false);
 
-  readonly isReadOnly = computed(() => this.accessLevel() === "ReadOnly");
-  readonly isPaymentOnly = computed(() => this.accessLevel() === "PaymentOnly");
-  readonly canEdit = computed(() => this.accessLevel() === "Full");
+  // VIP overrides: Full access regardless of underlying AccessLevel
+  readonly isReadOnly = computed(() => !this.isVip() && this.accessLevel() === "ReadOnly");
+  readonly isPaymentOnly = computed(() => !this.isVip() && this.accessLevel() === "PaymentOnly");
+  readonly canEdit = computed(() => this.isVip() || this.accessLevel() === "Full");
+
+  // No banners/notifications shown for VIP tenants
+  readonly showPaymentBanner = computed(
+    () => !this.isVip() && (this.accessLevel() === "ReadOnly" || this.accessLevel() === "PaymentOnly"),
+  );
+  readonly showNotification = computed(() => !this.isVip() && this.accessLevel() !== "Full");
 }
 ```
 
 ### Interceptor
 
-`subscriptionStatusInterceptor` reads `X-Subscription-*` headers from every response (including errors) and updates the store.
+`subscriptionStatusInterceptor` reads `X-Subscription-*` headers and `X-Is-Vip` from every response (including errors) and updates the store via `updateSubscriptionState(status, accessLevel, daysRemaining, isTrial, isVip)`.
 
 ### UI Components
 

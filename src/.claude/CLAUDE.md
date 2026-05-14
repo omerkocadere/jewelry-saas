@@ -87,18 +87,9 @@ FullAuditableEntity<T>     → + IsDeleted, DeletedAt, DeletedBy (soft delete)
 
 ### TenantSettings
 
-`TenantSettings` is a **dedicated table** with a 1:1 relationship to `Tenant` — every tenant has exactly one row. It holds all mutable tenant-level preferences:
-
-| Field                   | Type              | Description                                              |
-| ----------------------- | ----------------- | -------------------------------------------------------- |
-| `AllowPublicProducts`   | `bool`            | Master switch for public short-code product access       |
-| `PreferredCurrency`     | `DisplayCurrency` | Tenant's preferred display currency (TRY / USD / EUR)    |
-| `DefaultLabelType`      | `LabelType?`      | Pre-selected label type for label generation             |
-| `DefaultLabelSheetSize` | `LabelSheetSize?` | Pre-selected sheet size for label generation             |
+`TenantSettings` is a **dedicated table** with a 1:1 relationship to `Tenant` — every tenant has exactly one row.
 
 **Do not add settings columns to `Tenant` itself** — all new tenant preferences go in `TenantSettings`. Access via `dbContext.TenantSettings.Where(s => s.TenantId == currentUser.TenantId!.Value)`.
-
-The `/api/settings` endpoint group exposes `GET/PUT label-defaults` and `PUT currency` (all `TenantAdminPolicy`).
 
 ### Roles
 
@@ -235,8 +226,6 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
 **Always use constants from `Application/Common/CacheTags.cs`** — never inline tag strings. When adding a feature with a new cacheable aggregate, add its tag constant there first.
 
-Current registered tags: `all`, `categories`, `dashboard`, `label-defaults`, `stores`, `tenant-category-settings`, `tenant-report`, `tenants`.
-
 > For complete cache architecture, tag registry, invalidation patterns, and known gaps see **[docs/CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)**.
 
 Use Mapster for entity-to-DTO mapping.
@@ -293,24 +282,15 @@ var result = await dbContext.Products
 .OnlyActive()    // explicit active-only (default, use for clarity)
 ```
 
-### IApplicationDbContext — Available DbSets
-
-`Tenants`, `TenantSettings`, `Products`, `ProductCodeCounters`, `Stores`, `ExchangeRates`, `Categories`, `TenantCategorySettings`, `ProductImages`, `OrphanedS3Images`, `InventoryStocks`, `InventoryStockDetails`, `InventoryStockProductSnapshots`, `Subscriptions`, `SubscriptionPeriods`, `Payments`, `Users` (IQueryable, read-only via Identity).
-
 ---
 
 ## Infrastructure Layer
 
 ### EF Core
 
-- **DbContext:** `ApplicationDbContext` (inherits `IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`)
-- **Configurations:** `IEntityTypeConfiguration<T>` in `Data/Configurations/`
-- **Interceptors:**
-  - `AuditableEntityInterceptor` — sets Created/LastModified timestamps and user IDs
-  - `SoftDeleteInterceptor` — converts hard deletes to soft, cascades to related entities
-  - `TenantEntityInterceptor` — auto-sets `TenantId` on `ITenantEntity` instances
-- **Soft Delete Filter:** Auto-applied to `ISoftDeletable` entities
-- **Tenant Query Filter:** Auto-scopes all tenant entities by `ICurrentUser.TenantId`
+- Configurations: `IEntityTypeConfiguration<T>` in `Infrastructure/Data/Configurations/`
+- Interceptors auto-handle: audit timestamps, soft deletes (cascades to related entities), tenant ID assignment on `ITenantEntity`
+- Soft delete and tenant query filters are applied **globally** — never manually add `WHERE IsDeleted = 0` or `WHERE TenantId = X`
 
 ### Migrations
 
@@ -390,13 +370,7 @@ groupBuilder.MapPost(CreateProduct).RequireAuthorization(p => p.RequireRole("Ten
 
 ### Global Extensions (Program.cs)
 
-- `AddExceptionHandling()` / `UseExceptionHandling()`
-- `AddSecurity()` / `UseSecurity()`
-- `AddOpenApiWithSecurity()` / `UseOpenApiWithSecurity()`
-- `AddCorsPolicy()` / `UseCorsPolicy()`
-- `MapEndpoints()` — auto-discovers all `EndpointGroupBase` classes
-
-SPA hosting: Angular builds to `backend/Api/wwwroot`, served via StaticFiles middleware with fallback to `index.html`.
+`MapEndpoints()` auto-discovers all `EndpointGroupBase` classes. SPA hosting: Angular builds to `backend/Api/wwwroot`, served via StaticFiles with `index.html` fallback.
 
 ---
 
@@ -415,20 +389,8 @@ Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` with 
 ```
 app/
 ├── core/               → Singletons: auth, state, interceptors, i18n, services, layout
-│   ├── api/            → NSwag-generated client (never edit api-client.ts)
-│   ├── auth/           → AuthService, guards, impersonation, cross-tab sync
-│   ├── components/     → App-wide components (subscription banner/notifications)
-│   ├── constants/      → AppRoles, ErrorCodes, LanguageCodes
-│   ├── context/        → CoreContext (DI facade for common services)
-│   ├── data/           → LookupDataService (categories, stores, tenant settings)
-│   ├── i18n/           → Transloco setup, injectT(), language service/interceptor
-│   ├── interceptors/   → HTTP interceptors (credentials, loading, error, subscription)
-│   ├── layout/         → AppShell, menu configuration
-│   ├── services/       → ToastHelper, ConfirmDialogHelper, GlobalDialogHelper, theme, barcode/camera
-│   ├── state/          → Signal stores (SessionStore, SubscriptionStore, NavigationStore)
-│   ├── ui/             → UI state (BusyStore, ErrorStore, TableState + directive)
-│   └── utils/          → Form utilities, modal history, touch ripple
-├── features/           → Lazy-loaded feature modules (products, stores, admin, platform, auth)
+│   └── api/            → NSwag-generated client — NEVER edit api-client.ts manually
+├── features/           → Lazy-loaded feature modules (auth, home, landing, products, stores, inventory, user-profile, admin, platform)
 └── shared/             → Reusable components, pipes, directives, validators, UI primitives
 ```
 
@@ -491,29 +453,10 @@ readonly core = inject(CoreContext);
 // Convenience: core.can('permission'), core.canAny('perm1', 'perm2')
 ```
 
-### State Management (Signal Stores)
-
-| Store               | Location      | Purpose                                       |
-| ------------------- | ------------- | --------------------------------------------- |
-| `SessionStore`      | `core/state/` | User, roles, permissions, impersonation       |
-| `SubscriptionStore` | `core/state/` | Subscription status, banner severity/message  |
-| `NavigationStore`   | `core/state/` | Menu state, breadcrumbs                       |
-| `BusyStore`         | `core/ui/`    | Global loading indicator (fed by interceptor) |
-| `ErrorStore`        | `core/ui/`    | Global error alerts                           |
-
-### HTTP Interceptors (registered in `app.config.ts`)
-
-1. `credentialsInterceptor` → sets `withCredentials: true`
-2. `languageInterceptor` → adds `Accept-Language` header from `LanguageService`
-3. `authInterceptor` → handles 401 responses, skips identity endpoints during auth flows
-4. `loadingInterceptor` → increments/decrements `BusyStore` request counter
-5. `subscriptionStatusInterceptor` → updates `SubscriptionStore` from response headers
-6. `errorInterceptor` → global error handling via `ApiErrorHandlerService`
-
 ### Internationalization (Transloco)
 
 - Framework: `@jsverse/transloco`
-- Languages: `tr-TR` (default), `en-US`, `de-DE`
+- Languages: `en-US` (default), `tr-TR`, `de-DE`
 - Translation files: `angular/public/assets/i18n/{lang}.json`
 - Use `injectT()` for signal-reactive translations in components and services:
 
@@ -615,22 +558,23 @@ cd angular && npm run nswag
 
 ---
 
-**Last Updated:** April 2026 (rev 3) | **Target:** .NET 10 / C# 14 / Angular 21
+**Last Updated:** May 2026 (rev 5) | **Target:** .NET 10 / C# 14 / Angular 21
 
 ## Documentation Reference
 
 Deep-dive docs live in `docs/`. Prefer linking over duplicating:
 
-| Doc                                                                      | Covers                                                                                                            |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)           | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
-| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                               | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
-| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                             | UI tokens, component patterns, error/empty state standards                                                        |
-| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                 | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
-| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md) | Plans, access levels, billing lifecycle                                                                           |
-| [IMPERSONATION.md](../docs/IMPERSONATION.md)                             | SuperAdmin impersonation flow and session semantics                                                               |
-| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)       | Single active session per user (last-login-wins): SessionVersion, validator, frontend takeover handling           |
-| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)             | Cookie auth architecture, SameSite behavior, CSRF rationale, and identity endpoint flow                           |
-| [LOGOUT-MECHANISM-REVIEW.md](../docs/LOGOUT-MECHANISM-REVIEW.md)         | End-to-end logout flow, call sites, guards, backend endpoint, known gaps                                          |
-| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                   | Transloco setup, pluralization, lazy loading                                                                      |
-| [FIXED-PRICE-PRICING-MODE.md](../docs/FIXED-PRICE-PRICING-MODE.md)       | FixedCost pricing mode details                                                                                    |
+| Doc                                                                            | Covers                                                                                                            |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)                 | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
+| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                                     | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
+| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                                        |
+| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                                           |
+| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow                               |
+| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                       | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                                               |
+| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                                                  |
+| [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF Core global query filter + required navigation warning and mitigation                                          |
+| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                         | Transloco setup, pluralization, lazy loading                                                                      |
+| [CLOUDFRONT-SIGNED-URLS.md](../docs/CLOUDFRONT-SIGNED-URLS.md)                 | Private S3 bucket + CloudFront signed URL architecture                                                            |
+| [ZPL.md](../docs/ZPL.md)                                                       | Zebra ZD621R RFID label printing: ZPL templates, hardware integration                                             |
