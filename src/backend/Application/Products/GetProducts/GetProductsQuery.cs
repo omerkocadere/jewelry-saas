@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.Products.GetProducts;
 /// Price-based sorting (<c>OrderBy = "price"</c>) evaluates the full pricing formula in SQL
 /// to keep pagination correct. All other sorts are handled by <see cref="QueryParamsBase"/>.
 /// </remarks>
-public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<ProductSummaryDto>>
+public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<ProductSummaryDto>>, IProductFilter
 {
     /// <summary>Filters by product code (partial match against <c>Product.Code</c>).</summary>
     public string? ProductCode { get; init; }
@@ -103,43 +103,7 @@ internal sealed class GetProductsQueryHandler(
         // SuperAdmin (currentUser.TenantId = null) sees all products automatically
         var filteredQuery = context
             .Products.ExcludeTrashed()
-            .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
-            .WhereIf(request.State, p => p.State == request.State!.Value)
-            .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
-            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value)
-            .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
-            .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
-            .WhereIf(
-                request.MetalType,
-                p => p.PricingMode == PricingMode.GramBased && p.MetalType == request.MetalType!.Value
-            )
-            .WhereIf(
-                request.SoldByUserIds is { Length: > 0 },
-                p => p.SoldByUserId != null && request.SoldByUserIds!.Contains(p.SoldByUserId!.Value)
-            )
-            .WhereIf(request.SoldAfter, p => p.SoldAt >= request.SoldAfter!.Value)
-            .WhereIf(request.SoldBefore, p => p.SoldAt < request.SoldBefore!.Value.AddDays(1))
-#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
-            .WhereIf(
-                request.SoldPriceMin,
-                p =>
-                    (
-                        p.SoldCurrencyCode == DisplayCurrency.USD ? p.SoldPrice * usdRateVal
-                        : p.SoldCurrencyCode == DisplayCurrency.EUR ? p.SoldPrice * eurRateVal
-                        : p.SoldPrice * tryRateVal
-                    ) >= request.SoldPriceMin!.Value
-            )
-            .WhereIf(
-                request.SoldPriceMax,
-                p =>
-                    (
-                        p.SoldCurrencyCode == DisplayCurrency.USD ? p.SoldPrice * usdRateVal
-                        : p.SoldCurrencyCode == DisplayCurrency.EUR ? p.SoldPrice * eurRateVal
-                        : p.SoldPrice * tryRateVal
-                    ) <= request.SoldPriceMax!.Value
-            );
-#pragma warning restore S3358
+            .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal);
 
         var orderByClause = request.OrderBy ?? "Created desc";
         // Translate DTO-level field names that don't map directly to entity properties.

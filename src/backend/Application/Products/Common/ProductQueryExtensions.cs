@@ -10,4 +10,55 @@ public static class ProductQueryExtensions
 
     public static IQueryable<Product> OnlyTrashed(this IQueryable<Product> query) =>
         query.Where(p => p.State == ProductState.Deleted);
+
+    /// <summary>
+    /// Applies all standard product filters from <paramref name="filter"/> to the query.
+    /// Pass the pre-fetched conversion multipliers; they are only used when
+    /// <see cref="IProductFilter.SoldPriceMin"/> or <see cref="IProductFilter.SoldPriceMax"/> is set.
+    /// </summary>
+    public static IQueryable<Product> ApplyProductFilters(
+        this IQueryable<Product> query,
+        IProductFilter filter,
+        decimal tryRateVal,
+        decimal usdRateVal,
+        decimal eurRateVal
+    ) =>
+        query
+            .WhereIf(filter.ProductCode, p => p.Code.Contains(filter.ProductCode!))
+            .WhereIf(filter.CategoryId, p => p.CategoryId == filter.CategoryId!.Value)
+            .WhereIf(filter.State, p => p.State == filter.State!.Value)
+            .WhereIf(filter.IsPublic, p => p.IsPublic == filter.IsPublic!.Value)
+            .WhereIf(filter.StoreId, p => p.StoreId == filter.StoreId!.Value)
+            .WhereIf(filter.TenantId, p => p.TenantId == filter.TenantId!.Value)
+            .WhereIf(filter.PricingMode, p => p.PricingMode == filter.PricingMode!.Value)
+            .WhereIf(
+                filter.MetalType,
+                p => p.PricingMode == PricingMode.GramBased && p.MetalType == filter.MetalType!.Value
+            )
+            .WhereIf(
+                filter.SoldByUserIds is { Length: > 0 },
+                p => p.SoldByUserId != null && filter.SoldByUserIds!.Contains(p.SoldByUserId!.Value)
+            )
+            .WhereIf(filter.SoldAfter, p => p.SoldAt >= filter.SoldAfter!.Value)
+            .WhereIf(filter.SoldBefore, p => p.SoldAt < filter.SoldBefore!.Value.AddDays(1))
+#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
+            .WhereIf(
+                filter.SoldPriceMin,
+                p =>
+                    (
+                        p.SoldCurrencyCode == DisplayCurrency.USD ? p.SoldPrice * usdRateVal
+                        : p.SoldCurrencyCode == DisplayCurrency.EUR ? p.SoldPrice * eurRateVal
+                        : p.SoldPrice * tryRateVal
+                    ) >= filter.SoldPriceMin!.Value
+            )
+            .WhereIf(
+                filter.SoldPriceMax,
+                p =>
+                    (
+                        p.SoldCurrencyCode == DisplayCurrency.USD ? p.SoldPrice * usdRateVal
+                        : p.SoldCurrencyCode == DisplayCurrency.EUR ? p.SoldPrice * eurRateVal
+                        : p.SoldPrice * tryRateVal
+                    ) <= filter.SoldPriceMax!.Value
+            );
+#pragma warning restore S3358
 }

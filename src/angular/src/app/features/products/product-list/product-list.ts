@@ -218,6 +218,8 @@ export class ProductListComponent implements OnInit {
       params['soldBefore'] = format(range[1], 'yyyy-MM-dd');
     }
     if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
+    if (f.soldPriceMin != null) params['soldPriceMin'] = String(f.soldPriceMin);
+    if (f.soldPriceMax != null) params['soldPriceMax'] = String(f.soldPriceMax);
     return this.http.get(`${this.baseUrl}/api/Products/export`, {
       params,
       responseType: 'blob',

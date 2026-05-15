@@ -29,7 +29,6 @@ public static class DependencyInjection
 
         // Export builders
         services.AddSingleton<IExportBuilder, ExcelBuilder>();
-        services.AddSingleton<CsvBuilder>();
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();

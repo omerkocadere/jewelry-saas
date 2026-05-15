@@ -10,10 +10,10 @@ internal sealed class CsvBuilder : IExportBuilder
     public byte[] Build<T>(IEnumerable<T> rows, (string Header, Func<T, object?> Selector)[] columns)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(string.Join(',', columns.Select(c => Escape(c.Header))));
+        sb.Append(string.Join(',', columns.Select(c => Escape(c.Header)))).Append("\r\n");
 
         foreach (var row in rows)
-            sb.AppendLine(string.Join(',', columns.Select(c => Escape(c.Selector(row)?.ToString()))));
+            sb.Append(string.Join(',', columns.Select(c => Escape(c.Selector(row)?.ToString())))).Append("\r\n");
 
         // UTF-8 BOM (EF BB BF) tells Excel to decode as UTF-8.
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(sb.ToString())];

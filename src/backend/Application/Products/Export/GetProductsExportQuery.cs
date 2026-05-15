@@ -1,8 +1,6 @@
 using KuyumSmart.Application.Common.Helpers;
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Localization;
-using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.Export;
@@ -18,11 +16,15 @@ public sealed record GetProductsExportQuery(
     MetalType? MetalType,
     DateTimeOffset? SoldAfter,
     DateTimeOffset? SoldBefore,
-    int[]? SoldByUserIds
-) : IQuery<byte[]>, ITenantScoped;
+    int[]? SoldByUserIds,
+    decimal? SoldPriceMin,
+    decimal? SoldPriceMax
+) : IQuery<byte[]>, ITenantScoped, IProductFilter;
 
 internal sealed class GetProductsExportQueryHandler(
     IApplicationDbContext dbContext,
+    ICurrentUser currentUser,
+    IExchangeRateService exchangeRateService,
     ILocalizer localizer,
     IExportBuilder exporter
 ) : IQueryHandler<GetProductsExportQuery, byte[]>
@@ -31,7 +33,34 @@ internal sealed class GetProductsExportQueryHandler(
 
     public async Task<Result<byte[]>> Handle(GetProductsExportQuery request, CancellationToken cancellationToken)
     {
-        var rows = await BuildQuery(request).ToListAsync(cancellationToken);
+        decimal tryRateVal = 0,
+            usdRateVal = 0,
+            eurRateVal = 0;
+
+        if (request.SoldPriceMin.HasValue || request.SoldPriceMax.HasValue)
+        {
+            var displayCurrency = currentUser.TenantId.HasValue
+                ? await dbContext
+                    .TenantSettings.AsNoTracking()
+                    .Where(s => s.TenantId == currentUser.TenantId.Value)
+                    .Select(s => s.PreferredCurrency)
+                    .SingleAsync(cancellationToken)
+                : DisplayCurrency.TRY;
+
+            var conversionRates = await exchangeRateService.GetConversionRatesAsync(displayCurrency, cancellationToken);
+            var tryRate = conversionRates.GetValueOrDefault(DisplayCurrency.TRY);
+            var usdRate = conversionRates.GetValueOrDefault(DisplayCurrency.USD);
+            var eurRate = conversionRates.GetValueOrDefault(DisplayCurrency.EUR);
+
+            if (!tryRate.HasValue || !usdRate.HasValue || !eurRate.HasValue)
+                return Result.Failure<byte[]>(ExchangeRateErrors.ConversionRatesUnavailable);
+
+            tryRateVal = tryRate.Value;
+            usdRateVal = usdRate.Value;
+            eurRateVal = eurRate.Value;
+        }
+
+        var rows = await BuildQuery(request, tryRateVal, usdRateVal, eurRateVal).ToListAsync(cancellationToken);
 
         var userIds = rows.SelectMany(r => new[] { r.CreatedById, r.LastModifiedById })
             .Where(id => id.HasValue)
@@ -55,26 +84,15 @@ internal sealed class GetProductsExportQueryHandler(
         return exporter.Build(rows, BuildColumns(userNames));
     }
 
-    private IQueryable<ProductExportRow> BuildQuery(GetProductsExportQuery request) =>
+    private IQueryable<ProductExportRow> BuildQuery(
+        GetProductsExportQuery request,
+        decimal tryRateVal,
+        decimal usdRateVal,
+        decimal eurRateVal
+    ) =>
         dbContext
             .Products.ExcludeTrashed()
-            .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
-            .WhereIf(request.CategoryId, p => p.CategoryId == request.CategoryId!.Value)
-            .WhereIf(request.State, p => p.State == request.State!.Value)
-            .WhereIf(request.IsPublic, p => p.IsPublic == request.IsPublic!.Value)
-            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
-            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value)
-            .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
-            .WhereIf(
-                request.MetalType,
-                p => p.PricingMode == Domain.Products.PricingMode.GramBased && p.MetalType == request.MetalType!.Value
-            )
-            .WhereIf(request.SoldAfter, p => p.SoldAt >= request.SoldAfter!.Value)
-            .WhereIf(request.SoldBefore, p => p.SoldAt < request.SoldBefore!.Value.AddDays(1))
-            .WhereIf(
-                request.SoldByUserIds?.Length > 0,
-                p => p.SoldByUserId != null && request.SoldByUserIds!.Contains(p.SoldByUserId!.Value)
-            )
+            .ApplyProductFilters(request, tryRateVal, usdRateVal, eurRateVal)
             .OrderBy("Created desc")
             .Take(ExportLimit)
             .AsNoTracking()
