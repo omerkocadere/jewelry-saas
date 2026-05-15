@@ -71,7 +71,7 @@
   </div>
 
   <!-- Collapsible Filter Panel: closed by default, clear button always visible in header -->
-  <app-filter-panel>
+  <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName">
     <form [formGroup]="filterForm">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
         <p-iconfield iconPosition="left">

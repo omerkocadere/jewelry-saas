@@ -562,6 +562,22 @@ export interface IProductsClient {
      */
     bulkMoveProductsToStore(body: BulkMoveProductsToStoreCommand): Observable<BulkMoveResultDto>;
     /**
+     * Export filtered products as CSV (max 10 000 rows, includes audit columns)
+     * @param productCode (optional) 
+     * @param categoryId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param storeId (optional) 
+     * @param tenantId (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param soldAfter (optional) 
+     * @param soldBefore (optional) 
+     * @param soldByUserIds (optional) 
+     * @return OK
+     */
+    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldByUserIds?: number[] | undefined): Observable<string>;
+    /**
      * Get all categories
      * @return OK
      */
@@ -1783,6 +1799,127 @@ export class ProductsClient implements IProductsClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Export filtered products as CSV (max 10 000 rows, includes audit columns)
+     * @param productCode (optional) 
+     * @param categoryId (optional) 
+     * @param state (optional) 
+     * @param isPublic (optional) 
+     * @param storeId (optional) 
+     * @param tenantId (optional) 
+     * @param pricingMode (optional) 
+     * @param metalType (optional) 
+     * @param soldAfter (optional) 
+     * @param soldBefore (optional) 
+     * @param soldByUserIds (optional) 
+     * @return OK
+     */
+    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
+        let url_ = this.baseUrl + "/api/Products/export?";
+        if (productCode === null)
+            throw new globalThis.Error("The parameter 'productCode' cannot be null.");
+        else if (productCode !== undefined)
+            url_ += "ProductCode=" + encodeURIComponent("" + productCode) + "&";
+        if (categoryId === null)
+            throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
+        else if (categoryId !== undefined)
+            url_ += "CategoryId=" + encodeURIComponent("" + categoryId) + "&";
+        if (state === null)
+            throw new globalThis.Error("The parameter 'state' cannot be null.");
+        else if (state !== undefined)
+            url_ += "State=" + encodeURIComponent("" + state) + "&";
+        if (isPublic === null)
+            throw new globalThis.Error("The parameter 'isPublic' cannot be null.");
+        else if (isPublic !== undefined)
+            url_ += "IsPublic=" + encodeURIComponent("" + isPublic) + "&";
+        if (storeId === null)
+            throw new globalThis.Error("The parameter 'storeId' cannot be null.");
+        else if (storeId !== undefined)
+            url_ += "StoreId=" + encodeURIComponent("" + storeId) + "&";
+        if (tenantId === null)
+            throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
+        else if (tenantId !== undefined)
+            url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
+        if (pricingMode === null)
+            throw new globalThis.Error("The parameter 'pricingMode' cannot be null.");
+        else if (pricingMode !== undefined)
+            url_ += "PricingMode=" + encodeURIComponent("" + pricingMode) + "&";
+        if (metalType === null)
+            throw new globalThis.Error("The parameter 'metalType' cannot be null.");
+        else if (metalType !== undefined)
+            url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
+        if (soldAfter === null)
+            throw new globalThis.Error("The parameter 'soldAfter' cannot be null.");
+        else if (soldAfter !== undefined)
+            url_ += "SoldAfter=" + encodeURIComponent("" + soldAfter) + "&";
+        if (soldBefore === null)
+            throw new globalThis.Error("The parameter 'soldBefore' cannot be null.");
+        else if (soldBefore !== undefined)
+            url_ += "SoldBefore=" + encodeURIComponent("" + soldBefore) + "&";
+        if (soldByUserIds === null)
+            throw new globalThis.Error("The parameter 'soldByUserIds' cannot be null.");
+        else if (soldByUserIds !== undefined)
+            soldByUserIds && soldByUserIds.forEach(item => { url_ += "SoldByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "text/csv"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processExportProducts(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processExportProducts(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<string>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<string>;
+        }));
+    }
+
+    protected processExportProducts(response: HttpResponseBase): Observable<string> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result400: any = null;
+            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Bad Request", status, _responseText, _headers, result400);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
