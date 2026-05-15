@@ -8,6 +8,8 @@
   "common.delete": "Löschen",
   "common.edit": "Bearbeiten",
   "common.clearFilters": "Löschen",
+  "common.exportCsv": "CSV Exportieren",
+  "export.limitExceeded": "Das Filterergebnis überschreitet {{limit}} Zeilen. Bitte schränken Sie die Filter ein.",
   "common.filterMinLength": "Bitte mindestens {{min}} Zeichen eingeben",
   "common.filters": "Filter",
   "common.home": "Startseite",

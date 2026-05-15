@@ -8,6 +8,8 @@
   "common.delete": "Delete",
   "common.edit": "Edit",
   "common.clearFilters": "Clear",
+  "common.exportCsv": "Export CSV",
+  "export.limitExceeded": "The filter result exceeds {{limit}} rows. Please narrow down the filters.",
   "common.filterMinLength": "Please enter at least {{min}} characters to search",
   "common.filters": "Filters",
   "common.home": "Home",

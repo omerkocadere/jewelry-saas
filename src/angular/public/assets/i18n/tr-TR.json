@@ -3,6 +3,8 @@
   "common.back": "Geri",
   "common.cancel": "İptal",
   "common.clearFilters": "Temizle",
+  "common.exportCsv": "CSV İndir",
+  "export.limitExceeded": "Filtreleme sonucu {{limit}} satırı aşıyor. Lütfen filtreleri daraltın.",
   "common.close": "Kapat",
   "common.confirm": "Onayla",
   "common.current": "Mevcut",
