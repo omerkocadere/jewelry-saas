@@ -248,6 +248,7 @@
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
 
   "Export.ProductCode": "Ürün Kodu",
+  "Export.ShortCode": "Kısa Kod",
   "Export.Category": "Kategori",
   "Export.State": "Durum",
   "Export.PricingMode": "Fiyatlandırma Modu",

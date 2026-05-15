@@ -197,7 +197,7 @@ export class ProductListComponent implements OnInit {
 
   // ── Export ────────────────────────────────────────────────────
   readonly exportFileName = computed(
-    () => `${this.t('export.filePrefix.products')}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    () => `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`,
   );
 
   readonly exportFn = (): Observable<Blob> => {

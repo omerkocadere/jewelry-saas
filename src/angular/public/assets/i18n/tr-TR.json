@@ -5,7 +5,7 @@
   "common.clearFilters": "Temizle",
   "common.exportExcel": "Excel İndir",
   "export.limitExceeded": "Filtreleme sonucu {{limit}} satırı aşıyor. Lütfen filtreleri daraltın.",
-  "export.filePrefix.products": "urunler",
+  "export.filePrefix.products": "ürünler",
   "common.close": "Kapat",
   "common.confirm": "Onayla",
   "common.current": "Mevcut",

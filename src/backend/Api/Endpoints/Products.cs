@@ -28,6 +28,7 @@ public class Products : EndpointGroupBase
     private const string ApplicationPdf = "application/pdf";
     private const string ApplicationZpl = "application/zpl";
     private const string ApplicationXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private const string TextCsv = "text/csv; charset=utf-8";
 
     public override void Map(RouteGroupBuilder groupBuilder)
     {
@@ -111,7 +112,7 @@ public class Products : EndpointGroupBase
 
         groupBuilder
             .MapGet(ExportProducts, "export")
-            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationXlsx)
+            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv)
             .RequireAuthorization();
 
         // Helper endpoints for dropdown data
@@ -237,12 +238,16 @@ public class Products : EndpointGroupBase
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Export filtered products as Excel (max 10 000 rows, includes audit columns)")]
+    [EndpointSummary("Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)")]
     private static async Task<IResult> ExportProducts(ISender sender, [AsParameters] GetProductsExportQuery query)
     {
         var result = await sender.Send(query);
+        var today = DateOnly.FromDateTime(DateTime.Today);
         return result.Match(
-            bytes => Results.File(bytes, ApplicationXlsx, $"products-{DateOnly.FromDateTime(DateTime.Today)}.xlsx"),
+            bytes =>
+                query.Format == ExportFormat.Csv
+                    ? Results.File(bytes, TextCsv, $"products-{today}.csv")
+                    : Results.File(bytes, ApplicationXlsx, $"products-{today}.xlsx"),
             CustomResults.Problem
         );
     }

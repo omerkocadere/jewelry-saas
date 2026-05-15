@@ -2,6 +2,7 @@ using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application.Products.Export;
 
@@ -18,7 +19,8 @@ public sealed record GetProductsExportQuery(
     DateTimeOffset? SoldBefore,
     int[]? SoldByUserIds,
     decimal? SoldPriceMin,
-    decimal? SoldPriceMax
+    decimal? SoldPriceMax,
+    ExportFormat? Format
 ) : IQuery<byte[]>, ITenantScoped, IProductFilter;
 
 internal sealed class GetProductsExportQueryHandler(
@@ -26,7 +28,8 @@ internal sealed class GetProductsExportQueryHandler(
     ICurrentUser currentUser,
     IExchangeRateService exchangeRateService,
     ILocalizer localizer,
-    IExportBuilder exporter
+    [FromKeyedServices(ExportFormat.Excel)] IExportBuilder excelBuilder,
+    [FromKeyedServices(ExportFormat.Csv)] IExportBuilder csvBuilder
 ) : IQueryHandler<GetProductsExportQuery, byte[]>
 {
     private const int ExportLimit = 10_000;
@@ -79,9 +82,10 @@ internal sealed class GetProductsExportQueryHandler(
                         u.LastName,
                     })
                     .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), cancellationToken)
-                : new Dictionary<int, string>();
+                : [];
 
-        return exporter.Build(rows, BuildColumns(userNames));
+        IExportBuilder builder = request.Format == ExportFormat.Csv ? csvBuilder : excelBuilder;
+        return builder.Build(rows, BuildColumns(userNames));
     }
 
     private IQueryable<ProductExportRow> BuildQuery(
@@ -98,6 +102,7 @@ internal sealed class GetProductsExportQueryHandler(
             .AsNoTracking()
             .Select(p => new ProductExportRow(
                 p.Code,
+                p.ShortCode,
                 p.Category != null ? p.Category.Name : string.Empty,
                 p.State.ToString(),
                 p.PricingMode.ToString(),
@@ -117,9 +122,17 @@ internal sealed class GetProductsExportQueryHandler(
                 p.LastModifiedBy
             ));
 
-    private (string, Func<ProductExportRow, object?>)[] BuildColumns(IReadOnlyDictionary<int, string> userNames) =>
-        [
+    private (string, Func<ProductExportRow, object?>)[] BuildColumns(IReadOnlyDictionary<int, string> userNames)
+    {
+        var columns = new List<(string, Func<ProductExportRow, object?>)>
+        {
             (localizer["Export.ProductCode"], r => r.Code),
+        };
+
+        if (currentUser.IsSuperAdmin)
+            columns.Add((localizer["Export.ShortCode"], r => r.ShortCode));
+
+        columns.AddRange([
             (localizer["Export.Category"], r => r.CategoryName),
             (localizer["Export.State"], r => r.State),
             (localizer["Export.PricingMode"], r => r.PricingMode),
@@ -143,11 +156,15 @@ internal sealed class GetProductsExportQueryHandler(
                 localizer["Export.LastModifiedBy"],
                 r => r.LastModifiedById is { } lastModifiedById ? userNames.GetValueOrDefault(lastModifiedById) : null
             ),
-        ];
+        ]);
+
+        return [.. columns];
+    }
 }
 
 internal record ProductExportRow(
     string Code,
+    string? ShortCode,
     string CategoryName,
     string State,
     string PricingMode,

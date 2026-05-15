@@ -248,6 +248,7 @@
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
 
   "Export.ProductCode": "Produktcode",
+  "Export.ShortCode": "Kurzcode",
   "Export.Category": "Kategorie",
   "Export.State": "Status",
   "Export.PricingMode": "Preismodus",
