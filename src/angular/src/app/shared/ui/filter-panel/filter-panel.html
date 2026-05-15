@@ -25,6 +25,18 @@
       </span>
     </ng-template>
     <ng-template #icons>
+      @if (exportFn()) {
+        <p-button
+          icon="pi pi-download"
+          [label]="t('common.exportExcel')"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [loading]="exporting()"
+          [ariaLabel]="t('common.exportExcel')"
+          (onClick)="onExportClick($event)"
+        />
+      }
       <p-button
         icon="pi pi-filter-slash"
         [label]="t('common.clearFilters')"

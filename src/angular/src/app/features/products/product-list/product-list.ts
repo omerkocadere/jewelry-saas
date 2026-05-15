@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -15,6 +16,7 @@ import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-int
 import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
+  API_BASE_URL,
   MetalType,
   PricingMode,
   ProductsClient,
@@ -61,7 +63,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, Observable, of } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -116,6 +118,8 @@ export class ProductListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
   private readonly productsClient = inject(ProductsClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly usersClient = inject(UsersClient);
@@ -190,6 +194,38 @@ export class ProductListComponent implements OnInit {
   );
 
   protected readonly skeletonItems = Array.from({ length: 10 });
+
+  // ── Export ────────────────────────────────────────────────────
+  readonly exportFileName = computed(
+    () => `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`,
+  );
+
+  readonly exportFn = (): Observable<Blob> => {
+    const f = this.filterForm.getRawValue();
+    const range = f.soldAtRange;
+    const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
+    const params: Record<string, string | string[]> = {};
+    if (f.productCode) params['productCode'] = f.productCode;
+    if (f.categoryId != null) params['categoryId'] = String(f.categoryId);
+    if (f.state) params['state'] = f.state;
+    if (f.isPublic != null) params['isPublic'] = String(f.isPublic);
+    if (f.storeId != null) params['storeId'] = String(f.storeId);
+    if (f.tenantId != null) params['tenantId'] = String(f.tenantId);
+    if (f.pricingMode) params['pricingMode'] = f.pricingMode;
+    if (f.metalType) params['metalType'] = f.metalType;
+    if (isComplete) {
+      params['soldAfter'] = format(range[0], 'yyyy-MM-dd');
+      params['soldBefore'] = format(range[1], 'yyyy-MM-dd');
+    }
+    if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
+    if (f.soldPriceMin != null) params['soldPriceMin'] = String(f.soldPriceMin);
+    if (f.soldPriceMax != null) params['soldPriceMax'] = String(f.soldPriceMax);
+    return this.http.get(`${this.baseUrl}/api/Products/export`, {
+      params,
+      responseType: 'blob',
+      withCredentials: true,
+    });
+  };
 
   // ── Select options ────────────────────────────────────────────
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -308,7 +344,7 @@ export class ProductListComponent implements OnInit {
       const saved = localStorage.getItem('ks-product-cols');
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed) && (parsed as unknown[]).length > 0) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed as string[];
         }
       }
@@ -398,7 +434,7 @@ export class ProductListComponent implements OnInit {
       });
 
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      const range = f.soldAtRange as Date[] | null;
+      const range = f.soldAtRange;
       const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
       const soldAfter = isComplete ? format(range[0], 'yyyy-MM-dd') : undefined;
       const soldBefore = isComplete ? format(range[1], 'yyyy-MM-dd') : undefined;

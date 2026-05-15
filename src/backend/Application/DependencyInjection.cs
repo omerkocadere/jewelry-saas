@@ -1,5 +1,7 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Products.Export;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application;
@@ -25,6 +27,11 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));
         });
+
+        // Export builders — keyed by ExportFormat so the handler can inject each by its
+        // format key and select at runtime without coupling to concrete types.
+        services.AddKeyedSingleton<IExportBuilder, ExcelBuilder>(ExportFormat.Excel);
+        services.AddKeyedSingleton<IExportBuilder, CsvBuilder>(ExportFormat.Csv);
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();

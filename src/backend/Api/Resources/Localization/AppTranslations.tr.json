@@ -245,5 +245,27 @@
 
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
 
-  "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı."
+  "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
+
+  "Export.ProductCode": "Ürün Kodu",
+  "Export.ShortCode": "Kısa Kod",
+  "Export.Category": "Kategori",
+  "Export.State": "Durum",
+  "Export.PricingMode": "Fiyatlandırma Modu",
+  "Export.MetalType": "Metal Türü",
+  "Export.Purity": "Ayar",
+  "Export.GrossWeight": "Brüt Ağırlık",
+  "Export.NetWeight": "Net Ağırlık",
+  "Export.IsPublic": "Herkese Açık",
+  "Export.Store": "Mağaza",
+  "Export.SoldAt": "Satış Tarihi",
+  "Export.SoldPrice": "Satış Fiyatı",
+  "Export.SoldCurrency": "Para Birimi",
+  "Export.SoldBy": "Satan Kişi",
+  "Export.CreatedAt": "Oluşturulma Tarihi",
+  "Export.CreatedBy": "Oluşturan",
+  "Export.LastModified": "Son Güncelleme",
+  "Export.LastModifiedBy": "Son Güncelleyen",
+  "Export.Yes": "Evet",
+  "Export.No": "Hayır"
 }

@@ -12,10 +12,11 @@ public sealed record GenerateProductLabelsZplCommand(int[] ProductIds, int Print
     : ICommand<string>,
         ITenantScoped;
 
-internal sealed class GenerateProductLabelsZplCommandHandler(
+internal sealed partial class GenerateProductLabelsZplCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    IZplLabelRenderer zplRenderer
+    IZplLabelRenderer zplRenderer,
+    ILogger<GenerateProductLabelsZplCommandHandler> logger
 ) : ICommandHandler<GenerateProductLabelsZplCommand, string>
 {
     public async Task<Result<string>> Handle(
@@ -65,9 +66,23 @@ internal sealed class GenerateProductLabelsZplCommandHandler(
 
         var zpl = zplRenderer.Render(products, tenantTemplate, request.PrintCount);
 
+        // Guard needed: string.Join is expensive; SkipEnabledCheck = true means the generated method won't check IsEnabled itself.
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            var shortCodes = string.Join(", ", products.Select(p => p.ShortCode));
+            LogZplLabelsGenerated(tenantId, products.Length * request.PrintCount, request.PrintCount, shortCodes);
+        }
+
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
         KuyumSmartTelemetry.Metrics.ZplLabelsGenerated.Add(products.Length * request.PrintCount, tenantTag);
 
         return Result.Success(zpl);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "ZPL labels generated [ZPLG] — TenantId: {TenantId}, TotalLabels: {TotalLabels}, PrintCount: {PrintCount}, ShortCodes: [{ShortCodes}]",
+        SkipEnabledCheck = true
+    )]
+    private partial void LogZplLabelsGenerated(int tenantId, int totalLabels, int printCount, string shortCodes);
 }

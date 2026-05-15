@@ -8,3 +8,6 @@ publish/**
 PublishProfiles/
 bin/
 obj/
+
+# C# Dev Kit language service cache (IDE-generated, auto-regenerated)
+*.lscache
