@@ -28,13 +28,13 @@
       @if (exportFn()) {
         <p-button
           icon="pi pi-download"
-          [label]="t('common.exportCsv')"
+          [label]="t('common.exportExcel')"
           severity="secondary"
           [text]="true"
           size="small"
           [loading]="exporting()"
-          [ariaLabel]="t('common.exportCsv')"
-          (onClick)="onExportClick()"
+          [ariaLabel]="t('common.exportExcel')"
+          (onClick)="onExportClick($event)"
         />
       }
       <p-button

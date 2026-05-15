@@ -21,15 +21,38 @@ public sealed record GetProductsExportQuery(
     int[]? SoldByUserIds
 ) : IQuery<byte[]>, ITenantScoped;
 
-internal sealed class GetProductsExportQueryHandler(IApplicationDbContext dbContext, ILocalizer localizer)
-    : IQueryHandler<GetProductsExportQuery, byte[]>
+internal sealed class GetProductsExportQueryHandler(
+    IApplicationDbContext dbContext,
+    ILocalizer localizer,
+    IExportBuilder exporter
+) : IQueryHandler<GetProductsExportQuery, byte[]>
 {
     private const int ExportLimit = 10_000;
 
     public async Task<Result<byte[]>> Handle(GetProductsExportQuery request, CancellationToken cancellationToken)
     {
         var rows = await BuildQuery(request).ToListAsync(cancellationToken);
-        return CsvBuilder.Build(rows, BuildColumns());
+
+        var userIds = rows.SelectMany(r => new[] { r.CreatedById, r.LastModifiedById })
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        var userNames =
+            userIds.Count > 0
+                ? await dbContext
+                    .Users.Where(u => userIds.Contains(u.Id))
+                    .Select(u => new
+                    {
+                        u.Id,
+                        u.FirstName,
+                        u.LastName,
+                    })
+                    .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), cancellationToken)
+                : new Dictionary<int, string>();
+
+        return exporter.Build(rows, BuildColumns(userNames));
     }
 
     private IQueryable<ProductExportRow> BuildQuery(GetProductsExportQuery request) =>
@@ -71,12 +94,12 @@ internal sealed class GetProductsExportQueryHandler(IApplicationDbContext dbCont
                 p.SoldCurrencyCode != DisplayCurrency.None ? p.SoldCurrencyCode.ToString() : null,
                 p.SoldByUserFullName,
                 p.Created,
-                p.CreatedBy.HasValue ? p.CreatedBy.Value.ToString() : null,
+                p.CreatedBy,
                 p.LastModified,
-                p.LastModifiedBy.HasValue ? p.LastModifiedBy.Value.ToString() : null
+                p.LastModifiedBy
             ));
 
-    private (string, Func<ProductExportRow, string?>)[] BuildColumns() =>
+    private (string, Func<ProductExportRow, object?>)[] BuildColumns(IReadOnlyDictionary<int, string> userNames) =>
         [
             (localizer["Export.ProductCode"], r => r.Code),
             (localizer["Export.Category"], r => r.CategoryName),
@@ -84,18 +107,24 @@ internal sealed class GetProductsExportQueryHandler(IApplicationDbContext dbCont
             (localizer["Export.PricingMode"], r => r.PricingMode),
             (localizer["Export.MetalType"], r => r.MetalType),
             (localizer["Export.Purity"], r => r.Purity),
-            (localizer["Export.GrossWeight"], r => r.GrossWeight?.ToString("F3")),
-            (localizer["Export.NetWeight"], r => r.NetWeight?.ToString("F3")),
+            (localizer["Export.GrossWeight"], r => r.GrossWeight),
+            (localizer["Export.NetWeight"], r => r.NetWeight),
             (localizer["Export.IsPublic"], r => r.IsPublic ? localizer["Export.Yes"] : localizer["Export.No"]),
             (localizer["Export.Store"], r => r.StoreName),
-            (localizer["Export.SoldAt"], r => r.SoldAt?.ToString("dd.MM.yyyy HH:mm")),
-            (localizer["Export.SoldPrice"], r => r.SoldPrice?.ToString("F2")),
+            (localizer["Export.SoldAt"], r => r.SoldAt),
+            (localizer["Export.SoldPrice"], r => r.SoldPrice),
             (localizer["Export.SoldCurrency"], r => r.SoldCurrencyCode),
             (localizer["Export.SoldBy"], r => r.SoldByUserFullName),
-            (localizer["Export.CreatedAt"], r => r.Created.ToString("dd.MM.yyyy HH:mm")),
-            (localizer["Export.CreatedBy"], r => r.CreatedBy),
-            (localizer["Export.LastModified"], r => r.LastModified?.ToString("dd.MM.yyyy HH:mm")),
-            (localizer["Export.LastModifiedBy"], r => r.LastModifiedBy),
+            (localizer["Export.CreatedAt"], r => r.Created),
+            (
+                localizer["Export.CreatedBy"],
+                r => r.CreatedById is { } createdById ? userNames.GetValueOrDefault(createdById) : null
+            ),
+            (localizer["Export.LastModified"], r => r.LastModified),
+            (
+                localizer["Export.LastModifiedBy"],
+                r => r.LastModifiedById is { } lastModifiedById ? userNames.GetValueOrDefault(lastModifiedById) : null
+            ),
         ];
 }
 
@@ -115,7 +144,7 @@ internal record ProductExportRow(
     string? SoldCurrencyCode,
     string? SoldByUserFullName,
     DateTimeOffset Created,
-    string? CreatedBy,
+    int? CreatedById,
     DateTimeOffset? LastModified,
-    string? LastModifiedBy
+    int? LastModifiedById
 );

@@ -562,7 +562,7 @@ export interface IProductsClient {
      */
     bulkMoveProductsToStore(body: BulkMoveProductsToStoreCommand): Observable<BulkMoveResultDto>;
     /**
-     * Export filtered products as CSV (max 10 000 rows, includes audit columns)
+     * Export filtered products as Excel (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
@@ -1809,7 +1809,7 @@ export class ProductsClient implements IProductsClient {
     }
 
     /**
-     * Export filtered products as CSV (max 10 000 rows, includes audit columns)
+     * Export filtered products as Excel (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
@@ -1876,7 +1876,7 @@ export class ProductsClient implements IProductsClient {
             responseType: "blob",
             context: httpContext,
             headers: new HttpHeaders({
-                "Accept": "text/csv"
+                "Accept": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             })
         };
 

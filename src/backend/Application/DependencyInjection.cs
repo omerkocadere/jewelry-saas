@@ -1,5 +1,6 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
+using KuyumSmart.Application.Common.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application;
@@ -25,6 +26,10 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));
         });
+
+        // Export builders
+        services.AddSingleton<IExportBuilder, ExcelBuilder>();
+        services.AddSingleton<CsvBuilder>();
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();

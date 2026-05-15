@@ -27,14 +27,15 @@ export class FilterPanel {
   protected readonly exporting = signal(false);
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
-  readonly exportFileName = input<string>('export.csv');
+  readonly exportFileName = input<string>('export.xlsx');
 
   protected onClearClick(e: Event): void {
     e.stopPropagation();
     this.tableState.reset();
   }
 
-  protected onExportClick(): void {
+  protected onExportClick(e: MouseEvent): void {
+    e.stopPropagation();
     const fn = this.exportFn();
     if (!fn || this.exporting()) return;
 

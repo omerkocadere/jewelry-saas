@@ -196,11 +196,13 @@ export class ProductListComponent implements OnInit {
   protected readonly skeletonItems = Array.from({ length: 10 });
 
   // ── Export ────────────────────────────────────────────────────
-  readonly exportFileName = `urunler-${new Date().toISOString().slice(0, 10)}.csv`;
+  readonly exportFileName = computed(
+    () => `${this.t('export.filePrefix.products')}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  );
 
   readonly exportFn = (): Observable<Blob> => {
     const f = this.filterForm.getRawValue();
-    const range = f.soldAtRange as Date[] | null;
+    const range = f.soldAtRange;
     const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
     const params: Record<string, string | string[]> = {};
     if (f.productCode) params['productCode'] = f.productCode;
@@ -340,7 +342,7 @@ export class ProductListComponent implements OnInit {
       const saved = localStorage.getItem('ks-product-cols');
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed) && (parsed as unknown[]).length > 0) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed as string[];
         }
       }
@@ -430,7 +432,7 @@ export class ProductListComponent implements OnInit {
       });
 
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      const range = f.soldAtRange as Date[] | null;
+      const range = f.soldAtRange;
       const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
       const soldAfter = isComplete ? format(range[0], 'yyyy-MM-dd') : undefined;
       const soldBefore = isComplete ? format(range[1], 'yyyy-MM-dd') : undefined;
