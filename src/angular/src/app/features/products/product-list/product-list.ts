@@ -214,8 +214,8 @@ export class ProductListComponent implements OnInit {
     if (f.pricingMode) params['pricingMode'] = f.pricingMode;
     if (f.metalType) params['metalType'] = f.metalType;
     if (isComplete) {
-      params['soldAfter'] = format(range![0], 'yyyy-MM-dd');
-      params['soldBefore'] = format(range![1], 'yyyy-MM-dd');
+      params['soldAfter'] = format(range[0], 'yyyy-MM-dd');
+      params['soldBefore'] = format(range[1], 'yyyy-MM-dd');
     }
     if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
     return this.http.get(`${this.baseUrl}/api/Products/export`, {
