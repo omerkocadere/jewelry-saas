@@ -1,29 +1,64 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { TableState } from '@core/ui';
+import { DOCUMENT } from '@angular/common';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
+import { TableState } from '@core/ui';
+import { ToastHelper } from '@core/services/toast.helper';
+import { Observable } from 'rxjs';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { PanelModule } from 'primeng/panel';
 
-/**
- * Collapsible filter shell. Reads everything (form badge count, minLength warning,
- * reset action) from the parent's `TableState` via DI — parent only needs
- * `providers: [TableState]` and `tableState.withFilter(form)` in `ngOnInit`.
- */
 @Component({
   selector: 'app-filter-panel',
   imports: [BadgeModule, PanelModule, ButtonModule, CardModule],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastHelper);
+
   protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
   protected readonly collapsed = signal(true);
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
+  protected readonly exporting = signal(false);
+
+  readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
+  readonly exportFileName = input<string>('export.csv');
 
   protected onClearClick(e: Event): void {
     e.stopPropagation();
     this.tableState.reset();
+  }
+
+  protected onExportClick(): void {
+    const fn = this.exportFn();
+    if (!fn || this.exporting()) return;
+
+    if (this.tableState.totalCount() > 10_000) {
+      this.toast.warn(this.t('export.limitExceeded', { limit: '10.000' }));
+      return;
+    }
+
+    this.exporting.set(true);
+    fn()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = this.document.createElement('a');
+          a.href = url;
+          a.download = this.exportFileName();
+          this.document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.exporting.set(false);
+        },
+        error: () => this.exporting.set(false),
+      });
   }
 }
