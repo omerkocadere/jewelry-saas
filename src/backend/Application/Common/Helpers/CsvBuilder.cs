@@ -10,9 +10,7 @@ public static class CsvBuilder
 {
     private static readonly SearchValues<char> EscapeChars = SearchValues.Create(",\"\n\r");
 
-    public static byte[] Build<T>(
-        IEnumerable<T> items,
-        IReadOnlyList<(string Header, Func<T, string?> Value)> columns)
+    public static byte[] Build<T>(IEnumerable<T> items, IReadOnlyList<(string Header, Func<T, string?> Value)> columns)
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', columns.Select(c => Escape(c.Header))));
@@ -26,9 +24,8 @@ public static class CsvBuilder
 
     private static string Escape(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        return value.AsSpan().IndexOfAny(EscapeChars) >= 0
-            ? $"\"{value.Replace("\"", "\"\"")}\""
-            : value;
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
+        return value.AsSpan().IndexOfAny(EscapeChars) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
     }
 }

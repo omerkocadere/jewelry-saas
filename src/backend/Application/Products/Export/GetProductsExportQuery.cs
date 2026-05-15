@@ -1,0 +1,112 @@
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Localization;
+using KuyumSmart.Application.Common.Interfaces.Messaging;
+using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Application.Products.Export;
+
+public sealed record GetProductsExportQuery(
+    string?        ProductCode,
+    int?           CategoryId,
+    ProductState?  State,
+    bool?          IsPublic,
+    int?           StoreId,
+    int?           TenantId,
+    PricingMode?   PricingMode,
+    MetalType?     MetalType,
+    DateTimeOffset? SoldAfter,
+    DateTimeOffset? SoldBefore
+) : IQuery<byte[]>, ITenantScoped;
+
+internal sealed class GetProductsExportQueryHandler(
+    IApplicationDbContext dbContext,
+    ILocalizer            localizer
+) : IQueryHandler<GetProductsExportQuery, byte[]>
+{
+    private const int ExportLimit = 10_000;
+
+    public async Task<Result<byte[]>> Handle(GetProductsExportQuery request, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Products
+            .ExcludeTrashed()
+            .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
+            .WhereIf(request.CategoryId,  p => p.CategoryId == request.CategoryId!.Value)
+            .WhereIf(request.State,       p => p.State == request.State!.Value)
+            .WhereIf(request.IsPublic,    p => p.IsPublic == request.IsPublic!.Value)
+            .WhereIf(request.StoreId,     p => p.StoreId == request.StoreId!.Value)
+            .WhereIf(request.TenantId,    p => p.TenantId == request.TenantId!.Value)
+            .WhereIf(request.PricingMode, p => p.PricingMode == request.PricingMode!.Value)
+            .WhereIf(request.MetalType,   p => p.PricingMode == Domain.Products.PricingMode.GramBased
+                                               && p.MetalType == request.MetalType!.Value)
+            .WhereIf(request.SoldAfter,   p => p.SoldAt >= request.SoldAfter!.Value)
+            .WhereIf(request.SoldBefore,  p => p.SoldAt < request.SoldBefore!.Value.AddDays(1))
+            .OrderBy("Created desc")
+            .Take(ExportLimit)
+            .Select(p => new ProductExportRow(
+                p.Code,
+                p.Category != null ? p.Category.Name : string.Empty,
+                p.State.ToString(),
+                p.PricingMode.ToString(),
+                p.PricingMode == Domain.Products.PricingMode.GramBased ? p.MetalType.ToString() : null,
+                p.Purity != Karat.None ? p.Purity.ToString() : null,
+                p.GrossWeight,
+                p.NetWeight,
+                p.IsPublic,
+                p.Store != null ? p.Store.Name : null,
+                p.SoldAt,
+                p.SoldPrice,
+                p.SoldCurrencyCode != DisplayCurrency.None ? p.SoldCurrencyCode.ToString() : null,
+                p.SoldByUserFullName,
+                p.Created,
+                p.CreatedBy.HasValue ? p.CreatedBy.Value.ToString() : null,
+                p.LastModified,
+                p.LastModifiedBy.HasValue ? p.LastModifiedBy.Value.ToString() : null))
+            .ToListAsync(cancellationToken);
+
+        var columns = new (string, Func<ProductExportRow, string?>)[]
+        {
+            (localizer["Export.ProductCode"],    r => r.Code),
+            (localizer["Export.Category"],       r => r.CategoryName),
+            (localizer["Export.State"],          r => r.State),
+            (localizer["Export.PricingMode"],    r => r.PricingMode),
+            (localizer["Export.MetalType"],      r => r.MetalType),
+            (localizer["Export.Purity"],         r => r.Purity),
+            (localizer["Export.GrossWeight"],    r => r.GrossWeight?.ToString("F3")),
+            (localizer["Export.NetWeight"],      r => r.NetWeight?.ToString("F3")),
+            (localizer["Export.IsPublic"],       r => r.IsPublic ? localizer["Export.Yes"] : localizer["Export.No"]),
+            (localizer["Export.Store"],          r => r.StoreName),
+            (localizer["Export.SoldAt"],         r => r.SoldAt?.ToString("dd.MM.yyyy HH:mm")),
+            (localizer["Export.SoldPrice"],      r => r.SoldPrice?.ToString("F2")),
+            (localizer["Export.SoldCurrency"],   r => r.SoldCurrencyCode),
+            (localizer["Export.SoldBy"],         r => r.SoldByUserFullName),
+            (localizer["Export.CreatedAt"],      r => r.CreatedAt.ToString("dd.MM.yyyy HH:mm")),
+            (localizer["Export.CreatedBy"],      r => r.CreatedBy),
+            (localizer["Export.LastModified"],   r => r.LastModified?.ToString("dd.MM.yyyy HH:mm")),
+            (localizer["Export.LastModifiedBy"], r => r.LastModifiedBy),
+        };
+
+        return CsvBuilder.Build(rows, columns);
+    }
+}
+
+internal record ProductExportRow(
+    string          Code,
+    string          CategoryName,
+    string          State,
+    string          PricingMode,
+    string?         MetalType,
+    string?         Purity,
+    decimal?        GrossWeight,
+    decimal?        NetWeight,
+    bool            IsPublic,
+    string?         StoreName,
+    DateTimeOffset? SoldAt,
+    decimal?        SoldPrice,
+    string?         SoldCurrencyCode,
+    string?         SoldByUserFullName,
+    DateTimeOffset  CreatedAt,
+    string?         CreatedBy,
+    DateTimeOffset? LastModified,
+    string?         LastModifiedBy);
