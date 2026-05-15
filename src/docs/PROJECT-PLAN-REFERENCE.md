@@ -1,6 +1,6 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: April 21, 2026
+**Last Updated**: May 14, 2026
 
 > Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
@@ -144,6 +144,8 @@ Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessag
 
 **Shared**: `PricingMode`, `ProfitMargin`, `State`, `IsPublic`, `ShortCode`, `Description`, `TrashedAt`
 
+**Sale snapshot fields** (populated by `MarkAsSoldCommand`): `SoldPrice (decimal?)`, `SoldCurrencyCode (DisplayCurrency, default None)`, `SoldAt (DateTimeOffset?)`, `SoldByUserId (int?)`, `SoldByUserFullName (string?)` — denormalized snapshot of the seller at the time of sale; cleared (reset to `null`/`None`) when reverting back to Active via `MarkAsAvailableCommand`.
+
 **Navigation**: `Tenant`, `Store`, `Category`, `Images` (ICollection\<ProductImage\>)
 
 ### ProductState Enum (5 states)
@@ -194,7 +196,7 @@ Per-tenant category configuration (visibility, ordering). Unique constraint: `Te
 
 `Tenant` extends `FullAuditableEntity<int>`.
 
-Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`, `IsVip (bool)` — when `true`, bypasses subscription **status enforcement in middleware** (access-level gating: Full/ReadOnly/PaymentOnly); numeric limits (`ISubscriptionLimitService`) and module gating (`GetEffectiveModules()`) in command handlers are **not** bypassed; set via `SetTenantVipCommand` (SuperAdmin only).
 
 Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
 
@@ -202,12 +204,13 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 `TenantSettings` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`. **Dedicated 1:1 table** — every tenant has exactly one row. All mutable tenant-level preferences live here (not on `Tenant`).
 
-| Field                   | Type                            | Description                                              |
-| ----------------------- | ------------------------------- | -------------------------------------------------------- |
-| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access       |
-| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted) |
-| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation             |
-| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation             |
+| Field                   | Type                            | Description                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access                                                                                                                                                                   |
+| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted)                                                                                                                                                             |
+| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation                                                                                                                                                                         |
+| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation                                                                                                                                                                         |
+| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
 
 ### Other Domain Entities
 
@@ -256,17 +259,20 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 #### Commands
 
-| Handler                              | Returns               | Notes                                                           |
-| ------------------------------------ | --------------------- | --------------------------------------------------------------- |
-| `CreateProductCommand`               | `int` (product ID)    | Subscription limit check, S3 image upload, ShortCode generation |
-| `UpdateProductCommand`               | `Result`              | Complex image reordering (ImageOrderParser), mode transitions   |
-| `DeleteProductCommand`               | `Result`              | Moves to trash (`State=Deleted`, sets `TrashedAt`)              |
-| `RestoreProductCommand`              | `Result`              | Restores from trash, validates 30-day window                    |
-| `BulkPermanentDeleteProductsCommand` | `BulkDeleteResultDto` | Hard-deletes products + S3 images                               |
-| `EmptyTrashCommand`                  | `BulkDeleteResultDto` | Empties entire trash, requires TenantId for SuperAdmin          |
-| `MarkAsSoldCommand`                  | `Result`              | State: Active → Sold                                            |
-| `MarkAsAvailableCommand`             | `Result`              | State: Sold → Active                                            |
-| `GenerateProductLabelsCommand`       | `byte[]` (PDF)        | QR code + QuestPDF thermal labels                               |
+| Handler                              | Returns               | Notes                                                                                   |
+| ------------------------------------ | --------------------- | --------------------------------------------------------------------------------------- |
+| `CreateProductCommand`               | `int` (product ID)    | Subscription limit check, S3 image upload, ShortCode generation                         |
+| `UpdateProductCommand`               | `Result`              | Complex image reordering (ImageOrderParser), mode transitions                           |
+| `DeleteProductCommand`               | `Result`              | Moves to trash (`State=Deleted`, sets `TrashedAt`)                                      |
+| `RestoreProductCommand`              | `Result`              | Restores from trash, validates 30-day window                                            |
+| `BulkPermanentDeleteProductsCommand` | `BulkDeleteResultDto` | Hard-deletes products + S3 images                                                       |
+| `BulkDeleteProductsCommand`          | `BulkDeleteResultDto` | Soft-deletes a list of products (`State=Deleted`)                                       |
+| `BulkMoveProductsToStoreCommand`     | `BulkMoveResultDto`   | Moves products in bulk to a target store                                                |
+| `EmptyTrashCommand`                  | `BulkDeleteResultDto` | Empties entire trash, requires TenantId for SuperAdmin                                  |
+| `MarkAsSoldCommand`                  | `Result`              | State: Active → Sold; records sale snapshot fields                                      |
+| `MarkAsAvailableCommand`             | `Result`              | State: Sold → Active                                                                    |
+| `GenerateProductLabelsCommand`       | `byte[]` (PDF)        | QR code + QuestPDF thermal labels                                                       |
+| `GenerateProductLabelsZplCommand`    | `string` (ZPL)        | ZPL batch for Zebra direct print; uses `IZplLabelRenderer`; respects `LabelZplTemplate` |
 
 ### Product DTOs
 
@@ -293,15 +299,66 @@ Fetched **once per query** and reused across all items (no N+1).
 
 ### Key Application Interfaces
 
-| Interface               | Location                                             | Purpose                                            |
-| ----------------------- | ---------------------------------------------------- | -------------------------------------------------- |
-| `IApplicationDbContext` | `Common/Interfaces/IApplicationDbContext.cs`         | DbSets, SaveChanges, Transactions                  |
-| `ICurrentUser`          | `Common/Interfaces/Authentication/ICurrentUser.cs`   | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
-| `IUserManager`          | `Common/Interfaces/Authentication/IUserManager.cs`   | User CRUD, role management, sign-in/impersonation  |
-| `IS3ImageService`       | `Common/Interfaces/Services/IS3ImageService.cs`      | Upload, delete, presigned URLs (4 size variants)   |
-| `IShortCodeService`     | `Common/Interfaces/Services/IShortCodeService.cs`    | Sqids `Encode` + `TryDecode` (TenantId, ProductId) |
-| `IExchangeRateService`  | `Common/Interfaces/Services/IExchangeRateService.cs` | Metal rates, conversion rates, status              |
-| `ICacheService`         | `Common/Interfaces/ICacheService.cs`                 | Get/set/invalidate with tag-based scoping          |
+| Interface                   | Location                                                  | Purpose                                            |
+| --------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| `IApplicationDbContext`     | `Common/Interfaces/IApplicationDbContext.cs`              | DbSets, SaveChanges, Transactions                  |
+| `ICurrentUser`              | `Common/Interfaces/Authentication/ICurrentUser.cs`        | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
+| `IUserManager`              | `Common/Interfaces/Authentication/IUserManager.cs`        | User CRUD, role management, sign-in/impersonation  |
+| `IS3ImageService`           | `Common/Interfaces/Services/IS3ImageService.cs`           | Upload, delete, presigned URLs (4 size variants)   |
+| `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids `Encode` + `TryDecode` (TenantId, ProductId) |
+| `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status              |
+| `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping          |
+| `IZplLabelRenderer`         | `Common/Interfaces/Services/IZplLabelRenderer.cs`         | Renders ZPL batches for Zebra RFID printers        |
+| `ICloudFrontSigningService` | `Common/Interfaces/Services/ICloudFrontSigningService.cs` | Generates signed CloudFront URLs for S3 images     |
+
+### Other Application Handlers
+
+#### User Handlers
+
+| Handler                     | Returns               | Auth     | Notes                              |
+| --------------------------- | --------------------- | -------- | ---------------------------------- |
+| `SearchUsersQuery`          | `List<UserSearchDto>` | Any auth | Autocomplete; max 20 results       |
+| `UpdateUserLanguageCommand` | `Result`              | Any auth | Sets preferred UI language on user |
+
+#### Tenant Handlers (Admin)
+
+| Handler                            | Returns                    | Auth        | Notes                                                         |
+| ---------------------------------- | -------------------------- | ----------- | ------------------------------------------------------------- |
+| `GetAllTenantsQuery`               | `PaginatedList<TenantDto>` | SuperAdmin  | Filtered/sorted tenant list                                   |
+| `SearchTenantsQuery`               | `List<TenantSearchDto>`    | SuperAdmin  | Lightweight name autocomplete                                 |
+| `SetTenantVipCommand`              | `Result`                   | SuperAdmin  | Toggles `Tenant.IsVip`; invalidates subscription status cache |
+| `GetTenantSettingsQuery`           | `TenantSettingsDto`        | Any auth    | Reads current tenant's settings                               |
+| `UpdateAllowPublicProductsCommand` | `Result`                   | TenantAdmin | Toggles `TenantSettings.AllowPublicProducts`                  |
+
+#### Subscription Handlers
+
+| Handler                        | Returns                 | Auth         | Notes                                      |
+| ------------------------------ | ----------------------- | ------------ | ------------------------------------------ |
+| `GetSubscriptionByTenantQuery` | `SubscriptionDetailDto` | TenantAdmin+ | Full details including period history      |
+| `GetUsageQuery`                | `UsageInfoDto`          | TenantAdmin+ | Current usage vs plan limits               |
+| `CreateSubscriptionCommand`    | `int`                   | SuperAdmin   | Creates initial subscription for tenant    |
+| `RecordPaymentCommand`         | `int`                   | SuperAdmin   | Records a payment against the subscription |
+| `UpdateSubscriptionCommand`    | `Result`                | SuperAdmin   | General subscription update                |
+| `ChangeSeatCountCommand`       | `Result`                | SuperAdmin   | Updates seat count                         |
+| `CancelSubscriptionCommand`    | `Result`                | SuperAdmin   | Marks for cancellation at period end       |
+| `UndoCancellationCommand`      | `Result`                | SuperAdmin   | Reverts pending cancellation               |
+
+#### Subscription Plan Handlers (SuperAdmin only)
+
+| Handler                            | Returns                              | Notes                           |
+| ---------------------------------- | ------------------------------------ | ------------------------------- |
+| `GetAllSubscriptionPlansQuery`     | `IReadOnlyList<SubscriptionPlanDto>` | Supports `activeOnly` filter    |
+| `CreateSubscriptionPlanCommand`    | `int`                                | Creates new plan                |
+| `UpdateSubscriptionPlanCommand`    | `Result`                             | Updates plan fields             |
+| `SetSubscriptionPlanActiveCommand` | `Result`                             | Activates or deactivates a plan |
+
+#### Admin / Platform Handlers
+
+| Handler                       | Returns                 | Notes                                          |
+| ----------------------------- | ----------------------- | ---------------------------------------------- |
+| `GetDashboardStatisticsQuery` | `DashboardDto`          | Platform-wide metrics for SuperAdmin dashboard |
+| `EncodeShortCodeQuery`        | `string`                | Utility: encode tenantId + productId           |
+| `DecodeShortCodeQuery`        | `ShortCodeDecodeResult` | Utility: decode and validate short code        |
 
 ---
 
@@ -354,6 +411,26 @@ Fetched **once per query** and reused across all items (no N+1).
 - Tag-based invalidation
 - Tenant-scoped cache keys: `"t:{tenantId}:{key}"` (both key and tag names prefixed)
 
+### ZPL Label Renderer
+
+`IZplLabelRenderer` / `ZplLabelRenderer` — renders ZPL batches for Zebra RFID printers (e.g. ZD621R).
+
+- `ZplTemplateRenderer` handles placeholder substitution: `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`
+- `EpcGenerator` generates RFID EPC values for Zebra label encoding
+- `DefaultZplTemplate` — embedded fallback template for ZD621R RFID printer (used when `TenantSettings.LabelZplTemplate` is null)
+- Invoked by `GenerateProductLabelsZplCommand` in the Application layer
+
+### OpenTelemetry / Telemetry
+
+- `KuyumSmartTelemetry` — static class providing `ActivitySource` and `Meter` for distributed tracing and metrics
+- `BusinessMetricsService` — singleton `BackgroundService` that publishes OpenTelemetry gauges every 180 seconds:
+  - `kuyumsmart.tenants.active` — count of active tenants
+  - `kuyumsmart.subscriptions.status` — subscription status breakdown
+
+### CachedSubscriptionStatusService
+
+Caches computed subscription status per tenant. Invalidated when `Tenant.IsVip` changes or when subscription data is updated.
+
 ### Configuration
 
 **AwsOptions** (bound from `appsettings.json` → `"AWS"` section):
@@ -393,27 +470,31 @@ Fetched **once per query** and reused across all items (no N+1).
 | POST   | `/trash/empty`        | TenantAdmin or SuperAdmin | `BulkDeleteResultDto`              |
 | GET    | `/categories`         | Required                  | `List<CategoryDto>`                |
 | POST   | `/labels`             | TenantAdmin               | `byte[]` (PDF)                     |
+| POST   | `/labels/zpl`         | TenantAdmin               | `string` (ZPL)                     |
+| POST   | `/bulk/soft-delete`   | TenantAdmin               | `BulkDeleteResultDto`              |
+| POST   | `/bulk/move-to-store` | TenantAdmin               | `BulkMoveResultDto`                |
 | PATCH  | `/{id}/sold`          | TenantAdmin               | 204 No Content                     |
 | PATCH  | `/{id}/available`     | TenantAdmin               | 204 No Content                     |
 
 ### Other Endpoint Groups
 
-| Group                      | Prefix                        | Key Endpoints                                                                                                       |
-| -------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                                                 |
-| **Users**                  | `/api/users`                  | Register, login, profile, CRUD by admin                                                                             |
-| **Subscriptions**          | `/api/subscriptions`          | Get by tenant, usage, create, record payment — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
-| **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                |
-| **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                           |
-| **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                             |
-| **Settings**               | `/api/settings`               | `GET/PUT label-defaults`, `PUT currency` (all `TenantAdminPolicy`)                                                  |
-| **Admin/Dashboard**        | `/api/admin/dashboard`        | SuperAdmin aggregated stats                                                                                         |
-| **Admin/Tenants**          | `/api/admin/tenants`          | Tenant CRUD + search (SuperAdmin)                                                                                   |
-| **Admin/CacheManagement**  | `/api/admin/cache`            | Tag-based cache invalidation (SuperAdmin)                                                                           |
-| **Admin/Impersonation**    | `/api/admin/impersonation`    | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                            |
-| **Admin/ShortCodes**       | `/api/admin/shortcodes`       | Encode/decode utilities (SuperAdmin)                                                                                |
-| **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                 |
-| **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                   |
+| Group                      | Prefix                        | Key Endpoints                                                                                                                                                                                                                                 |
+| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                                                                                                                                                                           |
+| **Users**                  | `/api/users`                  | Register, login, profile, update, `GET /search` (autocomplete), `PATCH /language`; CRUD by admin; SuperAdmin user list                                                                                                                        |
+| **Subscriptions**          | `/api/subscriptions`          | `GET /tenant/{id}`, `GET /usage/{id}`, `POST /` (create), `POST /record-payment`, `POST /update`, `POST /change-seat-count`, `POST /cancel`, `POST /undo-cancellation` — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
+| **SubscriptionPlans**      | `/api/SubscriptionPlans`      | `GET /` (list, `activeOnly?`), `POST /` (create), `PUT /{id}` (update), `POST /{id}/set-active` (SuperAdmin)                                                                                                                                  |
+| **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                                                                                                                                          |
+| **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                                                                                                                                                     |
+| **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                                                                                                                                                       |
+| **Settings**               | `/api/settings`               | `GET /` (get all, any auth), `PUT /currency`, `PUT /public-products`, `PUT /label-defaults` (all `TenantAdminPolicy`)                                                                                                                         |
+| **Admin/Dashboard**        | `/api/Dashboard`              | SuperAdmin aggregated stats                                                                                                                                                                                                                   |
+| **Admin/Tenants**          | `/api/Tenants`                | `GET /` (list), `GET /search`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/vip` (SuperAdmin)                                                                                                                                                      |
+| **Admin/CacheManagement**  | `/api/CacheManagement`        | `GET /tags`, `DELETE /` (clear all), `DELETE /tags/{tag}` (SuperAdmin)                                                                                                                                                                        |
+| **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                                                                                                                                      |
+| **Admin/ShortCodes**       | `/api/ShortCodes`             | `POST /encode`, `POST /decode` utilities (SuperAdmin)                                                                                                                                                                                         |
+| **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                                                                                                                                           |
+| **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                                                                                                                                             |
 
 ### Endpoint Conventions
 
@@ -440,9 +521,9 @@ angular/src/app/
 │   ├── services/       → ToastHelper, ConfirmDialogHelper, ThemeService
 │   └── data/           → LookupDataService (categories, karats, stores)
 ├── features/
-│   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, Kiosk
+│   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, ProductMoveDialog, MarkAsSoldDialog, Kiosk
 │   ├── auth/           → Login, Register
-│   ├── admin/          → UserManagement, Subscription, Reports, TenantSettings
+│   ├── admin/          → UserManagement, Subscription, Reports, TenantCategorySettings, TenantSettings
 │   ├── platform/       → TenantManagement, PlatformUsers, Cache, ShortCodes, Dashboard
 │   ├── user-profile/   → Profile settings
 │   ├── landing/        → Public marketing page
@@ -494,10 +575,11 @@ angular/src/app/
   /products/trash    → ProductTrash
 
   [adminGuard] /admin/...
-    /users           → UserManagement
-    /subscription    → SubscriptionReports
-    /tenant-settings → TenantCategorySettings
-    /reports         → Reports
+    /users                    → UserManagement
+    /subscription             → SubscriptionReports
+    /tenant-category-settings → TenantCategorySettings
+    /reports                  → Reports
+    /settings                 → TenantSettings (currency, public products, label defaults, ZPL template)
 
   [superAdminGuard] /platform/...
     /tenants         → TenantManagement
@@ -619,9 +701,21 @@ Prefix is configured via `AWS:S3:ImageKeyPrefix` in appsettings (default: `produ
 2. PDF rendered via `QuestPDF` using `LabelDocumentFactory`
 3. Returns binary PDF response
 
-### Endpoint
+### PDF Endpoint
 
 `POST /api/products/labels` — accepts product IDs + `LabelType` (Bone/Flag) + optional `LabelSheetSize`.
+
+### ZPL Endpoint (Zebra RFID Printers)
+
+`POST /api/products/labels/zpl` — returns a ZPL batch string for Zebra direct printing (e.g. ZD621R).
+
+- Rendered by `IZplLabelRenderer` / `ZplLabelRenderer`
+- Template: tenant's `LabelZplTemplate` from `TenantSettings`, falling back to embedded ZD621R template
+- Placeholders: `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`
+- EPC values generated by `EpcGenerator` for RFID encoding
+- Response content-type: `application/zpl`
+
+See [ZPL.md](ZPL.md) for full template documentation, hardware integration, and EPC format.
 
 ### Sheet Mode
 
@@ -736,7 +830,7 @@ See [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md) for full cookie configu
 
 > Full reference: [IMPERSONATION.md](IMPERSONATION.md)
 
-SuperAdmin can temporarily authenticate as any tenant user for support/debugging. `POST /api/admin/impersonation/{userId}` sets the impersonated user's auth cookie with an `impersonator_id` claim. The frontend shows a yellow warning banner when `isImpersonating=true`. Exit via `POST /api/admin/impersonation/exit` restores the original SuperAdmin session.
+SuperAdmin can temporarily authenticate as any tenant user for support/debugging. `POST /api/Impersonation/{userId}` sets the impersonated user's auth cookie with an `impersonator_id` claim. The frontend shows a yellow warning banner when `isImpersonating=true`. Exit via `POST /api/Impersonation/exit` restores the original SuperAdmin session.
 
 See [IMPERSONATION.md](IMPERSONATION.md) for the full session lifecycle diagram, SecurityStamp claim preservation, security constraints, cross-tab sync behavior, and API reference.
 
@@ -806,8 +900,8 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 
 ### Labels & Printing
 
-- **Label Designer**: Custom label template editor for tenants
-- **Direct Printer Integration**: Zebra/DYMO direct print protocol support (ZPL/DPL)
+- **Label Designer**: Custom label template editor for tenants (visual ZPL template builder)
+- **DYMO Direct Printer Integration**: DYMO label printer protocol support (DPL) — Zebra/ZPL is already implemented
 
 ### Product Features
 
