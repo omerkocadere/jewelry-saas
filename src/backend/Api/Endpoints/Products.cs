@@ -7,12 +7,12 @@ using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.CreateProduct;
 using KuyumSmart.Application.Products.DeleteProduct;
 using KuyumSmart.Application.Products.EmptyTrash;
+using KuyumSmart.Application.Products.Export;
 using KuyumSmart.Application.Products.GenerateProductLabelsPdf;
 using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
-using KuyumSmart.Application.Products.Export;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
 using KuyumSmart.Application.Products.MarkAsSold;
@@ -241,7 +241,8 @@ public class Products : EndpointGroupBase
     {
         var result = await sender.Send(query);
         return result.Match(
-            bytes => Results.File(bytes, "text/csv;charset=utf-8", $"urunler-{DateOnly.FromDateTime(DateTime.Today)}.csv"),
+            bytes =>
+                Results.File(bytes, "text/csv;charset=utf-8", $"urunler-{DateOnly.FromDateTime(DateTime.Today)}.csv"),
             CustomResults.Problem
         );
     }

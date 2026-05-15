@@ -245,5 +245,26 @@
 
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 
-  "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden."
+  "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
+
+  "Export.ProductCode": "Produktcode",
+  "Export.Category": "Kategorie",
+  "Export.State": "Status",
+  "Export.PricingMode": "Preismodus",
+  "Export.MetalType": "Metallart",
+  "Export.Purity": "Reinheit",
+  "Export.GrossWeight": "Bruttogewicht",
+  "Export.NetWeight": "Nettogewicht",
+  "Export.IsPublic": "Öffentlich",
+  "Export.Store": "Filiale",
+  "Export.SoldAt": "Verkaufsdatum",
+  "Export.SoldPrice": "Verkaufspreis",
+  "Export.SoldCurrency": "Währung",
+  "Export.SoldBy": "Verkäufer",
+  "Export.CreatedAt": "Erstellt am",
+  "Export.CreatedBy": "Erstellt von",
+  "Export.LastModified": "Zuletzt geändert",
+  "Export.LastModifiedBy": "Zuletzt geändert von",
+  "Export.Yes": "Ja",
+  "Export.No": "Nein"
 }
