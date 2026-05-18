@@ -14,7 +14,7 @@
       "className": "{controller}Client",
       "moduleName": "",
       "namespace": "",
-      "typeScriptVersion": 5.9,
+      "typeScriptVersion": 6.0,
       "template": "Angular",
       "promiseType": "Promise",
       "httpClass": "HttpClient",

@@ -1,9 +1,17 @@
 <Project>
   <PropertyGroup>
-    <!-- SixLabors ImageSharp v4 license — sixlabors.lic is gitignored, only set when present (local dev).
-         In CI, falls through to SIXLABORS_LICENSE_KEY environment variable instead. -->
+    <!-- SixLabors ImageSharp v4 license
+         Local dev : sixlabors.lic file (gitignored) is read via SixLaborsLicenseFile.
+         CI        : SIXLABORS_LICENSE_KEY env var is set on the publish step.
+                     MSBuild exposes all env vars as properties, so $(SIXLABORS_LICENSE_KEY)
+                     is the raw string. We bridge it into $(SixLaborsLicenseKey) which
+                     SixLabors' ValidateLicenseTask reads. Semicolons in the value are safe
+                     here (property-to-property assignment, not command-line parsing). -->
     <SixLaborsLicenseFile Condition="Exists('$(MSBuildThisFileDirectory)sixlabors.lic')"
       >$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile
+    >
+    <SixLaborsLicenseKey Condition="'$(SixLaborsLicenseFile)' == '' AND '$(SIXLABORS_LICENSE_KEY)' != ''"
+      >$(SIXLABORS_LICENSE_KEY)</SixLaborsLicenseKey
     >
   </PropertyGroup>
   <PropertyGroup>
