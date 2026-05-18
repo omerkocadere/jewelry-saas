@@ -402,7 +402,7 @@
   "productDetail.markAsSoldDialog.currencyLabel": "Para Birimi",
   "productDetail.markAsSoldDialog.confirm": "Satışı Onayla",
   "productDetail.markAsSoldDialog.cancel": "İptal",
-  "productDetail.markAsSoldDialog.useDefaultPrice": "Kayıtlı Fiyatı Kullan",
+  "productDetail.markAsSoldDialog.useDefaultPrice": "Anlık Fiyatı Kullan",
   "productDetail.markAsSoldDialog.issueInvoice": "Fatura Kes",
   "productDetail.netWeight": "Net Ağırlık",
   "productDetail.noImage": "Görsel yok",

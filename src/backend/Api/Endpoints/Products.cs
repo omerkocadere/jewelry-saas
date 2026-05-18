@@ -1,5 +1,3 @@
-using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Products.BulkDelete;
 using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.BulkPermanentDelete;

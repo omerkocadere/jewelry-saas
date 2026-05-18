@@ -1,5 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace KuyumSmart.Infrastructure.Data.Interceptors;

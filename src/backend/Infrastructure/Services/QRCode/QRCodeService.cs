@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces;
 using QRCoder;
 
 namespace KuyumSmart.Infrastructure.Services.QRCode;

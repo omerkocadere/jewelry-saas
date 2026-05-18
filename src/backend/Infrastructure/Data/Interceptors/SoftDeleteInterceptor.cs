@@ -1,9 +1,7 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 

@@ -1,9 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Infrastructure.Configuration;
-using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;

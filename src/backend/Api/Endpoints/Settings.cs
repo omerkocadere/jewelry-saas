@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.GetSettings;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;

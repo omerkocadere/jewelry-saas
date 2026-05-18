@@ -3,9 +3,7 @@ using System.Diagnostics;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 

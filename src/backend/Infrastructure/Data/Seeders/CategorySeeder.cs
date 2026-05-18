@@ -1,5 +1,4 @@
 using KuyumSmart.Domain.Products;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 

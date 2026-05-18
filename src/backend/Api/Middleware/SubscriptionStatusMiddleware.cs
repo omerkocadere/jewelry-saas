@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;

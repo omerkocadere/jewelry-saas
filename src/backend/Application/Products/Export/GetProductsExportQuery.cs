@@ -125,7 +125,7 @@ internal sealed class GetProductsExportQueryHandler(
             (localizer["Export.ProductCode"], r => r.Code),
         };
 
-        if (currentUser.IsAnyAdmin)
+        if (currentUser.IsSuperAdmin)
             columns.Add((localizer["Export.ShortCode"], r => r.ShortCode));
 
         columns.AddRange([

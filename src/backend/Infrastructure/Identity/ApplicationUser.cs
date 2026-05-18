@@ -1,5 +1,4 @@
 using KuyumSmart.Domain.Tenants;
-using Microsoft.AspNetCore.Identity;
 
 namespace KuyumSmart.Infrastructure.Identity;
 

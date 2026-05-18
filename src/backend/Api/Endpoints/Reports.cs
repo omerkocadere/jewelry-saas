@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Application.Reports.GetTenantReport;
 

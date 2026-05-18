@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Admin.ShortCodes.Decode;
 using KuyumSmart.Application.Admin.ShortCodes.Encode;
 

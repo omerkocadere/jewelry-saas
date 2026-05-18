@@ -2,7 +2,6 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using KuyumSmart.Infrastructure.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.S3;
 

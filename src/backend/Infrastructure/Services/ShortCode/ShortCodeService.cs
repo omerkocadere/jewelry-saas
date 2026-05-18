@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Admin.ShortCodes;
-using Microsoft.Extensions.Options;
 using Sqids;
 
 namespace KuyumSmart.Infrastructure.Services.ShortCode;

@@ -1,6 +1,4 @@
 using System.Linq.Expressions;
-using KuyumSmart.Application.Common;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Infrastructure.Data.ModelConfiguration;
 

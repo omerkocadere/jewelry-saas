@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using KuyumSmart.Api.Extensions;
 
 namespace KuyumSmart.Api.Extensions;
 

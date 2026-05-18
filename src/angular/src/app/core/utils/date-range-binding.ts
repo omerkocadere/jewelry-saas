@@ -24,6 +24,12 @@ export class DateRangeBinding {
 
   constructor(private readonly control: FormControl<Date[] | null>) {
     this.model = control.value;
+    // Sync model when the FormControl is updated programmatically (e.g. form.reset() from
+    // TableState). Without this, the datepicker keeps displaying the stale range after a reset
+    // because [(ngModel)] binds to `model`, not directly to the FormControl.
+    control.valueChanges.subscribe(v => {
+      this.model = v;
+    });
   }
 
   onSelect(): void {

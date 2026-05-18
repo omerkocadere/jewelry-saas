@@ -2,7 +2,6 @@ using System.Security.Claims;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Data;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;

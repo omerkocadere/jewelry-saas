@@ -4,8 +4,6 @@ using KuyumSmart.Domain.Users;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Infrastructure.Authentication;
 

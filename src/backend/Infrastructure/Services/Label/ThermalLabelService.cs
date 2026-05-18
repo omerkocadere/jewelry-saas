@@ -1,6 +1,4 @@
-﻿using KuyumSmart.Application.Common;
 using KuyumSmart.Domain.Products;
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 
 namespace KuyumSmart.Infrastructure.Services.Label;

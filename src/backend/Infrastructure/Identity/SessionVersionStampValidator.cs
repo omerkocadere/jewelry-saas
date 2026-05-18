@@ -1,8 +1,6 @@
 using System.Security.Claims;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Identity;
 

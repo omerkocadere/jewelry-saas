@@ -402,7 +402,7 @@
   "productDetail.markAsSoldDialog.currencyLabel": "Währung",
   "productDetail.markAsSoldDialog.confirm": "Verkauf bestätigen",
   "productDetail.markAsSoldDialog.cancel": "Abbrechen",
-  "productDetail.markAsSoldDialog.useDefaultPrice": "Listenpreis verwenden",
+  "productDetail.markAsSoldDialog.useDefaultPrice": "Aktuellen Preis verwenden",
   "productDetail.markAsSoldDialog.issueInvoice": "Rechnung ausstellen",
   "productDetail.netWeight": "Nettogewicht",
   "productDetail.noImage": "Kein Bild",

@@ -1,5 +1,3 @@
-using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.Create;
 using KuyumSmart.Application.Users.CreateSuperAdmin;

@@ -1,5 +1,4 @@
 using System.Globalization;
-using KuyumSmart.Application.Common;
 using KuyumSmart.Domain.Products;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;

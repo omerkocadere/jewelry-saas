@@ -1,6 +1,4 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common;
-using KuyumSmart.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace KuyumSmart.Api.Endpoints.Admin;
