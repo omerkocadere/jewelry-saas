@@ -193,7 +193,9 @@ export class ProductFormDialog {
   });
 
   readonly isLoadingProduct = computed(() => this.productResource.isLoading());
-  readonly productData = computed(() => (this.productResource.hasValue() ? this.productResource.value() : null));
+  readonly productData = computed(() =>
+    this.productResource.hasValue() ? this.productResource.value() : null,
+  );
 
   // ── Submit Guard ──────────────────────────────────────────────────────
   readonly submitEnabled = computed(() => {
@@ -245,8 +247,8 @@ export class ProductFormDialog {
   );
 
   readonly metalTypeOptions = computed(() => [
-    { label: this.t('productForm.metalTypeGold'), value: 'Gold' as MetalType },
-    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' as MetalType },
+    { label: this.t('productForm.metalTypeGold'), value: 'Gold' },
+    { label: this.t('productForm.metalTypeSilver'), value: 'Silver' },
   ]);
 
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -259,8 +261,8 @@ export class ProductFormDialog {
   ];
 
   readonly pricingModeOptions = computed(() => [
-    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' as PricingMode },
-    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' as PricingMode },
+    { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
+    { label: this.t('productForm.pricingModeFixedCost'), value: 'FixedCost' },
   ]);
 
   readonly selectedPricingMode = controlSignal(this.productForm.controls.pricingMode);

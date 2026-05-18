@@ -2,7 +2,6 @@ using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Subscriptions.GetByTenant;
 

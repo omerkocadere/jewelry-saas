@@ -51,7 +51,7 @@ internal sealed partial class UserAuthService(
             // timing-based user enumeration. Without this, a missing account returns in ~1ms
             // (DB lookup only) while a bad password takes ~100ms (PBKDF2 hash work).
             _ = userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), s_dummyHash, password);
-            LogLoginFailedUserNotFound(email);
+            LogLoginFailedUserNotFound(LogCodes.LoginFail, email);
             return Result.Failure(UserErrors.InvalidCredentials);
         }
 
@@ -61,13 +61,13 @@ internal sealed partial class UserAuthService(
 
         if (check.IsLockedOut)
         {
-            LogLoginLockedOut(user.Id);
+            LogLoginLockedOut(LogCodes.LoginFail, user.Id);
             return Result.Failure(UserErrors.AccountLockedOut);
         }
 
         if (!check.Succeeded)
         {
-            LogLoginFailedBadPassword(user.Id);
+            LogLoginFailedBadPassword(LogCodes.LoginFail, user.Id);
             return Result.Failure(UserErrors.InvalidCredentials);
         }
 
@@ -82,7 +82,7 @@ internal sealed partial class UserAuthService(
 
         // Step 4: Sign in with a persistent 7-day sliding cookie.
         await signInManager.SignInAsync(user, isPersistent: true);
-        LogLoginSuccess(user.Id);
+        LogLoginSuccess(LogCodes.LoginOk, user.Id);
         KuyumSmartTelemetry.Metrics.UserLogins.Add(
             1,
             new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, user.TenantId)
@@ -122,7 +122,7 @@ internal sealed partial class UserAuthService(
             new AuthenticationProperties { IsPersistent = false }
         );
 
-        LogImpersonationStarted(impersonatorId, userId);
+        LogImpersonationStarted(LogCodes.ImpersonateStart, impersonatorId, userId);
         return Result.Success();
     }
 
@@ -154,25 +154,28 @@ internal sealed partial class UserAuthService(
         // both pass SessionVersionStampValidator simultaneously.
         user.SessionVersion = await dbContext.IncrementSessionVersionAsync(user.Id, cancellationToken);
         await signInManager.SignInAsync(user, isPersistent);
-        LogImpersonationExited(userId);
+        LogImpersonationExited(LogCodes.ImpersonateEnd, userId);
         return Result.Success();
     }
 
-    [LoggerMessage(LogLevel.Information, "Login succeeded for UserId {UserId}.")]
-    private partial void LogLoginSuccess(int userId);
+    [LoggerMessage(LogLevel.Information, "Login succeeded [{LogCode}] for UserId {UserId}.")]
+    private partial void LogLoginSuccess(string logCode, int userId);
 
-    [LoggerMessage(LogLevel.Warning, "Login failed: no account found for {Email}.")]
-    private partial void LogLoginFailedUserNotFound(string email);
+    [LoggerMessage(LogLevel.Warning, "Login failed [{LogCode}]: no account found for {Email}.")]
+    private partial void LogLoginFailedUserNotFound(string logCode, string email);
 
-    [LoggerMessage(LogLevel.Warning, "Login failed: bad password for UserId {UserId}.")]
-    private partial void LogLoginFailedBadPassword(int userId);
+    [LoggerMessage(LogLevel.Warning, "Login failed [{LogCode}]: bad password for UserId {UserId}.")]
+    private partial void LogLoginFailedBadPassword(string logCode, int userId);
 
-    [LoggerMessage(LogLevel.Warning, "Login failed: account locked out for UserId {UserId}.")]
-    private partial void LogLoginLockedOut(int userId);
+    [LoggerMessage(LogLevel.Warning, "Login failed [{LogCode}]: account locked out for UserId {UserId}.")]
+    private partial void LogLoginLockedOut(string logCode, int userId);
 
-    [LoggerMessage(LogLevel.Information, "Impersonation started: SuperAdmin {ImpersonatorId} → User {TargetUserId}.")]
-    private partial void LogImpersonationStarted(int impersonatorId, int targetUserId);
+    [LoggerMessage(
+        LogLevel.Information,
+        "Impersonation started [{LogCode}]: SuperAdmin {ImpersonatorId} → User {TargetUserId}."
+    )]
+    private partial void LogImpersonationStarted(string logCode, int impersonatorId, int targetUserId);
 
-    [LoggerMessage(LogLevel.Information, "Impersonation exited: restored session for UserId {UserId}.")]
-    private partial void LogImpersonationExited(int userId);
+    [LoggerMessage(LogLevel.Information, "Impersonation exited [{LogCode}]: restored session for UserId {UserId}.")]
+    private partial void LogImpersonationExited(string logCode, int userId);
 }

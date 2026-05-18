@@ -1,12 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   BulkPermanentDeleteProductsCommand,
   DeletedProductDto,
   EmptyTrashCommand,
   ProductsClient,
+  UserProfileDto,
+  UsersClient,
 } from '@core/api/api-client';
 import { LookupDataService } from '@core/data/lookup-data.service';
 import { injectT } from '@core/i18n';
@@ -15,33 +18,41 @@ import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
 import { TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
+import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
+import { UserAutocompleteComponent } from '@shared/components/user-autocomplete/user-autocomplete';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeaderComponent } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DatePickerModule } from 'primeng/datepicker';
 import { DrawerModule } from 'primeng/drawer';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
+import { of } from 'rxjs';
 
 @Component({
   selector: 'app-products-trash',
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    FormsModule,
     TableModule,
     ButtonModule,
     TagModule,
+    DatePickerModule,
+    MultiSelectModule,
     SelectModule,
     InputTextModule,
     IconFieldModule,
@@ -51,10 +62,12 @@ import { TooltipModule } from 'primeng/tooltip';
     FloatLabelModule,
     CardModule,
     MessageModule,
+    FilterPanel,
     PageHeaderComponent,
     TableStateDirective,
     TooltipModule,
     TenantAutocompleteComponent,
+    UserAutocompleteComponent,
     DrawerModule,
     ProductDetail,
   ],
@@ -64,6 +77,7 @@ import { TooltipModule } from 'primeng/tooltip';
 export class ProductTrashComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProductsClient);
+  private readonly usersClient = inject(UsersClient);
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
@@ -76,7 +90,38 @@ export class ProductTrashComponent implements OnInit {
     searchTerm: [null],
     storeId: [null as number | null],
     tenantId: [null as number | null],
+    createdAtRange: new FormControl<Date[] | null>(null),
+    lastModifiedAtRange: new FormControl<Date[] | null>(null),
+    createdByUserIds: new FormControl<number[] | null>(null),
+    lastModifiedByUserIds: new FormControl<number[] | null>(null),
   });
+
+  // Date range pickers — commit to form only when range is complete.
+  readonly createdAt = new DateRangeBinding(this.filterForm.controls.createdAtRange);
+  readonly lastModifiedAt = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
+
+  private readonly selectedTenantId = toSignal(this.filterForm.controls.tenantId.valueChanges, {
+    initialValue: null,
+  });
+
+  private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
+    params: () => {
+      if (this.sessionStore.isTenantAdmin()) return 0;
+      return this.selectedTenantId();
+    },
+    stream: ({ params: tenantId }) => {
+      if (tenantId === null) return of([]);
+      return this.usersClient.getUsersByTenant(tenantId);
+    },
+  });
+
+  readonly tenantUsers = computed<UserProfileDto[]>(() =>
+    this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [],
+  );
+
+  readonly showUserMultiSelect = computed(
+    () => this.sessionStore.isTenantAdmin() || this.selectedTenantId() !== null,
+  );
 
   readonly displayItems = computed(() =>
     this.trashTable.items().map((p) => ({
@@ -90,7 +135,7 @@ export class ProductTrashComponent implements OnInit {
 
   /** Dynamic colspan for the empty message row (adjusts for conditional checkbox and store columns). */
   readonly tableColspan = computed(() => {
-    let cols = 6; // image + code + category + deletedAt + remaining + actions
+    let cols = 10; // image + code + category + deletedAt + remaining + created + createdBy + lastModified + lastModifiedBy + actions
     if (this.sessionStore.isAnyAdmin()) cols += 2; // checkbox + store column
     return cols;
   });
@@ -108,12 +153,21 @@ export class ProductTrashComponent implements OnInit {
 
   ngOnInit(): void {
     this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
-      return this.api.getDeletedProducts(f.storeId, f.tenantId, ...args);
-    });
-  }
+      const created = DateRangeBinding.formatPair(f.createdAtRange);
+      const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
-  clearFilters(): void {
-    this.trashTable.reset();
+      return this.api.getDeletedProducts(
+        f.storeId,
+        f.tenantId,
+        created?.after,
+        created?.before,
+        f.createdByUserIds,
+        lm?.after,
+        lm?.before,
+        f.lastModifiedByUserIds,
+        ...args,
+      );
+    });
   }
 
   openDetail(product: DeletedProductDto): void {
@@ -181,6 +235,29 @@ export class ProductTrashComponent implements OnInit {
       confirmPhrase: this.t('productTrash.emptyTrashConfirmPhrase'),
       onSuccess: () => this.trashTable.reload(),
     });
+  }
+
+  // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
+  private readonly createdByUserIdsValue = toSignal(
+    this.filterForm.controls.createdByUserIds.valueChanges,
+    { initialValue: this.filterForm.controls.createdByUserIds.value },
+  );
+
+  readonly createdByAutocompleteValue = computed(() => this.createdByUserIdsValue()?.[0] ?? null);
+  onCreatedByAutocompleteChange(userId: number | null): void {
+    this.filterForm.controls.createdByUserIds.setValue(userId ? [userId] : null);
+  }
+
+  private readonly lastModifiedByUserIdsValue = toSignal(
+    this.filterForm.controls.lastModifiedByUserIds.valueChanges,
+    { initialValue: this.filterForm.controls.lastModifiedByUserIds.value },
+  );
+
+  readonly lastModifiedByAutocompleteValue = computed(
+    () => this.lastModifiedByUserIdsValue()?.[0] ?? null,
+  );
+  onLastModifiedByAutocompleteChange(userId: number | null): void {
+    this.filterForm.controls.lastModifiedByUserIds.setValue(userId ? [userId] : null);
   }
 
   private getRemainingDaysSeverity(remainingDays: number): PrimeNGTagSeverity {

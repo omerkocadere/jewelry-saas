@@ -3,18 +3,33 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// Common filter contract shared by product list and export queries.
+/// Filter contract shared by all product-related queries including trash.
+/// Contains the audit trail and tenant/store scope filters common to every product query.
+/// </summary>
+public interface IBaseProductFilter
+{
+    int? StoreId { get; }
+    int? TenantId { get; }
+    DateTimeOffset? CreatedAfter { get; }
+    DateTimeOffset? CreatedBefore { get; }
+    int[]? CreatedByUserIds { get; }
+    DateTimeOffset? LastModifiedAfter { get; }
+    DateTimeOffset? LastModifiedBefore { get; }
+    int[]? LastModifiedByUserIds { get; }
+}
+
+/// <summary>
+/// Extended filter contract shared by product list and export queries.
+/// Adds product-specific filters (state, category, sold data, pricing) on top of <see cref="IBaseProductFilter"/>.
 /// Implemented by <see cref="KuyumSmart.Application.Products.GetProducts.GetProductsQuery"/> and
 /// <see cref="KuyumSmart.Application.Products.Export.GetProductsExportQuery"/>.
 /// </summary>
-public interface IProductFilter
+public interface IProductFilter : IBaseProductFilter
 {
     string? ProductCode { get; }
     int? CategoryId { get; }
     ProductState? State { get; }
     bool? IsPublic { get; }
-    int? StoreId { get; }
-    int? TenantId { get; }
     PricingMode? PricingMode { get; }
     MetalType? MetalType { get; }
     int[]? SoldByUserIds { get; }

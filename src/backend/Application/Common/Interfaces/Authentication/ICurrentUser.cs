@@ -16,6 +16,7 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
     bool IsTenantAdmin { get; }
     bool IsSuperAdmin { get; }
+    bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
     /// <summary>
     /// The tenant ID the user belongs to.

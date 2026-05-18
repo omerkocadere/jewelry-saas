@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.GenerateProductLabelsZpl;
@@ -70,7 +71,7 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
         if (logger.IsEnabled(LogLevel.Information))
         {
             var shortCodes = string.Join(", ", products.Select(p => p.ShortCode));
-            LogZplLabelsGenerated(tenantId, products.Length * request.PrintCount, request.PrintCount, shortCodes);
+            LogZplLabelsGenerated(LogCodes.ZplGenerated, tenantId, products.Length * request.PrintCount, request.PrintCount, shortCodes);
         }
 
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
@@ -81,8 +82,8 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "ZPL labels generated [ZPLG] — TenantId: {TenantId}, TotalLabels: {TotalLabels}, PrintCount: {PrintCount}, ShortCodes: [{ShortCodes}]",
+        Message = "ZPL labels generated [{LogCode}] — TenantId: {TenantId}, TotalLabels: {TotalLabels}, PrintCount: {PrintCount}, ShortCodes: [{ShortCodes}]",
         SkipEnabledCheck = true
     )]
-    private partial void LogZplLabelsGenerated(int tenantId, int totalLabels, int printCount, string shortCodes);
+    private partial void LogZplLabelsGenerated(string logCode, int tenantId, int totalLabels, int printCount, string shortCodes);
 }

@@ -202,7 +202,13 @@ public sealed partial class SubscriptionStatusMiddleware(
                 }
                 else
                 {
-                    LogSuspendedWriteAttempt(logger, tenantId, context.Request.Path.Value!, context.Request.Method);
+                    LogSuspendedWriteAttempt(
+                        logger,
+                        LogCodes.SubWriteBlocked,
+                        tenantId,
+                        context.Request.Path.Value!,
+                        context.Request.Method
+                    );
 
                     await WriteErrorResponseAsync(
                         context,
@@ -215,7 +221,7 @@ public sealed partial class SubscriptionStatusMiddleware(
                 break;
 
             case AccessLevel.PaymentOnly:
-                LogInactiveAccessAttempt(logger, tenantId, context.Request.Path.Value!);
+                LogInactiveAccessAttempt(logger, LogCodes.SubInactive, tenantId, context.Request.Path.Value!);
 
                 await WriteErrorResponseAsync(
                     context,
@@ -282,12 +288,21 @@ public sealed partial class SubscriptionStatusMiddleware(
 
     [LoggerMessage(
         LogLevel.Warning,
-        "Suspended user attempted write operation. TenantId: {TenantId}, Path: {Path}, Method: {Method}"
+        "Suspended user attempted write operation [{LogCode}]. TenantId: {TenantId}, Path: {Path}, Method: {Method}"
     )]
-    private static partial void LogSuspendedWriteAttempt(ILogger logger, int tenantId, string path, string method);
+    private static partial void LogSuspendedWriteAttempt(
+        ILogger logger,
+        string logCode,
+        int tenantId,
+        string path,
+        string method
+    );
 
-    [LoggerMessage(LogLevel.Warning, "Inactive subscription access attempt. TenantId: {TenantId}, Path: {Path}")]
-    private static partial void LogInactiveAccessAttempt(ILogger logger, int tenantId, string path);
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Inactive subscription access attempt [{LogCode}]. TenantId: {TenantId}, Path: {Path}"
+    )]
+    private static partial void LogInactiveAccessAttempt(ILogger logger, string logCode, int tenantId, string path);
 
     [LoggerMessage(
         LogLevel.Error,

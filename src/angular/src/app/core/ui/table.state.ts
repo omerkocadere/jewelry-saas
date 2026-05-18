@@ -43,7 +43,7 @@ export interface FilterOptions {
 const DEFAULTS: Required<FilterOptions> = {
   debounceMs: 500,
   searchFieldName: 'searchTerm',
-  minLength: 2,
+  minLength: 0,
 };
 
 /** Treat `null`, `undefined`, and `''` as the same "empty" so a typed-then-cleared field doesn't refetch. */

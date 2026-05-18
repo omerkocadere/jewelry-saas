@@ -128,11 +128,11 @@ public partial class S3ImageService(
                 }
 
                 var firstError = failures[0].Error;
-                LogS3UploadFailed(keyPrefix, firstError.DeveloperMessage);
+                LogS3UploadFailed(LogCodes.S3UploadFail, keyPrefix, firstError.DeveloperMessage);
                 return Result.Failure<string>(firstError);
             }
 
-            LogS3UploadSucceeded(productId, keyPrefix);
+            LogS3UploadSucceeded(LogCodes.S3UploadOk, productId, keyPrefix);
             KuyumSmartTelemetry.Metrics.ImagesUploaded.Add(
                 1,
                 new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId)
@@ -336,14 +336,14 @@ public partial class S3ImageService(
     )]
     private partial void LogS3RollbackFailed(string keyPrefix, string error);
 
-    [LoggerMessage(LogLevel.Error, "S3 upload failed for {KeyPrefix}: {Error}")]
-    private partial void LogS3UploadFailed(string keyPrefix, string error);
+    [LoggerMessage(LogLevel.Error, "S3 upload failed [{LogCode}] for {KeyPrefix}: {Error}")]
+    private partial void LogS3UploadFailed(string logCode, string keyPrefix, string error);
 
     [LoggerMessage(
         LogLevel.Information,
-        "Successfully uploaded 4 image variants (3x WebP + WebP source) for product {ProductId}, key: {KeyPrefix}"
+        "S3 upload succeeded [{LogCode}]: 4 image variants for product {ProductId}, key: {KeyPrefix}"
     )]
-    private partial void LogS3UploadSucceeded(int productId, string keyPrefix);
+    private partial void LogS3UploadSucceeded(string logCode, int productId, string keyPrefix);
 
     [LoggerMessage(LogLevel.Error, "Image processing failed for product {ProductId}")]
     private partial void LogImageProcessingFailed(Exception exception, int productId);

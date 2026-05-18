@@ -3,7 +3,6 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Users;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Application.Users.Register;
 
