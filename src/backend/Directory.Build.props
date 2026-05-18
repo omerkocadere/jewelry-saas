@@ -2,7 +2,9 @@
   <PropertyGroup>
     <!-- SixLabors ImageSharp v4 license — sixlabors.lic is gitignored, only set when present (local dev).
          In CI, falls through to SIXLABORS_LICENSE_KEY environment variable instead. -->
-    <SixLaborsLicenseFile Condition="Exists('$(MSBuildThisFileDirectory)sixlabors.lic')">$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
+    <SixLaborsLicenseFile Condition="Exists('$(MSBuildThisFileDirectory)sixlabors.lic')"
+      >$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile
+    >
   </PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
