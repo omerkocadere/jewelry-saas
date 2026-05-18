@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
@@ -49,6 +50,13 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     /// Cross-currency products are converted using current exchange rates before comparison.
     /// </summary>
     public decimal? SoldPriceMax { get; init; }
+
+    public DateTimeOffset? CreatedAfter { get; init; }
+    public DateTimeOffset? CreatedBefore { get; init; }
+    public int[]? CreatedByUserIds { get; init; }
+    public DateTimeOffset? LastModifiedAfter { get; init; }
+    public DateTimeOffset? LastModifiedBefore { get; init; }
+    public int[]? LastModifiedByUserIds { get; init; }
 }
 
 internal sealed class GetProductsQueryHandler(
@@ -175,8 +183,15 @@ internal sealed class GetProductsQueryHandler(
 
         var paginatedProducts = await query.ProjectToPagedAsync<ProductSummaryDto>(request);
 
+        var userNames = await context.Users.GetNamesAsync(
+            paginatedProducts.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy }),
+            cancellationToken
+        );
+
         // Build context once — reused for every item in the loop.
         var priceCtx = new PriceCalculationContext(metalRates, displayCurrency, conversionRates);
+
+        userNames.EnrichUserNames(paginatedProducts.Items);
 
         foreach (var dto in paginatedProducts.Items)
         {

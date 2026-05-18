@@ -12,6 +12,30 @@ public static class ProductQueryExtensions
         query.Where(p => p.State == ProductState.Deleted);
 
     /// <summary>
+    /// Applies filters shared by all product queries: tenant/store scope and audit trail date/user filters.
+    /// Used by both the active product list and the trash query.
+    /// </summary>
+    public static IQueryable<Product> ApplyBaseProductFilters(
+        this IQueryable<Product> query,
+        IBaseProductFilter filter
+    ) =>
+        query
+            .WhereIf(filter.StoreId, p => p.StoreId == filter.StoreId!.Value)
+            .WhereIf(filter.TenantId, p => p.TenantId == filter.TenantId!.Value)
+            .WhereIf(filter.CreatedAfter, p => p.Created >= filter.CreatedAfter!.Value)
+            .WhereIf(filter.CreatedBefore, p => p.Created < filter.CreatedBefore!.Value.AddDays(1))
+            .WhereIf(
+                filter.CreatedByUserIds is { Length: > 0 },
+                p => p.CreatedBy != null && filter.CreatedByUserIds!.Contains(p.CreatedBy!.Value)
+            )
+            .WhereIf(filter.LastModifiedAfter, p => p.LastModified >= filter.LastModifiedAfter!.Value)
+            .WhereIf(filter.LastModifiedBefore, p => p.LastModified < filter.LastModifiedBefore!.Value.AddDays(1))
+            .WhereIf(
+                filter.LastModifiedByUserIds is { Length: > 0 },
+                p => p.LastModifiedBy != null && filter.LastModifiedByUserIds!.Contains(p.LastModifiedBy!.Value)
+            );
+
+    /// <summary>
     /// Applies all standard product filters from <paramref name="filter"/> to the query.
     /// Pass the pre-fetched conversion multipliers; they are only used when
     /// <see cref="IProductFilter.SoldPriceMin"/> or <see cref="IProductFilter.SoldPriceMax"/> is set.
@@ -24,12 +48,11 @@ public static class ProductQueryExtensions
         decimal eurRateVal
     ) =>
         query
+            .ApplyBaseProductFilters(filter)
             .WhereIf(filter.ProductCode, p => p.Code.Contains(filter.ProductCode!))
             .WhereIf(filter.CategoryId, p => p.CategoryId == filter.CategoryId!.Value)
             .WhereIf(filter.State, p => p.State == filter.State!.Value)
             .WhereIf(filter.IsPublic, p => p.IsPublic == filter.IsPublic!.Value)
-            .WhereIf(filter.StoreId, p => p.StoreId == filter.StoreId!.Value)
-            .WhereIf(filter.TenantId, p => p.TenantId == filter.TenantId!.Value)
             .WhereIf(filter.PricingMode, p => p.PricingMode == filter.PricingMode!.Value)
             .WhereIf(
                 filter.MetalType,

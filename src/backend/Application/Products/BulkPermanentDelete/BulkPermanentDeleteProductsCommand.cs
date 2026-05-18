@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Services;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.BulkPermanentDelete;

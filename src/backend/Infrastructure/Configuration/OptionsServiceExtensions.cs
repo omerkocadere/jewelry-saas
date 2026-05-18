@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Admin.ShortCodes;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;

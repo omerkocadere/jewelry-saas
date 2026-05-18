@@ -1,7 +1,6 @@
 namespace KuyumSmart.Application.Admin.ShortCodes.Decode;
 
 using KuyumSmart.Application.Admin.ShortCodes;
-using Microsoft.Extensions.Options;
 
 public class DecodeShortCodeCommandValidator : AbstractValidator<DecodeShortCodeCommand>
 {

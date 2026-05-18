@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.GenerateProductLabelsPdf;

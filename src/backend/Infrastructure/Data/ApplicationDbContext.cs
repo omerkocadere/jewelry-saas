@@ -10,9 +10,7 @@ using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace KuyumSmart.Infrastructure.Data;

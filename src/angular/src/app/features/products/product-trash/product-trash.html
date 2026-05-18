@@ -14,51 +14,120 @@
     </ng-template>
   </app-page-header>
 
-  <!-- Compact Filter Bar with Grid -->
-  <form [formGroup]="filterForm">
-    <div
-      class="grid grid-cols-1 gap-2"
-      [class]="gridCount() === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'"
-    >
-      <p-iconfield iconPosition="left">
-        <p-inputicon class="pi pi-search" />
-        <input
-          pInputText
-          type="text"
-          formControlName="searchTerm"
-          [placeholder]="t('productTrash.searchPlaceholder')"
+  <!-- Collapsible Filter Panel -->
+  <app-filter-panel>
+    <form [formGroup]="filterForm">
+      <div
+        class="grid grid-cols-1 gap-2 p-4"
+        [class]="gridCount() === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'"
+      >
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            type="text"
+            formControlName="searchTerm"
+            [placeholder]="t('productTrash.searchPlaceholder')"
+            class="w-full"
+          />
+        </p-iconfield>
+
+        <!-- Store Filter -->
+        <p-select
+          formControlName="storeId"
+          [options]="lookupService.stores()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('productTrash.allStores')"
+          [showClear]="true"
           class="w-full"
         />
-      </p-iconfield>
 
-      <!-- Store Filter -->
-      <p-select
-        formControlName="storeId"
-        [options]="lookupService.stores()"
-        optionLabel="name"
-        optionValue="id"
-        [placeholder]="t('productTrash.allStores')"
-        [showClear]="true"
-        class="w-full"
-      />
+        <!-- Tenant Filter (SuperAdmin only) -->
+        @if (sessionStore.isSuperAdmin()) {
+          <app-tenant-autocomplete formControlName="tenantId" />
+        }
 
-      <!-- Tenant Filter (SuperAdmin only) - Autocomplete -->
-      @if (sessionStore.isSuperAdmin()) {
-        <app-tenant-autocomplete formControlName="tenantId" />
-      }
-
-      <!-- Actions - right-aligned on all screens -->
-      <div class="flex gap-2 justify-end">
-        <p-button
-          icon="pi pi-filter-slash"
-          [label]="t('productTrash.clearFilters')"
-          severity="secondary"
-          [text]="true"
-          (onClick)="clearFilters()"
+        <!-- Created At Range Filter -->
+        <p-datepicker
+          [(ngModel)]="createdAt.model"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productTrash.createdRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="createdAt.onSelect()"
+          (onClose)="createdAt.onClose()"
+          (onClear)="createdAt.onClear()"
+          class="w-full"
         />
+
+        <!-- Last Modified At Range Filter -->
+        <p-datepicker
+          [(ngModel)]="lastModifiedAt.model"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productTrash.lastModifiedRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="lastModifiedAt.onSelect()"
+          (onClose)="lastModifiedAt.onClose()"
+          (onClear)="lastModifiedAt.onClear()"
+          class="w-full"
+        />
+
+        <!-- Created By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="createdByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productTrash.createdByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="createdByAutocompleteValue()"
+            (ngModelChange)="onCreatedByAutocompleteChange($event)"
+            [placeholder]="t('productTrash.createdByFilter')"
+            appendTo="body"
+            class="w-full"
+          />
+        }
+
+        <!-- Last Modified By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="lastModifiedByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productTrash.lastModifiedByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="lastModifiedByAutocompleteValue()"
+            (ngModelChange)="onLastModifiedByAutocompleteChange($event)"
+            [placeholder]="t('productTrash.lastModifiedByFilter')"
+            appendTo="body"
+            class="w-full"
+          />
+        }
       </div>
-    </div>
-  </form>
+    </form>
+  </app-filter-panel>
 
   <!-- Selection Action Bar: appears when rows are checked (admin only) -->
   @if (sessionStore.isAnyAdmin() && selectedProducts().length > 0) {
@@ -118,7 +187,6 @@
           <th pSortableColumn="code" scope="col">
             {{ t('productTrash.columnCode') }} <p-sortIcon field="code"></p-sortIcon>
           </th>
-
           <th scope="col">{{ t('productTrash.columnCategory') }}</th>
           @if (sessionStore.isAnyAdmin()) {
             <th scope="col">{{ t('productTrash.columnStore') }}</th>
@@ -129,6 +197,15 @@
           <th pSortableColumn="trashedAt" scope="col">
             {{ t('productTrash.columnRemaining') }} <p-sortIcon field="trashedAt"></p-sortIcon>
           </th>
+          <th pSortableColumn="created" scope="col">
+            {{ t('productTrash.columnCreated') }} <p-sortIcon field="created"></p-sortIcon>
+          </th>
+          <th scope="col">{{ t('productTrash.columnCreatedBy') }}</th>
+          <th pSortableColumn="lastModified" scope="col">
+            {{ t('productTrash.columnLastModified') }}
+            <p-sortIcon field="lastModified"></p-sortIcon>
+          </th>
+          <th scope="col">{{ t('productTrash.columnLastModifiedBy') }}</th>
           <th class="text-center" scope="col">{{ t('common.actions') }}</th>
         </tr>
       </ng-template>
@@ -169,8 +246,33 @@
             {{ product.trashedAt | date: 'dd.MM.yyyy HH:mm' }}
           </td>
           <td>
-            <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity">
-            </p-tag>
+            <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity" />
+          </td>
+          <td class="whitespace-nowrap">
+            <div>{{ product.created | date: 'dd.MM.yyyy' }}</div>
+            <div class="text-sm text-surface-400">{{ product.created | date: 'HH:mm' }}</div>
+          </td>
+          <td>
+            @if (product.createdByFullName) {
+              <div>{{ product.createdByFullName }}</div>
+            } @else {
+              —
+            }
+          </td>
+          <td class="whitespace-nowrap">
+            @if (product.lastModified) {
+              <div>{{ product.lastModified | date: 'dd.MM.yyyy' }}</div>
+              <div class="text-sm text-surface-400">{{ product.lastModified | date: 'HH:mm' }}</div>
+            } @else {
+              —
+            }
+          </td>
+          <td>
+            @if (product.lastModifiedByFullName) {
+              <div>{{ product.lastModifiedByFullName }}</div>
+            } @else {
+              —
+            }
           </td>
           <td
             class="text-center"
@@ -221,6 +323,7 @@
     </p-table>
   </p-card>
 </div>
+
 <!-- Product Detail Drawer -->
 <app-product-detail
   [productId]="selectedProductId()"

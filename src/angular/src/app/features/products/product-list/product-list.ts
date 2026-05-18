@@ -33,6 +33,7 @@ import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
 import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
+import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-label-dialog/product-label-dialog';
@@ -142,7 +143,16 @@ export class ProductListComponent implements OnInit {
     soldAtRange: new FormControl<Date[] | null>(null),
     soldPriceMin: [null as number | null],
     soldPriceMax: [null as number | null],
+    createdAtRange: new FormControl<Date[] | null>(null),
+    lastModifiedAtRange: new FormControl<Date[] | null>(null),
+    createdByUserIds: new FormControl<number[] | null>(null),
+    lastModifiedByUserIds: new FormControl<number[] | null>(null),
   });
+
+  // ── Date range pickers ────────────────────────────────────────
+  readonly soldAtRange = new DateRangeBinding(this.filterForm.controls.soldAtRange);
+  readonly createdAtRange = new DateRangeBinding(this.filterForm.controls.createdAtRange);
+  readonly lastModifiedAtRange = new DateRangeBinding(this.filterForm.controls.lastModifiedAtRange);
 
   // Narrows the store dropdown to stores belonging to the selected tenant (SuperAdmin only).
   private readonly selectedTenantId = toSignal(this.filterForm.controls.tenantId.valueChanges, {
@@ -200,11 +210,17 @@ export class ProductListComponent implements OnInit {
     () => `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`,
   );
 
-  readonly exportFn = (): Observable<Blob> => {
+  readonly exportFn = (): Observable<Blob> =>
+    this.http.get(`${this.baseUrl}/api/Products/export`, {
+      params: this.buildExportParams(),
+      responseType: 'blob',
+      withCredentials: true,
+    });
+
+  private buildExportParams(): Record<string, string | string[]> {
     const f = this.filterForm.getRawValue();
-    const range = f.soldAtRange;
-    const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
     const params: Record<string, string | string[]> = {};
+
     if (f.productCode) params['productCode'] = f.productCode;
     if (f.categoryId != null) params['categoryId'] = String(f.categoryId);
     if (f.state) params['state'] = f.state;
@@ -213,19 +229,26 @@ export class ProductListComponent implements OnInit {
     if (f.tenantId != null) params['tenantId'] = String(f.tenantId);
     if (f.pricingMode) params['pricingMode'] = f.pricingMode;
     if (f.metalType) params['metalType'] = f.metalType;
-    if (isComplete) {
-      params['soldAfter'] = format(range[0], 'yyyy-MM-dd');
-      params['soldBefore'] = format(range[1], 'yyyy-MM-dd');
-    }
+
+    DateRangeBinding.applyToParams(params, f.soldAtRange, 'soldAfter', 'soldBefore');
     if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
     if (f.soldPriceMin != null) params['soldPriceMin'] = String(f.soldPriceMin);
     if (f.soldPriceMax != null) params['soldPriceMax'] = String(f.soldPriceMax);
-    return this.http.get(`${this.baseUrl}/api/Products/export`, {
+
+    DateRangeBinding.applyToParams(params, f.createdAtRange, 'createdAfter', 'createdBefore');
+    if (f.createdByUserIds?.length) params['createdByUserIds'] = f.createdByUserIds.map(String);
+
+    DateRangeBinding.applyToParams(
       params,
-      responseType: 'blob',
-      withCredentials: true,
-    });
-  };
+      f.lastModifiedAtRange,
+      'lastModifiedAfter',
+      'lastModifiedBefore',
+    );
+    if (f.lastModifiedByUserIds?.length)
+      params['lastModifiedByUserIds'] = f.lastModifiedByUserIds.map(String);
+
+    return params;
+  }
 
   // ── Select options ────────────────────────────────────────────
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -295,6 +318,10 @@ export class ProductListComponent implements OnInit {
       { key: 'soldAt', label: this.t('productList.columnSoldAt') },
       { key: 'soldByUserFullName', label: this.t('productList.columnSoldBy') },
       { key: 'soldPrice', label: this.t('productList.columnSoldPrice') },
+      { key: 'created', label: this.t('productList.columnCreated') },
+      { key: 'createdBy', label: this.t('productList.columnCreatedBy') },
+      { key: 'lastModified', label: this.t('productList.columnLastModified') },
+      { key: 'lastModifiedBy', label: this.t('productList.columnLastModifiedBy') },
     ];
     if (this.sessionStore.isSuperAdmin()) {
       opts.push({ key: 'tenantName', label: this.t('productList.columnTenant') });
@@ -434,10 +461,10 @@ export class ProductListComponent implements OnInit {
       });
 
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      const range = f.soldAtRange;
-      const isComplete = Array.isArray(range) && range.length === 2 && range[1] != null;
-      const soldAfter = isComplete ? format(range[0], 'yyyy-MM-dd') : undefined;
-      const soldBefore = isComplete ? format(range[1], 'yyyy-MM-dd') : undefined;
+      const sold = DateRangeBinding.formatPair(f.soldAtRange);
+      const created = DateRangeBinding.formatPair(f.createdAtRange);
+      const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+
       return this.productsClient.getProducts(
         f.productCode,
         f.categoryId,
@@ -448,10 +475,16 @@ export class ProductListComponent implements OnInit {
         f.pricingMode,
         f.metalType,
         f.soldByUserIds,
-        soldAfter,
-        soldBefore,
+        sold?.after,
+        sold?.before,
         f.soldPriceMin,
         f.soldPriceMax,
+        created?.after,
+        created?.before,
+        f.createdByUserIds,
+        lm?.after,
+        lm?.before,
+        f.lastModifiedByUserIds,
         ...args,
       );
     });
@@ -524,40 +557,36 @@ export class ProductListComponent implements OnInit {
     if (sameCode) this.productDetailComponent()?.reloadProduct();
   }
 
-  // ── Date range filter ─────────────────────────────────────────
-  // filterForm.valueChanges → debounce 500ms → reload() → rxResource → API call akışını önlemek için
-  // soldAtRangeModel ayrı tutulur; form sadece range tamamlandığında güncellenir.
-  soldAtRangeModel: Date[] | null = null;
-
-  onDateRangeSelect(): void {
-    const range = this.soldAtRangeModel;
-    if (Array.isArray(range) && range.length === 2 && range[1] != null) {
-      this.filterForm.controls.soldAtRange.setValue(range);
-    }
-  }
-
-  onDateRangeClose(): void {
-    // If panel closes with only a start date, discard it and restore the last committed range.
-    const range = this.soldAtRangeModel;
-    const isPartial = Array.isArray(range) && (range.length < 2 || range[1] == null);
-    if (isPartial) {
-      this.soldAtRangeModel = this.filterForm.controls.soldAtRange.value;
-    }
-  }
-
-  onDateRangeClear(): void {
-    this.soldAtRangeModel = null;
-    this.filterForm.controls.soldAtRange.setValue(null);
-  }
-
+  // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
   private readonly soldByUserIdsValue = toSignal(
     this.filterForm.controls.soldByUserIds.valueChanges,
     { initialValue: this.filterForm.controls.soldByUserIds.value },
   );
-
+  
   readonly soldByAutocompleteValue = computed(() => this.soldByUserIdsValue()?.[0] ?? null);
-
   onSoldByAutocompleteChange(userId: number | null): void {
     this.filterForm.controls.soldByUserIds.setValue(userId ? [userId] : null);
+  }
+
+  private readonly createdByUserIdsValue = toSignal(
+    this.filterForm.controls.createdByUserIds.valueChanges,
+    { initialValue: this.filterForm.controls.createdByUserIds.value },
+  );
+
+  readonly createdByAutocompleteValue = computed(() => this.createdByUserIdsValue()?.[0] ?? null);
+  onCreatedByAutocompleteChange(userId: number | null): void {
+    this.filterForm.controls.createdByUserIds.setValue(userId ? [userId] : null);
+  }
+
+  private readonly lastModifiedByUserIdsValue = toSignal(
+    this.filterForm.controls.lastModifiedByUserIds.valueChanges,
+    { initialValue: this.filterForm.controls.lastModifiedByUserIds.value },
+  );
+
+  readonly lastModifiedByAutocompleteValue = computed(
+    () => this.lastModifiedByUserIdsValue()?.[0] ?? null,
+  );
+  onLastModifiedByAutocompleteChange(userId: number | null): void {
+    this.filterForm.controls.lastModifiedByUserIds.setValue(userId ? [userId] : null);
   }
 }

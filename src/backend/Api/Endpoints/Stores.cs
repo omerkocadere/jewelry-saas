@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Stores.Common;
 using KuyumSmart.Application.Stores.CreateStore;
 using KuyumSmart.Application.Stores.DeleteStore;

@@ -1,5 +1,3 @@
-using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Application.InventoryStocks.GetInventoryScanProducts;
 using KuyumSmart.Application.InventoryStocks.GetInventoryScanReport;

@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Infrastructure.Authentication;

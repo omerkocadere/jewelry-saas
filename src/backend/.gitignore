@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Six Labors license file (contains license key - do not commit)
+sixlabors.lic

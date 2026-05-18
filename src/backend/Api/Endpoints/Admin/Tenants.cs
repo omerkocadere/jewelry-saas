@@ -1,5 +1,3 @@
-using KuyumSmart.Api.Extensions;
-using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 

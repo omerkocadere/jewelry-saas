@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Infrastructure.Data.ModelConfiguration;
 

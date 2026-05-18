@@ -1,5 +1,5 @@
+using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.Products.Common;
-using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.GetDeletedProducts;
 
@@ -13,10 +13,19 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 /// - Can be restored within 30-day retention period
 /// - Includes remaining days until auto-deletion
 /// </remarks>
-public sealed record GetDeletedProductsQuery : QueryParamsBase, IQuery<PaginatedList<DeletedProductDto>>
+public sealed record GetDeletedProductsQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<DeletedProductDto>>,
+        IBaseProductFilter
 {
     public int? StoreId { get; init; }
     public int? TenantId { get; init; }
+    public DateTimeOffset? CreatedAfter { get; init; }
+    public DateTimeOffset? CreatedBefore { get; init; }
+    public int[]? CreatedByUserIds { get; init; }
+    public DateTimeOffset? LastModifiedAfter { get; init; }
+    public DateTimeOffset? LastModifiedBefore { get; init; }
+    public int[]? LastModifiedByUserIds { get; init; }
 }
 
 internal sealed class GetDeletedProductsQueryHandler(
@@ -42,11 +51,10 @@ internal sealed class GetDeletedProductsQueryHandler(
             .Include(p => p.Category)
             .Include(p => p.Store)
             .Include(p => p.Images)
-            .OnlyTrashed() // Centralized: Include only Deleted products (see ProductQueryExtensions)
+            .OnlyTrashed()
             .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
-            .WhereIf(request.StoreId, p => p.StoreId == request.StoreId!.Value)
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
-            .WhereIf(request.TenantId, p => p.TenantId == request.TenantId!.Value)
+            .ApplyBaseProductFilters(request)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(p => new DeletedProductDto
             {
@@ -65,8 +73,19 @@ internal sealed class GetDeletedProductsQueryHandler(
                 CanRestore = p.TrashedAt.HasValue && (retentionPeriodDays - (now - p.TrashedAt.Value).TotalDays) > 0,
                 TrashedAt = p.TrashedAt ?? default,
                 ShortCode = p.ShortCode,
+                Created = p.Created,
+                CreatedBy = p.CreatedBy,
+                LastModified = p.LastModified,
+                LastModifiedBy = p.LastModifiedBy,
             })
             .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
+
+        var userNames = await context.Users.GetNamesAsync(
+            paginatedResult.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy }),
+            cancellationToken
+        );
+
+        userNames.EnrichUserNames(paginatedResult.Items);
 
         foreach (var dto in paginatedResult.Items)
         {

@@ -1,6 +1,4 @@
-using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Infrastructure.Data.Interceptors;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

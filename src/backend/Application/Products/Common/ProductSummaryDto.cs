@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using KuyumSmart.Application.Common.UserNames;
 
 namespace KuyumSmart.Application.Products.Common;
 
@@ -12,7 +13,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// single-product detail views.
 /// </para>
 /// </summary>
-public class ProductSummaryDto : ProductBaseDto
+public class ProductSummaryDto : ProductBaseDto, IAuditUserNames
 {
     /// <summary>
     /// Profit margin percentage (e.g. 15.00 for 15% markup).
@@ -38,4 +39,11 @@ public class ProductSummaryDto : ProductBaseDto
     /// Populated in <c>GetProductsQueryHandler</c> after the DB query.
     /// </summary>
     public ProductImageDto? MainImage { get; set; }
+
+    public DateTimeOffset Created { get; set; }
+    public int? CreatedBy { get; set; }
+    public string? CreatedByFullName { get; set; }
+    public DateTimeOffset? LastModified { get; set; }
+    public int? LastModifiedBy { get; set; }
+    public string? LastModifiedByFullName { get; set; }
 }

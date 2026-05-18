@@ -1,10 +1,7 @@
 using KuyumSmart.Application.Common.Extensions;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.Subscriptions;
 

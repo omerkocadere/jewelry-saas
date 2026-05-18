@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 
 namespace KuyumSmart.Api.Endpoints;

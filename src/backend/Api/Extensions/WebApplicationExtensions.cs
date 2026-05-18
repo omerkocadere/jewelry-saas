@@ -1,5 +1,4 @@
 using System.Reflection;
-using KuyumSmart.Api.Extensions;
 
 namespace KuyumSmart.Api.Extensions;
 

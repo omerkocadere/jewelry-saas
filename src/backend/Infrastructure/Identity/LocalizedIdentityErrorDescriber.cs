@@ -1,5 +1,4 @@
 using KuyumSmart.Infrastructure.Localization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Localization;
 
 namespace KuyumSmart.Infrastructure.Identity;

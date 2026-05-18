@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using KuyumSmart.Domain.Products;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.Label;
 

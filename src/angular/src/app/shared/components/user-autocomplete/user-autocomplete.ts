@@ -1,4 +1,4 @@
-import { Component, forwardRef, inject, signal } from '@angular/core';
+import { Component, forwardRef, inject, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { UserSearchDto, UsersClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -23,6 +23,9 @@ import {
 export class UserAutocompleteComponent implements ControlValueAccessor {
   private readonly usersClient = inject(UsersClient);
   protected readonly t = injectT();
+
+  readonly placeholder = input('');
+  readonly appendTo = input('');
 
   protected readonly selectedUser = signal<UserSearchDto | null>(null);
   protected readonly isDisabled = signal(false);

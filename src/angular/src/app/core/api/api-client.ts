@@ -453,13 +453,19 @@ export interface IProductsClient {
      * @param soldBefore (optional) 
      * @param soldPriceMin (optional) 
      * @param soldPriceMax (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -524,13 +530,19 @@ export interface IProductsClient {
      * Get products in trash
      * @param storeId (optional) 
      * @param tenantId (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
     /**
      * Restore product from trash
      * @return No Content
@@ -562,7 +574,7 @@ export interface IProductsClient {
      */
     bulkMoveProductsToStore(body: BulkMoveProductsToStoreCommand): Observable<BulkMoveResultDto>;
     /**
-     * Export filtered products as Excel (max 10 000 rows, includes audit columns)
+     * Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
@@ -571,12 +583,21 @@ export interface IProductsClient {
      * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
+     * @param soldByUserIds (optional) 
      * @param soldAfter (optional) 
      * @param soldBefore (optional) 
-     * @param soldByUserIds (optional) 
+     * @param soldPriceMin (optional) 
+     * @param soldPriceMax (optional) 
+     * @param format (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldByUserIds?: number[] | undefined): Observable<string>;
+    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
     /**
      * Get all categories
      * @return OK
@@ -699,13 +720,19 @@ export class ProductsClient implements IProductsClient {
      * @param soldBefore (optional) 
      * @param soldPriceMin (optional) 
      * @param soldPriceMax (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
@@ -759,6 +786,30 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'soldPriceMax' cannot be null.");
         else if (soldPriceMax !== undefined)
             url_ += "SoldPriceMax=" + encodeURIComponent("" + soldPriceMax) + "&";
+        if (createdAfter === null)
+            throw new globalThis.Error("The parameter 'createdAfter' cannot be null.");
+        else if (createdAfter !== undefined)
+            url_ += "CreatedAfter=" + encodeURIComponent("" + createdAfter) + "&";
+        if (createdBefore === null)
+            throw new globalThis.Error("The parameter 'createdBefore' cannot be null.");
+        else if (createdBefore !== undefined)
+            url_ += "CreatedBefore=" + encodeURIComponent("" + createdBefore) + "&";
+        if (createdByUserIds === null)
+            throw new globalThis.Error("The parameter 'createdByUserIds' cannot be null.");
+        else if (createdByUserIds !== undefined)
+            createdByUserIds && createdByUserIds.forEach(item => { url_ += "CreatedByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        if (lastModifiedAfter === null)
+            throw new globalThis.Error("The parameter 'lastModifiedAfter' cannot be null.");
+        else if (lastModifiedAfter !== undefined)
+            url_ += "LastModifiedAfter=" + encodeURIComponent("" + lastModifiedAfter) + "&";
+        if (lastModifiedBefore === null)
+            throw new globalThis.Error("The parameter 'lastModifiedBefore' cannot be null.");
+        else if (lastModifiedBefore !== undefined)
+            url_ += "LastModifiedBefore=" + encodeURIComponent("" + lastModifiedBefore) + "&";
+        if (lastModifiedByUserIds === null)
+            throw new globalThis.Error("The parameter 'lastModifiedByUserIds' cannot be null.");
+        else if (lastModifiedByUserIds !== undefined)
+            lastModifiedByUserIds && lastModifiedByUserIds.forEach(item => { url_ += "LastModifiedByUserIds=" + encodeURIComponent("" + item) + "&"; });
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -1298,13 +1349,19 @@ export class ProductsClient implements IProductsClient {
      * Get products in trash
      * @param storeId (optional) 
      * @param tenantId (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @param pageNumber (optional) 
      * @param pageSize (optional) 
      * @param orderBy (optional) 
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
@@ -1314,6 +1371,30 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'tenantId' cannot be null.");
         else if (tenantId !== undefined)
             url_ += "TenantId=" + encodeURIComponent("" + tenantId) + "&";
+        if (createdAfter === null)
+            throw new globalThis.Error("The parameter 'createdAfter' cannot be null.");
+        else if (createdAfter !== undefined)
+            url_ += "CreatedAfter=" + encodeURIComponent("" + createdAfter) + "&";
+        if (createdBefore === null)
+            throw new globalThis.Error("The parameter 'createdBefore' cannot be null.");
+        else if (createdBefore !== undefined)
+            url_ += "CreatedBefore=" + encodeURIComponent("" + createdBefore) + "&";
+        if (createdByUserIds === null)
+            throw new globalThis.Error("The parameter 'createdByUserIds' cannot be null.");
+        else if (createdByUserIds !== undefined)
+            createdByUserIds && createdByUserIds.forEach(item => { url_ += "CreatedByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        if (lastModifiedAfter === null)
+            throw new globalThis.Error("The parameter 'lastModifiedAfter' cannot be null.");
+        else if (lastModifiedAfter !== undefined)
+            url_ += "LastModifiedAfter=" + encodeURIComponent("" + lastModifiedAfter) + "&";
+        if (lastModifiedBefore === null)
+            throw new globalThis.Error("The parameter 'lastModifiedBefore' cannot be null.");
+        else if (lastModifiedBefore !== undefined)
+            url_ += "LastModifiedBefore=" + encodeURIComponent("" + lastModifiedBefore) + "&";
+        if (lastModifiedByUserIds === null)
+            throw new globalThis.Error("The parameter 'lastModifiedByUserIds' cannot be null.");
+        else if (lastModifiedByUserIds !== undefined)
+            lastModifiedByUserIds && lastModifiedByUserIds.forEach(item => { url_ += "LastModifiedByUserIds=" + encodeURIComponent("" + item) + "&"; });
         if (pageNumber === null)
             throw new globalThis.Error("The parameter 'pageNumber' cannot be null.");
         else if (pageNumber !== undefined)
@@ -1809,7 +1890,7 @@ export class ProductsClient implements IProductsClient {
     }
 
     /**
-     * Export filtered products as Excel (max 10 000 rows, includes audit columns)
+     * Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
@@ -1818,12 +1899,21 @@ export class ProductsClient implements IProductsClient {
      * @param tenantId (optional) 
      * @param pricingMode (optional) 
      * @param metalType (optional) 
+     * @param soldByUserIds (optional) 
      * @param soldAfter (optional) 
      * @param soldBefore (optional) 
-     * @param soldByUserIds (optional) 
+     * @param soldPriceMin (optional) 
+     * @param soldPriceMax (optional) 
+     * @param format (optional) 
+     * @param createdAfter (optional) 
+     * @param createdBefore (optional) 
+     * @param createdByUserIds (optional) 
+     * @param lastModifiedAfter (optional) 
+     * @param lastModifiedBefore (optional) 
+     * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
+    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
         let url_ = this.baseUrl + "/api/Products/export?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
@@ -1857,6 +1947,10 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'metalType' cannot be null.");
         else if (metalType !== undefined)
             url_ += "MetalType=" + encodeURIComponent("" + metalType) + "&";
+        if (soldByUserIds === null)
+            throw new globalThis.Error("The parameter 'soldByUserIds' cannot be null.");
+        else if (soldByUserIds !== undefined)
+            soldByUserIds && soldByUserIds.forEach(item => { url_ += "SoldByUserIds=" + encodeURIComponent("" + item) + "&"; });
         if (soldAfter === null)
             throw new globalThis.Error("The parameter 'soldAfter' cannot be null.");
         else if (soldAfter !== undefined)
@@ -1865,10 +1959,40 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'soldBefore' cannot be null.");
         else if (soldBefore !== undefined)
             url_ += "SoldBefore=" + encodeURIComponent("" + soldBefore) + "&";
-        if (soldByUserIds === null)
-            throw new globalThis.Error("The parameter 'soldByUserIds' cannot be null.");
-        else if (soldByUserIds !== undefined)
-            soldByUserIds && soldByUserIds.forEach(item => { url_ += "SoldByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        if (soldPriceMin === null)
+            throw new globalThis.Error("The parameter 'soldPriceMin' cannot be null.");
+        else if (soldPriceMin !== undefined)
+            url_ += "SoldPriceMin=" + encodeURIComponent("" + soldPriceMin) + "&";
+        if (soldPriceMax === null)
+            throw new globalThis.Error("The parameter 'soldPriceMax' cannot be null.");
+        else if (soldPriceMax !== undefined)
+            url_ += "SoldPriceMax=" + encodeURIComponent("" + soldPriceMax) + "&";
+        if (format !== undefined && format !== null)
+            url_ += "Format=" + encodeURIComponent("" + format) + "&";
+        if (createdAfter === null)
+            throw new globalThis.Error("The parameter 'createdAfter' cannot be null.");
+        else if (createdAfter !== undefined)
+            url_ += "CreatedAfter=" + encodeURIComponent("" + createdAfter) + "&";
+        if (createdBefore === null)
+            throw new globalThis.Error("The parameter 'createdBefore' cannot be null.");
+        else if (createdBefore !== undefined)
+            url_ += "CreatedBefore=" + encodeURIComponent("" + createdBefore) + "&";
+        if (createdByUserIds === null)
+            throw new globalThis.Error("The parameter 'createdByUserIds' cannot be null.");
+        else if (createdByUserIds !== undefined)
+            createdByUserIds && createdByUserIds.forEach(item => { url_ += "CreatedByUserIds=" + encodeURIComponent("" + item) + "&"; });
+        if (lastModifiedAfter === null)
+            throw new globalThis.Error("The parameter 'lastModifiedAfter' cannot be null.");
+        else if (lastModifiedAfter !== undefined)
+            url_ += "LastModifiedAfter=" + encodeURIComponent("" + lastModifiedAfter) + "&";
+        if (lastModifiedBefore === null)
+            throw new globalThis.Error("The parameter 'lastModifiedBefore' cannot be null.");
+        else if (lastModifiedBefore !== undefined)
+            url_ += "LastModifiedBefore=" + encodeURIComponent("" + lastModifiedBefore) + "&";
+        if (lastModifiedByUserIds === null)
+            throw new globalThis.Error("The parameter 'lastModifiedByUserIds' cannot be null.");
+        else if (lastModifiedByUserIds !== undefined)
+            lastModifiedByUserIds && lastModifiedByUserIds.forEach(item => { url_ += "LastModifiedByUserIds=" + encodeURIComponent("" + item) + "&"; });
         url_ = url_.replace(/[?&]$/, "");
 
         let options_ : any = {
@@ -7423,6 +7547,12 @@ export interface DeletedProductDto {
     storeName: string;
     trashedAt: string;
     shortCode?: string | null;
+    created: string;
+    createdBy?: number | null;
+    createdByFullName?: string | null;
+    lastModified?: string | null;
+    lastModifiedBy?: number | null;
+    lastModifiedByFullName?: string | null;
 
     [key: string]: any;
 }
@@ -7466,6 +7596,8 @@ export interface ExchangeRateStatusDto {
 
     [key: string]: any;
 }
+
+export type ExportFormat = "Excel" | "Csv";
 
 export interface ForgotPasswordRequest {
     email: string;
@@ -7759,6 +7891,12 @@ export type ProductState = "Draft" | "Active" | "Archived" | "Deleted" | "Sold";
 export interface ProductSummaryDto {
     profitMargin: number;
     mainImage?: ProductImageDto | null;
+    created: string;
+    createdBy?: number | null;
+    createdByFullName?: string | null;
+    lastModified?: string | null;
+    lastModifiedBy?: number | null;
+    lastModifiedByFullName?: string | null;
     id: number;
     code: string;
     pricingMode: PricingMode;

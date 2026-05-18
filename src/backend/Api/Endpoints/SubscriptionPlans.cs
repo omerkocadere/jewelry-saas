@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.SubscriptionPlans.Common;
 using KuyumSmart.Application.SubscriptionPlans.Create;
 using KuyumSmart.Application.SubscriptionPlans.GetAll;

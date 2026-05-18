@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.TenantCategorySettings.Common;
 using KuyumSmart.Application.TenantCategorySettings.GetTenantCategorySettings;
 using KuyumSmart.Application.TenantCategorySettings.RemoveTenantCategorySetting;

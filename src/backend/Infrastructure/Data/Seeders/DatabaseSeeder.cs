@@ -1,9 +1,6 @@
 using KuyumSmart.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 

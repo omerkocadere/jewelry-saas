@@ -38,13 +38,9 @@ jobs:
         working-directory: ./src/angular
         run: npm run build -- --configuration production
 
-      - name: Build .NET backend
-        working-directory: ./src/backend
-        run: dotnet build --configuration Release
-
       - name: Publish .NET backend
         working-directory: ./src/backend
-        run: dotnet publish Api/Api.csproj -c Release -o "../publish"
+        run: dotnet publish Api/Api.csproj -c Release -o "../publish" -p:SixLaborsLicenseKey="${{ secrets.SIXLABORS_LICENSE_KEY }}"
 
       - name: Login to Azure
         uses: azure/login@v2

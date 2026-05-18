@@ -1,4 +1,3 @@
-using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Subscriptions.Cancel;
 using KuyumSmart.Application.Subscriptions.ChangeSeatCount;
 using KuyumSmart.Application.Subscriptions.Common;

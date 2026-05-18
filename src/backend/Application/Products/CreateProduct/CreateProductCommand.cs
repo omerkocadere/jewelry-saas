@@ -94,12 +94,13 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
-internal sealed class CreateProductCommandHandler(
+internal sealed partial class CreateProductCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     IS3ImageService s3ImageService,
     IShortCodeService shortCodeService,
-    ISubscriptionLimitService limitService
+    ISubscriptionLimitService limitService,
+    ILogger<CreateProductCommandHandler> logger
 ) : ICommandHandler<CreateProductCommand, int>
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
@@ -275,9 +276,17 @@ internal sealed class CreateProductCommandHandler(
 
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId);
         KuyumSmartTelemetry.Metrics.ProductsCreated.Add(1, tenantTag);
+        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code);
 
         return Result.Success(product.Id);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Product created [{LogCode}] — TenantId: {TenantId}, ProductId: {ProductId}, Code: {Code}",
+        SkipEnabledCheck = true
+    )]
+    private partial void LogProductCreated(string logCode, int tenantId, int productId, string code);
 
     private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
     {

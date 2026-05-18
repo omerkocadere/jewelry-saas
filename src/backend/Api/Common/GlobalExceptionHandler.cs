@@ -29,7 +29,7 @@ public sealed partial class GlobalExceptionHandler(
 
         // 4xx errors are client mistakes — don't pollute server error logs.
         if (statusCode >= StatusCodes.Status500InternalServerError)
-            LogUnhandledException(exception, exception.GetType().Name, path, traceId);
+            LogUnhandledException(LogCodes.UnhandledException, exception, exception.GetType().Name, path, traceId);
 
         var detail = env.IsDevelopment() ? exception.ToString() : null;
 
@@ -48,6 +48,15 @@ public sealed partial class GlobalExceptionHandler(
         );
     }
 
-    [LoggerMessage(LogLevel.Error, "Unhandled exception. Type: {ExceptionType}, Path: {Path}, TraceId: {TraceId}")]
-    private partial void LogUnhandledException(Exception exception, string exceptionType, string path, string traceId);
+    [LoggerMessage(
+        LogLevel.Error,
+        "Unhandled exception [{LogCode}]. Type: {ExceptionType}, Path: {Path}, TraceId: {TraceId}"
+    )]
+    private partial void LogUnhandledException(
+        string logCode,
+        Exception exception,
+        string exceptionType,
+        string path,
+        string traceId
+    );
 }

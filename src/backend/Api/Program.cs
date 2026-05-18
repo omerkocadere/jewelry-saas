@@ -1,5 +1,4 @@
-﻿using DotNetEnv;
-using KuyumSmart.Api.Extensions;
+using DotNetEnv;
 using KuyumSmart.Infrastructure.Data.Seeders;
 using Serilog;
 

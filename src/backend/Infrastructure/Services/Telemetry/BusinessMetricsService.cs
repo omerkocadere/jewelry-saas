@@ -1,12 +1,9 @@
 using System.Diagnostics.Metrics;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.Telemetry;
 

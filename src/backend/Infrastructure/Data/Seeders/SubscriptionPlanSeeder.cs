@@ -1,5 +1,4 @@
 using KuyumSmart.Domain.Subscriptions;
-using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 

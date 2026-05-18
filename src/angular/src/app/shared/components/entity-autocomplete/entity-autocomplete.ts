@@ -26,6 +26,7 @@ export class EntityAutocompleteComponent {
   readonly searchFn = input.required<(query?: string) => Observable<EntitySearchResult[]>>();
   readonly optionLabel = input.required<string>();
   readonly placeholder = input('');
+  readonly appendTo = input('');
   readonly selectedItem = input<EntitySearchResult | null>(null);
   readonly isDisabled = input(false);
   readonly itemTemplate = input<TemplateRef<{ $implicit: EntitySearchResult }> | null>(null);

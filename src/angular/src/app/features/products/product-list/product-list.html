@@ -165,10 +165,8 @@
           <app-tenant-autocomplete formControlName="tenantId" />
         }
 
-        <!-- Sale Date Range Filter: standalone ngModel decouples picker from filterForm.
-             onSelect commits when range is complete; onClose resets partial selections. -->
         <p-datepicker
-          [(ngModel)]="soldAtRangeModel"
+          [(ngModel)]="soldAtRange.model"
           [ngModelOptions]="{ standalone: true }"
           selectionMode="range"
           dateFormat="dd.mm.yy"
@@ -176,9 +174,9 @@
           [showButtonBar]="true"
           [showClear]="true"
           appendTo="body"
-          (onSelect)="onDateRangeSelect()"
-          (onClose)="onDateRangeClose()"
-          (onClear)="onDateRangeClear()"
+          (onSelect)="soldAtRange.onSelect()"
+          (onClose)="soldAtRange.onClose()"
+          (onClear)="soldAtRange.onClear()"
           class="w-full"
         />
 
@@ -201,6 +199,84 @@
           inputStyleClass="w-full"
         />
 
+        <!-- Created At Range Filter -->
+        <p-datepicker
+          [(ngModel)]="createdAtRange.model"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productList.createdRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="createdAtRange.onSelect()"
+          (onClose)="createdAtRange.onClose()"
+          (onClear)="createdAtRange.onClear()"
+          class="w-full"
+        />
+
+        <!-- Last Modified At Range Filter -->
+        <p-datepicker
+          [(ngModel)]="lastModifiedAtRange.model"
+          [ngModelOptions]="{ standalone: true }"
+          selectionMode="range"
+          dateFormat="dd.mm.yy"
+          [placeholder]="t('productList.lastModifiedRangeFilter')"
+          [showButtonBar]="true"
+          [showClear]="true"
+          appendTo="body"
+          (onSelect)="lastModifiedAtRange.onSelect()"
+          (onClose)="lastModifiedAtRange.onClose()"
+          (onClear)="lastModifiedAtRange.onClear()"
+          class="w-full"
+        />
+
+        <!-- Created By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="createdByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productList.createdByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="createdByAutocompleteValue()"
+            (ngModelChange)="onCreatedByAutocompleteChange($event)"
+            [placeholder]="t('productList.createdByFilter')"
+            appendTo="body"
+            class="w-full"
+          />
+        }
+
+        <!-- Last Modified By User Filter -->
+        @if (showUserMultiSelect()) {
+          <p-multiselect
+            formControlName="lastModifiedByUserIds"
+            [options]="tenantUsers()"
+            optionLabel="fullName"
+            optionValue="id"
+            [placeholder]="t('productList.lastModifiedByFilter')"
+            [filter]="true"
+            [showClear]="true"
+            appendTo="body"
+            class="w-full"
+          />
+        } @else {
+          <app-user-autocomplete
+            [ngModel]="lastModifiedByAutocompleteValue()"
+            (ngModelChange)="onLastModifiedByAutocompleteChange($event)"
+            [placeholder]="t('productList.lastModifiedByFilter')"
+            appendTo="body"
+            class="w-full"
+          />
+        }
+
         <!-- Sold By User Filter -->
         @if (showUserMultiSelect()) {
           <p-multiselect
@@ -218,6 +294,8 @@
           <app-user-autocomplete
             [ngModel]="soldByAutocompleteValue()"
             (ngModelChange)="onSoldByAutocompleteChange($event)"
+            [placeholder]="t('productList.soldByFilter')"
+            appendTo="body"
             class="w-full"
           />
         }
@@ -434,6 +512,28 @@
             @if (isColVisible('soldPrice')) {
               <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
             }
+            @if (isColVisible('created')) {
+              <th pSortableColumn="created" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnCreated') }}
+                  <p-sortIcon field="created" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('createdBy')) {
+              <th scope="col">{{ t('productList.columnCreatedBy') }}</th>
+            }
+            @if (isColVisible('lastModified')) {
+              <th pSortableColumn="lastModified" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnLastModified') }}
+                  <p-sortIcon field="lastModified" />
+                </div>
+              </th>
+            }
+            @if (isColVisible('lastModifiedBy')) {
+              <th scope="col">{{ t('productList.columnLastModifiedBy') }}</th>
+            }
             <th scope="col" style="width: 120px">{{ t('common.actions') }}</th>
           </tr>
         </ng-template>
@@ -566,6 +666,42 @@
                   }}</span>
                 } @else {
                   <span>—</span>
+                }
+              </td>
+            }
+            @if (isColVisible('created')) {
+              <td class="whitespace-nowrap">
+                <div>{{ product.created | date: 'dd.MM.yyyy' }}</div>
+                <div class="text-sm text-surface-400">{{ product.created | date: 'HH:mm' }}</div>
+              </td>
+            }
+            @if (isColVisible('createdBy')) {
+              <td>
+                @if (product.createdByFullName) {
+                  <div>{{ product.createdByFullName }}</div>
+                } @else {
+                  —
+                }
+              </td>
+            }
+            @if (isColVisible('lastModified')) {
+              <td class="whitespace-nowrap">
+                @if (product.lastModified) {
+                  <div>{{ product.lastModified | date: 'dd.MM.yyyy' }}</div>
+                  <div class="text-sm text-surface-400">
+                    {{ product.lastModified | date: 'HH:mm' }}
+                  </div>
+                } @else {
+                  —
+                }
+              </td>
+            }
+            @if (isColVisible('lastModifiedBy')) {
+              <td>
+                @if (product.lastModifiedByFullName) {
+                  <div>{{ product.lastModifiedByFullName }}</div>
+                } @else {
+                  —
                 }
               </td>
             }

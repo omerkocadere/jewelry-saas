@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces;
 using Microsoft.Extensions.Caching.Hybrid;
 
 namespace KuyumSmart.Infrastructure.Services.Caching;

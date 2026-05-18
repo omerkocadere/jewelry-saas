@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using Amazon.CloudFront;
 using KuyumSmart.Infrastructure.Configuration;
-using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Infrastructure.Services.CloudFront;
 

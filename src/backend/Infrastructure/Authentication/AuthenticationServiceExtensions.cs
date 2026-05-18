@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Authentication;
