@@ -202,6 +202,23 @@ Queries hit only `InventoryStockProductSnapshots` and `InventoryStockDetails` �
 
 ---
 
+## Known Limitation — Race Condition Between Scan-Open and Scan-Close
+
+There is no lock or isolation mechanism between the two SP phases. Because the scan window spans real time (operator physically walks the store), product state can change between `RFID_GetProductSnapshot` and `RFID_InsInventoryStock`:
+
+| Change during scan window | Observed symptom |
+|---|---|
+| Product moved **into** the scanned store (or activated) after scan-open | Tag is read → product is absent from Stock snapshot → classified as **Surplus** even though it is now `Active` in this store |
+| Product moved **out of** the scanned store after scan-open | Tag is still physically present → product IS in Stock snapshot → classified as **Found** even though it is digitally in another store at scan-close |
+
+**Impact:** low probability (scan sessions are typically seconds-to-minutes) and accepted as a known trade-off. No corrective action is planned.
+
+**If this is investigated in future:** the fix would be a soft-lock — set a `LockedByInventoryStockId` flag on the store or its products at scan-open, reject move/state-change commands while locked, and clear the flag at scan-close. This adds meaningful complexity and is not currently warranted.
+
+Code-level notes are in [`RFID_SPs.sql`](../backend/Infrastructure/Data/Scripts/RFID_SPs.sql) (Stock snapshot INSERT comment) and [`InventoryStockProductSnapshot.cs`](../backend/Domain/InventoryStocks/InventoryStockProductSnapshot.cs) (`State` property XML doc).
+
+---
+
 ## API Endpoints
 
 All require authentication. See [`Api/Endpoints/InventoryStocks.cs`](../backend/Api/Endpoints/InventoryStocks.cs) for the live signatures.

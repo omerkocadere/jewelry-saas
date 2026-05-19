@@ -94,6 +94,16 @@ BEGIN
     --    are later renamed, reassigned or deleted.
     --    Kind = 1 (Stock) marks rows produced at scan-open time. Surplus rows
     --    (Kind = 2) are inserted by RFID_InsInventoryStock at scan-close time.
+    --
+    --    KNOWN RACE CONDITION: there is no lock between scan-open and scan-close.
+    --    If a product is moved into this store (or activated) AFTER this snapshot
+    --    but BEFORE scan-close, its tag may be physically read and will appear as
+    --    Surplus even though it is Active and now belongs to this store.
+    --    The inverse is also true: a product moved OUT of the store after this
+    --    snapshot but whose tag is still physically present will be counted as Found
+    --    even though it is digitally in another store at scan-close time.
+    --    Scan sessions are typically seconds-to-minutes, so this window is small
+    --    and the impact is accepted as a known trade-off. See RFID-INVENTORY-SCAN.md.
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, TenantId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
