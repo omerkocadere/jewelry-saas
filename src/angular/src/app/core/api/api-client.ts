@@ -7680,6 +7680,10 @@ export interface InventoryStockSummaryDto {
     tagsScanned: number;
     unknownTags: number;
     matchPercentage: number;
+    stockGrossWeightTotal: number;
+    foundGrossWeightTotal: number;
+    missingGrossWeightTotal: number;
+    surplusGrossWeightTotal: number;
 
     [key: string]: any;
 }

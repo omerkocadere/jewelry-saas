@@ -940,6 +940,7 @@
   "inventory.report.title": "Scan-Bericht",
   "inventory.report.subtitle": "Detaillierter Vergleich gescannter Produkte mit aktivem Bestand",
   "inventory.report.back": "Zurück zu Scans",
+  "inventory.report.no": "Nr",
   "inventory.report.store": "Geschäft",
   "inventory.report.date": "Datum",
   "inventory.report.notes": "Notizen",

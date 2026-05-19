@@ -940,6 +940,7 @@
   "inventory.report.title": "Sayım Raporu",
   "inventory.report.subtitle": "Okunan ürünler ile aktif stok arasındaki detaylı karşılaştırma",
   "inventory.report.back": "Sayımlara Dön",
+  "inventory.report.no": "No",
   "inventory.report.store": "Mağaza",
   "inventory.report.date": "Tarih",
   "inventory.report.notes": "Notlar",
