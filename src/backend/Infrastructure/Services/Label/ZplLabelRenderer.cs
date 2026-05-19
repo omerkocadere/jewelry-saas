@@ -40,7 +40,7 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
         var karat = isGramBased ? product.Purity.ToLabelString() : string.Empty;
         var weight =
             isGramBased && product.GrossWeight is { } gw
-                ? (gw.ToString("0.00", CultureInfo.InvariantCulture) + " GR")
+                ? (gw.ToString("0.00", CultureInfo.InvariantCulture) + " gr")
                 : string.Empty;
         var brand = (product.Tenant?.Name ?? string.Empty).ToUpperInvariant();
 
@@ -52,7 +52,7 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
             // not reliably forward raw multi-byte Unicode through its internal encoding layer.
             ["PRODUCT_CODE"] = EncodeUtf8HexForZpl(product.Code.ToUpperInvariant()),
             ["KARAT"] = karat, // ToLabelString() always returns ASCII-only strings (e.g. "14K", "925")
-            ["WEIGHT"] = weight, // Numeric + "GR" — always ASCII
+            ["WEIGHT"] = weight, // Numeric + "gr" — always ASCII
             ["BRAND"] = EncodeUtf8HexForZpl(brand),
             // QR_DATA is a URL — must NOT be uppercased (case-sensitive path). URLs are ASCII-safe.
             ["QR_DATA"] = $"{publicBaseUrl}/p/{product.ShortCode}",

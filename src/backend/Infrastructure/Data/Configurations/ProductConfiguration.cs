@@ -20,11 +20,11 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Purity).HasDefaultValue(Karat.None);
 
         // GrossWeight: physical scale weight, shown on labels (tartı ağırlığı)
-        // precision(9,3): up to 999,999.999 g — 6 integer + 3 decimal digits
-        builder.Property(p => p.GrossWeight).HasPrecision(9, 3);
+        // precision(9,2): up to 9,999,999.99 g — 7 integer + 2 decimal digits
+        builder.Property(p => p.GrossWeight).HasPrecision(9, 2);
 
         // NetWeight: used in all price / purity calculations
-        builder.Property(p => p.NetWeight).HasPrecision(9, 3);
+        builder.Property(p => p.NetWeight).HasPrecision(9, 2);
 
         // Workmanship: dimensionless workmanship coefficient (işçilik katsayısı) added on top of the fineness coefficient for the selected karat.
         // precision(8,3): up to 99999.999 — 5 integer + 3 decimal digits (domain rule: [0, 100), validated in application layer)

@@ -99,14 +99,14 @@ export class Reports {
       },
       {
         title: this.t('reports.totalPureGold'),
-        value: Number.parseFloat(r.totalPureGoldGrams.toFixed(3)),
+        value: Number.parseFloat(r.totalPureGoldGrams.toFixed(2)),
         subtitle: this.t('reports.inGrams'),
         icon: 'pi-chart-bar',
         iconColor: 'emerald',
       },
       {
         title: this.t('reports.totalPureSilver'),
-        value: Number.parseFloat(r.totalPureSilverGrams.toFixed(3)),
+        value: Number.parseFloat(r.totalPureSilverGrams.toFixed(2)),
         subtitle: this.t('reports.inGrams'),
         icon: 'pi-chart-bar',
         iconColor: 'sky',

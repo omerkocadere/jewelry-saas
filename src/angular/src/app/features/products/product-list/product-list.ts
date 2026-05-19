@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -77,6 +77,7 @@ import {
   imports: [
     AppCurrencyPipe,
     DatePipe,
+    DecimalPipe,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,

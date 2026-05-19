@@ -175,7 +175,7 @@ public static class LabelDocumentFactory
             _ => throw new ArgumentOutOfRangeException(nameof(labelType), labelType, null),
         };
 
-    private static string FormatWeight(decimal weight) => weight.ToString("0.##", LabelCulture) + "g";
+    private static string FormatWeight(decimal weight) => weight.ToString("0.00", LabelCulture) + "g";
 
     private static string FormatPurity(Karat purity) => purity.GetDisplayString();
 

@@ -32,6 +32,8 @@ Never say "this should work" or "you may need to adjust" — verify it works.
 
 Keep business logic out of controllers and UI components. Prefer composition over inheritance. Avoid premature abstraction.
 
+Never finish before ensuring backend (.NET) and frontend (Angular) compile with zero errors and no lint errors or warnings are introduced.
+
 ---
 
 ## Architecture
