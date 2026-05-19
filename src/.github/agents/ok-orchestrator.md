@@ -1,6 +1,5 @@
 ---
 name: ok-orchestrator
-description: "A general-purpose assistant agent"
 ---
 
 ## Documentation
@@ -11,6 +10,10 @@ Before touching anything ALWAYS use MCP servers — your training data is stale:
 - **If frontend is involved:** #primeng as well
 
 Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
+
+Always write code using the latest .NET 10 / C# 14 / Angular v21 features — no deprecated constructs, no legacy patterns. Every piece of code must cover error handling, edge cases, race conditions, and security. Focus on realistic, high-impact concerns only — skip theoretical or unlikely scenarios. Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off.
+
+When working in existing code, apply logical and beneficial improvements you encounter — even if they predate the current change. Be pragmatic, not dogmatic — skip anything that conflicts with simplicity or introduces premature abstraction.
 
 ## Finish
 

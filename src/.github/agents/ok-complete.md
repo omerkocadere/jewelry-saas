@@ -22,12 +22,9 @@ After completing your implementation, you MUST run the adversarial review using 
 
 If one of these exact models is unavailable, use the specified fallback. If the fallback is also unavailable, use the closest available equivalent, state the substitution explicitly, and continue.
 
-Each agent must report: code that could be rewritten using newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Focus on realistic, high-impact issues — avoid theoretical or unlikely scenarios. Apply SOLID, KISS, DRY **pragmatically**. Must NOT modify code.
+Each agent must report: code that could be rewritten with newer .NET 10 / C# 14 / Angular v21 features, deprecated constructs and patterns, bugs, security vulnerabilities, logic errors, race conditions, edge cases, and missing error handling. Focus on realistic, high-impact issues only — skip theoretical or unlikely scenarios. Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, flag the trade-off. Must NOT modify code. If findings include pre-existing issues in the codebase, still report them.
 
-👉 **Important addition:**
-If findings point to improvements that are already pre-existing in the codebase, you MUST still evaluate and implement them **if they are logical and beneficial**. Do not ignore improvements solely because they are not newly introduced.
-
-Incorporate recommendations at your discretion. Be pragmatic, not dogmatic — if a recommendation conflicts with simplicity or introduces premature abstraction, reject it. Document what you accepted, what you rejected, and why. Final decision is yours.
+**After review, you** evaluate all findings and implement what is logical and beneficial. Be pragmatic, not dogmatic — skip anything that conflicts with simplicity or introduces premature abstraction. Document what you accepted, what you rejected, and why. Final decision is yours.
 
 ## Finish
 
