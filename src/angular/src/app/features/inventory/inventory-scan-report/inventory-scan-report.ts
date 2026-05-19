@@ -123,18 +123,21 @@ export class InventoryScanReport implements OnInit {
 
     return [
       {
-        title: this.t('inventory.report.totalActive'),
-        value: r.stockAtCount,
-        subtitle: r.stockGrossWeightTotal ? `${formatNumber(r.stockGrossWeightTotal, this.locale, '1.2-2')} gr` : undefined,
-        icon: 'pi-box',
-        iconColor: 'sky',
-      },
-      {
         title: this.t('inventory.report.tagsScanned'),
         value: r.tagsScanned,
         icon: 'pi-wifi',
         iconColor: 'amber',
       },
+      {
+        title: this.t('inventory.report.totalActive'),
+        value: r.stockAtCount,
+        subtitle: r.stockGrossWeightTotal
+          ? `${formatNumber(r.stockGrossWeightTotal, this.locale, '1.2-2')} gr`
+          : undefined,
+        icon: 'pi-box',
+        iconColor: 'sky',
+      },
+
       // {
       //   title: this.t('inventory.report.unknownTags'),
       //   value: r.unknownTags,
@@ -144,7 +147,9 @@ export class InventoryScanReport implements OnInit {
       {
         title: this.t('inventory.report.found'),
         value: r.foundCount,
-        subtitle: r.foundGrossWeightTotal ? `${formatNumber(r.foundGrossWeightTotal, this.locale, '1.2-2')} gr` : undefined,
+        subtitle: r.foundGrossWeightTotal
+          ? `${formatNumber(r.foundGrossWeightTotal, this.locale, '1.2-2')} gr`
+          : undefined,
         icon: 'pi-check-circle',
         iconColor: 'emerald',
         category: 'Found',
@@ -152,7 +157,9 @@ export class InventoryScanReport implements OnInit {
       {
         title: this.t('inventory.report.missing'),
         value: r.missingCount,
-        subtitle: r.missingGrossWeightTotal ? `${formatNumber(r.missingGrossWeightTotal, this.locale, '1.2-2')} gr` : undefined,
+        subtitle: r.missingGrossWeightTotal
+          ? `${formatNumber(r.missingGrossWeightTotal, this.locale, '1.2-2')} gr`
+          : undefined,
         icon: 'pi-times-circle',
         iconColor: 'red',
         category: 'Missing',
@@ -160,7 +167,9 @@ export class InventoryScanReport implements OnInit {
       {
         title: this.t('inventory.report.surplus'),
         value: r.surplusCount,
-        subtitle: r.surplusGrossWeightTotal ? `${formatNumber(r.surplusGrossWeightTotal, this.locale, '1.2-2')} gr` : undefined,
+        subtitle: r.surplusGrossWeightTotal
+          ? `${formatNumber(r.surplusGrossWeightTotal, this.locale, '1.2-2')} gr`
+          : undefined,
         icon: 'pi-question-circle',
         iconColor: 'orange',
         category: 'Surplus',
