@@ -64,7 +64,7 @@ public class Stores : IEndpointGroup
     private static async Task<IResult> CreateStore(CreateStoreCommand command, ISender sender)
     {
         var result = await sender.Send(command);
-        return result.Match(id => Results.Created($"/stores/{id}", id), CustomResults.Problem);
+        return result.Match(id => Results.Created($"/api/stores/{id}", id), CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateStore(int id, UpdateStoreCommand command, ISender sender)
