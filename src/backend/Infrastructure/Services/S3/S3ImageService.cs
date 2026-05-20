@@ -35,6 +35,23 @@ public partial class S3ImageService(
     private const int MediumSize = 400;
     private const int LargeSize = 800;
 
+    // Only JPEG, PNG, WebP registered — unknown formats are rejected at decoder level even if magic
+    // bytes slip through. One allocation shared across all requests (Configuration is thread-safe).
+    private static readonly SixLabors.ImageSharp.Configuration RestrictedConfig = new(
+        new JpegConfigurationModule(),
+        new PngConfigurationModule(),
+        new WebpConfigurationModule()
+    );
+
+    // MaxFrames=1: prevents animated WebP/GIF frame floods that exhaust memory.
+    // SkipMetadata=true: we strip all metadata anyway; no point loading it.
+    private static readonly SixLabors.ImageSharp.Formats.DecoderOptions DecodeOptions = new()
+    {
+        Configuration = RestrictedConfig,
+        MaxFrames = 1,
+        SkipMetadata = true,
+    };
+
     /// <inheritdoc />
     public async Task<Result<string>> UploadProductImageAsync(
         int tenantId,
@@ -56,29 +73,33 @@ public partial class S3ImageService(
             }
 
             // 1a. Fast-fail format check via stream header signatures.
-            // DetectFormatAsync reads only the first few bytes to identify the image format,
-            // rejecting non-image files cheaply before the expensive full LoadAsync decoding.
+            // Uses RestrictedConfig so only JPEG/PNG/WebP are "known" — two layers of rejection.
             // Note: This does NOT protect against polyglot files with valid magic bytes.
-            var format = await Image.DetectFormatAsync(imageStream);
-            imageStream.Position = 0; // DetectFormatAsync advances the stream; reset for LoadAsync
+            var format = await Image.DetectFormatAsync(DecodeOptions, imageStream);
+            imageStream.Position = 0; // DetectFormatAsync advances the stream; reset for IdentifyAsync
             if (format is not (JpegFormat or PngFormat or WebpFormat))
                 return Result.Failure<string>(S3ImageErrors.InvalidFormat);
+
+            // 1b. Cheap pre-decode dimension check — Identify reads only image headers, not pixel data.
+            // Rejects out-of-range resolution before allocating pixel buffers
+            // (e.g. 8000×8000 px JPEG would be ~244 MB decoded; we reject it for ~0 MB cost here).
+            var info = await Image.IdentifyAsync(DecodeOptions, imageStream);
+            imageStream.Position = 0; // Reset for LoadAsync below
+            if (info is null)
+                return Result.Failure<string>(S3ImageErrors.InvalidFormat);
+
+            if (info.Width < imageOptions.MinResolution || info.Height < imageOptions.MinResolution)
+                return Result.Failure<string>(S3ImageErrors.ResolutionTooLow(imageOptions.MinResolution));
+
+            if (info.Width > imageOptions.MaxResolution || info.Height > imageOptions.MaxResolution)
+                return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
 
             // 2. Generate unique image ID
             var imageId = Guid.NewGuid().ToString("N");
 
-            // 3. Load and validate image
-            using var image = await Image.LoadAsync(imageStream);
-
-            if (image.Width < imageOptions.MinResolution || image.Height < imageOptions.MinResolution)
-            {
-                return Result.Failure<string>(S3ImageErrors.ResolutionTooLow(imageOptions.MinResolution));
-            }
-
-            if (image.Width > imageOptions.MaxResolution || image.Height > imageOptions.MaxResolution)
-            {
-                return Result.Failure<string>(S3ImageErrors.ResolutionTooHigh(imageOptions.MaxResolution));
-            }
+            // 3. Full decode — format, resolution and frame count already validated above.
+            // DecodeOptions enforces MaxFrames=1 and SkipMetadata=true at the decoder level.
+            using var image = await Image.LoadAsync(DecodeOptions, imageStream);
 
             // 4. Apply EXIF orientation to pixel data before stripping metadata.
             // Mobile cameras store images in the sensor's native orientation and encode the
