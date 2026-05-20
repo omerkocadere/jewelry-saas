@@ -16,6 +16,7 @@ import {
   AbstractControl,
   FormBuilder,
   FormControl,
+  FormsModule,
   ReactiveFormsModule,
   ValidationErrors,
   Validators,
@@ -114,6 +115,7 @@ const UPLOAD_STATE_RESET: UploadState = {
   imports: [
     DecimalPipe,
     ReactiveFormsModule,
+    FormsModule,
     ButtonModule,
     CardModule,
     FloatLabelModule,
@@ -278,6 +280,11 @@ export class ProductFormDialog {
   private readonly grossWeightValue = controlSignal(this.productForm.controls.grossWeight);
   private readonly categoryId = controlSignal(this.productForm.controls.categoryId);
   private readonly profitMarginValue = controlSignal(this.productForm.controls.profitMargin);
+
+  // ── Category Code Regeneration State (edit mode) ──────────────────────
+  private readonly originalCategoryId = signal<number | null>(null);
+  readonly categoryCodeChanged = signal(false);
+  readonly shouldRegenerateCode = signal(false);
   private readonly fixedCostValue = controlSignal(this.productForm.controls.fixedCost);
   private readonly fixedCostCurrencyValue = controlSignal(
     this.productForm.controls.fixedCostCurrency,
@@ -466,20 +473,31 @@ export class ProductFormDialog {
       });
 
     // Category change: auto-generate code and pre-fill defaults (create mode only — edit preserves stored values).
+    // In edit mode: detect category change and show the code regeneration prompt.
     toObservable(this.categoryId)
       .pipe(
         filter((id) => id != null),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((categoryId) => {
-        if (!this.isEditMode()) {
-          this.productForm.controls.profitMargin.setValue(
-            this.lookup.getTenantCategoryMargin(categoryId) ?? 0,
-          );
-          this.productForm.controls.pricingMode.setValue(
-            this.lookup.getTenantCategoryDefaultPricingMode(categoryId),
-          );
+        if (this.isEditMode()) {
+          const origCatId = this.originalCategoryId();
+          if (origCatId !== null && categoryId !== origCatId) {
+            this.categoryCodeChanged.set(true);
+            this.shouldRegenerateCode.set(false);
+          } else if (origCatId !== null && categoryId === origCatId) {
+            // User reverted to original category — clear both flags.
+            this.categoryCodeChanged.set(false);
+            this.shouldRegenerateCode.set(false);
+          }
+          return;
         }
+        this.productForm.controls.profitMargin.setValue(
+          this.lookup.getTenantCategoryMargin(categoryId) ?? 0,
+        );
+        this.productForm.controls.pricingMode.setValue(
+          this.lookup.getTenantCategoryDefaultPricingMode(categoryId),
+        );
       });
   }
 
@@ -532,6 +550,18 @@ export class ProductFormDialog {
           this.productResource.reload();
         }
       });
+
+    // Disable code input when user opts to regenerate (edit mode only).
+    toObservable(this.shouldRegenerateCode)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((regenerate) => {
+        const ctrl = this.productForm.controls.code;
+        if (regenerate) {
+          ctrl.disable();
+        } else {
+          ctrl.enable();
+        }
+      });
   }
 
   // ── Upload Progress ───────────────────────────────────────────────────
@@ -547,6 +577,9 @@ export class ProductFormDialog {
   // ── Form Initialization & Reset ───────────────────────────────────────
 
   private patchFormFromProduct(product: NonNullable<ReturnType<typeof this.productData>>): void {
+    // Set before patchValue so the categoryId observable fires with origCatId already set,
+    // preventing a false positive on the category-changed prompt.
+    this.originalCategoryId.set(product.categoryId);
     this.imageUpload()?.loadExistingImages(product.images ?? []);
     // Patch pricingMode first so the validator configuration runs before the remaining fields are patched.
     this.productForm.controls.pricingMode.setValue(product.pricingMode ?? 'GramBased', {
@@ -613,6 +646,9 @@ export class ProductFormDialog {
       description: null,
     });
     this.costControl.setValue(null, { emitEvent: false });
+    this.originalCategoryId.set(null);
+    this.categoryCodeChanged.set(false);
+    this.shouldRegenerateCode.set(false);
   }
 
   onDialogHide(): void {
@@ -711,7 +747,12 @@ export class ProductFormDialog {
     };
 
     if (isUpdate) append('id', this.productId());
-    append('code', f.code);
+    if (isUpdate && this.shouldRegenerateCode()) {
+      fd.append('regenerateCode', 'true');
+      // Code field intentionally omitted — backend generates a new sequential code for the updated category.
+    } else {
+      append('code', f.code);
+    }
     append('customBarcode', f.customBarcode);
     append('pricingMode', f.pricingMode ?? 'GramBased');
     append('metalType', f.metalType);

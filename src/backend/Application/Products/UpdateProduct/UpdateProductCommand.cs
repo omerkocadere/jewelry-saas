@@ -111,6 +111,12 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// </summary>
     public bool DeleteAllImages { get; init; }
 
+    /// <summary>
+    /// When true, a new sequential code is auto-generated for the updated category.
+    /// The Code field is ignored when this is set to true.
+    /// </summary>
+    public bool RegenerateCode { get; init; }
+
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
@@ -131,8 +137,8 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(ProductErrors.NotFound(request.Id));
         }
 
-        var categoryExists = await context.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken);
-        if (!categoryExists)
+        var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
+        if (category is null)
         {
             return Result.Failure(ProductErrors.CategoryNotFound);
         }
@@ -143,20 +149,38 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(ProductErrors.UpdateStoreNotFound);
         }
 
-        // Normalize code (trim whitespace) so Create and Update are consistent.
-        var normalizedCode = request.Code.Trim();
-
-        // Validate code uniqueness if code has changed (exclude self from check)
-        if (product.Code != normalizedCode)
+        // Determine the product code: re-generate sequentially for the new category, or validate the explicit value.
+        string normalizedCode;
+        if (request.RegenerateCode)
         {
-            var codeExists = await context.Products.AnyAsync(
-                p => p.Code == normalizedCode && p.Id != request.Id,
-                cancellationToken
-            );
-
-            if (codeExists)
+            var tenantId = currentUser.TenantId!.Value;
+            do
             {
-                return Result.Failure(ProductErrors.CodeAlreadyExists(normalizedCode));
+                var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
+                normalizedCode = $"{category.Code}-{seq:D5}";
+            } while (
+                await context
+                    .Products.WithDeleted()
+                    .AnyAsync(p => p.Code == normalizedCode && p.Id != request.Id, cancellationToken)
+            );
+        }
+        else
+        {
+            // Normalize code (trim whitespace) so Create and Update are consistent.
+            normalizedCode = request.Code.Trim();
+
+            // Validate code uniqueness if code has changed (exclude self from check)
+            if (product.Code != normalizedCode)
+            {
+                var codeExists = await context.Products.AnyAsync(
+                    p => p.Code == normalizedCode && p.Id != request.Id,
+                    cancellationToken
+                );
+
+                if (codeExists)
+                {
+                    return Result.Failure(ProductErrors.CodeAlreadyExists(normalizedCode));
+                }
             }
         }
 
@@ -336,6 +360,24 @@ internal sealed class UpdateProductCommandHandler(
         return failure is not null
             ? Result.Failure<List<string>>(failure.Error)
             : Result.Success(results.Select(r => r.Value).ToList());
+    }
+
+    private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
+    {
+        var results = await context
+            .Database.SqlQuery<int>(
+                $"""
+                MERGE ProductCodeCounters WITH (HOLDLOCK) AS t
+                USING (VALUES ({tenantId}, {categoryId})) AS s (TenantId, CategoryId)
+                ON t.TenantId = s.TenantId AND t.CategoryId = s.CategoryId
+                WHEN MATCHED THEN UPDATE SET LastSequence = LastSequence + 1
+                WHEN NOT MATCHED THEN INSERT (TenantId, CategoryId, LastSequence) VALUES ({tenantId}, {categoryId}, 1)
+                OUTPUT INSERTED.LastSequence;
+                """
+            )
+            .ToListAsync(ct);
+
+        return results.Single();
     }
 
     private async Task<Result> ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)

@@ -352,6 +352,8 @@
   "productForm.profitMargin": "Kâr Marjı (%)",
   "productForm.purity": "Ayar",
   "productForm.refreshCodeTooltip": "Yeni kod oluştur",
+  "productForm.categoryChangedPrompt": "Kategori değiştirildi. Ürün kodunu yeni kategoriye göre otomatik güncellensin mi?",
+  "productForm.categoryChangedConfirm": "Evet, kodu güncelle",
   "productForm.saveError": "Ürün kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.",
   "productForm.status": "Durum",
   "productForm.soldPrice": "Satış Fiyatı",

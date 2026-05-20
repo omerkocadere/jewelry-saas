@@ -352,6 +352,8 @@
   "productForm.profitMargin": "Gewinnmarge (%)",
   "productForm.purity": "Reinheit",
   "productForm.refreshCodeTooltip": "Neuen Code generieren",
+  "productForm.categoryChangedPrompt": "Kategorie geändert. Soll der Produktcode für die neue Kategorie automatisch aktualisiert werden?",
+  "productForm.categoryChangedConfirm": "Ja, Code aktualisieren",
   "productForm.saveError": "Beim Speichern des Produkts ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
   "productForm.status": "Status",
   "productForm.soldPrice": "Verkaufspreis",
