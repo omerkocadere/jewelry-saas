@@ -115,6 +115,7 @@
   "PropertyName.CustomBarcode": "Benutzerdefinierter Barcode",
   "PropertyName.ShortCode": "Kurzcode",
   "PropertyName.Description": "Beschreibung",
+  "PropertyName.ProductName": "Produktname",
   "PropertyName.CategoryId": "Kategorie",
   "PropertyName.Purity": "Reinheit",
   "PropertyName.PricingMode": "Preismodus",
@@ -248,6 +249,8 @@
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
 
   "Export.ProductCode": "Produktcode",
+  "Export.ProductName": "Produktname",
+  "Export.Description": "Beschreibung",
   "Export.ShortCode": "Kurzcode",
   "Export.Category": "Kategorie",
   "Export.State": "Status",

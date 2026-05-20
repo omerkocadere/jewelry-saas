@@ -67,6 +67,8 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// </summary>
     public decimal ProfitMargin { get; init; }
 
+    /// <summary>Optional product name (ürün adı), e.g. "Figaro Bileklik".</summary>
+    public string? ProductName { get; init; }
     public string? Description { get; init; }
     public int CategoryId { get; init; }
     public int StoreId { get; init; }
@@ -199,7 +201,8 @@ internal sealed class UpdateProductCommandHandler(
         product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
-        product.Description = request.Description;
+        product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
+        product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
 
         // Handle sale metadata transitions
         if (request.State == ProductState.Sold)

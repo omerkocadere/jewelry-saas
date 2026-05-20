@@ -11,9 +11,8 @@ namespace KuyumSmart.Domain.InventoryStocks;
 /// </list>
 /// Rows are immutable after their respective SP writes them.
 /// </summary>
-public class InventoryStockProductSnapshot : ITenantEntity
+public class InventoryStockProductSnapshot
 {
-    public int TenantId { get; set; }
     public int InventoryStockId { get; set; }
     public int ProductId { get; set; }
 

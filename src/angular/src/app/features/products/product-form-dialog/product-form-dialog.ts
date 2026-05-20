@@ -233,7 +233,8 @@ export class ProductFormDialog {
         null as number | null,
         [Validators.required, Validators.min(0), Validators.max(10000)],
       ],
-      description: ['', [Validators.maxLength(500)]],
+      productName: [null as string | null, [Validators.maxLength(200)]],
+      description: [null as string | null, [Validators.maxLength(500)]],
       state: ['Draft' as ProductState, [Validators.required]],
       soldPrice: [null as number | null],
       soldCurrencyCode: [null as DisplayCurrency | null],
@@ -568,7 +569,8 @@ export class ProductFormDialog {
         categoryId: product.categoryId,
         storeId: product.storeId,
         profitMargin: product.profitMargin ?? null,
-        description: product.description ?? '',
+        productName: product.productName ?? null,
+        description: product.description ?? null,
         state: product.state,
         soldPrice: product.soldPrice ?? null,
         soldCurrencyCode:
@@ -607,6 +609,8 @@ export class ProductFormDialog {
       metalType: 'Gold' as MetalType,
       isPublic: false,
       fixedCostCurrency: null,
+      productName: null,
+      description: null,
     });
     this.costControl.setValue(null, { emitEvent: false });
   }
@@ -727,7 +731,8 @@ export class ProductFormDialog {
     append('profitMargin', f.profitMargin);
     append('categoryId', f.categoryId);
     append('storeId', f.storeId);
-    append('description', f.description); // append's != null check lets empty string through (clears on update)
+    append('productName', f.productName);
+    append('description', f.description);
     append('state', f.state);
     if (f.state === 'Sold') {
       append('soldPrice', f.soldPrice);

@@ -115,6 +115,7 @@
   "PropertyName.CustomBarcode": "Özel Barkod",
   "PropertyName.ShortCode": "Kısa Kod",
   "PropertyName.Description": "Açıklama",
+  "PropertyName.ProductName": "Ürün Adı",
   "PropertyName.CategoryId": "Kategori",
   "PropertyName.Purity": "Karat",
   "PropertyName.PricingMode": "Fiyatlandırma Modu",
@@ -248,6 +249,8 @@
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
 
   "Export.ProductCode": "Ürün Kodu",
+  "Export.ProductName": "Ürün Adı",
+  "Export.Description": "Açıklama",
   "Export.ShortCode": "Kısa Kod",
   "Export.Category": "Kategori",
   "Export.State": "Durum",

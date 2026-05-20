@@ -571,6 +571,13 @@
       </div>
     </div>
 
+    <!-- Product Name -->
+    <p-floatlabel variant="on">
+      <input pInputText id="productName" formControlName="productName" class="w-full" />
+      <label for="productName">{{ t('productForm.productName') }}</label>
+    </p-floatlabel>
+    <app-field-errors for="productName" [label]="t('productForm.productName')" />
+
     <!-- Description -->
     <p-floatlabel variant="on">
       <textarea

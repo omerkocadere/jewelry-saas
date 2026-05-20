@@ -441,6 +441,7 @@ export interface IProductsClient {
     /**
      * Get product list (paginated)
      * @param productCode (optional) 
+     * @param productName (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -465,7 +466,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
+    getProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfProductSummaryDto>;
     /**
      * Create a new product
      * @param code (optional) 
@@ -478,6 +479,7 @@ export interface IProductsClient {
      * @param fixedCost (optional) 
      * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
+     * @param productName (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
      * @param storeId (optional) 
@@ -489,7 +491,7 @@ export interface IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, productName?: string | null | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined): Observable<number>;
     /**
      * Get product details by ID
      * @return OK
@@ -507,6 +509,7 @@ export interface IProductsClient {
      * @param fixedCost (optional) 
      * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
+     * @param productName (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
      * @param storeId (optional) 
@@ -520,7 +523,7 @@ export interface IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, productName?: string | null | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined): Observable<void>;
     /**
      * Move product to trash (soft delete)
      * @return No Content
@@ -576,6 +579,7 @@ export interface IProductsClient {
     /**
      * Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
+     * @param productName (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -597,7 +601,7 @@ export interface IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
     /**
      * Get all categories
      * @return OK
@@ -708,6 +712,7 @@ export class ProductsClient implements IProductsClient {
     /**
      * Get product list (paginated)
      * @param productCode (optional) 
+     * @param productName (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -732,12 +737,16 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
+    getProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfProductSummaryDto> {
         let url_ = this.baseUrl + "/api/Products?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
         else if (productCode !== undefined)
             url_ += "ProductCode=" + encodeURIComponent("" + productCode) + "&";
+        if (productName === null)
+            throw new globalThis.Error("The parameter 'productName' cannot be null.");
+        else if (productName !== undefined)
+            url_ += "ProductName=" + encodeURIComponent("" + productName) + "&";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
         else if (categoryId !== undefined)
@@ -898,6 +907,7 @@ export class ProductsClient implements IProductsClient {
      * @param fixedCost (optional) 
      * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
+     * @param productName (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
      * @param storeId (optional) 
@@ -909,7 +919,7 @@ export class ProductsClient implements IProductsClient {
      * @param images (optional) 
      * @return Created
      */
-    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
+    createProduct(code?: string | null | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, productName?: string | null | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, images?: string[] | null | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/Products";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -940,6 +950,8 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
             content_ += encodeURIComponent("profitMargin") + "=" + encodeURIComponent("" + profitMargin) + "&";
+        if (productName !== undefined)
+            content_ += encodeURIComponent("productName") + "=" + encodeURIComponent("" + productName) + "&";
         if (description !== undefined)
             content_ += encodeURIComponent("description") + "=" + encodeURIComponent("" + description) + "&";
         if (categoryId === null)
@@ -1121,6 +1133,7 @@ export class ProductsClient implements IProductsClient {
      * @param fixedCost (optional) 
      * @param fixedCostCurrency (optional) 
      * @param profitMargin (optional) 
+     * @param productName (optional) 
      * @param description (optional) 
      * @param categoryId (optional) 
      * @param storeId (optional) 
@@ -1134,7 +1147,7 @@ export class ProductsClient implements IProductsClient {
      * @param deleteAllImages (optional) 
      * @return No Content
      */
-    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
+    updateProduct(id: number, code?: string | undefined, purity?: Karat | null | undefined, grossWeight?: number | null | undefined, netWeight?: number | null | undefined, workmanship?: number | null | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, fixedCost?: number | null | undefined, fixedCostCurrency?: DisplayCurrency | null | undefined, profitMargin?: number | undefined, productName?: string | null | undefined, description?: string | null | undefined, categoryId?: number | undefined, storeId?: number | undefined, state?: ProductState | undefined, soldPrice?: number | null | undefined, soldCurrencyCode?: DisplayCurrency | null | undefined, isPublic?: boolean | undefined, customBarcode?: string | null | undefined, newImages?: string[] | null | undefined, imageOrder?: string[] | null | undefined, deleteAllImages?: boolean | undefined, httpContext?: HttpContext): Observable<void> {
         let url_ = this.baseUrl + "/api/Products/{id}";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -1170,6 +1183,8 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'profitMargin' cannot be null.");
         else if (profitMargin !== undefined)
             content_ += encodeURIComponent("profitMargin") + "=" + encodeURIComponent("" + profitMargin) + "&";
+        if (productName !== undefined)
+            content_ += encodeURIComponent("productName") + "=" + encodeURIComponent("" + productName) + "&";
         if (description !== undefined)
             content_ += encodeURIComponent("description") + "=" + encodeURIComponent("" + description) + "&";
         if (categoryId === null)
@@ -1892,6 +1907,7 @@ export class ProductsClient implements IProductsClient {
     /**
      * Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)
      * @param productCode (optional) 
+     * @param productName (optional) 
      * @param categoryId (optional) 
      * @param state (optional) 
      * @param isPublic (optional) 
@@ -1913,12 +1929,16 @@ export class ProductsClient implements IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
         let url_ = this.baseUrl + "/api/Products/export?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
         else if (productCode !== undefined)
             url_ += "ProductCode=" + encodeURIComponent("" + productCode) + "&";
+        if (productName === null)
+            throw new globalThis.Error("The parameter 'productName' cannot be null.");
+        else if (productName !== undefined)
+            url_ += "ProductName=" + encodeURIComponent("" + productName) + "&";
         if (categoryId === null)
             throw new globalThis.Error("The parameter 'categoryId' cannot be null.");
         else if (categoryId !== undefined)
@@ -7440,6 +7460,7 @@ export interface CreateProductCommand {
     fixedCost?: number | null;
     fixedCostCurrency?: DisplayCurrency | null;
     profitMargin: number;
+    productName?: string | null;
     description?: string | null;
     categoryId: number;
     storeId: number;
@@ -7850,6 +7871,7 @@ export interface ProductDto {
     accessWarnings: string[];
     id: number;
     code: string;
+    productName?: string | null;
     pricingMode: PricingMode;
     metalType: MetalType;
     purity: Karat;
@@ -7903,6 +7925,7 @@ export interface ProductSummaryDto {
     lastModifiedByFullName?: string | null;
     id: number;
     code: string;
+    productName?: string | null;
     pricingMode: PricingMode;
     metalType: MetalType;
     purity: Karat;
@@ -8231,6 +8254,7 @@ export interface UpdateProductCommand {
     fixedCost?: number | null;
     fixedCostCurrency?: DisplayCurrency | null;
     profitMargin: number;
+    productName?: string | null;
     description?: string | null;
     categoryId: number;
     storeId: number;

@@ -125,6 +125,12 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public string? CustomBarcode { get; set; }
 
+    /// <summary>
+    /// Product name (ürün adı). A free-text label for the product, e.g. "Figaro Bileklik".
+    /// Previously stored inline in <see cref="Description"/> — now a dedicated, searchable column.
+    /// </summary>
+    public string? ProductName { get; set; }
+
     public string? Description { get; set; }
 
     // ============================================================

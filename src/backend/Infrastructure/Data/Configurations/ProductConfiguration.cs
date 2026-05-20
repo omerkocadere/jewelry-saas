@@ -49,6 +49,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.ProfitMargin).HasPrecision(6, 2);
 
         builder.Property(p => p.CustomBarcode).HasMaxLength(50);
+        builder.Property(p => p.ProductName).HasMaxLength(200);
         builder.Property(p => p.Description).HasMaxLength(500);
 
         // State mapped from ProductState enum (Draft=0, Active=1, Archived=2)
@@ -77,6 +78,12 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IsUnique()
             .HasFilter("[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
 
+        // ProductName: filtered composite index for tenant-scoped partial-match search.
+        // Contains() translates to LIKE '%…%'; the TenantId prefix allows SQL Server to narrow
+        // the scan to one tenant's rows before scanning ProductName values.
+        // Filtered on [ProductName] IS NOT NULL to keep the index compact (matches the query predicate).
+        builder.HasIndex(p => new { p.TenantId, p.ProductName }).HasFilter("[ProductName] IS NOT NULL");
+
         // Composite indexes for common query patterns:
         // - List products by store within tenant
         // - List products by category within tenant
@@ -87,6 +94,29 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Supports: WHERE TrashedAt > cutoffDate ORDER BY TrashedAt DESC
         // NOTE: Single-column indexes support both ASC and DESC scans efficiently (reverse scan)
         builder.HasIndex(p => p.TrashedAt);
+
+        // ============================================================
+        // Audit trail indexes — ApplyBaseProductFilters in ProductQueryExtensions.cs
+        // exposes Created/CreatedBy/LastModified/LastModifiedBy as filterable fields.
+        //
+        // Dual-pattern for Created and LastModified:
+        //   (TenantId, X) — tenant users + SuperAdmin scoped to one tenant via filter.TenantId
+        //   (X) standalone — SuperAdmin cross-tenant date range (e.g. "who added last across all stores?")
+        //
+        // All four get both compound and standalone:
+        //   (TenantId, X) — tenant users + SuperAdmin scoped to one tenant via filter.TenantId
+        //   (X) standalone — SuperAdmin cross-tenant (e.g. "show all products created by userId X"
+        //                    or "what was modified platform-wide last week?"). The SQL engine cannot
+        //                    use (TenantId, X) for a query that omits TenantId — standalone is required.
+        // ============================================================
+        builder.HasIndex(p => new { p.TenantId, p.Created });
+        builder.HasIndex(p => p.Created);
+        builder.HasIndex(p => new { p.TenantId, p.CreatedBy });
+        builder.HasIndex(p => p.CreatedBy);
+        builder.HasIndex(p => new { p.TenantId, p.LastModified });
+        builder.HasIndex(p => p.LastModified);
+        builder.HasIndex(p => new { p.TenantId, p.LastModifiedBy });
+        builder.HasIndex(p => p.LastModifiedBy);
 
         // ============================================================
         // Sale metadata — populated by MarkAsSoldCommand. Indexed for tenant-scoped reports

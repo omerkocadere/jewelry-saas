@@ -27,6 +27,7 @@ public interface IBaseProductFilter
 public interface IProductFilter : IBaseProductFilter
 {
     string? ProductCode { get; }
+    string? ProductName { get; }
     int? CategoryId { get; }
     ProductState? State { get; }
     bool? IsPublic { get; }

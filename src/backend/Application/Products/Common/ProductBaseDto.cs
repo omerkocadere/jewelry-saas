@@ -19,6 +19,11 @@ public abstract class ProductBaseDto
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
+    /// Product name (ürün adı). A free-text label such as "Figaro Bileklik". Nullable.
+    /// </summary>
+    public string? ProductName { get; set; }
+
+    /// <summary>
     /// Determines how the selling price is calculated.
     /// <see cref="PricingMode.GramBased"/> — price tracks live gold/silver spot rates;
     /// <see cref="PricingMode.FixedCost"/> — price derives from a fixed cost amount.

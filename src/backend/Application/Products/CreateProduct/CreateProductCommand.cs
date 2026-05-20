@@ -64,6 +64,8 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     /// </summary>
     public decimal ProfitMargin { get; init; }
 
+    /// <summary>Optional product name (ürün adı), e.g. "Figaro Bileklik".</summary>
+    public string? ProductName { get; init; }
     public string? Description { get; init; }
     public int CategoryId { get; init; }
     public int StoreId { get; init; }
@@ -175,6 +177,8 @@ internal sealed partial class CreateProductCommandHandler(
         var product = request.Adapt<Product>();
         product.Code = code;
         product.CustomBarcode = normalizedBarcode;
+        product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
+        product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
 
         // Apply mode-specific field assignment — ensures opposing-mode fields are always null
         if (request.PricingMode == PricingMode.FixedCost)
