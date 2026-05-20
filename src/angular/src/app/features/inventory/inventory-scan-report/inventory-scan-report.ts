@@ -91,7 +91,7 @@ export class InventoryScanReport implements OnInit {
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
 
-  // True for Missing and Surplus — shows the live current-state column.
+  // True only for Surplus — shows the live current-state column.
   readonly showStateColumn = computed(() => this.activeScanType() === 'Surplus');
 
   // Filter form for TableState
