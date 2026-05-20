@@ -35,6 +35,7 @@
   @else if (report(); as r) {
     <!-- Session info -->
     <div class="flex flex-wrap gap-4 text-sm text-surface-600">
+      <span><strong>{{ t('inventory.report.no') }}:</strong> #{{ r.id | number }}</span>
       <span
         ><strong>{{ t('inventory.report.store') }}:</strong> {{ r.storeName }}</span
       >
@@ -239,8 +240,8 @@
               }
             </td>
             <td>{{ p.purity }}</td>
-            <td class="text-right">{{ p.grossWeight | number: '1.3-3' }}</td>
-            <td class="text-right">{{ p.netWeight | number: '1.3-3' }}</td>
+            <td class="text-right">{{ p.grossWeight | number: '1.2-2' }}</td>
+            <td class="text-right">{{ p.netWeight | number: '1.2-2' }}</td>
             @if (isSurplusView()) {
               <td>{{ p.storeName }}</td>
             }

@@ -87,6 +87,19 @@
           />
         </p-iconfield>
 
+        <p-iconfield iconPosition="left">
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            type="text"
+            formControlName="productName"
+            [placeholder]="t('productList.productNameFilter')"
+            [attr.aria-label]="t('productList.productNameFilter')"
+            title="Filter by product name"
+            class="w-full"
+          />
+        </p-iconfield>
+
         <!-- Secondary filters (auto-grid) -->
         <p-select
           formControlName="categoryId"
@@ -415,6 +428,14 @@
                 <p-sortIcon field="code" />
               </div>
             </th>
+            @if (isColVisible('productName')) {
+              <th pSortableColumn="productName" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnProductName') }}
+                  <p-sortIcon field="productName" />
+                </div>
+              </th>
+            }
             @if (isColVisible('purity')) {
               <th pSortableColumn="purity" scope="col">
                 <div class="flex items-center gap-2">
@@ -560,6 +581,9 @@
               }
             </td>
             <td class="font-mono font-semibold">{{ product.code }}</td>
+            @if (isColVisible('productName')) {
+              <td>{{ product.productName || '—' }}</td>
+            }
             @if (isColVisible('purity')) {
               <td>
                 @if (product.pricingMode === 'FixedCost') {
@@ -604,10 +628,10 @@
               </td>
             }
             @if (isColVisible('grossWeight')) {
-              <td>{{ product.grossWeight }}</td>
+              <td>{{ product.grossWeight | number: '1.2-2' }}</td>
             }
             @if (isColVisible('netWeight')) {
-              <td>{{ product.netWeight }}</td>
+              <td>{{ product.netWeight | number: '1.2-2' }}</td>
             }
             @if (isColVisible('fixedCost')) {
               <td>

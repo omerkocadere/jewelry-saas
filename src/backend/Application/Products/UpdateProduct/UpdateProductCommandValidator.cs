@@ -13,7 +13,13 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.Id).GreaterThan(0).WithName(localizer["PropertyName.Id"]);
 
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
+        When(
+            x => !x.RegenerateCode,
+            () =>
+            {
+                RuleFor(x => x.Code).NotEmpty().MaximumLength(20).WithName(localizer["PropertyName.Code"]);
+            }
+        );
 
         RuleFor(x => x.CustomBarcode).MaximumLength(50).WithName(localizer["PropertyName.CustomBarcode"]);
 
@@ -94,6 +100,8 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
             .GreaterThanOrEqualTo(0m)
             .LessThan(10000m)
             .WithName(localizer["PropertyName.ProfitMargin"]);
+
+        RuleFor(x => x.ProductName).MaximumLength(200).WithName(localizer["PropertyName.ProductName"]);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 

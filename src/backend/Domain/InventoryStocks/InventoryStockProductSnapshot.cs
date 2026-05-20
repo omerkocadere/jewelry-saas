@@ -11,9 +11,8 @@ namespace KuyumSmart.Domain.InventoryStocks;
 /// </list>
 /// Rows are immutable after their respective SP writes them.
 /// </summary>
-public class InventoryStockProductSnapshot : ITenantEntity
+public class InventoryStockProductSnapshot
 {
-    public int TenantId { get; set; }
     public int InventoryStockId { get; set; }
     public int ProductId { get; set; }
 
@@ -46,6 +45,14 @@ public class InventoryStockProductSnapshot : ITenantEntity
     /// for <c>Surplus</c> rows this is the product's live state — typically <see cref="ProductState.Sold"/>
     /// or <see cref="ProductState.Archived"/>, occasionally <see cref="ProductState.Active"/> when the
     /// product belongs to a different store.
+    /// <para>
+    /// <b>Known race condition:</b> a <c>Surplus</c> row with <c>State = Active</c> and the same
+    /// <c>StoreId</c> as the scan session does not necessarily indicate a data error. It can occur
+    /// when the product was moved into (or activated in) the scanned store <em>after</em>
+    /// <c>RFID_GetProductSnapshot</c> ran but <em>before</em> <c>RFID_InsInventoryStock</c> closed
+    /// the session. The scan window is typically short, so the probability is low and the impact
+    /// is accepted as a known trade-off. See <c>docs/RFID-INVENTORY-SCAN.md</c>.
+    /// </para>
     /// </summary>
     public ProductState State { get; set; }
 

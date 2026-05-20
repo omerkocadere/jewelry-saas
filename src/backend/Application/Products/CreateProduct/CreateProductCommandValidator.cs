@@ -99,6 +99,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
             .LessThan(10000m)
             .WithName(localizer["PropertyName.ProfitMargin"]);
 
+        RuleFor(x => x.ProductName).MaximumLength(200).WithName(localizer["PropertyName.ProductName"]);
+
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 
         RuleFor(x => x.CategoryId)

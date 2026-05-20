@@ -20,8 +20,8 @@ public sealed class InventoryStockProductSnapshotConfiguration : IEntityTypeConf
         builder.Property(x => x.CategoryName).HasMaxLength(200);
         // CategoryId / StoreId / ProductId are stored as historical references — no FK
         // constraints so deleted entities do not block record creation or report queries.
-        builder.Property(x => x.GrossWeight).HasPrecision(9, 3);
-        builder.Property(x => x.NetWeight).HasPrecision(9, 3);
+        builder.Property(x => x.GrossWeight).HasPrecision(9, 2);
+        builder.Property(x => x.NetWeight).HasPrecision(9, 2);
 
         // Drives the GetInventoryScanProducts query: filter by session + Kind, then
         // apply optional StoreId / State / category filters.

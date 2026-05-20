@@ -24,7 +24,9 @@
           <span [class]="colors().secondary">{{ data().badge!.label }}</span>
         </p>
       } @else if (data().subtitle && !data().inlineSubtitle) {
-        <p class="text-xs sm:text-sm mt-2" [class]="colors().secondary">{{ data().subtitle }}</p>
+        <p class="text-xs sm:text-base mt-2 font-bold" [class]="colors().secondary">
+          {{ data().subtitle }}
+        </p>
       }
     </div>
     <div [class]="iconClasses()">

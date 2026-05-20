@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -77,6 +77,7 @@ import {
   imports: [
     AppCurrencyPipe,
     DatePipe,
+    DecimalPipe,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -132,6 +133,7 @@ export class ProductListComponent implements OnInit {
 
   readonly filterForm = this.fb.group({
     productCode: [null],
+    productName: [null as string | null],
     categoryId: [null as number | null],
     state: [null as ProductState | null],
     isPublic: [null as boolean | null],
@@ -222,6 +224,7 @@ export class ProductListComponent implements OnInit {
     const params: Record<string, string | string[]> = {};
 
     if (f.productCode) params['productCode'] = f.productCode;
+    if (f.productName) params['productName'] = f.productName;
     if (f.categoryId != null) params['categoryId'] = String(f.categoryId);
     if (f.state) params['state'] = f.state;
     if (f.isPublic != null) params['isPublic'] = String(f.isPublic);
@@ -304,6 +307,7 @@ export class ProductListComponent implements OnInit {
 
   readonly columnOptions = computed(() => {
     const opts: { key: string; label: string }[] = [
+      { key: 'productName', label: this.t('productList.columnProductName') },
       { key: 'purity', label: this.t('productList.columnPurity') },
       { key: 'metalType', label: this.t('productList.columnMetalType') },
       { key: 'state', label: this.t('productList.columnStatus') },
@@ -352,6 +356,7 @@ export class ProductListComponent implements OnInit {
 
   private loadColumnKeys(): string[] {
     const defaults = [
+      'productName',
       'purity',
       'metalType',
       'state',
@@ -467,6 +472,7 @@ export class ProductListComponent implements OnInit {
 
       return this.productsClient.getProducts(
         f.productCode,
+        f.productName,
         f.categoryId,
         f.state,
         f.isPublic,
@@ -562,7 +568,7 @@ export class ProductListComponent implements OnInit {
     this.filterForm.controls.soldByUserIds.valueChanges,
     { initialValue: this.filterForm.controls.soldByUserIds.value },
   );
-  
+
   readonly soldByAutocompleteValue = computed(() => this.soldByUserIdsValue()?.[0] ?? null);
   onSoldByAutocompleteChange(userId: number | null): void {
     this.filterForm.controls.soldByUserIds.setValue(userId ? [userId] : null);

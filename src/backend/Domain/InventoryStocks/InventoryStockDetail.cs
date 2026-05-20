@@ -2,10 +2,8 @@ using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Domain.InventoryStocks;
 
-public class InventoryStockDetail : BaseEntity<int>, ITenantEntity
+public class InventoryStockDetail : BaseEntity<int>
 {
-    public int TenantId { get; set; }
-
     public int InventoryStockId { get; set; }
 
     /// <summary>The raw EPC (Electronic Product Code) read from the RFID tag.</summary>

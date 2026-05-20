@@ -97,7 +97,28 @@
         </p-floatlabel>
         <app-field-errors for="pricingMode" [label]="t('productForm.pricingMode')" />
       </div>
-
+      <!-- Category Changed — Code Regeneration Prompt (edit mode only) -->
+      @if (isEditMode() && categoryCodeChanged()) {
+        <div class="md:col-span-2 min-w-0">
+          <p-message severity="warn" styleClass="w-full">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+              <span class="text-sm">{{ t('productForm.categoryChangedPrompt') }}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <p-checkbox
+                  inputId="regenerateCode"
+                  [binary]="true"
+                  [ngModel]="shouldRegenerateCode()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (onChange)="shouldRegenerateCode.set($event.checked)"
+                />
+                <label for="regenerateCode" class="text-sm font-medium cursor-pointer select-none">
+                  {{ t('productForm.categoryChangedConfirm') }}
+                </label>
+              </div>
+            </div>
+          </p-message>
+        </div>
+      }
       <!-- Metal Type (gram bazlı) -->
       @if (selectedPricingMode() === 'GramBased') {
         <div class="flex flex-col gap-2">
@@ -274,7 +295,7 @@
                 >
                 @if (fd.netWeight !== null && fd.netWeight > 0) {
                   <span class="text-sm font-semibold text-surface-700 formula-value-appear"
-                    >{{ fd.netWeight | number: '1.3-3' }} g</span
+                    >{{ fd.netWeight | number: '1.2-2' }} g</span
                   >
                 } @else {
                   <span class="text-sm text-surface-400">—</span>
@@ -570,6 +591,13 @@
         <label for="isPublic" class="cursor-pointer">{{ t('productForm.isPublic') }}</label>
       </div>
     </div>
+
+    <!-- Product Name -->
+    <p-floatlabel variant="on">
+      <input pInputText id="productName" formControlName="productName" class="w-full" />
+      <label for="productName">{{ t('productForm.productName') }}</label>
+    </p-floatlabel>
+    <app-field-errors for="productName" [label]="t('productForm.productName')" />
 
     <!-- Description -->
     <p-floatlabel variant="on">

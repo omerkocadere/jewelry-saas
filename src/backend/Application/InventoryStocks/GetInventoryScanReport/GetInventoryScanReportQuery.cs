@@ -19,6 +19,38 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
             .ProjectToType<InventoryStockSummaryDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
-        return dto is null ? Result.Failure<InventoryStockSummaryDto>(InventoryStockErrors.NotFound(request.Id)) : dto;
+        if (dto is null)
+            return Result.Failure<InventoryStockSummaryDto>(InventoryStockErrors.NotFound(request.Id));
+
+        // Round trip 1: scanned product IDs as a HashSet for O(1) lookup.
+        var scannedProductIds = await dbContext
+            .InventoryStockDetails.Where(d => d.InventoryStockId == request.Id && d.ProductId.HasValue)
+            .Select(d => d.ProductId!.Value)
+            .ToHashSetAsync(cancellationToken);
+
+        // Round trip 2: snapshot weights only — project to a minimal anonymous type.
+        var snapshots = await dbContext
+            .InventoryStockProductSnapshots.Where(s => s.InventoryStockId == request.Id)
+            .Select(s => new
+            {
+                s.Kind,
+                s.ProductId,
+                s.GrossWeight,
+            })
+            .ToListAsync(cancellationToken);
+
+        // All weight totals computed in memory — no further DB round trips.
+        var stockRows = snapshots.Where(s => s.Kind == SnapshotKind.Stock).ToList();
+        var stockWeight = stockRows.Sum(s => s.GrossWeight ?? 0m);
+        var foundWeight = stockRows.Where(s => scannedProductIds.Contains(s.ProductId)).Sum(s => s.GrossWeight ?? 0m);
+        var surplusWeight = snapshots.Where(s => s.Kind == SnapshotKind.Surplus).Sum(s => s.GrossWeight ?? 0m);
+
+        return dto with
+        {
+            StockGrossWeightTotal = stockWeight,
+            FoundGrossWeightTotal = foundWeight,
+            MissingGrossWeightTotal = stockWeight - foundWeight,
+            SurplusGrossWeightTotal = surplusWeight,
+        };
     }
 }

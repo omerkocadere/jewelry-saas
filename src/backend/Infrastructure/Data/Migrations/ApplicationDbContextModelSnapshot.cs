@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.7")
+                .HasAnnotation("ProductVersion", "10.0.8")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -222,14 +222,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("ProductId")
                         .HasColumnType("int");
 
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("ProductId");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("InventoryStockId", "Epc")
                         .IsUnique();
@@ -265,8 +260,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal?>("GrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.Property<int>("Kind")
                         .HasColumnType("int");
@@ -275,8 +270,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal?>("NetWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.Property<int>("Purity")
                         .HasColumnType("int");
@@ -296,12 +291,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
                     b.HasKey("InventoryStockId", "ProductId");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("InventoryStockId", "Kind");
 
@@ -455,8 +445,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasDefaultValue(0);
 
                     b.Property<decimal?>("GrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -478,13 +468,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasDefaultValue(0);
 
                     b.Property<decimal?>("NetWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.Property<int>("PricingMode")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
+
+                    b.Property<string>("ProductName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("ProfitMargin")
                         .HasPrecision(6, 2)
@@ -542,7 +536,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("Code");
 
+                    b.HasIndex("Created");
+
+                    b.HasIndex("CreatedBy");
+
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("LastModified");
+
+                    b.HasIndex("LastModifiedBy");
 
                     b.HasIndex("ShortCode")
                         .IsUnique()
@@ -561,9 +563,20 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
+                    b.HasIndex("TenantId", "Created");
+
+                    b.HasIndex("TenantId", "CreatedBy");
+
                     b.HasIndex("TenantId", "CustomBarcode")
                         .IsUnique()
                         .HasFilter("[CustomBarcode] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("TenantId", "LastModified");
+
+                    b.HasIndex("TenantId", "LastModifiedBy");
+
+                    b.HasIndex("TenantId", "ProductName")
+                        .HasFilter("[ProductName] IS NOT NULL");
 
                     b.HasIndex("TenantId", "SoldAt");
 
@@ -684,6 +697,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("IsDeleted");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name");
 
                     b.ToTable("Stores");
                 });

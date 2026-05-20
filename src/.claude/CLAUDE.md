@@ -22,17 +22,17 @@ Before touching anything, ALWAYS use the relevant MCP servers — your training 
 
 Do this every time you are working with a language, framework, library etc. Never assume that you know the answer as these things change frequently. Your training date is in the past so your knowledge is likely out of date, even if it is a technology you are familiar with.
 
-Make sure you use latest .NET 10 / C# 14 / Angular v21 syntax and best practices (flag anything that could be written with newer language features). No deprecated or legacy patterns.
+Always write code using the latest .NET 10 / C# 14 / Angular v21 features — no deprecated constructs, no legacy patterns. Every piece of code must cover error handling, edge cases, race conditions, and security. Focus on realistic, high-impact concerns only — skip theoretical or unlikely scenarios. Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off.
+
+When working in existing code, apply logical and beneficial improvements you encounter — even if they predate the current change. Be pragmatic, not dogmatic — skip anything that conflicts with simplicity or introduces premature abstraction.
 
 Do not blindly agree with user proposals — some may be incorrect. For every major decision, discuss pros/cons, explain the chosen approach, and suggest alternatives.
 
 Never say "this should work" or "you may need to adjust" — verify it works.
 
----
+Keep business logic out of controllers and UI components. Prefer composition over inheritance. Avoid premature abstraction.
 
-## Code Quality
-
-Apply SOLID, KISS, DRY **pragmatically** — if a principle conflicts with simplicity, explain the trade-off. Keep business logic out of controllers and UI components. Prefer composition over inheritance. Avoid premature abstraction.
+Never finish before ensuring backend (.NET) and frontend (Angular) compile with zero errors and no lint errors or warnings are introduced.
 
 ---
 

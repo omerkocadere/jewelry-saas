@@ -56,7 +56,7 @@
 | QRCoder              | QR code PNG generation (600px target, ECCLevel.L)     |
 | QuestPDF             | Thermal label PDF generation (Bone: 70×10mm)          |
 | Sqids                | Short code encoding/decoding (case-insensitive)       |
-| SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping |
+| SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping — **Community license expires 2027-08-17** (ID: `ctm_01krt8as09p4p1mzt86132m5xn`; renew at https://licensing.sixlabors.com — upgrade to Commercial if annual gross revenue exceeds $1M USD) |
 | Serilog              | Structured logging                                    |
 | HybridCache          | L1 (memory) + L2 (distributed) caching                |
 

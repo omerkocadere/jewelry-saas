@@ -10,6 +10,7 @@ namespace KuyumSmart.Application.Products.Export;
 public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IProductFilter
 {
     public string? ProductCode { get; init; }
+    public string? ProductName { get; init; }
     public int? CategoryId { get; init; }
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }
@@ -99,6 +100,8 @@ internal sealed class GetProductsExportQueryHandler(
             {
                 Code = p.Code,
                 ShortCode = p.ShortCode,
+                ProductName = p.ProductName,
+                Description = p.Description,
                 CategoryName = p.Category != null ? p.Category.Name : string.Empty,
                 State = p.State.ToString(),
                 PricingMode = p.PricingMode.ToString(),
@@ -123,12 +126,14 @@ internal sealed class GetProductsExportQueryHandler(
         var columns = new List<(string, Func<ProductExportRow, object?>)>
         {
             (localizer["Export.ProductCode"], r => r.Code),
+            (localizer["Export.ProductName"], r => r.ProductName),
         };
 
         if (currentUser.IsSuperAdmin)
             columns.Add((localizer["Export.ShortCode"], r => r.ShortCode));
 
         columns.AddRange([
+            (localizer["Export.Description"], r => r.Description),
             (localizer["Export.Category"], r => r.CategoryName),
             (localizer["Export.State"], r => r.State),
             (localizer["Export.PricingMode"], r => r.PricingMode),
@@ -156,6 +161,8 @@ internal sealed class ProductExportRow : IAuditUserNames
 {
     public string Code { get; init; } = string.Empty;
     public string? ShortCode { get; init; }
+    public string? ProductName { get; init; }
+    public string? Description { get; init; }
     public string CategoryName { get; init; } = string.Empty;
     public string State { get; init; } = string.Empty;
     public string PricingMode { get; init; } = string.Empty;

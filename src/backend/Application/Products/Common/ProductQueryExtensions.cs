@@ -50,6 +50,7 @@ public static class ProductQueryExtensions
         query
             .ApplyBaseProductFilters(filter)
             .WhereIf(filter.ProductCode, p => p.Code.Contains(filter.ProductCode!))
+            .WhereIf(filter.ProductName, p => p.ProductName != null && p.ProductName.Contains(filter.ProductName!))
             .WhereIf(filter.CategoryId, p => p.CategoryId == filter.CategoryId!.Value)
             .WhereIf(filter.State, p => p.State == filter.State!.Value)
             .WhereIf(filter.IsPublic, p => p.IsPublic == filter.IsPublic!.Value)

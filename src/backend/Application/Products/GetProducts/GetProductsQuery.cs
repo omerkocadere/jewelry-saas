@@ -18,6 +18,9 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
 {
     /// <summary>Filters by product code (partial match against <c>Product.Code</c>).</summary>
     public string? ProductCode { get; init; }
+
+    /// <summary>Filters by product name (partial match against <c>Product.ProductName</c>).</summary>
+    public string? ProductName { get; init; }
     public int? CategoryId { get; init; }
     public ProductState? State { get; init; }
     public bool? IsPublic { get; init; }

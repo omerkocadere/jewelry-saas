@@ -115,6 +115,7 @@
   "PropertyName.CustomBarcode": "Custom Barcode",
   "PropertyName.ShortCode": "Short Code",
   "PropertyName.Description": "Description",
+  "PropertyName.ProductName": "Product Name",
   "PropertyName.CategoryId": "Category",
   "PropertyName.Purity": "Purity",
   "PropertyName.PricingMode": "Pricing Mode",
@@ -248,6 +249,8 @@
   "InventoryStock.Get.NotFound": "Inventory scan session with ID {0} was not found.",
 
   "Export.ProductCode": "Product Code",
+  "Export.ProductName": "Product Name",
+  "Export.Description": "Description",
   "Export.ShortCode": "Short Code",
   "Export.Category": "Category",
   "Export.State": "Status",
