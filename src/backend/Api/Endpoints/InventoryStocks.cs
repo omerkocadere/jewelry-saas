@@ -5,9 +5,9 @@ using KuyumSmart.Application.InventoryStocks.GetInventoryStocks;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public sealed class InventoryStocks : EndpointGroupBase
+public sealed class InventoryStocks : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetInventoryStockList, string.Empty)

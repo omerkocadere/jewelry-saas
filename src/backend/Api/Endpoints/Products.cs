@@ -21,14 +21,14 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public class Products : EndpointGroupBase
+public class Products : IEndpointGroup
 {
     private const string ApplicationPdf = "application/pdf";
     private const string ApplicationZpl = "application/zpl";
     private const string ApplicationXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private const string TextCsv = "text/csv; charset=utf-8";
 
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")

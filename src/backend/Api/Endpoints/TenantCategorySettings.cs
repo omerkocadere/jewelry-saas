@@ -5,9 +5,9 @@ using KuyumSmart.Application.TenantCategorySettings.UpdateTenantCategorySetting;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public class TenantCategorySettings : EndpointGroupBase
+public class TenantCategorySettings : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetTenantCategorySettings, "tenant-category-settings")

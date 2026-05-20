@@ -3,9 +3,9 @@ using KuyumSmart.Application.Reports.GetTenantReport;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public class Reports : EndpointGroupBase
+public class Reports : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetTenantReport)

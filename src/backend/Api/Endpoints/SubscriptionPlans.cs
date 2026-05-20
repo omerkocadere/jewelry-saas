@@ -10,11 +10,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// SuperAdmin-managed catalog of subscription plans.
 /// Plans drive seat pricing, default product cap, and enabled feature modules.
 /// </summary>
-public sealed class SubscriptionPlans : EndpointGroupBase
+public sealed class SubscriptionPlans : IEndpointGroup
 {
-    public override string? GroupName => "SubscriptionPlans";
-
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetAll, string.Empty)

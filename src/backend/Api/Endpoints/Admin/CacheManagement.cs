@@ -7,9 +7,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// Cache management endpoints for SuperAdmin.
 /// Provides tag-based and global cache invalidation.
 /// </summary>
-public sealed class CacheManagement : EndpointGroupBase
+public sealed class CacheManagement : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .WithDescription("Cache management endpoints for SuperAdmin.")

@@ -6,9 +6,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// <summary>
 /// SuperAdmin dashboard endpoint.
 /// </summary>
-public class Dashboard : EndpointGroupBase
+public class Dashboard : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         // Apply SuperAdmin authorization
         groupBuilder

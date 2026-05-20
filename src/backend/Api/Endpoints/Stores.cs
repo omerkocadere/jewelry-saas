@@ -7,9 +7,9 @@ using KuyumSmart.Application.Stores.UpdateStore;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public class Stores : EndpointGroupBase
+public class Stores : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetStores, "stores")

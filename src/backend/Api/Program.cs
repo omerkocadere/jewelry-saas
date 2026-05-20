@@ -114,7 +114,7 @@ app.UseSubscriptionPolicy();
 // 14. Authorization — resolves authorization policies after all enrichment and business rules
 app.UseAuthorization();
 
-app.MapEndpoints();
+app.MapEndpoints(typeof(Program).Assembly);
 app.MapHealthCheckEndpoints();
 
 // SPA fallback routing - for Angular client-side routes
