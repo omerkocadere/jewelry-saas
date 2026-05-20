@@ -139,10 +139,14 @@
                     <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
                     <div class="font-semibold">{{ data.plan.label }}</div>
                   </div>
-                  <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">{{ t('subscriptionView.billingCycleLabel') }} :</div>
-                    <div class="font-semibold">{{ data.billingCycle.label }}</div>
-                  </div>
+                  @if (sessionStore.isSuperAdmin()) {
+                    <div class="grid grid-cols-2 gap-4 items-center">
+                      <div class="text-gray-600">
+                        {{ t('subscriptionView.billingCycleLabel') }} :
+                      </div>
+                      <div class="font-semibold">{{ data.billingCycle.label }}</div>
+                    </div>
+                  }
                   @if (data.effectivePricePerSeat > 0 && sessionStore.isSuperAdmin()) {
                     <div class="grid grid-cols-2 gap-4 items-center">
                       <div class="text-gray-600">
@@ -245,35 +249,36 @@
             </div>
           </p-tabpanel>
 
-          <!-- Tab 1: Payment History -->
-          <p-tabpanel [value]="1">
-            @if (data.payments && data.payments.length > 0) {
-              <p-table [value]="data.payments" [rowHover]="true" [paginator]="true" [rows]="10">
-                <ng-template #header>
-                  <tr>
-                    <th scope="col">{{ t('subscriptionView.paymentDate') }}</th>
-                    <th scope="col">{{ t('subscriptionView.paymentAmount') }}</th>
-                    <th scope="col">{{ t('subscriptionView.paymentMethod') }}</th>
-                    <th scope="col">{{ t('subscriptionView.paymentReference') }}</th>
-                    <th scope="col">{{ t('subscriptionView.paymentNotes') }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-payment>
-                  <tr>
-                    <td>{{ payment.paidAt | date: 'medium' }}</td>
-                    <td>${{ payment.amount | number: '1.2-2' }}</td>
-                    <td>{{ payment.paymentMethodLabel }}</td>
-                    <td>{{ payment.transactionReference || '-' }}</td>
-                    <td>{{ payment.notes || '-' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            } @else {
-              <p-message severity="info"> {{ t('subscriptionView.noPayments') }}</p-message>
-            }
-          </p-tabpanel>
-
           @if (sessionStore.isSuperAdmin()) {
+            <!-- Tab 1: Payment History -->
+            <p-tabpanel [value]="1">
+              @if (data.payments && data.payments.length > 0) {
+                <p-table [value]="data.payments" [rowHover]="true" [paginator]="true" [rows]="10">
+                  <ng-template #header>
+                    <tr>
+                      <th scope="col">{{ t('subscriptionView.paymentDate') }}</th>
+                      <th scope="col">{{ t('subscriptionView.paymentAmount') }}</th>
+                      <th scope="col">{{ t('subscriptionView.paymentMethod') }}</th>
+                      <th scope="col">{{ t('subscriptionView.paymentReference') }}</th>
+                      <th scope="col">{{ t('subscriptionView.paymentNotes') }}</th>
+                    </tr>
+                  </ng-template>
+                  <ng-template #body let-payment>
+                    <tr>
+                      <td>{{ payment.paidAt | date: 'medium' }}</td>
+                      <td>${{ payment.amount | number: '1.2-2' }}</td>
+                      <td>{{ payment.paymentMethodLabel }}</td>
+                      <td>{{ payment.transactionReference || '-' }}</td>
+                      <td>{{ payment.notes || '-' }}</td>
+                    </tr>
+                  </ng-template>
+                </p-table>
+              } @else {
+                <p-message severity="info"> {{ t('subscriptionView.noPayments') }}</p-message>
+              }
+            </p-tabpanel>
+
+            <!-- Tab 2+: SuperAdmin only -->
             <!-- Tab 2: Period History -->
             <p-tabpanel [value]="2">
               @if (data.periods && data.periods.length > 0) {
