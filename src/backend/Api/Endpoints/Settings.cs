@@ -10,9 +10,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// Tenant-level settings managed by TenantAdmin users.
 /// Route prefix: /api/settings
 /// </summary>
-public class Settings : EndpointGroupBase
+public class Settings : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetSettings, "")

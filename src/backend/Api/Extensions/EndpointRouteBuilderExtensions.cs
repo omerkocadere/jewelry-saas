@@ -1,8 +1,21 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace KuyumSmart.Api.Extensions;
 
-public static class IEndpointRouteBuilderExtensions
+/// <summary>
+/// Extends <see cref="IEndpointRouteBuilder"/> with convenience overloads used inside
+/// <see cref="IEndpointGroup.Map"/>. Each method wraps the standard ASP.NET Core
+/// <c>Map{Verb}</c> call and automatically derives the endpoint name from the handler's
+/// method name, which becomes the OpenAPI <c>operationId</c> and is used for typed
+/// client generation (e.g. <c>nswag</c>).
+/// <para>
+/// <c>pattern</c> is optional for GET and POST (collection-level operations that typically
+/// have no route parameter) but required for PUT, PATCH, and DELETE (resource-level
+/// operations that almost always target a specific item by ID, e.g. <c>"{id}"</c>).
+/// </para>
+/// </summary>
+public static class EndpointRouteBuilderExtensions
 {
     public static RouteHandlerBuilder MapGet(
         this IEndpointRouteBuilder builder,
@@ -61,7 +74,12 @@ public static class IEndpointRouteBuilderExtensions
 
     private static void EnsureNotAnonymous(Delegate handler)
     {
-        if (string.IsNullOrWhiteSpace(handler.Method.Name) || handler.Method.Name.Contains("lambda"))
+        var method = handler.Method;
+        var isCompilerGenerated =
+            method.IsDefined(typeof(CompilerGeneratedAttribute), false)
+            || (method.DeclaringType?.IsDefined(typeof(CompilerGeneratedAttribute), false) ?? false);
+
+        if (isCompilerGenerated)
             throw new ArgumentException(
                 "Anonymous methods (lambdas) are not supported. Use a named method.",
                 nameof(handler)

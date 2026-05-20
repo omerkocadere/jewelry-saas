@@ -237,7 +237,7 @@
   "subscription.banner.inactiveTitle": "Abonnement abgelaufen",
   "subscription.banner.inactiveMessage": "Ihr Abonnement ist abgelaufen und Ihr Zugang wurde gesperrt. Bitte leisten Sie eine Zahlung, um das System weiter zu nutzen.",
   "subscription.vipBadge": "VIP-Mandant",
-  "subscription.vipDescription": "Dieser Mandant ist VIP – Abonnementbeschränkungen sind deaktiviert",
+  "subscription.vipDescription": "Abonnementbeschränkungen werden nicht angewendet",
 
   "usage.atLimit": "Limit erreicht! Bitte upgraden Sie Ihren Plan, um {{unit}} hinzufügen zu können.",
   "usage.nearLimit": "Nähert sich dem Limit. Noch {{remaining}} {{unit}} übrig.",

@@ -7,9 +7,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// SuperAdmin-only utility endpoints for ShortCode encoding/decoding.
 /// Used for debugging, testing, and manual ShortCode generation.
 /// </summary>
-public class ShortCodes : EndpointGroupBase
+public class ShortCodes : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapPost(EncodeHandler, "encode")

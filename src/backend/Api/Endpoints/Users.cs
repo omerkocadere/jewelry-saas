@@ -18,9 +18,9 @@ using Microsoft.AspNetCore.Identity;
 
 namespace KuyumSmart.Api.Endpoints;
 
-public class Users : EndpointGroupBase
+public class Users : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Identity sub-group ────────────────────────────────────────────────────
         // Provides: forgotPassword, resetPassword, confirmEmail, resendConfirmationEmail,

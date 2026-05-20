@@ -237,7 +237,7 @@
   "subscription.banner.inactiveTitle": "Subscription Expired",
   "subscription.banner.inactiveMessage": "Your subscription has expired and your access has been removed. Please make a payment to continue using the system.",
   "subscription.vipBadge": "VIP Tenant",
-  "subscription.vipDescription": "This tenant is VIP - subscription restrictions are disabled",
+  "subscription.vipDescription": "subscription restrictions are not applied",
 
   "usage.atLimit": "Limit reached! Please upgrade your plan to add more {{unit}}.",
   "usage.nearLimit": "Approaching limit. {{remaining}} {{unit}} remaining.",

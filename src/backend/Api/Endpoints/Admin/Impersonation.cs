@@ -7,9 +7,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// Admin endpoints for user impersonation (SuperAdmin only).
 /// Delegates all session management (cookie swap, exit) to Application layer commands.
 /// </summary>
-public class Impersonation : EndpointGroupBase
+public class Impersonation : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapPost(ImpersonateUser, "{userId:int}")

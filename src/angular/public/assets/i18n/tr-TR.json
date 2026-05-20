@@ -236,8 +236,8 @@
   "subscription.banner.trialExpiredMessage": "Deneme süreniz sona erdi. Sistemi kullanmaya devam etmek için lütfen bir plan seçin ve ödeme yapın.",
   "subscription.banner.inactiveTitle": "Abonelik Sona Erdi",
   "subscription.banner.inactiveMessage": "Aboneliğiniz sona erdi ve erişiminiz kapatıldı. Sistemi kullanmaya devam etmek için lütfen ödeme yapın.",
-  "subscription.vipBadge": "VIP Kiracı",
-  "subscription.vipDescription": "Bu kiracı VIP olduğundan abonelik kısıtlamaları devre dışı",
+  "subscription.vipBadge": "VIP hesap",
+  "subscription.vipDescription": "abonelik kısıtlamaları uygulanmıyor",
 
   "usage.atLimit": "Limit doldu! Yeni {{unit}} eklemek için planınızı yükseltin.",
   "usage.nearLimit": "Limite yaklaşıyorsunuz. {{remaining}} {{unit}} kaldı.",

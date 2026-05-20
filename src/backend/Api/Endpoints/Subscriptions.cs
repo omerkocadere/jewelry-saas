@@ -14,12 +14,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// Subscription management endpoints.
 /// Split into two groups: Admin (tenant-scoped) and Platform (SuperAdmin-only).
 /// </summary>
-public sealed class Subscriptions : EndpointGroupBase
+public sealed class Subscriptions : IEndpointGroup
 {
-    // GroupName drives the OpenAPI tag → generates SubscriptionsClient
-    public override string? GroupName => "Subscriptions";
-
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ===== ADMIN ENDPOINTS (Tenant-scoped) =====
         groupBuilder

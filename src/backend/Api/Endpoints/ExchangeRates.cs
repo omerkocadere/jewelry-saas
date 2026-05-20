@@ -8,9 +8,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// Returns the unified ExchangeRateStatusDto consumed by both the product-list bar and the
 /// SuperAdmin dashboard.
 /// </summary>
-public class ExchangeRates : EndpointGroupBase
+public class ExchangeRates : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
             .MapGet(GetStatus, "status")

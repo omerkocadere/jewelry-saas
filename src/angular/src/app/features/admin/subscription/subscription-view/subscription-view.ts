@@ -163,16 +163,16 @@ export class SubscriptionView {
   tabs = computed(() => {
     const baseTabs = [
       { label: this.t('subscriptionView.tabOverview'), value: 0, icon: 'pi-home', disabled: false },
-      {
-        label: this.t('subscriptionView.tabPaymentHistory'),
-        value: 1,
-        icon: 'pi-credit-card',
-        disabled: false,
-      },
     ];
 
     if (this.sessionStore.isSuperAdmin()) {
       baseTabs.push(
+        {
+          label: this.t('subscriptionView.tabPaymentHistory'),
+          value: 1,
+          icon: 'pi-credit-card',
+          disabled: false,
+        },
         {
           label: this.t('subscriptionView.tabPeriodHistory'),
           value: 2,

@@ -6,11 +6,8 @@ namespace KuyumSmart.Api.Common;
 // Last-resort safety net for truly unhandled exceptions (HTTP 500).
 // Domain outcomes (NotFound, Forbidden, Conflict, etc.) are handled via the Result pattern
 // and never reach this handler.
-public sealed partial class GlobalExceptionHandler(
-    IProblemDetailsService problemDetailsService,
-    ILogger<GlobalExceptionHandler> logger,
-    IWebHostEnvironment env
-) : IExceptionHandler
+public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWebHostEnvironment env)
+    : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -31,21 +28,18 @@ public sealed partial class GlobalExceptionHandler(
         if (statusCode >= StatusCodes.Status500InternalServerError)
             LogUnhandledException(LogCodes.UnhandledException, exception, exception.GetType().Name, path, traceId);
 
-        var detail = env.IsDevelopment() ? exception.ToString() : null;
-
-        return await problemDetailsService.TryWriteAsync(
-            new ProblemDetailsContext
+        httpContext.Response.StatusCode = statusCode;
+        httpContext.Response.ContentType = "application/problem+json";
+        await httpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails
             {
-                HttpContext = httpContext,
-                Exception = exception,
-                ProblemDetails = new ProblemDetails
-                {
-                    Status = statusCode,
-                    Detail = detail,
-                    Extensions = { ["traceId"] = traceId },
-                },
-            }
+                Status = statusCode,
+                Detail = env.IsDevelopment() ? exception.ToString() : null,
+                Extensions = { ["traceId"] = traceId },
+            },
+            cancellationToken
         );
+        return true;
     }
 
     [LoggerMessage(

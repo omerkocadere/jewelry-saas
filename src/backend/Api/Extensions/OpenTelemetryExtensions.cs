@@ -170,7 +170,7 @@ public static class OpenTelemetryExtensions
         return loggerConfiguration;
     }
 
-    private static IDictionary<string, string> ParseOtlpHeaders(string? raw)
+    private static Dictionary<string, string> ParseOtlpHeaders(string? raw)
     {
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(raw))

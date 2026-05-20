@@ -11,9 +11,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// <summary>
 /// Admin endpoints for tenant management (SuperAdmin only).
 /// </summary>
-public class Tenants : EndpointGroupBase
+public class Tenants : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder groupBuilder)
+    public static void Map(RouteGroupBuilder groupBuilder)
     {
         // Apply SuperAdmin authorization to all endpoints in this group
         groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);

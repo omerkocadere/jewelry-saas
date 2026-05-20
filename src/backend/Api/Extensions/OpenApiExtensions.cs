@@ -50,12 +50,17 @@ public static class OpenApiExtensions
 
     private static Task AddAuthResponses(OpenApiOperation operation, OpenApiOperationTransformerContext context)
     {
+        operation.Responses ??= [];
+        operation.Responses.TryAdd(
+            StatusCodes.Status400BadRequest.ToString(),
+            new OpenApiResponse { Description = "Bad Request" }
+        );
+
         var requiresAuth = context.Description.ActionDescriptor.EndpointMetadata.Any(static m => m is IAuthorizeData);
 
         if (!requiresAuth)
             return Task.CompletedTask;
 
-        operation.Responses ??= [];
         operation.Responses.TryAdd(
             StatusCodes.Status401Unauthorized.ToString(),
             new OpenApiResponse { Description = "Unauthorized" }
