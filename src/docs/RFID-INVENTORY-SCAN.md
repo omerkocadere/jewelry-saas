@@ -34,7 +34,7 @@ A scan has two distinct phases separated by the physical act of reading tags.
 │                                    │                                             │
 │                          ◀─────────┘  Result 1: InventoryStockId                │
 │                                        Result 2: product list                    │
-│                                                  (ProductId, Code,               │
+│                                                  (Code, ProductId, EPC,          │
 │                                                   NetWeight, IsInStock=1)        │
 └──────────────────────────────────────────────────────────────────────────────────┘
                                     │
@@ -206,10 +206,10 @@ Queries hit only `InventoryStockProductSnapshots` and `InventoryStockDetails` �
 
 There is no lock or isolation mechanism between the two SP phases. Because the scan window spans real time (operator physically walks the store), product state can change between `RFID_GetProductSnapshot` and `RFID_InsInventoryStock`:
 
-| Change during scan window | Observed symptom |
-|---|---|
-| Product moved **into** the scanned store (or activated) after scan-open | Tag is read → product is absent from Stock snapshot → classified as **Surplus** even though it is now `Active` in this store |
-| Product moved **out of** the scanned store after scan-open | Tag is still physically present → product IS in Stock snapshot → classified as **Found** even though it is digitally in another store at scan-close |
+| Change during scan window                                               | Observed symptom                                                                                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product moved **into** the scanned store (or activated) after scan-open | Tag is read → product is absent from Stock snapshot → classified as **Surplus** even though it is now `Active` in this store                        |
+| Product moved **out of** the scanned store after scan-open              | Tag is still physically present → product IS in Stock snapshot → classified as **Found** even though it is digitally in another store at scan-close |
 
 **Impact:** low probability (scan sessions are typically seconds-to-minutes) and accepted as a known trade-off. No corrective action is planned.
 
