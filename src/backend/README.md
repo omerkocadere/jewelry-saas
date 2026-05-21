@@ -56,6 +56,25 @@ Run these commands from the repository root (project workspace root). When runni
   - DO NOT use these secrets in production. For production, use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
   - To change or remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
 
+## Temporarily Connecting to Prod DB Locally
+
+Set the connection string as a terminal-scoped environment variable before running. It disappears automatically when the terminal closes — no file changes, no risk of forgetting.
+
+```pwsh
+$env:ConnectionStrings__TestConnection = "Server=<db-host>;Database=<db>;User Id=<user>;Password=<redacted>;TrustServerCertificate=True"
+dotnet watch
+```
+
+To clear it before the terminal closes:
+
+```pwsh
+Remove-Item Env:\ConnectionStrings__TestConnection
+```
+
+> **Why this works:** `DatabaseServiceExtensions` selects `ProdConnection` only in Production. In all other environments (including local Development) it selects `TestConnection`. Overriding `TestConnection` via a terminal env var temporarily points the local (Development) run at the prod database without touching any file.
+
+---
+
 ## Publish
 
 Run from **`src/`** (the workspace root that contains `angular/` and `backend/`). The Angular frontend is built first (outputs to `backend/Api/wwwroot`), then the .NET API is published.

@@ -453,12 +453,14 @@ export class ProductFormDialog {
       .subscribe(() => {
         const ctrl = this.productForm.controls.measurementValue;
         if (this.showMeasurement()) {
+          ctrl.enable();
           ctrl.setValidators([
             Validators.required,
             Validators.min(this.categoryMeasurementMin()),
             Validators.max(this.categoryMeasurementMax()),
           ]);
         } else {
+          ctrl.disable();
           ctrl.clearValidators();
         }
         ctrl.updateValueAndValidity({ emitEvent: false });
