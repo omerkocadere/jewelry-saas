@@ -531,7 +531,12 @@
               <th scope="col">{{ t('productList.columnSoldBy') }}</th>
             }
             @if (isColVisible('soldPrice')) {
-              <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
+              <th pSortableColumn="soldPrice" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnSoldPrice') }}
+                  <p-sortIcon field="soldPrice" />
+                </div>
+              </th>
             }
             @if (isColVisible('created')) {
               <th pSortableColumn="created" scope="col">
