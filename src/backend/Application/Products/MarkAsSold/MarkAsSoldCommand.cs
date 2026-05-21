@@ -30,8 +30,11 @@ public sealed record MarkAsSoldCommand(int Id, decimal SalePrice, DisplayCurrenc
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
-internal sealed class MarkAsSoldCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : ICommandHandler<MarkAsSoldCommand>
+internal sealed partial class MarkAsSoldCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    ILogger<MarkAsSoldCommandHandler> logger
+) : ICommandHandler<MarkAsSoldCommand>
 {
     public async Task<Result> Handle(MarkAsSoldCommand request, CancellationToken cancellationToken)
     {
@@ -66,6 +69,26 @@ internal sealed class MarkAsSoldCommandHandler(IApplicationDbContext context, IC
         );
         KuyumSmartTelemetry.Metrics.ProductsSold.Add(1, tenantTag);
 
+        LogProductSold(
+            LogCodes.ProductSold,
+            product.Id,
+            currentUser.TenantId!.Value,
+            request.SalePrice,
+            request.CurrencyCode
+        );
+
         return Result.Success();
     }
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "Product sold [{LogCode}]: ProductId {ProductId}, TenantId {TenantId}, SalePrice {SalePrice} {Currency}"
+    )]
+    private partial void LogProductSold(
+        string logCode,
+        int productId,
+        int tenantId,
+        decimal salePrice,
+        DisplayCurrency currency
+    );
 }

@@ -363,26 +363,25 @@
           ></div>
           <!-- ─── Right: Product Info ─── -->
           <div class="lg:w-1/2 flex flex-col p-5 lg:p-7 xl:p-10 gap-6">
-            <!-- Category + Store Name -->
-            <div>
-              <p
-                class="text-xs text-primary-700 tracking-[0.2em] uppercase font-medium mb-1 xl:mb-2"
-              >
-                {{ t('productDetail.store') }}
-              </p>
-              <h2 class="text-2xl font-light text-surface-900 dark:text-white leading-tight mb-1">
-                {{ p.storeName }}
-              </h2>
-            </div>
-
-            <!-- Description -->
-            @if (p.description) {
+            <!-- Product Name header -->
+            @if (p.productName) {
               <div>
-                <p
-                  class="text-xs text-primary-700 uppercase tracking-[0.2em] font-medium mb-2 xl:mb-3"
+                <h1
+                  class="text-3xl xl:text-4xl font-light tracking-wider text-surface-900 dark:text-white leading-tight mb-2"
                 >
-                  {{ t('productDetail.descriptionLabel') }}
-                </p>
+                  {{ p.productName }}
+                </h1>
+                @if (p.description) {
+                  <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed mt-2">
+                    {{ p.description }}
+                  </p>
+                }
+              </div>
+            }
+
+            <!-- Description (shown here only when productName is absent) -->
+            @if (!p.productName && p.description) {
+              <div>
                 <p class="text-surface-600 dark:text-white/60 text-sm leading-relaxed">
                   {{ p.description }}
                 </p>
@@ -390,42 +389,53 @@
             }
 
             <!-- Specs Grid -->
-            @if (productDetails().length > 0) {
-              <div class="border-t border-surface-200 dark:border-white/10 pt-6">
-                <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
-                  @for (item of productDetails(); track item.label) {
-                    <div>
-                      <span
-                        class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
-                      >
-                        {{ item.label }}
-                      </span>
-                      <span class="text-surface-800 dark:text-white font-light tracking-widest">
-                        @switch (item.type) {
-                          @case ('currency') {
-                            {{ item.value | appCurrency: item.currencyCode }}
-                            @if (item.provider) {
-                              <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
-                                >({{ item.provider }})</span
-                              >
-                            }
-                          }
-                          @case ('text') {
-                            {{ item.value ?? '—' }}
-                          }
-                          @default {
-                            {{ item.value | number: '1.2-2' }} gr
+            <div class="border-t border-surface-200 dark:border-white/10 pt-6">
+              <div class="grid grid-cols-2 gap-x-5 gap-y-3 xl:gap-x-8 xl:gap-y-6">
+                <!-- Store — always first -->
+                <div>
+                  <span
+                    class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
+                  >
+                    {{ t('productDetail.store') }}
+                  </span>
+                  <span class="text-surface-800 dark:text-white font-light tracking-widest">
+                    {{ p.storeName }}
+                  </span>
+                </div>
+                @for (item of productDetails(); track item.label) {
+                  <div>
+                    <span
+                      class="block text-[10px] text-primary-700 uppercase tracking-[0.25em] mb-1.5 font-medium"
+                    >
+                      {{ item.label }}
+                    </span>
+                    <span class="text-surface-800 dark:text-white font-light tracking-widest">
+                      @switch (item.type) {
+                        @case ('currency') {
+                          {{ item.value | appCurrency: item.currencyCode }}
+                          @if (item.provider) {
+                            <span class="text-[9px] text-surface-400 dark:text-white/30 ml-1"
+                              >({{ item.provider }})</span
+                            >
                           }
                         }
-                      </span>
-                    </div>
-                  }
-                </div>
+                        @case ('text') {
+                          {{ item.value ?? '—' }}
+                        }
+                        @default {
+                          {{ item.value | number: '1.2-2' }} gr
+                        }
+                      }
+                    </span>
+                  </div>
+                }
               </div>
-            }
+            </div>
 
             <!-- Price + Sell/Available Button — same row -->
-            <div class="flex items-end justify-between gap-4">
+            <div
+              class="flex items-end justify-between gap-4 border-t border-surface-200 dark:border-white/10 pt-6"
+            >
               <div class="flex-1">
                 <p
                   class="text-[10px] text-surface-500 dark:text-white/30 uppercase tracking-[0.3em] mb-2 xl:mb-3 font-medium"
