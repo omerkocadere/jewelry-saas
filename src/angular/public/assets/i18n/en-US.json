@@ -361,7 +361,7 @@
   "productForm.soldPrice": "Sale Price",
   "productForm.measurementValue": "Measurement Value",
   "productForm.measurementValueRequired": "Measurement value is required for this category.",
-  "productForm.measurementSize": "Ring Size",
+  "productForm.measurementSize": "Size",
   "productForm.measurementLength": "Length",
   "productForm.measurementWidth": "Circumference",
   "productForm.measurementDiameter": "Diameter",

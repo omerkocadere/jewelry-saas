@@ -21,7 +21,8 @@ public static class DatabaseServiceExtensions
         services.AddDbContext<ApplicationDbContext>(
             (serviceProvider, options) =>
             {
-                var connectionString = configuration.GetConnectionString("DefaultConnection");
+                var connectionStringName = env.IsProduction() ? "ProdConnection" : "TestConnection";
+                var connectionString = configuration.GetConnectionString(connectionStringName);
                 options.UseSqlServer(
                     connectionString,
                     sqlOptions =>

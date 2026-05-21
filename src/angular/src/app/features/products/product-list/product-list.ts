@@ -8,7 +8,6 @@ import {
   inject,
   Injector,
   linkedSignal,
-  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
@@ -72,6 +71,26 @@ import {
   getProductStateSeverity,
 } from './product-helpers';
 
+const COLUMN_STORAGE_KEY = 'ks-product-cols';
+const DEFAULT_COLUMN_KEYS: string[] = [
+  'productName',
+  'purity',
+  'metalType',
+  'state',
+  'isPublic',
+  'grossWeight',
+  'netWeight',
+  'fixedCost',
+  'profitMargin',
+  'price',
+  'categoryName',
+  'storeName',
+  'soldAt',
+  'soldByUserFullName',
+  'soldPrice',
+];
+const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: ' €' };
+
 @Component({
   selector: 'app-products-list',
   imports: [
@@ -115,7 +134,7 @@ import {
   providers: [TableState],
   templateUrl: './product-list.html',
 })
-export class ProductListComponent implements OnInit {
+export class ProductListComponent {
   // ── Dependencies ─────────────────────────────────────────────
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -282,18 +301,7 @@ export class ProductListComponent implements OnInit {
   );
 
   private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());
-  readonly soldPriceSuffix = computed(() => {
-    switch (this.preferredCurrency()) {
-      case 'TRY':
-        return ' ₺';
-      case 'USD':
-        return ' $';
-      case 'EUR':
-        return ' €';
-      default:
-        return '';
-    }
-  });
+  readonly soldPriceSuffix = computed(() => CURRENCY_SUFFIX[this.preferredCurrency() ?? ''] ?? '');
 
   // With xl:grid-cols-5: non-SA has 12 inputs → col-span-3 (12+3=15=3×5); SA has 13 → col-span-2 (13+2=15=3×5).
   // With md:grid-cols-4: non-SA 12 → 3 full rows → col-span-4; SA 13 → 1 leftover → col-span-3.
@@ -307,34 +315,31 @@ export class ProductListComponent implements OnInit {
   readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
   private readonly visibleColumnSet = computed(() => new Set(this.selectedColumnKeys()));
 
-  readonly columnOptions = computed(() => {
-    const opts: { key: string; label: string }[] = [
-      { key: 'productName', label: this.t('productList.columnProductName') },
-      { key: 'purity', label: this.t('productList.columnPurity') },
-      { key: 'metalType', label: this.t('productList.columnMetalType') },
-      { key: 'state', label: this.t('productList.columnStatus') },
-      { key: 'isPublic', label: this.t('productList.columnVisibility') },
-      { key: 'grossWeight', label: this.t('productList.columnWeight') },
-      { key: 'netWeight', label: this.t('productList.columnNetWeight') },
-      { key: 'measurementValue', label: this.t('productList.columnMeasurementValue') },
-      { key: 'fixedCost', label: this.t('productList.columnFixedCost') },
-      { key: 'profitMargin', label: this.t('productList.columnProfitMargin') },
-      { key: 'price', label: this.t('productList.columnPrice') },
-      { key: 'categoryName', label: this.t('productList.columnCategory') },
-      { key: 'storeName', label: this.t('productList.columnStore') },
-      { key: 'soldAt', label: this.t('productList.columnSoldAt') },
-      { key: 'soldByUserFullName', label: this.t('productList.columnSoldBy') },
-      { key: 'soldPrice', label: this.t('productList.columnSoldPrice') },
-      { key: 'created', label: this.t('productList.columnCreated') },
-      { key: 'createdBy', label: this.t('productList.columnCreatedBy') },
-      { key: 'lastModified', label: this.t('productList.columnLastModified') },
-      { key: 'lastModifiedBy', label: this.t('productList.columnLastModifiedBy') },
-    ];
-    if (this.sessionStore.isSuperAdmin()) {
-      opts.push({ key: 'tenantName', label: this.t('productList.columnTenant') });
-    }
-    return opts;
-  });
+  readonly columnOptions = computed(() => [
+    { key: 'productName', label: this.t('productList.columnProductName') },
+    { key: 'purity', label: this.t('productList.columnPurity') },
+    { key: 'metalType', label: this.t('productList.columnMetalType') },
+    { key: 'state', label: this.t('productList.columnStatus') },
+    { key: 'isPublic', label: this.t('productList.columnVisibility') },
+    { key: 'grossWeight', label: this.t('productList.columnWeight') },
+    { key: 'netWeight', label: this.t('productList.columnNetWeight') },
+    { key: 'measurementValue', label: this.t('productList.columnMeasurementValue') },
+    { key: 'fixedCost', label: this.t('productList.columnFixedCost') },
+    { key: 'profitMargin', label: this.t('productList.columnProfitMargin') },
+    { key: 'price', label: this.t('productList.columnPrice') },
+    { key: 'categoryName', label: this.t('productList.columnCategory') },
+    { key: 'storeName', label: this.t('productList.columnStore') },
+    { key: 'soldAt', label: this.t('productList.columnSoldAt') },
+    { key: 'soldByUserFullName', label: this.t('productList.columnSoldBy') },
+    { key: 'soldPrice', label: this.t('productList.columnSoldPrice') },
+    { key: 'created', label: this.t('productList.columnCreated') },
+    { key: 'createdBy', label: this.t('productList.columnCreatedBy') },
+    { key: 'lastModified', label: this.t('productList.columnLastModified') },
+    { key: 'lastModifiedBy', label: this.t('productList.columnLastModifiedBy') },
+    ...(this.sessionStore.isSuperAdmin()
+      ? [{ key: 'tenantName', label: this.t('productList.columnTenant') }]
+      : []),
+  ]);
 
   // Fixed columns that cannot be hidden: checkbox + image + code + actions
   private readonly fixedColumnCount = 4;
@@ -351,42 +356,21 @@ export class ProductListComponent implements OnInit {
   onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
     try {
-      localStorage.setItem('ks-product-cols', JSON.stringify(keys));
+      localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(keys));
     } catch {
       /* storage not available */
     }
   }
 
   private loadColumnKeys(): string[] {
-    const defaults = [
-      'productName',
-      'purity',
-      'metalType',
-      'state',
-      'isPublic',
-      'grossWeight',
-      'netWeight',
-      'fixedCost',
-      'profitMargin',
-      'price',
-      'categoryName',
-      'storeName',
-      'soldAt',
-      'soldByUserFullName',
-      'soldPrice',
-    ];
     try {
-      const saved = localStorage.getItem('ks-product-cols');
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed as string[];
-        }
-      }
+      const saved = localStorage.getItem(COLUMN_STORAGE_KEY);
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[];
     } catch {
       /* ignore */
     }
-    return defaults;
+    return [...DEFAULT_COLUMN_KEYS];
   }
 
   // ── Subscription usage ────────────────────────────────────────
@@ -437,9 +421,7 @@ export class ProductListComponent implements OnInit {
         onCleanup(() => barcodeScanner.resume());
       }
     });
-  }
 
-  ngOnInit() {
     // MetalType is only meaningful for GramBased products.
     // Disable the control to prevent user interaction when not applicable,
     // and reset its value to null whenever the user moves away from GramBased.
@@ -568,35 +550,26 @@ export class ProductListComponent implements OnInit {
   }
 
   // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
-  private readonly soldByUserIdsValue = toSignal(
-    this.filterForm.controls.soldByUserIds.valueChanges,
-    { initialValue: this.filterForm.controls.soldByUserIds.value },
-  );
-
-  readonly soldByAutocompleteValue = computed(() => this.soldByUserIdsValue()?.[0] ?? null);
-  onSoldByAutocompleteChange(userId: number | null): void {
-    this.filterForm.controls.soldByUserIds.setValue(userId ? [userId] : null);
+  // Factory: bridges a multi-value FormControl to a single-value autocomplete signal + setter.
+  private singleUserBinding(ctrl: FormControl<number[] | null>) {
+    const ids = toSignal(ctrl.valueChanges, { initialValue: ctrl.value });
+    return {
+      value: computed(() => ids()?.[0] ?? null),
+      onChange: (id: number | null) => ctrl.setValue(id ? [id] : null),
+    };
   }
 
-  private readonly createdByUserIdsValue = toSignal(
-    this.filterForm.controls.createdByUserIds.valueChanges,
-    { initialValue: this.filterForm.controls.createdByUserIds.value },
-  );
+  private readonly _soldBy = this.singleUserBinding(this.filterForm.controls.soldByUserIds);
+  readonly soldByAutocompleteValue = this._soldBy.value;
+  readonly onSoldByAutocompleteChange = this._soldBy.onChange;
 
-  readonly createdByAutocompleteValue = computed(() => this.createdByUserIdsValue()?.[0] ?? null);
-  onCreatedByAutocompleteChange(userId: number | null): void {
-    this.filterForm.controls.createdByUserIds.setValue(userId ? [userId] : null);
-  }
+  private readonly _createdBy = this.singleUserBinding(this.filterForm.controls.createdByUserIds);
+  readonly createdByAutocompleteValue = this._createdBy.value;
+  readonly onCreatedByAutocompleteChange = this._createdBy.onChange;
 
-  private readonly lastModifiedByUserIdsValue = toSignal(
-    this.filterForm.controls.lastModifiedByUserIds.valueChanges,
-    { initialValue: this.filterForm.controls.lastModifiedByUserIds.value },
+  private readonly _lastModifiedBy = this.singleUserBinding(
+    this.filterForm.controls.lastModifiedByUserIds,
   );
-
-  readonly lastModifiedByAutocompleteValue = computed(
-    () => this.lastModifiedByUserIdsValue()?.[0] ?? null,
-  );
-  onLastModifiedByAutocompleteChange(userId: number | null): void {
-    this.filterForm.controls.lastModifiedByUserIds.setValue(userId ? [userId] : null);
-  }
+  readonly lastModifiedByAutocompleteValue = this._lastModifiedBy.value;
+  readonly onLastModifiedByAutocompleteChange = this._lastModifiedBy.onChange;
 }

@@ -361,7 +361,7 @@
   "productForm.soldPrice": "Satış Fiyatı",
   "productForm.measurementValue": "Ölçü Değeri",
   "productForm.measurementValueRequired": "Bu kategori için ölçü değeri zorunludur.",
-  "productForm.measurementSize": "Yüzük Ölçüsü",
+  "productForm.measurementSize": "Ölçü",
   "productForm.measurementLength": "Uzunluk",
   "productForm.measurementWidth": "Çevre",
   "productForm.measurementDiameter": "Çap",
