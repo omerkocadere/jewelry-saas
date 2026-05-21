@@ -280,17 +280,17 @@ internal sealed partial class CreateProductCommandHandler(
 
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId);
         KuyumSmartTelemetry.Metrics.ProductsCreated.Add(1, tenantTag);
-        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code);
+        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code, request.Images?.Count ?? 0);
 
         return Result.Success(product.Id);
     }
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Product created [{LogCode}] — TenantId: {TenantId}, ProductId: {ProductId}, Code: {Code}",
+        Message = "Product created [{LogCode}] — TenantId: {TenantId}, ProductId: {ProductId}, Code: {Code}, Images: {ImageCount}",
         SkipEnabledCheck = true
     )]
-    private partial void LogProductCreated(string logCode, int tenantId, int productId, string code);
+    private partial void LogProductCreated(string logCode, int tenantId, int productId, string code, int imageCount);
 
     private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
     {
