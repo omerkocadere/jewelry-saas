@@ -1,10 +1,10 @@
 # KuyumSmart — AI İçerik Bağlam Dosyası
 
-> Bu dosya; web sitesi metinleri, sosyal medya içerikleri, görsel briefler, video scriptleri ve her türlü içerik üretiminde AI'a aktarılan tek ve yetkili kaynak belgesidir. Bu dosyadaki bilgiler doğrultusunda içerik üret; bu dosyada olmayan bilgileri uydurma veya varsayma.
+> Bu dosya; web sitesi içerikleri, sosyal medya paylaşımları, görseller ve videolar üretmek için kullanılacak AI sistemlerine doğru bağlamı sağlayan, merkezi ve yeterli bir kaynak belgesidir.
 
 ---
 
-## 1. Tek Cümle Tanım
+## 1. KuyumSmart
 
 **KuyumSmart**, Türkiye'deki kuyumcular için özel tasarlanmış, bulut tabanlı bir işletme yönetim platformudur. Stok, fiyatlandırma, RFID sayım, etiket basımı, satış kaydı ve yapay zekâ destekli görsel — hepsi tek sistemde.
 
@@ -30,11 +30,13 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 ## 3. Ürün — Ne Yapar? (Tüm Özellikler)
 
 ### Canlı Piyasa Fiyatları Ekranı
+
 - Döviz kurları ve altın fiyatları anlık olarak tek ekranda görünür
 - Kuyumcunun gün içinde sürekli baktığı referans ekranı — uygulamayı açınca piyasa durumu hemen önünde
 - Ayrıca bu veriler tüm ürün fiyatlarına otomatik yansır; ekranı görmek için ayrıca bir işlem yapmak gerekmez
 
 ### Akıllı Fiyatlandırma
+
 - Canlı altın ve gümüş fiyatı: Harem Altın (birincil) + Altınkaynak (yedek) — iki kaynak, kesintisiz veri
 - Her ürün her görüntülemede yeniden hesaplanır; elle güncelleme gerekmez
 - Formül: net ağırlık × saflık katsayısı × anlık metal fiyatı + işçilik + kâr marjı
@@ -44,6 +46,7 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 - Anormal fiyat hareketlerine karşı otomatik koruma mekanizması
 
 ### Ürün ve Stok Yönetimi
+
 - Sınırsız ürün, sınırsız fotoğraf
 - 5 durumlu yaşam döngüsü: Taslak → Aktif → Satıldı / Arşivlendi / Silindi
 - 30 günlük geri dönüşüm kutusu — yanlışlıkla silinen ürün kurtarılabilir
@@ -51,6 +54,7 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 - Her ürün için: kategori, mağaza, ölçüm değeri (boy, çap vb.), açıklama, fotoğraf galerisi, özel barkod, otomatik QR kodu
 
 ### RFID ile Hızlı Sayım
+
 - Zebra RFID okuyucuyla vitrin gezilir, dakikalar içinde sayım tamamlanır
 - Eskiden 2 günü bulan iş 30 dakikaya iner; dükkânı kapatmak gerekmez
 - Snapshot tabanlı oturumlar: eksik ve fazla ürünler otomatik karşılaştırılır
@@ -58,48 +62,57 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 - Her ürün için benzersiz RFID kodu (EPC) üretimi
 
 ### Etiket Basımı
+
 - Termal PDF etiket: A4, A5, Letter veya tekli sayfalar
 - Zebra ZD621R RFID etiketi: mağazaya özel ZPL şablonlarıyla
 - QR + barkod + ürün kodu + ayar + ağırlık tek etikette
 - 50 ürün → tek PDF, toplu basım — Word + USB yazıcı dönemi bitti
 
 ### Satış Kaydı ve Geçmişi
+
 - Her satışta kalıcı olarak kaydedilir: satış fiyatı (o anki metal fiyatına göre), para birimi, satış tarihi ve saati, satıcı personel adı, şube / mağaza
 - Personel ayrılsa da, metal fiyatı sonradan değişse de kayıt bozulmaz
 - Yanlışlıkla satıldı işaretlenirse "Tekrar Mevcut" yapılabilir
 
 ### Çoklu Mağaza / Şube
+
 - Tek hesap altında sınırsız şube — tüm mağazalar tek panelde
 - Şubeler arası toplu ürün transferi
 - Şube bazında stok, satış ve performans raporu
 - Hangi şubede ne var, kim ne sattı — telefonla aramak yok
 
 ### Herkese Açık Ürün Sayfaları
+
 - Her ürünün QR'ı, müşteriye mobil uyumlu ürün sayfası açar
 - Çok dilli: Türkçe, İngilizce, Almanca
 - Çok para birimli: fiyat gerçek zamanlı hesaplanmış olarak görünür
 - Mağaza tarafından açma/kapatma kontrolü
 
 ### Kiosk Modu — Dijital Vitrin
+
 - Mağaza içine konulan ekran veya tablet üzerinden çalışır
 - Müşteri QR veya barkod okutarak ürün detayına, fiyata, fotoğraflara anında erişir
 - Personel meşgulken müşteri beklemek zorunda kalmaz
 - Modern müşteri deneyimi, fiziksel vitrini dijitale taşır
 
 ### Yapay Zekâ Görsel Hattı
+
 - Telefonla çekilen fotoğraf yüklenir; sistem otomatik olarak gizli konum ve kişisel verileri temizler, 4 farklı boyutta (küçük, orta, büyük, orijinal) yedek üretir, dünya çapında CDN üzerinden hızlıca sunar
-- AI ile arka plan değiştirme ve sosyal medya içeriği üretimi: aktif geliştirmede
+- AI ile arka plan değiştirme, alternatif ürün görseli üretimi ve sosyal medya içeriği üretimi: aktif geliştirmede
 
 ### Kullanıcı ve Personel Yönetimi
+
 - Mağaza Sahibi (tam yetki) ve Personel (günlük operasyon yetkisi) rolleri
 - Tek kullanıcı bir kerede tek cihazda oturum (güvenlik)
 - Şifre değişiminde tüm oturumlar otomatik sonlanır
 
 ### Excel / CSV Dışa Aktarma
+
 - Filtrelerle: mağaza, kategori, durum, ayar, metal türü, tarih aralığı, satış fiyatı, personel
 - Muhasebe, analiz ve vergi denetimi için hazır
 
 ### Raporlar ve Dashboard
+
 - Stok değeri: ürün sayısı, aktif/arşiv/satılmış dağılımı
 - Metal bazlı ağırlık: altın ve gümüş için ayar bazında toplam gram
 - Satış raporları: mağaza, personel ve dönem bazlı
@@ -107,21 +120,25 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 - Şube bazında filtrelenebilir tüm raporlar
 
 ### Çok Dil Desteği
+
 - Sistem genelinde Türkçe, İngilizce, Almanca
 - Tüm ekranlar, hata mesajları, etiketler ve müşteriye açık ürün sayfaları seçilen dilde
 - Almanca desteğiyle Almanya'daki Türk kuyumcular da hedef kitle içinde
 
 ### Bulut Tabanlı — Her Yerden Erişim
+
 - Kurulum yok, güncelleme yok — tarayıcıyı aç, kullan
 - Telefon, tablet, bilgisayar — cihaz fark etmez
 - Mağazada değilken de stoka bak, satışları takip et
 - Veriler bulutta yedeklenir; bilgisayar bozulsa, çalınsa hiçbir şey kaybolmaz
 
 ### Güvenli Veri
+
 - Her mağazanın verisi tamamen ayrı tutulur — başka bir işletme senin ürünlerini, fiyatlarını veya satış geçmişini göremez
 - Tüm bağlantılar şifreli (HTTPS); veriler aktarım sırasında korumalı
 
 ### Abonelik Sistemi
+
 - Tek mağaza, tek mağaza öder — küçük kuyumcuya büyük sistem maliyeti yok
 - Çok şubeli zincirler kullanıcı başı öder — ekip büyüdükçe maliyet ölçeklenir
 - Plan değiştirme, kullanıcı ekleme/çıkarma anında uygulanır
@@ -131,14 +148,14 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ## 4. Hedef Kitle
 
-| Segment | Birincil Ağrı Noktası | KuyumSmart'ın Değeri |
-|---|---|---|
-| Tek mağaza bağımsız kuyumcu | Excel + kâğıt etiket | Profesyonel sistem, KOBİ dostu fiyat |
-| Çok şubeli zincir | Şubeler arası görünürlük yok | Birleşik stok ve satış raporu |
-| Toptancı / Atölye | Ölçekli envanter yönetimi | RFID + B2B sabit maliyet fiyatlandırma |
-| Butik tasarımcı | Profesyonel görsel yok | AI destekli görsel + sosyal medya içeriği |
-| Online satış yapan kuyumcu | Ürün sayfası yok | QR katalog + çok dilli vitrin |
-| Sarraf / Altıncı | Satış geçmişi kayıt altında değil | Tam denetim kaydı + canlı gram fiyatı |
+| Segment                     | Birincil Ağrı Noktası             | KuyumSmart'ın Değeri                      |
+| --------------------------- | --------------------------------- | ----------------------------------------- |
+| Tek mağaza bağımsız kuyumcu | Excel + kâğıt etiket              | Profesyonel sistem, KOBİ dostu fiyat      |
+| Çok şubeli zincir           | Şubeler arası görünürlük yok      | Birleşik stok ve satış raporu             |
+| Toptancı / Atölye           | Ölçekli envanter yönetimi         | RFID + B2B sabit maliyet fiyatlandırma    |
+| Butik tasarımcı             | Profesyonel görsel yok            | AI destekli görsel + sosyal medya içeriği |
+| Online satış yapan kuyumcu  | Ürün sayfası yok                  | QR katalog + çok dilli vitrin             |
+| Sarraf / Altıncı            | Satış geçmişi kayıt altında değil | Tam denetim kaydı + canlı gram fiyatı     |
 
 **Öncelikli Coğrafya:** Türkiye. Almanca destek ile Almanya'daki Türk kuyumcular da hedef kitle içinde.
 
@@ -182,43 +199,26 @@ KuyumSmart'ı farklılaştıran şu değil: Daha iyi bir yazılım. Farklılaşt
 
 ---
 
-## 7. Hazır Kampanya Mesajları
-
-Web sitesi başlıkları, sosyal medya postları ve reklam metinleri için doğrudan kullanılabilir:
-
-- *"Altın fiyatı değişti. Fiyatlarınız otomatik güncellendi."*
-- *"2 günlük sayımı 30 dakikaya indirin."*
-- *"Personel ayrılsa da satış kaydı bozulmaz."*
-- *"Müşteriniz QR okuttu. Ürün sayfası açıldı. Kendi dilinde."*
-- *"Kuyumculuk sektörünün, kuyumculuğu anlayan yazılımı."*
-- *"Word + kâğıt etiket dönemi bitti."*
-- *"8K'dan 24K'ya, gram fiyatından işçiliğe — formül hazır."*
-- *"Şubelerin stoğunu görmek için telefona gerek yok."*
-- *"Yanlış silinen ürün 30 gün içinde geri gelir."*
-- *"Vitrin sayımı için dükkânı kapatmak yok."*
-
----
-
-## 8. Özellik → Müşteri Faydası Eşleşmesi
+## 7. Özellik → Müşteri Faydası Eşleşmesi
 
 İçerik üretirken özelliği değil, müşterinin zihnindeki karşılığını kullan:
 
-| Özellik | Müşterinin Duyduğu Fayda |
-|---|---|
-| Canlı metal fiyatı | "Altın fiyatı düştü mü yoksa ben mi yanlış etiket bastım?" diye sorgulamak yok |
-| RFID sayım | Çeyrek sayımı için dükkânı kapatmak yok |
-| Satış snapshot'ı | Yıl sonu vergi denetimine hazır satış geçmişi; personel ayrılsa da kayıt bozulmaz |
-| Çok şube yönetimi | Hangi şubede ne var, kim ne sattı — telefonla aramak yok |
-| Kiosk modu | Personel meşgulken müşteri beklemek zorunda değil |
-| QR ürün sayfası | Instagramdan linke tıklayan müşteri fiyatı gerçek zamanlı görür |
-| AI görsel hattı | Profesyonel fotoğraf çekimi maliyeti ve zamanı yok |
-| Geri dönüşüm kutusu | Yanlışlıkla silinen ürün için paniklemek yok |
-| Toplu etiket basımı | 50 ürün için 50 kez tıklamak yok |
-| Excel export | Muhasebeciye USB'le veri taşımak yok |
+| Özellik             | Müşterinin Duyduğu Fayda                                                          |
+| ------------------- | --------------------------------------------------------------------------------- |
+| Canlı metal fiyatı  | "Altın fiyatı düştü mü yoksa ben mi yanlış etiket bastım?" diye sorgulamak yok    |
+| RFID sayım          | Çeyrek sayımı için dükkânı kapatmak yok                                           |
+| Satış snapshot'ı    | Yıl sonu vergi denetimine hazır satış geçmişi; personel ayrılsa da kayıt bozulmaz |
+| Çok şube yönetimi   | Hangi şubede ne var, kim ne sattı — telefonla aramak yok                          |
+| Kiosk modu          | Personel meşgulken müşteri beklemek zorunda değil                                 |
+| QR ürün sayfası     | Instagramdan linke tıklayan müşteri fiyatı gerçek zamanlı görür                   |
+| AI görsel hattı     | Profesyonel fotoğraf çekimi maliyeti ve zamanı yok                                |
+| Geri dönüşüm kutusu | Yanlışlıkla silinen ürün için paniklemek yok                                      |
+| Toplu etiket basımı | 50 ürün için 50 kez tıklamak yok                                                  |
+| Excel export        | Muhasebeciye USB'le veri taşımak yok                                              |
 
 ---
 
-## 9. Gerçek Hayat Senaryoları
+## 8. Gerçek Hayat Senaryoları
 
 Bu senaryolar gerçek kullanım durumlarına dayanır; içeriklerde örnek olarak kullanılabilir:
 
@@ -236,60 +236,12 @@ Toptancı sayım oturumu başlatır, Zebra okuyucuyla showroom'u dolaşır. Kuyu
 
 ---
 
-## 10. Sosyal Medya İçin Senaryo Şablonları
-
-### "Önce / Sonra" Formatı
-
-- **Önce:** Vitrin sayımı için iki personel, iki gün, kâğıt liste.  
-  **Sonra:** Zebra okuyucu, 30 dakika, otomatik rapor.
-
-- **Önce:** Altın fiyatı değişti, 200 etiketi elle yenile.  
-  **Sonra:** Fiyatlar her görüntülemede otomatik güncellendi.
-
-- **Önce:** Personel ayrıldı, satış geçmişi de gitti.  
-  **Sonra:** Kayıtlar sistemde, değişmez.
-
-### "Soru" Formatı
-
-- "Son satışını hangi personelin yaptığını biliyor musun?"
-- "Şubelerin arasındaki stok farkını anlık görebiliyor musun?"
-- "Müşteri QR'ı taradığında ne görüyor?"
-- "Çeyrek sayımı için kaç gün kapandı dükkanın?"
-
-### "Gerçek Hayat" Formatı
-
-- "3 ay sonra bir marj farkı çıktı. KuyumSmart; o ürünü kimin, hangi şubeden, hangi tarihte, hangi fiyata sattığını gösterdi. Personel çoktan ayrılmıştı."
-- "Altın fiyatı sabah 8'de değişti. Mağaza 9'da açıldı. Tüm fiyatlar günceldi. Kimse bir şey yapmadı."
-
----
-
-## 11. Görsel ve Video Brief Notları
-
-### Ürün Görselleri İçin
-- Ekran görüntüleri gerçek veri içermeli (sahte değil)
-- RFID tarama sahnesi: Zebra cihazıyla vitrin tarama
-- Etiket basımı: termal yazıcıdan çıkan etiket üzerinde QR net görünmeli
-- Kiosk modu: mağaza içinde tablet / ekran üzerinde ürün sayfası
-- Dashboard: gerçek rakamlar, gerçek altın/gümüş ağırlıkları
-
-### Renk ve Estetik Yönlendirme
-- Sektörün geleneksel altın/bordo paleti yerine modern, temiz ve güven veren görsel dil
-- Karşılaştırma görselleri (kâğıt etiket vs dijital etiket) yüksek etki üretir
-- Kuyumcu mağazası ortamı: vitrin, etiket, termal yazıcı gerçek sahneler
-
-### Video Script Notları
-- Hedef süre: 60–90 saniye (organik), 15–30 saniye (reklam)
-- Açılış: Problem sahnesi (kuyumcu elle fiyat güncelliyor / elle sayım yapıyor)
-- Orta: Çözüm (KuyumSmart'ın o sorunu çözdüğü an, ekran kaydı veya gerçek sahne)
-- Kapanış: Net CTA
-
----
-
-## 12. Yakında Gelecek Özellikler (Yol Haritası)
+## 9. Yakında Gelecek Özellikler (Yol Haritası)
 
 > Bu özellikler henüz mevcut değil ama aktif geliştirmede veya planlı. İçeriklerde "yakında", "yol haritasında" veya "geliştiriliyor" ifadesiyle kullanılabilir.
 
 ### Yakın Dönem (Aktif Geliştirmede)
+
 - **Yapay zekâ görsel motoru:** Arka plan değiştirme, alternatif ürün açıları üretimi
 - **Yapay zekâ içerik üretimi:** Otomatik ürün açıklaması ve sosyal medya metni
 - **Sosyal medyaya doğrudan paylaşım:** Facebook, Instagram, X entegrasyonu
@@ -298,6 +250,7 @@ Toptancı sayım oturumu başlatır, Zebra okuyucuyla showroom'u dolaşır. Kuyu
 - **E-fatura:** Satış kayıtlarından otomatik e-fatura
 
 ### Orta Dönem
+
 - POS / Kasa entegrasyonu
 - Müşteri CRM modülü: alıcı profili, satın alma geçmişi, doğum günü hatırlatıcıları
 - Taksitli / layaway satış takibi
@@ -309,6 +262,7 @@ Toptancı sayım oturumu başlatır, Zebra okuyucuyla showroom'u dolaşır. Kuyu
 - Muhasebe yazılımı entegrasyonu: Logo, Mikro, SAP
 
 ### Uzun Dönem
+
 - Mobil saha uygulaması (RFID tarama + ürün düzenleme)
 - Sipariş ve üretim takibi (atölyeden verilen siparişler)
 - Çok dilli online mağaza (kuyumcunun kendi e-ticaret sitesi)
@@ -318,7 +272,7 @@ Toptancı sayım oturumu başlatır, Zebra okuyucuyla showroom'u dolaşır. Kuyu
 
 ---
 
-## 13. Teknik Bağlam (AI Brief İçin Arka Plan)
+## 10. Teknik Bağlam (AI Brief İçin Arka Plan)
 
 - **Platform:** Bulut tabanlı SaaS, tarayıcı üzerinden çalışır — kurulum yok, güncelleme yok
 - **Hedef cihazlar:** Masaüstü, tablet, telefon
@@ -333,15 +287,5 @@ Toptancı sayım oturumu başlatır, Zebra okuyucuyla showroom'u dolaşır. Kuyu
 
 ---
 
-## 14. Sık Kullanılacak CTA'lar
-
-- "Ücretsiz deneyin" / "30 gün ücretsiz"
-- "Demo isteyin"
-- "Şube kaç olursa olsun, tek panel"
-- "Kuyumculuğu anlayan sistemi görün"
-- "Kâğıt etiketten dijitale geçin"
-
----
-
-*Bu dosya KuyumSmart'ın canlı içerik bağlam belgesidir. Yeni özellikler, kampanya geri bildirimleri ve pazar değişiklikleriyle güncel tutulmalıdır.*  
-*Son güncelleme: Mayıs 2026*
+_Bu dosya KuyumSmart'ın canlı içerik bağlam belgesidir. Yeni özellikler, kampanya geri bildirimleri ve pazar değişiklikleriyle güncel tutulmalıdır._  
+_Son güncelleme: Mayıs 2026_
