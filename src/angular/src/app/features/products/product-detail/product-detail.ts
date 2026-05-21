@@ -203,6 +203,25 @@ export class ProductDetail {
       }
     }
 
+    // Measurement (ring size, necklace length, etc.) — shown for any pricingMode when category has a measurement type
+    if (p.measurementValue != null && p.categoryMeasurementType !== 'None') {
+      const measurementLabel = (() => {
+        switch (p.categoryMeasurementType) {
+          case 'Size':
+            return this.t('productForm.measurementSize');
+          case 'Length':
+            return this.t('productForm.measurementLength');
+          case 'Width':
+            return this.t('productForm.measurementWidth');
+          case 'Diameter':
+            return this.t('productForm.measurementDiameter');
+          default:
+            return this.t('productDetail.measurementValue');
+        }
+      })();
+      details.push({ type: 'text', label: measurementLabel, value: p.measurementValue });
+    }
+
     return details;
   });
 
