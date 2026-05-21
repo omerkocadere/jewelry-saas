@@ -490,6 +490,14 @@
                 </div>
               </th>
             }
+            @if (isColVisible('measurementValue')) {
+              <th pSortableColumn="measurementValue" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnMeasurementValue') }}
+                  <p-sortIcon field="measurementValue" />
+                </div>
+              </th>
+            }
             @if (isColVisible('fixedCost')) {
               <th scope="col">
                 {{ t('productList.columnFixedCost') }}
@@ -546,14 +554,6 @@
                 <div class="flex items-center gap-2">
                   {{ t('productList.columnSoldPrice') }}
                   <p-sortIcon field="soldPrice" />
-                </div>
-              </th>
-            }
-            @if (isColVisible('measurementValue')) {
-              <th pSortableColumn="measurementValue" scope="col">
-                <div class="flex items-center gap-2">
-                  {{ t('productList.columnMeasurementValue') }}
-                  <p-sortIcon field="measurementValue" />
                 </div>
               </th>
             }
@@ -657,6 +657,9 @@
             @if (isColVisible('netWeight')) {
               <td>{{ product.netWeight | number: '1.2-2' }}</td>
             }
+            @if (isColVisible('measurementValue')) {
+              <td>{{ product.measurementValue ?? '—' }}</td>
+            }
             @if (isColVisible('fixedCost')) {
               <td>
                 @if (product.fixedCost !== null && product.fixedCost !== undefined) {
@@ -716,9 +719,6 @@
                   <span>—</span>
                 }
               </td>
-            }
-            @if (isColVisible('measurementValue')) {
-              <td>{{ product.measurementValue ?? '—' }}</td>
             }
             @if (isColVisible('created')) {
               <td class="whitespace-nowrap">

@@ -319,6 +319,7 @@ export class ProductFormDialog {
 
   // ── Category Code Regeneration State (edit mode) ──────────────────────
   private readonly originalCategoryId = signal<number | null>(null);
+  private readonly originalMeasurementValue = signal<number | null>(null);
   readonly categoryCodeChanged = signal(false);
   readonly shouldRegenerateCode = signal(false);
   private readonly fixedCostValue = controlSignal(this.productForm.controls.fixedCost);
@@ -543,13 +544,14 @@ export class ProductFormDialog {
           if (origCatId !== null && categoryId !== origCatId) {
             this.categoryCodeChanged.set(true);
             this.shouldRegenerateCode.set(false);
+            // Reset measurement value only when the category actually changes.
+            this.productForm.controls.measurementValue.setValue(null);
           } else if (origCatId !== null && categoryId === origCatId) {
-            // User reverted to original category — clear both flags.
+            // User reverted to original category — clear both flags and restore original measurement.
             this.categoryCodeChanged.set(false);
             this.shouldRegenerateCode.set(false);
+            this.productForm.controls.measurementValue.setValue(this.originalMeasurementValue());
           }
-          // Reset measurement value when category changes in edit mode.
-          this.productForm.controls.measurementValue.setValue(null);
           return;
         }
         this.productForm.controls.profitMargin.setValue(
@@ -640,6 +642,7 @@ export class ProductFormDialog {
     // Set before patchValue so the categoryId observable fires with origCatId already set,
     // preventing a false positive on the category-changed prompt.
     this.originalCategoryId.set(product.categoryId);
+    this.originalMeasurementValue.set(product.measurementValue ?? null);
     this.imageUpload()?.loadExistingImages(product.images ?? []);
     // Patch pricingMode first so the validator configuration runs before the remaining fields are patched.
     this.productForm.controls.pricingMode.setValue(product.pricingMode ?? 'GramBased', {
@@ -706,6 +709,7 @@ export class ProductFormDialog {
     });
     this.costControl.setValue(null, { emitEvent: false });
     this.originalCategoryId.set(null);
+    this.originalMeasurementValue.set(null);
     this.categoryCodeChanged.set(false);
     this.shouldRegenerateCode.set(false);
   }
