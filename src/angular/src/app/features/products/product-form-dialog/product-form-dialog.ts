@@ -23,6 +23,7 @@ import {
 } from '@angular/forms';
 import {
   API_BASE_URL,
+  CategoryMeasurementType,
   DisplayCurrency,
   Karat,
   MetalType,
@@ -241,6 +242,7 @@ export class ProductFormDialog {
       soldPrice: [null as number | null],
       soldCurrencyCode: [null as DisplayCurrency | null],
       isPublic: [false],
+      measurementValue: [null as number | null],
     },
     { validators: netWeightExceedsGrossWeightValidator },
   );
@@ -272,6 +274,40 @@ export class ProductFormDialog {
   readonly selectedMetalType = controlSignal(this.productForm.controls.metalType);
   readonly selectedState = controlSignal(this.productForm.controls.state);
   readonly isSold = computed(() => this.selectedState() === 'Sold');
+
+  // ── Measurement ───────────────────────────────────────────────────────
+  readonly selectedCategoryMeasurementType = computed<CategoryMeasurementType>(() => {
+    const id = this.categoryId();
+    const cat = this.lookup.categories().find((c) => c.id === id);
+    return cat?.measurementType ?? 'None';
+  });
+
+  readonly showMeasurement = computed(() => this.selectedCategoryMeasurementType() !== 'None');
+
+  readonly measurementLabel = computed(() => {
+    switch (this.selectedCategoryMeasurementType()) {
+      case 'Size':
+        return this.t('productForm.measurementSize');
+      case 'Length':
+        return this.t('productForm.measurementLength');
+      case 'Width':
+        return this.t('productForm.measurementWidth');
+      case 'Diameter':
+        return this.t('productForm.measurementDiameter');
+      default:
+        return this.t('productForm.measurementValue');
+    }
+  });
+
+  readonly categoryMeasurementMin = computed(() => {
+    const id = this.categoryId();
+    return this.lookup.categories().find((c) => c.id === id)?.measurementMin ?? 0;
+  });
+
+  readonly categoryMeasurementMax = computed(() => {
+    const id = this.categoryId();
+    return this.lookup.categories().find((c) => c.id === id)?.measurementMax ?? 999;
+  });
 
   // ── Form Control Signals ──────────────────────────────────────────────
   private readonly purity = controlSignal(this.productForm.controls.purity);
@@ -332,6 +368,7 @@ export class ProductFormDialog {
     this.destroyRef.onDestroy(() => this.stopProcessingSimulation());
     this.setupPricingModeValidation();
     this.setupStateValidation();
+    this.setupMeasurementValidation();
     this.setupCostWorkmanshipSync();
     this.setupAutoFillEffects();
     this.setupFormStateEffects();
@@ -403,6 +440,27 @@ export class ProductFormDialog {
         }
         ctrl.soldPrice.updateValueAndValidity();
         ctrl.soldCurrencyCode.updateValueAndValidity();
+      });
+  }
+
+  private setupMeasurementValidation(): void {
+    // Re-evaluate whenever the selected category (and thus its measurement type / bounds) changes.
+    // selectedCategoryMeasurementType is computed from both categoryId and lookup.categories(),
+    // so it handles async category load correctly.
+    toObservable(this.selectedCategoryMeasurementType)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const ctrl = this.productForm.controls.measurementValue;
+        if (this.showMeasurement()) {
+          ctrl.setValidators([
+            Validators.required,
+            Validators.min(this.categoryMeasurementMin()),
+            Validators.max(this.categoryMeasurementMax()),
+          ]);
+        } else {
+          ctrl.clearValidators();
+        }
+        ctrl.updateValueAndValidity({ emitEvent: false });
       });
   }
 
@@ -490,6 +548,8 @@ export class ProductFormDialog {
             this.categoryCodeChanged.set(false);
             this.shouldRegenerateCode.set(false);
           }
+          // Reset measurement value when category changes in edit mode.
+          this.productForm.controls.measurementValue.setValue(null);
           return;
         }
         this.productForm.controls.profitMargin.setValue(
@@ -590,13 +650,13 @@ export class ProductFormDialog {
         code: product.code,
         customBarcode: product.customBarcode ?? null,
         metalType: product.metalType ?? 'Gold',
-        purity: product.purity === 'None' ? null : product.purity,
+        purity: product.purity ?? null,
         grossWeight: product.grossWeight ?? null,
         netWeight: product.netWeight ?? null,
         workmanship: product.workmanship == null ? null : Math.round(product.workmanship * 1000),
         fixedCost: product.fixedCost ?? null,
         fixedCostCurrency:
-          product.pricingMode !== 'FixedCost' && product.fixedCostCurrency === 'None'
+          product.pricingMode !== 'FixedCost' && product.fixedCostCurrency == null
             ? this.lookup.preferredCurrency()
             : product.fixedCostCurrency,
         categoryId: product.categoryId,
@@ -606,11 +666,9 @@ export class ProductFormDialog {
         description: product.description ?? null,
         state: product.state,
         soldPrice: product.soldPrice ?? null,
-        soldCurrencyCode:
-          product.soldCurrencyCode && product.soldCurrencyCode !== 'None'
-            ? product.soldCurrencyCode
-            : null,
+        soldCurrencyCode: product.soldCurrencyCode ?? null,
         isPublic: product.isPublic,
+        measurementValue: product.measurementValue ?? null,
       },
       { emitEvent: true },
     );
@@ -644,6 +702,7 @@ export class ProductFormDialog {
       fixedCostCurrency: null,
       productName: null,
       description: null,
+      measurementValue: null,
     });
     this.costControl.setValue(null, { emitEvent: false });
     this.originalCategoryId.set(null);
@@ -780,6 +839,9 @@ export class ProductFormDialog {
       append('soldCurrencyCode', f.soldCurrencyCode);
     }
     append('isPublic', f.isPublic ?? false);
+    if (this.showMeasurement()) {
+      append('measurementValue', f.measurementValue);
+    }
 
     return fd;
   }

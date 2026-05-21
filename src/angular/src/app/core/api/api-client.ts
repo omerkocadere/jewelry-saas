@@ -598,7 +598,7 @@ export interface IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
     /**
      * Get all categories
      * @return OK
@@ -1913,7 +1913,7 @@ export class ProductsClient implements IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | null | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
         let url_ = this.baseUrl + "/api/Products/export?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
@@ -1975,7 +1975,9 @@ export class ProductsClient implements IProductsClient {
             throw new globalThis.Error("The parameter 'measurementValue' cannot be null.");
         else if (measurementValue !== undefined)
             url_ += "MeasurementValue=" + encodeURIComponent("" + measurementValue) + "&";
-        if (format !== undefined && format !== null)
+        if (format === null)
+            throw new globalThis.Error("The parameter 'format' cannot be null.");
+        else if (format !== undefined)
             url_ += "Format=" + encodeURIComponent("" + format) + "&";
         if (createdAfter === null)
             throw new globalThis.Error("The parameter 'createdAfter' cannot be null.");
@@ -7460,7 +7462,7 @@ export interface DeletedProductDto {
     [key: string]: any;
 }
 
-export type DisplayCurrency = "None" | "TRY" | "USD" | "EUR";
+export type DisplayCurrency = "TRY" | "USD" | "EUR";
 
 export interface EmptyTrashCommand {
     storeId?: number | null;
@@ -7511,7 +7513,7 @@ export interface ForgotPasswordRequest {
 export interface GenerateProductLabelsPdfCommand {
     productIds: number[];
     labelType: LabelType;
-    sheetSize: LabelSheetSize;
+    sheetSize?: LabelSheetSize | null;
 
     [key: string]: any;
 }
@@ -7593,7 +7595,7 @@ export interface InventoryStockSummaryDto {
 
 export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835" | "925" | "999";
 
-export type LabelSheetSize = "None" | "A4" | "A5" | "Letter";
+export type LabelSheetSize = "A4" | "A5" | "Letter";
 
 export type LabelType = "Flag" | "Rfid";
 
@@ -7761,7 +7763,7 @@ export interface ProductDto {
     netWeight?: number | null;
     workmanship?: number | null;
     fixedCost?: number | null;
-    fixedCostCurrency: DisplayCurrency;
+    fixedCostCurrency?: DisplayCurrency | null;
     categoryId: number;
     categoryName: string;
     state: ProductState;
@@ -7774,7 +7776,7 @@ export interface ProductDto {
     storeName: string;
     tenantName?: string | null;
     soldPrice?: number | null;
-    soldCurrencyCode: DisplayCurrency;
+    soldCurrencyCode?: DisplayCurrency | null;
     soldAt?: string | null;
     soldByUserId?: number | null;
     soldByUserFullName?: string | null;
@@ -7819,7 +7821,7 @@ export interface ProductSummaryDto {
     netWeight?: number | null;
     workmanship?: number | null;
     fixedCost?: number | null;
-    fixedCostCurrency: DisplayCurrency;
+    fixedCostCurrency?: DisplayCurrency | null;
     categoryId: number;
     categoryName: string;
     state: ProductState;
@@ -7832,7 +7834,7 @@ export interface ProductSummaryDto {
     storeName: string;
     tenantName?: string | null;
     soldPrice?: number | null;
-    soldCurrencyCode: DisplayCurrency;
+    soldCurrencyCode?: DisplayCurrency | null;
     soldAt?: string | null;
     soldByUserId?: number | null;
     soldByUserFullName?: string | null;
@@ -7844,7 +7846,7 @@ export interface ProductSummaryDto {
     [key: string]: any;
 }
 
-export type Provider = "None" | "Harem" | "Altinkaynak";
+export type Provider = "Harem" | "Altinkaynak";
 
 export interface ProviderInfo {
     rate?: ExchangeRate | null;

@@ -42,7 +42,7 @@ export class ProductLabelDialog {
   protected readonly t = injectT();
 
   readonly selectedLabelType = signal<LabelType>('Flag');
-  readonly selectedSheetSize = signal<LabelSheetSize>('None');
+  readonly selectedSheetSize = signal<LabelSheetSize | null>(null);
   readonly actionInProgress = signal(false);
   readonly savingDefaults = signal(false);
   readonly printCount = signal(1);
@@ -62,8 +62,8 @@ export class ProductLabelDialog {
     { label: this.t('labels.typeRfid'), value: 'Rfid' },
   ]);
 
-  readonly sheetSizeOptions = computed<{ label: string; value: LabelSheetSize }[]>(() => [
-    { label: this.t('labels.sheetThermal'), value: 'None' },
+  readonly sheetSizeOptions = computed<{ label: string; value: LabelSheetSize | null }[]>(() => [
+    { label: this.t('labels.sheetThermal'), value: null },
     { label: 'A4', value: 'A4' },
     { label: 'A5', value: 'A5' },
     { label: 'Letter', value: 'Letter' },
@@ -75,7 +75,7 @@ export class ProductLabelDialog {
       .subscribe(() => {
         const defaults = this.labelDefaults();
         this.selectedLabelType.set(defaults?.defaultLabelType ?? 'Flag');
-        this.selectedSheetSize.set(defaults?.defaultLabelSheetSize ?? 'None');
+        this.selectedSheetSize.set(defaults?.defaultLabelSheetSize ?? null);
         // detect() sets status='checking' synchronously before its first await, so the
         // Send button shows a loading spinner immediately — no 3s freeze blocking dialog open.
         void this.zebraPrint.detect();

@@ -44,6 +44,18 @@ public static class OpenApiExtensions
             // .NET 10's OpenAPI generator does not do this by default, which causes
             // NSwag's markOptionalProperties:true to add `?` to every TypeScript property.
             options.AddSchemaTransformer(static (schema, context, _) => MarkRequiredProperties(schema, context));
+
+            // Fix: .NET 10 bug (dotnet/aspnetcore#65017) — when an enum type is used as both
+            // nullable and non-nullable in the same API surface, the shared component schema
+            // gets a spurious `null` appended to its `enum` values array.
+            // NSwag interprets any enum schema containing `null` as unresolvable and emits an
+            // anonymous TypeScript interface (e.g. `FixedCostCurrency`, `SoldCurrencyCode`)
+            // instead of the actual named enum type (`DisplayCurrency`, etc.).
+            // Workaround: strip `null` from all enum component schemas after generation.
+            // Nullability at usage sites is already expressed via `oneOf: [{type: null}, {$ref}]`
+            // so removing it from the component schema is correct and safe.
+            // Remove this transformer once aspnetcore#65251 is merged and shipped.
+            options.AddDocumentTransformer(static (document, _, _) => PruneNullFromEnumSchemas(document));
         });
         return services;
     }
@@ -96,6 +108,20 @@ public static class OpenApiExtensions
 
     private static bool IsNonNullable(NullabilityInfo nullInfo) =>
         nullInfo.WriteState is not NullabilityState.Nullable && nullInfo.ReadState is not NullabilityState.Nullable;
+
+    private static Task PruneNullFromEnumSchemas(OpenApiDocument document)
+    {
+        if (document.Components?.Schemas is null)
+            return Task.CompletedTask;
+
+        foreach (var entry in document.Components.Schemas.Values)
+        {
+            if (entry is OpenApiSchema { Enum.Count: > 0 } schema)
+                schema.Enum.Remove(null!);
+        }
+
+        return Task.CompletedTask;
+    }
 
     public static WebApplication UseOpenApiWithSecurity(this WebApplication app)
     {

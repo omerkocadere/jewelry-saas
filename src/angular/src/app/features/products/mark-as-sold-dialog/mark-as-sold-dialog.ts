@@ -66,7 +66,7 @@ export class MarkAsSoldDialog {
         const defaultCurrency = untracked(() => this.defaultCurrency());
         this.form.reset({
           salePrice: null,
-          currencyCode: defaultCurrency === 'None' ? 'TRY' : defaultCurrency,
+          currencyCode: defaultCurrency,
         });
       }
     });
@@ -77,7 +77,7 @@ export class MarkAsSoldDialog {
     const currency = this.defaultCurrency();
     if (price > 0) {
       this.form.controls.salePrice.setValue(price);
-      this.form.controls.currencyCode.setValue(currency === 'None' ? 'TRY' : currency);
+      this.form.controls.currencyCode.setValue(currency);
     }
   }
 
