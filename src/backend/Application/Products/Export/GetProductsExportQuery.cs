@@ -23,6 +23,7 @@ public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IPr
     public DateTimeOffset? SoldBefore { get; init; }
     public decimal? SoldPriceMin { get; init; }
     public decimal? SoldPriceMax { get; init; }
+    public decimal? MeasurementValue { get; init; }
     public ExportFormat? Format { get; init; }
     public DateTimeOffset? CreatedAfter { get; init; }
     public DateTimeOffset? CreatedBefore { get; init; }
@@ -109,6 +110,7 @@ internal sealed class GetProductsExportQueryHandler(
                 Purity = p.Purity != Karat.None ? p.Purity.ToString() : null,
                 GrossWeight = p.GrossWeight,
                 NetWeight = p.NetWeight,
+                MeasurementValue = p.MeasurementValue,
                 IsPublic = p.IsPublic,
                 StoreName = p.Store != null ? p.Store.Name : null,
                 SoldAt = p.SoldAt,
@@ -141,6 +143,7 @@ internal sealed class GetProductsExportQueryHandler(
             (localizer["Export.Purity"], r => r.Purity),
             (localizer["Export.GrossWeight"], r => r.GrossWeight),
             (localizer["Export.NetWeight"], r => r.NetWeight),
+            (localizer["Export.MeasurementValue"], r => r.MeasurementValue),
             (localizer["Export.IsPublic"], r => r.IsPublic ? localizer["Export.Yes"] : localizer["Export.No"]),
             (localizer["Export.Store"], r => r.StoreName),
             (localizer["Export.SoldAt"], r => r.SoldAt),
@@ -170,6 +173,7 @@ internal sealed class ProductExportRow : IAuditUserNames
     public string? Purity { get; init; }
     public decimal? GrossWeight { get; init; }
     public decimal? NetWeight { get; init; }
+    public decimal? MeasurementValue { get; init; }
     public bool IsPublic { get; init; }
     public string? StoreName { get; init; }
     public DateTimeOffset? SoldAt { get; init; }

@@ -95,10 +95,10 @@ internal sealed partial class ThermalLabelService(
         // FixedCost products do not store purity or weight — skip those checks.
         if (product.PricingMode == PricingMode.GramBased)
         {
-            if (product.Purity == Karat.None)
+            if (!product.Purity.HasValue)
                 return Result.Failure(LabelErrors.PurityMissing);
 
-            if (!product.Purity.IsValidFor(product.MetalType))
+            if (!product.Purity.Value.IsValidFor(product.MetalType))
                 return Result.Failure(LabelErrors.PurityInvalidForMetal);
 
             if (product.GrossWeight <= 0)

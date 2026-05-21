@@ -212,6 +212,17 @@
           inputStyleClass="w-full"
         />
 
+        <!-- Measurement Value Filter -->
+        <p-inputnumber
+          formControlName="measurementValue"
+          [placeholder]="t('productList.measurementValueFilter')"
+          [min]="0"
+          [maxFractionDigits]="2"
+          [useGrouping]="false"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
         <!-- Created At Range Filter -->
         <p-datepicker
           [(ngModel)]="createdAtRange.model"
@@ -538,6 +549,14 @@
                 </div>
               </th>
             }
+            @if (isColVisible('measurementValue')) {
+              <th pSortableColumn="measurementValue" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnMeasurementValue') }}
+                  <p-sortIcon field="measurementValue" />
+                </div>
+              </th>
+            }
             @if (isColVisible('created')) {
               <th pSortableColumn="created" scope="col">
                 <div class="flex items-center gap-2">
@@ -697,6 +716,9 @@
                   <span>—</span>
                 }
               </td>
+            }
+            @if (isColVisible('measurementValue')) {
+              <td>{{ product.measurementValue ?? '—' }}</td>
             }
             @if (isColVisible('created')) {
               <td class="whitespace-nowrap">

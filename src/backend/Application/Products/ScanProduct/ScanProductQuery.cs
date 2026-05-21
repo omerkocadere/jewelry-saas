@@ -123,6 +123,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
         await EnrichDtoAsync(dto, cancellationToken);
+
         dto.IsOwner = true;
         dto.AccessWarnings = GetOwnerWarnings(dto);
 

@@ -145,6 +145,7 @@ export class ProductListComponent implements OnInit {
     soldAtRange: new FormControl<Date[] | null>(null),
     soldPriceMin: [null as number | null],
     soldPriceMax: [null as number | null],
+    measurementValue: [null as number | null],
     createdAtRange: new FormControl<Date[] | null>(null),
     lastModifiedAtRange: new FormControl<Date[] | null>(null),
     createdByUserIds: new FormControl<number[] | null>(null),
@@ -237,6 +238,7 @@ export class ProductListComponent implements OnInit {
     if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
     if (f.soldPriceMin != null) params['soldPriceMin'] = String(f.soldPriceMin);
     if (f.soldPriceMax != null) params['soldPriceMax'] = String(f.soldPriceMax);
+    if (f.measurementValue != null) params['measurementValue'] = String(f.measurementValue);
 
     DateRangeBinding.applyToParams(params, f.createdAtRange, 'createdAfter', 'createdBefore');
     if (f.createdByUserIds?.length) params['createdByUserIds'] = f.createdByUserIds.map(String);
@@ -322,6 +324,7 @@ export class ProductListComponent implements OnInit {
       { key: 'soldAt', label: this.t('productList.columnSoldAt') },
       { key: 'soldByUserFullName', label: this.t('productList.columnSoldBy') },
       { key: 'soldPrice', label: this.t('productList.columnSoldPrice') },
+      { key: 'measurementValue', label: this.t('productList.columnMeasurementValue') },
       { key: 'created', label: this.t('productList.columnCreated') },
       { key: 'createdBy', label: this.t('productList.columnCreatedBy') },
       { key: 'lastModified', label: this.t('productList.columnLastModified') },
@@ -485,6 +488,7 @@ export class ProductListComponent implements OnInit {
         sold?.before,
         f.soldPriceMin,
         f.soldPriceMax,
+        f.measurementValue,
         created?.after,
         created?.before,
         f.createdByUserIds,

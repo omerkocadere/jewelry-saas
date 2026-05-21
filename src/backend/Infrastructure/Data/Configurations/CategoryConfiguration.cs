@@ -18,12 +18,18 @@ public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 
         builder.Property(c => c.Description).HasMaxLength(500);
 
+        // MeasurementType: defaults to None (0) — no measurement
+        builder.Property(c => c.MeasurementType).HasDefaultValue(CategoryMeasurementType.None);
+
+        // MeasurementMin / MeasurementMax: optional range bounds, precision(5,2): 0.00 – 999.99
+        builder.Property(c => c.MeasurementMin).HasPrecision(5, 2);
+        builder.Property(c => c.MeasurementMax).HasPrecision(5, 2);
+
         // Prevent category deletion if products exist
         builder
             .HasMany(c => c.Products)
             .WithOne(p => p.Category)
             .HasForeignKey(p => p.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
-
     }
 }

@@ -43,10 +43,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         // GramBased sub-queries by metal type
         var goldGramBasedQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity != Karat.None
+            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity != null
         );
         var silverGramBasedQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.Purity != Karat.None
+            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.Purity != null
         );
 
         // ============================================================
@@ -77,10 +77,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var goldPurityDistribution = goldPurityData
             .Select(g => new PurityDistributionDto
             {
-                Purity = (int)g.Purity,
-                PurityLabel = $"{(int)g.Purity} Ayar",
+                Purity = (int)g.Purity!.Value,
+                PurityLabel = $"{(int)g.Purity!.Value} Ayar",
                 ProductCount = g.ProductCount,
-                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.GetFineness(), 3),
+                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
             })
             .OrderBy(p => p.Purity)
             .ToList();
@@ -88,18 +88,21 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var silverPurityDistribution = silverPurityData
             .Select(g => new PurityDistributionDto
             {
-                Purity = (int)g.Purity,
-                PurityLabel = $"{(int)g.Purity} Ayar",
+                Purity = (int)g.Purity!.Value,
+                PurityLabel = $"{(int)g.Purity!.Value} Ayar",
                 ProductCount = g.ProductCount,
-                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.GetFineness(), 3),
+                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
             })
             .OrderBy(p => p.Purity)
             .ToList();
 
         // Compute totals from raw purity data to avoid accumulated per-row rounding error
-        var totalPureGoldGrams = Math.Round(goldPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity.GetFineness()), 3);
+        var totalPureGoldGrams = Math.Round(
+            goldPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity!.Value.GetFineness()),
+            3
+        );
         var totalPureSilverGrams = Math.Round(
-            silverPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity.GetFineness()),
+            silverPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity!.Value.GetFineness()),
             3
         );
 
@@ -148,13 +151,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 PureGoldGrams = Math.Round(
                     categoryGoldData
                         .Where(x => x.CategoryId == cat.CategoryId)
-                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity.GetFineness()),
+                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                     3
                 ),
                 PureSilverGrams = Math.Round(
                     categorySilverData
                         .Where(x => x.CategoryId == cat.CategoryId)
-                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity.GetFineness()),
+                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                     3
                 ),
             })
@@ -210,13 +213,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                         PureGoldGrams = Math.Round(
                             storeGoldData
                                 .Where(x => x.StoreId == store.StoreId)
-                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity.GetFineness()),
+                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                             3
                         ),
                         PureSilverGrams = Math.Round(
                             storeSilverData
                                 .Where(x => x.StoreId == store.StoreId)
-                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity.GetFineness()),
+                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                             3
                         ),
                     })

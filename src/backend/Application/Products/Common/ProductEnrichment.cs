@@ -24,9 +24,9 @@ public static class ProductEnrichment
         decimal? displayPrice = product.PricingMode switch
         {
             PricingMode.GramBased
-                when product.Workmanship.HasValue && product.Purity != Karat.None && product.NetWeight.HasValue =>
+                when product.Workmanship.HasValue && product.Purity.HasValue && product.NetWeight.HasValue =>
                 GetMetalRate(product.MetalType, ctx) is decimal metalRate
-                    ? (product.Workmanship.Value + product.Purity.GetFineness())
+                    ? (product.Workmanship.Value + product.Purity.Value.GetFineness())
                         * product.NetWeight.Value
                         * metalRate
                         * profitMultiplier
@@ -65,6 +65,11 @@ public static class ProductEnrichment
         if (dto.PricingMode != PricingMode.GramBased)
             return;
 
+        // Validator enforces MetalType is required for GramBased on writes.
+        // Degrade gracefully for any stale data rather than failing the read.
+        if (!dto.MetalType.HasValue)
+            return;
+
         var rateInfo = dto.MetalType == MetalType.Gold ? ctx.Gold : ctx.Silver;
         if (rateInfo is null)
             return;
@@ -101,6 +106,11 @@ public static class ProductEnrichment
     /// Returns the metal gram rate in the display currency from the context.
     /// Returns null if the rate is unavailable.
     /// </summary>
-    private static decimal? GetMetalRate(MetalType metalType, PriceCalculationContext ctx) =>
-        metalType == MetalType.Gold ? ctx.Gold?.Price : ctx.Silver?.Price;
+    private static decimal? GetMetalRate(MetalType? metalType, PriceCalculationContext ctx) =>
+        metalType switch
+        {
+            MetalType.Gold => ctx.Gold?.Price,
+            MetalType.Silver => ctx.Silver?.Price,
+            _ => null,
+        };
 }

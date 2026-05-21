@@ -12,12 +12,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // PricingMode: defaults to GramBased for all existing rows
         builder.Property(p => p.PricingMode).HasDefaultValue(PricingMode.GramBased);
 
-        // MetalType: defaults to Gold for all existing rows
-        builder.Property(p => p.MetalType).HasDefaultValue(MetalType.Gold);
+        // MetalType: nullable — null for FixedCost products, Gold or Silver for GramBased
 
         // Purity is Karat enum; gold karats: 8,10,14,18,22,24; silver ayar: 800,835,925,999
-        // Karat.None (0) sentinel is used for FixedCost products instead of null.
-        builder.Property(p => p.Purity).HasDefaultValue(Karat.None);
+        // Null for FixedCost products.
 
         // GrossWeight: physical scale weight, shown on labels (tartı ağırlığı)
         // precision(9,2): up to 9,999,999.99 g — 7 integer + 2 decimal digits
@@ -94,6 +92,14 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Supports: WHERE TrashedAt > cutoffDate ORDER BY TrashedAt DESC
         // NOTE: Single-column indexes support both ASC and DESC scans efficiently (reverse scan)
         builder.HasIndex(p => p.TrashedAt);
+
+        // MeasurementValue: ring size, necklace length, bracelet width or diameter — meaning depends on Category.MeasurementType.
+        // precision(5,2): up to 999.99 (enough for all expected jewelry measurement ranges)
+        builder.Property(p => p.MeasurementValue).HasPrecision(5, 2);
+
+        // Composite index for tenant-scoped exact-match filter (productList measurementValue filter).
+        // Filtered to exclude NULLs — categories with MeasurementType=None never have a value.
+        builder.HasIndex(p => new { p.TenantId, p.MeasurementValue }).HasFilter("[MeasurementValue] IS NOT NULL");
 
         // ============================================================
         // Audit trail indexes — ApplyBaseProductFilters in ProductQueryExtensions.cs

@@ -23,19 +23,18 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// The precious metal used in this product.
     /// Determines which gram rate (gold or silver) is applied in the price formula.
-    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
-    /// Defaults to <see cref="MetalType.Gold"/> for all existing products.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public MetalType MetalType { get; set; } = MetalType.Gold;
+    public MetalType? MetalType { get; set; }
 
     /// <summary>
     /// Gold or silver purity (ayar) value.
     /// Gold: Karat8, Karat10, Karat14, Karat18, Karat22, Karat24.
     /// Silver: Silver800, Silver835, Silver925, Silver999.
     /// Must correspond to <see cref="MetalType"/>: gold karats for Gold, silver ayar values for Silver.
-    /// <see cref="Karat.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// <c>null</c> when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public Karat Purity { get; set; } = Karat.None;
+    public Karat? Purity { get; set; }
 
     /// <summary>
     /// Scale (tartı) weight in grams — the physical weight shown on the jeweler's scale.
@@ -143,6 +142,13 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal? SoldPrice { get; set; }
     public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
     public DateTimeOffset? SoldAt { get; set; }
+
+    /// <summary>
+    /// Optional physical measurement for this product (e.g. ring size, necklace length in cm, diameter in cm).
+    /// The meaning depends on <c>Category.MeasurementType</c>. Null when the category has no measurement.
+    /// Precision stored as decimal(5,2): up to 999.99.
+    /// </summary>
+    public decimal? MeasurementValue { get; set; }
     public int? SoldByUserId { get; set; }
     public string? SoldByUserFullName { get; set; }
 

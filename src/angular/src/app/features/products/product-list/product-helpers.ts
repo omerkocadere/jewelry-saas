@@ -58,7 +58,7 @@ export function getKaratFinenessMark(karat: Karat): number {
 
 /** Returns the display label for a purity value (e.g. '14K (585)', '925 (Sterling)'). Returns '' for None/null/undefined. */
 export function getKaratLabel(purity: Karat | null | undefined): string {
-  if (purity == null || purity === 'None') return '';
+  if (purity == null) return '';
   return KARAT_OPTIONS.find((k) => k.value === purity)?.label ?? purity;
 }
 

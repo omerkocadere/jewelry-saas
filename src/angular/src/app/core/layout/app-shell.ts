@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService, ImpersonationService } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { SubscriptionNotificationsComponent } from '@core/components/subscription-notifications/subscription-notifications';
@@ -44,6 +44,7 @@ import { MobileNavMenuComponent } from './mobile-nav-menu';
   selector: 'app-shell',
   imports: [
     RouterOutlet,
+    RouterLink,
     AvatarModule,
     DrawerModule,
     ButtonModule,
@@ -168,6 +169,10 @@ export class AppShellComponent {
       )
       .subscribe((event: NavigationEnd) => {
         this.expandParentForActiveRoute(event.urlAfterRedirects);
+        // Close mobile drawer on any navigation (covers logo click via routerLink)
+        if (this.isMobile()) {
+          this.navStore.drawerVisible.set(false);
+        }
       });
 
     // Also run once on initial load so the active parent is pre-expanded.

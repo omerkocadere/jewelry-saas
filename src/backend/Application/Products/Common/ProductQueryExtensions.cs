@@ -15,10 +15,7 @@ public static class ProductQueryExtensions
     /// Applies filters shared by all product queries: tenant/store scope and audit trail date/user filters.
     /// Used by both the active product list and the trash query.
     /// </summary>
-    public static IQueryable<Product> ApplyBaseProductFilters(
-        this IQueryable<Product> query,
-        IBaseProductFilter filter
-    ) =>
+    public static IQueryable<Product> ApplyAuditFilters(this IQueryable<Product> query, IProductAuditFilter filter) =>
         query
             .WhereIf(filter.StoreId, p => p.StoreId == filter.StoreId!.Value)
             .WhereIf(filter.TenantId, p => p.TenantId == filter.TenantId!.Value)
@@ -48,7 +45,7 @@ public static class ProductQueryExtensions
         decimal eurRateVal
     ) =>
         query
-            .ApplyBaseProductFilters(filter)
+            .ApplyAuditFilters(filter)
             .WhereIf(filter.ProductCode, p => p.Code.Contains(filter.ProductCode!))
             .WhereIf(filter.ProductName, p => p.ProductName != null && p.ProductName.Contains(filter.ProductName!))
             .WhereIf(filter.CategoryId, p => p.CategoryId == filter.CategoryId!.Value)
@@ -83,6 +80,7 @@ public static class ProductQueryExtensions
                         : p.SoldCurrencyCode == DisplayCurrency.EUR ? p.SoldPrice * eurRateVal
                         : p.SoldPrice * tryRateVal
                     ) <= filter.SoldPriceMax!.Value
-            );
+            )
+            .WhereIf(filter.MeasurementValue, p => p.MeasurementValue == filter.MeasurementValue!.Value);
 #pragma warning restore S3358
 }
