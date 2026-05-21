@@ -582,7 +582,7 @@
             </td>
             <td class="font-mono font-semibold">{{ product.code }}</td>
             @if (isColVisible('productName')) {
-              <td>{{ product.productName || '—' }}</td>
+              <td [class.min-w-40]="product.productName">{{ product.productName || '—' }}</td>
             }
             @if (isColVisible('purity')) {
               <td>
