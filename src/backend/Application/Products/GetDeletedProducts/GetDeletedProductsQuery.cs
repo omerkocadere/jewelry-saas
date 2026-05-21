@@ -16,7 +16,7 @@ namespace KuyumSmart.Application.Products.GetDeletedProducts;
 public sealed record GetDeletedProductsQuery
     : QueryParamsBase,
         IQuery<PaginatedList<DeletedProductDto>>,
-        IBaseProductFilter
+        IProductAuditFilter
 {
     public int? StoreId { get; init; }
     public int? TenantId { get; init; }
@@ -54,7 +54,7 @@ internal sealed class GetDeletedProductsQueryHandler(
             .OnlyTrashed()
             .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
             .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
-            .ApplyBaseProductFilters(request)
+            .ApplyAuditFilters(request)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(p => new DeletedProductDto
             {

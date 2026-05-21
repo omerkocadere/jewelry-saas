@@ -1,67 +1,58 @@
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.CreateProduct;
 
-public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating
+public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating, IProductFormCommand
 {
     /// <summary>
-    /// Optional. If empty, a sequential code is auto-generated as {CategoryCode}-{sequence:D5}.
+    /// Optional. If blank, a sequential code is auto-generated as <c>{CategoryCode}-{seq:D5}</c>.
     /// </summary>
     public string? Code { get; init; }
 
-    /// <summary>
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
-    /// </summary>
+    /// <summary>Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.</summary>
     public Karat? Purity { get; init; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? GrossWeight { get; init; }
 
     /// <summary>
     /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? NetWeight { get; init; }
 
     /// <summary>
-    /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
-    /// Range: 0 to 0.999 (decimal fraction). Frontend stores this as milyem (0–999) and divides by 1000 before sending.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Workmanship (işçilik) as a decimal fraction (0–0.999).
+    /// Frontend stores milyem (0–999) and divides by 1000 before sending.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? Workmanship { get; init; }
 
-    /// <summary>
-    /// Pricing mode: GramBased (gram bazlı, weight-based) or FixedCost (fixed cost basis).
-    /// </summary>
+    /// <summary>Pricing mode: weight-based (GramBased) or a fixed cost basis (FixedCost).</summary>
     public PricingMode PricingMode { get; init; } = PricingMode.GramBased;
 
-    /// <summary>
-    /// Precious metal type. Determines which gram rate is used for price calculation.
-    /// Required when PricingMode is GramBased.
-    /// </summary>
-    public MetalType MetalType { get; init; } = MetalType.Gold;
+    /// <summary>Precious metal type. Determines which gram rate is used for price calculation. Required for GramBased products; null for FixedCost.</summary>
+    public MetalType? MetalType { get; init; }
 
     /// <summary>
     /// Fixed cost basis (maliyet fiyatı). Selling price = FixedCost × (1 + ProfitMargin%).
-    /// Required when PricingMode is FixedCost. Null for GramBased products.
+    /// Required when <see cref="PricingMode"/> is <c>FixedCost</c>. Null for GramBased products.
     /// </summary>
     public decimal? FixedCost { get; init; }
 
     /// <summary>
-    /// Currency of the fixed cost. Required when PricingMode is FixedCost.
-    /// The user selects this explicitly; it is not automatically derived from the tenant's preferred currency.
+    /// Currency of the fixed cost. Required when <see cref="PricingMode"/> is <c>FixedCost</c>.
+    /// The user selects this explicitly — not derived from the tenant's preferred currency.
     /// </summary>
     public DisplayCurrency? FixedCostCurrency { get; init; }
 
-    /// <summary>
-    /// Profit margin percentage (must be > 0).
-    /// Example: 15.00 means 15% markup.
-    /// </summary>
+    /// <summary>Profit margin percentage (must be ≥ 0). Example: 15.00 means 15% markup.</summary>
     public decimal ProfitMargin { get; init; }
 
     /// <summary>Optional product name (ürün adı), e.g. "Figaro Bileklik".</summary>
@@ -71,25 +62,28 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
 
-    /// <summary>
-    /// Sale price. Required when State is Sold.
-    /// </summary>
+    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
     public decimal? SoldPrice { get; init; }
 
-    /// <summary>
-    /// Currency of the sale price. Required when State is Sold.
-    /// </summary>
+    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
     public DisplayCurrency? SoldCurrencyCode { get; init; }
 
     public bool IsPublic { get; init; }
 
     /// <summary>
-    /// Optional legacy/external barcode. Must be unique within tenant if provided.
+    /// Optional legacy/external barcode. Must be unique within the tenant if provided.
     /// </summary>
     public string? CustomBarcode { get; init; }
 
     /// <summary>
-    /// Images to upload. Array order determines DisplayOrder (first = main image with DisplayOrder 1).
+    /// Optional physical measurement (e.g. ring size, necklace length in cm).
+    /// Required when the selected category has a <c>MeasurementType</c> other than <c>None</c>.
+    /// Ignored (set to null) when the category's <c>MeasurementType == None</c>.
+    /// </summary>
+    public decimal? MeasurementValue { get; init; }
+
+    /// <summary>
+    /// Images to upload. Array order determines <c>DisplayOrder</c> (index 0 = main image with DisplayOrder 1).
     /// </summary>
     public IReadOnlyList<IFormFile>? Images { get; init; }
 
@@ -107,94 +101,118 @@ internal sealed partial class CreateProductCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
-        var limitCheck = await limitService.CanAddProductAsync(currentUser.TenantId!.Value);
+        var tenantId = currentUser.TenantId!.Value;
 
+        // ── 1. Subscription limit ──────────────────────────────────────────────
+        var limitCheck = await limitService.CanAddProductAsync(tenantId);
         if (!limitCheck.IsAllowed)
-        {
             return Result.Failure<int>(
                 SubscriptionErrors.ProductLimitReached(limitCheck.CurrentCount, limitCheck.Limit ?? 0)
             );
-        }
 
-        var tenantId = currentUser.TenantId!.Value;
+        // ── 2. Load lookups (fail fast before any expensive work) ──────────────
+        var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
+        if (category is null)
+            return Result.Failure<int>(ProductErrors.CategoryNotFound);
 
+        var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
+        if (!storeExists)
+            return Result.Failure<int>(ProductErrors.CreateStoreNotFound);
+
+        // ── 3. Resolve product code ────────────────────────────────────────────
         string code;
         if (!string.IsNullOrWhiteSpace(request.Code))
         {
             code = request.Code.Trim();
-            // WithDeleted() bypasses the soft-delete filter so that trashed products
-            // also block re-use of their code (tenant filter still applies).
+            // WithDeleted() ensures soft-deleted products also block code re-use.
             if (await context.Products.WithDeleted().AnyAsync(p => p.Code == code, cancellationToken))
                 return Result.Failure<int>(ProductErrors.CodeAlreadyExists(code));
         }
         else
         {
-            var category = await context.Categories.FirstOrDefaultAsync(
-                c => c.Id == request.CategoryId,
-                cancellationToken
-            );
-
-            if (category is null)
-                return Result.Failure<int>(ProductErrors.CategoryNotFound);
-
-            // Loop until we land on a code that is not taken by any product (including
-            // trashed / soft-deleted ones whose unique-index slot is still occupied).
-            // In the normal case this executes exactly once; it only iterates when a
-            // manually-entered code has already consumed a sequence number.
+            // Auto-generate "{CategoryCode}-{seq:D5}". Loops only when a manually-entered code
+            // has already consumed the next sequence number — in practice always one iteration.
             do
             {
-                var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
+                var seq = await ProductHandlerHelpers.NextSequenceAsync(
+                    context,
+                    tenantId,
+                    request.CategoryId,
+                    cancellationToken
+                );
                 code = $"{category.Code}-{seq:D5}";
             } while (await context.Products.WithDeleted().AnyAsync(p => p.Code == code, cancellationToken));
         }
 
-        // Validate CustomBarcode uniqueness within tenant (if provided)
+        // ── 4. Validate barcode uniqueness ─────────────────────────────────────
         var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
 
-        if (normalizedBarcode is not null)
+        if (
+            normalizedBarcode is not null
+            && await context.Products.AnyAsync(p => p.CustomBarcode == normalizedBarcode, cancellationToken)
+        )
         {
-            var barcodeExists = await context.Products.AnyAsync(
-                p => p.CustomBarcode == normalizedBarcode,
-                cancellationToken
-            );
-
-            if (barcodeExists)
-            {
-                return Result.Failure<int>(ProductErrors.CustomBarcodeAlreadyExists(normalizedBarcode));
-            }
+            return Result.Failure<int>(ProductErrors.CustomBarcodeAlreadyExists(normalizedBarcode));
         }
 
-        // Verify store exists and belongs to current tenant
-        var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.StoreId, cancellationToken);
+        // ── 5. Validate measurement ────────────────────────────────────────────
+        var measurementResult = ProductHandlerHelpers.ValidateMeasurement(category, request.MeasurementValue);
+        if (measurementResult.IsFailure)
+            return Result.Failure<int>(measurementResult.Error);
 
-        if (store is null)
-        {
-            return Result.Failure<int>(ProductErrors.CreateStoreNotFound);
-        }
-
-        // Create product entity
-        // Explicitly ignore Images property during mapping to prevent Mapster from trying to map IFormFile list to ProductImage list
+        // ── 6. Build product entity ────────────────────────────────────────────
+        // Mapster copies scalar fields. Pricing and sale fields are set explicitly below
+        // to guarantee mode-correct nulling and prevent implicit Mapster behaviour changes.
         var product = request.Adapt<Product>();
         product.Code = code;
         product.CustomBarcode = normalizedBarcode;
+        product.MeasurementValue = measurementResult.Value;
         product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
         product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
 
-        // Apply mode-specific field assignment — ensures opposing-mode fields are always null
-        if (request.PricingMode == PricingMode.FixedCost)
+        // Explicit pricing assignment — overrides Mapster, guarantees opposing-mode fields are null.
+        ProductHandlerHelpers.ApplyPricingMode(product, request);
+
+        // Sale metadata — always set explicitly to override any Mapster-mapped values.
+        ApplySaleMetadata(product, request);
+
+        // ── 7. Persist inside a transaction ────────────────────────────────────
+        // TenantId is stamped automatically by TenantEntityInterceptor.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+
+        context.Products.Add(product);
+        await context.SaveChangesAsync(cancellationToken); // assigns product.Id
+
+        if (request.Images?.Count > 0)
         {
-            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
-            product.Purity = Karat.None;
-            product.GrossWeight = null;
-            product.NetWeight = null;
-            product.Workmanship = null;
-        }
-        else // GramBased
-        {
-            product.FixedCostInfo = null;
+            var imageResult = await UploadAndSaveImagesAsync(product.Id, request.Images, cancellationToken);
+            if (imageResult.IsFailure)
+                return Result.Failure<int>(imageResult.Error); // transaction rolls back on dispose
         }
 
-        // Set sale metadata — always explicit to override any Mapster-mapped nulls
+        // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
+        product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
+        await context.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        // ── 8. Telemetry ───────────────────────────────────────────────────────
+        KuyumSmartTelemetry.Metrics.ProductsCreated.Add(
+            1,
+            new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId)
+        );
+        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code, request.Images?.Count ?? 0);
+
+        return Result.Success(product.Id);
+    }
+
+    /// <summary>
+    /// Sets sale metadata on a brand-new product.
+    /// For update transitions (correcting an existing sale, clearing a sale) see
+    /// <c>UpdateProductCommandHandler.ApplySaleTransition</c>.
+    /// </summary>
+    private void ApplySaleMetadata(Product product, CreateProductCommand request)
+    {
         if (request.State == ProductState.Sold)
         {
             product.SoldPrice = request.SoldPrice!.Value;
@@ -206,83 +224,58 @@ internal sealed partial class CreateProductCommandHandler(
         else
         {
             product.SoldPrice = null;
-            product.SoldCurrencyCode = DisplayCurrency.None;
+            product.SoldCurrencyCode = null;
             product.SoldAt = null;
             product.SoldByUserId = null;
             product.SoldByUserFullName = null;
         }
+    }
 
-        // TenantId is automatically set by TenantEntityInterceptor
-
-        // Use transaction to ensure atomicity (Product + Images)
-        using var transaction = await context.BeginTransactionAsync(cancellationToken);
-
-        context.Products.Add(product);
-        await context.SaveChangesAsync(cancellationToken);
-
-        // Upload images to S3 if provided
-        if (request.Images?.Count > 0)
-        {
-            var uploadTasks = request.Images.Select(
-                async (imageFile, index) =>
-                {
-                    await using var imageStream = imageFile.OpenReadStream();
-                    var uploadResult = await s3ImageService.UploadProductImageAsync(
-                        currentUser.TenantId!.Value,
-                        product.Id,
-                        imageStream,
-                        imageFile.FileName
-                    );
-
-                    return new { Result = uploadResult, Index = index };
-                }
-            );
-
-            // Wait for all uploads to complete
-            // results contains an array of objects { Result, Index } for each image
-            var results = await Task.WhenAll(uploadTasks);
-
-            // Check if ANY upload failed
-            var failure = results.FirstOrDefault(r => r.Result.IsFailure);
-            if (failure is not null)
+    /// <summary>
+    /// Uploads images in parallel and persists the resulting <see cref="ProductImage"/> rows in one batch.
+    /// Returns on the first upload failure — the caller's transaction rolls back automatically on dispose.
+    /// </summary>
+    private async Task<Result> UploadAndSaveImagesAsync(
+        int productId,
+        IReadOnlyList<IFormFile> images,
+        CancellationToken cancellationToken
+    )
+    {
+        var uploadTasks = images.Select(
+            async (file, index) =>
             {
-                // If any image fails, we must rollback the entire transaction (including the product creation)
-                // Explicit rollback is not strictly required if we don't commit, but it's safer to be explicit.
-                // However, since we are in a 'using' block, simply returning failure without committing
-                // will cause the transaction to be disposed and rolled back automatically.
-
-                // We return the error from the first failure found.
-                return Result.Failure<int>(failure.Result.Error);
+                await using var stream = file.OpenReadStream();
+                var result = await s3ImageService.UploadProductImageAsync(
+                    currentUser.TenantId!.Value,
+                    productId,
+                    stream,
+                    file.FileName
+                );
+                return new { Result = result, Index = index };
             }
+        );
 
-            // Create ProductImage entities for successful uploads
-            // DisplayOrder is based on array position: first image = DisplayOrder 1 (main image)
-            var productImages = results
+        var results = await Task.WhenAll(uploadTasks);
+        var failure = results.FirstOrDefault(r => r.Result.IsFailure);
+
+        if (failure is not null)
+            return Result.Failure(failure.Result.Error);
+
+        // Index → DisplayOrder (1-based). Index 0 = main image (DisplayOrder 1).
+        context.ProductImages.AddRange(
+            results
                 .OrderBy(r => r.Index)
                 .Select(r => new ProductImage
                 {
-                    ProductId = product.Id,
+                    ProductId = productId,
                     ImageKey = r.Result.Value,
-                    DisplayOrder = r.Index + 1, // 1-based: first image (index 0) gets DisplayOrder 1
-                    OriginalFileName = request.Images[r.Index].FileName, // Preserve user's uploaded filename
-                });
-
-            context.ProductImages.AddRange(productImages);
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
-        // Generate ShortCode using Sqids (TenantId + ProductId)
-        // This must be done after product is saved to get the ID
-        product.ShortCode = shortCodeService.Encode(currentUser.TenantId!.Value, product.Id);
+                    DisplayOrder = r.Index + 1,
+                    OriginalFileName = images[r.Index].FileName,
+                })
+        );
         await context.SaveChangesAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
-
-        var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId);
-        KuyumSmartTelemetry.Metrics.ProductsCreated.Add(1, tenantTag);
-        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code, request.Images?.Count ?? 0);
-
-        return Result.Success(product.Id);
+        return Result.Success();
     }
 
     [LoggerMessage(
@@ -291,37 +284,4 @@ internal sealed partial class CreateProductCommandHandler(
         SkipEnabledCheck = true
     )]
     private partial void LogProductCreated(string logCode, int tenantId, int productId, string code, int imageCount);
-
-    private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
-    {
-        // EF Core cannot compose over MERGE+OUTPUT (non-composable SQL).
-        // ToListAsync executes the statement as-is; Single picks the one returned row.
-        var results = await context
-            .Database.SqlQuery<int>(
-                $"""
-                -- Atomically increment (or create) the counter for this tenant+category.
-                -- HOLDLOCK upgrades to a serializable range lock so two concurrent calls
-                -- cannot both see "not matched" and race to insert the first row.
-                MERGE ProductCodeCounters WITH (HOLDLOCK) AS t
-
-                -- The "new data" we want to upsert — EF passes these as safe parameters.
-                USING (VALUES ({tenantId}, {categoryId})) AS s (TenantId, CategoryId)
-
-                -- Match condition: find the counter row for this tenant+category pair.
-                ON t.TenantId = s.TenantId AND t.CategoryId = s.CategoryId
-
-                -- Row exists → just bump the sequence.
-                WHEN MATCHED THEN UPDATE SET LastSequence = LastSequence + 1
-
-                -- First product in this category for this tenant → create counter starting at 1.
-                WHEN NOT MATCHED THEN INSERT (TenantId, CategoryId, LastSequence) VALUES ({tenantId}, {categoryId}, 1)
-
-                -- Return the value that was actually written (post-increment).
-                OUTPUT INSERTED.LastSequence;
-                """
-            )
-            .ToListAsync(ct);
-
-        return results.Single();
-    }
 }

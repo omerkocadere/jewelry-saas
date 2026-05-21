@@ -37,7 +37,7 @@ internal sealed class ZplLabelRenderer(IOptions<LabelOptions> labelOptions) : IZ
     private static Dictionary<string, string> BuildVariables(Product product, string publicBaseUrl, int printCount)
     {
         var isGramBased = product.PricingMode == PricingMode.GramBased;
-        var karat = isGramBased ? product.Purity.ToLabelString() : string.Empty;
+        var karat = isGramBased ? (product.Purity?.ToLabelString() ?? string.Empty) : string.Empty;
         var weight =
             isGramBased && product.GrossWeight is { } gw
                 ? (gw.ToString("0.00", CultureInfo.InvariantCulture) + " gr")

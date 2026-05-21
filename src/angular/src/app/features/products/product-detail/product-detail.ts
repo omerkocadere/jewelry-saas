@@ -191,7 +191,7 @@ export class ProductDetail {
       );
 
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
-      if (this.showAdminFeatures() && p.purity !== 'None' && p.netWeight != null) {
+      if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
         details.push({
           type: 'pure-metal',
           label:

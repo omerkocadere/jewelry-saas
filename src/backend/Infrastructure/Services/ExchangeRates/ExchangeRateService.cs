@@ -34,7 +34,7 @@ public partial class ExchangeRateService(
     private sealed record ValidationDecision(
         bool IsValid,
         decimal? Price,
-        Provider PreferredProvider,
+        Provider? PreferredProvider,
         bool FallbackMode,
         string? RejectionReason
     );
@@ -130,7 +130,7 @@ public partial class ExchangeRateService(
             {
                 Price = decision.Price,
                 IsFallback = decision.FallbackMode,
-                Provider = decision.PreferredProvider == Provider.None ? null : decision.PreferredProvider.ToString(),
+                Provider = decision.PreferredProvider?.ToString(),
                 RejectionReason = decision.RejectionReason,
                 Harem = new ProviderInfo(
                     haremRate,
@@ -405,7 +405,7 @@ public partial class ExchangeRateService(
 
         // No valid provider — caller (ValidateExchangeRateAsync) logs the error with full context
         var reason = GenerateRejectionReason(haremStatus, altinkaynakStatus);
-        return new ValidationDecision(false, null, Provider.None, false, reason);
+        return new ValidationDecision(false, null, null, false, reason);
     }
 
     /// <summary>

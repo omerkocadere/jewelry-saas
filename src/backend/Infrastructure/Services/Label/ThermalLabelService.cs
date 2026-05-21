@@ -18,7 +18,7 @@ internal sealed partial class ThermalLabelService(
         Product[] products,
         string[] shortCodes,
         LabelType labelType = LabelType.Flag,
-        LabelSheetSize sheetSize = LabelSheetSize.None,
+        LabelSheetSize? sheetSize = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -58,18 +58,13 @@ internal sealed partial class ThermalLabelService(
             var qrCodes = qrResults.Select(r => r.Value).ToArray();
 
             // Delegate document creation to LabelDocumentFactory.
-            var document =
-                sheetSize != LabelSheetSize.None
-                    ? LabelDocumentFactory.CreateSheet(labelType, sheetSize, products, qrCodes)
-                    : LabelDocumentFactory.Create(labelType, products, qrCodes);
+            var document = sheetSize.HasValue
+                ? LabelDocumentFactory.CreateSheet(labelType, sheetSize.Value, products, qrCodes)
+                : LabelDocumentFactory.Create(labelType, products, qrCodes);
 
             var pdf = await Task.Run(() => document.GeneratePdf(), cancellationToken);
 
-            LogLabelsGenerated(
-                products.Length,
-                labelType,
-                sheetSize != LabelSheetSize.None ? $"sheet/{sheetSize}" : "thermal"
-            );
+            LogLabelsGenerated(products.Length, labelType, sheetSize.HasValue ? $"sheet/{sheetSize.Value}" : "thermal");
 
             return Result.Success(pdf);
         }
@@ -95,10 +90,10 @@ internal sealed partial class ThermalLabelService(
         // FixedCost products do not store purity or weight — skip those checks.
         if (product.PricingMode == PricingMode.GramBased)
         {
-            if (product.Purity == Karat.None)
+            if (!product.Purity.HasValue)
                 return Result.Failure(LabelErrors.PurityMissing);
 
-            if (!product.Purity.IsValidFor(product.MetalType))
+            if (!product.Purity.Value.IsValidFor(product.MetalType))
                 return Result.Failure(LabelErrors.PurityInvalidForMetal);
 
             if (product.GrossWeight <= 0)

@@ -8,7 +8,9 @@
   >
     <!-- LEFT: Mobile logo + toggle -->
     @if (isMobile()) {
-      <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7 shrink-0" />
+      <a routerLink="/home" class="shrink-0 cursor-pointer">
+        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+      </a>
       <div class="relative h-full flex items-center shrink-0 ml-3">
         <div class="h-full w-px bg-surface-200"></div>
         <button
@@ -109,7 +111,9 @@
     <!-- Custom Header -->
     <ng-template #header>
       <div class="flex items-center gap-2.5 px-2">
-        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-8" />
+        <a routerLink="/home" class="cursor-pointer">
+          <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-8" />
+        </a>
       </div>
     </ng-template>
 
@@ -148,9 +152,13 @@
       [class]="sidebarCollapsed() ? 'justify-center pe-4' : 'justify-between px-2 lg:px-4'"
     >
       @if (!sidebarCollapsed()) {
-        <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+        <a routerLink="/home" class="cursor-pointer">
+          <img src="brand/ks-brand.png" alt="KuyumSmart" class="h-7" />
+        </a>
       } @else {
-        <img src="favicon/favicon-96x96.png" alt="KuyumSmart" class="h-8" />
+        <a routerLink="/home" class="cursor-pointer">
+          <img src="favicon/favicon-96x96.png" alt="KuyumSmart" class="h-8" />
+        </a>
       }
       <button
         type="button"

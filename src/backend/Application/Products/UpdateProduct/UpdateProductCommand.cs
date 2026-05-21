@@ -1,70 +1,61 @@
 using System.Text.Json.Serialization;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 using Microsoft.AspNetCore.Http;
 
 namespace KuyumSmart.Application.Products.UpdateProduct;
 
-public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInvalidating
+public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInvalidating, IProductFormCommand
 {
-    /// <summary>
-    /// Product ID from route parameter. Set by endpoint, not from form data.
-    /// </summary>
+    /// <summary>Product ID from route parameter. Set by endpoint, not from form data.</summary>
     [JsonIgnore]
     public int Id { get; init; }
 
+    /// <summary>
+    /// Ignored when <see cref="RegenerateCode"/> is <c>true</c>;
+    /// otherwise required and must be unique within the tenant.
+    /// </summary>
     public string Code { get; init; } = string.Empty;
 
-    /// <summary>
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
-    /// </summary>
+    /// <summary>Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.</summary>
     public Karat? Purity { get; init; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Shown on labels. Informational only.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? GrossWeight { get; init; }
 
     /// <summary>
     /// Net weight used for all calculations (price, pure-gold grams). Defaults to GrossWeight.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? NetWeight { get; init; }
 
     /// <summary>
-    /// Workmanship (işçilik). Added on top of the fineness coefficient for the selected karat to compute the total cost.
-    /// Range: 0 to 0.999 (decimal fraction). Frontend stores this as milyem (0–999) and divides by 1000 before sending.
-    /// Required when PricingMode is GramBased. Null for FixedCost products.
+    /// Workmanship (işçilik) as a decimal fraction (0–0.999).
+    /// Frontend stores milyem (0–999) and divides by 1000 before sending.
+    /// Required when <see cref="PricingMode"/> is <c>GramBased</c>. Null for FixedCost products.
     /// </summary>
     public decimal? Workmanship { get; init; }
 
-    /// <summary>
-    /// Pricing mode: GramBased (gram bazlı, weight-based) or FixedCost (fixed cost basis).
-    /// </summary>
+    /// <summary>Pricing mode: weight-based (GramBased) or a fixed cost basis (FixedCost).</summary>
     public PricingMode PricingMode { get; init; } = PricingMode.GramBased;
 
-    /// <summary>
-    /// Precious metal type. Determines which gram rate is used for price calculation.
-    /// Required when PricingMode is GramBased.
-    /// </summary>
-    public MetalType MetalType { get; init; } = MetalType.Gold;
+    /// <summary>Precious metal type. Determines which gram rate is used for price calculation. Required for GramBased products; null for FixedCost.</summary>
+    public MetalType? MetalType { get; init; }
 
     /// <summary>
     /// Fixed cost basis (maliyet fiyatı). Selling price = FixedCost × (1 + ProfitMargin%).
-    /// Required when PricingMode is FixedCost. Null for GramBased products.
+    /// Required when <see cref="PricingMode"/> is <c>FixedCost</c>. Null for GramBased products.
+    /// Can be changed freely during updates — there is no re-snapshot restriction.
     /// </summary>
     public decimal? FixedCost { get; init; }
 
-    /// <summary>
-    /// Currency of the fixed cost. Required when PricingMode is FixedCost.
-    /// Can be changed freely during updates — there is no re-snapshot restriction.
-    /// </summary>
+    /// <summary>Currency of the fixed cost. Required when <see cref="PricingMode"/> is <c>FixedCost</c>.</summary>
     public DisplayCurrency? FixedCostCurrency { get; init; }
 
-    /// <summary>
-    /// Profit margin percentage (must be > 0).
-    /// Example: 15.00 means 15% markup.
-    /// </summary>
+    /// <summary>Profit margin percentage (must be ≥ 0). Example: 15.00 means 15% markup.</summary>
     public decimal ProfitMargin { get; init; }
 
     /// <summary>Optional product name (ürün adı), e.g. "Figaro Bileklik".</summary>
@@ -74,46 +65,51 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public int StoreId { get; init; }
     public ProductState State { get; init; }
 
-    /// <summary>
-    /// Sale price. Required when State is Sold.
-    /// </summary>
+    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
     public decimal? SoldPrice { get; init; }
 
-    /// <summary>
-    /// Currency of the sale price. Required when State is Sold.
-    /// </summary>
+    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
     public DisplayCurrency? SoldCurrencyCode { get; init; }
 
     public bool IsPublic { get; init; }
 
     /// <summary>
-    /// Optional legacy/external barcode. Must be unique within tenant if provided.
+    /// Optional legacy/external barcode. Must be unique within the tenant if provided.
     /// </summary>
     public string? CustomBarcode { get; init; }
 
     /// <summary>
-    /// New images to upload. Uploaded via multipart/form-data.
-    /// Required when ImageOrder contains "new:X" references.
+    /// Optional physical measurement (e.g. ring size, necklace length in cm).
+    /// Required when the selected category has a <c>MeasurementType</c> other than <c>None</c>.
+    /// Ignored (set to null) when the category's <c>MeasurementType == None</c>.
+    /// </summary>
+    public decimal? MeasurementValue { get; init; }
+
+    /// <summary>
+    /// New images to upload via multipart/form-data.
+    /// Required when <see cref="ImageOrder"/> contains <c>"new:X"</c> references.
     /// </summary>
     public IReadOnlyList<IFormFile>? NewImages { get; init; }
 
     /// <summary>
-    /// Ordered list defining final image sequence with mixed new/existing images.
-    /// Format: ["existing:5", "new:0", "existing:3", "new:1"] where:
-    /// - "existing:X" = keep existing image with ID X at this position
-    /// - "new:X" = insert NewImages[X] at this position
-    /// Images not in this list will be deleted from DB and S3.
+    /// Ordered list defining the final image sequence, mixing new and existing images.
+    /// Format: <c>["existing:5", "new:0", "existing:3", "new:1"]</c> where:
+    /// <list type="bullet">
+    ///   <item><c>"existing:X"</c> — keep existing image with DB id X at this position.</item>
+    ///   <item><c>"new:X"</c> — insert <c>NewImages[X]</c> at this position.</item>
+    /// </list>
+    /// Images not referenced here are deleted from the DB and S3.
     /// </summary>
     public IReadOnlyList<string>? ImageOrder { get; init; }
 
     /// <summary>
-    /// Explicit flag to delete all product images. When true, ImageOrder is ignored.
+    /// When <c>true</c>, all product images are deleted. <see cref="ImageOrder"/> is ignored.
     /// </summary>
     public bool DeleteAllImages { get; init; }
 
     /// <summary>
-    /// When true, a new sequential code is auto-generated for the updated category.
-    /// The Code field is ignored when this is set to true.
+    /// When <c>true</c>, a new sequential code is auto-generated for the updated category.
+    /// <see cref="Code"/> is ignored.
     /// </summary>
     public bool RegenerateCode { get; init; }
 
@@ -128,35 +124,39 @@ internal sealed class UpdateProductCommandHandler(
 {
     public async Task<Result> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
+        var tenantId = currentUser.TenantId!.Value;
+
+        // ── 1. Load product (with images for order/delete operations) ──────────
         var product = await context
             .Products.Include(p => p.Images)
             .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         if (product is null)
-        {
             return Result.Failure(ProductErrors.NotFound(request.Id));
-        }
 
+        // ── 2. Load lookups (fail fast before any mutating work) ───────────────
         var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
         if (category is null)
-        {
             return Result.Failure(ProductErrors.CategoryNotFound);
-        }
 
         var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
         if (!storeExists)
-        {
             return Result.Failure(ProductErrors.UpdateStoreNotFound);
-        }
 
-        // Determine the product code: re-generate sequentially for the new category, or validate the explicit value.
+        // ── 3. Resolve product code ────────────────────────────────────────────
         string normalizedCode;
         if (request.RegenerateCode)
         {
-            var tenantId = currentUser.TenantId!.Value;
+            // Auto-generate for the (possibly new) category — same loop as Create.
+            // Excludes self (p.Id != request.Id) so a regeneration within the same category works.
             do
             {
-                var seq = await NextSequenceAsync(tenantId, request.CategoryId, cancellationToken);
+                var seq = await ProductHandlerHelpers.NextSequenceAsync(
+                    context,
+                    tenantId,
+                    request.CategoryId,
+                    cancellationToken
+                );
                 normalizedCode = $"{category.Code}-{seq:D5}";
             } while (
                 await context
@@ -166,25 +166,20 @@ internal sealed class UpdateProductCommandHandler(
         }
         else
         {
-            // Normalize code (trim whitespace) so Create and Update are consistent.
             normalizedCode = request.Code.Trim();
-
-            // Validate code uniqueness if code has changed (exclude self from check)
+            // Only check uniqueness when the code has actually changed (exclude self).
             if (product.Code != normalizedCode)
             {
                 var codeExists = await context.Products.AnyAsync(
                     p => p.Code == normalizedCode && p.Id != request.Id,
                     cancellationToken
                 );
-
                 if (codeExists)
-                {
                     return Result.Failure(ProductErrors.CodeAlreadyExists(normalizedCode));
-                }
             }
         }
 
-        // Validate CustomBarcode uniqueness within tenant if changed (exclude self)
+        // ── 4. Validate barcode uniqueness ─────────────────────────────────────
         var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
 
         if (normalizedBarcode is not null && normalizedBarcode != product.CustomBarcode)
@@ -193,76 +188,40 @@ internal sealed class UpdateProductCommandHandler(
                 p => p.CustomBarcode == normalizedBarcode && p.Id != request.Id,
                 cancellationToken
             );
-
             if (barcodeExists)
-            {
                 return Result.Failure(ProductErrors.CustomBarcodeAlreadyExists(normalizedBarcode));
-            }
         }
 
-        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        // ── 5. Validate measurement ────────────────────────────────────────────
+        var measurementResult = ProductHandlerHelpers.ValidateMeasurement(category, request.MeasurementValue);
+        if (measurementResult.IsFailure)
+            return Result.Failure(measurementResult.Error);
 
-        // Apply mode-specific field assignment with mode-transition logic
-        if (request.PricingMode == PricingMode.FixedCost)
-        {
-            product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
-            product.Purity = Karat.None;
-            product.GrossWeight = null;
-            product.NetWeight = null;
-            product.Workmanship = null;
-        }
-        else // GramBased
-        {
-            product.Purity = request.Purity!.Value;
-            product.GrossWeight = request.GrossWeight!.Value;
-            product.NetWeight = request.NetWeight!.Value;
-            product.Workmanship = request.Workmanship!.Value;
-            product.FixedCostInfo = null;
-        }
+        // ── 6. Apply field changes ─────────────────────────────────────────────
+        // Pricing, sale-state transitions, and general scalar fields — all explicit,
+        // no Mapster involved (Update modifies an existing tracked entity).
+        ProductHandlerHelpers.ApplyPricingMode(product, request);
+        ApplySaleTransition(product, request);
 
-        product.MetalType = request.MetalType;
-        product.PricingMode = request.PricingMode;
-        product.ProfitMargin = request.ProfitMargin;
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
+        product.MeasurementValue = measurementResult.Value;
         product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
         product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-
-        // Handle sale metadata transitions
-        if (request.State == ProductState.Sold)
-        {
-            product.SoldPrice = request.SoldPrice!.Value;
-            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
-            if (product.State != ProductState.Sold)
-            {
-                // Transitioning to Sold — record timestamp and seller
-                product.SoldAt = DateTimeOffset.UtcNow;
-                product.SoldByUserId = currentUser.UserId;
-                product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-            }
-            // If already Sold, preserve SoldAt/SoldByUser — only price/currency can be corrected
-        }
-        else if (product.State == ProductState.Sold)
-        {
-            // Transitioning away from Sold — clear all sale metadata
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = DisplayCurrency.None;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
-        }
-
         product.State = request.State;
         product.IsPublic = request.IsPublic;
         product.Code = normalizedCode;
         product.CustomBarcode = normalizedBarcode;
 
-        // ALWAYS process image updates to handle deletions (empty ImageOrder = delete all)
+        // ── 7. Persist inside a transaction ────────────────────────────────────
+        // All validation is complete above — start the transaction as late as possible.
+        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+
+        // Image updates run inside the transaction so a partial S3 upload is never
+        // committed without its corresponding DB row.
         var imageResult = await ProcessImageUpdatesAsync(product, request);
         if (imageResult.IsFailure)
-        {
             return imageResult;
-        }
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -270,44 +229,72 @@ internal sealed class UpdateProductCommandHandler(
         return Result.Success();
     }
 
-    private async Task<Result> ProcessImageUpdatesAsync(Product product, UpdateProductCommand request)
+    /// <summary>
+    /// Handles all three sale-state transitions:
+    /// <list type="bullet">
+    ///   <item>Not sold → Sold: sets all sale metadata including <c>SoldAt</c> / <c>SoldBy</c>.</item>
+    ///   <item>Sold → Sold: allows price/currency correction; preserves original <c>SoldAt</c> / <c>SoldBy</c>.</item>
+    ///   <item>Sold → Not sold: clears all sale metadata.</item>
+    /// </list>
+    /// For brand-new products (no prior state) see <c>CreateProductCommandHandler.ApplySaleMetadata</c>.
+    /// </summary>
+    private void ApplySaleTransition(Product product, UpdateProductCommand request)
     {
-        // CRITICAL: Process in correct order to prevent orphaned S3 files
-        // 1. Delete old images first (validates we can proceed)
-        // 2. Upload new images only if deletion succeeds
-        // This ensures we never exceed max image limit on S3
-
-        var deleteResult = await DeleteRemovedImages(product, request);
-        if (deleteResult.IsFailure)
+        if (request.State == ProductState.Sold)
         {
-            return deleteResult;
-        }
+            product.SoldPrice = request.SoldPrice!.Value;
+            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
 
-        var newImageKeys = await UploadNewImagesAsync(product.Id, request.NewImages);
-        if (newImageKeys.IsFailure)
+            if (product.State != ProductState.Sold)
+            {
+                // First-time sale — stamp when and by whom.
+                product.SoldAt = DateTimeOffset.UtcNow;
+                product.SoldByUserId = currentUser.UserId;
+                product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+            }
+            // Already sold → only price/currency can be corrected; preserve SoldAt / SoldByUser.
+        }
+        else if (product.State == ProductState.Sold)
         {
-            return newImageKeys;
+            // Transitioning away from Sold — wipe all sale metadata.
+            product.SoldPrice = null;
+            product.SoldCurrencyCode = null;
+            product.SoldAt = null;
+            product.SoldByUserId = null;
+            product.SoldByUserFullName = null;
         }
-
-        return await ApplyImageOrder(product, request, newImageKeys.Value);
+        // Not sold → not sold: no-op.
     }
 
-    private async Task<Result> DeleteRemovedImages(Product product, UpdateProductCommand request)
+    // ── Image management ───────────────────────────────────────────────────────
+    // Processing order is intentional: delete first, then upload, then apply order.
+    // This prevents orphaned S3 files and ensures we never exceed image limits.
+
+    private async Task<Result> ProcessImageUpdatesAsync(Product product, UpdateProductCommand request)
     {
-        // No changes requested + not deleting all → skip
+        var deleteResult = await DeleteRemovedImagesAsync(product, request);
+        if (deleteResult.IsFailure)
+            return deleteResult;
+
+        var uploadResult = await UploadNewImagesAsync(product.Id, request.NewImages);
+        if (uploadResult.IsFailure)
+            return uploadResult;
+
+        return ApplyImageOrder(product, request, uploadResult.Value);
+    }
+
+    private async Task<Result> DeleteRemovedImagesAsync(Product product, UpdateProductCommand request)
+    {
+        // No image changes requested — skip.
         if (!request.DeleteAllImages && (request.ImageOrder is null || request.ImageOrder.Count == 0))
             return Result.Success();
 
-        var imagesToDelete = request.DeleteAllImages
-            ? [.. product.Images]
-            : GetImagesToDelete(product, request.ImageOrder!);
+        var toDelete = request.DeleteAllImages ? [.. product.Images] : GetImagesToDelete(product, request.ImageOrder!);
 
-        if (imagesToDelete.Count == 0)
-            return Result.Success();
-
-        return await DeleteImagesFromS3AndDb(imagesToDelete);
+        return toDelete.Count == 0 ? Result.Success() : await DeleteImagesFromS3AndDbAsync(toDelete);
     }
 
+    /// <summary>Returns images present on the product but absent from the requested order.</summary>
     private static List<ProductImage> GetImagesToDelete(Product product, IReadOnlyList<string> imageOrder)
     {
         var keepIds = imageOrder
@@ -319,18 +306,16 @@ internal sealed class UpdateProductCommandHandler(
         return product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
     }
 
-    private async Task<Result> DeleteImagesFromS3AndDb(List<ProductImage> images)
+    private async Task<Result> DeleteImagesFromS3AndDbAsync(List<ProductImage> images)
     {
-        var imageKeys = images.Select(img => img.ImageKey).ToList();
-        var result = await s3ImageService.DeleteProductImagesAsync(imageKeys);
+        var keys = images.Select(img => img.ImageKey).ToList();
+        var result = await s3ImageService.DeleteProductImagesAsync(keys);
 
         if (result.IsFailure)
             return Result.Failure(result.Error);
 
         if (result.Value.FailedKeys.Count > 0)
-            return Result.Failure(
-                ProductErrors.ImageDeletionPartialFailure(result.Value.FailedKeys.Count, imageKeys.Count)
-            );
+            return Result.Failure(ProductErrors.ImageDeletionPartialFailure(result.Value.FailedKeys.Count, keys.Count));
 
         context.ProductImages.RemoveRange(images);
         return Result.Success();
@@ -339,18 +324,16 @@ internal sealed class UpdateProductCommandHandler(
     private async Task<Result<List<string>>> UploadNewImagesAsync(int productId, IReadOnlyList<IFormFile>? newImages)
     {
         if (newImages is null || newImages.Count == 0)
-        {
             return Result.Success(new List<string>());
-        }
 
-        var uploadTasks = newImages.Select(async imageFile =>
+        var uploadTasks = newImages.Select(async file =>
         {
-            await using var imageStream = imageFile.OpenReadStream();
+            await using var stream = file.OpenReadStream();
             return await s3ImageService.UploadProductImageAsync(
                 currentUser.TenantId!.Value,
                 productId,
-                imageStream,
-                imageFile.FileName
+                stream,
+                file.FileName
             );
         });
 
@@ -362,66 +345,39 @@ internal sealed class UpdateProductCommandHandler(
             : Result.Success(results.Select(r => r.Value).ToList());
     }
 
-    private async Task<int> NextSequenceAsync(int tenantId, int categoryId, CancellationToken ct)
-    {
-        var results = await context
-            .Database.SqlQuery<int>(
-                $"""
-                MERGE ProductCodeCounters WITH (HOLDLOCK) AS t
-                USING (VALUES ({tenantId}, {categoryId})) AS s (TenantId, CategoryId)
-                ON t.TenantId = s.TenantId AND t.CategoryId = s.CategoryId
-                WHEN MATCHED THEN UPDATE SET LastSequence = LastSequence + 1
-                WHEN NOT MATCHED THEN INSERT (TenantId, CategoryId, LastSequence) VALUES ({tenantId}, {categoryId}, 1)
-                OUTPUT INSERTED.LastSequence;
-                """
-            )
-            .ToListAsync(ct);
-
-        return results.Single();
-    }
-
-    private async Task<Result> ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
+    /// <summary>
+    /// Validates and applies the final image order: updates <c>DisplayOrder</c> on existing images
+    /// and creates <see cref="ProductImage"/> rows for newly uploaded ones.
+    /// </summary>
+    private Result ApplyImageOrder(Product product, UpdateProductCommand request, List<string> newImageKeys)
     {
         if (request.ImageOrder is null || request.ImageOrder.Count == 0 || request.DeleteAllImages)
             return Result.Success();
 
-        var orderedItems = new List<(bool isExisting, int id, int order)>();
+        var orderedItems = new List<(bool isExisting, int id, int displayOrder)>(request.ImageOrder.Count);
 
         for (var i = 0; i < request.ImageOrder.Count; i++)
         {
             var parseResult = ImageOrderParser.Parse(request.ImageOrder[i]);
-
             if (parseResult.IsFailure)
-            {
                 return Result.Failure(parseResult.Error);
-            }
 
             var (isExisting, id) = parseResult.Value;
 
-            if (isExisting)
-            {
-                if (product.Images.All(img => img.Id != id))
-                {
-                    return Result.Failure(ProductErrors.ImageNotFoundInRemaining(id));
-                }
-            }
-            else // is new image
-            {
-                if (id < 0 || id >= newImageKeys.Count)
-                {
-                    return Result.Failure(ProductErrors.InvalidImageOrderFormat);
-                }
-            }
+            if (isExisting && product.Images.All(img => img.Id != id))
+                return Result.Failure(ProductErrors.ImageNotFoundInRemaining(id));
+
+            if (!isExisting && (id < 0 || id >= newImageKeys.Count))
+                return Result.Failure(ProductErrors.InvalidImageOrderFormat);
 
             orderedItems.Add((isExisting, id, i + 1));
         }
 
-        // Apply display order to existing images and add new images
-        foreach (var (isExisting, id, order) in orderedItems)
+        foreach (var (isExisting, id, displayOrder) in orderedItems)
         {
             if (isExisting)
             {
-                product.Images.First(img => img.Id == id).DisplayOrder = order;
+                product.Images.First(img => img.Id == id).DisplayOrder = displayOrder;
             }
             else
             {
@@ -430,7 +386,7 @@ internal sealed class UpdateProductCommandHandler(
                     {
                         ProductId = product.Id,
                         ImageKey = newImageKeys[id],
-                        DisplayOrder = order,
+                        DisplayOrder = displayOrder,
                         OriginalFileName = request.NewImages![id].FileName,
                     }
                 );
@@ -441,6 +397,9 @@ internal sealed class UpdateProductCommandHandler(
     }
 }
 
+// ── Image order format helpers ─────────────────────────────────────────────────
+// These are Update-specific: Create uses a simpler ordered array with no mixed-source ordering.
+
 internal static class ImageOrderFormat
 {
     public const string ExistingPrefix = "existing:";
@@ -450,9 +409,10 @@ internal static class ImageOrderFormat
 internal static class ImageOrderParser
 {
     /// <summary>
-    /// Parses an image order item into its type (existing/new) and ID.
+    /// Parses an image order token into its source type and id/index.
+    /// Returns <c>(IsExisting: true, Id: dbId)</c> for <c>"existing:X"</c>
+    /// and <c>(IsExisting: false, Id: arrayIndex)</c> for <c>"new:X"</c>.
     /// </summary>
-    /// <returns>Result containing (IsExisting: bool, Id: int) tuple</returns>
     public static Result<(bool IsExisting, int Id)> Parse(string item)
     {
         if (

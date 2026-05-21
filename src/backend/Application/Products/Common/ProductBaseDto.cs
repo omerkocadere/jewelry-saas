@@ -32,15 +32,15 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// The precious metal this product is made from (Gold or Silver).
-    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public MetalType MetalType { get; set; }
+    public MetalType? MetalType { get; set; }
 
     /// <summary>
     /// Karat purity of the metal (e.g. Karat14, Silver925).
-    /// <see cref="Karat.None"/> for <see cref="PricingMode.FixedCost"/> products.
+    /// <c>null</c> for <see cref="PricingMode.FixedCost"/> products.
     /// </summary>
-    public Karat Purity { get; set; } = Karat.None;
+    public Karat? Purity { get; set; }
 
     /// <summary>
     /// Physical scale weight in grams (tartı ağırlığı). Printed on product labels.
@@ -75,10 +75,10 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated (TRY, USD, or EUR).
-    /// <see cref="DisplayCurrency.None"/> for <see cref="PricingMode.GramBased"/> products.
-    /// <b>Confidential:</b> set to <see cref="DisplayCurrency.None"/> alongside <see cref="FixedCost"/> for non-owner callers.
+    /// <c>null</c> for <see cref="PricingMode.GramBased"/> products.
+    /// <b>Confidential:</b> nulled alongside <see cref="FixedCost"/> for non-owner callers.
     /// </summary>
-    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? FixedCostCurrency { get; set; }
 
     /// <summary>
     /// Combines <see cref="FixedCost"/> and <see cref="FixedCostCurrency"/> into a single
@@ -88,7 +88,7 @@ public abstract class ProductBaseDto
     /// </summary>
     [JsonIgnore]
     internal FixedCostInfo? FixedCostInfo =>
-        FixedCost is { } cost && FixedCostCurrency != DisplayCurrency.None ? new(cost, FixedCostCurrency) : null;
+        FixedCost is { } cost && FixedCostCurrency.HasValue ? new(cost, FixedCostCurrency.Value) : null;
 
     /// <summary>Database FK to the product category.</summary>
     public int CategoryId { get; set; }
@@ -168,8 +168,8 @@ public abstract class ProductBaseDto
     /// <summary>Final sale price agreed at checkout. <c>null</c> until the product is sold.</summary>
     public decimal? SoldPrice { get; set; }
 
-    /// <summary>Currency in which <see cref="SoldPrice"/> is denominated.</summary>
-    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+    /// <summary>Currency in which <see cref="SoldPrice"/> is denominated. <c>null</c> until the product is sold.</summary>
+    public DisplayCurrency? SoldCurrencyCode { get; set; }
 
     /// <summary>UTC timestamp when the product was marked as sold.</summary>
     public DateTimeOffset? SoldAt { get; set; }
@@ -179,4 +179,28 @@ public abstract class ProductBaseDto
 
     /// <summary>Snapshot of the seller's full name at the time of sale (preserved if user is later renamed/deleted).</summary>
     public string? SoldByUserFullName { get; set; }
+
+    // ============================================================
+    // Measurement — physical dimension specific to the product category.
+    // MeasurementValue is null when Category.MeasurementType == None (e.g. Sets).
+    // CategoryMeasurementType, CategoryMeasurementMin, CategoryMeasurementMax are flattened
+    // from Category via Mapster (same convention as CategoryCode, CategoryName).
+    // ============================================================
+
+    /// <summary>
+    /// Physical measurement for this specific product instance.
+    /// Interpretation depends on <see cref="CategoryMeasurementType"/>:
+    /// Size → ring size number; Length → necklace length cm; Width → bracelet circumference cm; Diameter → diameter mm.
+    /// <c>null</c> when category has no measurement (<see cref="CategoryMeasurementType.None"/>).
+    /// </summary>
+    public decimal? MeasurementValue { get; set; }
+
+    /// <summary>Measurement dimension type inherited from the category. Controls label and validation.</summary>
+    public CategoryMeasurementType CategoryMeasurementType { get; set; }
+
+    /// <summary>Minimum allowed measurement value for this category. <c>null</c> means no lower bound.</summary>
+    public decimal? CategoryMeasurementMin { get; set; }
+
+    /// <summary>Maximum allowed measurement value for this category. <c>null</c> means no upper bound.</summary>
+    public decimal? CategoryMeasurementMax { get; set; }
 }

@@ -23,19 +23,18 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// The precious metal used in this product.
     /// Determines which gram rate (gold or silver) is applied in the price formula.
-    /// Relevant only when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
-    /// Defaults to <see cref="MetalType.Gold"/> for all existing products.
+    /// Null when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public MetalType MetalType { get; set; } = MetalType.Gold;
+    public MetalType? MetalType { get; set; }
 
     /// <summary>
     /// Gold or silver purity (ayar) value.
     /// Gold: Karat8, Karat10, Karat14, Karat18, Karat22, Karat24.
     /// Silver: Silver800, Silver835, Silver925, Silver999.
     /// Must correspond to <see cref="MetalType"/>: gold karats for Gold, silver ayar values for Silver.
-    /// <see cref="Karat.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
+    /// <c>null</c> when <see cref="PricingMode"/> is <see cref="PricingMode.FixedCost"/>.
     /// </summary>
-    public Karat Purity { get; set; } = Karat.None;
+    public Karat? Purity { get; set; }
 
     /// <summary>
     /// Scale (tartı) weight in grams — the physical weight shown on the jeweler's scale.
@@ -72,9 +71,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated.
     /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
-    /// <see cref="DisplayCurrency.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
+    /// <c>null</c> when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
-    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? FixedCostCurrency { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed cost as a value object, guaranteeing that cost and currency
@@ -84,14 +83,11 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public FixedCostInfo? FixedCostInfo
     {
-        get =>
-            FixedCost.HasValue && FixedCostCurrency != DisplayCurrency.None
-                ? new(FixedCost.Value, FixedCostCurrency)
-                : null;
+        get => FixedCost.HasValue && FixedCostCurrency.HasValue ? new(FixedCost.Value, FixedCostCurrency.Value) : null;
         set
         {
             FixedCost = value?.Cost;
-            FixedCostCurrency = value?.Currency ?? DisplayCurrency.None;
+            FixedCostCurrency = value?.Currency;
         }
     }
 
@@ -141,8 +137,15 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     // sale so the historical record survives later renames or user deletion.
     // ============================================================
     public decimal? SoldPrice { get; set; }
-    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? SoldCurrencyCode { get; set; }
     public DateTimeOffset? SoldAt { get; set; }
+
+    /// <summary>
+    /// Optional physical measurement for this product (e.g. ring size, necklace length in cm, diameter in cm).
+    /// The meaning depends on <c>Category.MeasurementType</c>. Null when the category has no measurement.
+    /// Precision stored as decimal(5,2): up to 999.99.
+    /// </summary>
+    public decimal? MeasurementValue { get; set; }
     public int? SoldByUserId { get; set; }
     public string? SoldByUserFullName { get; set; }
 

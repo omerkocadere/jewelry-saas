@@ -141,12 +141,6 @@ public static class LabelDocumentFactory
         IReadOnlyList<byte[]> qrCodes
     )
     {
-        if (sheetSize == LabelSheetSize.None)
-            throw new ArgumentOutOfRangeException(
-                nameof(sheetSize),
-                sheetSize,
-                "LabelSheetSize.None is not valid for sheet layout."
-            );
         ArgumentNullException.ThrowIfNull(products);
         ArgumentNullException.ThrowIfNull(qrCodes);
         if (products.Length != qrCodes.Count)
@@ -369,9 +363,9 @@ public static class LabelDocumentFactory
                             .Text(Truncate(product.Code, Typography.MaxCodeLength))
                             .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
 
-                        if (product is { Purity: not Karat.None, GrossWeight: decimal flagWeight })
+                        if (product is { Purity: { } flagPurity, GrossWeight: decimal flagWeight })
                             col.Item()
-                                .Text($"{FormatPurity(product.Purity)}  {FormatWeight(flagWeight)}")
+                                .Text($"{FormatPurity(flagPurity)}  {FormatWeight(flagWeight)}")
                                 .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
 
@@ -431,10 +425,10 @@ public static class LabelDocumentFactory
                                     .Text(Truncate(product.Code, Typography.MaxCodeLength))
                                     .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
 
-                                if (product is { Purity: not Karat.None, GrossWeight: decimal rfidWeight })
+                                if (product is { Purity: { } rfidPurity, GrossWeight: decimal rfidWeight })
                                     lower
                                         .Item()
-                                        .Text($"{FormatPurity(product.Purity)}  {FormatWeight(rfidWeight)}")
+                                        .Text($"{FormatPurity(rfidPurity)}  {FormatWeight(rfidWeight)}")
                                         .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                             });
                     });

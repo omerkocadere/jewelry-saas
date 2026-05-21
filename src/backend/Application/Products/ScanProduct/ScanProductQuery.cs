@@ -123,6 +123,7 @@ internal sealed class ScanProductQueryHandler(
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
         await EnrichDtoAsync(dto, cancellationToken);
+
         dto.IsOwner = true;
         dto.AccessWarnings = GetOwnerWarnings(dto);
 
@@ -149,7 +150,7 @@ internal sealed class ScanProductQueryHandler(
         dto.ProfitMargin = null;
         dto.Workmanship = null;
         dto.FixedCost = null;
-        dto.FixedCostCurrency = DisplayCurrency.None;
+        dto.FixedCostCurrency = null;
         dto.MetalRateProvider = null;
         dto.CustomBarcode = null;
     }

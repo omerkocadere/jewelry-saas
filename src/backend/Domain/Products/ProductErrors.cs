@@ -56,6 +56,19 @@ public static class ProductErrors
             imageId
         );
 
+    public static readonly Error MeasurementValueRequired = Error.Validation(
+        "Product.MeasurementValue.Required",
+        "Measurement value is required for this category."
+    );
+
+    public static Error MeasurementValueOutOfRange(decimal min, decimal max) =>
+        Error.Validation(
+            "Product.MeasurementValue.OutOfRange",
+            "Measurement value must be between {0} and {1}.",
+            min,
+            max
+        );
+
     public static readonly Error InvalidImageOrderFormat = Error.Validation(
         "Product.Update.InvalidImageOrderFormat",
         "Invalid image order format. Format must be 'existing:X' or 'new:X'."

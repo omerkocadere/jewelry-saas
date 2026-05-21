@@ -6,7 +6,6 @@ namespace KuyumSmart.Domain.Products;
 /// <summary>
 /// Purity (ayar) values for gold and silver jewelry.
 /// Gold karats use values 8–24; silver ayar values use 800–999 (millesimal fineness mark).
-/// <c>None = 0</c> is reserved for FixedCost products (no purity).
 /// </summary>
 /// <remarks>
 /// [FromForm] binding sends the numeric value ("8" for 8K, "925" for 925 ayar) — resolved via Enum.TryParse.
@@ -14,8 +13,6 @@ namespace KuyumSmart.Domain.Products;
 /// </remarks>
 public enum Karat
 {
-    None = 0,
-
     [JsonStringEnumMemberName("8K")]
     Karat8 = 8,
 
@@ -108,8 +105,6 @@ public static class KaratExtensions
     /// <summary>Returns a human-readable display string (e.g. "14K (585)" for gold, "925" for silver).</summary>
     public static string GetDisplayString(this Karat karat)
     {
-        if (karat == Karat.None)
-            return string.Empty;
         var mark = (int)Math.Round(karat.GetFineness() * 1000);
         return KaratFineness.GoldKarats.Contains(karat) ? $"{(int)karat}K ({mark})" : $"{mark}";
     }
@@ -117,14 +112,12 @@ public static class KaratExtensions
     /// <summary>Returns the compact label string used on ZPL thermal labels (e.g. "14K" for gold, "925" for silver).</summary>
     public static string ToLabelString(this Karat karat)
     {
-        if (karat == Karat.None)
-            return string.Empty;
         var n = (int)karat;
         return n <= 24 ? $"{n}K" : $"{n}";
     }
 
-    /// <summary>Returns true when this purity value is valid for the given metal type.</summary>
-    public static bool IsValidFor(this Karat purity, MetalType metalType) =>
+    /// <summary>Returns true when this purity value is valid for the given metal type. Returns false when metalType is null.</summary>
+    public static bool IsValidFor(this Karat purity, MetalType? metalType) =>
         metalType switch
         {
             MetalType.Gold => KaratFineness.GoldKarats.Contains(purity),

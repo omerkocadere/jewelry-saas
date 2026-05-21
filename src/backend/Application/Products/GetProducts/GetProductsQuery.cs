@@ -54,6 +54,9 @@ public sealed record GetProductsQuery : QueryParamsBase, IQuery<PaginatedList<Pr
     /// </summary>
     public decimal? SoldPriceMax { get; init; }
 
+    /// <summary>Filter products by exact measurement value (e.g. ring size 17).</summary>
+    public decimal? MeasurementValue { get; init; }
+
     public DateTimeOffset? CreatedAfter { get; init; }
     public DateTimeOffset? CreatedBefore { get; init; }
     public int[]? CreatedByUserIds { get; init; }

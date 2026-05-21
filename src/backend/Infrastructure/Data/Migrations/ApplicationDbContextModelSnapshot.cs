@@ -383,6 +383,19 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<decimal?>("MeasurementMax")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("MeasurementMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("MeasurementType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -439,10 +452,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("FixedCostCurrency")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<int?>("FixedCostCurrency")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 2)
@@ -462,10 +473,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<int>("MetalType")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<decimal?>("MeasurementValue")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int?>("MetalType")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("NetWeight")
                         .HasPrecision(9, 2)
@@ -484,10 +497,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
 
-                    b.Property<int>("Purity")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<int?>("Purity")
+                        .HasColumnType("int");
 
                     b.Property<string>("ShortCode")
                         .HasMaxLength(50)
@@ -503,10 +514,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("SoldByUserId")
                         .HasColumnType("int");
 
-                    b.Property<int>("SoldCurrencyCode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<int?>("SoldCurrencyCode")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("SoldPrice")
                         .HasPrecision(18, 2)
@@ -574,6 +583,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "LastModified");
 
                     b.HasIndex("TenantId", "LastModifiedBy");
+
+                    b.HasIndex("TenantId", "MeasurementValue")
+                        .HasFilter("[MeasurementValue] IS NOT NULL");
 
                     b.HasIndex("TenantId", "ProductName")
                         .HasFilter("[ProductName] IS NOT NULL");
@@ -1023,9 +1035,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PreferredCurrency")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");

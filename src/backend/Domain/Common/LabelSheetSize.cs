@@ -2,13 +2,12 @@ namespace KuyumSmart.Domain.Common;
 
 /// <summary>
 /// Standard paper sizes for printing items on a sheet.
-/// <see cref="None"/> means individual thermal-printer pages (one per product).
+/// When <c>null</c> (no size), individual thermal-printer pages are generated (one per product).
 /// General-purpose — usable for labels, invoices, shipping documents, etc.
 /// </summary>
 public enum LabelSheetSize
 {
-    None = 0,
-    A4,
+    A4 = 1,
     A5,
     Letter,
 }

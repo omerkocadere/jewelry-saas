@@ -212,6 +212,17 @@
           inputStyleClass="w-full"
         />
 
+        <!-- Measurement Value Filter -->
+        <p-inputnumber
+          formControlName="measurementValue"
+          [placeholder]="t('productList.measurementValueFilter')"
+          [min]="0"
+          [maxFractionDigits]="2"
+          [useGrouping]="false"
+          [showClear]="true"
+          inputStyleClass="w-full"
+        />
+
         <!-- Created At Range Filter -->
         <p-datepicker
           [(ngModel)]="createdAtRange.model"
@@ -479,6 +490,14 @@
                 </div>
               </th>
             }
+            @if (isColVisible('measurementValue')) {
+              <th pSortableColumn="measurementValue" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnMeasurementValue') }}
+                  <p-sortIcon field="measurementValue" />
+                </div>
+              </th>
+            }
             @if (isColVisible('fixedCost')) {
               <th scope="col">
                 {{ t('productList.columnFixedCost') }}
@@ -531,7 +550,12 @@
               <th scope="col">{{ t('productList.columnSoldBy') }}</th>
             }
             @if (isColVisible('soldPrice')) {
-              <th scope="col">{{ t('productList.columnSoldPrice') }}</th>
+              <th pSortableColumn="soldPrice" scope="col">
+                <div class="flex items-center gap-2">
+                  {{ t('productList.columnSoldPrice') }}
+                  <p-sortIcon field="soldPrice" />
+                </div>
+              </th>
             }
             @if (isColVisible('created')) {
               <th pSortableColumn="created" scope="col">
@@ -632,6 +656,9 @@
             }
             @if (isColVisible('netWeight')) {
               <td>{{ product.netWeight | number: '1.2-2' }}</td>
+            }
+            @if (isColVisible('measurementValue')) {
+              <td>{{ product.measurementValue ?? '—' }}</td>
             }
             @if (isColVisible('fixedCost')) {
               <td>

@@ -23,6 +23,7 @@ public sealed record GetProductsExportQuery : IQuery<byte[]>, ITenantScoped, IPr
     public DateTimeOffset? SoldBefore { get; init; }
     public decimal? SoldPriceMin { get; init; }
     public decimal? SoldPriceMax { get; init; }
+    public decimal? MeasurementValue { get; init; }
     public ExportFormat? Format { get; init; }
     public DateTimeOffset? CreatedAfter { get; init; }
     public DateTimeOffset? CreatedBefore { get; init; }
@@ -96,30 +97,7 @@ internal sealed class GetProductsExportQueryHandler(
             .OrderBy("Created desc")
             .Take(ExportLimit)
             .AsNoTracking()
-            .Select(p => new ProductExportRow
-            {
-                Code = p.Code,
-                ShortCode = p.ShortCode,
-                ProductName = p.ProductName,
-                Description = p.Description,
-                CategoryName = p.Category != null ? p.Category.Name : string.Empty,
-                State = p.State.ToString(),
-                PricingMode = p.PricingMode.ToString(),
-                MetalType = p.PricingMode == PricingMode.GramBased ? p.MetalType.ToString() : null,
-                Purity = p.Purity != Karat.None ? p.Purity.ToString() : null,
-                GrossWeight = p.GrossWeight,
-                NetWeight = p.NetWeight,
-                IsPublic = p.IsPublic,
-                StoreName = p.Store != null ? p.Store.Name : null,
-                SoldAt = p.SoldAt,
-                SoldPrice = p.SoldPrice,
-                SoldCurrencyCode = p.SoldCurrencyCode != DisplayCurrency.None ? p.SoldCurrencyCode.ToString() : null,
-                SoldByUserFullName = p.SoldByUserFullName,
-                Created = p.Created,
-                CreatedBy = p.CreatedBy,
-                LastModified = p.LastModified,
-                LastModifiedBy = p.LastModifiedBy,
-            });
+            .ProjectToType<ProductExportRow>();
 
     private (string, Func<ProductExportRow, object?>)[] BuildColumns()
     {
@@ -141,6 +119,7 @@ internal sealed class GetProductsExportQueryHandler(
             (localizer["Export.Purity"], r => r.Purity),
             (localizer["Export.GrossWeight"], r => r.GrossWeight),
             (localizer["Export.NetWeight"], r => r.NetWeight),
+            (localizer["Export.MeasurementValue"], r => r.MeasurementValue),
             (localizer["Export.IsPublic"], r => r.IsPublic ? localizer["Export.Yes"] : localizer["Export.No"]),
             (localizer["Export.Store"], r => r.StoreName),
             (localizer["Export.SoldAt"], r => r.SoldAt),
@@ -163,13 +142,14 @@ internal sealed class ProductExportRow : IAuditUserNames
     public string? ShortCode { get; init; }
     public string? ProductName { get; init; }
     public string? Description { get; init; }
-    public string CategoryName { get; init; } = string.Empty;
+    public string? CategoryName { get; init; }
     public string State { get; init; } = string.Empty;
     public string PricingMode { get; init; } = string.Empty;
     public string? MetalType { get; init; }
     public string? Purity { get; init; }
     public decimal? GrossWeight { get; init; }
     public decimal? NetWeight { get; init; }
+    public decimal? MeasurementValue { get; init; }
     public bool IsPublic { get; init; }
     public string? StoreName { get; init; }
     public DateTimeOffset? SoldAt { get; init; }

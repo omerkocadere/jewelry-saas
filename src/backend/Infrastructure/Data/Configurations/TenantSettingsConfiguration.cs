@@ -15,13 +15,6 @@ public sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Tenan
         // making it impossible to INSERT AllowPublicProducts = false.
         // C# initializer (= true) handles the default.
 
-        // PreferredCurrency (None=0, TRY=1, USD=2, EUR=3)
-        // HasSentinel(None) required because CLR default (None) differs from SQL default (TRY).
-        builder
-            .Property(s => s.PreferredCurrency)
-            .HasDefaultValue(DisplayCurrency.TRY)
-            .HasSentinel(DisplayCurrency.None);
-
         // Tenant-custom ZPL template — unbounded length, stored as nvarchar(max).
         builder.Property(s => s.LabelZplTemplate).HasColumnType("nvarchar(max)");
 
