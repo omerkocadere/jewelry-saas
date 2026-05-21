@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Products.GenerateProductLabelsPdf;
 public sealed record GenerateProductLabelsPdfCommand(
     int[] ProductIds,
     LabelType LabelType = LabelType.Flag,
-    LabelSheetSize SheetSize = LabelSheetSize.None
+    LabelSheetSize? SheetSize = null
 ) : ICommand<byte[]>, ITenantScoped;
 
 internal sealed class GenerateProductLabelsPdfCommandHandler(

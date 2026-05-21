@@ -452,10 +452,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("FixedCostCurrency")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<int?>("FixedCostCurrency")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 2)
@@ -516,10 +514,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("SoldByUserId")
                         .HasColumnType("int");
 
-                    b.Property<int>("SoldCurrencyCode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                    b.Property<int?>("SoldCurrencyCode")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("SoldPrice")
                         .HasPrecision(18, 2)
@@ -1039,9 +1035,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("PreferredCurrency")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");

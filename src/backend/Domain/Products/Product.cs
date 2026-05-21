@@ -71,9 +71,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated.
     /// Selected by the user at creation or update time; defaults to the tenant's preferred currency when not provided.
-    /// <see cref="DisplayCurrency.None"/> when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
+    /// <c>null</c> when <see cref="PricingMode"/> is <see cref="PricingMode.GramBased"/>.
     /// </summary>
-    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? FixedCostCurrency { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed cost as a value object, guaranteeing that cost and currency
@@ -83,14 +83,11 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public FixedCostInfo? FixedCostInfo
     {
-        get =>
-            FixedCost.HasValue && FixedCostCurrency != DisplayCurrency.None
-                ? new(FixedCost.Value, FixedCostCurrency)
-                : null;
+        get => FixedCost.HasValue && FixedCostCurrency.HasValue ? new(FixedCost.Value, FixedCostCurrency.Value) : null;
         set
         {
             FixedCost = value?.Cost;
-            FixedCostCurrency = value?.Currency ?? DisplayCurrency.None;
+            FixedCostCurrency = value?.Currency;
         }
     }
 
@@ -140,7 +137,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     // sale so the historical record survives later renames or user deletion.
     // ============================================================
     public decimal? SoldPrice { get; set; }
-    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? SoldCurrencyCode { get; set; }
     public DateTimeOffset? SoldAt { get; set; }
 
     /// <summary>

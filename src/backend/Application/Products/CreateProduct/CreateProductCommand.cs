@@ -224,7 +224,7 @@ internal sealed partial class CreateProductCommandHandler(
         else
         {
             product.SoldPrice = null;
-            product.SoldCurrencyCode = DisplayCurrency.None;
+            product.SoldCurrencyCode = null;
             product.SoldAt = null;
             product.SoldByUserId = null;
             product.SoldByUserFullName = null;

@@ -36,8 +36,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // FixedCost: cost basis in FixedCostCurrency (maliyet fiyatı); null in weight-based (GramBased) mode
         builder.Property(p => p.FixedCost).HasPrecision(18, 2);
 
-        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; DisplayCurrency.None (0) in GramBased mode
-        builder.Property(p => p.FixedCostCurrency).HasDefaultValue(DisplayCurrency.None);
+        // FixedCostCurrency: currency of FixedCost, copied from tenant at creation; null in GramBased mode
+        builder.Property(p => p.FixedCostCurrency).IsRequired(false);
 
         // FixedCostInfo is a computed domain property backed by FixedCost + FixedCostCurrency — not a column.
         builder.Ignore(p => p.FixedCostInfo);
@@ -129,7 +129,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // and the "filter by seller" UI in the product list.
         // ============================================================
         builder.Property(p => p.SoldPrice).HasPrecision(18, 2);
-        builder.Property(p => p.SoldCurrencyCode).HasDefaultValue(DisplayCurrency.None);
+        builder.Property(p => p.SoldCurrencyCode).IsRequired(false);
         builder.Property(p => p.SoldByUserFullName).HasMaxLength(200);
 
         // FK to ApplicationUser. SetNull on delete: a user removal must not orphan the sale record;

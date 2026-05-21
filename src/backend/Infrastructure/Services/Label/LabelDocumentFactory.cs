@@ -141,12 +141,6 @@ public static class LabelDocumentFactory
         IReadOnlyList<byte[]> qrCodes
     )
     {
-        if (sheetSize == LabelSheetSize.None)
-            throw new ArgumentOutOfRangeException(
-                nameof(sheetSize),
-                sheetSize,
-                "LabelSheetSize.None is not valid for sheet layout."
-            );
         ArgumentNullException.ThrowIfNull(products);
         ArgumentNullException.ThrowIfNull(qrCodes);
         if (products.Length != qrCodes.Count)

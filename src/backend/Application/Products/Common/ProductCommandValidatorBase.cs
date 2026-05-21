@@ -76,8 +76,6 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                     .NotNull()
                     .IsInEnum()
                     .WithMessage(localizer[EnumInvalidKey])
-                    .Must(c => c != DisplayCurrency.None)
-                    .WithMessage(localizer["Validation.FixedCostCurrency.Required"])
                     .WithName(localizer["PropertyName.FixedCostCurrency"]);
             }
         );
@@ -121,8 +119,6 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                     .NotNull()
                     .IsInEnum()
                     .WithMessage(localizer[EnumInvalidKey])
-                    .Must(c => c != DisplayCurrency.None)
-                    .WithMessage(localizer["Validation.SoldCurrencyCode.Required"])
                     .WithName(localizer["PropertyName.SoldCurrencyCode"]);
             }
         );

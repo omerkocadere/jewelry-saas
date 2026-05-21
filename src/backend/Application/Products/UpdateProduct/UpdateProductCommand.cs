@@ -258,7 +258,7 @@ internal sealed class UpdateProductCommandHandler(
         {
             // Transitioning away from Sold — wipe all sale metadata.
             product.SoldPrice = null;
-            product.SoldCurrencyCode = DisplayCurrency.None;
+            product.SoldCurrencyCode = null;
             product.SoldAt = null;
             product.SoldByUserId = null;
             product.SoldByUserFullName = null;

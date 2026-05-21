@@ -18,7 +18,6 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
         RuleFor(x => x.PreferredCurrency)
             .IsInEnum()
             .WithMessage(localizer["Validation.Enum.Invalid"])
-            .Must(c => c != DisplayCurrency.None)
             .WithName(localizer["PropertyName.PreferredCurrency"]);
     }
 }

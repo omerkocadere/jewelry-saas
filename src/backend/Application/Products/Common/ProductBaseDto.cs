@@ -75,10 +75,10 @@ public abstract class ProductBaseDto
 
     /// <summary>
     /// Currency in which <see cref="FixedCost"/> is denominated (TRY, USD, or EUR).
-    /// <see cref="DisplayCurrency.None"/> for <see cref="PricingMode.GramBased"/> products.
-    /// <b>Confidential:</b> set to <see cref="DisplayCurrency.None"/> alongside <see cref="FixedCost"/> for non-owner callers.
+    /// <c>null</c> for <see cref="PricingMode.GramBased"/> products.
+    /// <b>Confidential:</b> nulled alongside <see cref="FixedCost"/> for non-owner callers.
     /// </summary>
-    public DisplayCurrency FixedCostCurrency { get; set; } = DisplayCurrency.None;
+    public DisplayCurrency? FixedCostCurrency { get; set; }
 
     /// <summary>
     /// Combines <see cref="FixedCost"/> and <see cref="FixedCostCurrency"/> into a single
@@ -88,7 +88,7 @@ public abstract class ProductBaseDto
     /// </summary>
     [JsonIgnore]
     internal FixedCostInfo? FixedCostInfo =>
-        FixedCost is { } cost && FixedCostCurrency != DisplayCurrency.None ? new(cost, FixedCostCurrency) : null;
+        FixedCost is { } cost && FixedCostCurrency.HasValue ? new(cost, FixedCostCurrency.Value) : null;
 
     /// <summary>Database FK to the product category.</summary>
     public int CategoryId { get; set; }
@@ -168,8 +168,8 @@ public abstract class ProductBaseDto
     /// <summary>Final sale price agreed at checkout. <c>null</c> until the product is sold.</summary>
     public decimal? SoldPrice { get; set; }
 
-    /// <summary>Currency in which <see cref="SoldPrice"/> is denominated.</summary>
-    public DisplayCurrency SoldCurrencyCode { get; set; } = DisplayCurrency.None;
+    /// <summary>Currency in which <see cref="SoldPrice"/> is denominated. <c>null</c> until the product is sold.</summary>
+    public DisplayCurrency? SoldCurrencyCode { get; set; }
 
     /// <summary>UTC timestamp when the product was marked as sold.</summary>
     public DateTimeOffset? SoldAt { get; set; }
