@@ -861,7 +861,6 @@ export class ProductFormDialog {
   }
 
   private handleSaveError(): void {
-    this.messageHelper.error(this.t('productForm.saveError'));
     this.stopProcessingSimulation();
     this.resetUploadState();
   }
