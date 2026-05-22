@@ -130,6 +130,9 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
             () =>
                 RuleFor(x => x.MeasurementValue!.Value)
                     .GreaterThanOrEqualTo(0m)
+                    // 999.99 is the ceiling imposed by the DB column precision decimal(5,2)
+                    .LessThanOrEqualTo(999.99m)
+                    .WithMessage(localizer["Validation.Product.MeasurementValue.Range"])
                     .WithName(localizer["PropertyName.MeasurementValue"])
         );
     }

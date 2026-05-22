@@ -183,6 +183,7 @@
   "Validation.Password.MinLength": "Password must be at least {0} characters.",
   "Validation.Product.State.Invalid": "Invalid product status.",
   "Validation.Product.Workmanship.Range": "Workmanship must be between 0 and 0.999.",
+  "Validation.Product.MeasurementValue.Range": "Measurement value must be between 0 and 999.99.",
   "Validation.Product.NetWeight.ExceedsGrossWeight": "Net weight cannot exceed gross weight.",
   "Validation.Product.Images.MaxCount": "A product can have at most {0} images.",
   "Validation.Product.Image.MaxSize": "Image size must be at most {0}MB.",
