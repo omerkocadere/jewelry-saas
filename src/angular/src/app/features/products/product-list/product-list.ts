@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   API_BASE_URL,
@@ -151,8 +151,8 @@ export class ProductListComponent {
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
-    productCode: [null],
-    productName: [null as string | null],
+    productCode: [null, [Validators.maxLength(20)]],
+    productName: [null as string | null, [Validators.maxLength(200)]],
     categoryId: [null as number | null],
     state: [null as ProductState | null],
     isPublic: [null as boolean | null],
@@ -162,9 +162,9 @@ export class ProductListComponent {
     metalType: [null as MetalType | null],
     soldByUserIds: new FormControl<number[] | null>(null),
     soldAtRange: new FormControl<Date[] | null>(null),
-    soldPriceMin: [null as number | null],
-    soldPriceMax: [null as number | null],
-    measurementValue: [null as number | null],
+    soldPriceMin: [null as number | null, [Validators.max(9999999.99)]],
+    soldPriceMax: [null as number | null, [Validators.max(9999999.99)]],
+    measurementValue: [null as number | null, [Validators.max(999.99)]],
     createdAtRange: new FormControl<Date[] | null>(null),
     lastModifiedAtRange: new FormControl<Date[] | null>(null),
     createdByUserIds: new FormControl<number[] | null>(null),
