@@ -527,6 +527,7 @@ export interface IProductsClient {
     deleteProduct(id: number): Observable<void>;
     /**
      * Get products in trash
+     * @param productCode (optional) 
      * @param storeId (optional) 
      * @param tenantId (optional) 
      * @param createdAfter (optional) 
@@ -541,7 +542,7 @@ export interface IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, productCode?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
+    getDeletedProducts(productCode?: string | undefined, storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfDeletedProductDto>;
     /**
      * Restore product from trash
      * @return No Content
@@ -1359,6 +1360,7 @@ export class ProductsClient implements IProductsClient {
 
     /**
      * Get products in trash
+     * @param productCode (optional) 
      * @param storeId (optional) 
      * @param tenantId (optional) 
      * @param createdAfter (optional) 
@@ -1373,8 +1375,12 @@ export class ProductsClient implements IProductsClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getDeletedProducts(storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, productCode?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
+    getDeletedProducts(productCode?: string | undefined, storeId?: number | undefined, tenantId?: number | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfDeletedProductDto> {
         let url_ = this.baseUrl + "/api/Products/trash?";
+        if (productCode === null)
+            throw new globalThis.Error("The parameter 'productCode' cannot be null.");
+        else if (productCode !== undefined)
+            url_ += "ProductCode=" + encodeURIComponent("" + productCode) + "&";
         if (storeId === null)
             throw new globalThis.Error("The parameter 'storeId' cannot be null.");
         else if (storeId !== undefined)
