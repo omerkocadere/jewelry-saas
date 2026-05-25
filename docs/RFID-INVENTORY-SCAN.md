@@ -1,0 +1,252 @@
+# RFID Inventory Scan — Reference
+
+> This doc is a high-level map. **All schema, entity, DTO, SP, and column details live in the source files** linked below. Do not duplicate them here.
+
+---
+
+## Architecture
+
+```
+RFID Device ──(SQL)──▶ SQL Server ──(EF Core)──▶ .NET API ──(HTTP)──▶ Angular SPA
+```
+
+The `RFID_*` stored procedures are invoked directly by the RFID hardware over SQL. Only the `InventoryStocks` aggregate is exposed over HTTP for the Angular SPA.
+
+---
+
+## Scan Lifecycle
+
+A scan has two distinct phases separated by the physical act of reading tags.
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│  PHASE 1 — SCAN OPEN                                                             │
+│                                                                                  │
+│  Operator                RFID Device               SQL Server                   │
+│  ──────────              ───────────               ──────────                   │
+│  Select store &                                                                  │
+│  tap "Start"   ────────▶ RFID_GetProductSnapshot(@TenantId, @StoreId)           │
+│                                    │                                             │
+│                                    │  1. INSERT InventoryStocks row              │
+│                                    │  2. INSERT Kind=1 (Stock) snapshots         │
+│                                    │     for every Active product in store        │
+│                                    │  3. SET StockAtCount = rows inserted         │
+│                                    │                                             │
+│                          ◀─────────┘  Result 1: InventoryStockId                │
+│                                        Result 2: product list                    │
+│                                                  (Code, ProductId, EPC,          │
+│                                                   NetWeight, IsInStock=1)        │
+└──────────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                          Operator walks the store
+                          and reads all RFID tags
+                          (seconds → minutes)
+                                    │
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│  PHASE 2 — SCAN CLOSE                                                            │
+│                                                                                  │
+│  RFID Device                                      SQL Server                    │
+│  ───────────                                      ──────────                    │
+│  RFID_InsInventoryStock(@id, @tagsJson) ────────▶                               │
+│                                                    1. Resolve EPCs → ProductIds  │
+│                                                       (INSERT InventoryStockDetails) │
+│                                                    2. INSERT Kind=2 (Surplus)   │
+│                                                       snapshots for products     │
+│                                                       scanned but NOT in Stock   │
+│                                                       (captures live Store+State) │
+│                                                    3. UPDATE counts in one pass  │
+│                                                       (Found, Missing, Surplus,  │
+│                                                        TagsScanned, UnknownTags) │
+│                          (no result set)          ◀──────────────────────────── │
+└──────────────────────────────────────────────────────────────────────────────────┘
+                                    │
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│  PHASE 3 — REVIEW (Angular SPA)                                                  │
+│                                                                                  │
+│  Operator opens /inventory/:id                                                   │
+│  GET api/InventoryStocks/:id          → InventoryStockSummaryDto                │
+│  GET api/InventoryStocks/:id/products → PaginatedList<InventoryProductDto>       │
+│    ?type=Found|Missing|Surplus                                                   │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Why two result sets from `RFID_GetProductSnapshot`?
+
+Result 1 gives the device the `InventoryStockId` it must pass back to `RFID_InsInventoryStock`.
+Result 2 gives the device the product list it uses to cross-reference against scanned EPCs on-device.
+
+**`IsInStock` in Result 2 is always `1`.** The snapshot only contains `State = Active` products, so every row is by definition "in stock" at scan-open. The column exists solely because the device firmware expects it at this position in the result-set shape — its value will never be `0`.
+
+---
+
+## Source of Truth
+
+| Concern           | File                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored procedures | [`src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql`](../src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql)                                                                                                                                                                                                                                                                               |
+| Entities          | [`InventoryStock`](../src/backend/Domain/InventoryStocks/InventoryStock.cs) · [`InventoryStockDetail`](../src/backend/Domain/InventoryStocks/InventoryStockDetail.cs) · [`InventoryStockProductSnapshot`](../src/backend/Domain/InventoryStocks/InventoryStockProductSnapshot.cs)                                                                                                                   |
+| EF configurations | [`InventoryStockConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockConfiguration.cs) · [`InventoryStockDetailConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockDetailConfiguration.cs) · [`InventoryStockProductSnapshotConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockProductSnapshotConfiguration.cs) |
+| DTOs              | [`InventoryStockSummaryDto`](../src/backend/Application/InventoryStocks/Common/InventoryStockSummaryDto.cs) · [`InventoryProductDto`](../src/backend/Application/InventoryStocks/Common/InventoryProductDto.cs)                                                                                                                                                                                 |
+| Endpoints         | [`Api/Endpoints/InventoryStocks.cs`](../src/backend/Api/Endpoints/InventoryStocks.cs)                                                                                                                                                                                                                                                                                                       |
+| Frontend          | [`src/angular/src/app/features/inventory/`](../angular/src/app/features/inventory/)                                                                                                                                                                                                                                                                                                         |
+
+---
+
+## Stored Procedures
+
+| SP                        | Purpose                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RFID_GetUsers`           | Operator login on the device — returns active users for a tenant.                                                                                          |
+| `RFID_GetStores`          | Store selection on the device — returns active stores for a tenant.                                                                                        |
+| `RFID_GetProductSnapshot` | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags. |
+| `RFID_GetProducts`        | Legacy device-defined SP. Returns full product list (TenantId/StoreId hardcoded).                                                                          |
+| `RFID_InsInventoryStock`  | Legacy device-defined SP. Closes a scan session: resolves scanned barcodes, populates details, computes counts.                                            |
+
+> Signatures are device-defined — never change parameter names, order, or types.
+
+---
+
+## Count Semantics
+
+`InventoryStocks` aggregates are computed once at scan close in `RFID_InsInventoryStock`:
+
+| Field                        | Meaning                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StockAtCount`               | Active products in the snapshot at scan-open (`Products.State = Active`)                                                                   |
+| `TagsScanned`                | Total `InventoryStockDetails` rows where `ProductId IS NOT NULL` (resolved tag reads)                                                      |
+| `UnknownTags`                | Total `InventoryStockDetails` rows where `ProductId IS NULL` (tags that did not resolve to a product)                                      |
+| `FoundCount`                 | Snapshot rows with `Kind = Stock` whose `ProductId` was scanned                                                                            |
+| `MissingCount`               | Snapshot rows with `Kind = Stock` whose `ProductId` was **not** scanned                                                                    |
+| `SurplusCount`               | Snapshot rows with `Kind = Surplus` (scanned product not in opening snapshot)                                                              |
+| `MatchPercentage` (DTO only) | `FoundCount / StockAtCount × 100`, capped at 100 (1 decimal); `0` when `StockAtCount = 0` — computed expression-bodied property on the DTO |
+
+### `InventoryStockProductSnapshot` is the single source of truth
+
+Every scan persists **two flavors** of snapshot rows, distinguished by the `Kind` column ([`SnapshotKind`](../src/backend/Domain/InventoryStocks/SnapshotKind.cs)):
+
+| `Kind`    | When written                                                                                               | Captures                                                                                                                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Stock`   | At scan-open by `RFID_GetProductSnapshot` for every active product of the scanned store.                   | Frozen product attributes at scan-open. `State` is always `Active`. `StoreId` / `StoreName` reflect scan-time store.                                                                                                     |
+| `Surplus` | At scan-close by `RFID_InsInventoryStock` for every scanned product **not already** in the Stock snapshot. | **Live** product attributes at scan-close — `StoreId`, `StoreName`, and `State` reflect the current value of the product, so a Surplus row can show e.g. `State = Sold` or a different store than the one being counted. |
+
+The primary key is `(InventoryStockId, ProductId)`; this stays unique because Surplus is only inserted for products absent from Stock. Snapshot rows carry `TenantId` for direct EF tenant filtering (no parent join needed) and an automatic `IX_InventoryStockProductSnapshots_TenantId` is created by convention. An additional composite index `(InventoryStockId, Kind)` accelerates the per-bucket queries.
+
+### Why does `Kind` exist?
+
+A single table (`InventoryStockProductSnapshots`) serves two purposes, separated by the `Kind` discriminator:
+
+| `Kind`        | Written by                             | Meaning                                                                                                                                 |
+| ------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `1 — Stock`   | `RFID_GetProductSnapshot` at scan-open | "These products were Active in this store when the scan started" — frozen baseline                                                      |
+| `2 — Surplus` | `RFID_InsInventoryStock` at scan-close | "This EPC was physically read but was **not in the baseline**" — surplus (e.g. transferred to another store, already Sold, still Draft) |
+
+The statistics are built directly on top of this split:
+
+```
+Found   =  Kind=1  ∩  ProductId appears in scanned details
+Missing =  Kind=1  ∩  ProductId does NOT appear in scanned details
+Surplus =  Kind=2  (by definition absent from baseline)
+```
+
+The Surplus row's extra value is that it captures the product's **current** `StoreId`, `StoreName`, and `State` at scan-close time — so six months later when reviewing the report you can still see "this surplus product is currently `Sold` and registered in store X". That context is not available from Kind=1 rows because Kind=1 only holds products that were already in that store's baseline.
+
+### Worked example — what the tables look like after a scan
+
+```
+SCAN OPEN  ─  RFID_GetProductSnapshot (store "Merkez", 3 active products)
+──────────────────────────────────────────────────────────────────────────
+InventoryStocks: Id=42, StoreId=1, StockAtCount=3
+
+InventoryStockProductSnapshots (Kind = 1 ▸ Stock):
+  (42, P-101, Kind=Stock, State=Active,  Store="Merkez")   ← frozen baseline
+  (42, P-102, Kind=Stock, State=Active,  Store="Merkez")
+  (42, P-103, Kind=Stock, State=Active,  Store="Merkez")
+
+       │
+       │  Operator physically reads tags with the handheld reader
+       │  Tags found in the store: P-101, P-102, P-999, P-555
+       ▼
+
+SCAN CLOSE  ─  RFID_InsInventoryStock
+──────────────────────────────────────────────────────────────────────────
+InventoryStockDetails (one row per unique EPC):
+  (42, ProductId=101)   resolved ✓
+  (42, ProductId=102)   resolved ✓
+  (42, ProductId=999)   resolved ✓  ← product exists but was NOT in opening snapshot
+  (42, ProductId=555)   resolved ✓  ← same
+
+InventoryStockProductSnapshots — NEW rows added (Kind = 2 ▸ Surplus):
+  (42, P-999, Kind=Surplus, State=Sold,  Store="Depo")    ← live state at close
+  (42, P-555, Kind=Surplus, State=Draft, Store="Merkez")  ← live state at close
+  ↑ P-103 is NOT in this set — it wasn't scanned (MissingCount)
+
+Final counts written to InventoryStocks:
+  TagsScanned  = 4   (all 4 EPCs resolved to a product)
+  UnknownTags  = 0   (no unresolvable EPCs)
+  FoundCount   = 2   (P-101, P-102 — in Stock AND scanned)
+  MissingCount = 1   (P-103 — in Stock but NOT scanned)
+  SurplusCount = 2   (P-999, P-555 — scanned but NOT in Stock)
+```
+
+Key insight: the Surplus snapshot captures the product's **live** `StoreId` and `State` at the moment of scan-close, not the opening store. So a Surplus row may legitimately show `State = Sold` or a completely different store — that is the intended signal: "this tag was here physically but this product no longer belongs here".
+
+`InventoryScanProductType` drives the `/products` endpoint:
+
+| Value     | Source set                                                                     |
+| --------- | ------------------------------------------------------------------------------ |
+| `Found`   | `Snapshots` where `Kind = Stock` AND `ProductId` ∈ scanned details             |
+| `Missing` | `Snapshots` where `Kind = Stock` AND `ProductId` ∉ scanned details             |
+| `Surplus` | `Snapshots` where `Kind = Surplus` (live store + state captured at scan-close) |
+
+Queries hit only `InventoryStockProductSnapshots` and `InventoryStockDetails` — no live join against `Products` is required, so Surplus rows remain stable even after the underlying product is moved, sold, or soft-deleted. The `/products` endpoint additionally accepts `storeId` and `state` filters which are intended for the Surplus tab.
+
+---
+
+## Known Limitation — Race Condition Between Scan-Open and Scan-Close
+
+There is no lock or isolation mechanism between the two SP phases. Because the scan window spans real time (operator physically walks the store), product state can change between `RFID_GetProductSnapshot` and `RFID_InsInventoryStock`:
+
+| Change during scan window                                               | Observed symptom                                                                                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product moved **into** the scanned store (or activated) after scan-open | Tag is read → product is absent from Stock snapshot → classified as **Surplus** even though it is now `Active` in this store                        |
+| Product moved **out of** the scanned store after scan-open              | Tag is still physically present → product IS in Stock snapshot → classified as **Found** even though it is digitally in another store at scan-close |
+
+**Impact:** low probability (scan sessions are typically seconds-to-minutes) and accepted as a known trade-off. No corrective action is planned.
+
+**If this is investigated in future:** the fix would be a soft-lock — set a `LockedByInventoryStockId` flag on the store or its products at scan-open, reject move/state-change commands while locked, and clear the flag at scan-close. This adds meaningful complexity and is not currently warranted.
+
+Code-level notes are in [`RFID_SPs.sql`](../src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql) (Stock snapshot INSERT comment) and [`InventoryStockProductSnapshot.cs`](../src/backend/Domain/InventoryStocks/InventoryStockProductSnapshot.cs) (`State` property XML doc).
+
+---
+
+## API Endpoints
+
+All require authentication. See [`Api/Endpoints/InventoryStocks.cs`](../src/backend/Api/Endpoints/InventoryStocks.cs) for the live signatures.
+
+| Method | Path                                | Returns                                    |
+| ------ | ----------------------------------- | ------------------------------------------ |
+| `GET`  | `api/InventoryStocks`               | `PaginatedList<InventoryStockSummaryDto>`  |
+| `GET`  | `api/InventoryStocks/{id}`          | `InventoryStockSummaryDto` / 404           |
+| `GET`  | `api/InventoryStocks/{id}/products` | `PaginatedList<InventoryProductDto>` / 404 |
+
+Sortable list fields: `created`, `storeName`. Default order: `Created desc`. Page size capped at 50.
+
+---
+
+## Frontend
+
+| Route            | Component                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `/inventory`     | [`inventory-scan-list`](../angular/src/app/features/inventory/inventory-scan-list/)     |
+| `/inventory/:id` | [`inventory-scan-report`](../angular/src/app/features/inventory/inventory-scan-report/) |
+
+**List:** `TableState<InventoryStockSummaryDto>` with `storeId` + `dateOn` filters. Row coloring — perfect (`StockAtCount = FoundCount`): green; missing: red; surplus: yellow. Match severity tag — ≥90 success, ≥70 warn, >0 danger, 0 secondary.
+
+**Report:** Seven summary cards (StockAt, TagsScanned, UnknownTags, Found, Missing, Surplus, Match %); Found/Missing/Surplus are clickable and switch the product-table source. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
+
+---
+
+## i18n Keys
+
+Backend: [`src/backend/Api/Resources/Localization/AppTranslations.{tr,en,de}.json`](../src/backend/Api/Resources/Localization/)
+Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular/public/assets/i18n/)
