@@ -36,9 +36,19 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                     .WithMessage(localizer["Validation.Purity.Invalid"])
                     .WithName(localizer["PropertyName.Purity"]);
 
-                RuleFor(x => x.GrossWeight).NotNull().GreaterThan(0).WithName(localizer["PropertyName.GrossWeight"]);
+                RuleFor(x => x.GrossWeight)
+                    .NotNull()
+                    .GreaterThan(0)
+                    .LessThanOrEqualTo(9_999_999.99m)
+                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", 9_999_999.99m))
+                    .WithName(localizer["PropertyName.GrossWeight"]);
 
-                RuleFor(x => x.NetWeight).NotNull().GreaterThan(0).WithName(localizer["PropertyName.NetWeight"]);
+                RuleFor(x => x.NetWeight)
+                    .NotNull()
+                    .GreaterThan(0)
+                    .LessThanOrEqualTo(9_999_999.99m)
+                    .WithMessage(localizer.Format("Validation.Product.Weight.Max", 9_999_999.99m))
+                    .WithName(localizer["PropertyName.NetWeight"]);
 
                 When(
                     x => x.GrossWeight.HasValue && x.NetWeight.HasValue,
@@ -70,7 +80,12 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
             x => x.PricingMode == PricingMode.FixedCost,
             () =>
             {
-                RuleFor(x => x.FixedCost).NotNull().GreaterThan(0.01m).WithName(localizer["PropertyName.FixedCost"]);
+                RuleFor(x => x.FixedCost)
+                    .NotNull()
+                    .GreaterThan(0.01m)
+                    .LessThanOrEqualTo(9_999_999.99m)
+                    .WithMessage(localizer.Format("Validation.FixedCost.Max", 9_999_999.99m))
+                    .WithName(localizer["PropertyName.FixedCost"]);
 
                 RuleFor(x => x.FixedCostCurrency)
                     .NotNull()
@@ -113,6 +128,8 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
                     .WithMessage(localizer["Validation.SoldPrice.Required"])
                     .GreaterThanOrEqualTo(0.01m)
                     .WithMessage(localizer["Validation.SoldPrice.Required"])
+                    .LessThanOrEqualTo(9_999_999.99m)
+                    .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
                     .WithName(localizer["PropertyName.SoldPrice"]);
 
                 RuleFor(x => x.SoldCurrencyCode)

@@ -222,13 +222,13 @@ export class ProductFormDialog {
       pricingMode: ['GramBased' as PricingMode, [Validators.required]],
       metalType: ['Gold' as MetalType, [Validators.required]],
       purity: [null as Karat | null, [Validators.required]],
-      grossWeight: [null as number | null, [Validators.required, Validators.min(0.001)]],
-      netWeight: [null as number | null, [Validators.required, Validators.min(0.001)]],
+      grossWeight: [null as number | null, [Validators.required, Validators.min(0.001), Validators.max(99999)]],
+      netWeight: [null as number | null, [Validators.required, Validators.min(0.001), Validators.max(99999)]],
       workmanship: [
         null as number | null,
         [Validators.required, Validators.min(0), Validators.max(999)],
       ],
-      fixedCost: [null as number | null, [Validators.min(0.001)]],
+      fixedCost: [null as number | null, [Validators.min(0.001), Validators.max(9999999.99)]],
       fixedCostCurrency: [null as DisplayCurrency | null],
       categoryId: [null as number | null, [Validators.required, Validators.min(1)]],
       storeId: [null as number | null, [Validators.required, Validators.min(1)]],
@@ -239,10 +239,10 @@ export class ProductFormDialog {
       productName: [null as string | null, [Validators.maxLength(200)]],
       description: [null as string | null, [Validators.maxLength(500)]],
       state: ['Draft' as ProductState, [Validators.required]],
-      soldPrice: [null as number | null],
+      soldPrice: [null as number | null, [Validators.max(9999999.99)]],
       soldCurrencyCode: [null as DisplayCurrency | null],
       isPublic: [false],
-      measurementValue: [null as number | null],
+      measurementValue: [null as number | null, [Validators.max(999.99)]],
     },
     { validators: netWeightExceedsGrossWeightValidator },
   );
@@ -387,7 +387,7 @@ export class ProductFormDialog {
           ctrl.grossWeight.clearValidators();
           ctrl.netWeight.clearValidators();
           ctrl.workmanship.clearValidators();
-          ctrl.fixedCost.setValidators([Validators.required, Validators.min(0.001)]);
+          ctrl.fixedCost.setValidators([Validators.required, Validators.min(0.001), Validators.max(9999999.99)]);
           ctrl.fixedCostCurrency.setValidators([Validators.required]);
           // Clear metal-rate field values so they are not sent to the backend
           ctrl.purity.setValue(null);
@@ -402,8 +402,8 @@ export class ProductFormDialog {
           }
         } else {
           ctrl.purity.setValidators([Validators.required]);
-          ctrl.grossWeight.setValidators([Validators.required, Validators.min(0.001)]);
-          ctrl.netWeight.setValidators([Validators.required, Validators.min(0.001)]);
+          ctrl.grossWeight.setValidators([Validators.required, Validators.min(0.001), Validators.max(99999)]);
+          ctrl.netWeight.setValidators([Validators.required, Validators.min(0.001), Validators.max(99999)]);
           ctrl.workmanship.setValidators([
             Validators.required,
             Validators.min(0),
@@ -431,7 +431,7 @@ export class ProductFormDialog {
       .subscribe((state) => {
         const ctrl = this.productForm.controls;
         if (state === 'Sold') {
-          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.01)]);
+          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.01), Validators.max(9999999.99)]);
           ctrl.soldCurrencyCode.setValidators([Validators.required]);
         } else {
           ctrl.soldPrice.clearValidators();

@@ -413,6 +413,7 @@
                   [minFractionDigits]="2"
                   [maxFractionDigits]="2"
                   [min]="0.001"
+                  [max]="9999999.99"
                   [step]="1"
                   class="w-full"
                 />
@@ -559,6 +560,7 @@
                   [minFractionDigits]="0"
                   [maxFractionDigits]="2"
                   [min]="0.01"
+                  [max]="9999999.99"
                   class="w-full"
                   appInputNumberLocale
                 />
@@ -577,6 +579,7 @@
             id="code"
             formControlName="code"
             class="w-full font-mono"
+            maxlength="20"
             [placeholder]="t('productForm.codePlaceholder')"
           />
           <label for="code"
@@ -615,7 +618,7 @@
 
     <!-- Product Name -->
     <p-floatlabel variant="on">
-      <input pInputText id="productName" formControlName="productName" class="w-full" />
+      <input pInputText id="productName" formControlName="productName" class="w-full" maxlength="200" />
       <label for="productName">{{ t('productForm.productName') }}</label>
     </p-floatlabel>
     <app-field-errors for="productName" [label]="t('productForm.productName')" />
@@ -628,6 +631,7 @@
         formControlName="description"
         rows="2"
         class="w-full"
+        maxlength="500"
       ></textarea>
       <label for="description">{{ t('productForm.description') }}</label>
     </p-floatlabel>

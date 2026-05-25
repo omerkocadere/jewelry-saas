@@ -6,7 +6,11 @@ public class MarkAsSoldCommandValidator : AbstractValidator<MarkAsSoldCommand>
     {
         RuleFor(x => x.Id).GreaterThan(0);
 
-        RuleFor(x => x.SalePrice).GreaterThan(0).WithMessage("Sale price must be greater than zero.");
+        RuleFor(x => x.SalePrice)
+            .GreaterThan(0)
+            .WithMessage("Sale price must be greater than zero.")
+            .LessThanOrEqualTo(9_999_999.99m)
+            .WithMessage("Sale price may not exceed 9,999,999.99.");
 
         RuleFor(x => x.CurrencyCode).IsInEnum().WithMessage("A valid currency must be supplied for the sale.");
     }

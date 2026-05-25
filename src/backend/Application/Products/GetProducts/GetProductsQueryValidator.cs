@@ -20,10 +20,34 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
             .MinimumLength(2)
             .WithMessage(localizer.Format("Validation.Code.MinLength", 2))
             .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
-            .MaximumLength(100)
-            .WithMessage(localizer.Format("Validation.Code.MaxLength", 100))
+            .MaximumLength(20)
+            .WithMessage(localizer.Format("Validation.Code.MaxLength", 20))
             .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
             .WithName(localizer["PropertyName.Code"]);
+
+        RuleFor(x => x.ProductName)
+            .MaximumLength(200)
+            .WithMessage(localizer.Format("Validation.ProductName.MaxLength", 200))
+            .When(x => !string.IsNullOrWhiteSpace(x.ProductName))
+            .WithName(localizer["PropertyName.ProductName"]);
+
+        RuleFor(x => x.SoldPriceMin)
+            .LessThanOrEqualTo(9_999_999.99m)
+            .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
+            .When(x => x.SoldPriceMin.HasValue)
+            .WithName(localizer["PropertyName.SoldPrice"]);
+
+        RuleFor(x => x.SoldPriceMax)
+            .LessThanOrEqualTo(9_999_999.99m)
+            .WithMessage(localizer.Format("Validation.SoldPrice.Max", 9_999_999.99m))
+            .When(x => x.SoldPriceMax.HasValue)
+            .WithName(localizer["PropertyName.SoldPrice"]);
+
+        RuleFor(x => x.MeasurementValue)
+            .InclusiveBetween(0m, 999.99m)
+            .WithMessage(localizer["Validation.Product.MeasurementValue.Range"])
+            .When(x => x.MeasurementValue.HasValue)
+            .WithName(localizer["PropertyName.MeasurementValue"]);
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0)
