@@ -18,6 +18,7 @@ public sealed record GetDeletedProductsQuery
         IQuery<PaginatedList<DeletedProductDto>>,
         IProductAuditFilter
 {
+    public string? ProductCode { get; init; }
     public int? StoreId { get; init; }
     public int? TenantId { get; init; }
     public DateTimeOffset? CreatedAfter { get; init; }
@@ -53,7 +54,7 @@ internal sealed class GetDeletedProductsQueryHandler(
             .Include(p => p.Images)
             .OnlyTrashed()
             .Where(p => p.TrashedAt.HasValue && p.TrashedAt.Value > cutoffDate)
-            .WhereIf(request.SearchTerm, p => p.Code.Contains(request.SearchTerm!))
+            .WhereIf(request.ProductCode, p => p.Code.Contains(request.ProductCode!))
             .ApplyAuditFilters(request)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(p => new DeletedProductDto

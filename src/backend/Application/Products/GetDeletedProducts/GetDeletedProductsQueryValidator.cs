@@ -4,11 +4,11 @@ public class GetDeletedProductsQueryValidator : AbstractValidator<GetDeletedProd
 {
     public GetDeletedProductsQueryValidator(ILocalizer localizer)
     {
-        // SearchTerm: min 2 chars (avoid noise), max 20 (matches Code column DB constraint)
-        RuleFor(x => x.SearchTerm)
+        // ProductCode: min 2 chars (avoid noise), max 20 (matches Code column DB constraint)
+        RuleFor(x => x.ProductCode)
             .MinimumLength(2)
             .MaximumLength(20)
-            .When(x => !string.IsNullOrWhiteSpace(x.SearchTerm))
-            .WithName(localizer["PropertyName.SearchTerm"]);
+            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode))
+            .WithName(localizer["PropertyName.Code"]);
     }
 }

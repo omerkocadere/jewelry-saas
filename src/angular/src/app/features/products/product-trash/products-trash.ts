@@ -87,7 +87,7 @@ export class ProductTrashComponent implements OnInit {
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
-    searchTerm: [null as string | null, Validators.maxLength(20)],
+    productCode: [null as string | null, Validators.maxLength(20)],
     storeId: [null as number | null],
     tenantId: [null as number | null],
     createdAtRange: new FormControl<Date[] | null>(null),
@@ -152,7 +152,7 @@ export class ProductTrashComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.trashTable.withFilter(this.filterForm).connectSource((f, args) => {
+    this.trashTable.withFilter(this.filterForm, { searchFieldName: 'productCode' }).connectSource((f, args) => {
       const created = DateRangeBinding.formatPair(f.createdAtRange);
       const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
