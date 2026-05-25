@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   BulkPermanentDeleteProductsCommand,
@@ -87,7 +87,7 @@ export class ProductTrashComponent implements OnInit {
   protected readonly t = injectT();
 
   readonly filterForm = this.fb.group({
-    searchTerm: [null],
+    searchTerm: [null as string | null, Validators.maxLength(20)],
     storeId: [null as number | null],
     tenantId: [null as number | null],
     createdAtRange: new FormControl<Date[] | null>(null),
