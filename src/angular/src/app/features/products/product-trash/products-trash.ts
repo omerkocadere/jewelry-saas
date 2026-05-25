@@ -1,7 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   BulkPermanentDeleteProductsCommand,
@@ -152,22 +158,25 @@ export class ProductTrashComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.trashTable.withFilter(this.filterForm, { searchFieldName: 'productCode' }).connectSource((f, args) => {
-      const created = DateRangeBinding.formatPair(f.createdAtRange);
-      const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+    this.trashTable
+      .withFilter(this.filterForm, { searchFieldName: 'productCode' })
+      .connectSource((f, args) => {
+        const created = DateRangeBinding.formatPair(f.createdAtRange);
+        const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
-      return this.api.getDeletedProducts(
-        f.storeId,
-        f.tenantId,
-        created?.after,
-        created?.before,
-        f.createdByUserIds,
-        lm?.after,
-        lm?.before,
-        f.lastModifiedByUserIds,
-        ...args,
-      );
-    });
+        return this.api.getDeletedProducts(
+          f.productCode ?? undefined,
+          f.storeId ?? undefined,
+          f.tenantId ?? undefined,
+          created?.after,
+          created?.before,
+          f.createdByUserIds ?? undefined,
+          lm?.after,
+          lm?.before,
+          f.lastModifiedByUserIds ?? undefined,
+          ...args,
+        );
+      });
   }
 
   openDetail(product: DeletedProductDto): void {
