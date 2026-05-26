@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { ImpersonationClient } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
 import { Observable, map, switchMap, tap } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthManager } from './auth-manager';
 
 /**
  * Impersonation Service — Cookie + Claim based, backend-driven state
@@ -23,9 +23,9 @@ import { AuthService } from './auth.service';
 @Injectable({
   providedIn: 'root',
 })
-export class ImpersonationService {
+export class ImpersonationManager {
   private readonly apiClient = inject(ImpersonationClient);
-  private readonly authService = inject(AuthService);
+  private readonly auth = inject(AuthManager);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
 
@@ -39,9 +39,9 @@ export class ImpersonationService {
    */
   impersonate(userId: number): Observable<void> {
     return this.apiClient.impersonateUser(userId).pipe(
-      switchMap(() => this.authService.fetchCurrentUserProfile()),
+      switchMap(() => this.auth.fetchCurrentUserProfile()),
       tap(() => {
-        this.authService.broadcastSessionUpdate();
+        this.auth.broadcastSessionUpdate();
         this.router.navigate(['/']);
       }),
       map(() => void 0),
@@ -56,14 +56,14 @@ export class ImpersonationService {
   exitImpersonation(): void {
     this.apiClient
       .exitImpersonation()
-      .pipe(switchMap(() => this.authService.fetchCurrentUserProfile()))
+      .pipe(switchMap(() => this.auth.fetchCurrentUserProfile()))
       .subscribe({
         next: () => {
-          this.authService.broadcastSessionUpdate();
+          this.auth.broadcastSessionUpdate();
           this.router.navigate(['/platform/tenants']);
         },
         error: () => {
-          this.authService.logout();
+          this.auth.logout();
         },
       });
   }

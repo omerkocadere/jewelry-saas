@@ -7,7 +7,7 @@ import {
 import { inject, isDevMode } from '@angular/core';
 import { from, throwError } from 'rxjs';
 import { catchError, finalize, mergeMap, tap } from 'rxjs/operators';
-import { ApiErrorHandlerService } from './api-error-handler-service';
+import { ApiErrorHandler } from './api-error-handler';
 import { DevLogger, generateRequestId, parseErrorBody } from './http-utils';
 
 // Context Token
@@ -15,7 +15,7 @@ export const SUPPRESS_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   // Dependencies
-  const errorHandler = inject(ApiErrorHandlerService);
+  const errorHandler = inject(ApiErrorHandler);
 
   // Setup Request State
   const startTime = Date.now();

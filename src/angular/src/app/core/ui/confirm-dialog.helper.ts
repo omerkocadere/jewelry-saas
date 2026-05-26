@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { LanguageService, injectT } from '@core/i18n';
+import { LanguageManager, injectT } from '@core/i18n';
 import { PrimeNGButtonSeverity, PrimeNGDecorativeLineSeverity } from '@shared/types/primeng.types';
 import { Observable, finalize, take } from 'rxjs';
 import { ToastHelper } from './toast.helper';
@@ -47,7 +47,7 @@ interface ConfirmBasicOptions {
 export class ConfirmDialogHelper {
   // ============ INJECTIONS ============
   private readonly toastHelper = inject(ToastHelper);
-  private readonly languageService = inject(LanguageService);
+  private readonly language = inject(LanguageManager);
   readonly #t = injectT();
 
   // ============ PRIVATE STATE ============
@@ -69,7 +69,7 @@ export class ConfirmDialogHelper {
     return (
       this.#confirmPhraseInput()
         .trim()
-        .localeCompare(phrase, this.languageService.currentLang(), { sensitivity: 'accent' }) === 0
+        .localeCompare(phrase, this.language.currentLang(), { sensitivity: 'accent' }) === 0
     );
   });
 

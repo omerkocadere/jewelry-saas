@@ -15,7 +15,7 @@ import { isNavItemExpanded, NAV_ACTIVE_CLASS, NavMenuItem } from './menu-items';
   // instead of being wrapped by an extra DOM node.
   host: { class: 'contents' },
 })
-export class DesktopNavMenuComponent {
+export class DesktopNavMenu {
   readonly menuItems = input.required<NavMenuItem[]>();
   readonly expandedItems = input<Set<string>>(new Set());
   readonly sidebarCollapsed = input<boolean>(false);

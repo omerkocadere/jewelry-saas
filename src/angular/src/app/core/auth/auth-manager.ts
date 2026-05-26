@@ -6,7 +6,7 @@ import {
   UserProfileDto,
   UsersClient,
 } from '@core/api/api-client';
-import { LanguageService } from '@core/i18n';
+import { LanguageManager } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
 import { CrossTabAuthChannel } from './cross-tab-auth.channel';
@@ -22,12 +22,12 @@ import { CrossTabAuthChannel } from './cross-tab-auth.channel';
 @Injectable({
   providedIn: 'root',
 })
-export class AuthService {
+export class AuthManager {
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   private readonly subscriptionStore = inject(SubscriptionStore);
-  private readonly languageService = inject(LanguageService);
+  private readonly language = inject(LanguageManager);
   private readonly crossTab = inject(CrossTabAuthChannel);
 
   /**
@@ -114,7 +114,7 @@ export class AuthService {
       tap((profile) => {
         this.sessionStore.setUser(profile);
         this.sessionStore.setRoles(profile.roles);
-        this.languageService.syncFromProfile(profile.preferredLanguage);
+        this.language.syncFromProfile(profile.preferredLanguage);
         // SuperAdmin has no tenant, so the backend never sends subscription headers.
         // Without this, the store stays at the default PaymentOnly state.
         if (this.sessionStore.isSuperAdmin()) {

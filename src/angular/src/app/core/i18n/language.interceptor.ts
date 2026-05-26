@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { LanguageService } from './language.service';
+import { LanguageManager } from './language-manager';
 
 /**
  * Attaches an `Accept-Language` header to every outgoing HTTP request.
@@ -15,7 +15,7 @@ import { LanguageService } from './language.service';
  */
 export const languageInterceptor: HttpInterceptorFn = (req, next) => {
   // currentLang() reads the signal — always reflects the latest selection.
-  const lang = inject(LanguageService).currentLang();
+  const lang = inject(LanguageManager).currentLang();
   return next(
     req.clone({
       setHeaders: { 'Accept-Language': lang },

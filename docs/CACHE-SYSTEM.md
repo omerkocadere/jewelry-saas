@@ -36,6 +36,7 @@ All tags live in `Application/Common/CacheTags.cs`.
 | `All`                    | `"all"`                      | Global — every cached entry receives this; use to clear the entire cache               |
 | `Categories`             | `"categories"`               | Global, language-aware key                                                             |
 | `Dashboard`              | `"dashboard"`                | Global, SuperAdmin only, 5-min TTL (TTL-bounded staleness, no write-side invalidation) |
+| `InventoryStocks`        | `"inventory-stocks"`         | Tenant-scoped — inventory scan list, scan report, active QR scans                      |
 | `LabelDefaults`          | `"label-defaults"`           | Tenant-scoped                                                                          |
 | `Stores`                 | `"stores"`                   | Tenant-scoped                                                                          |
 | `TenantCategorySettings` | `"tenant-category-settings"` | Tenant-scoped                                                                          |
@@ -64,14 +65,15 @@ When writing a new command, pick the tags for all queries whose cached data woul
 
 ### Entity → tag mapping
 
-| Entity mutated                              | Tags to invalidate       |
-| ------------------------------------------- | ------------------------ |
-| Product (state, metadata, purity)           | `TenantReport`           |
-| Store (create, rename, delete)              | `Stores`, `TenantReport` |
-| Category _(no mutation commands currently)_ | `Categories`             |
-| Tenant (metadata)                           | `Tenants`                |
-| Tenant label defaults                       | `LabelDefaults`          |
-| Tenant category settings                    | `TenantCategorySettings` |
+| Entity mutated                                                                                                               | Tags to invalidate       |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Product (state, metadata, purity)                                                                                            | `TenantReport`           |
+| Store (create, rename, delete)                                                                                               | `Stores`, `TenantReport` |
+| Category _(no mutation commands currently)_                                                                                  | `Categories`             |
+| Tenant (metadata)                                                                                                            | `Tenants`                |
+| Tenant label defaults                                                                                                        | `LabelDefaults`          |
+| Tenant category settings                                                                                                     | `TenantCategorySettings` |
+| InventoryStock (QR scan lifecycle: Start/Join/RegisterItem/Finalize/Cancel; also `QrScanAutoCancelService` background sweep) | `InventoryStocks`        |
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
 

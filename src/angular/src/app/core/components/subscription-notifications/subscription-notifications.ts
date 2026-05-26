@@ -26,7 +26,7 @@ import { TagModule } from 'primeng/tag';
   imports: [CommonModule, OverlayBadge, Popover, TagModule, ButtonModule, MessageModule],
   templateUrl: './subscription-notifications.html',
 })
-export class SubscriptionNotificationsComponent {
+export class SubscriptionNotifications {
   readonly subscriptionStore = inject(SubscriptionStore);
 
   // Computed: Notification message (from store)

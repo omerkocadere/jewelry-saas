@@ -5,10 +5,11 @@
  */
 
 export * from './admin.guard';
+export * from './auth-manager';
 export * from './auth.guard';
-export * from './auth.service';
 export * from './cross-tab-auth.channel';
 export * from './guest.guard';
-export * from './impersonation.service';
+export * from './impersonation-manager';
 export * from './super-admin.guard';
 export * from './tenant-admin-or-super-admin.guard';
+

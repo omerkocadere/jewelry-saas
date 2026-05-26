@@ -8,10 +8,10 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
+import { ToastHelper } from '@core/ui';
 import { environment } from '@environments/environment';
 import { EMPTY, Observable, catchError, throwError } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthManager } from './auth-manager';
 
 /**
  * Authentication Interceptor — Cookie-based, simplified
@@ -22,7 +22,7 @@ export const authInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
   next: HttpHandlerFn,
 ): Observable<HttpEvent<unknown>> => {
-  const authService = inject(AuthService);
+  const auth = inject(AuthManager);
   const toast = inject(ToastHelper);
   const t = injectT();
 
@@ -34,8 +34,8 @@ export const authInterceptor: HttpInterceptorFn = (
     catchError((error: HttpErrorResponse) => {
       if (
         error.status === HttpStatusCode.Unauthorized &&
-        !authService.isInitializing() &&
-        !authService.isLoggingOut() &&
+        !auth.isInitializing() &&
+        !auth.isLoggingOut() &&
         !isIdentityEndpoint(req.url)
       ) {
         // If the backend set X-Session-Takeover, show a contextual message before logout.
@@ -45,7 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (
           toast.warn(t('auth.sessionTakenOver'));
         }
 
-        authService.logout();
+        auth.logout();
         return EMPTY;
       }
       // For identity endpoints (login, register, etc.), propagate the error so callers

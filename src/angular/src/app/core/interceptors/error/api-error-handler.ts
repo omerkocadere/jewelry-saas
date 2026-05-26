@@ -1,14 +1,14 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { injectT } from '@core/i18n';
 import { ProblemDetails } from '@core/api/api-client';
 import { ErrorCodes } from '@core/constants';
-import { ToastHelper } from '@core/services';
-import { GlobalDialogHelper, ErrorStore } from '@core/ui';
+import { injectT } from '@core/i18n';
+import { ErrorStore } from '@core/state';
+import { GlobalDialogHelper, ToastHelper } from '@core/ui';
 
 @Injectable({ providedIn: 'root' })
-export class ApiErrorHandlerService {
+export class ApiErrorHandler {
   private readonly msg = inject(ToastHelper);
   private readonly dialog = inject(GlobalDialogHelper);
   private readonly errorStore = inject(ErrorStore);

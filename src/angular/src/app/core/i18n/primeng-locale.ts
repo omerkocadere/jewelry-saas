@@ -1,5 +1,5 @@
 import { Translation } from 'primeng/api';
-import { SupportedLang } from './language.service';
+import { SupportedLang } from './language-manager';
 
 /**
  * Returns PrimeNG translation strings for the given language.

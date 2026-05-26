@@ -23,7 +23,7 @@ import { of } from 'rxjs';
  * **Usage**: Read computed signals directly - check loading state if needed.
  */
 @Injectable({ providedIn: 'root' })
-export class LookupDataService {
+export class LookupData {
   private readonly productsClient = inject(ProductsClient);
   private readonly storesClient = inject(StoresClient);
   private readonly settingsClient = inject(SettingsClient);

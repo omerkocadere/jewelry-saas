@@ -17,7 +17,7 @@ const LANG_STORAGE_KEY = 'ks_lang';
  * the translation file to load before the first render, preventing FOUC.
  */
 @Injectable({ providedIn: 'root' })
-export class LanguageService {
+export class LanguageManager {
   private readonly transloco = inject(TranslocoService);
   // Use the DOCUMENT token instead of the global `document` to stay SSR-safe.
   private readonly document = inject(DOCUMENT);

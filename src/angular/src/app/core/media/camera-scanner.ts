@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, isDevMode, signal } from '@angular/core';
 import { BarcodeDetector } from 'barcode-detector/ponyfill';
 import { Observable } from 'rxjs';
-import { CameraService } from './camera.service';
+import { CameraManager } from './camera-manager';
 
 /**
  * Camera-based barcode scanner using the BarcodeDetector API
@@ -19,8 +19,8 @@ import { CameraService } from './camera.service';
  * For offline/air-gapped kiosks, override the WASM path via prepareZXingModule().
  */
 @Injectable({ providedIn: 'root' })
-export class CameraScannerService {
-  private readonly camera = inject(CameraService);
+export class CameraScanner {
+  private readonly camera = inject(CameraManager);
 
   /** i18n key for the current error (hardware or detection), if any. */
   readonly #detectionError = signal<string | null>(null);

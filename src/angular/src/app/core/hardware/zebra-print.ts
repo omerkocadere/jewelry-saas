@@ -25,7 +25,7 @@ export interface ZebraDevice {
 }
 
 @Injectable({ providedIn: 'root' })
-export class ZebraPrintService {
+export class ZebraPrint {
   readonly status = signal<ZebraPrintStatus>('idle');
   readonly availablePrinters = signal<ZebraDevice[]>([]);
   readonly selectedPrinter = signal<ZebraDevice | null>(null);

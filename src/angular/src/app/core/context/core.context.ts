@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { SessionStore } from '../state';
 import { PERMISSIONS } from '../constants/permissions';
-import { ConfirmDialogHelper, ToastHelper } from '../services';
-import { BusyStore, ErrorStore } from '../ui';
+import { BusyStore, ErrorStore, SessionStore } from '../state';
+import { ConfirmDialogHelper, ToastHelper } from '../ui';
 @Injectable({
   providedIn: 'root', // Singleton: Same instance everywhere
 })

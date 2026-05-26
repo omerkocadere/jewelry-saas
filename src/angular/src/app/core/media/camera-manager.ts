@@ -11,7 +11,7 @@ import { computed, Injectable, signal } from '@angular/core';
  *   Inject via CameraScannerService for barcode scanning.
  */
 @Injectable({ providedIn: 'root' })
-export class CameraService {
+export class CameraManager {
   readonly #stream = signal<MediaStream | null>(null);
   readonly #error = signal<string | null>(null);
   /** Incremented on every stop() to invalidate any in-flight start() calls. */

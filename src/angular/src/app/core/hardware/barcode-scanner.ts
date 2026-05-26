@@ -45,7 +45,7 @@ export function extractBarcode(raw: string): string | null {
 }
 
 @Injectable({ providedIn: 'root' })
-export class BarcodeScannerService {
+export class BarcodeScanner {
   /**
    * Reference-counted pause state. Multiple callers (e.g. ProductListComponent and
    * ProductDetailComponent) can independently pause the scanner; the scanner resumes

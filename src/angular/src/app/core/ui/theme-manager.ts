@@ -4,7 +4,7 @@ import { Injectable, signal } from '@angular/core';
 const STORAGE_KEY = 'ks-theme';
 
 @Injectable({ providedIn: 'root' })
-export class ThemeService {
+export class ThemeManager {
   // True => dark theme is active.
   readonly isDark = signal<boolean>(this.loadPreference());
 
