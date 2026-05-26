@@ -33,14 +33,14 @@ import {
   ProductState,
   UsageInfoDto,
 } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state/session.store';
+import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
-import { DialogHeaderComponent } from '@shared/ui';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -63,7 +63,7 @@ import {
   getProductStateOptions,
   KARAT_OPTIONS,
 } from '../product-list/product-helpers';
-import { ProductImageUploadComponent } from './product-image-upload/product-image-upload';
+import { ProductImageUpload } from './product-image-upload/product-image-upload';
 
 function netWeightExceedsGrossWeightValidator(control: AbstractControl): ValidationErrors | null {
   const mode = control.get('pricingMode')?.value as PricingMode | null;
@@ -134,8 +134,8 @@ const UPLOAD_STATE_RESET: UploadState = {
     TooltipModule,
     FieldErrors,
     DialogModule,
-    DialogHeaderComponent,
-    ProductImageUploadComponent,
+    DialogHeader,
+    ProductImageUpload,
     UsageIndicator,
     Message,
   ],
@@ -143,7 +143,7 @@ const UPLOAD_STATE_RESET: UploadState = {
   styleUrl: './product-form-dialog.css',
 })
 export class ProductFormDialog {
-  imageUpload = viewChild<ProductImageUploadComponent>('imageUpload');
+  imageUpload = viewChild<ProductImageUpload>('imageUpload');
   visible = model.required<boolean>();
   productId = input<number | null>(null);
   productUsage = input<UsageInfoDto | undefined>(undefined);
@@ -155,7 +155,7 @@ export class ProductFormDialog {
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly lookup = inject(LookupDataService);
+  protected readonly lookup = inject(LookupData);
   protected readonly t = injectT();
   protected readonly sessionStore = inject(SessionStore);
 
@@ -222,8 +222,14 @@ export class ProductFormDialog {
       pricingMode: ['GramBased' as PricingMode, [Validators.required]],
       metalType: ['Gold' as MetalType, [Validators.required]],
       purity: [null as Karat | null, [Validators.required]],
-      grossWeight: [null as number | null, [Validators.required, Validators.min(0.001), Validators.max(99999)]],
-      netWeight: [null as number | null, [Validators.required, Validators.min(0.001), Validators.max(99999)]],
+      grossWeight: [
+        null as number | null,
+        [Validators.required, Validators.min(0.001), Validators.max(99999)],
+      ],
+      netWeight: [
+        null as number | null,
+        [Validators.required, Validators.min(0.001), Validators.max(99999)],
+      ],
       workmanship: [
         null as number | null,
         [Validators.required, Validators.min(0), Validators.max(999)],
@@ -387,7 +393,11 @@ export class ProductFormDialog {
           ctrl.grossWeight.clearValidators();
           ctrl.netWeight.clearValidators();
           ctrl.workmanship.clearValidators();
-          ctrl.fixedCost.setValidators([Validators.required, Validators.min(0.001), Validators.max(9999999.99)]);
+          ctrl.fixedCost.setValidators([
+            Validators.required,
+            Validators.min(0.001),
+            Validators.max(9999999.99),
+          ]);
           ctrl.fixedCostCurrency.setValidators([Validators.required]);
           // Clear metal-rate field values so they are not sent to the backend
           ctrl.purity.setValue(null);
@@ -402,8 +412,16 @@ export class ProductFormDialog {
           }
         } else {
           ctrl.purity.setValidators([Validators.required]);
-          ctrl.grossWeight.setValidators([Validators.required, Validators.min(0.001), Validators.max(99999)]);
-          ctrl.netWeight.setValidators([Validators.required, Validators.min(0.001), Validators.max(99999)]);
+          ctrl.grossWeight.setValidators([
+            Validators.required,
+            Validators.min(0.001),
+            Validators.max(99999),
+          ]);
+          ctrl.netWeight.setValidators([
+            Validators.required,
+            Validators.min(0.001),
+            Validators.max(99999),
+          ]);
           ctrl.workmanship.setValidators([
             Validators.required,
             Validators.min(0),
@@ -431,7 +449,11 @@ export class ProductFormDialog {
       .subscribe((state) => {
         const ctrl = this.productForm.controls;
         if (state === 'Sold') {
-          ctrl.soldPrice.setValidators([Validators.required, Validators.min(0.01), Validators.max(9999999.99)]);
+          ctrl.soldPrice.setValidators([
+            Validators.required,
+            Validators.min(0.01),
+            Validators.max(9999999.99),
+          ]);
           ctrl.soldCurrencyCode.setValidators([Validators.required]);
         } else {
           ctrl.soldPrice.clearValidators();

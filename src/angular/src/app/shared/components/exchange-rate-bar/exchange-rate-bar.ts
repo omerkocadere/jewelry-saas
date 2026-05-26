@@ -44,7 +44,7 @@ const PILL_STYLES = {
   imports: [DatePipe, DecimalPipe, SkeletonModule, TooltipModule],
   templateUrl: './exchange-rate-bar.html',
 })
-export class ExchangeRateBarComponent {
+export class ExchangeRateBar {
   private readonly client = inject(ExchangeRatesClient);
   protected readonly t = injectT();
 
@@ -68,8 +68,9 @@ export class ExchangeRateBarComponent {
     const data = this.rateResource.value();
     if (!data) return [];
 
-    return [data.gold, data.silver, data.fiat1, data.fiat2]
-      .map(item => this.pill(item.pair, item));
+    return [data.gold, data.silver, data.fiat1, data.fiat2].map((item) =>
+      this.pill(item.pair, item),
+    );
   });
 
   private pill(pair: string, item: RateItem): RatePill {

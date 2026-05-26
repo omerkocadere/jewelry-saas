@@ -1,12 +1,20 @@
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
+import type { Locale } from 'date-fns';
+import { de, enUS, tr } from 'date-fns/locale';
 import { PrimeNG } from 'primeng/config';
 import { map, Observable, tap } from 'rxjs';
 import { getPrimeNGTranslation } from './primeng-locale';
 
 /** BCP 47 locale tag — serves as both the UI language identifier and Angular locale. */
 export type SupportedLang = 'tr-TR' | 'en-US' | 'de-DE';
+
+const DATE_FNS_LOCALES: Record<SupportedLang, Locale> = {
+  'tr-TR': tr,
+  'en-US': enUS,
+  'de-DE': de,
+};
 
 const LANG_STORAGE_KEY = 'ks_lang';
 
@@ -30,6 +38,9 @@ export class LanguageManager {
    * Used directly for LOCALE_ID, Transloco, PrimeNG, and Accept-Language header.
    */
   readonly currentLang = this.#currentLang.asReadonly();
+
+  /** date-fns Locale object derived from the active language. */
+  readonly currentDateFnsLocale = computed<Locale>(() => DATE_FNS_LOCALES[this.#currentLang()]);
 
   /**
    * Load translations for the initial language.

@@ -2,9 +2,9 @@ import { Component, inject, model, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CreateSuperAdminCommand, UsersClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
+import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { DialogHeaderComponent } from '@shared/ui';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -22,7 +22,7 @@ import { finalize } from 'rxjs';
     FloatLabelModule,
     Password,
     FieldErrors,
-    DialogHeaderComponent,
+    DialogHeader,
   ],
   templateUrl: './super-admin-form-dialog.html',
 })

@@ -10,8 +10,8 @@ import {
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
-import { ToastHelper } from '@core/services/toast.helper';
-import { PageHeaderComponent } from '@shared/ui';
+import { ToastHelper } from '@core/ui';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -25,7 +25,7 @@ import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, star
   templateUrl: './shortcode-utility.html',
   imports: [
     ReactiveFormsModule,
-    PageHeaderComponent,
+    PageHeader,
     CardModule,
     InputTextModule,
     ButtonModule,

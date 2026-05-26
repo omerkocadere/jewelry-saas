@@ -16,18 +16,16 @@
   "common.home": "Startseite",
   "common.ok": "OK",
   "common.optional": "optional",
+  "common.loading": "Lädt...",
   "common.refresh": "Aktualisieren",
   "common.save": "Speichern",
   "common.total": "Gesamt",
-
   "auth.logout": "Abmelden",
   "auth.sessionTakenOver": "Ihre Sitzung wurde beendet, weil sich jemand von einem anderen Gerät in dieses Konto eingeloggt hat. Bitte melden Sie sich erneut an.",
-
   "toast.error": "Fehler",
   "toast.info": "Info",
   "toast.success": "Erfolg",
   "toast.warning": "Warnung",
-
   "errors.validationTitle": "Validierungsfehler",
   "errors.forbidden": "Sie haben keine Berechtigung für diese Aktion.",
   "errors.restrictedAccess": "Eingeschränkter Zugriff",
@@ -42,7 +40,6 @@
   "errors.error": "Fehler",
   "errors.serviceUnavailable": "Dienst vorübergehend nicht verfügbar",
   "errors.serviceUnavailableDetail": "Ein abhängiger Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
-
   "validation.email": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
   "validation.invalidValue": "Ungültiger Wert.",
   "validation.max": "{{field}} darf maximal {{max}} sein.",
@@ -53,7 +50,6 @@
   "validation.netWeightExceedsGrossWeight": "Das Nettogewicht darf das Bruttogewicht nicht überschreiten.",
   "validation.pattern": "{{field}} hat ein ungültiges Format.",
   "validation.required": "{{field}} ist erforderlich.",
-
   "confirm.createButton": "Erstellen",
   "confirm.createMessage": "Möchten Sie diesen Eintrag wirklich erstellen?",
   "confirm.createSuccess": "Eintrag erfolgreich erstellt.",
@@ -71,14 +67,12 @@
   "confirm.updateSuccess": "Eintrag erfolgreich aktualisiert.",
   "confirm.updateTitle": "Aktualisierung bestätigen",
   "confirm.typeToConfirm": "Bestätigen Sie, indem Sie \"{{phrase}}\" eingeben:",
-
   "app.exitImpersonationTooltip": "Klicken Sie, um zu Ihrem eigenen Konto zurückzukehren",
   "app.hideNavbar": "Navigationsleiste ausblenden",
   "app.impersonatedBy": "Von: {{name}}",
   "app.logoutTooltip": "Abmelden",
   "app.showNavbar": "Navigationsleiste einblenden",
   "app.viewingAsTenant": "Angezeigt als \"{{tenantName}}\"",
-
   "nav.cacheManagement": "Cache-Verwaltung",
   "nav.categoryMargins": "Kategorie-Margen",
   "nav.dashboard": "Plattformübersicht",
@@ -117,12 +111,13 @@
   "nav.desc.tenantManagement": "Mandanten und Pläne verwalten",
   "nav.desc.tenantSettings": "Währung und kontoweite Einstellungen",
   "nav.desc.userManagement": "Mitarbeiterkonten verwalten",
-
   "routes.cacheManagement": "Cache-Verwaltung",
   "routes.categoryMargins": "Kategorie-Gewinnmargen",
   "routes.home": "Startseite",
   "routes.inventory": "Inventurerfassung",
   "routes.inventoryReport": "Scan-Bericht",
+  "routes.inventoryQrScanStart": "QR-Scan Starten",
+  "routes.inventoryQrScan": "QR-Scan",
   "routes.kiosk": "Kiosk-Modus",
   "routes.login": "Anmelden",
   "routes.payment": "Abonnementzahlung",
@@ -139,10 +134,8 @@
   "routes.subscriptionInfo": "Abonnementinformationen",
   "routes.tenants": "Mandantenverwaltung",
   "routes.userManagement": "Benutzerverwaltung",
-
   "tenantAutocomplete.placeholder": "Mandantenname",
   "userAutocomplete.placeholder": "Benutzer suchen...",
-
   "landing.copyright": "© 2026 KuyumSmart. Alle Rechte vorbehalten.",
   "landing.ctaSubtitle": "Präsentieren Sie Ihre Produkte mit QR-Codes, steigern Sie Ihren Umsatz.",
   "landing.ctaTitle": "Starten Sie noch heute für Ihr Geschäft",
@@ -151,7 +144,6 @@
   "landing.heroTitle": "Juweliergeschäft-Verwaltungssystem",
   "landing.login": "Anmelden",
   "landing.tryFree": "Kostenlos testen",
-
   "authPage.confirmPasswordLabel": "Passwort bestätigen",
   "authPage.createAccount": "Konto erstellen",
   "authPage.emailLabel": "E-Mail-Adresse",
@@ -178,12 +170,10 @@
   "authPage.registerTitle": "Konto erstellen",
   "authPage.brandName": "Markenname",
   "authPage.storeName": "Filialname",
-
   "home.quickAccess": "Schnellzugriff!",
   "home.subtitle": "Sie haben sich im KuyumSmart-Verwaltungsbereich angemeldet.",
   "home.userFallback": "Benutzer",
   "home.welcome": "Willkommen",
-
   "products.createSuccess": "Produkt erfolgreich erstellt.",
   "products.state.active": "Aktiv",
   "products.state.archived": "Archiviert",
@@ -192,7 +182,6 @@
   "products.state.sold": "Verkauft",
   "products.state.unknown": "Unbekannt",
   "products.title": "Produkte",
-
   "subscription.status.active": "Aktiv",
   "subscription.status.inactive": "Inaktiv",
   "subscription.status.overdue": "Überfällig",
@@ -238,11 +227,9 @@
   "subscription.banner.inactiveMessage": "Ihr Abonnement ist abgelaufen und Ihr Zugang wurde gesperrt. Bitte leisten Sie eine Zahlung, um das System weiter zu nutzen.",
   "subscription.vipBadge": "VIP-Mandant",
   "subscription.vipDescription": "Abonnementbeschränkungen werden nicht angewendet",
-
   "usage.atLimit": "Limit erreicht! Bitte upgraden Sie Ihren Plan, um {{unit}} hinzufügen zu können.",
   "usage.nearLimit": "Nähert sich dem Limit. Noch {{remaining}} {{unit}} übrig.",
   "usage.overLimit": "Limit überschritten! Es gibt {{excess}} zusätzliche {{unit}}. Bitte upgraden Sie Ihren Plan.",
-
   "productList.categoryFilter": "Kategorie",
   "productList.clearFilters": "Löschen",
   "productList.clearSelection": "Auswahl aufheben",
@@ -316,7 +303,6 @@
   "productList.viewGrid": "Kartenansicht",
   "productList.viewTable": "Tabellenansicht",
   "productList.visibilityFilter": "Sichtbarkeit",
-
   "productForm.autoGenerated": "Automatisch generiert",
   "productForm.category": "Kategorie",
   "productForm.code": "Code",
@@ -375,7 +361,6 @@
   "productForm.usageLabel": "Produktnutzung",
   "productForm.usageUnit": "Produkt",
   "productForm.workmanship": "Fertigungskoeffizient",
-
   "productImages.choose": "Bild auswählen",
   "productImages.deleteTooltip": "Löschen",
   "productImages.dragDrop": "Dateien hierher ziehen oder auswählen zum Hochladen.",
@@ -392,7 +377,6 @@
   "productImages.title": "Produktbilder",
   "productImages.uploading": "Bilder werden hochgeladen...",
   "productImages.fallbackName": "Bild {{index}}",
-
   "productDetail.category": "Kategorie",
   "productDetail.store": "Geschäft",
   "productDetail.confirmMarkAsAvailable": "Sind Sie sicher, dass Sie dieses Produkt wieder als verfügbar markieren möchten?",
@@ -433,7 +417,6 @@
   "productDetail.soldAt": "Verkaufsdatum",
   "productDetail.unpublished": "Dieses Produkt wurde noch nicht veröffentlicht.",
   "productDetail.weight": "Bruttogewicht",
-
   "productTrash.allStores": "Alle Filialen",
   "productTrash.bulkDeleteConfirm": "Möchten Sie die {{count}} ausgewählten Produkte wirklich endgültig löschen? Diese Aktion kann nicht rückgängig gemacht werden!",
   "productTrash.bulkDeleteHeader": "Massen-Löschung bestätigen",
@@ -476,13 +459,11 @@
   "productTrash.selectionBar": "{{count}} Produkte ausgewählt",
   "productTrash.subtitle": "Gelöschte Produkte können innerhalb von 30 Tagen wiederhergestellt werden",
   "productTrash.title": "Papierkorb",
-
   "rateBar.errorMessage": "Wechselkurse nicht verfügbar",
   "rateBar.fallbackSource": "{{name}} (Ersatz)",
   "rateBar.provider": "Anbieter: {{name}}",
   "rateBar.providerDeviation": "{{name}}-Abweichung: {{pct}}%",
   "rateBar.unavailable": "Kurs nicht verfügbar",
-
   "kiosk.cameraScanPrompt": "Kamera auf Barcode richten",
   "kiosk.cameraScanSubtitle": "Halten Sie den Produkt-Barcode vor die Kamera, um die Details anzuzeigen",
   "kiosk.camera.error": "Kamerafehler aufgetreten",
@@ -495,7 +476,6 @@
   "kiosk.ready": "Bereit",
   "kiosk.scanPrompt": "Barcode scannen",
   "kiosk.scanSubtitle": "Scannen Sie den QR-Code eines Produkts, um die Details anzuzeigen",
-
   "labels.downloadPdf": "PDF herunterladen",
   "labels.labelType": "Etikettentyp",
   "labels.printHint": "Etiketten werden für {{count}} Produkte in der Liste erstellt.",
@@ -515,7 +495,6 @@
   "labels.typeRfid": "RFID",
   "labels.saveAsDefault": "Als Standard festlegen",
   "labels.defaultsSaved": "Standard-Etiketteneinstellungen gespeichert.",
-
   "storeList.columnName": "Filialname",
   "storeList.confirmDelete": "Möchten Sie die Filiale \"{{name}}\" wirklich löschen?",
   "storeList.deleteTooltip": "Löschen",
@@ -525,7 +504,6 @@
   "storeList.newStore": "Neue Filiale",
   "storeList.subtitle": "Ihre Filialen anzeigen und verwalten",
   "storeList.title": "Filialen",
-
   "storeForm.create": "Erstellen",
   "storeForm.createSuccess": "Filiale erfolgreich erstellt",
   "storeForm.createTitle": "Neue Filiale erstellen",
@@ -536,7 +514,6 @@
   "storeForm.updateSuccess": "Filiale erfolgreich aktualisiert",
   "storeForm.usageLabel": "Filialnutzung",
   "storeForm.usageUnit": "Filiale",
-
   "categorySettings.columnMargin": "Aktuelle Marge (%)",
   "categorySettings.columnName": "Kategoriename",
   "categorySettings.defaultPricingMode": "Standard-Preisgestaltungsmodus",
@@ -553,7 +530,6 @@
   "categorySettings.resetTooltip": "Auf Standard zurücksetzen (Individuelle Marge entfernen)",
   "categorySettings.subtitle": "Individuelle Gewinnmargen für Kategorien festlegen.",
   "categorySettings.title": "Kategorie-Gewinnmargen",
-
   "reports.activeProducts": "Aktive Produktanzahl",
   "reports.allStores": "Alle Filialen",
   "reports.categoryDistribution": "Kategorieverteilung",
@@ -586,7 +562,6 @@
   "reports.totalProducts": "Gesamtprodukte",
   "reports.totalPureGold": "Gesamtes Feingold",
   "reports.totalPureSilver": "Gesamtes Feinsilber",
-
   "users.columnEmail": "E-Mail",
   "users.columnFirstName": "Vorname",
   "users.columnLastName": "Nachname",
@@ -626,7 +601,6 @@
   "users.roleUnknown": "Unbekannt",
   "users.subtitle": "Plattformbenutzer anzeigen und verwalten",
   "users.title": "Benutzerverwaltung",
-
   "profilePage.changePasswordButton": "Passwort ändern",
   "profilePage.confirmPassword": "Neues Passwort bestätigen",
   "profilePage.currentPassword": "Aktuelles Passwort",
@@ -647,7 +621,6 @@
   "profilePage.title": "Profileinstellungen",
   "profilePage.updateError": "Profil konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
   "profilePage.updateSuccess": "Profil erfolgreich aktualisiert",
-
   "subscriptionView.accessLabel": "Zugriff",
   "subscriptionView.amountLabel": "Betrag ($)",
   "subscriptionView.applyChanges": "Änderungen anwenden",
@@ -759,7 +732,6 @@
   "subscriptionView.userLabel": "Benutzer",
   "subscriptionView.userUnit": "Benutzer",
   "subscriptionView.yearly": "Jährlich",
-
   "paymentPage.accountHolder": "Kontoinhaber",
   "paymentPage.bankDetails": "Bankkontoinformationen",
   "paymentPage.bankName": "Bankname",
@@ -778,7 +750,6 @@
   "paymentPage.subtitle": "Verwalten Sie Ihr Abonnement und leisten Sie eine Zahlung",
   "paymentPage.support": "Bei Fragen:",
   "paymentPage.title": "Abonnementzahlung",
-
   "platformUsers.clearFilters": "Filter zurücksetzen",
   "platformUsers.columnTenant": "Mandant",
   "platformUsers.confirmDelete": "Sind Sie sicher, dass Sie {{name}} löschen möchten?",
@@ -803,7 +774,6 @@
   "platformUsers.roleSuperAdmin": "Super-Admin",
   "platformUsers.subtitle": "Alle Mandantenbenutzer und Super-Admins anzeigen und verwalten",
   "platformUsers.title": "Benutzerverwaltung",
-
   "dashboard.allStores": "Alle Filialen",
   "dashboard.allTenants": "Alle Mandanten",
   "dashboard.buying": "Kauf",
@@ -844,7 +814,6 @@
   "dashboard.totalStores": "Gesamte Filialen",
   "dashboard.totalTenants": "Gesamte Mandanten",
   "dashboard.totalUsers": "Gesamte Benutzer",
-
   "tenantList.clearFilters": "Löschen",
   "tenantList.columnContact": "Kontakt",
   "tenantList.columnCreated": "Erstellt",
@@ -879,7 +848,6 @@
   "tenantList.vipSetSuccess": "Mandant als VIP markiert",
   "tenantList.vipRemovedSuccess": "VIP-Status des Mandanten entfernt",
   "tenantList.vipToggleError": "VIP-Status konnte nicht aktualisiert werden",
-
   "shortcode.copied": "In Zwischenablage kopiert",
   "shortcode.copyFailed": "Kopieren fehlgeschlagen",
   "shortcode.decodeError": "ShortCode konnte nicht aufgelöst werden",
@@ -901,7 +869,6 @@
   "shortcode.encodeTitle": "TenantId + ProductId codieren",
   "shortcode.subtitle": "ShortCodes auflösen und erstellen",
   "shortcode.title": "ShortCode-Dienstprogramm",
-
   "cache.clearAll": "Alle leeren",
   "cache.clearAllHeader": "Gesamten Cache leeren",
   "cache.clearAllMessage": "Der gesamte Cache wird geleert. Dies kann vorübergehend die Datenbanklast erhöhen. Fortfahren?",
@@ -935,7 +902,6 @@
   "cache.tenantScopedInfo": "Mandantenspezifische Tags halten separate Cache-Einträge für jeden Mandanten.",
   "cache.title": "Cache-Verwaltung",
   "cache.totalLabel": "Gesamt",
-
   "inventory.title": "Inventurscans",
   "inventory.subtitle": "RFID-Inventursitzungen und Vergleichsberichte",
   "inventory.empty": "Keine Inventursitzungen gefunden.",
@@ -985,12 +951,9 @@
   "inventory.report.emptySurplus": "Keine überzähligen Produkte gefunden.",
   "inventory.report.notFound": "Inventursitzung nicht gefunden.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} Einträge",
-
   "nav.subscriptionPlans": "Abonnement-Pläne",
   "nav.desc.subscriptionPlans": "Plandefinitionen, Module und Preise",
-
   "routes.subscriptionPlans": "Abonnement-Pläne",
-
   "plans.title": "Abonnement-Pläne",
   "plans.subtitle": "Module, Preis pro Sitz und Produktlimits verwalten",
   "plans.create": "Neuer Plan",
@@ -1028,7 +991,6 @@
   "plans.module.Ecommerce": "E-Commerce",
   "plans.module.EInvoice": "E-Rechnung",
   "plans.module.Accounting": "Buchhaltung",
-
   "subscriptionView.planPriceHint": "${{price}} pro Sitz",
   "subscriptionView.seatCountDescription": "Aktuell: {{current}} Sitze",
   "subscriptionView.seatCountLabel": "Sitzanzahl",
@@ -1036,9 +998,7 @@
   "subscriptionView.monthlyDiscountLabel": "Monatlicher Rabatt",
   "subscriptionView.productLimitOverrideLabel": "Individuelles Produktlimit",
   "subscriptionView.clearProductLimitOverride": "Individuelles Produktlimit entfernen",
-
   "usage.unlimited": "Unbegrenzt",
-
   "tenantSettings.title": "Konto-Einstellungen",
   "tenantSettings.subtitle": "Allgemeine Einstellungen Ihres Kontos verwalten",
   "tenantSettings.currencySection": "Währung",
@@ -1049,5 +1009,76 @@
   "tenantSettings.publicProductsHint": "Wenn aktiviert, können Kunden über QR-Code und Kurzlinks auf Ihre Produkte zugreifen",
   "tenantSettings.allowPublicProductsLabel": "Öffentlichen Zugang erlauben",
   "tenantSettings.publicProductsSaved": "Einstellung gespeichert",
-  "tenantSettings.publicProductsError": "Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+  "tenantSettings.publicProductsError": "Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+  "inventory.scan.type.rfid": "RFID",
+  "inventory.scan.type.qrCode": "QR-Code",
+  "inventory.scan.status.": "Unbekannt",
+  "inventory.scan.status.open": "Offen",
+  "inventory.scan.status.closed": "Geschlossen",
+  "inventory.scan.status.canceled": "Abgebrochen",
+  "inventory.scan.canceledReason.manual": "Manuell abgebrochen",
+  "inventory.scan.canceledReason.timeout": "Zeitüberschreitung",
+  "inventory.scan.filters.scanType": "Scan-Typ",
+  "inventory.scan.filters.status": "Status",
+  "inventory.scan.filters.scannedBy": "Gescannt von",
+  "inventory.scan.banner.title": "Aktiver QR-Scan",
+  "inventory.scan.banner.startedBy": "Gestartet von: {{name}}",
+  "inventory.scan.banner.elapsed": "{{time}} vergangen",
+  "inventory.scan.banner.participantsCount": "{{count}} Teilnehmer",
+  "inventory.scan.banner.scansCount": "{{count}} Scans",
+  "inventory.scan.banner.join": "Beitreten",
+  "inventory.scan.banner.detail": "Details",
+  "inventory.scan.banner.cancel": "Abbrechen",
+  "inventory.scan.banner.cancelSuccess": "Scan abgebrochen",
+  "inventory.scan.banner.confirmCancelTitle": "Scan abbrechen",
+  "inventory.scan.banner.confirmCancelBody": "Dieser Scan wird abgebrochen und keine Ergebnisse berechnet. Moechten Sie fortfahren?",
+  "inventory.scan.qr.startTitle": "Neuen QR-Scan starten",
+  "inventory.scan.qr.startSubtitle": "Waehlen Sie das zu scannende Lager aus",
+  "inventory.scan.qr.startStoreLabel": "Lager",
+  "inventory.scan.qr.startStorePlaceholder": "Lager auswaehlen...",
+  "inventory.scan.qr.startButton": "Scan starten",
+  "inventory.scan.qr.newScanButton": "Neuer QR-Scan",
+  "inventory.scan.qr.storeHasActiveQrScan": "Fuer dieses Lager gibt es bereits einen aktiven QR-Scan",
+  "inventory.scan.qr.liveTitle": "QR-Scan",
+  "inventory.scan.qr.progressLabel": "{{scanned}} / {{total}} Produkte gescannt",
+  "inventory.scan.qr.totalScansLabel": "Gesamtscans: {{count}}",
+  "inventory.scan.qr.participantsTitle": "Teilnehmer",
+  "inventory.scan.qr.noParticipants": "Noch keine Teilnehmer",
+  "inventory.scan.qr.youLabel": "(Sie)",
+  "inventory.scan.qr.scansCountLabel": "{{count}} Scans",
+  "inventory.scan.qr.lastScanLabel": "Zuletzt: {{time}}",
+  "inventory.scan.qr.recentItemsTitle": "Letzte Scans",
+  "inventory.scan.qr.emptyFeed": "Noch keine Scans",
+  "inventory.scan.qr.scanInputPlaceholder": "QR-Code oder Kurzcode eingeben...",
+  "inventory.scan.qr.cameraButton": "Kamera",
+  "inventory.scan.qr.finalizeButton": "Abschliessen",
+  "inventory.scan.qr.joinButton": "Scan beitreten",
+  "inventory.scan.qr.activeSessionTitle": "Dieser Scan läuft noch",
+  "inventory.scan.qr.activeSessionHint": "Sie können dem Scan beitreten oder ihn als Admin abbrechen.",
+  "inventory.scan.qr.cancelButton": "Abbrechen",
+  "inventory.scan.qr.backButton": "Zurueck",
+  "inventory.scan.qr.confirmFinalizeTitle": "Scan abschliessen",
+  "inventory.scan.qr.confirmFinalizeBody": "Scan-Ergebnisse werden berechnet und der Scan wird geschlossen. Diese Aktion kann nicht rueckgaengig gemacht werden.",
+  "inventory.scan.qr.confirmCancelTitle": "Scan abbrechen",
+  "inventory.scan.qr.confirmCancelBody": "Der Scan wird abgebrochen und keine Ergebnisse berechnet.",
+  "inventory.scan.qr.finalizeSuccess": "Scan erfolgreich abgeschlossen",
+  "inventory.scan.qr.cancelSuccess": "Scan abgebrochen",
+  "inventory.scan.qr.closedToast": "Scan von {{name}} abgeschlossen",
+  "inventory.scan.qr.canceledToast": "Scan wurde abgebrochen",
+  "inventory.scan.qr.duplicate": "Bereits gescannt",
+  "inventory.scan.qr.duplicateTag": "Dieses Produkt wurde bereits gescannt",
+  "inventory.scan.qr.invalidShortCode": "Ungültiger QR-Code",
+  "inventory.scan.qr.genericError": "Ein Fehler ist aufgetreten",
+  "inventory.report.stateChanged": "Status Geaendert",
+  "inventory.report.notesEmpty": "Keine Notizen hinzugefuegt",
+  "inventory.report.participants": "Gescannt von",
+  "inventory.report.participantsEmpty": "Keine Teilnehmerinformationen gefunden",
+  "inventory.report.participantScans": "{{count}} Scans",
+  "inventory.report.participantLastScan": "Zuletzt: {{time}}",
+  "inventory.report.canceledTitle": "Dieser Scan wurde nicht abgeschlossen",
+  "inventory.report.canceledAt": "Abgebrochen am: {{time}}",
+  "inventory.report.canceledReason.manual": "Manuell abgebrochen",
+  "inventory.report.canceledReason.timeout": "Wegen Zeitüberschreitung abgebrochen",
+  "inventory.report.inProgressBadge": "In Bearbeitung",
+  "inventory.report.auditDetailsTitle": "Scan-Details"
 }

@@ -16,18 +16,16 @@
   "common.home": "Ana Sayfa",
   "common.ok": "Tamam",
   "common.optional": "opsiyonel",
+  "common.loading": "Yükleniyor...",
   "common.refresh": "Yenile",
   "common.save": "Kaydet",
   "common.total": "Toplam",
-
   "auth.logout": "Çıkış Yap",
   "auth.sessionTakenOver": "Bu hesaba başka bir cihazdan giriş yapıldığı için oturumunuz sonlandırıldı. Lütfen tekrar giriş yapın.",
-
   "toast.error": "Hata",
   "toast.info": "Bilgi",
   "toast.success": "Başarılı",
   "toast.warning": "Uyarı",
-
   "errors.validationTitle": "Doğrulama Hatası",
   "errors.forbidden": "Bu işlem için yetkiniz yok.",
   "errors.restrictedAccess": "Kısıtlı Erişim",
@@ -42,7 +40,6 @@
   "errors.error": "Hata",
   "errors.serviceUnavailable": "Servis Geçici Olarak Kullanılamıyor",
   "errors.serviceUnavailableDetail": "Bağımlı bir servis geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
-
   "validation.email": "Geçerli bir e-posta adresi giriniz.",
   "validation.invalidValue": "Geçersiz değer.",
   "validation.max": "{{field}} en fazla {{max}} olabilir.",
@@ -53,7 +50,6 @@
   "validation.netWeightExceedsGrossWeight": "Net ağırlık, tartı ağırlığından fazla olamaz.",
   "validation.pattern": "{{field}} geçersiz format.",
   "validation.required": "{{field}} alanı zorunludur.",
-
   "confirm.createButton": "Oluştur",
   "confirm.createMessage": "Bu kaydı oluşturmak istediğinize emin misiniz?",
   "confirm.createSuccess": "Kayıt başarıyla oluşturuldu.",
@@ -71,14 +67,12 @@
   "confirm.updateSuccess": "Kayıt başarıyla güncellendi.",
   "confirm.updateTitle": "Güncelleme Onayı",
   "confirm.typeToConfirm": "Onaylamak için aşağıya \"{{phrase}}\" yazın:",
-
   "app.exitImpersonationTooltip": "Kendi hesabınıza dönmek için tıklayın",
   "app.hideNavbar": "Üst çubuğu gizle",
   "app.impersonatedBy": "Görüntüleyen: {{name}}",
   "app.logoutTooltip": "Çıkış Yap",
   "app.showNavbar": "Üst çubuğu göster",
   "app.viewingAsTenant": "\"{{tenantName}}\" olarak görüntülüyorsunuz",
-
   "nav.cacheManagement": "Önbellek Yönetimi",
   "nav.categoryMargins": "Kategori Kar Marjları",
   "nav.dashboard": "Dashboard",
@@ -117,12 +111,13 @@
   "nav.desc.tenantManagement": "Kiracıları ve planları yönet",
   "nav.desc.tenantSettings": "Para birimi ve hesap geneli ayarlar",
   "nav.desc.userManagement": "Personel hesaplarını yönet",
-
   "routes.cacheManagement": "Önbellek Yönetimi",
   "routes.categoryMargins": "Kategori Kar Marjları",
   "routes.home": "Ana Sayfa",
   "routes.inventory": "Envanter Sayımı",
   "routes.inventoryReport": "Sayım Raporu",
+  "routes.inventoryQrScanStart": "QR Sayım Başlat",
+  "routes.inventoryQrScan": "QR Sayım",
   "routes.kiosk": "Kiosk Modu",
   "routes.login": "Giriş",
   "routes.payment": "Abonelik Ödemesi",
@@ -139,10 +134,8 @@
   "routes.subscriptionInfo": "Abonelik Bilgileri",
   "routes.tenants": "Tenant Yönetimi",
   "routes.userManagement": "Kullanıcı Yönetimi",
-
   "tenantAutocomplete.placeholder": "Kiracı Adı",
   "userAutocomplete.placeholder": "Kullanıcı ara...",
-
   "landing.copyright": "© 2026 KuyumSmart. Tüm hakları saklıdır.",
   "landing.ctaSubtitle": "Ürünlerinizi QR kodlarla müşterilerinize sunun, satışlarınızı artırın.",
   "landing.ctaTitle": "Kendi mağazanız için hemen başlayın",
@@ -151,7 +144,6 @@
   "landing.heroTitle": "Kuyum Mağazası Yönetim Sistemi",
   "landing.login": "Giriş Yap",
   "landing.tryFree": "Ücretsiz Deneyin",
-
   "authPage.confirmPasswordLabel": "Şifreyi Onayla",
   "authPage.createAccount": "Hesap oluştur",
   "authPage.emailLabel": "Email Adresi",
@@ -178,12 +170,10 @@
   "authPage.registerTitle": "Hesap Oluştur",
   "authPage.brandName": "Marka Adı",
   "authPage.storeName": "Mağaza Adı",
-
   "home.quickAccess": "Hızlı Erişim!",
   "home.subtitle": "KuyumSmart yönetim paneline giriş yaptınız.",
   "home.userFallback": "Kullanıcı",
   "home.welcome": "Hoş Geldiniz",
-
   "products.createSuccess": "Ürün başarıyla oluşturuldu.",
   "products.state.active": "Aktif",
   "products.state.archived": "Arşivlendi",
@@ -192,7 +182,6 @@
   "products.state.sold": "Satıldı",
   "products.state.unknown": "Bilinmeyen",
   "products.title": "Ürünler",
-
   "subscription.status.active": "Aktif",
   "subscription.status.inactive": "Pasif",
   "subscription.status.overdue": "Gecikmiş",
@@ -238,11 +227,9 @@
   "subscription.banner.inactiveMessage": "Aboneliğiniz sona erdi ve erişiminiz kapatıldı. Sistemi kullanmaya devam etmek için lütfen ödeme yapın.",
   "subscription.vipBadge": "VIP hesap",
   "subscription.vipDescription": "abonelik kısıtlamaları uygulanmıyor",
-
   "usage.atLimit": "Limit doldu! Yeni {{unit}} eklemek için planınızı yükseltin.",
   "usage.nearLimit": "Limite yaklaşıyorsunuz. {{remaining}} {{unit}} kaldı.",
   "usage.overLimit": "Limit aşıldı! {{excess}} fazla {{unit}} var. Planınızı yükseltin.",
-
   "productList.categoryFilter": "Kategori",
   "productList.clearFilters": "Temizle",
   "productList.clearSelection": "Seçimi Temizle",
@@ -316,7 +303,6 @@
   "productList.viewGrid": "Kart Görünümü",
   "productList.viewTable": "Tablo Görünümü",
   "productList.visibilityFilter": "Görünürlük",
-
   "productForm.autoGenerated": "Otomatik oluşturuldu",
   "productForm.category": "Kategori",
   "productForm.code": "Kod",
@@ -375,7 +361,6 @@
   "productForm.usageLabel": "Ürün Kullanımı",
   "productForm.usageUnit": "ürün",
   "productForm.workmanship": "İşçilik Milyem",
-
   "productImages.choose": "Resim Seç",
   "productImages.deleteTooltip": "Sil",
   "productImages.dragDrop": "Yüklemek için dosyaları buraya sürükleyip bırakın veya seçin.",
@@ -392,7 +377,6 @@
   "productImages.title": "Ürün Resimleri",
   "productImages.uploading": "Resimler yükleniyor...",
   "productImages.fallbackName": "Resim {{index}}",
-
   "productDetail.category": "Kategori",
   "productDetail.store": "Mağaza",
   "productDetail.confirmMarkAsAvailable": "Bu ürünü tekrar müsait olarak işaretlemek istediğinizden emin misiniz?",
@@ -433,7 +417,6 @@
   "productDetail.soldAt": "Satış Tarihi",
   "productDetail.unpublished": "Bu ürün henüz yayınlanmamış.",
   "productDetail.weight": "Tartı Ağırlığı",
-
   "productTrash.allStores": "Bütün Mağazalar",
   "productTrash.bulkDeleteConfirm": "Seçili {{count}} ürünü kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!",
   "productTrash.bulkDeleteHeader": "Toplu Kalıcı Silme Onayı",
@@ -476,13 +459,11 @@
   "productTrash.selectionBar": "{{count}} ürün seçildi",
   "productTrash.subtitle": "Silinen ürünler 30 gün boyunca geri yüklenebilir",
   "productTrash.title": "Çöp Kutusu",
-
   "rateBar.errorMessage": "Kur bilgileri alınamadı",
   "rateBar.fallbackSource": "{{name}} (yedek)",
   "rateBar.provider": "Kaynak: {{name}}",
   "rateBar.providerDeviation": "{{name}} sapması: %{{pct}}",
   "rateBar.unavailable": "Kur alınamadı",
-
   "kiosk.cameraScanPrompt": "Kamerayı Barkoda Tutun",
   "kiosk.cameraScanSubtitle": "Ürün barkodunu kameraya göstererek detaylarını görüntüleyebilirsiniz",
   "kiosk.camera.error": "Kamera hatası oluştu",
@@ -495,7 +476,6 @@
   "kiosk.ready": "Hazır",
   "kiosk.scanPrompt": "Karekodu Okutunuz",
   "kiosk.scanSubtitle": "Ürün karekodunu okutarak detaylarını görüntüleyebilirsiniz",
-
   "labels.downloadPdf": "PDF İndir",
   "labels.labelType": "Etiket Türü",
   "labels.printHint": "Listedeki {{count}} ürün için etiket oluşturulacak.",
@@ -515,7 +495,6 @@
   "labels.typeRfid": "RFID",
   "labels.saveAsDefault": "Varsayılan Yap",
   "labels.defaultsSaved": "Varsayılan etiket ayarları kaydedildi.",
-
   "storeList.columnName": "Mağaza Adı",
   "storeList.confirmDelete": "\"{{name}}\" mağazasını silmek istediğinize emin misiniz?",
   "storeList.deleteTooltip": "Sil",
@@ -525,7 +504,6 @@
   "storeList.newStore": "Yeni Mağaza",
   "storeList.subtitle": "Mağazalarınızı görüntüleyin ve yönetin",
   "storeList.title": "Mağazalar",
-
   "storeForm.create": "Oluştur",
   "storeForm.createSuccess": "Mağaza başarıyla oluşturuldu",
   "storeForm.createTitle": "Yeni Mağaza Oluştur",
@@ -536,7 +514,6 @@
   "storeForm.updateSuccess": "Mağaza başarıyla güncellendi",
   "storeForm.usageLabel": "Mağaza Kullanımı",
   "storeForm.usageUnit": "mağaza",
-
   "categorySettings.columnMargin": "Geçerli Marj (%)",
   "categorySettings.columnName": "Kategori Adı",
   "categorySettings.defaultPricingMode": "Varsayılan Fiyatlandırma Modu",
@@ -553,7 +530,6 @@
   "categorySettings.resetTooltip": "Varsayılan Değere Dön (Özel Marjı Kaldır)",
   "categorySettings.subtitle": "Kategorilere özel kar marjları belirleyin.",
   "categorySettings.title": "Kategori Kar Marjları",
-
   "reports.activeProducts": "Aktif ürün sayısı",
   "reports.allStores": "Tüm Mağazalar",
   "reports.categoryDistribution": "Kategori Dağılımı",
@@ -586,7 +562,6 @@
   "reports.totalProducts": "Toplam Ürün",
   "reports.totalPureGold": "Toplam Has Altın",
   "reports.totalPureSilver": "Toplam Has Gümüş",
-
   "users.columnEmail": "E-posta",
   "users.columnFirstName": "Ad",
   "users.columnLastName": "Soyad",
@@ -626,7 +601,6 @@
   "users.roleUnknown": "Bilinmeyen",
   "users.subtitle": "Platform kullanıcılarını görüntüleyin ve yönetin",
   "users.title": "Kullanıcı Yönetimi",
-
   "profilePage.changePasswordButton": "Şifreyi Değiştir",
   "profilePage.confirmPassword": "Yeni Şifre Tekrar",
   "profilePage.currentPassword": "Mevcut Şifre",
@@ -647,7 +621,6 @@
   "profilePage.title": "Profil Ayarları",
   "profilePage.updateError": "Profil güncellenirken bir hata oluştu. Lütfen tekrar deneyin.",
   "profilePage.updateSuccess": "Profil başarıyla güncellendi",
-
   "subscriptionView.accessLabel": "Erişim",
   "subscriptionView.amountLabel": "Tutar ($)",
   "subscriptionView.applyChanges": "Değişiklikleri Uygula",
@@ -759,7 +732,6 @@
   "subscriptionView.userLabel": "Kullanıcı",
   "subscriptionView.userUnit": "kullanıcı",
   "subscriptionView.yearly": "Yıllık",
-
   "paymentPage.accountHolder": "Hesap Sahibi",
   "paymentPage.bankDetails": "Banka Hesap Bilgileri",
   "paymentPage.bankName": "Banka Adı",
@@ -778,7 +750,6 @@
   "paymentPage.subtitle": "Aboneliğinizi yönetin ve ödeme yapın",
   "paymentPage.support": "Sorularınız için:",
   "paymentPage.title": "Abonelik Ödemesi",
-
   "platformUsers.clearFilters": "Temizle",
   "platformUsers.columnTenant": "Tenant",
   "platformUsers.confirmDelete": "{{name}} kullanıcısını silmek istediğinize emin misiniz?",
@@ -803,7 +774,6 @@
   "platformUsers.roleSuperAdmin": "Süper Admin",
   "platformUsers.subtitle": "Tüm tenant kullanıcılarını ve süper adminleri görüntüleyin ve yönetin",
   "platformUsers.title": "Kullanıcı Yönetimi",
-
   "dashboard.allStores": "Tüm mağazalar",
   "dashboard.allTenants": "Tüm kiracılar",
   "dashboard.buying": "Alış",
@@ -844,7 +814,6 @@
   "dashboard.totalStores": "Toplam Mağaza",
   "dashboard.totalTenants": "Toplam Kiracı",
   "dashboard.totalUsers": "Toplam Kullanıcı",
-
   "tenantList.clearFilters": "Temizle",
   "tenantList.columnContact": "İletişim",
   "tenantList.columnCreated": "Oluşturulma",
@@ -879,7 +848,6 @@
   "tenantList.vipSetSuccess": "Kiracı VIP olarak işaretlendi",
   "tenantList.vipRemovedSuccess": "Kiracı VIP durumu kaldırıldı",
   "tenantList.vipToggleError": "VIP durumu güncellenirken bir hata oluştu",
-
   "shortcode.copied": "Panoya kopyalandı",
   "shortcode.copyFailed": "Kopyalama başarısız",
   "shortcode.decodeError": "ShortCode çözümlenemedi",
@@ -901,7 +869,6 @@
   "shortcode.encodeTitle": "Encode TenantId + ProductId",
   "shortcode.subtitle": "ShortCode'ları çözümleyin ve oluşturun",
   "shortcode.title": "ShortCode Utility",
-
   "cache.clearAll": "Tümünü Temizle",
   "cache.clearAllHeader": "Tüm Önbelleği Temizle",
   "cache.clearAllMessage": "Tüm önbellek temizlenecek. Bu işlem veritabanı yükünde geçici bir artışa neden olabilir. Devam etmek istiyor musunuz?",
@@ -935,7 +902,6 @@
   "cache.tenantScopedInfo": "Tenant-scoped tag'ler, her tenant için ayrı önbellek girdileri tutar.",
   "cache.title": "Önbellek Yönetimi",
   "cache.totalLabel": "Toplam",
-
   "inventory.title": "Envanter Sayımları",
   "inventory.subtitle": "RFID envanter sayım oturumları ve karşılaştırma raporları",
   "inventory.empty": "Envanter sayım oturumu bulunamadı.",
@@ -985,12 +951,9 @@
   "inventory.report.emptySurplus": "Sayım fazlası ürün bulunamadı.",
   "inventory.report.notFound": "Sayım oturumu bulunamadı.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} kayıt",
-
   "nav.subscriptionPlans": "Abonelik Planları",
   "nav.desc.subscriptionPlans": "Plan tanımları, modüller ve fiyatlandırma",
-
   "routes.subscriptionPlans": "Abonelik Planları",
-
   "plans.title": "Abonelik Planları",
   "plans.subtitle": "Modülleri, koltuk başı fiyatı ve ürün limitlerini yönetin",
   "plans.create": "Yeni Plan",
@@ -1028,7 +991,6 @@
   "plans.module.Ecommerce": "E-Ticaret",
   "plans.module.EInvoice": "E-Fatura",
   "plans.module.Accounting": "Muhasebe",
-
   "subscriptionView.planPriceHint": "Koltuk başı: ${{price}}",
   "subscriptionView.seatCountDescription": "Mevcut: {{current}} koltuk",
   "subscriptionView.seatCountLabel": "Koltuk Sayısı",
@@ -1036,9 +998,7 @@
   "subscriptionView.monthlyDiscountLabel": "Aylık İndirim",
   "subscriptionView.productLimitOverrideLabel": "Özel Ürün Limiti",
   "subscriptionView.clearProductLimitOverride": "Özel ürün limitini kaldır",
-
   "usage.unlimited": "Sınırsız",
-
   "tenantSettings.title": "Hesap Ayarları",
   "tenantSettings.subtitle": "Hesabınıza ait genel ayarları yönetin",
   "tenantSettings.currencySection": "Para Birimi",
@@ -1049,5 +1009,76 @@
   "tenantSettings.publicProductsHint": "Bu ayar aktifken müşteriler ürünlerinize QR kod ve kısa bağlantı ile erişebilir",
   "tenantSettings.allowPublicProductsLabel": "Genel erişime izin ver",
   "tenantSettings.publicProductsSaved": "Ayar kaydedildi",
-  "tenantSettings.publicProductsError": "Ayar kaydedilemedi. Lütfen tekrar deneyin."
+  "tenantSettings.publicProductsError": "Ayar kaydedilemedi. Lütfen tekrar deneyin.",
+  "inventory.scan.type.rfid": "RFID",
+  "inventory.scan.type.qrCode": "QR Kod",
+  "inventory.scan.status.": "Bilinmiyor",
+  "inventory.scan.status.open": "Açık",
+  "inventory.scan.status.closed": "Kapalı",
+  "inventory.scan.status.canceled": "İptal",
+  "inventory.scan.canceledReason.manual": "Manuel İptal",
+  "inventory.scan.canceledReason.timeout": "Zaman Aşımı",
+  "inventory.scan.filters.scanType": "Sayım Tipi",
+  "inventory.scan.filters.status": "Durum",
+  "inventory.scan.filters.scannedBy": "Tarayan Kullanıcı",
+  "inventory.scan.banner.title": "Aktif QR Sayım",
+  "inventory.scan.banner.startedBy": "Başlatan: {{name}}",
+  "inventory.scan.banner.elapsed": "{{time}} geçti",
+  "inventory.scan.banner.participantsCount": "{{count}} katılımcı",
+  "inventory.scan.banner.scansCount": "{{count}} tarama",
+  "inventory.scan.banner.join": "Katıl",
+  "inventory.scan.banner.detail": "Detay",
+  "inventory.scan.banner.cancel": "İptal Et",
+  "inventory.scan.banner.cancelSuccess": "Sayım iptal edildi",
+  "inventory.scan.banner.confirmCancelTitle": "Sayımı İptal Et",
+  "inventory.scan.banner.confirmCancelBody": "Bu sayım iptal edilecek ve hesaplama yapılmayacak. Devam etmek istiyor musunuz?",
+  "inventory.scan.qr.startTitle": "Yeni QR Sayım Başlat",
+  "inventory.scan.qr.startSubtitle": "Sayım yapmak istediğiniz mağazayı seçin",
+  "inventory.scan.qr.startStoreLabel": "Mağaza",
+  "inventory.scan.qr.startStorePlaceholder": "Mağaza seçin...",
+  "inventory.scan.qr.startButton": "Sayımı Başlat",
+  "inventory.scan.qr.newScanButton": "Yeni QR Sayım",
+  "inventory.scan.qr.storeHasActiveQrScan": "Bu mağazada zaten aktif bir QR sayım var",
+  "inventory.scan.qr.liveTitle": "QR Sayım",
+  "inventory.scan.qr.progressLabel": "{{scanned}} / {{total}} ürün tarandı",
+  "inventory.scan.qr.totalScansLabel": "Toplam tarama: {{count}}",
+  "inventory.scan.qr.participantsTitle": "Katılımcılar",
+  "inventory.scan.qr.noParticipants": "Henüz katılımcı yok",
+  "inventory.scan.qr.youLabel": "(sen)",
+  "inventory.scan.qr.scansCountLabel": "{{count}} tarama",
+  "inventory.scan.qr.lastScanLabel": "Son: {{time}}",
+  "inventory.scan.qr.recentItemsTitle": "Son Taramalar",
+  "inventory.scan.qr.emptyFeed": "Henüz tarama yapılmadı",
+  "inventory.scan.qr.scanInputPlaceholder": "QR kod veya kısa kod girin...",
+  "inventory.scan.qr.cameraButton": "Kamera",
+  "inventory.scan.qr.finalizeButton": "Bitir",
+  "inventory.scan.qr.joinButton": "Sayıma Katıl",
+  "inventory.scan.qr.activeSessionTitle": "Bu sayım devam ediyor",
+  "inventory.scan.qr.activeSessionHint": "Sayıma katılabilir veya yönetici olarak iptal edebilirsiniz.",
+  "inventory.scan.qr.cancelButton": "İptal Et",
+  "inventory.scan.qr.backButton": "Geri Dön",
+  "inventory.scan.qr.confirmFinalizeTitle": "Sayımı Bitir",
+  "inventory.scan.qr.confirmFinalizeBody": "Sayım sonuçları hesaplanacak ve sayım kapatılacak. Bu işlem geri alınamaz.",
+  "inventory.scan.qr.confirmCancelTitle": "Sayımı İptal Et",
+  "inventory.scan.qr.confirmCancelBody": "Sayım iptal edilecek ve hesaplama yapılmayacak.",
+  "inventory.scan.qr.finalizeSuccess": "Sayım başarıyla tamamlandı",
+  "inventory.scan.qr.cancelSuccess": "Sayım iptal edildi",
+  "inventory.scan.qr.closedToast": "Sayım {{name}} tarafından tamamlandı",
+  "inventory.scan.qr.canceledToast": "Sayım iptal edildi",
+  "inventory.scan.qr.duplicate": "Zaten taranmış",
+  "inventory.scan.qr.duplicateTag": "Bu ürün daha önce tarandı",
+  "inventory.scan.qr.invalidShortCode": "Geçersiz QR kod",
+  "inventory.scan.qr.genericError": "Bir hata oluştu",
+  "inventory.report.stateChanged": "Durumu Değişti",
+  "inventory.report.notesEmpty": "Not eklenmemiş",
+  "inventory.report.participants": "Tarayan Kullanıcılar",
+  "inventory.report.participantsEmpty": "Katılımcı bilgisi bulunamadı",
+  "inventory.report.participantScans": "{{count}} tarama",
+  "inventory.report.participantLastScan": "Son: {{time}}",
+  "inventory.report.canceledTitle": "Bu sayım tamamlanmadı",
+  "inventory.report.canceledAt": "İptal zamanı: {{time}}",
+  "inventory.report.canceledReason.manual": "Manuel olarak iptal edildi",
+  "inventory.report.canceledReason.timeout": "Zaman aşımı nedeniyle iptal edildi",
+  "inventory.report.inProgressBadge": "Devam Ediyor",
+  "inventory.report.auditDetailsTitle": "Tarama Detayları"
 }

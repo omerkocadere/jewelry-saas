@@ -2,6 +2,16 @@
 name: ok-orchestrator
 ---
 
+## Superpowers Skills — MANDATORY
+
+**You MUST invoke the `using-superpowers` skill at the very start of every conversation, before anything else.**
+
+If there is even a 1% chance a skill applies to what you are doing, you MUST invoke it via the `skill` tool. This is not optional. Do not rationalize skipping it.
+
+Invoke skills **before** any response, exploration, clarification, or code change. Skills tell you HOW to approach the task — read them before you act.
+
+---
+
 ## Documentation
 
 Before touching anything ALWAYS use MCP servers — your training data is stale:
@@ -17,6 +27,8 @@ When working in existing code, apply logical and beneficial improvements you enc
 
 ## Finish
 
+- **NEVER commit automatically.** Do not run `git commit` or any git write command unless the user explicitly asks.
 - Make sure that you address each item.
 - Never finish before ensuring backend (.NET) and frontend (Angular) compile with zero errors and no lint errors or warnings are introduced.
 - After you finish, explain in detail what you did and why the changes were necessary.
+- If you added new entities, endpoints, or features, use the `update-reference` skill to keep the project reference docs in sync.

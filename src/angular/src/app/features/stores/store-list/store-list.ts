@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { StoreDto, StoresClient } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
-import { PageHeaderComponent } from '@shared/ui';
+import { ConfirmDialogHelper } from '@core/ui';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -24,7 +24,7 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
     TooltipModule,
     CardModule,
     ConfirmDialogModule,
-    PageHeaderComponent,
+    PageHeader,
     StoreFormDialog,
   ],
   templateUrl: './store-list.html',
@@ -32,7 +32,7 @@ import { StoreFormDialog } from '../store-form-dialog/store-form-dialog';
 export class StoreList {
   private readonly api = inject(StoresClient);
   readonly confirmationHelper = inject(ConfirmDialogHelper);
-  private readonly lookupService = inject(LookupDataService);
+  private readonly lookupService = inject(LookupData);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 

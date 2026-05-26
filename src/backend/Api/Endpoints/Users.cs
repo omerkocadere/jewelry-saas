@@ -142,7 +142,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.Created, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(SearchUsers))]
     [EndpointSummary("Search users in the current tenant (autocomplete)")]
     [EndpointDescription(
         "Returns up to 20 users matching the optional search term. "
@@ -154,7 +153,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(GetProfile))]
     [EndpointSummary("Get current user profile")]
     [EndpointDescription(
         "Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management."
@@ -165,7 +163,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(UpdateProfile))]
     [EndpointSummary("Update current user profile")]
     [EndpointDescription("Updates the current user's profile information.")]
     private static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
@@ -174,7 +171,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(UpdateLanguage))]
     [EndpointSummary("Update current user's preferred language")]
     [EndpointDescription("Updates only the preferred display language without requiring full profile data.")]
     private static async Task<IResult> UpdateLanguage(UpdateUserLanguageCommand command, ISender sender)
@@ -185,7 +181,6 @@ public class Users : IEndpointGroup
 
     // ===== USER MANAGEMENT HANDLERS =====
 
-    [EndpointName(nameof(GetUsersByTenant))]
     [EndpointSummary("Get users for specific tenant")]
     [EndpointDescription(
         "Retrieves all users belonging to a specific tenant. Accessible by SuperAdmin and TenantAdmin users."
@@ -196,7 +191,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(CreateUser))]
     [EndpointSummary("Create new user")]
     [EndpointDescription(
         "Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant."
@@ -207,7 +201,6 @@ public class Users : IEndpointGroup
         return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);
     }
 
-    [EndpointName(nameof(UpdateUser))]
     [EndpointSummary("Update user details")]
     [EndpointDescription("Updates user information. Accessible by SuperAdmin and TenantAdmin users.")]
     private static async Task<IResult> UpdateUser(string id, UpdateUserCommand command, ISender sender)
@@ -217,7 +210,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(DeleteUser))]
     [EndpointSummary("Delete user")]
     [EndpointDescription(
         "Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users."
@@ -228,7 +220,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(ResetUserPassword))]
     [EndpointSummary("Reset user password")]
     [EndpointDescription(
         "Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users."
@@ -240,7 +231,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(Logout))]
     [EndpointSummary("Logout current user")]
     [EndpointDescription("Clears the authentication cookie server-side to log out the current user.")]
     private static async Task<Ok> Logout(SignInManager<ApplicationUser> signInManager)
@@ -259,7 +249,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(GetAllUsers))]
     [EndpointSummary("Get all users across all tenants")]
     [EndpointDescription("Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.")]
     private static async Task<IResult> GetAllUsers(ISender sender, [AsParameters] GetAllUsersQuery query)
@@ -268,7 +257,6 @@ public class Users : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(CreateSuperAdmin))]
     [EndpointSummary("Create a new SuperAdmin user")]
     [EndpointDescription("Creates a new SuperAdmin user account. Accessible by SuperAdmin only.")]
     private static async Task<IResult> CreateSuperAdmin(CreateSuperAdminCommand command, ISender sender)

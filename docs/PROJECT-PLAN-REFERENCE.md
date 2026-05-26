@@ -1,8 +1,8 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: May 14, 2026
+**Last Updated**: May 26, 2026
 
-> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
+> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
 ---
 
@@ -47,18 +47,18 @@
 
 ### Backend
 
-| Technology           | Purpose                                               |
-| -------------------- | ----------------------------------------------------- |
-| .NET 10              | Minimal API, Clean Architecture                       |
-| EF Core              | SQL Server with soft delete & named query filters     |
-| MediatR              | CQRS with 7 pipeline behaviors                        |
-| AWSSDK.S3            | Image storage (presigned URLs)                        |
-| QRCoder              | QR code PNG generation (600px target, ECCLevel.L)     |
-| QuestPDF             | Thermal label PDF generation (Bone: 70×10mm)          |
-| Sqids                | Short code encoding/decoding (case-insensitive)       |
+| Technology           | Purpose                                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| .NET 10              | Minimal API, Clean Architecture                                                                                                                                                                                                                   |
+| EF Core              | SQL Server with soft delete & named query filters                                                                                                                                                                                                 |
+| MediatR              | CQRS with 7 pipeline behaviors                                                                                                                                                                                                                    |
+| AWSSDK.S3            | Image storage (presigned URLs)                                                                                                                                                                                                                    |
+| QRCoder              | QR code PNG generation (600px target, ECCLevel.L)                                                                                                                                                                                                 |
+| QuestPDF             | Thermal label PDF generation (Bone: 70×10mm)                                                                                                                                                                                                      |
+| Sqids                | Short code encoding/decoding (case-insensitive)                                                                                                                                                                                                   |
 | SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping — **Community license expires 2027-08-17** (ID: `ctm_01krt8as09p4p1mzt86132m5xn`; renew at https://licensing.sixlabors.com — upgrade to Commercial if annual gross revenue exceeds $1M USD) |
-| Serilog              | Structured logging                                    |
-| HybridCache          | L1 (memory) + L2 (distributed) caching                |
+| Serilog              | Structured logging                                                                                                                                                                                                                                |
+| HybridCache          | L1 (memory) + L2 (distributed) caching                                                                                                                                                                                                            |
 
 ### Frontend
 
@@ -493,7 +493,7 @@ Caches computed subscription status per tenant. Invalidated when `Tenant.IsVip` 
 | **Admin/CacheManagement**  | `/api/CacheManagement`        | `GET /tags`, `DELETE /` (clear all), `DELETE /tags/{tag}` (SuperAdmin)                                                                                                                                                                        |
 | **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                                                                                                                                      |
 | **Admin/ShortCodes**       | `/api/ShortCodes`             | `POST /encode`, `POST /decode` utilities (SuperAdmin)                                                                                                                                                                                         |
-| **InventoryStocks**        | `/api/inventorystocks`        | RFID inventory scan sessions — see [RFID-INVENTORY-SCAN.md](RFID-INVENTORY-SCAN.md)                                                                                                                                                           |
+| **InventoryStocks**        | `/api/inventorystocks`        | RFID and QR inventory scan sessions — see [INVENTORY-SCAN.md](INVENTORY-SCAN.md)                                                                                                                                                              |
 | **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity API endpoints, subgroup of Users)                                                                                                                                             |
 
 ### Endpoint Conventions
@@ -522,6 +522,7 @@ src/angular/src/app/
 │   └── data/           → LookupDataService (categories, karats, stores)
 ├── features/
 │   ├── products/       → ProductList, ProductFormDialog, ProductDetail, ProductTrash, ProductMoveDialog, MarkAsSoldDialog, Kiosk
+│   ├── inventory/      → InventoryScanList, InventoryScanReport, QrScanStart, QrScan
 │   ├── auth/           → Login, Register
 │   ├── admin/          → UserManagement, Subscription, Reports, TenantCategorySettings, TenantSettings
 │   ├── platform/       → TenantManagement, PlatformUsers, Cache, ShortCodes, Dashboard
@@ -573,6 +574,10 @@ src/angular/src/app/
   /payment           → SubscriptionPayment
   /products          → ProductList
   /products/trash    → ProductTrash
+  /inventory         → InventoryScanList (RFID + QR scan history)
+  /inventory/:id     → InventoryScanReport (summary cards, products table, Join/Cancel panel for open QR)
+  /inventory/qr-scan-start → QrScanStart (store selector → start new QR session)
+  /inventory/qr-scan/:id   → QrScan (live scanning: progress bar, participants, 3s polling)
 
   [adminGuard] /admin/...
     /users                    → UserManagement

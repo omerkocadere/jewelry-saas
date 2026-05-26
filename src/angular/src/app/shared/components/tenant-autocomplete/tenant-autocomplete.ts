@@ -3,24 +3,21 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { TenantSearchDto, TenantsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { Observable } from 'rxjs';
-import {
-  EntityAutocompleteComponent,
-  EntitySearchResult,
-} from '../entity-autocomplete/entity-autocomplete';
+import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/entity-autocomplete';
 
 @Component({
   selector: 'app-tenant-autocomplete',
-  imports: [EntityAutocompleteComponent],
+  imports: [EntityAutocomplete],
   templateUrl: './tenant-autocomplete.html',
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => TenantAutocompleteComponent),
+      useExisting: forwardRef(() => TenantAutocomplete),
       multi: true,
     },
   ],
 })
-export class TenantAutocompleteComponent implements ControlValueAccessor {
+export class TenantAutocomplete implements ControlValueAccessor {
   private readonly tenantsClient = inject(TenantsClient);
   protected readonly t = injectT();
 

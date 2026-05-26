@@ -9,9 +9,9 @@ import {
   UpdateSubscriptionPlanCommand,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { PageHeaderComponent } from '@shared/ui';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -39,7 +39,7 @@ type OptionalModule = (typeof ALL_MODULES)[number];
   imports: [
     CurrencyPipe,
     ReactiveFormsModule,
-    PageHeaderComponent,
+    PageHeader,
     ButtonModule,
     CardModule,
     CheckboxModule,

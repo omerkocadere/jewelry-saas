@@ -1,16 +1,15 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { UserProfileDto, UsersClient } from '@core/api/api-client';
-import { ImpersonationService } from '@core/auth';
+import { ImpersonationManager } from '@core/auth';
 import { AppRoles } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
-import { TableState } from '@core/ui';
+import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { ResetPasswordDialog } from '@features/admin/user-management/reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { FilterPanel, PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -40,7 +39,7 @@ type EnrichedUser = UserProfileDto & {
     FloatLabelModule,
     SelectModule,
     MessageModule,
-    PageHeaderComponent,
+    PageHeader,
     UserFormDialog,
     ResetPasswordDialog,
     SuperAdminFormDialog,
@@ -54,7 +53,7 @@ type EnrichedUser = UserProfileDto & {
 export class PlatformUserManagement implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly usersClient = inject(UsersClient);
-  private readonly impersonationService = inject(ImpersonationService);
+  private readonly impersonationService = inject(ImpersonationManager);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly messageHelper = inject(ToastHelper);
   protected readonly t = injectT();

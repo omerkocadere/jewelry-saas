@@ -2,9 +2,9 @@ import { Component, DestroyRef, inject, input, model, output, signal } from '@an
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ProductsClient, ProductSummaryDto } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services/toast.helper';
+import { ToastHelper } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
@@ -23,7 +23,7 @@ export class ProductMoveDialog {
   private readonly api = inject(ProductsClient);
   private readonly toastHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
-  readonly lookupService = inject(LookupDataService);
+  readonly lookupService = inject(LookupData);
   protected readonly t = injectT();
 
   readonly targetStoreId = signal<number | null>(null);

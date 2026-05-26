@@ -44,7 +44,6 @@ public class Settings : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(UpdateCurrency))]
     [EndpointSummary("Update the tenant's preferred display currency")]
     [EndpointDescription(
         "Sets the currency in which product prices are displayed to this tenant's users. Prices are calculated directly in the chosen currency using direct exchange rates."

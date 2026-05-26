@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { ProductImageDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
+import { ToastHelper } from '@core/ui';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
@@ -32,7 +32,7 @@ export interface ImageChangeEvent {
   imports: [DragDropModule, FileUploadModule, MessageModule, ProductImageCard],
   templateUrl: './product-image-upload.html',
 })
-export class ProductImageUploadComponent {
+export class ProductImageUpload {
   private readonly fileUpload = viewChild.required<FileUpload>('fileUpload');
   private readonly toast = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);

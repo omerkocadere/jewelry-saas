@@ -1,7 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { ControlContainer } from '@angular/forms';
 import { MessageModule } from 'primeng/message';
-import { ValidationMessageService } from './validation-message.service';
+import { ValidationMessage } from './validation-message';
 
 @Component({
   selector: 'app-field-errors',
@@ -15,7 +15,7 @@ import { ValidationMessageService } from './validation-message.service';
   imports: [MessageModule],
 })
 export class FieldErrors {
-  private readonly resolver = inject(ValidationMessageService);
+  private readonly resolver = inject(ValidationMessage);
   private readonly parentForm = inject(ControlContainer, { optional: true });
 
   readonly for = input.required<string>();

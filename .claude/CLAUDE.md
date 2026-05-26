@@ -63,7 +63,7 @@ Use this for every new entity/feature. Steps are in order — don't skip or reor
 6. `Application/Common/CacheTags.cs` — Add new tag constant if query is cacheable
 7. `Api/Endpoints/{Entity}.cs` — Endpoint group with correct auth policy
 
-**Localization (6 files — all must be updated):** 8. `src/backend/Api/Resources/Localization/AppTranslations.tr.json` 9. `src/backend/Api/Resources/Localization/AppTranslations.en.json` 10. `src/backend/Api/Resources/Localization/AppTranslations.de.json` 11. `src/src/angular/public/assets/i18n/tr-TR.json` 12. `src/src/angular/public/assets/i18n/en-US.json` 13. `src/src/angular/public/assets/i18n/de-DE.json`
+**Localization (6 files — all must be updated):** 8. `src/backend/Api/Resources/Localization/AppTranslations.tr.json` 9. `src/backend/Api/Resources/Localization/AppTranslations.en.json` 10. `src/backend/Api/Resources/Localization/AppTranslations.de.json` 11. `src/angular/public/assets/i18n/tr-TR.json` 12. `src/angular/public/assets/i18n/en-US.json` 13. `src/angular/public/assets/i18n/de-DE.json`
 
 **Frontend:** 14. Regenerate NSwag client: `dotnet run` (Terminal 1) → `npm run nswag` (Terminal 2) 15. `src/angular/src/app/features/{feature}/` — Component + template + route
 
@@ -466,7 +466,7 @@ readonly core = inject(CoreContext);
 
 - Framework: `@jsverse/transloco`
 - Languages: `en-US` (default), `tr-TR`, `de-DE`
-- Translation files: `src/src/angular/public/assets/i18n/{lang}.json`
+- Translation files: `src/angular/public/assets/i18n/{lang}.json`
 - Use `injectT()` for signal-reactive translations in components and services:
 
 ```typescript
@@ -587,7 +587,7 @@ Deep-dive docs live in `docs/`. Prefer linking over duplicating:
 | [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                                        |
 | [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                                           |
 | [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow                               |
-| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                       | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR inventory scan workflows, API endpoints, snapshot logic, StateChanged handling                          |
 | [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                                               |
 | [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                                                  |
 | [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF Core global query filter + required navigation warning and mitigation                                          |

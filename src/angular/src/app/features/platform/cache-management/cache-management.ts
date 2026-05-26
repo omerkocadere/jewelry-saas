@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { CacheManagementClient, CacheTagInfo } from '@core/api/api-client';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { injectT } from '@core/i18n';
-import { PageHeaderComponent } from '@shared/ui';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -21,7 +21,7 @@ import { finalize } from 'rxjs';
   templateUrl: './cache-management.html',
   imports: [
     FormsModule,
-    PageHeaderComponent,
+    PageHeader,
     ButtonModule,
     CardModule,
     DialogModule,

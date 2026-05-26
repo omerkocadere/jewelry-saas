@@ -14,11 +14,10 @@ import {
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
+import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
-import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
-import { ThemeService } from '@core/services/theme.service';
 import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, ThemeManager } from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
@@ -84,9 +83,9 @@ export class ProductDetail {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
-  private readonly barcodeScanner = inject(BarcodeScannerService);
+  private readonly barcodeScanner = inject(BarcodeScanner);
   protected readonly t = injectT();
-  protected readonly themeService = inject(ThemeService);
+  protected readonly theme = inject(ThemeManager);
 
   /**
    * Writable copy of shortCode via linkedSignal — drives the API call.

@@ -13,13 +13,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services/toast.helper';
+import { ToastHelper } from '@core/ui';
+import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectButtonModule } from 'primeng/selectbutton';
-import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 
 @Component({
   selector: 'app-mark-as-sold-dialog',

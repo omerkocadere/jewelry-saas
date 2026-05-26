@@ -10,12 +10,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TenantsClient, TenantDto } from '@core/api/api-client';
+import { TenantDto, TenantsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
-import { ErrorStore } from '@core/ui';
+import { ErrorStore } from '@core/state';
+import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { DialogHeaderComponent } from '@shared/ui';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -35,7 +35,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     FloatLabelModule,
     TextareaModule,
     FieldErrors,
-    DialogHeaderComponent,
+    DialogHeader,
   ],
   templateUrl: './tenant-form-dialog.html',
 })

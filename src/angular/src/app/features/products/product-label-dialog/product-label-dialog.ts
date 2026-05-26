@@ -11,10 +11,10 @@ import {
   LabelType,
   SettingsClient,
 } from '@core/api/api-client';
+import { ZebraPrint } from '@core/hardware';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services/toast.helper';
-import { ZebraPrintService } from '@core/services/zebra-print.service';
 import { SessionStore } from '@core/state';
+import { ToastHelper } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -25,7 +25,14 @@ import { filter } from 'rxjs';
 @Component({
   selector: 'app-product-label-dialog',
   templateUrl: './product-label-dialog.html',
-  imports: [FormsModule, DialogModule, ButtonModule, SelectModule, InputNumberModule, MessageModule],
+  imports: [
+    FormsModule,
+    DialogModule,
+    ButtonModule,
+    SelectModule,
+    InputNumberModule,
+    MessageModule,
+  ],
 })
 export class ProductLabelDialog {
   readonly visible = model<boolean>(false);
@@ -37,7 +44,7 @@ export class ProductLabelDialog {
   private readonly settingsClient = inject(SettingsClient);
   private readonly toastHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
-  readonly zebraPrint = inject(ZebraPrintService);
+  readonly zebraPrint = inject(ZebraPrint);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -126,7 +133,10 @@ export class ProductLabelDialog {
     if (!ids.length) return;
 
     this.actionInProgress.set(true);
-    const command: GenerateProductLabelsZplCommand = { productIds: ids, printCount: this.printCount() };
+    const command: GenerateProductLabelsZplCommand = {
+      productIds: ids,
+      printCount: this.printCount(),
+    };
 
     this.http
       .post(`${this.baseUrl}/api/Products/labels/zpl`, command, {
@@ -167,7 +177,7 @@ export class ProductLabelDialog {
           this.toastHelper.success(this.t('labels.defaultsSaved'));
           if (this.labelDefaultsResource.hasValue()) {
             this.labelDefaultsResource.value.update((s) => ({
-              ...s!,
+              ...s,
               defaultLabelType: savedType,
               defaultLabelSheetSize: savedSize,
             }));

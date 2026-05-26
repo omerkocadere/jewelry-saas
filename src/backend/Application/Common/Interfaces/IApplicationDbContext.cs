@@ -27,6 +27,7 @@ public interface IApplicationDbContext
     DbSet<InventoryStock> InventoryStocks { get; }
     DbSet<InventoryStockDetail> InventoryStockDetails { get; }
     DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots { get; }
+    DbSet<InventoryStockParticipant> InventoryStockParticipants { get; }
 
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -9,7 +10,6 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { NgTemplateOutlet } from '@angular/common';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { catchError, Observable, of } from 'rxjs';
 
@@ -22,7 +22,7 @@ export interface EntitySearchResult {
   imports: [AutoCompleteModule, FormsModule, NgTemplateOutlet],
   templateUrl: './entity-autocomplete.html',
 })
-export class EntityAutocompleteComponent {
+export class EntityAutocomplete {
   readonly searchFn = input.required<(query?: string) => Observable<EntitySearchResult[]>>();
   readonly optionLabel = input.required<string>();
   readonly placeholder = input('');

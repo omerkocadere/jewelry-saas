@@ -17,19 +17,17 @@ import {
   UserProfileDto,
   UsersClient,
 } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
-import { ToastHelper } from '@core/services/toast.helper';
 import { SessionStore } from '@core/state';
-import { TableState } from '@core/ui';
+import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
-import { UserAutocompleteComponent } from '@shared/components/user-autocomplete/user-autocomplete';
+import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
+import { UserAutocomplete } from '@shared/components/user-autocomplete/user-autocomplete';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { FilterPanel, PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -69,18 +67,18 @@ import { of } from 'rxjs';
     CardModule,
     MessageModule,
     FilterPanel,
-    PageHeaderComponent,
+    PageHeader,
     TableStateDirective,
     TooltipModule,
-    TenantAutocompleteComponent,
-    UserAutocompleteComponent,
+    TenantAutocomplete,
+    UserAutocomplete,
     DrawerModule,
     ProductDetail,
   ],
   providers: [TableState],
   templateUrl: './product-trash.html',
 })
-export class ProductTrashComponent implements OnInit {
+export class ProductTrash implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProductsClient);
   private readonly usersClient = inject(UsersClient);
@@ -88,7 +86,7 @@ export class ProductTrashComponent implements OnInit {
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly router = inject(Router);
   readonly sessionStore = inject(SessionStore);
-  readonly lookupService = inject(LookupDataService);
+  readonly lookupService = inject(LookupData);
   readonly trashTable = inject(TableState<DeletedProductDto>);
   protected readonly t = injectT();
 

@@ -3,7 +3,7 @@ import { AbstractControl, ValidationErrors } from '@angular/forms';
 import { injectT } from '@core/i18n';
 
 @Injectable({ providedIn: 'root' })
-export class ValidationMessageService {
+export class ValidationMessage {
   readonly #t = injectT();
 
   /** Angular error key → translation key */

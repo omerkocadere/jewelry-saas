@@ -3,24 +3,21 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { UserSearchDto, UsersClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { Observable } from 'rxjs';
-import {
-  EntityAutocompleteComponent,
-  EntitySearchResult,
-} from '../entity-autocomplete/entity-autocomplete';
+import { EntityAutocomplete, EntitySearchResult } from '../entity-autocomplete/entity-autocomplete';
 
 @Component({
   selector: 'app-user-autocomplete',
-  imports: [EntityAutocompleteComponent],
+  imports: [EntityAutocomplete],
   templateUrl: './user-autocomplete.html',
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => UserAutocompleteComponent),
+      useExisting: forwardRef(() => UserAutocomplete),
       multi: true,
     },
   ],
 })
-export class UserAutocompleteComponent implements ControlValueAccessor {
+export class UserAutocomplete implements ControlValueAccessor {
   private readonly usersClient = inject(UsersClient);
   protected readonly t = injectT();
 

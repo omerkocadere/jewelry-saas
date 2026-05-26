@@ -1,12 +1,12 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthService } from '@core/auth';
-import { LanguageService, SupportedLang, injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
+import { AuthManager } from '@core/auth';
+import { LanguageManager, SupportedLang, injectT } from '@core/i18n';
+import { ErrorStore } from '@core/state';
 import { SessionStore } from '@core/state/session.store';
-import { ErrorStore } from '@core/ui';
+import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { PageHeaderComponent } from '@shared/ui';
+import { PageHeader } from '@shared/ui';
 import { matchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -35,7 +35,7 @@ import {
     Password,
     Message,
     FieldErrors,
-    PageHeaderComponent,
+    PageHeader,
   ],
   templateUrl: './user-profile.html',
   styleUrl: './user-profile.css',
@@ -44,9 +44,9 @@ export class UserProfile {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly apiClient = inject(UsersClient);
   private readonly messageHelper = inject(ToastHelper);
-  private readonly authService = inject(AuthService);
+  private readonly authService = inject(AuthManager);
   private readonly sessionStore = inject(SessionStore);
-  private readonly languageService = inject(LanguageService);
+  private readonly language = inject(LanguageManager);
   readonly errorStore = inject(ErrorStore);
   protected readonly t = injectT();
 
@@ -54,7 +54,7 @@ export class UserProfile {
   readonly passwordResetLoading = signal(false);
   readonly pendingLang = signal<SupportedLang | null>(null);
 
-  readonly currentLang = this.languageService.currentLang;
+  readonly currentLang = this.language.currentLang;
 
   readonly languageOptions: { label: string; value: SupportedLang; flagCode: string }[] = [
     { label: 'Türkçe', value: 'tr-TR', flagCode: 'tr' },
@@ -136,7 +136,7 @@ export class UserProfile {
       .updateLanguage(command)
       .pipe(finalize(() => this.pendingLang.set(null)))
       .subscribe({
-        next: () => this.languageService.setLanguage(lang),
+        next: () => this.language.setLanguage(lang),
         error: () => this.messageHelper.error(this.t('profilePage.languageSaveError')),
       });
   }

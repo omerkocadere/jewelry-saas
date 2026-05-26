@@ -2,15 +2,15 @@ import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { injectT } from '@core/i18n';
-import { ErrorStore } from '@core/ui';
+import { ErrorStore } from '@core/state';
+import { ConfirmDialogHelper } from '@core/ui';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { InputText } from 'primeng/inputtext';
 import { Toast } from 'primeng/toast';
 import { filter } from 'rxjs';
-import { ConfirmDialogHelper } from './core/services/confirm-dialog.helper';
-import { GlobalDialogHelper } from './core/services/global-dialog.helper';
 import { SessionStore } from './core/state';
+import { GlobalDialogHelper } from './core/ui/global-dialog.helper';
 import { DecorativeLine } from './shared/components/decorative-line/decorative-line';
 
 const SEVERITY_COLOR_MAP: Record<string, string> = {

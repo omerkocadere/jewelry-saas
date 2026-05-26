@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { AppShellComponent } from '@core/layout/app-shell';
+import { AppShell } from '@core/layout/app-shell';
 import { adminGuard } from './core/auth/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
@@ -49,7 +49,7 @@ export const routes: Routes = [
   {
     path: 'kiosk',
     canMatch: [authGuard],
-    loadComponent: () => import('./features/products/kiosk/kiosk').then((m) => m.KioskComponent),
+    loadComponent: () => import('./features/products/kiosk/kiosk').then((m) => m.Kiosk),
     title: 'kiosk',
   },
 
@@ -57,7 +57,7 @@ export const routes: Routes = [
   // canMatch: lazy child bundles are never downloaded for unauthenticated users
   {
     path: '',
-    component: AppShellComponent,
+    component: AppShell,
     canMatch: [authGuard],
     children: [
       {

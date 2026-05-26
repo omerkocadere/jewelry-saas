@@ -18,9 +18,9 @@ import {
   UpdateStoreCommand,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
+import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
-import { DialogHeaderComponent } from '@shared/ui';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -35,7 +35,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     CommonModule,
     ReactiveFormsModule,
     DialogModule,
-    DialogHeaderComponent,
+    DialogHeader,
     ButtonModule,
     FloatLabelModule,
     InputTextModule,

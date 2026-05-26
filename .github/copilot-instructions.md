@@ -294,7 +294,7 @@ var result = await dbContext.Products
 
 ### Migrations
 
-Run all EF commands from **repo root**:
+Run all EF commands from **repo root** (`src/`):
 
 ```bash
 dotnet ef migrations add {Name} --project src/backend/Infrastructure --startup-project src/backend/Api --output-dir Data/Migrations
@@ -310,6 +310,14 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --
 dotnet user-secrets set "SuperAdmin:Email" "<email>" --project src/backend/Api/Api.csproj
 dotnet user-secrets set "SuperAdmin:Password" "<password>" --project src/backend/Api/Api.csproj
 ```
+
+### Background Services
+
+- Pattern: `BackgroundService` + `IServiceScopeFactory` per sweep (DbContext can't be injected into singletons).
+- Call `.IgnoreQueryFilters()` because background sweeps have no current-user / tenant context — the global tenant filter would otherwise return nothing.
+- Wrap each sweep in try/catch + `ILogger` so a single failure doesn't crash the host.
+- Reference implementations: `BusinessMetricsService` (telemetry refresh), `QrScanAutoCancelService` (QR scan 1h timeout sweep).
+- Register via `services.AddHostedService<...>()` in `Infrastructure/DependencyInjection.cs`.
 
 ---
 
@@ -449,7 +457,8 @@ Use Helper classes instead of PrimeNG services directly:
 
 ```typescript
 readonly core = inject(CoreContext);
-// Exposes: core.session, core.busy, core.toast, core.error, core.confirm
+// Exposes: core.session, core.busy, core.msg, core.error, core.confirm
+// Note: toast helper field is `msg`, NOT `toast` — easy to misname.
 // Convenience: core.can('permission'), core.canAny('perm1', 'perm2')
 ```
 
@@ -498,6 +507,11 @@ NSwag client methods return RxJS Observables.
 | Navigation after success | `subscribe`                  |
 | Form-driven mutation     | `subscribe`                  |
 
+### Error Handling
+
+- Backend `Result` failures surface as NSwag `ApiException`. Parse the code via `error.result.errors[0].code` (ProblemDetails `errors[]` array).
+- To suppress the global error interceptor's automatic toast on a specific request (e.g. when handling the error inline with a custom toast + navigation), set the `SUPPRESS_ERROR_TOAST` `HttpContext` token on that request.
+
 ---
 
 ## Security
@@ -528,6 +542,8 @@ NSwag client methods return RxJS Observables.
 - **Decimal fields:** `HasPrecision(18, 2)` for prices, `(9, 3)` for weights
 - **String properties:** Initialize with `= string.Empty;` or configure in EF
 - **Indexes:** Add for foreign keys and frequently queried columns. Do not manually add a redundant standalone `HasIndex(e => e.TenantId)` for `ITenantEntity` / `IMayBelongToTenant` entities — `ApplicationDbContext` auto-creates that default index. **Still add explicit indexes when needed for uniqueness or query shape**, e.g. `HasIndex(e => e.TenantId).IsUnique()` or composite indexes such as `HasIndex(e => new { e.TenantId, e.SomeOtherColumn })`.
+- **Conditional unique index:** `HasIndex(...).HasFilter("[Col] = X").IsUnique()` — SQL Server filtered unique index for "uniqueness only under condition Y". Example: one open QR scan per store via `[Status] = 1 AND [ScanType] = 2`.
+- **Enum default value:** When `HasDefaultValue(MyEnum.NonZeroValue)` is set, also call `.HasSentinel(MyEnum.NonZeroValue)` on the property — otherwise EF emits a sentinel warning because the property's default conflicts with EF's zero-sentinel detection.
 - **Component files:** kebab-case `.ts` with `templateUrl`, not `.component.ts`
 
 ---
@@ -571,7 +587,7 @@ Deep-dive docs live in `docs/`. Prefer linking over duplicating:
 | [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                                        |
 | [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                                           |
 | [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow                               |
-| [RFID-INVENTORY-SCAN.md](../docs/RFID-INVENTORY-SCAN.md)                       | RFID inventory scan workflow, API endpoints, snapshot logic                                                       |
+| [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR inventory scan workflows, API endpoints, snapshot logic, StateChanged handling                          |
 | [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                                               |
 | [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                                                  |
 | [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF Core global query filter + required navigation warning and mitigation                                          |

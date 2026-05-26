@@ -80,12 +80,14 @@ export function getMenuItems(
         label: t('nav.eInvoice'),
         icon: 'pi pi-file-edit',
         description: t('nav.desc.eInvoice'),
+        key: 'eInvoice',
         disabled: true,
       },
       {
         label: t('nav.eCommerce'),
         icon: 'pi pi-shopping-cart',
         description: t('nav.desc.eCommerce'),
+        key: 'eCommerce',
         disabled: true,
       },
     );

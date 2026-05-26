@@ -2,13 +2,12 @@ import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
-import { TableState } from '@core/ui';
-import { ToastHelper } from '@core/services/toast.helper';
-import { Observable } from 'rxjs';
+import { TableState, ToastHelper } from '@core/ui';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { PanelModule } from 'primeng/panel';
+import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-filter-panel',

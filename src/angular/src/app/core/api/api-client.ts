@@ -8154,6 +8154,7 @@ export interface InventoryStockSummaryDto {
     storeName: string;
     notes?: string | null;
     created: string;
+    createdByUserName?: string | null;
     stockAtCount: number;
     foundCount: number;
     missingCount: number;

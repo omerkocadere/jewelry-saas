@@ -26,23 +26,22 @@ import {
   UserProfileDto,
   UsersClient,
 } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
+import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
-import { BarcodeScannerService } from '@core/services/barcode-scanner.service';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
 import { SessionStore } from '@core/state';
-import { TableState, TableStateDirective } from '@core/ui';
+import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ProductLabelDialog } from '@features/products/product-label-dialog/product-label-dialog';
 import { ProductMoveDialog } from '@features/products/product-move-dialog/product-move-dialog';
-import { ExchangeRateBarComponent } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
+import { ExchangeRateBar } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
-import { TenantAutocompleteComponent } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
-import { UserAutocompleteComponent } from '@shared/components/user-autocomplete/user-autocomplete';
+import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
+import { UserAutocomplete } from '@shared/components/user-autocomplete/user-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
-import { FilterPanel, PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
@@ -115,9 +114,9 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     DialogModule,
     FloatLabelModule,
     CardModule,
-    ExchangeRateBarComponent,
+    ExchangeRateBar,
     ExpandPanel,
-    PageHeaderComponent,
+    PageHeader,
     ProductFormDialog,
     ProductDetail,
     ProductLabelDialog,
@@ -128,13 +127,13 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     TooltipModule,
     SkeletonModule,
     ToolbarModule,
-    TenantAutocompleteComponent,
-    UserAutocompleteComponent,
+    TenantAutocomplete,
+    UserAutocomplete,
   ],
   providers: [TableState],
   templateUrl: './product-list.html',
 })
-export class ProductListComponent {
+export class ProductList {
   // ── Dependencies ─────────────────────────────────────────────
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -146,7 +145,7 @@ export class ProductListComponent {
   private readonly usersClient = inject(UsersClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   readonly sessionStore = inject(SessionStore);
-  readonly lookupService = inject(LookupDataService);
+  readonly lookupService = inject(LookupData);
   readonly productsTable = inject(TableState<ProductSummaryDto>);
   protected readonly t = injectT();
 
@@ -405,7 +404,7 @@ export class ProductListComponent {
       close: () => this.detailDrawerVisible.set(false),
     });
 
-    const barcodeScanner = inject(BarcodeScannerService);
+    const barcodeScanner = inject(BarcodeScanner);
     barcodeScanner
       .scans$()
       .pipe(takeUntilDestroyed(this.destroyRef))

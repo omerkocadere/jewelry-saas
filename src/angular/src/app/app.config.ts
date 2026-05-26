@@ -30,10 +30,10 @@ import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
 import { authInterceptor } from './core/auth/auth.interceptor';
-import { AuthService } from './core/auth/auth.service';
+import { AuthManager } from './core/auth/auth-manager';
 import {
   languageInterceptor,
-  LanguageService,
+  LanguageManager,
   TranslocoHttpLoader,
   TranslocoTitleStrategy,
 } from './core/i18n';
@@ -41,7 +41,7 @@ import { credentialsInterceptor } from './core/interceptors/credentials.intercep
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
-import { ThemeService } from './core/services/theme.service';
+import { ThemeManager } from '@core/ui';
 import { provideTouchRipple } from './core/utils/touch-ripple.provider';
 
 // Register locale data for all supported languages.
@@ -224,10 +224,10 @@ export const appConfig: ApplicationConfig = {
       },
     }),
     provideEnvironmentNgxMask(),
-    // LOCALE_ID is resolved once at bootstrap from LanguageService.currentLang().
+    // LOCALE_ID is resolved once at bootstrap from LanguageManager.currentLang().
     // setLanguage() triggers a page reload so LOCALE_ID picks up the new locale
     // on the next bootstrap (Angular built-in pipes: CurrencyPipe, DatePipe, etc.).
-    { provide: LOCALE_ID, useFactory: () => inject(LanguageService).currentLang() },
+    { provide: LOCALE_ID, useFactory: () => inject(LanguageManager).currentLang() },
 
     // i18n — Transloco
     provideTransloco({
@@ -249,16 +249,16 @@ export const appConfig: ApplicationConfig = {
     // App Initialization (runs before app renders, in order of declaration)
 
     // 1. Load translations first — prevents flash of untranslated content (FOUC).
-    provideAppInitializer(() => inject(LanguageService).init()),
+    provideAppInitializer(() => inject(LanguageManager).init()),
 
     // 2. Apply stored theme preference before any render to avoid flash.
     provideAppInitializer(() => {
-      inject(ThemeService); // Constructor applies class synchronously.
+      inject(ThemeManager); // Constructor applies class synchronously.
     }),
 
     // 3. Restore auth session.
     provideAppInitializer(() => {
-      const authService = inject(AuthService);
+      const authService = inject(AuthManager);
 
       // Return Observable directly — provideAppInitializer subscribes and waits for completion.
       // Only restore auth session - lookup data will be loaded reactively via effect()

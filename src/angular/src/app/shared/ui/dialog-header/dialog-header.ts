@@ -1,11 +1,11 @@
-import { Component, input, computed } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
 @Component({
   selector: 'app-dialog-header',
   imports: [],
   templateUrl: './dialog-header.html',
 })
-export class DialogHeaderComponent {
+export class DialogHeader {
   // Required
   title = input.required<string>();
 

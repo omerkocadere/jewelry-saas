@@ -60,7 +60,7 @@
 
       <!-- Theme toggle: sun = switch to light, moon = switch to dark -->
       <p-button
-        [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+        [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
         variant="text"
         size="large"
         [rounded]="true"
@@ -69,7 +69,7 @@
           'text.primary.hover.background': 'transparent',
           'text.primary.active.background': 'transparent',
         }"
-        (onClick)="themeService.toggle()"
+        (onClick)="theme.toggle()"
       />
 
       <!-- Exit kiosk -->

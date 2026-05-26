@@ -9,8 +9,7 @@ import {
   TenantsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
-import { TableState } from '@core/ui';
+import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
@@ -19,7 +18,7 @@ import {
   getSubscriptionStatusDisplay,
 } from '@features/admin/subscription/subscription.utils';
 import { UserManagement } from '@features/admin/user-management/user-management';
-import { FilterPanel, PageHeaderComponent } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -45,7 +44,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     SelectModule,
     TooltipModule,
     NgxMaskPipe,
-    PageHeaderComponent,
+    PageHeader,
     TenantFormDialog,
     TableStateDirective,
     UserManagement,

@@ -13,6 +13,6 @@ export interface ProviderCurrencyData {
   imports: [CurrencyStatusCard],
   templateUrl: './provider-currency-card.html',
 })
-export class ProviderCurrencyCardComponent {
+export class ProviderCurrencyCard {
   data = input.required<ProviderCurrencyData>();
 }

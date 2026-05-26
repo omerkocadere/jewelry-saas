@@ -256,7 +256,7 @@ Sortable list fields: `created`, `storeName`. Default order: `Created desc`. Pag
 | `/inventory`     | [`inventory-scan-list`](../angular/src/app/features/inventory/inventory-scan-list/)     |
 | `/inventory/:id` | [`inventory-scan-report`](../angular/src/app/features/inventory/inventory-scan-report/) |
 
-**List:** `TableState<InventoryStockSummaryDto>` with `storeId` + `dateOn` filters. Row coloring — perfect (`StockAtCount = FoundCount`): green; missing: red; surplus: yellow. Match severity tag — ≥90 success, ≥70 warn, >0 danger, 0 secondary.
+**List:** `TableState<InventoryStockSummaryDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus/unknownTags): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
 
 **Report:** Seven summary cards (StockAt, TagsScanned, UnknownTags, Found, Missing, Surplus, StateChanged); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
 
@@ -298,27 +298,63 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular
 - `JoinedAt`, `LastScanAt`, `ScansCount` (denormalised per-user count)
 - Implements `ITenantEntity`.
 
-Auto-join: `RegisterQrScanItemCommand` upserts the participant if missing.
+Both scan types write participant rows:
+
+- **RFID**: `RFID_GetProductSnapshot` inserts one participant row (the scan operator) at scan-open time with `ScansCount = 0`. `RFID_InsInventoryStock` back-fills `ScansCount = TagsScanned` and `LastScanAt` at scan-close. For RFID, `ScansCount` equals the total physical RFID tags read during the session (not a per-item count).
+- **QR**: `RegisterQrScanItemCommand` upserts the participant on first scan, then increments `ScansCount` on each subsequent item. `ScansCount` here is the number of individual QR codes scanned by that user.
 
 ### 2.3 API Surface
 
-| Method | Path                                   | Notes                                                                              |
-| ------ | -------------------------------------- | ---------------------------------------------------------------------------------- |
-| GET    | `api/inventorystocks/active-qr`        | List of open QR scans for tenant (banner source)                                   |
-| GET    | `api/inventorystocks/qr/{id}/live`     | Polling endpoint: 3s poll, returns status + progress + participants + recent items |
-| POST   | `api/inventorystocks/qr/start`         | Start new scan (returns id)                                                        |
-| POST   | `api/inventorystocks/qr/{id}/join`     | Join existing scan                                                                 |
-| POST   | `api/inventorystocks/qr/{id}/items`    | Register a scanned item (shortCode)                                                |
-| POST   | `api/inventorystocks/qr/{id}/finalize` | Close + compute (TenantAdmin or owner)                                             |
-| POST   | `api/inventorystocks/qr/{id}/cancel`   | Cancel without computing (TenantAdmin or owner)                                    |
+All QR endpoints require authentication. Write operations enforce TenantAdmin-or-owner
+authorization inside the command handler; route-level policy is the baseline "any
+authenticated user" check.
+
+| Method | Path                                   | Auth                      | Notes                                                                                |
+| ------ | -------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
+| GET    | `api/inventorystocks/active-qr`        | Any authenticated         | List of open QR scans for tenant — backend available, no frontend consumer currently |
+| GET    | `api/inventorystocks/qr/{id}/live`     | Any authenticated         | Polling endpoint (3s): status + progress + participants + recent items               |
+| POST   | `api/inventorystocks/qr/start`         | Any authenticated         | Start new scan → returns new scan `id`                                               |
+| POST   | `api/inventorystocks/qr/{id}/join`     | Any authenticated         | Idempotent join; auto-join also happens on first `items` call                        |
+| POST   | `api/inventorystocks/qr/{id}/items`    | Any authenticated         | Register one scanned shortCode; increments participant `ScansCount`                  |
+| POST   | `api/inventorystocks/qr/{id}/finalize` | TenantAdmin or scan owner | Close + compute all buckets                                                          |
+| POST   | `api/inventorystocks/qr/{id}/cancel`   | TenantAdmin or scan owner | Cancel without computing                                                             |
 
 ### 2.4 Frontend Lifecycle
 
-- inventory-list shows an "Active QR Scan" banner when an open scan exists (30s poll).
-- Users join via the banner → `/inventory/qr-scan/:id` polling page (3s poll).
-- "Bitir / İptal Et" buttons visible only to TenantAdmin or scan owner.
-- Other users see "Ana Sayfa" — they can scan but not close.
-- Closed/Canceled detection: when polling sees `Status != Open`, toast + 3s navigation.
+**Discovery (inventory-list):**
+Open QR scans appear as normal rows in the inventory list with a green "Açık" status
+badge. The list does **not** auto-refresh; users use the "Yenile" button to see new
+scans. There is no dedicated active-scan banner — it was removed in favour of the
+report-page approach below.
+
+**Joining (inventory-scan-report):**
+When a user opens the scan-report page (`/inventory/:id`) for a scan whose
+`status = Open` and `scanType = QrCode`, a call-to-action panel is rendered at the
+top of the page:
+
+- **"Sayıma Katıl"** button (primary) — navigates to `/inventory/qr-scan/:id`.
+- **"İptal Et"** button (danger, outlined) — visible only to TenantAdmin or the scan
+  owner; opens a confirm dialog, calls `CancelQrScan`, then navigates to `/inventory`.
+
+**Active scan screen (`/inventory/qr-scan/:id`):**
+
+- 3-second polling via `GetQrScanLive`. Stops automatically on component destroy
+  (`DestroyRef`).
+- Shows progress bar (`ScannedUniqueProducts / TotalProducts`), live participants
+  panel, and a recent-items feed.
+- "Bitir" button (finalize) and "İptal Et" button visible only to TenantAdmin or
+  scan owner.
+- Other participants see only a "Geri Dön" navigation link.
+- When polling detects `Status != Open` (closed or canceled), a toast is shown and
+  the user is automatically navigated:
+  - `Closed` → `/inventory/:id` (report page)
+  - `Canceled` → `/inventory` (list)
+
+**Starting a new scan (`/inventory/qr-scan-start`):**
+
+- Store selector → `StartQrScan` command → on success navigate to
+  `/inventory/qr-scan/:newId`.
+- `StoreHasActiveQrScan` error is surfaced as a toast.
 
 ### 2.5 Real-time Mechanism: Polling
 
@@ -329,8 +365,8 @@ telemetry shows polling load.
 
 Polling frequencies:
 
-- Banner (inventory-list): 30 seconds.
-- Scan screen: 3 seconds. Stops automatically on `DestroyRef`.
+- Inventory list: **no polling** — manual refresh via "Yenile" button.
+- Scan screen (`/inventory/qr-scan/:id`): **3 seconds**. Stops automatically on `DestroyRef`.
 
 ### 2.6 StateChanged in QR Scans
 

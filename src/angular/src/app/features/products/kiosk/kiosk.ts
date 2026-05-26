@@ -2,10 +2,10 @@ import { Location } from '@angular/common';
 import { Component, DestroyRef, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { BarcodeScanner, extractBarcode } from '@core/hardware';
 import { injectT } from '@core/i18n';
-import { BarcodeScannerService, extractBarcode } from '@core/services/barcode-scanner.service';
-import { CameraScannerService } from '@core/services/camera-scanner.service';
-import { ThemeService } from '@core/services/theme.service';
+import { CameraScanner } from '@core/media';
+import { ThemeManager } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
 import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
@@ -28,11 +28,11 @@ import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, t
   styleUrl: './kiosk.css',
   imports: [ProductDetail, ButtonModule],
 })
-export class KioskComponent {
+export class Kiosk {
   protected readonly t = injectT();
-  private readonly barcodeScanner = inject(BarcodeScannerService);
-  protected readonly cameraScanner = inject(CameraScannerService);
-  protected readonly themeService = inject(ThemeService);
+  private readonly barcodeScanner = inject(BarcodeScanner);
+  protected readonly cameraScanner = inject(CameraScanner);
+  protected readonly theme = inject(ThemeManager);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);

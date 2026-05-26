@@ -257,7 +257,6 @@ public class Products : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointName(nameof(GenerateLabels))]
     [EndpointSummary("Generate bulk thermal-label PDF for selected products")]
     [EndpointDescription(
         "Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf."

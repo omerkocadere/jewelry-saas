@@ -99,13 +99,13 @@
       (onClick)="goHome()"
     />
     <p-button
-      [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+      [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
       variant="text"
       size="large"
       [rounded]="true"
       styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
       [dt]="headerBtnDt"
-      (onClick)="themeService.toggle()"
+      (onClick)="theme.toggle()"
     />
     @if (showAdminFeatures()) {
       <p-button

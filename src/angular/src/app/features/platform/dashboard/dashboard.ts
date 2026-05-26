@@ -16,7 +16,7 @@ import {
 import {
   ChartCard,
   ChartCardConfig,
-  PageHeaderComponent,
+  PageHeader,
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
@@ -28,7 +28,7 @@ import { TagModule } from 'primeng/tag';
 import { interval } from 'rxjs';
 import { CurrencyCardData } from './currency-status-card/currency-status-card';
 import {
-  ProviderCurrencyCardComponent,
+  ProviderCurrencyCard,
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
 
@@ -57,10 +57,10 @@ interface HealthStatusDisplay {
     TagModule,
     SkeletonModule,
     ButtonModule,
-    PageHeaderComponent,
+    PageHeader,
     DatePipe,
     SummaryCard,
-    ProviderCurrencyCardComponent,
+    ProviderCurrencyCard,
     ChartCard,
   ],
   templateUrl: './dashboard.html',

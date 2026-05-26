@@ -1,5 +1,5 @@
 import { inject, Pipe, PipeTransform } from '@angular/core';
-import { LanguageService } from '@core/i18n';
+import { LanguageManager } from '@core/i18n';
 
 /**
  * Shorthand for: | currency: code : 'symbol-narrow' : '1.2-2'
@@ -7,7 +7,7 @@ import { LanguageService } from '@core/i18n';
  */
 @Pipe({ name: 'appCurrency' })
 export class AppCurrencyPipe implements PipeTransform {
-  private readonly locale = inject(LanguageService).currentLang;
+  private readonly locale = inject(LanguageManager).currentLang;
 
   // Accepts string in addition to number because some NSwag-generated clients may
   // surface backend decimal fields as strings depending on serialiser configuration.
