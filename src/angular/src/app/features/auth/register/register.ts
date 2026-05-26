@@ -8,10 +8,9 @@ import {
   RegisterUserCommand,
   UsersClient,
 } from '@core/api/api-client';
-import { AuthService } from '@core/auth';
+import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
-import { ErrorStore } from '@core/ui';
+import { ErrorStore, SessionStore } from '@core/state';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { matchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
@@ -43,7 +42,7 @@ import { AuthCard } from '../auth-card/auth-card';
 export class Register {
   protected readonly t = injectT();
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly authService = inject(AuthService);
+  private readonly authService = inject(AuthManager);
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);

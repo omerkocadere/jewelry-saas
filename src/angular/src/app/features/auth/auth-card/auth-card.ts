@@ -1,5 +1,5 @@
 import { Component, inject, input } from '@angular/core';
-import { injectT, LanguageService, SupportedLang } from '@core/i18n';
+import { injectT, LanguageManager, SupportedLang } from '@core/i18n';
 import { DecorativeLine } from '@shared/components/decorative-line/decorative-line';
 import { Button } from 'primeng/button';
 
@@ -23,9 +23,9 @@ export class AuthCard {
   readonly subtitle = input<string>();
 
   protected readonly t = injectT();
-  private readonly languageService = inject(LanguageService);
+  private readonly language = inject(LanguageManager);
 
-  readonly currentLang = this.languageService.currentLang;
+  readonly currentLang = this.language.currentLang;
 
   /** Language options — labels always in native language, never translated. */
   readonly languageOptions: { label: string; value: SupportedLang; flagCode: string }[] = [
@@ -45,6 +45,6 @@ export class AuthCard {
 
   switchLanguage(lang: SupportedLang): void {
     if (lang === this.currentLang()) return;
-    this.languageService.setLanguage(lang);
+    this.language.setLanguage(lang);
   }
 }

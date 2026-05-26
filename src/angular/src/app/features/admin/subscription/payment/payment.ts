@@ -3,10 +3,10 @@ import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { SubscriptionsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
+import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { PageHeaderComponent } from '@shared/ui';
+import { PageHeader } from '@shared/ui';
 
 import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
@@ -28,7 +28,7 @@ import {
  */
 @Component({
   selector: 'app-subscription-payment',
-  imports: [DatePipe, Card, Message, Skeleton, Tag, UsageIndicator, PageHeaderComponent],
+  imports: [DatePipe, Card, Message, Skeleton, Tag, UsageIndicator, PageHeader],
   templateUrl: './payment.html',
   styleUrl: './payment.css',
 })

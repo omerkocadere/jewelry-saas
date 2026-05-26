@@ -1,14 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { UsersClient, SubscriptionsClient, UserProfileDto } from '@core/api/api-client';
-import { ImpersonationService } from '@core/auth';
+import { SubscriptionsClient, UserProfileDto, UsersClient } from '@core/api/api-client';
+import { ImpersonationManager } from '@core/auth';
 import { AppRoles } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
+import { DialogHeader, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -40,11 +40,11 @@ import { UserFormDialog } from './user-form-dialog/user-form-dialog';
     DialogModule,
     TooltipModule,
     NgxMaskPipe,
-    PageHeaderComponent,
+    PageHeader,
     UserFormDialog,
     ResetPasswordDialog,
     Card,
-    DialogHeaderComponent,
+    DialogHeader,
   ],
   templateUrl: './user-management.html',
   styleUrls: ['./user-management.css'],
@@ -54,7 +54,7 @@ export class UserManagement {
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly messageHelper = inject(ToastHelper);
-  private readonly impersonationService = inject(ImpersonationService);
+  private readonly impersonationService = inject(ImpersonationManager);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 

@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -7,10 +16,10 @@ import {
   TenantCategorySettingsClient,
   UpdateTenantCategorySettingCommand,
 } from '@core/api/api-client';
-import { ToastHelper } from '@core/services';
 import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
 import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
-import { DialogHeaderComponent } from '@shared/ui';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -30,7 +39,7 @@ import { combineLatest, finalize } from 'rxjs';
     MessageModule,
     FloatLabelModule,
     SelectModule,
-    DialogHeaderComponent,
+    DialogHeader,
   ],
   templateUrl: './category-margin-edit-dialog.html',
 })

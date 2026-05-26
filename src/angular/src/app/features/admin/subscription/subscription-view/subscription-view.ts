@@ -26,10 +26,10 @@ import {
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/services';
 import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { DialogHeaderComponent, PageHeaderComponent } from '@shared/ui';
+import { DialogHeader, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
@@ -88,8 +88,8 @@ import {
     Textarea,
     FloatLabel,
     UsageIndicator,
-    PageHeaderComponent,
-    DialogHeaderComponent,
+    PageHeader,
+    DialogHeader,
     TooltipModule,
   ],
   templateUrl: './subscription-view.html',
@@ -291,12 +291,12 @@ export class SubscriptionView {
   );
 
   billingCycleOptions = computed(() => [
-    { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' as BillingCycle },
-    { label: getBillingCycleLabel(this.t, 'Yearly'), value: 'Yearly' as BillingCycle },
+    { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' },
+    { label: getBillingCycleLabel(this.t, 'Yearly'), value: 'Yearly' },
   ]);
 
   paymentMethods = computed(() => [
-    { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' as PaymentMethod },
+    { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' },
   ]);
 
   maxPeriodCount = computed(() => {

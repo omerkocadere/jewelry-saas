@@ -11,18 +11,18 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  UsersClient,
   CreateUserCommand,
   UpdateUserCommand,
   UsageInfoDto,
   UserProfileDto,
+  UsersClient,
 } from '@core/api/api-client';
-import { ToastHelper } from '@core/services';
-import { injectT } from '@core/i18n';
 import { AppRoles } from '@core/constants';
-import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { DialogHeaderComponent } from '@shared/ui';
+import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { FloatLabelModule } from 'primeng/floatlabel';
@@ -44,7 +44,7 @@ import { distinctUntilChanged, finalize } from 'rxjs';
     FloatLabelModule,
     UsageIndicator,
     FieldErrors,
-    DialogHeaderComponent,
+    DialogHeader,
     Message,
   ],
   templateUrl: './user-form-dialog.html',

@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CategoryDto, PricingMode, TenantCategorySettingsClient } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper } from '@core/services/confirm-dialog.helper';
+import { ConfirmDialogHelper } from '@core/ui';
 import { PrimeNGTagSeverity } from '@shared/types/primeng.types';
-import { PageHeaderComponent } from '@shared/ui';
+import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
@@ -28,15 +28,15 @@ interface CategorySettingRow {
     ButtonModule,
     TooltipModule,
     TagModule,
-    PageHeaderComponent,
+    PageHeader,
     CategoryMarginEditDialog,
     CardModule,
   ],
   templateUrl: './tenant-category-settings.html',
 })
-export class TenantCategorySettingsComponent {
+export class TenantCategorySettings {
   private readonly api = inject(TenantCategorySettingsClient);
-  private readonly lookup = inject(LookupDataService);
+  private readonly lookup = inject(LookupData);
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
@@ -73,7 +73,9 @@ export class TenantCategorySettingsComponent {
   openEditDialog(row: CategorySettingRow) {
     this.editingCategory.set(row.category);
     this.editingMargin.set(row.effectiveMargin);
-    const setting = this.lookup.tenantCategorySettings().find((s) => s.categoryId === row.category.id);
+    const setting = this.lookup
+      .tenantCategorySettings()
+      .find((s) => s.categoryId === row.category.id);
     this.editingPricingMode.set(setting?.defaultPricingMode ?? 'GramBased');
     this.showDialog.set(true);
   }

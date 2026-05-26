@@ -3,12 +3,12 @@ import { Component, computed, inject, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ReportsClient, StoreDto, TenantReportDto } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import {
   ChartCard,
   ChartCardConfig,
-  PageHeaderComponent,
+  PageHeader,
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
@@ -33,7 +33,7 @@ import { catchError } from 'rxjs';
   imports: [
     CommonModule,
     FormsModule,
-    PageHeaderComponent,
+    PageHeader,
     SummaryCard,
     ChartCard,
     CardModule,
@@ -45,7 +45,7 @@ import { catchError } from 'rxjs';
 })
 export class Reports {
   private readonly api = inject(ReportsClient);
-  private readonly lookupData = inject(LookupDataService);
+  private readonly lookupData = inject(LookupData);
   protected readonly t = injectT();
 
   // ============================================================

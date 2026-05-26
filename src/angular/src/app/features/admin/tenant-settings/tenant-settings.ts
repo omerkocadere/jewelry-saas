@@ -1,30 +1,30 @@
 import { Component, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { LookupDataService } from '@core/data/lookup-data.service';
-import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/services';
-import { PageHeaderComponent } from '@shared/ui';
-import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { Message } from 'primeng/message';
-import { ToggleSwitch } from 'primeng/toggleswitch';
-import { finalize, tap } from 'rxjs';
 import {
   DisplayCurrency,
   SettingsClient,
   UpdateAllowPublicProductsCommand,
   UpdateTenantCurrencyCommand,
 } from '@core/api/api-client';
+import { LookupData } from '@core/data/lookup-data';
+import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
+import { PageHeader } from '@shared/ui';
+import { Button } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Message } from 'primeng/message';
+import { ToggleSwitch } from 'primeng/toggleswitch';
+import { finalize, tap } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-settings',
-  imports: [PageHeaderComponent, FormsModule, Button, Card, Message, ToggleSwitch],
+  imports: [PageHeader, FormsModule, Button, Card, Message, ToggleSwitch],
   templateUrl: './tenant-settings.html',
 })
-export class TenantSettingsComponent {
+export class TenantSettings {
   private readonly settingsClient = inject(SettingsClient);
-  private readonly lookupDataService = inject(LookupDataService);
+  private readonly lookupDataService = inject(LookupData);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 

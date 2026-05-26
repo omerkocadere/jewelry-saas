@@ -1,8 +1,8 @@
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { UsersClient, ResetUserPasswordCommand, UserProfileDto } from '@core/api/api-client';
-import { ToastHelper } from '@core/services';
+import { ResetUserPasswordCommand, UserProfileDto, UsersClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
+import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { matchValidator } from '@shared/validators';
 import { ButtonModule } from 'primeng/button';
