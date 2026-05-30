@@ -56,5 +56,13 @@ public class InventoryStockProductSnapshot
     /// </summary>
     public ProductState State { get; set; }
 
+    /// <summary>
+    /// For <c>Stock</c> rows (QR scans only): the product's lifecycle state at scan-close time.
+    /// Populated by the finalize logic when it differs from <see cref="State"/> captured at open,
+    /// signalling that the product transitioned (e.g. Active → Sold) during the scan window.
+    /// Always <c>null</c> for RFID rows and for <c>Surplus</c> rows.
+    /// </summary>
+    public ProductState? StateAtClose { get; set; }
+
     public virtual InventoryStock? InventoryStock { get; set; }
 }

@@ -41,6 +41,9 @@ public static class CacheTags
 
     public const string SubscriptionPlans = "subscription-plans";
 
+    /// <summary>Inventory stock (RFID/QR scan) caches — tenant-scoped.</summary>
+    public const string InventoryStocks = "inventory-stocks";
+
     /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped pipeline).</summary>
     public const string SubscriptionStatus = "subscription-status";
 

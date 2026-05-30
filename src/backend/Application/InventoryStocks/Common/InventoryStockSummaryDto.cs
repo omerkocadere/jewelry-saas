@@ -22,7 +22,6 @@ public record InventoryStockSummaryDto
     public int MissingCount { get; init; }
     public int SurplusCount { get; init; }
     public int TagsScanned { get; init; }
-    public int UnknownTags { get; init; }
 
     /// <summary>Number of products whose lifecycle state changed during the scan (e.g. Active → Sold).</summary>
     public int StateChangedCount { get; init; }

@@ -9,5 +9,5 @@ public record ParticipantSummaryDto
     public int UserId { get; init; }
     public string DisplayName { get; init; } = string.Empty;
     public int ScansCount { get; init; }
-    public DateTime? LastScanAt { get; init; }
+    public DateTimeOffset? LastScanAt { get; init; }
 }

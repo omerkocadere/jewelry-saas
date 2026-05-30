@@ -133,6 +133,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AutoCanceled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("CanceledReason")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -158,6 +169,25 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("ScanType")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("StateChangedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<decimal>("StateChangedGrossWeightTotal")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<int?>("Status")
+                        .HasColumnType("int");
 
                     b.Property<int>("StockAtCount")
                         .ValueGeneratedOnAdd()
@@ -185,11 +215,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<int>("UnknownTags")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.HasKey("Id");
 
                     b.HasIndex("StoreId");
@@ -197,6 +222,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Created");
+
+                    b.HasIndex("TenantId", "StoreId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1 AND [ScanType] = 2");
 
                     b.HasIndex("TenantId", "StoreId", "Created");
 
@@ -211,15 +240,26 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("Epc")
-                        .IsRequired()
                         .HasColumnType("varchar(200)")
                         .HasColumnName("EPC");
 
                     b.Property<int>("InventoryStockId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("ProductId")
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -227,11 +267,39 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("ProductId");
 
                     b.HasIndex("InventoryStockId", "Epc")
+                        .IsUnique()
+                        .HasFilter("[EPC] IS NOT NULL");
+
+                    b.HasIndex("InventoryStockId", "ProductId")
                         .IsUnique();
 
-                    b.HasIndex("InventoryStockId", "ProductId");
-
                     b.ToTable("InventoryStockDetails");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockParticipant", b =>
+                {
+                    b.Property<int>("InventoryStockId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LastScanAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ScansCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("InventoryStockId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("InventoryStockParticipants");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockProductSnapshot", b =>
@@ -281,6 +349,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StateAtClose")
                         .HasColumnType("int");
 
                     b.Property<int>("StoreId")
@@ -1328,6 +1399,23 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockParticipant", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.InventoryStocks.InventoryStock", "InventoryStock")
+                        .WithMany("Participants")
+                        .HasForeignKey("InventoryStockId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("KuyumSmart.Infrastructure.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("InventoryStock");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStockProductSnapshot", b =>
                 {
                     b.HasOne("KuyumSmart.Domain.InventoryStocks.InventoryStock", "InventoryStock")
@@ -1524,6 +1612,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>
                 {
                     b.Navigation("Details");
+
+                    b.Navigation("Participants");
 
                     b.Navigation("ProductSnapshots");
                 });

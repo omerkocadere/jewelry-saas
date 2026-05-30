@@ -1,0 +1,23 @@
+namespace KuyumSmart.Application.Common;
+
+/// <summary>
+/// SSE event type name constants shared across all QR-scan command handlers and endpoints.
+/// These strings are sent to the frontend as the <c>event:</c> field in the SSE stream.
+/// </summary>
+public static class SseEventTypes
+{
+    /// <summary>Emitted once when the client first connects — carries the full current scan state.</summary>
+    public const string InitialState = "initial-state";
+
+    /// <summary>Emitted when a product is scanned (success or duplicate).</summary>
+    public const string ScanItem = "scan-item";
+
+    /// <summary>Emitted when the scan session is closed or cancelled.</summary>
+    public const string StatusChanged = "status-changed";
+
+    /// <summary>Emitted when a new participant joins the scan session.</summary>
+    public const string ParticipantJoined = "participant-joined";
+
+    /// <summary>Keepalive heartbeat — sent every 30 s when no real event is pending. Clients should ignore it.</summary>
+    public const string Ping = "ping";
+}

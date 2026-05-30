@@ -2,13 +2,13 @@ import { Location } from '@angular/common';
 import { Component, DestroyRef, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { BarcodeScanner, extractBarcode } from '@core/hardware';
+import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { CameraScanner } from '@core/media';
 import { ThemeManager } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
-import { filter, map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
+import { map, merge, startWith, Subject, Subscription, switchMap, tap, timer } from 'rxjs';
 
 /**
  * Full-screen kiosk for in-store barcode scanning.
@@ -112,11 +112,8 @@ export class Kiosk {
   protected onVideoReady(video: HTMLVideoElement): void {
     if (this.cameraSub) return;
     this.cameraSub = this.cameraScanner
-      .scan(video)
-      .pipe(
-        map(extractBarcode),
-        filter((code): code is string => code !== null),
-      )
+      .scanBarcodes$(video)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (code) => this.cameraScan$.next(code),
         error: () => this.stopCamera(),

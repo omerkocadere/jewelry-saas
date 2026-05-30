@@ -32,17 +32,14 @@ public class InventoryStock : BaseAuditableEntity<int>, ITenantEntity
     public CancelReason? CanceledReason { get; set; }
 
     // Snapshot counts — StockAtCount/FoundCount/MissingCount/SurplusCount are populated
-    // by the RFID SPs (open + close); TagsScanned/UnknownTags by the completion SP only.
+    // by the RFID SPs (open + close); TagsScanned by the completion SP only.
     public int StockAtCount { get; set; }
     public int FoundCount { get; set; }
     public int MissingCount { get; set; }
     public int SurplusCount { get; set; }
 
-    /// <summary>Distinct RFID tags resolved to a known product at scan-close time.</summary>
+    /// <summary>Total InventoryStockDetails rows for the scan. For RFID: always resolved (INNER JOIN discards unresolvable EPCs). For QR: always set at item-register time.</summary>
     public int TagsScanned { get; set; }
-
-    /// <summary>RFID tags scanned but not resolvable to any known product at scan-close time.</summary>
-    public int UnknownTags { get; set; }
 
     /// <summary>
     /// Number of products whose lifecycle state changed between scan-open and scan-close

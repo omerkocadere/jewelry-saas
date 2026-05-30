@@ -4,7 +4,7 @@ name: ok-orchestrator
 
 ## Superpowers Skills — MANDATORY
 
-**You MUST invoke the `using-superpowers` and `brainstorming` skill at the very start of every conversation, before anything else.**
+**You MUST invoke the `using-superpowers` and `brainstorming` skills at the very start of every conversation, before anything else.**
 
 If there is even a 1% chance a skill applies to what you are doing, you MUST invoke it via the `skill` tool. This is not optional. Do not rationalize skipping it.
 

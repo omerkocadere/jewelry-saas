@@ -144,7 +144,8 @@ export class ProductDetail {
       // Both the create/edit dialog and the mark-as-sold dialog have text fields;
       // in kiosk mode (intercept:true) every keystroke is captured at the document
       // level and would never reach the form inputs unless the scanner is paused.
-      if (this.createOrEditDialogVisible() || this.markAsSoldDialogVisible()) {
+      const shouldPause = this.createOrEditDialogVisible() || this.markAsSoldDialogVisible();
+      if (shouldPause) {
         this.barcodeScanner.pause();
         onCleanup(() => this.barcodeScanner.resume());
       }

@@ -86,7 +86,8 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 
 | Concern           | File                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stored procedures | [`src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql`](../src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql)                                                                                                                                                                                                                                                                                   |
+| RFID stored procedures | [`src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql`](../src/backend/Infrastructure/Data/Scripts/RFID_SPs.sql) |
+| QR stored procedures   | [`src/backend/Infrastructure/Data/Scripts/QR_SPs.sql`](../src/backend/Infrastructure/Data/Scripts/QR_SPs.sql)     |
 | Entities          | [`InventoryStock`](../src/backend/Domain/InventoryStocks/InventoryStock.cs) · [`InventoryStockDetail`](../src/backend/Domain/InventoryStocks/InventoryStockDetail.cs) · [`InventoryStockProductSnapshot`](../src/backend/Domain/InventoryStocks/InventoryStockProductSnapshot.cs)                                                                                                                   |
 | EF configurations | [`InventoryStockConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockConfiguration.cs) · [`InventoryStockDetailConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockDetailConfiguration.cs) · [`InventoryStockProductSnapshotConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockProductSnapshotConfiguration.cs) |
 | DTOs              | [`InventoryStockSummaryDto`](../src/backend/Application/InventoryStocks/Common/InventoryStockSummaryDto.cs) · [`InventoryProductDto`](../src/backend/Application/InventoryStocks/Common/InventoryProductDto.cs)                                                                                                                                                                                     |
@@ -101,7 +102,8 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 | `RFID_GetStores`          | Store selection on the device — returns active stores for a tenant.                                                                                        |
 | `RFID_GetProductSnapshot` | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags. |
 | `RFID_GetProducts`        | Legacy device-defined SP. Returns full product list (TenantId/StoreId hardcoded).                                                                          |
-| `RFID_InsInventoryStock`  | Legacy device-defined SP. Closes a scan session: resolves scanned barcodes, populates details, computes counts.                                            |
+| `RFID_InsInventoryStock`       | Legacy device-defined SP. Closes a scan session: resolves scanned barcodes, populates details, computes counts.                                            |
+| `QR_FinalizeInventoryStock`    | QR-flow only SP. Closes a QR scan session: captures `StateAtClose` for every Stock snapshot, materialises Surplus rows, computes Found/Missing/Surplus/StateChanged buckets and weights, writes summary to scan header. Called by `FinalizeQrScanCommand`. |
 
 > Signatures are device-defined — never change parameter names, order, or types.
 
@@ -296,7 +298,7 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular
 `InventoryStockParticipant` (composite PK: scanId, userId):
 
 - `JoinedAt`, `LastScanAt`, `ScansCount` (denormalised per-user count)
-- Implements `ITenantEntity`.
+- No direct `TenantId` — tenant isolation inherited from parent `InventoryStock`, consistent with `InventoryStockDetail` and `InventoryStockProductSnapshot`.
 
 Both scan types write participant rows:
 

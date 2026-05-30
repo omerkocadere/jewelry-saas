@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, isDevMode, signal } from '@angular/core';
+import { extractBarcode } from '@core/hardware';
 import { BarcodeDetector } from 'barcode-detector/ponyfill';
-import { Observable } from 'rxjs';
+import { filter, map, Observable } from 'rxjs';
 import { CameraManager } from './camera-manager';
 
 /**
@@ -110,6 +111,18 @@ export class CameraScanner {
 
       return () => clearInterval(intervalId);
     });
+  }
+
+  /**
+   * Convenience wrapper over `scan()` that extracts and filters barcodes.
+   * Emits only valid, URL-stripped short codes — identical to the pipe
+   * that was previously duplicated in every consuming component.
+   */
+  scanBarcodes$(video: HTMLVideoElement): Observable<string> {
+    return this.scan(video).pipe(
+      map(extractBarcode),
+      filter((code): code is string => code !== null),
+    );
   }
 
   /** Stops the camera and releases all media tracks. */

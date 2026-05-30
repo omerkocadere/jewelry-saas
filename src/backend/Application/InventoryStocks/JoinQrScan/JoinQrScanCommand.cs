@@ -1,3 +1,5 @@
+using System.Text.Json;
+using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 
 namespace KuyumSmart.Application.InventoryStocks.JoinQrScan;
@@ -11,8 +13,11 @@ public sealed record JoinQrScanCommand(int InventoryStockId) : ICommand, ITenant
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
 }
 
-internal sealed class JoinQrScanCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
-    : ICommandHandler<JoinQrScanCommand>
+internal sealed class JoinQrScanCommandHandler(
+    IApplicationDbContext dbContext,
+    ICurrentUser currentUser,
+    IQrScanEventBus eventBus
+) : ICommandHandler<JoinQrScanCommand>
 {
     public async Task<Result> Handle(JoinQrScanCommand request, CancellationToken cancellationToken)
     {
@@ -56,6 +61,28 @@ internal sealed class JoinQrScanCommandHandler(IApplicationDbContext dbContext, 
         );
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        var fullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+        var displayName = string.IsNullOrEmpty(fullName)
+            ? currentUser.UserName ?? currentUser.Email ?? string.Empty
+            : fullName;
+
+        eventBus.Publish(
+            request.InventoryStockId,
+            new QrScanBusEvent(
+                SseEventTypes.ParticipantJoined,
+                JsonSerializer.Serialize(
+                    new ParticipantSummaryDto
+                    {
+                        UserId = userId,
+                        DisplayName = displayName,
+                        ScansCount = 0,
+                        LastScanAt = null,
+                    },
+                    JsonSerializerOptions.Web
+                )
+            )
+        );
 
         return Result.Success();
     }

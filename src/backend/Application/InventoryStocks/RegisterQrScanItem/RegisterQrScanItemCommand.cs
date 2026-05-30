@@ -31,8 +31,6 @@ internal sealed class RegisterQrScanItemCommandHandler(
     IShortCodeService shortCodeService
 ) : ICommandHandler<RegisterQrScanItemCommand>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     public async Task<Result> Handle(RegisterQrScanItemCommand request, CancellationToken cancellationToken)
     {
         var userId = currentUser.UserId!.Value;
@@ -133,8 +131,8 @@ internal sealed class RegisterQrScanItemCommandHandler(
             new QrScanBusEvent(
                 SseEventTypes.ScanItem,
                 JsonSerializer.Serialize(
-                    new QrScanItemDto(product.Code, imageUrl, isDuplicate, displayName, scannedAt),
-                    JsonOptions
+                    new QrScanItemDto(product.Code, imageUrl, isDuplicate, displayName, currentUser.UserId, scannedAt),
+                    JsonSerializerOptions.Web
                 )
             )
         );

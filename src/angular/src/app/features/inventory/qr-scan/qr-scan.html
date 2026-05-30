@@ -1,0 +1,274 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- Header -->
+  <app-page-header [title]="pageTitle()">
+    <ng-template #actions>
+      @if (liveData()?.status; as status) {
+        <p-tag
+          [value]="t('inventory.scan.status.' + status.toLowerCase())"
+          [severity]="statusSeverity()"
+        />
+      }
+    </ng-template>
+  </app-page-header>
+
+  <!-- Progress strip -->
+  <p-card>
+    @if (liveData(); as data) {
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between text-sm">
+          <span class="font-medium text-surface-700">
+            {{
+              t('inventory.scan.qr.progressLabel', {
+                scanned: data.scannedUniqueProducts,
+                total: data.totalProducts,
+              })
+            }}
+          </span>
+          <span class="text-surface-500">{{ progressPercent() }}%</span>
+        </div>
+        <p-progressbar [value]="progressPercent()" [showValue]="false" />
+      </div>
+    } @else {
+      <div class="text-surface-500 text-sm">{{ t('common.loading') }}</div>
+    }
+  </p-card>
+
+  <!-- Two-column layout -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <!-- Left: scanner + feed -->
+    <div class="lg:col-span-2 flex flex-col gap-4">
+      <p-card>
+        <div class="flex items-center gap-3 flex-wrap">
+          <!-- Scanner active indicator — hardware QR scanner intercepts keystrokes globally -->
+          @if (!stopped()) {
+            <p-chip
+              [label]="t('inventory.scan.qr.scannerActive')"
+              icon="pi pi-qrcode"
+              styleClass="text-sm"
+            />
+          }
+          <p-button
+            type="button"
+            icon="pi pi-camera"
+            [label]="t('inventory.scan.qr.cameraButton')"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="stopped()"
+            (onClick)="toggleCamera()"
+          />
+          <p-button
+            type="button"
+            icon="pi pi-keyboard"
+            [label]="t('inventory.scan.qr.manualEntryButton')"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="stopped()"
+            (onClick)="openManualEntry()"
+          />
+        </div>
+      </p-card>
+
+      <!-- Feed -->
+      <p-card>
+        <div class="flex flex-col gap-2">
+          <h2 class="text-sm font-semibold text-surface-700">
+            {{ t('inventory.scan.qr.recentItemsTitle') }}
+          </h2>
+
+          @if (items().length === 0) {
+            <div class="flex flex-col items-center justify-center py-12 gap-3">
+              <i class="pi pi-inbox text-5xl text-surface-300"></i>
+              <p class="text-surface-500 font-medium text-sm">{{ t('inventory.scan.qr.emptyFeed') }}</p>
+            </div>
+          } @else {
+            <div class="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
+              @for (item of feedItems(); track $index) {
+                <div
+                  class="flex items-center gap-3 p-2 rounded-md border"
+                  [class.border-yellow-300]="item.isDuplicate"
+                  [class.bg-yellow-50]="item.isDuplicate"
+                  [class.border-surface-200]="!item.isDuplicate"
+                >
+                  <div
+                    class="w-12 h-12 rounded-md bg-surface-100 flex items-center justify-center shrink-0 overflow-hidden"
+                  >
+                    @if (item.imageUrl) {
+                      <img [src]="item.imageUrl" alt="" class="w-full h-full object-cover" />
+                    } @else {
+                      <i class="pi pi-image text-surface-400"></i>
+                    }
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-xs text-surface-600">{{ item.productCode }}</span>
+                      @if (item.isDuplicate) {
+                        <p-tag
+                          severity="warn"
+                          [value]="t('inventory.scan.qr.duplicateTag')"
+                          [rounded]="true"
+                        />
+                      }
+                    </div>
+                    <div class="text-xs text-surface-500 flex items-center gap-2">
+                      <span>{{ item.scannedByLabel }}</span>
+                      <span>·</span>
+                      <span>{{ item.relativeTime }}</span>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </p-card>
+    </div>
+
+    <!-- Right: participants + actions -->
+    <div class="flex flex-col gap-4">
+      <p-card>
+        <h2 class="text-sm font-semibold text-surface-700 mb-3">
+          {{ t('inventory.scan.qr.participantsTitle') }}
+        </h2>
+        @if (participantsView().length) {
+          <div class="flex flex-col gap-2">
+            @for (p of participantsView(); track p.userId) {
+              <div
+                class="flex items-center justify-between gap-2 p-2 rounded-md border"
+                [class.border-primary-400]="isMe(p)"
+                [class.bg-primary-50]="isMe(p)"
+                [class.border-surface-200]="!isMe(p)"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <i class="pi pi-user text-surface-500"></i>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-medium text-sm truncate">
+                      {{ p.displayName }}
+                      @if (isMe(p)) {
+                        <span class="text-primary-600 text-xs"
+                          >({{ t('inventory.scan.qr.youLabel') }})</span
+                        >
+                      }
+                    </span>
+                    @if (p.relativeTime) {
+                      <span class="text-xs text-surface-500">
+                        {{
+                          t('inventory.scan.qr.lastScanLabel', {
+                            time: p.relativeTime,
+                          })
+                        }}
+                      </span>
+                    }
+                  </div>
+                </div>
+                <p-chip
+                  [label]="t('inventory.scan.qr.scansCountLabel', { count: p.scansCount })"
+                  styleClass="text-xs"
+                />
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="text-surface-500 text-sm">{{ t('inventory.scan.qr.noParticipants') }}</div>
+        }
+      </p-card>
+
+      <p-card>
+        <div class="flex flex-col gap-2">
+          @if (canManage() && !stopped()) {
+            <p-button
+              type="button"
+              icon="pi pi-check"
+              [label]="t('inventory.scan.qr.finalizeButton')"
+              severity="success"
+              [fluid]="true"
+              (onClick)="onFinalize()"
+            />
+            <p-button
+              type="button"
+              icon="pi pi-times"
+              [label]="t('inventory.scan.qr.cancelButton')"
+              severity="danger"
+              [outlined]="true"
+              [fluid]="true"
+              (onClick)="onCancel()"
+            />
+          }
+          <p-button
+            type="button"
+            icon="pi pi-arrow-left"
+            [label]="t('inventory.scan.qr.backButton')"
+            severity="secondary"
+            [text]="true"
+            [fluid]="true"
+            (onClick)="onBack()"
+          />
+        </div>
+      </p-card>
+    </div>
+  </div>
+</div>
+
+<!-- Camera modal -->
+<p-dialog
+  [(visible)]="cameraOpen"
+  [modal]="true"
+  [closable]="true"
+  [dismissableMask]="true"
+  [header]="t('inventory.scan.qr.cameraButton')"
+  [style]="{ width: '90vw', maxWidth: '500px' }"
+  (onHide)="closeCamera()"
+>
+  <div class="flex flex-col items-center gap-3">
+    @if (cameraScanner.stream(); as stream) {
+      <video
+        #cameraVideo
+        autoplay
+        playsinline
+        muted
+        [srcObject]="stream"
+        (loadedmetadata)="onCameraVideoReady(cameraVideo)"
+        (canplay)="onCameraVideoReady(cameraVideo)"
+        class="w-full rounded-md bg-black"
+      ></video>
+    }
+    @if (cameraScanner.error(); as error) {
+      <p-message severity="error" styleClass="w-full">{{ t(error) }}</p-message>
+    }
+  </div>
+</p-dialog>
+
+<!-- Manual product code entry dialog -->
+<p-dialog
+  [header]="t('inventory.scan.qr.manualEntryTitle')"
+  [modal]="true"
+  [(visible)]="manualEntryVisible"
+  [style]="{ width: '28rem' }"
+  (onHide)="closeManualEntry()"
+>
+  <div class="flex flex-col gap-3 pt-2">
+    <p-inputgroup>
+      <input
+        pInputText
+        #manualInput
+        class="font-mono"
+        [placeholder]="t('inventory.scan.qr.manualEntryPlaceholder')"
+        [value]="manualCode()"
+        (input)="manualCode.set(manualInput.value)"
+        (keydown.enter)="submitManualEntry()"
+      />
+      <p-button
+        icon="pi pi-check"
+        [label]="t('common.submit')"
+        [disabled]="!manualCode().trim()"
+        (onClick)="submitManualEntry()"
+      />
+    </p-inputgroup>
+    <p-button
+      [label]="t('common.cancel')"
+      severity="secondary"
+      [text]="true"
+      [fluid]="true"
+      (onClick)="closeManualEntry()"
+    />
+  </div>
+</p-dialog>

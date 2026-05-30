@@ -10,5 +10,6 @@ public sealed record QrScanItemDto(
     string? ImageUrl,
     bool IsDuplicate,
     string? ScannedByUserName,
+    int? ScannedByUserId,
     DateTimeOffset ScannedAt
 );

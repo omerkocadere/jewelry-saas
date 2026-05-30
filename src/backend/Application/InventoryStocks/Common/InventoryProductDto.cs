@@ -4,7 +4,7 @@ namespace KuyumSmart.Application.InventoryStocks.Common;
 
 public record InventoryProductDto
 {
-    public int Id { get; init; }
+    public int ProductId { get; init; }
     public string Code { get; init; } = string.Empty;
     public string? ShortCode { get; init; }
     public string CategoryName { get; init; } = string.Empty;
@@ -30,4 +30,10 @@ public record InventoryProductDto
 
     /// <summary>Signed CloudFront small-thumbnail URL. Null when the product has no image.</summary>
     public string? MainImageUrl { get; set; }
+
+    /// <summary>Timestamp of the first scan for this product in the session. Null for Missing rows (no scan record exists).</summary>
+    public DateTimeOffset? ScannedAt { get; set; }
+
+    /// <summary>Display name of the user who first scanned this product. Null for Missing rows.</summary>
+    public string? ScannedByUserName { get; set; }
 }
