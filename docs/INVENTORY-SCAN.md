@@ -61,7 +61,7 @@ A scan has two distinct phases separated by the physical act of reading tags.
 │                                                       (captures live Store+State) │
 │                                                    3. UPDATE counts in one pass  │
 │                                                       (Found, Missing, Surplus,  │
-│                                                        TagsScanned, UnknownTags) │
+│                                                        TagsScanned)              │
 │                          (no result set)          ◀──────────────────────────── │
 └──────────────────────────────────────────────────────────────────────────────────┘
                                     │
@@ -112,8 +112,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 | Field                        | Meaning                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `StockAtCount`               | Active products in the snapshot at scan-open (`Products.State = Active`)                                                                   |
-| `TagsScanned`                | Total `InventoryStockDetails` rows where `ProductId IS NOT NULL` (resolved tag reads)                                                      |
-| `UnknownTags`                | Total `InventoryStockDetails` rows where `ProductId IS NULL` (tags that did not resolve to a product)                                      |
+| `TagsScanned`                | Total `InventoryStockDetails` rows for the scan (RFID: all rows since unresolvable EPCs are discarded by INNER JOIN before insert; QR: same — ProductId is always set on insert) |
 | `FoundCount`                 | Snapshot rows with `Kind = Stock` whose `ProductId` was scanned, **excluding** state-changed rows                                          |
 | `MissingCount`               | Snapshot rows with `Kind = Stock` whose `ProductId` was **not** scanned, **excluding** state-changed rows                                  |
 | `SurplusCount`               | Snapshot rows with `Kind = Surplus` (scanned product not in opening snapshot)                                                              |
@@ -183,7 +182,6 @@ InventoryStockProductSnapshots — NEW rows added (Kind = 2 ▸ Surplus):
 
 Final counts written to InventoryStocks:
   TagsScanned  = 4   (all 4 EPCs resolved to a product)
-  UnknownTags  = 0   (no unresolvable EPCs)
   FoundCount   = 2   (P-101, P-102 — in Stock AND scanned)
   MissingCount = 1   (P-103 — in Stock but NOT scanned)
   SurplusCount = 2   (P-999, P-555 — scanned but NOT in Stock)
@@ -256,9 +254,9 @@ Sortable list fields: `created`, `storeName`. Default order: `Created desc`. Pag
 | `/inventory`     | [`inventory-scan-list`](../angular/src/app/features/inventory/inventory-scan-list/)     |
 | `/inventory/:id` | [`inventory-scan-report`](../angular/src/app/features/inventory/inventory-scan-report/) |
 
-**List:** `TableState<InventoryStockSummaryDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus/unknownTags): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
+**List:** `TableState<InventoryStockSummaryDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
 
-**Report:** Seven summary cards (StockAt, TagsScanned, UnknownTags, Found, Missing, Surplus, StateChanged); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
+**Report:** Six summary cards (StockAt, TagsScanned, Found, Missing, Surplus, StateChanged); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
 
 ### i18n Keys
 
@@ -276,8 +274,10 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular
   `WHERE [Status] = 1 AND [ScanType] = 2`.
 - **Open**: Other users can join via `JoinQrScanCommand(scanId)` (idempotent).
   Anyone can join.
-- **Open**: Users scan products via `RegisterQrScanItemCommand(scanId, shortCode)`.
-  Each scan writes an `InventoryStockDetail` row immediately (ProductId set, Epc null,
+- **Open**: Users scan products via `RegisterQrScanItemCommand(scanId, code, codeType)`
+  where `codeType` is `QrScanCodeType.ShortCode` (hardware QR scanner URL segment) or
+  `QrScanCodeType.ProductCode` (manual entry from the physical label's printed code).
+  Each scan writes an `InventoryStockDetail` row immediately (ProductId set, Epc empty,
   CreatedBy = scanning user).
 - **Open**: Users can leave anytime by navigating away — no leave command.
 - **Closed**: `FinalizeQrScanCommand(scanId)` — TenantAdmin OR scan owner only.
@@ -309,15 +309,16 @@ All QR endpoints require authentication. Write operations enforce TenantAdmin-or
 authorization inside the command handler; route-level policy is the baseline "any
 authenticated user" check.
 
-| Method | Path                                   | Auth                      | Notes                                                                                |
-| ------ | -------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
-| GET    | `api/inventorystocks/active-qr`        | Any authenticated         | List of open QR scans for tenant — backend available, no frontend consumer currently |
-| GET    | `api/inventorystocks/qr/{id}/live`     | Any authenticated         | Polling endpoint (3s): status + progress + participants + recent items               |
-| POST   | `api/inventorystocks/qr/start`         | Any authenticated         | Start new scan → returns new scan `id`                                               |
-| POST   | `api/inventorystocks/qr/{id}/join`     | Any authenticated         | Idempotent join; auto-join also happens on first `items` call                        |
-| POST   | `api/inventorystocks/qr/{id}/items`    | Any authenticated         | Register one scanned shortCode; increments participant `ScansCount`                  |
-| POST   | `api/inventorystocks/qr/{id}/finalize` | TenantAdmin or scan owner | Close + compute all buckets                                                          |
-| POST   | `api/inventorystocks/qr/{id}/cancel`   | TenantAdmin or scan owner | Cancel without computing                                                             |
+| Method | Path                                   | Auth                      | Notes                                                                                                                                                    |
+| ------ | -------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `api/inventorystocks/active-qr`        | Any authenticated         | List of open QR scans for tenant — backend available, no frontend consumer currently                                                                     |
+| GET    | `api/inventorystocks/qr/{id}/live`     | Any authenticated         | Snapshot of current scan state: participants, item totals, recent items (query param `recentItemsTake`, default 20). Used for reconnect-after-drop.       |
+| GET    | `api/inventorystocks/qr/{id}/events`   | Any authenticated         | **SSE stream** — pushes `initial-state`, `scan-item`, and `status-changed` events; browser `EventSource` auto-reconnects on drop                         |
+| POST   | `api/inventorystocks/qr/start`         | Any authenticated         | Start new scan → returns new scan `id`                                                                                                                   |
+| POST   | `api/inventorystocks/qr/{id}/join`     | Any authenticated         | Idempotent join; auto-join also happens on first `items` call                                                                                            |
+| POST   | `api/inventorystocks/qr/{id}/items`    | Any authenticated         | Register one scanned item; body `{ code, codeType }` where `codeType` is `ShortCode` or `ProductCode`                                                   |
+| POST   | `api/inventorystocks/qr/{id}/finalize` | TenantAdmin or scan owner | Close + compute all buckets                                                                                                                              |
+| POST   | `api/inventorystocks/qr/{id}/cancel`   | TenantAdmin or scan owner | Cancel without computing                                                                                                                                 |
 
 ### 2.4 Frontend Lifecycle
 
@@ -338,15 +339,23 @@ top of the page:
 
 **Active scan screen (`/inventory/qr-scan/:id`):**
 
-- 3-second polling via `GetQrScanLive`. Stops automatically on component destroy
-  (`DestroyRef`).
+- SSE stream opened via `EventSource(/api/inventorystocks/qr/{id}/events, { withCredentials: true })`.
+  Browser auto-reconnects on disconnect. Stream closed on component destroy (`ngOnDestroy`).
+- **Hardware QR scanner**: intercepted via `BarcodeScanner.scans$({ intercept: true })` — sends
+  `codeType = ShortCode` (scanner produces the full product URL; frontend extracts the path
+  segment as the `code` value).
+- **Camera scan**: user taps camera button; result forwarded as `codeType = ShortCode`.
+- **Manual entry**: "Manuel Giriş" button opens a `p-dialog`, pausing the scanner
+  (`BarcodeScanner.pause()`) to prevent keystroke interception. User types the physical label's
+  `ProductCode`; submits with Enter or "Onayla". Sends `codeType = ProductCode`. Dialog close
+  resumes the scanner (`BarcodeScanner.resume()`).
 - Shows progress bar (`ScannedUniqueProducts / TotalProducts`), live participants
-  panel, and a recent-items feed.
+  panel, and a recent-items feed (prepended from `scan-item` SSE events).
 - "Bitir" button (finalize) and "İptal Et" button visible only to TenantAdmin or
   scan owner.
 - Other participants see only a "Geri Dön" navigation link.
-- When polling detects `Status != Open` (closed or canceled), a toast is shown and
-  the user is automatically navigated:
+- When `status-changed` SSE event arrives, the stream is closed and the user is automatically
+  navigated after a 3-second delay:
   - `Closed` → `/inventory/:id` (report page)
   - `Canceled` → `/inventory` (list)
 
@@ -356,17 +365,56 @@ top of the page:
   `/inventory/qr-scan/:newId`.
 - `StoreHasActiveQrScan` error is surfaced as a toast.
 
-### 2.5 Real-time Mechanism: Polling
+### 2.5 Real-time Mechanism: SSE (Server-Sent Events)
 
-We chose polling over SignalR/SSE for this iteration. Rationale: 2-5 users per scan,
-~30-60min sessions, 3s lag acceptable. Upgrade path: SSE
-(`Results.ServerSentEvents` + native `EventSource`) is a one-day refactor if prod
-telemetry shows polling load.
+The scan screen uses .NET 10 native `TypedResults.ServerSentEvents` and the browser's
+`EventSource` API. No polling, no SignalR, no WebSockets — pure HTTP/1.1 streaming.
 
-Polling frequencies:
+#### Server architecture
 
-- Inventory list: **no polling** — manual refresh via "Yenile" button.
-- Scan screen (`/inventory/qr-scan/:id`): **3 seconds**. Stops automatically on `DestroyRef`.
+`IQrScanEventBus` (singleton) — `Dictionary<int, List<Channel<QrScanBusEvent>>>` keyed by scan ID.
+
+Each `EventSource` connection subscribes a new `Channel` reader:
+
+1. `Subscribe(scanId)` is called **before** the initial-state query to avoid a race condition
+   (an event between the subscribe and the query would otherwise be lost).
+2. The SSE iterator yields `initial-state` (full `QrScanLiveDto` JSON), then streams
+   `scan-item` and `status-changed` events as they arrive via the `Channel`.
+3. `Close(scanId)` calls `Writer.TryComplete()` on all subscriber channels for that scan —
+   `ReadAllAsync` terminates cleanly, ending the SSE response.
+
+#### SSE event types
+
+| Event type       | Data shape                             | Trigger                                               |
+| ---------------- | -------------------------------------- | ----------------------------------------------------- |
+| `initial-state`  | Full `QrScanLiveDto` JSON              | On first connect — gives the client the current state |
+| `scan-item`      | `QrScanItemDto` + `isDuplicate: bool`  | After each successful `RegisterQrScanItemCommand`     |
+| `status-changed` | `{ "status": "Closed" \| "Canceled" }` | After finalize, cancel, or auto-cancel timeout        |
+
+#### Client counter updates (no round-trip)
+
+On `scan-item`:
+
+- `totalScans++` always
+- `scannedUniqueProducts++` only if `!isDuplicate`
+
+This eliminates any DB round-trip for counter refresh.
+
+#### `QrScanCodeType` discriminator
+
+| Value         | When used                                               | Lookup path                        |
+| ------------- | ------------------------------------------------------- | ---------------------------------- |
+| `ShortCode`   | Hardware QR scanner or camera — encodes the product URL | `Products WHERE ShortCode = @code` |
+| `ProductCode` | Manual entry dialog — typed from the physical label     | `Products WHERE Code = @code`      |
+
+The frontend always sends the type explicitly — no server-side heuristic detection.
+
+#### Inventory list
+
+**No auto-refresh** — manual refresh via "Yenile" button (unchanged).
+
+> For multi-server (load balancer) considerations and the Redis Pub/Sub migration path,
+> see [SSE-SCALING.md](SSE-SCALING.md).
 
 ### 2.6 StateChanged in QR Scans
 

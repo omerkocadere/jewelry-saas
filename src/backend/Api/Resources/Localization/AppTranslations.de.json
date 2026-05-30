@@ -183,6 +183,7 @@
   "Validation.SearchTerm.MaxLength": "Suchbegriff darf nicht mehr als {0} Zeichen enthalten.",
   "Validation.Code.MinLength": "Produktcode muss mindestens {0} Zeichen lang sein.",
   "Validation.Code.MaxLength": "Produktcode darf nicht mehr als {0} Zeichen enthalten.",
+  "Validation.Code.Required": "Produktcode ist erforderlich.",
   "Validation.Password.Required": "Passwort ist erforderlich.",
   "Validation.Password.MinLength": "Das Passwort muss mindestens {0} Zeichen lang sein.",
   "Validation.Product.State.Invalid": "Ungültiger Produktstatus.",
@@ -255,6 +256,8 @@
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
+
+  "InventoryStock.Scan.ProductCodeNotFound": "Kein Produkt mit diesem Code wurde in diesem Geschäft gefunden.",
 
   "Export.ProductCode": "Produktcode",
   "Export.ProductName": "Produktname",

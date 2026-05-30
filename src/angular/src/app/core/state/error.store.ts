@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { ProblemDetails } from '../api/api-client';
 
 /** Shape of each item in the custom ValidationError extensions array emitted by the backend. */
-interface ValidationErrorItem {
+export interface ValidationErrorItem {
   code?: string;
   message?: string;
 }

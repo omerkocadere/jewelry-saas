@@ -1,0 +1,46 @@
+<div class="max-w-3xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('inventory.scan.qr.startTitle')"
+    [subtitle]="t('inventory.scan.qr.startSubtitle')"
+  />
+
+  <p-card>
+    <form [formGroup]="form" (ngSubmit)="onStart()" class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <label for="storeId" class="text-sm font-medium text-surface-700">
+          {{ t('inventory.scan.qr.startStoreLabel') }}
+        </label>
+        <p-select
+          inputId="storeId"
+          formControlName="storeId"
+          [options]="lookupData.stores()"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="t('inventory.scan.qr.startStorePlaceholder')"
+          [filter]="true"
+          appendTo="body"
+          class="w-full"
+        />
+        <app-field-errors for="storeId" [label]="t('inventory.scan.qr.startStoreLabel')" />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <p-button
+          type="button"
+          [label]="t('inventory.scan.qr.backButton')"
+          severity="secondary"
+          [outlined]="true"
+          icon="pi pi-arrow-left"
+          (onClick)="onCancel()"
+        />
+        <p-button
+          type="submit"
+          [label]="t('inventory.scan.qr.startButton')"
+          icon="pi pi-play"
+          [loading]="submitting()"
+          [disabled]="submitting()"
+        />
+      </div>
+    </form>
+  </p-card>
+</div>

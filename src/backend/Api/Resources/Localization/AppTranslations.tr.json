@@ -183,6 +183,7 @@
   "Validation.SearchTerm.MaxLength": "Arama terimi en fazla {0} karakter olabilir.",
   "Validation.Code.MinLength": "Ürün kodu en az {0} karakter olmalıdır.",
   "Validation.Code.MaxLength": "Ürün kodu en fazla {0} karakter olabilir.",
+  "Validation.Code.Required": "Ürün kodu boş olamaz.",
   "Validation.Password.Required": "Şifre gereklidir.",
   "Validation.Password.MinLength": "Şifre en az {0} karakter olmalıdır.",
   "Validation.Product.State.Invalid": "Geçersiz ürün durumu.",
@@ -255,6 +256,8 @@
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
 
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
+
+  "InventoryStock.Scan.ProductCodeNotFound": "Bu koda sahip bir ürün bu mağazada bulunamadı.",
 
   "Export.ProductCode": "Ürün Kodu",
   "Export.ProductName": "Ürün Adı",

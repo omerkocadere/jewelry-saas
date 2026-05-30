@@ -1,0 +1,94 @@
+using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Products;
+
+namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
+
+/// <summary>
+/// Opens a new QR-scan inventory session for a store: creates the <see cref="InventoryStock"/>
+/// row, the Stock baseline snapshots for every active product in the store, and registers the
+/// current user as the first participant. Atomic — all-or-nothing via DB transaction.
+/// </summary>
+public sealed record StartQrScanCommand(int StoreId) : ICommand<int>, ITenantScoped, ICacheInvalidating
+{
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
+}
+
+internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
+    : ICommandHandler<StartQrScanCommand, int>
+{
+    public async Task<Result<int>> Handle(StartQrScanCommand request, CancellationToken cancellationToken)
+    {
+        // 1. Verify store exists in tenant (global tenant filter applies).
+        var store = await dbContext
+            .Stores.Where(s => s.Id == request.StoreId)
+            .Select(s => new { s.Id, s.Name })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (store is null)
+            return Result.Failure<int>(InventoryStockErrors.StartStoreNotFound);
+
+        // 2. Ensure no existing open QR scan for this store.
+        var hasOpen = await dbContext.InventoryStocks.AnyAsync(
+            s =>
+                s.StoreId == request.StoreId
+                && s.ScanType == InventoryScanType.QrCode
+                && s.Status == InventoryStockStatus.Open,
+            cancellationToken
+        );
+        if (hasOpen)
+            return Result.Failure<int>(InventoryStockErrors.StoreHasActiveQrScan);
+
+        await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+
+        // 3. Create the scan header. TenantId stamped by interceptor.
+        var scan = new InventoryStock
+        {
+            StoreId = request.StoreId,
+            StoreName = store.Name,
+            ScanType = InventoryScanType.QrCode,
+            Status = InventoryStockStatus.Open,
+        };
+        dbContext.InventoryStocks.Add(scan);
+        await dbContext.SaveChangesAsync(cancellationToken); // assigns scan.Id
+
+        // 4. Bulk-insert Stock baseline snapshots via a single INSERT...SELECT.
+        //    Bypasses EF change tracking entirely — no C# objects allocated, one DB roundtrip
+        //    regardless of product count (vs ~N/42 roundtrips with AddRange for large stores).
+        //    Raw SQL is required because EF Core has no built-in INSERT...SELECT API.
+        //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit.
+        await dbContext.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO InventoryStockProductSnapshots
+                (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+                 Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
+                 MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose)
+            SELECT
+                {scan.Id}, p.Id, p.StoreId, {store.Name}, {(int)SnapshotKind.Stock},
+                p.Code, p.CustomBarcode, p.ShortCode, p.CategoryId, COALESCE(c.Name, ''),
+                COALESCE(p.MetalType, 0), COALESCE(p.Purity, 0),
+                p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL
+            FROM Products p
+            LEFT JOIN Categories c ON c.Id = p.CategoryId
+            WHERE p.StoreId = {request.StoreId}
+              AND p.State = {(int)ProductState.Active}
+              AND p.IsDeleted = 0
+            """,
+            cancellationToken
+        );
+
+        // 5. First participant — the creator.
+        dbContext.InventoryStockParticipants.Add(
+            new InventoryStockParticipant
+            {
+                InventoryStockId = scan.Id,
+                UserId = currentUser.UserId!.Value,
+                JoinedAt = DateTimeOffset.UtcNow,
+                ScansCount = 0,
+            }
+        );
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return Result.Success(scan.Id);
+    }
+}

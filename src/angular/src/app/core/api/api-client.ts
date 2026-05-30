@@ -102,6 +102,7 @@ export class ExchangeRatesClient implements IExchangeRatesClient {
 
 export interface IInventoryStocksClient {
     /**
+     * List inventory stock snapshots
      * @param storeId (optional) 
      * @param dateOn (optional) 
      * @param scanTypes (optional) 
@@ -115,10 +116,12 @@ export interface IInventoryStocksClient {
      */
     getInventoryStockList(storeId?: number | undefined, dateOn?: string | undefined, scanTypes?: InventoryScanType[] | undefined, statuses?: InventoryStockStatus[] | undefined, scannedByUserIds?: number[] | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryStockSummaryDto>;
     /**
+     * Get inventory scan report
      * @return OK
      */
     getInventoryScanReport(id: number): Observable<InventoryStockSummaryDto>;
     /**
+     * Get scanned products for an inventory stock
      * @param categoryName (optional) 
      * @param metalType (optional) 
      * @param storeId (optional) 
@@ -131,31 +134,43 @@ export interface IInventoryStocksClient {
      */
     getInventoryScanProducts(inventoryStockId: number, productType: InventoryScanProductType, categoryName?: string | undefined, metalType?: MetalType | undefined, storeId?: number | undefined, state?: ProductState | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfInventoryProductDto>;
     /**
+     * List active QR scan sessions
      * @return OK
      */
     getActiveQrScans(): Observable<ActiveQrScanDto[]>;
     /**
+     * Get live state of a QR scan session
      * @param recentItemsTake (optional) 
      * @return OK
      */
     getQrScanLive(id: number, recentItemsTake?: number | undefined): Observable<QrScanLiveDto>;
     /**
+     * Start a new QR scan session
      * @return OK
      */
     startQrScan(body: StartQrScanCommand): Observable<number>;
     /**
+     * Join an existing QR scan session
      * @return No Content
      */
     joinQrScan(id: number): Observable<void>;
     /**
+     * Stream QR scan events (SSE)
+     * @return OK
+     */
+    streamQrScanEvents(id: number): Observable<void>;
+    /**
+     * Register a scanned product item
      * @return OK
      */
     registerQrScanItem(id: number, body: RegisterQrScanItemRequest): Observable<QrScanItemResultDto>;
     /**
+     * Finalize a QR scan session
      * @return No Content
      */
     finalizeQrScan(id: number): Observable<void>;
     /**
+     * Cancel a QR scan session
      * @return No Content
      */
     cancelQrScan(id: number): Observable<void>;
@@ -175,6 +190,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * List inventory stock snapshots
      * @param storeId (optional) 
      * @param dateOn (optional) 
      * @param scanTypes (optional) 
@@ -283,6 +299,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Get inventory scan report
      * @return OK
      */
     getInventoryScanReport(id: number, httpContext?: HttpContext): Observable<InventoryStockSummaryDto> {
@@ -355,6 +372,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Get scanned products for an inventory stock
      * @param categoryName (optional) 
      * @param metalType (optional) 
      * @param storeId (optional) 
@@ -471,6 +489,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * List active QR scan sessions
      * @return OK
      */
     getActiveQrScans(httpContext?: HttpContext): Observable<ActiveQrScanDto[]> {
@@ -534,6 +553,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Get live state of a QR scan session
      * @param recentItemsTake (optional) 
      * @return OK
      */
@@ -611,6 +631,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Start a new QR scan session
      * @return OK
      */
     startQrScan(body: StartQrScanCommand, httpContext?: HttpContext): Observable<number> {
@@ -659,9 +680,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
+            return throwException("Bad Request", status, _responseText, _headers);
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -686,6 +705,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Join an existing QR scan session
      * @return No Content
      */
     joinQrScan(id: number, httpContext?: HttpContext): Observable<void> {
@@ -755,6 +775,71 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Stream QR scan events (SSE)
+     * @return OK
+     */
+    streamQrScanEvents(id: number, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/InventoryStocks/qr/{id}/events";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processStreamQrScanEvents(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processStreamQrScanEvents(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processStreamQrScanEvents(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Register a scanned product item
      * @return OK
      */
     registerQrScanItem(id: number, body: RegisterQrScanItemRequest, httpContext?: HttpContext): Observable<QrScanItemResultDto> {
@@ -806,9 +891,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
+            return throwException("Bad Request", status, _responseText, _headers);
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -833,6 +916,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Finalize a QR scan session
      * @return No Content
      */
     finalizeQrScan(id: number, httpContext?: HttpContext): Observable<void> {
@@ -885,9 +969,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -904,6 +986,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
     }
 
     /**
+     * Cancel a QR scan session
      * @return No Content
      */
     cancelQrScan(id: number, httpContext?: HttpContext): Observable<void> {
@@ -956,9 +1039,7 @@ export class InventoryStocksClient implements IInventoryStocksClient {
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result403: any = null;
-            result403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Forbidden", status, _responseText, _headers, result403);
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -8126,7 +8207,7 @@ export interface InfoResponse {
 }
 
 export interface InventoryProductDto {
-    id: number;
+    productId: number;
     code: string;
     shortCode?: string | null;
     categoryName: string;
@@ -8154,19 +8235,20 @@ export interface InventoryStockSummaryDto {
     storeName: string;
     notes?: string | null;
     created: string;
-    createdByUserName?: string | null;
+    createdBy?: number | null;
+    createdByUserName: string;
     stockAtCount: number;
     foundCount: number;
     missingCount: number;
     surplusCount: number;
     tagsScanned: number;
     unknownTags: number;
+    stateChangedCount: number;
     matchPercentage: number;
     stockGrossWeightTotal: number;
     foundGrossWeightTotal: number;
     missingGrossWeightTotal: number;
     surplusGrossWeightTotal: number;
-    stateChangedCount: number;
     stateChangedGrossWeightTotal: number;
     scanType: InventoryScanType;
     status?: InventoryStockStatus | null;
@@ -8461,6 +8543,8 @@ export interface PurityDistributionDto {
     [key: string]: any;
 }
 
+export type QrScanCodeType = "ShortCode" | "ProductCode";
+
 export interface QrScanItemDto {
     productCode: string;
     productName: string;
@@ -8539,7 +8623,8 @@ export interface RefreshRequest {
 }
 
 export interface RegisterQrScanItemRequest {
-    shortCode: string;
+    code: string;
+    codeType: QrScanCodeType;
 
     [key: string]: any;
 }
@@ -8599,7 +8684,6 @@ export interface SetTenantVipCommand {
 
 export interface StartQrScanCommand {
     storeId: number;
-    invalidationTags: string[] | null;
 
     [key: string]: any;
 }

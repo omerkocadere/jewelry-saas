@@ -20,9 +20,9 @@ import { AppRoles } from '@core/constants';
  *   They automatically reset to [] whenever #user changes (login/logout/impersonation),
  *   preventing stale role/permission state. They remain independently writable via
  *   setRoles() / setPermissions() after setUser() is called.
- * - isTenantAdmin and isSuperAdmin are linkedSignals derived from #roles.
+ * - isTenantAdmin and isSuperAdmin are computed signals derived from #roles.
  *   They auto-recompute when roles change and are usable as reactive signals in templates,
- *   unlike plain method calls. They stay writable for temporary override use-cases.
+ *   unlike plain method calls.
  */
 @Injectable({
   providedIn: 'root',
@@ -60,16 +60,13 @@ export class SessionStore {
   });
 
   /**
-   * Role-based computed state using linkedSignal.
+   * Role-based computed state.
    * Auto-recomputes from #roles whenever roles change (e.g. after login or impersonation).
-   * Unlike computed(), these remain writable via .set() for temporary override scenarios.
    * Call syntax is identical to the former methods: isTenantAdmin() / isSuperAdmin().
    * These are also reactive in templates — Angular CD tracks them as true signal reads.
    */
-  readonly isTenantAdmin = linkedSignal<boolean>(() =>
-    this.#roles().includes(AppRoles.TenantAdmin),
-  );
-  readonly isSuperAdmin = linkedSignal<boolean>(() => this.#roles().includes(AppRoles.SuperAdmin));
+  readonly isTenantAdmin = computed(() => this.#roles().includes(AppRoles.TenantAdmin));
+  readonly isSuperAdmin = computed(() => this.#roles().includes(AppRoles.SuperAdmin));
 
   /** True when the user is TenantAdmin or SuperAdmin — used for admin-only UI guards. */
   readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());

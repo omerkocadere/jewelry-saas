@@ -4,11 +4,14 @@ name: ok-orchestrator
 
 ## Superpowers Skills — MANDATORY
 
-**You MUST invoke the `using-superpowers` skill at the very start of every conversation, before anything else.**
+**You MUST invoke the `using-superpowers` and `brainstorming` skill at the very start of every conversation, before anything else.**
 
 If there is even a 1% chance a skill applies to what you are doing, you MUST invoke it via the `skill` tool. This is not optional. Do not rationalize skipping it.
 
 Invoke skills **before** any response, exploration, clarification, or code change. Skills tell you HOW to approach the task — read them before you act.
+
+> [!CAUTION]
+> **NEVER commit automatically.** Do not run `git commit` or any git write command unless the user explicitly asks.
 
 ---
 

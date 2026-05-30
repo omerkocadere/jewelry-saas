@@ -1,8 +1,8 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: May 26, 2026
+**Last Updated**: May 28, 2026
 
-> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
+> Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
 ---
 
@@ -411,6 +411,17 @@ Fetched **once per query** and reused across all items (no N+1).
 - Tag-based invalidation
 - Tenant-scoped cache keys: `"t:{tenantId}:{key}"` (both key and tag names prefixed)
 
+### QrScanEventBus (Singleton)
+
+`IQrScanEventBus` / `QrScanEventBus` — in-process push event bus for QR inventory scan SSE streams.
+
+- `Dictionary<int, List<Channel<QrScanBusEvent>>>` keyed by scan ID; C# 13 `Lock` for thread safety
+- `Subscribe(scanId)` — allocates a `Channel<QrScanBusEvent>` and registers it for the scan; returns the `ChannelReader`
+- `Unsubscribe(scanId, reader)` — removes the reader when the SSE connection closes
+- `Publish(scanId, event)` — writes to all active `ChannelWriter`s for the given scan
+- `Close(scanId)` — calls `TryComplete()` on all writers, cleanly terminating every `ReadAllAsync` stream
+- Abstraction point: swapping `QrScanEventBus` for a Redis Pub/Sub implementation requires no handler or endpoint changes — see [SSE-SCALING.md](SSE-SCALING.md)
+
 ### ZPL Label Renderer
 
 `IZplLabelRenderer` / `ZplLabelRenderer` — renders ZPL batches for Zebra RFID printers (e.g. ZD621R).
@@ -577,7 +588,7 @@ src/angular/src/app/
   /inventory         → InventoryScanList (RFID + QR scan history)
   /inventory/:id     → InventoryScanReport (summary cards, products table, Join/Cancel panel for open QR)
   /inventory/qr-scan-start → QrScanStart (store selector → start new QR session)
-  /inventory/qr-scan/:id   → QrScan (live scanning: progress bar, participants, 3s polling)
+  /inventory/qr-scan/:id   → QrScan (live scanning: progress bar, participants, SSE push)
 
   [adminGuard] /admin/...
     /users                    → UserManagement

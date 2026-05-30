@@ -56,6 +56,8 @@ If a future requirement introduces direct queries against one of these dependent
 | ------------------------------- | ---------------- | -------------------------------------------- |
 | `ProductImage`                  | `Product`        | `SoftDelete` + `TenantFilter`                |
 | `InventoryStockDetail`          | `InventoryStock` | `TenantFilter`                               |
+| `InventoryStockDetail`          | `Product`        | `SoftDelete` + `TenantFilter`                |
+| `InventoryStockParticipant`     | `InventoryStock` | `TenantFilter`                               |
 | `InventoryStockProductSnapshot` | `InventoryStock` | `TenantFilter`                               |
 | `SubscriptionPeriod`            | `Subscription`   | `TenantFilter`                               |
 
