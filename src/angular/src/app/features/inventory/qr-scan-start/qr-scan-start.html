@@ -24,6 +24,22 @@
         <app-field-errors for="storeId" [label]="t('inventory.scan.qr.startStoreLabel')" />
       </div>
 
+      <div class="flex flex-col gap-1">
+        <label for="notes" class="text-sm font-medium text-surface-700">
+          {{ t('inventory.scan.qr.startNotesLabel') }}
+        </label>
+        <textarea
+          pTextarea
+          id="notes"
+          formControlName="notes"
+          [placeholder]="t('inventory.scan.qr.startNotesPlaceholder')"
+          [autoResize]="true"
+          rows="2"
+          class="w-full resize-none"
+        ></textarea>
+        <app-field-errors for="notes" [label]="t('inventory.scan.qr.startNotesLabel')" />
+      </div>
+
       <div class="flex items-center justify-end gap-2 pt-2">
         <p-button
           type="button"

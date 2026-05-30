@@ -19,8 +19,36 @@ public class ApplicationUserClaimsPrincipalFactory(
 {
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(ApplicationUser user)
     {
-        // Get base claims from Identity (NameIdentifier, Name, Email, SecurityStamp, Role)
-        var identity = await base.GenerateClaimsAsync(user);
+        // old: return await base.GenerateClaimsAsync(user);
+        // // Get base claims from Identity (NameIdentifier, Name, Email, SecurityStamp, Role)
+        // var identity = await base.GenerateClaimsAsync(user);
+        // new: manually generate claims to skip RoleManager queries — KuyumSmart doesn't use AspNetRoleClaims, so those queries are pure overhead.
+        // Manually reproduce base.GenerateClaimsAsync but skip RoleManager.FindByNameAsync
+        // and RoleManager.GetClaimsAsync — KuyumSmart never uses AspNetRoleClaims, so those
+        // two queries are pure overhead. This saves 2 DB round-trips per stamp validation tick.
+        var identity = new ClaimsIdentity(
+            "Identity.Application",
+            Options.ClaimsIdentity.UserNameClaimType,
+            Options.ClaimsIdentity.RoleClaimType
+        );
+
+        identity.AddClaim(new Claim(Options.ClaimsIdentity.UserIdClaimType, user.Id.ToString()));
+        identity.AddClaim(new Claim(Options.ClaimsIdentity.UserNameClaimType, user.UserName!));
+
+        if (UserManager.SupportsUserSecurityStamp)
+            identity.AddClaim(
+                new Claim(Options.ClaimsIdentity.SecurityStampClaimType, await UserManager.GetSecurityStampAsync(user))
+            );
+
+        if (UserManager.SupportsUserClaim)
+            identity.AddClaims(await UserManager.GetClaimsAsync(user));
+
+        if (UserManager.SupportsUserRole)
+        {
+            var roles = await UserManager.GetRolesAsync(user);
+            foreach (var roleName in roles)
+                identity.AddClaim(new Claim(Options.ClaimsIdentity.RoleClaimType, roleName));
+        }
 
         // Add custom claims (not included by default Identity)
         if (!string.IsNullOrWhiteSpace(user.FirstName))

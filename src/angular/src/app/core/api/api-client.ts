@@ -8668,6 +8668,7 @@ export interface SetTenantVipCommand {
 
 export interface StartQrScanCommand {
     storeId: number;
+    notes?: string | undefined;
 
     [key: string]: any;
 }

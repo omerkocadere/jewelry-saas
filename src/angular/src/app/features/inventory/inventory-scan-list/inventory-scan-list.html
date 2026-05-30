@@ -180,23 +180,27 @@
                 />
               }
             </td>
-            <td class="text-center">{{ scan.stockAtCount }}</td>
-            <td class="text-center">{{ scan.tagsScanned }}</td>
-            <td class="text-center text-green-600 font-medium">{{ scan.foundCount }}</td>
-            <td class="text-center text-red-600 font-medium">{{ scan.missingCount }}</td>
-            <td class="text-center text-orange-600 font-medium">{{ scan.surplusCount }}</td>
+            <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
+            <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
+            <td class="text-center text-green-600 font-medium">{{ scan.isOpen ? '-' : scan.foundCount }}</td>
+            <td class="text-center text-red-600 font-medium">{{ scan.isOpen ? '-' : scan.missingCount }}</td>
+            <td class="text-center text-orange-600 font-medium">{{ scan.isOpen ? '-' : scan.surplusCount }}</td>
             <td
               class="text-center font-medium"
-              [class.text-slate-500]="scan.stateChangedCount > 0"
-              [class.text-surface-300]="!scan.stateChangedCount"
+              [class.text-slate-500]="!scan.isOpen && scan.stateChangedCount > 0"
+              [class.text-surface-300]="!scan.isOpen && !scan.stateChangedCount"
             >
-              {{ scan.stateChangedCount ?? 0 }}
+              {{ scan.isOpen ? '-' : (scan.stateChangedCount ?? 0) }}
             </td>
             <td class="text-center">
-              <p-tag
-                [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
-                [severity]="scan.matchSeverity"
-              />
+              @if (scan.isOpen) {
+                <p-tag value="-" severity="secondary" />
+              } @else {
+                <p-tag
+                  [value]="(scan.matchPercentage | number: '1.1-1') + '%'"
+                  [severity]="scan.matchSeverity"
+                />
+              }
             </td>
           </tr>
         </ng-template>

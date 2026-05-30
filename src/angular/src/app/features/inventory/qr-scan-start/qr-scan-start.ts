@@ -9,11 +9,12 @@ import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
+import { TextareaModule } from 'primeng/textarea';
 import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-qr-scan-start',
-  imports: [ReactiveFormsModule, PageHeader, FieldErrors, ButtonModule, Card, SelectModule],
+  imports: [ReactiveFormsModule, PageHeader, FieldErrors, ButtonModule, Card, SelectModule, TextareaModule],
   templateUrl: './qr-scan-start.html',
 })
 export class QrScanStart {
@@ -26,6 +27,7 @@ export class QrScanStart {
 
   protected readonly form = this.fb.group({
     storeId: [null as number | null, Validators.required],
+    notes: [null as string | null, Validators.maxLength(500)],
   });
 
   protected onStart(): void {
@@ -36,6 +38,7 @@ export class QrScanStart {
 
     const command: StartQrScanCommand = {
       storeId: this.form.value.storeId!,
+      notes: this.form.value.notes ?? undefined,
     };
 
     this.submitting.set(true);

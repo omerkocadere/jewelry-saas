@@ -1084,5 +1084,7 @@
   "inventory.scan.qr.manualEntryPlaceholder": "Produktcode eingeben",
   "inventory.scan.qr.manualEntryButton": "Manuelle Eingabe",
   "inventory.scan.qr.scannerActive": "Scanner aktiv",
-  "inventory.scan.qr.productNotFound": "Kein Produkt mit diesem Code gefunden."
+  "inventory.scan.qr.productNotFound": "Kein Produkt mit diesem Code gefunden.",
+  "inventory.scan.qr.startNotesLabel": "Notiz (optional)",
+  "inventory.scan.qr.startNotesPlaceholder": "Notiz zu dieser Zählung hinzufügen..."
 }

@@ -8,7 +8,10 @@ namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 /// row, the Stock baseline snapshots for every active product in the store, and registers the
 /// current user as the first participant. Atomic — all-or-nothing via DB transaction.
 /// </summary>
-public sealed record StartQrScanCommand(int StoreId) : ICommand<int>, ITenantScoped, ICacheInvalidating
+public sealed record StartQrScanCommand(int StoreId, string? Notes = null)
+    : ICommand<int>,
+        ITenantScoped,
+        ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
 }
@@ -46,6 +49,7 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
             StoreName = store.Name,
             ScanType = InventoryScanType.QrCode,
             Status = InventoryStockStatus.Open,
+            Notes = request.Notes,
         };
         dbContext.InventoryStocks.Add(scan);
         await dbContext.SaveChangesAsync(cancellationToken); // assigns scan.Id

@@ -1084,5 +1084,7 @@
   "inventory.scan.qr.manualEntryPlaceholder": "Ürün kodunu giriniz",
   "inventory.scan.qr.manualEntryButton": "Manuel Giriş",
   "inventory.scan.qr.scannerActive": "Tarayıcı aktif",
-  "inventory.scan.qr.productNotFound": "Bu koda sahip ürün bulunamadı."
+  "inventory.scan.qr.productNotFound": "Bu koda sahip ürün bulunamadı.",
+  "inventory.scan.qr.startNotesLabel": "Not (isteğe bağlı)",
+  "inventory.scan.qr.startNotesPlaceholder": "Bu sayım için bir not ekleyin..."
 }

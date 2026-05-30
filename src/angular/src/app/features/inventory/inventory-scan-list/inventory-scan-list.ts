@@ -103,12 +103,12 @@ export class InventoryScanList implements OnInit {
   readonly tableItems = computed(() =>
     this.inventoryTable.items().map((scan) => ({
       ...scan,
+      isOpen: scan.status === 'Open',
       rowClass: this.resolveRowClass(scan),
       borderClass: this.resolveFirstCellClass(scan),
       matchSeverity: this.getMatchSeverity(scan.matchPercentage),
       statusLabel: this.resolveStatusLabel(scan.status),
       canceledTooltip: this.resolveCanceledTooltip(scan),
-
     })),
   );
 
@@ -135,8 +135,7 @@ export class InventoryScanList implements OnInit {
     return (
       scan.stockAtCount > 0 &&
       scan.stockAtCount === scan.foundCount &&
-      scan.surplusCount === 0 &&
-      scan.unknownTags === 0
+      scan.surplusCount === 0
     );
   }
 

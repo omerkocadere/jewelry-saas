@@ -1,17 +1,22 @@
 import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
-import { Component, computed, inject, input, LOCALE_ID, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
+  API_BASE_URL,
   InventoryProductDto,
   InventoryScanProductType,
   InventoryStocksClient,
   InventoryStockSummaryDto,
   MetalType,
+  ParticipantSummaryDto,
   ProductState,
+  QrScanItemDto,
+  QrScanLiveDto,
 } from '@core/api/api-client';
-import { LookupDataService } from '@core/data/lookup-data.service';
+import { CoreContext } from '@core/context/core.context';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -20,16 +25,21 @@ import {
   getProductStateOptions,
   getProductStateSeverity,
 } from '@features/products/product-list/product-helpers';
-import { FilterPanel, PageHeaderComponent, SummaryCard, SummaryCardData } from '@shared/ui';
+import { FilterPanel, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
+import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
+import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
+import { applyParticipantJoined, applyQrScanItem, formatRelativeTime } from '../inventory-sse.utils';
 
 type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
 
@@ -39,12 +49,14 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     DatePipe,
     DecimalPipe,
     RouterLink,
-    PageHeaderComponent,
+    PageHeader,
     SummaryCard,
     ProductDetail,
+    AvatarModule,
     ButtonModule,
     DrawerModule,
     InputTextModule,
+    MessageModule,
     ReactiveFormsModule,
     SelectModule,
     SkeletonModule,
@@ -53,17 +65,28 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     TagModule,
     Card,
     FilterPanel,
+    ProgressBarModule,
+    TabsModule,
   ],
   providers: [TableState],
   templateUrl: './inventory-scan-report.html',
 })
-export class InventoryScanReport implements OnInit {
+export class InventoryScanReport {
   private readonly api = inject(InventoryStocksClient);
+  private readonly apiBaseUrl = inject(API_BASE_URL);
   private readonly fb = inject(FormBuilder);
   private readonly locale = inject(LOCALE_ID);
-  protected readonly lookupData = inject(LookupDataService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly core = inject(CoreContext);
+  protected readonly lookupData = inject(LookupData);
   protected readonly t = injectT();
   readonly productsTable = inject<TableState<InventoryProductDto>>(TableState);
+
+  private eventSource: EventSource | null = null;
+
+  // Live state — populated via SSE while the scan is Open (same pattern as qr-scan.ts)
+  protected readonly liveData = signal<QrScanLiveDto | null>(null);
 
   // Expose product-state helpers to the template (Surplus rows show live state).
   protected readonly stateLabel = getProductStateLabel;
@@ -79,6 +102,15 @@ export class InventoryScanReport implements OnInit {
   readonly selectedProductId = signal<number | null>(null);
   readonly detailDrawerVisible = signal(false);
 
+  // True if current user can finalize/cancel this scan (TenantAdmin or the creator)
+  readonly canManage = computed(() => {
+    const r = this.report();
+    if (!r) return false;
+    return (
+      this.core.session.isTenantAdmin() || this.core.session.user()?.id === r['createdByUserId']
+    );
+  });
+
   // Metal type filter options (localized)
   readonly metalTypeOptions = computed(() => [
     { label: this.t('productForm.metalTypeGold'), value: 'Gold' satisfies MetalType },
@@ -90,9 +122,6 @@ export class InventoryScanReport implements OnInit {
 
   // True when the active scan-result tab is 'Surplus' — toggles current store/state UI.
   readonly isSurplusView = computed(() => this.activeScanType() === 'Surplus');
-
-  // True only for Surplus — shows the live current-state column.
-  readonly showStateColumn = computed(() => this.activeScanType() === 'Surplus');
 
   // Filter form for TableState
   readonly filterForm = this.fb.group({
@@ -116,6 +145,67 @@ export class InventoryScanReport implements OnInit {
   readonly isLoading = computed(() => this.resource.isLoading());
   readonly hasError = computed(() => this.resource.error() !== undefined);
 
+  constructor() {
+    // Connect SSE once the report resolves as an Open QR scan (one-shot guard).
+    effect(() => {
+      const r = this.report();
+      if (r?.status !== 'Open' || r?.scanType !== 'QrCode' || this.eventSource) return;
+      this.connectSse(Number(this.id()));
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.eventSource?.close();
+      this.eventSource = null;
+    });
+
+    this.productsTable
+      .withFilter(this.filterForm, { searchFieldName: 'searchTerm' })
+      .connectSource((f, args) =>
+        this.api.getInventoryScanProducts(
+          Number(this.id()),
+          this.activeScanType(),
+          f.categoryName,
+          f.metalType,
+          this.isSurplusView() ? f.storeId : undefined,
+          this.isSurplusView() ? f.state : undefined,
+          ...args,
+        ),
+      );
+  }
+
+  private connectSse(scanId: number): void {
+    const es = new EventSource(`${this.apiBaseUrl}/api/InventoryStocks/qr/${scanId}/events`, {
+      withCredentials: true,
+    });
+
+    es.addEventListener('initial-state', (e: MessageEvent) => {
+      const data = JSON.parse(e.data) as QrScanLiveDto;
+      this.liveData.set(data);
+    });
+
+    es.addEventListener('scan-item', (e: MessageEvent) => {
+      const item = JSON.parse(e.data) as QrScanItemDto;
+      this.liveData.update((d) => applyQrScanItem(d, item));
+    });
+
+    es.addEventListener('participant-joined', (e: MessageEvent) => {
+      const participant = JSON.parse(e.data) as ParticipantSummaryDto;
+      this.liveData.update((d) => applyParticipantJoined(d, participant));
+    });
+
+    es.addEventListener('status-changed', () => {
+      es.close();
+      this.eventSource = null;
+      this.resource.reload();
+    });
+
+    es.onerror = () => {
+      // EventSource auto-reconnects on transient errors — no manual action needed.
+    };
+
+    this.eventSource = es;
+  }
+
   // Summary cards — clickable cards (Found/Missing/Surplus) have category set
   readonly summaryCards = computed<ReportCardData[]>(() => {
     const r = this.report();
@@ -137,13 +227,6 @@ export class InventoryScanReport implements OnInit {
         icon: 'pi-box',
         iconColor: 'sky',
       },
-
-      // {
-      //   title: this.t('inventory.report.unknownTags'),
-      //   value: r.unknownTags,
-      //   icon: 'pi-question-circle',
-      //   iconColor: 'slate',
-      // },
       {
         title: this.t('inventory.report.found'),
         value: r.foundCount,
@@ -175,6 +258,16 @@ export class InventoryScanReport implements OnInit {
         category: 'Surplus',
       },
       {
+        title: this.t('inventory.report.stateChanged'),
+        value: r.stateChangedCount,
+        subtitle: r.stateChangedGrossWeightTotal
+          ? `${formatNumber(r.stateChangedGrossWeightTotal, this.locale, '1.2-2')} gr`
+          : undefined,
+        icon: 'pi-arrow-right-arrow-left',
+        iconColor: 'slate',
+        category: 'StateChanged',
+      },
+      {
         title: this.t('inventory.report.matchPercent'),
         value: r.matchPercentage,
         subtitle: `${r.foundCount} / ${r.stockAtCount}`,
@@ -184,24 +277,20 @@ export class InventoryScanReport implements OnInit {
     ];
   });
 
-  ngOnInit(): void {
-    this.productsTable
-      .withFilter(this.filterForm, { searchFieldName: 'searchTerm' })
-      .connectSource((f, args) =>
-        // `id` is a router-bound signal: read it inside the callback so the table
-        // refetches automatically if the route param ever changes while this
-        // component instance is reused.
-        this.api.getInventoryScanProducts(
-          Number(this.id()),
-          this.activeScanType(),
-          f.categoryName,
-          f.metalType,
-          this.isSurplusView() ? f.storeId : undefined,
-          this.isSurplusView() ? f.state : undefined,
-          ...args,
-        ),
-      );
-  }
+  // Progress percentage for active QR scans (liveData.scannedUniqueProducts / stockAtCount)
+  readonly progressPercent = computed(() => {
+    const r = this.report();
+    if (!r || r.stockAtCount === 0) return 0;
+    const scanned = this.liveData()?.scannedUniqueProducts ?? r.tagsScanned;
+    return Math.min(100, Math.round((scanned / r.stockAtCount) * 100));
+  });
+
+  // Participants — live when SSE is active, fallback to resource data
+  protected readonly participants = computed(
+    () => this.liveData()?.participants ?? this.report()?.participants ?? [],
+  );
+
+
 
   selectCategory(category: InventoryScanProductType): void {
     this.activeScanType.set(category);
@@ -216,5 +305,27 @@ export class InventoryScanReport implements OnInit {
   openDetail(id: number): void {
     this.selectedProductId.set(id);
     this.detailDrawerVisible.set(true);
+  }
+
+  onJoin(): void {
+    this.router.navigate(['/inventory/qr-scan', this.id()]);
+  }
+
+  onCancelScan(): void {
+    const numId = Number(this.id());
+    this.core.confirm.confirmAction(() => this.api.cancelQrScan(numId), {
+      header: this.t('inventory.scan.qr.confirmCancelTitle'),
+      message: this.t('inventory.scan.qr.confirmCancelBody'),
+      severity: 'error',
+      acceptLabel: this.t('inventory.scan.qr.cancelButton'),
+      acceptIcon: 'pi pi-times',
+      acceptSeverity: 'danger',
+      successMessage: this.t('inventory.scan.qr.cancelSuccess'),
+      onSuccess: () => this.router.navigate(['/inventory']),
+    });
+  }
+
+  protected formatRelative(iso: string | null | undefined): string {
+    return formatRelativeTime(iso, this.core.language.currentDateFnsLocale());
   }
 }

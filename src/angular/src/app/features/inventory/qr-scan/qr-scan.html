@@ -44,7 +44,7 @@
             <p-chip
               [label]="t('inventory.scan.qr.scannerActive')"
               icon="pi pi-qrcode"
-              styleClass="text-sm"
+              class="text-sm"
             />
           }
           <p-button
@@ -52,6 +52,7 @@
             icon="pi pi-camera"
             [label]="t('inventory.scan.qr.cameraButton')"
             severity="secondary"
+            size="small"
             [outlined]="true"
             [disabled]="stopped()"
             (onClick)="toggleCamera()"
@@ -61,6 +62,7 @@
             icon="pi pi-keyboard"
             [label]="t('inventory.scan.qr.manualEntryButton')"
             severity="secondary"
+            size="small"
             [outlined]="true"
             [disabled]="stopped()"
             (onClick)="openManualEntry()"
@@ -100,7 +102,7 @@
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
-                      <span class="font-mono text-xs text-surface-600">{{ item.productCode }}</span>
+                      <span class="font-mono font-bold text-surface-600">{{ item.productCode }}</span>
                       @if (item.isDuplicate) {
                         <p-tag
                           severity="warn"
@@ -109,7 +111,7 @@
                         />
                       }
                     </div>
-                    <div class="text-xs text-surface-500 flex items-center gap-2">
+                    <div class="text-sm text-surface-500 flex items-center gap-2">
                       <span>{{ item.scannedByLabel }}</span>
                       <span>·</span>
                       <span>{{ item.relativeTime }}</span>
@@ -141,16 +143,16 @@
                 <div class="flex items-center gap-2 min-w-0">
                   <i class="pi pi-user text-surface-500"></i>
                   <div class="flex flex-col min-w-0">
-                    <span class="font-medium text-sm truncate">
+                    <span class="font-medium text truncate">
                       {{ p.displayName }}
                       @if (isMe(p)) {
-                        <span class="text-primary-600 text-xs"
-                          >({{ t('inventory.scan.qr.youLabel') }})</span
+                        <span class="text-primary-600 text-sm"
+                          >{{ t('inventory.scan.qr.youLabel') }}</span
                         >
                       }
                     </span>
                     @if (p.relativeTime) {
-                      <span class="text-xs text-surface-500">
+                      <span class="text-sm text-surface-500">
                         {{
                           t('inventory.scan.qr.lastScanLabel', {
                             time: p.relativeTime,
@@ -162,7 +164,7 @@
                 </div>
                 <p-chip
                   [label]="t('inventory.scan.qr.scansCountLabel', { count: p.scansCount })"
-                  styleClass="text-xs"
+                  class="text-sm"
                 />
               </div>
             }

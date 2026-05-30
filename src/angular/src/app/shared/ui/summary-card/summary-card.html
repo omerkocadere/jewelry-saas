@@ -1,8 +1,8 @@
 <div
-  class="h-full rounded-xl shadow-sm border p-4 sm:p-5 hover:shadow-md transition-shadow"
+  class="h-full rounded-xl shadow-sm border p-3 sm:p-4 xl:p-3 hover:shadow-md transition-shadow"
   [class]="colors().card"
 >
-  <div class="flex items-center justify-between">
+  <div class="flex items-start justify-between h-full">
     <div class="min-w-0 flex-1">
       <p class="text-xs sm:text-sm font-medium mb-1" [class]="colors().title">{{ data().title }}</p>
       @if (data().inlineSubtitle && data().subtitle) {
@@ -15,7 +15,9 @@
           }}</span>
         </p>
       } @else {
-        <p class="text-2xl sm:text-3xl font-bold" [class]="colors().value">{{ data().value }}</p>
+        <p class="text-2xl sm:text-3xl font-bold" [class]="colors().value">{{
+          data().value
+        }}</p>
       }
       @if (data().badge) {
         <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">

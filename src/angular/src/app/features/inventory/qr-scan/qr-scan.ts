@@ -25,7 +25,6 @@ import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { CameraScanner } from '@core/media';
 import { PageHeader } from '@shared/ui';
-import { formatDistanceToNow } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { ChipModule } from 'primeng/chip';
@@ -37,6 +36,11 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { Tag, TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { finalize, interval, Subscription } from 'rxjs';
+import {
+  applyParticipantJoined,
+  applyQrScanItem,
+  formatRelativeTime,
+} from '../inventory-sse.utils';
 
 type WithRelativeTime<T> = T & { relativeTime: string };
 type FeedItemView = WithRelativeTime<QrScanItemDto> & { scannedByLabel: string };
@@ -199,30 +203,12 @@ export class QrScan implements OnInit {
     es.addEventListener('scan-item', (e: MessageEvent) => {
       const item = JSON.parse(e.data) as QrScanItemDto;
       this.items.update((list) => [item, ...list].slice(0, 30));
-      this.liveData.update((d) => {
-        if (!d) return d;
-        const participants = d.participants.map((p) =>
-          p.userId === item.scannedByUserId
-            ? { ...p, scansCount: p.scansCount + 1, lastScanAt: item.scannedAt }
-            : p
-        );
-        return {
-          ...d,
-          scannedUniqueProducts: item.isDuplicate
-            ? d.scannedUniqueProducts
-            : d.scannedUniqueProducts + 1,
-          participants,
-        };
-      });
+      this.liveData.update((d) => applyQrScanItem(d, item));
     });
 
     es.addEventListener('participant-joined', (e: MessageEvent) => {
       const participant = JSON.parse(e.data) as ParticipantSummaryDto;
-      this.liveData.update((d) => {
-        if (!d) return d;
-        if (d.participants.some((p) => p.userId === participant.userId)) return d;
-        return { ...d, participants: [...d.participants, participant] };
-      });
+      this.liveData.update((d) => applyParticipantJoined(d, participant));
     });
 
     es.addEventListener('status-changed', (e: MessageEvent) => {
@@ -355,19 +341,9 @@ export class QrScan implements OnInit {
     return participant.userId === this.core.session.user()?.id;
   }
 
-
   private computeRelative(iso: string | null | undefined): string {
-    if (!iso) return '';
-    try {
-      return formatDistanceToNow(new Date(iso), {
-        locale: this.core.language.currentDateFnsLocale(),
-        addSuffix: true,
-      });
-    } catch {
-      return '';
-    }
+    return formatRelativeTime(iso, this.core.language.currentDateFnsLocale());
   }
-
 
   private computeScannedByLabel(item: QrScanItemDto): string {
     if (!item.scannedByUserName) return '—';

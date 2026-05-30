@@ -96,6 +96,7 @@ internal sealed class GetQrScanLiveQueryHandler(
                     string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey!).Small,
                     IsDuplicate: false,
                     scannedByUserName,
+                    ScannedByUserId: r.CreatedBy,
                     r.Created
                 );
             })

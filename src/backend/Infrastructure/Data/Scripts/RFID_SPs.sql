@@ -127,6 +127,11 @@ BEGIN
     SET    StockAtCount = @@ROWCOUNT
     WHERE  Id = @InventoryStockId;
 
+    -- Register the scan operator as a participant. Stats (ScansCount, LastScanAt) are
+    -- back-filled by RFID_InsInventoryStock at scan-close once TagsScanned is known.
+    INSERT INTO dbo.InventoryStockParticipants (InventoryStockId, UserId, JoinedAt, ScansCount)
+    VALUES (@InventoryStockId, @UserId, SYSDATETIMEOFFSET(), 0);
+
     COMMIT TRANSACTION;
 
     -- Result set 1: session id (device persists this for the follow-up SP call).
@@ -164,15 +169,22 @@ GO
 --   4B535 {TenantId:D5} 0000 {ProductId:D10}   (0000 = fixed padding; ProductId at chars 15-24)
 -- ProductId is extracted directly from chars 15–24 (SUBSTRING(epc, 15, 10)).
 -- The prefix '4B535' and tenant segment are validated so foreign-tenant tags
--- are treated as unresolved (stored with ProductId = NULL → UnknownTags).
+-- are silently discarded (INNER JOIN — never stored with NULL ProductId).
 --
 --
 -- Statistics written to InventoryStocks:
---   TagsScanned  — EPCs that resolved to a known product
---   UnknownTags  — EPCs that could not be resolved to any product
---   FoundCount   — Stock-snapshot products that were scanned
---   MissingCount — Stock-snapshot products that were NOT scanned
---   SurplusCount — Surplus-snapshot rows (scanned but not in the Stock snapshot)
+--   TagsScanned       — Total InventoryStockDetails rows (all EPCs resolved; unresolvable ones discarded by INNER JOIN)
+--   FoundCount        — Stock-snapshot products STILL ACTIVE at scan-close that were scanned
+--   MissingCount      — Stock-snapshot products STILL ACTIVE at scan-close that were NOT scanned
+--   SurplusCount      — Surplus-snapshot rows (scanned but not in the Stock snapshot)
+--   StateChangedCount — Stock-snapshot products whose state changed between scan-open
+--                       and scan-close (e.g. Sold/Archived during the scan window).
+--                       These are dropped from Found/Missing — a product sold during the
+--                       scan window is not "missing", it's "state-changed".
+--   StateChangedGrossWeightTotal — sum of GrossWeight of those state-changed rows.
+--
+-- Identity invariant (post-StateChanged restoration):
+--   StockAtCount = FoundCount + MissingCount + StateChangedCount
 -- =============================================================================
 CREATE OR ALTER PROCEDURE [dbo].[RFID_InsInventoryStock]
     @DeviceId  VARCHAR(100)   = 'topaloglu.c5.1',
@@ -203,6 +215,13 @@ BEGIN
     IF @TenantId IS NULL
         THROW 50001, 'InventoryStock not found.', 1;
 
+    -- Resolve the operator's UserId from the participant who opened the session.
+    -- Used to populate CreatedBy on the scan detail rows for audit/reporting.
+    DECLARE @OperatorUserId INT;
+    SELECT @OperatorUserId = UserId
+    FROM   dbo.InventoryStockParticipants
+    WHERE  InventoryStockId = @id;
+
     -- 1. Parse the JSON tag list, deduplicate EPCs, and insert scan detail rows.
     --
     --    • CAST to VARCHAR(200) normalises the NVARCHAR returned by JSON_VALUE.
@@ -212,12 +231,12 @@ BEGIN
     --    • The inner GROUP BY collapses duplicate EPCs within a single JSON payload.
     --    • WHERE NOT EXISTS makes the INSERT idempotent: if the device retries,
     --      already-inserted tags are silently skipped; stats are recomputed below.
-    --    • LEFT JOIN decodes the EPC: ProductId = SUBSTRING(epc, 15, 10).
-    --      The '4B535' prefix and tenant segment are validated to reject
-    --      foreign-tenant or non-KuyumSmart tags (they land as UnknownTags).
+    --    • INNER JOIN decodes the EPC: ProductId = SUBSTRING(epc, 15, 10).
+    --      Tags whose EPC cannot be resolved (wrong prefix, wrong tenant segment,
+    --      or no matching product) are silently discarded — not inserted.
     --    • IsDeleted is intentionally NOT filtered here — a soft-deleted
     --      product whose physical tag is still scanned must still resolve to its
-    --      ProductId so it nets out as Surplus rather than a phantom UnknownTag.
+    --      ProductId so it nets out as Surplus.
     ;WITH RawTags AS (
         SELECT
             Epc = CAST(LTRIM(RTRIM(
@@ -238,20 +257,22 @@ BEGIN
         SELECT DISTINCT Epc
         FROM   RawTags
     )
-    INSERT INTO dbo.InventoryStockDetails (InventoryStockId, ProductId, EPC)
+    INSERT INTO dbo.InventoryStockDetails (InventoryStockId, ProductId, EPC, Created, CreatedBy)
     SELECT
         @id,
         p.Id,
-        t.Epc
-    FROM      Tags             t
-    LEFT JOIN dbo.Products     p ON LEN(t.Epc)                                 = 24
-                                AND LEFT(t.Epc, 5)                             = '4B535'
-                                AND TRY_CAST(SUBSTRING(t.Epc, 6,  5) AS INT)  = @TenantId
-                                AND TRY_CAST(SUBSTRING(t.Epc, 15, 10) AS INT) = p.Id
-                                AND p.TenantId  = @TenantId
-                                -- EPC layout: 4B535{TID:D5}0000{PID:D10} — ProductId at chars 15-24.
-                                -- Soft-deleted products are kept resolvable so a stale physical tag does
-                                -- not falsely inflate UnknownTags; they surface as Surplus instead.
+        t.Epc,
+        SYSDATETIMEOFFSET(),
+        @OperatorUserId
+    FROM       Tags             t
+    INNER JOIN dbo.Products     p ON LEN(t.Epc)                                 = 24
+                                 AND LEFT(t.Epc, 5)                             = '4B535'
+                                 AND TRY_CAST(SUBSTRING(t.Epc, 6,  5) AS INT)  = @TenantId
+                                 AND TRY_CAST(SUBSTRING(t.Epc, 15, 10) AS INT) = p.Id
+                                 AND p.TenantId  = @TenantId
+                                 -- EPC layout: 4B535{TID:D5}0000{PID:D10} — ProductId at chars 15-24.
+                                 -- INNER JOIN: unresolvable tags (wrong prefix, wrong tenant, no product match)
+                                 -- are silently discarded. Soft-deleted products ARE resolvable here.
     -- Idempotency guard: if the device retries (e.g. network timeout after a successful commit),
     -- already-inserted EPCs are silently skipped so statistics are not double-counted.
     WHERE NOT EXISTS (
@@ -270,7 +291,7 @@ BEGIN
     --    The Stores LEFT JOIN is scoped to @TenantId to ensure the store name lookup
     --    belongs to the same session.
     --    Soft-deleted products are intentionally allowed so stale physical tags can
-    --    still surface as Surplus instead of vanishing into UnknownTags.
+    --    still surface as Surplus.
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
@@ -288,7 +309,6 @@ BEGIN
                              AND s.TenantId    = @TenantId
                              AND s.IsDeleted   = 0
     WHERE  d.InventoryStockId = @id
-      AND  d.ProductId IS NOT NULL
       -- Skip products already in the snapshot (Kind = 1 Stock rows inserted at scan-open time).
       -- Without this, a scanned Stock product would get a duplicate Kind = 2 Surplus row
       -- and be counted as both Found and Surplus simultaneously.
@@ -297,45 +317,99 @@ BEGIN
                WHERE  x.InventoryStockId = @id AND x.ProductId = p.Id
            );
 
+    -- 2.5. StateChanged restoration: capture the LIVE state of every Stock-snapshot
+    --      product at scan-close time. Without this, a product that was sold or
+    --      archived between scan-open and scan-close gets misclassified as Missing
+    --      (its EPC isn't physically present because the item left the store).
+    --
+    --      ProductState values: 1 = Active, 2 = Archived, 3 = Deleted, 4 = Sold (matches the
+    --      Domain enum). Soft-deleted products are treated as Deleted so their
+    --      "absence" reads as StateChanged rather than Missing.
+    UPDATE ips
+    SET    ips.StateAtClose = p.State
+    FROM   dbo.InventoryStockProductSnapshots ips
+    JOIN   dbo.Products                       p ON p.Id = ips.ProductId
+    WHERE  ips.InventoryStockId = @id
+      AND  ips.Kind             = 1  -- Stock only; Surplus rows already carry the live state in `State`
+      AND  p.IsDeleted          = 0;
+
+    -- Catch products that were soft-deleted during the scan window: treat as Deleted (3)
+    -- so they bucket into StateChanged, not Missing.
+    UPDATE ips
+    SET    ips.StateAtClose = 3  -- Deleted
+    FROM   dbo.InventoryStockProductSnapshots ips
+    WHERE  ips.InventoryStockId = @id
+      AND  ips.Kind             = 1
+      AND  ips.StateAtClose IS NULL;
+
     -- 3. Compute and persist all scan statistics in a single UPDATE.
     --    Two pre-aggregated CTEs replace five correlated subqueries.
     --    The snapshot CTE uses a LEFT JOIN to a per-product distinct-detail set
     --    so EXISTS-style logic stays inside the aggregate-friendly SUM(IIF(...)).
+    --
+    --    Post-StateChanged: Found and Missing are computed over ACTIVE Stock rows
+    --    only (StateAtClose = 1 or NULL). Rows whose StateAtClose != 1 land in
+    --    StateChangedCount instead.
     ;WITH DetailStats AS (
         SELECT
-            TagsScanned = COUNT_BIG(CASE WHEN ProductId IS NOT NULL THEN 1 END),
-            UnknownTags = COUNT_BIG(CASE WHEN ProductId IS NULL     THEN 1 END)
+            TagsScanned = COUNT_BIG(*)
         FROM dbo.InventoryStockDetails
         WHERE InventoryStockId = @id
     ),
     DetailProducts AS (
         SELECT DISTINCT ProductId
         FROM   dbo.InventoryStockDetails
-        WHERE  InventoryStockId = @id AND ProductId IS NOT NULL
+        WHERE  InventoryStockId = @id
     ),
     SnapshotStats AS (
         SELECT
-            FoundCount   = SUM(CAST(IIF(s.Kind = 1 AND dp.ProductId IS NOT NULL, 1, 0) AS BIGINT)),
-            MissingCount = SUM(CAST(IIF(s.Kind = 1 AND dp.ProductId IS NULL,     1, 0) AS BIGINT)),
-            SurplusCount = SUM(CAST(IIF(s.Kind = 2,                              1, 0) AS BIGINT))
+            -- Found / Missing: only rows that are STILL Active at scan-close.
+            FoundCount                   = SUM(CAST(IIF(s.Kind = 1
+                                                        AND (s.StateAtClose IS NULL OR s.StateAtClose = 1)
+                                                        AND dp.ProductId IS NOT NULL, 1, 0) AS BIGINT)),
+            MissingCount                 = SUM(CAST(IIF(s.Kind = 1
+                                                        AND (s.StateAtClose IS NULL OR s.StateAtClose = 1)
+                                                        AND dp.ProductId IS NULL,     1, 0) AS BIGINT)),
+            SurplusCount                 = SUM(CAST(IIF(s.Kind = 2,                              1, 0) AS BIGINT)),
+            -- StateChanged: Stock rows whose live state at scan-close is not Active.
+            StateChangedCount            = SUM(CAST(IIF(s.Kind = 1
+                                                        AND s.StateAtClose IS NOT NULL
+                                                        AND s.StateAtClose <> 1, 1, 0) AS BIGINT)),
+            StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1
+                                                        AND s.StateAtClose IS NOT NULL
+                                                        AND s.StateAtClose <> 1, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(18, 3)))
         FROM      dbo.InventoryStockProductSnapshots s
         LEFT JOIN DetailProducts                     dp ON dp.ProductId = s.ProductId
         WHERE     s.InventoryStockId = @id
     )
     UPDATE i
-    SET    i.TagsScanned   = ds.TagsScanned,
-           i.UnknownTags   = ds.UnknownTags,
-           i.FoundCount    = ISNULL(ss.FoundCount,   0),
-           i.MissingCount  = ISNULL(ss.MissingCount, 0),
-           i.SurplusCount  = ISNULL(ss.SurplusCount, 0),
+    SET    i.TagsScanned                 = ds.TagsScanned,
+           i.FoundCount                  = ISNULL(ss.FoundCount,                  0),
+           i.MissingCount                = ISNULL(ss.MissingCount,                0),
+           i.SurplusCount                = ISNULL(ss.SurplusCount,                0),
+           i.StateChangedCount           = ISNULL(ss.StateChangedCount,           0),
+           i.StateChangedGrossWeightTotal = ISNULL(ss.StateChangedGrossWeightTotal, 0),
+           -- Mark the scan as Closed (2) — RFID scans are complete at this point.
+           -- Aligns with QR Closed status so filters work uniformly across both scan types.
+           i.Status                      = 2,
            -- Mirror the EF AuditableEntityInterceptor so a raw SP close still
            -- updates the audit timestamp; LastModifiedBy is left untouched
            -- since SPs run outside any user-claim context.
-           i.LastModified  = SYSDATETIMEOFFSET()
+           i.LastModified                = SYSDATETIMEOFFSET()
     FROM   dbo.InventoryStocks i
     CROSS APPLY DetailStats   ds
     CROSS APPLY SnapshotStats ss
     WHERE  i.Id = @id;
+
+    -- Back-fill scan stats onto the operator participant row written at scan-open.
+    -- TagsScanned is the physical RFID tag count; it maps to ScansCount semantics for RFID.
+    -- The participant row was inserted by RFID_GetProductSnapshot with ScansCount = 0.
+    UPDATE isp
+    SET    isp.ScansCount = i.TagsScanned,
+           isp.LastScanAt = SYSDATETIMEOFFSET()
+    FROM   dbo.InventoryStockParticipants isp
+    JOIN   dbo.InventoryStocks            i ON i.Id = isp.InventoryStockId
+    WHERE  isp.InventoryStockId = @id;
 
     COMMIT TRANSACTION;
 END;

@@ -49,6 +49,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
     public DbSet<InventoryStockDetail> InventoryStockDetails => Set<InventoryStockDetail>();
     public DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots => Set<InventoryStockProductSnapshot>();
+    public DbSet<InventoryStockParticipant> InventoryStockParticipants => Set<InventoryStockParticipant>();
 
     // Subscription entities
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
