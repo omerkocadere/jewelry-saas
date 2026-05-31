@@ -153,7 +153,7 @@
   "Validation.CategoryId.Required": "Kategorie ist erforderlich.",
   "Validation.StoreId.Invalid": "Geschäfts-ID muss größer als 0 sein.",
   "Validation.StoreId.Required": "Geschäft ist erforderlich.",
-  "Validation.Notes.MaxLength": "Notizen dürfen nicht mehr als {0} Zeichen enthalten."
+  "Validation.Notes.MaxLength": "Notizen dürfen nicht mehr als {0} Zeichen enthalten.",
   "Validation.ProfitMargin.Invalid": "Gewinnmarge muss größer oder gleich 0 sein.",
   "Validation.Tenant.Id.Invalid": "Eine gültige Mandanten-ID ist erforderlich.",
   "Validation.TenantId.Invalid": "TenantId muss gültig sein.",
