@@ -82,6 +82,10 @@ Kuyum sektörü:
 - profesyonel çekim maliyetleri yüksektir
 - sürekli içerik üretmek zorundadır
 
+## 4. İlk Kullanım Alanları
+
+AI Studio ilk fazda en hızlı değeri şu içerik yüzeylerinde üretir:
+
 - sosyal medya post görselleri
 - kampanya görselleri
 - ürün lansman görselleri
@@ -89,7 +93,11 @@ Kuyum sektörü:
 - e-ticaret ürün görselleri
 - WhatsApp / DM paylaşım görselleri
 
-### 6.4 MVP’de Olmaması Gerekenler
+## 5. MVP Yaklaşımı
+
+İlk fazda amaç geniş bir feature seti değil, dar ama güvenilir bir AI Studio üretim akışını doğrulamaktır.
+
+### 5.1 MVP’de Olmaması Gerekenler
 
 İlk sürümde şu özellikler yer almamalıdır:
 
@@ -103,7 +111,9 @@ Kuyum sektörü:
 
 Önce ürün doğrulanmalıdır.
 
-### 6.5 Girdi Stratejisi
+## 6. Girdi ve Referans Stratejisi
+
+### 6.1 Girdi Stratejisi
 
 V1 için önerilen karar nettir:
 
@@ -615,76 +625,32 @@ V1 için daha da net karar şudur:
 Bu doküman için artık tek bir modeli peşinen kazanan ilan etmek yerine, resmi ürün konumlandırmasına göre kısa bir benchmark kümesi belirlemek daha doğrudur.
 
 | Katman                        | İlk Aday           | Neden                                                                  |
-| ----------------------------- | ------------------ | ---------------------------------------------------------------------- | --- |
-| Arka plan ayırma              | BiRefNet v2        | İnce kenar ayrımı için güçlü aday, maliyet sabit image başı değil      |     |
+| ----------------------------- | ------------------ | ---------------------------------------------------------------------- |
+| Arka plan ayırma              | BiRefNet v2        | İnce kenar ayrımı için güçlü aday, maliyet sabit image başı değil      |
 | Dengeli edit adayı            | FLUX.2 Pro edit    | Referans görsel girdisi, hız/kalite dengesi, production workflow odağı |
-| En yüksek FLUX sadakati adayı | FLUX.2 Max edit    | Resmi olarak en yüksek visual fidelity ve commercial production odağı  |
-| Eski nesil edit kontrol adayı | FLUX.1 Kontext Pro | Character consistency ve scene transformation tarafında hâlâ güçlü     |
+| En yüksek FLUX sadakati adayı | FLUX.2 Max edit    | Resmi olarak en yüksek visual fidelity ve commercial production odağı   |
+| Eski nesil edit kontrol adayı | FLUX.1 Kontext Pro | Character consistency ve scene transformation tarafında hâlâ güçlü      |
 
-### 13.4 Neden Bu Dağılım?
+### 13.4 Resmi Sinyaller ve Nihai Okuma
 
-- Kuyumculukta asıl metrik yalnızca estetik kalite değildir; ürün kimliğinin korunmasıdır.
-- Bu yüzden resmi pazarlama cümleleri tek başına yeterli değildir; özellikle taş dizilimi, form, tırnak yapısı ve işçilik korunumu benchmark ile doğrulanmalıdır.
-- FLUX.2 Pro ve FLUX.2 Max edit tarafında referans görsel ile düzenleme mantığı resmi olarak açık biçimde sunuluyor.
-- FLUX.1 Kontext Pro hâlâ güçlü bir edit modeli; ancak artık tek varsayılan karar olarak yazılması fazla iddialı kalıyor.
+Kuyumculukta asıl metrik yalnızca estetik kalite değildir; ürün kimliğinin korunmasıdır. Bu yüzden resmi model sayfaları karar için güçlü sinyal üretir, fakat taş dizilimi, form, tırnak yapısı ve işçilik korunumu yine de benchmark ile doğrulanmalıdır.
 
-### 13.5 Bu Model Seçimi Ne Kadar Araştırıldı?
+Dayanaklar kısaca şunlardır:
 
-Bu bölüm artık resmi BFL ve fal sayfalarına dayandırılmalıdır; spekülatif toplama maliyetler veya belirsiz benchmark yorumları karar metni gibi yazılmamalıdır.
+- BFL resmi fiyat sayfasında FLUX.2 Max için ilk MP 0.07 USD, ek MP 0.03 USD ve referans görsel 0.03 USD / MP olarak geçer
+- BFL resmi fiyat sayfasında FLUX.2 Pro için ilk MP 0.03 USD, ek MP 0.015 USD ve referans görsel 0.015 USD / MP olarak geçer
+- BFL resmi fiyat sayfasında FLUX.2 Flex için output ve referans tarafında 0.05 USD / MP mantığı açıkça yazılır
+- BFL resmi FLUX.2 overview sayfasında Pro için reference image input desteği, Max için en yüksek visual fidelity ve commercial production odağı belirtilir
+- BFL resmi Kontext overview sayfasında Kontext Pro, image input ile precise regional edits ve çok turlu consistency akışıyla konumlanır
 
-Dayanaklar:
+Bu sinyallere göre belge şu çerçevede okunmalıdır:
 
-- BFL resmi fiyat sayfasında FLUX.2 Max için ilk MP 0.07 USD, ek MP 0.03 USD ve referans görsel 0.03 USD / MP olarak geçiyor
-- BFL resmi fiyat sayfasında FLUX.2 Pro için ilk MP 0.03 USD, ek MP 0.015 USD ve referans görsel 0.015 USD / MP olarak geçiyor
-- BFL resmi fiyat sayfasında FLUX.2 Flex için output ve referans tarafında 0.05 USD / MP mantığı açıkça yazıyor
-- BFL resmi FLUX.2 overview sayfasında Pro için reference image input desteği açık biçimde belirtiliyor
-- BFL resmi FLUX.2 overview sayfasında Max için en yüksek visual fidelity ve commercial production odağı açık biçimde belirtiliyor
-- BFL resmi Kontext overview sayfasında Kontext Pro, image input ile precise regional edits ve çok turlu consistency akışıyla konumlanıyor
+- FLUX.2 Max edit, FLUX ailesi içinde en güçlü fidelity ve ürün sadakati adayıdır
+- FLUX.2 Pro edit, hız ve maliyet dengesi nedeniyle MVP için ilk benchmark adayıdır
+- FLUX.1 Kontext Pro, ana varsayılan değil; karşılaştırma setindeki kontrol modelidir
+- FLUX.2 Flex, tipografi ve esneklik tarafında güçlüdür; ancak ürün kimliği koruma sorusu nedeniyle ikinci benchmark halkasında tutulmalıdır
 
-Bu yüzden artık elde iki önemli sonuç vardır:
-
-- resmi kaynaklar FLUX.2 Max'i FLUX ailesi içinde en yüksek visual fidelity adayı olarak konumluyor
-- resmi kaynaklar FLUX.2 Pro'yu hız, maliyet ve production edit dengesi açısından ciddi benchmark adayı olarak konumluyor
-
-Ancak dürüst sınır şudur:
-
-- bu resmi sayfalar estetik, production, consistency ve product integrity sinyali verir
-- fakat kuyumculuk için taş sayısı, tırnak yapısı ve işçilik korunumu benchmark'ını bizim yerimize çözmez
-
-### 13.6 Resmi Sinyallere Göre Nasıl Okunmalı?
-
-Bu belgedeki yeni okuma şu olmalıdır:
-
-#### FLUX.2 Max edit nasıl okunmalı?
-
-- resmi BFL metninde FLUX.2 ailesi içindeki en yüksek visual fidelity modeli olarak konumlanıyor
-- fal sayfasında advanced image editing ve precision / consistency vurgusu var
-- bu nedenle FLUX ailesi içinde ürün kimliğini en çok koruma ihtimali olan resmi aday budur
-
-#### FLUX.2 Pro edit nasıl okunmalı?
-
-- resmi BFL metninde kalite ve hız dengesi için en güçlü aday olarak duruyor
-- resmi BFL metninde reference image input desteği ve high-volume professional workflow vurgusu var
-- bu nedenle MVP için ilk benchmark adayı olarak çok güçlüdür; özellikle maliyet ve hız baskısında ilk test burada yapılmalıdır
-
-#### FLUX.1 Kontext Pro nasıl okunmalı?
-
-- hâlâ iyi bir image editing ve consistency modelidir
-- ancak resmi yeni nesil FLUX.2 edit adayları varken bunu tek varsayılan doğru model gibi yazmak artık fazla muhafazakâr kalır
-- bu yüzden Kontext Pro artık ana varsayılan değil, karşılaştırma setindeki kontrol modeli gibi ele alınmalıdır
-
-#### FLUX.2 Flex nasıl okunmalı?
-
-- tipografi, kontrol ve esnek üretim tarafında güçlüdür
-- fakat bu belge için asıl soru ürün kimliği koruma olduğundan, Flex birinci benchmark halkasında değil ikinci halkada tutulmalıdır
-
-Bu bölümün net sonucu şudur:
-
-- FLUX ailesi içinde resmi en güçlü koruma adayı: FLUX.2 Max edit
-- hız / maliyet / production dengesi açısından ilk benchmark adayı: FLUX.2 Pro edit
-- kontrol modeli: FLUX.1 Kontext Pro
-
-### 13.7 Video ve Reel İçin Karar
+### 13.5 Video ve Reel İçin Karar
 
 Video ve reel üretimi roadmap’tedir. MVP’de yer almamalıdır.
 
@@ -801,24 +767,9 @@ Bu yüzden satış dili şu mantıkla kurulmalıdır:
 - 1 kredi = 1 varyasyon mantığı kullanıcıya çok net anlatılsın
 - kullanıcı dropdown'da 1 ila 4 arasında ne seçerse o kadar kredi tüketeceğini baştan görsün
 
-### 14.4.4 Maliyet ve Katkı Marjı Nasıl Okunmalı?
+### 14.4.4 Resmi Fiyat Çerçevesi ve Önemli Not
 
-Bu belgeye yazılan paket fiyatları, ham model maliyetinin üstüne küçük çarpan eklenerek bulunmuş API geçiş fiyatları gibi okunmamalıdır.
-
-Gerçek operasyonel maliyet şunlardan etkilenir:
-
-- seçilen edit modelinin gerçek MP maliyeti
-- arka plan ayırma katmanı
-- retry ve başarısız iş oranı
-- depolama ve export üretimi
-- ödeme komisyonu
-- destek ve operasyon yükü
-
-Bu nedenle paket tabloları "net kâr tablosu" gibi değil, ürün stratejisi için ön fiyatlandırma çerçevesi gibi okunmalıdır.
-
-### 14.4.5 Resmi Fiyat Uyarısı ve Baz Operasyonlar
-
-Bu bölümdeki eski sabit tam akış hesabı, eski varsayımlara dayanıyordu. Artık model kararı FLUX.2 edit ailesi ve resmi BFL fiyatlarıyla birlikte yeniden okunmalıdır.
+> Önemli Not: Bu tablodaki katkı mantığı ham model maliyetlerine göre okunmalıdır. Sunucu, ödeme komisyonu, retry ve operasyon maliyetleri benchmark evresinden sonra netleştirilecektir.
 
 Bugün güvenle yazılabilecek baz operasyonlar şunlardır:
 
@@ -833,34 +784,15 @@ Bugün güvenle yazılabilecek baz operasyonlar şunlardır:
 | FLUX.1 Fill [pro]  | 0.05 USD / image                                                            |
 | FLUX Outpainting   | ilk output MP 0.10 USD, ek output MP 0.10 USD, input image ücretsiz         |
 
-Bu nedenle tam akış maliyeti artık tek satırlık sabit rakam gibi değil, seçilen gerçek akışa göre hesaplanmalıdır.
-
 Tam akış maliyetini belirleyen ana değişkenler şunlardır:
 
 - kaç referans görsel verildiği
 - varyasyonların hangi edit modeliyle üretildiği
 - arka plan ayırma katmanının açılıp açılmadığı
 - tek request ile çoklu varyasyon üretilip üretilmediği
-- seçilen çıktının 1 MP mi yoksa daha büyük mü olduğu
-
-### 14.4.6 Paket Bazlı Katkı Karı Neden Sürekli Yeniden Hesaplanmalı?
-
-Benchmark sonucu ve gerçek üretim akışı netleştikçe katkı hesabı yeniden gözden geçirilmelidir.
-
-Doğru yaklaşım şudur:
-
-- önce benchmark seti dondurulur
-- sonra seçilen gerçek akış için tek tam işlem maliyeti hesaplanır
-- sonra kredi mantığı ve paket karlılığı yeniden yazılır
-
-Bu yüzden mevcut paket fiyatları ürün stratejisi açısından anlamlıdır; fakat operasyonel katkı karı hesabı model benchmark'ı netleşmeden nihai kabul edilmemelidir.
-
-### 14.4.7 Ek Reroll ve Alternatif Model Etkisi Nasıl Okunmalı?
-
-- FLUX.2 Pro ve Max tarafında referans görsel kullanımı resmi MP fiyat mantığına göre ek input maliyeti doğurur
-- Flex tarafında input ve output ayrı ayrı yuvarlandığı için maliyet hızlı büyüyebilir
-
-Bu son nokta önemlidir. Bu belgede artık tek doğru maliyet rakamı değil, resmi fiyat kuralları ve benchmark sonrası yeniden hesaplama ilkesi esas alınmalıdır.
+- seçilen çıktı MP seviyesinin ne olduğu
+- özellikle FLUX.2 Pro ve Max tarafında referans görsel kullanımının ek input maliyeti doğurduğu
+- özellikle FLUX.2 Flex tarafında input ve output'un ayrı ayrı yuvarlanması nedeniyle maliyetin daha hızlı büyüyebildiği
 
 ### 14.5 Kredi Mantığı Önerisi
 
