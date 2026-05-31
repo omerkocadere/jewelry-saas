@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.InventoryStocks.GetInventoryStocks;
 
 public sealed record GetInventoryStocksQuery
     : QueryParamsBase,
-        IQuery<PaginatedList<InventoryStockSummaryDto>>,
+        IQuery<PaginatedList<InventoryStockReportDto>>,
         ITenantScoped
 {
     public int? StoreId { get; init; }
@@ -25,9 +25,9 @@ public sealed record GetInventoryStocksQuery
 }
 
 internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbContext)
-    : IQueryHandler<GetInventoryStocksQuery, PaginatedList<InventoryStockSummaryDto>>
+    : IQueryHandler<GetInventoryStocksQuery, PaginatedList<InventoryStockReportDto>>
 {
-    public async Task<Result<PaginatedList<InventoryStockSummaryDto>>> Handle(
+    public async Task<Result<PaginatedList<InventoryStockReportDto>>> Handle(
         GetInventoryStocksQuery request,
         CancellationToken cancellationToken
     )
@@ -52,15 +52,7 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
                 s => s.Participants.Any(p => request.ScannedByUserIds!.Contains(p.UserId))
             )
             .OrderBy(request.OrderBy ?? "Created desc")
-            .ProjectToPagedAsync<InventoryStockSummaryDto>(request);
-
-        // Participants are populated by Mapster (single query via User nav prop).
-        // Derive creator display name in memory — no additional DB round-trip.
-        foreach (var item in paged.Items)
-        {
-            var creator = item.Participants.FirstOrDefault(p => p.UserId == item.CreatedBy);
-            item.CreatedByUserName = creator?.DisplayName ?? string.Empty;
-        }
+            .ProjectToPagedAsync<InventoryStockReportDto>(request);
 
         return paged;
     }

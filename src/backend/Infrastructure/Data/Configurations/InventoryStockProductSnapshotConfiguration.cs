@@ -11,9 +11,6 @@ public sealed class InventoryStockProductSnapshotConfiguration : IEntityTypeConf
 
         builder.Property(x => x.StoreName).HasMaxLength(200).IsRequired();
 
-        // Persist Kind as a small int — readable in the DB, cheap to filter on.
-        builder.Property(x => x.Kind).HasConversion<int>();
-
         builder.Property(x => x.Code).HasMaxLength(50);
         builder.Property(x => x.CustomBarcode).HasMaxLength(100);
         builder.Property(x => x.ShortCode).HasMaxLength(50);
@@ -22,6 +19,7 @@ public sealed class InventoryStockProductSnapshotConfiguration : IEntityTypeConf
         // constraints so deleted entities do not block record creation or report queries.
         builder.Property(x => x.GrossWeight).HasPrecision(9, 2);
         builder.Property(x => x.NetWeight).HasPrecision(9, 2);
+        builder.Property(x => x.ImageKey).HasMaxLength(500).IsUnicode(false).IsRequired(false);
 
         // Drives the GetInventoryScanProducts query: filter by session + Kind, then
         // apply optional StoreId / State / category filters.

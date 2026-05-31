@@ -1,6 +1,6 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: May 30, 2026
+**Last Updated**: May 31, 2026
 
 > Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
@@ -109,13 +109,13 @@ BaseEntity<T>                → Id only
 
 ### Core Interfaces
 
-| Interface            | Purpose                                          | Implementers                                                 |
-| -------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
-| `IAuditableEntity`   | Created/Modified tracking                        | All auditable entities                                       |
-| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant                                       |
+| Interface            | Purpose                                          | Implementers                                                                 |
+| -------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `IAuditableEntity`   | Created/Modified tracking                        | All auditable entities                                                       |
+| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant                                                       |
 | `ITenantEntity`      | Multi-tenant isolation (`int TenantId`)          | Product, Store, TenantCategorySetting, Subscription, Payment, InventoryStock |
-| `IMayBelongToTenant` | Optional tenant binding (`int? TenantId`)        | User (SuperAdmin has null TenantId)                          |
-| `IUser`              | Domain-level user contract (avoids Identity dep) | ApplicationUser                                              |
+| `IMayBelongToTenant` | Optional tenant binding (`int? TenantId`)        | User (SuperAdmin has null TenantId)                                          |
+| `IUser`              | Domain-level user contract (avoids Identity dep) | ApplicationUser                                                              |
 
 ### Result Pattern
 
@@ -214,18 +214,18 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 ### Other Domain Entities
 
-| Entity               | Base Class          | Purpose                               |
-| -------------------- | ------------------- | ------------------------------------- |
-| `Store`              | FullAuditableEntity | Jewelry shop/branch within a tenant   |
-| `ExchangeRate`       | BaseEntity          | Currency exchange rate snapshots      |
-| `Subscription`       | BaseAuditableEntity | Tenant subscription (status computed) |
-| `SubscriptionPeriod` | BaseAuditableEntity | Billing period within a subscription  |
-| `Payment`            | BaseAuditableEntity | Subscription payment record           |
-| `OrphanedS3Image`          | BaseAuditableEntity     | Tracks failed S3 deletions for retry                                                             |
-| `InventoryStock`           | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index |
-| `InventoryStockDetail`     | BaseAuditableEntity     | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent) |
-| `InventoryStockProductSnapshot` | BaseEntity         | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); no direct TenantId |
-| `InventoryStockParticipant` | (composite PK entity) | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent) |
+| Entity                          | Base Class                          | Purpose                                                                                                                                                                                                |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                                                                                                                    |
+| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                                                                                                       |
+| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                  |
+| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                   |
+| `Payment`                       | BaseAuditableEntity                 | Subscription payment record                                                                                                                                                                            |
+| `OrphanedS3Image`               | BaseAuditableEntity                 | Tracks failed S3 deletions for retry                                                                                                                                                                   |
+| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index                                                                                                      |
+| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                               |
+| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId |
+| `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                  |
 
 > For full InventoryStock / QR scan workflow, entities, SSE events, and endpoints see [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
 
@@ -314,9 +314,9 @@ Fetched **once per query** and reused across all items (no N+1).
 | `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids `Encode` + `TryDecode` (TenantId, ProductId) |
 | `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status              |
 | `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping          |
-| `IZplLabelRenderer`         | `Common/Interfaces/Services/IZplLabelRenderer.cs`         | Renders ZPL batches for Zebra RFID printers              |
-| `ICloudFrontSigningService` | `Common/Interfaces/Services/ICloudFrontSigningService.cs` | Generates signed CloudFront URLs for S3 images           |
-| `IQrScanEventBus`           | `Common/Interfaces/Services/IQrScanEventBus.cs`           | In-process pub/sub bus for QR scan SSE streams           |
+| `IZplLabelRenderer`         | `Common/Interfaces/Services/IZplLabelRenderer.cs`         | Renders ZPL batches for Zebra RFID printers        |
+| `ICloudFrontSigningService` | `Common/Interfaces/Services/ICloudFrontSigningService.cs` | Generates signed CloudFront URLs for S3 images     |
+| `IQrScanEventBus`           | `Common/Interfaces/Services/IQrScanEventBus.cs`           | In-process pub/sub bus for QR scan SSE streams     |
 
 ### Other Application Handlers
 
@@ -371,23 +371,22 @@ Fetched **once per query** and reused across all items (no N+1).
 
 **Queries** — all `ITenantScoped`:
 
-| Handler                           | Returns                               | Notes                                                                          |
-| --------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
-| `GetInventoryStocksQuery`         | `PaginatedList<InventoryStockSummaryDto>` | Paginated; filters: `StoreId`, `DateOn`, `ScanTypes[]`, `Statuses[]`, `ScannedByUserIds[]` |
-| `GetActiveQrScansQuery`           | `List<ActiveQrScanDto>`               | Open QR sessions for the current tenant; not cached                            |
-| `GetInventoryScanReportQuery`     | `InventoryStockSummaryDto`            | Full report for a single scan session                                          |
-| `GetInventoryScanProductsQuery`   | `PaginatedList<InventoryProductDto>`  | Scanned products; filters: `InventoryStockId`, `ProductType`, `CategoryName`, `MetalType`, `StoreId`, `State` |
-| `GetQrScanLiveQuery`              | `QrScanLiveDto` (SSE stream)          | Streams live events via `IQrScanEventBus`; event types: `initial-state`, `scan-item`, `status-changed`, `ping` |
+| Handler                         | Returns                                  | Notes                                                                                                                                  |
+| ------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetInventoryStocksQuery`       | `PaginatedList<InventoryStockReportDto>` | Paginated; filters: `StoreId`, `DateOn`, `ScanTypes[]`, `Statuses[]`, `ScannedByUserIds[]`                                             |
+| `GetInventoryScanReportQuery`   | `InventoryStockReportDto`                | Full report for a single scan session; same DTO as list — `ScannedSoFar` populated only for Open QR sessions                           |
+| `GetInventoryScanProductsQuery` | `PaginatedList<InventoryProductDto>`     | Scanned products; filters: `InventoryStockId`, `ProductType`, `CategoryName`, `MetalType`, `StoreId`, `State`                          |
+| `GetQrScanLiveQuery`            | `QrScanLiveDto`                          | Internal snapshot used by SSE handler (`StreamQrScanEvents`) to emit `initial-state` on connect; not exposed as a public REST endpoint |
 
 **Commands** — all `ITenantScoped`:
 
-| Handler                    | Returns  | Notes                                                                                 |
-| -------------------------- | -------- | ------------------------------------------------------------------------------------- |
-| `StartQrScanCommand`       | `int`    | Creates scan session + bulk `Stock` snapshot via raw SQL; registers initiator as first participant |
-| `JoinQrScanCommand`        | `Result` | Adds current user as participant; idempotent                                          |
-| `RegisterQrScanItemCommand`| `Result` | Resolves by `ShortCode` or `ProductCode`; upserts participant record; publishes SSE event |
-| `FinalizeQrScanCommand`    | `Result` | Closes session; computes Found/Missing/Surplus/StateChanged counts                    |
-| `CancelQrScanCommand`      | `Result` | Cancels open session; publishes `status-changed` SSE event                            |
+| Handler                     | Returns  | Notes                                                                                              |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `StartQrScanCommand`        | `int`    | Creates scan session + bulk `Stock` snapshot via raw SQL; registers initiator as first participant |
+| `JoinQrScanCommand`         | `Result` | Adds current user as participant; idempotent                                                       |
+| `RegisterQrScanItemCommand` | `Result` | Resolves by `ShortCode` or `ProductCode`; upserts participant record; publishes SSE event          |
+| `FinalizeQrScanCommand`     | `Result` | Closes session; computes Found/Missing/Surplus/StateChanged counts                                 |
+| `CancelQrScanCommand`       | `Result` | Cancels open session; publishes `status-changed` SSE event                                         |
 
 ---
 

@@ -12,13 +12,22 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
         // StoreName is denormalized at scan time so reports survive store rename/delete.
         builder.Property(s => s.StoreName).HasMaxLength(200).IsRequired();
 
+        builder.Property(s => s.ScanType).IsRequired();
+
+        builder.Property(s => s.AutoCanceled).HasDefaultValue(false);
+
         // Count columns default to 0 at the DB level so the RFID SP can omit them from INSERTs.
         builder.Property(s => s.StockAtCount).HasDefaultValue(0);
         builder.Property(s => s.TagsScanned).HasDefaultValue(0);
         builder.Property(s => s.FoundCount).HasDefaultValue(0);
         builder.Property(s => s.MissingCount).HasDefaultValue(0);
         builder.Property(s => s.SurplusCount).HasDefaultValue(0);
-        builder.Property(s => s.UnknownTags).HasDefaultValue(0);
+        builder.Property(s => s.StateChangedCount).HasDefaultValue(0);
+        builder.Property(s => s.StateChangedGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.StockGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.FoundGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.MissingGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.SurplusGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
 
         builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
 
@@ -31,5 +40,9 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
         });
         // covers date-only queries without StoreId filter
         builder.HasIndex(s => new { s.TenantId, s.Created });
+
+        // Enforces a single open QR scan per (Tenant, Store). RFID rows and non-open QR rows are
+        // excluded via the filtered index condition so they do not consume uniqueness slots.
+        builder.HasIndex(s => new { s.TenantId, s.StoreId }).HasFilter("[Status] = 1 AND [ScanType] = 2").IsUnique();
     }
 }

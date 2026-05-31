@@ -8,11 +8,15 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
     public void Configure(EntityTypeBuilder<InventoryStockDetail> builder)
     {
         // EPC: raw tag value from the RFID device. varchar(200) matches the device protocol.
-        builder.Property(d => d.Epc).HasColumnName("EPC").HasColumnType("varchar(200)");
+        // NULL for QR scan items — they have no physical RFID tag.
+        builder.Property(d => d.Epc).HasColumnName("EPC").HasColumnType("varchar(200)").IsRequired(false);
 
         // Override the default cascade — sold/deleted products must not cascade-delete scan history.
-        // IsRequired(false) suppresses the EF query-filter warning for Product (which carries
-        // SoftDelete + TenantFilter); see ProductImageConfiguration for the rationale.
+        // IsRequired(false) is intentional even though ProductId is a NOT NULL column: Product has
+        // soft-delete + tenant global query filters, so EF would warn about "required relationship with
+        // filtered principal" and generate INNER JOINs on Include() that silently drop parent rows.
+        // The C# property stays non-nullable; only the EF relationship metadata is marked optional.
+        // See docs/EF-GLOBAL-QUERY-FILTER-WARNING.md for full rationale.
         builder
             .HasOne(d => d.Product)
             .WithMany()
@@ -21,10 +25,14 @@ public sealed class InventoryStockDetailConfiguration : IEntityTypeConfiguration
             .OnDelete(DeleteBehavior.Restrict);
 
         // Unique: same EPC cannot appear twice in the same scan session.
-        builder.HasIndex(d => new { d.InventoryStockId, d.Epc }).IsUnique();
+        // NULL rows are excluded from the unique index by SQL Server's native NULL semantics,
+        // so multiple QR scan items (no physical EPC → NULL) can coexist without violating the constraint.
+        builder.HasIndex(d => new { d.InventoryStockId, d.Epc }).IsUnique().HasFilter("[EPC] IS NOT NULL");
 
-        // Non-unique: supports the statistics join on ProductId.
-        builder.HasIndex(d => new { d.InventoryStockId, d.ProductId });
+        // Unique: same product cannot appear twice in the same scan session.
+        // This makes TagsScanned = unique product count, and eliminates the need
+        // for an AnyAsync round-trip in the QR command — DB enforces the constraint.
+        builder.HasIndex(d => new { d.InventoryStockId, d.ProductId }).IsUnique();
 
         // Same rationale as the Product relationship above.
         builder.HasOne(d => d.InventoryStock).WithMany(s => s.Details).IsRequired(false);

@@ -23,7 +23,7 @@ public class InventoryStock : BaseAuditableEntity<int>, ITenantEntity
     public InventoryStockStatus? Status { get; set; }
 
     /// <summary>Timestamp at which a QR session moved out of <see cref="InventoryStockStatus.Open"/>.</summary>
-    public DateTime? ClosedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
 
     /// <summary>True when the session was cancelled by the system (e.g. inactivity timeout) rather than a user.</summary>
     public bool AutoCanceled { get; set; }
@@ -49,6 +49,18 @@ public class InventoryStock : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Sum of gross weights of products counted in <see cref="StateChangedCount"/>.</summary>
     public decimal StateChangedGrossWeightTotal { get; set; }
+
+    /// <summary>Sum of gross weights of all Stock-kind snapshots (Kind = 1). Computed at finalize time.</summary>
+    public decimal StockGrossWeightTotal { get; set; }
+
+    /// <summary>Sum of gross weights of Found products (active Stock-kind snapshots that were scanned). Computed at finalize time.</summary>
+    public decimal FoundGrossWeightTotal { get; set; }
+
+    /// <summary>Sum of gross weights of Missing products (active Stock-kind snapshots that were NOT scanned). Computed at finalize time.</summary>
+    public decimal MissingGrossWeightTotal { get; set; }
+
+    /// <summary>Sum of gross weights of Surplus snapshots (Kind = 2). Computed at finalize time.</summary>
+    public decimal SurplusGrossWeightTotal { get; set; }
 
     // Navigation properties
     public virtual Store? Store { get; set; }

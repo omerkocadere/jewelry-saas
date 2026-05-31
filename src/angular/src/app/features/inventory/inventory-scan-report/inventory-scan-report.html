@@ -160,15 +160,15 @@
         @if (r.scanType === 'Rfid') {
           <div class="flex items-center gap-3 py-2">
             <p-avatar
-              [icon]="r.createdByUserName ? undefined : 'pi pi-wifi'"
+              [icon]="r.displayName ? undefined : 'pi pi-wifi'"
               [label]="
-                r.createdByUserName ? r.createdByUserName.charAt(0).toUpperCase() : undefined
+                r.displayName ? r.displayName.charAt(0).toUpperCase() : undefined
               "
               shape="circle"
             />
             <div class="flex flex-col">
               <span class="text-sm font-medium text-surface-700">
-                {{ r.createdByUserName || 'RFID Terminal' }}
+                {{ r.displayName || 'RFID Terminal' }}
               </span>
             </div>
           </div>

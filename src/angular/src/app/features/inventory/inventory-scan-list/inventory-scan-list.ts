@@ -5,9 +5,9 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   InventoryScanType,
+  InventoryStockReportDto,
   InventoryStocksClient,
   InventoryStockStatus,
-  InventoryStockSummaryDto,
   UserProfileDto,
   UsersClient,
 } from '@core/api/api-client';
@@ -59,7 +59,7 @@ export class InventoryScanList implements OnInit {
   protected readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
   private readonly fb = inject(FormBuilder);
-  readonly inventoryTable = inject(TableState<InventoryStockSummaryDto>);
+  readonly inventoryTable = inject(TableState<InventoryStockReportDto>);
 
   readonly filterForm = this.fb.group({
     storeId: [null as number | null],
@@ -131,15 +131,13 @@ export class InventoryScanList implements OnInit {
     this.inventoryTable.reload();
   }
 
-  private isPerfectMatch(scan: InventoryStockSummaryDto): boolean {
+  private isPerfectMatch(scan: InventoryStockReportDto): boolean {
     return (
-      scan.stockAtCount > 0 &&
-      scan.stockAtCount === scan.foundCount &&
-      scan.surplusCount === 0
+      scan.stockAtCount > 0 && scan.stockAtCount === scan.foundCount && scan.surplusCount === 0
     );
   }
 
-  private resolveRowClass(scan: InventoryStockSummaryDto): string {
+  private resolveRowClass(scan: InventoryStockReportDto): string {
     if (scan.status === 'Canceled') return 'bg-surface-100 text-surface-500 opacity-75';
     if (this.isPerfectMatch(scan)) return 'bg-green-50';
     if (scan.missingCount > 0) return 'bg-red-50';
@@ -147,7 +145,7 @@ export class InventoryScanList implements OnInit {
     return '';
   }
 
-  private resolveFirstCellClass(scan: InventoryStockSummaryDto): string {
+  private resolveFirstCellClass(scan: InventoryStockReportDto): string {
     if (scan.status === 'Canceled') return 'border-l-4 border-l-surface-400';
     if (this.isPerfectMatch(scan)) return 'border-l-4 border-l-green-500';
     if (scan.missingCount > 0) return 'border-l-4 border-l-red-500';
@@ -191,7 +189,7 @@ export class InventoryScanList implements OnInit {
     }
   }
 
-  private resolveCanceledTooltip(scan: InventoryStockSummaryDto): string {
+  private resolveCanceledTooltip(scan: InventoryStockReportDto): string {
     if (scan.status !== 'Canceled') return '';
     if (scan.canceledReason === 'Timeout' || scan.autoCanceled) {
       return this.t('inventory.scan.canceledReason.timeout');

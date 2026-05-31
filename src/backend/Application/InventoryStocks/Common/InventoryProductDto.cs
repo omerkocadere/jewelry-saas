@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.InventoryStocks.Common;
@@ -36,4 +37,8 @@ public record InventoryProductDto
 
     /// <summary>Display name of the user who first scanned this product. Null for Missing rows.</summary>
     public string? ScannedByUserName { get; set; }
+
+    /// <summary>Server-only: S3/CloudFront key used to generate <see cref="MainImageUrl"/>. Not serialized.</summary>
+    [JsonIgnore]
+    public string? ImageKey { get; set; }
 }

@@ -1,14 +1,14 @@
-﻿using KuyumSmart.Application.InventoryStocks.Common;
+using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 
 namespace KuyumSmart.Application.InventoryStocks.GetInventoryScanReport;
 
-public sealed record GetInventoryScanReportQuery(int Id) : IQuery<InventoryStockSummaryDto>, ITenantScoped;
+public sealed record GetInventoryScanReportQuery(int Id) : IQuery<InventoryStockReportDto>, ITenantScoped;
 
 internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext dbContext)
-    : IQueryHandler<GetInventoryScanReportQuery, InventoryStockSummaryDto>
+    : IQueryHandler<GetInventoryScanReportQuery, InventoryStockReportDto>
 {
-    public async Task<Result<InventoryStockSummaryDto>> Handle(
+    public async Task<Result<InventoryStockReportDto>> Handle(
         GetInventoryScanReportQuery request,
         CancellationToken cancellationToken
     )
@@ -16,41 +16,57 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
         var dto = await dbContext
             .InventoryStocks.AsNoTracking()
             .Where(s => s.Id == request.Id)
-            .ProjectToType<InventoryStockSummaryDto>()
+            .Select(s => new InventoryStockReportDto
+            {
+                Id = s.Id,
+                StoreId = s.StoreId,
+                StoreName = s.StoreName,
+                Notes = s.Notes,
+                Created = s.Created,
+                CreatedBy = s.CreatedBy,
+                DisplayName =
+                    s.Participants.Where(p => (int?)p.UserId == s.CreatedBy)
+                        .Select(p =>
+                            (p.User!.FirstName + " " + p.User.LastName).Trim() != ""
+                                ? (p.User.FirstName + " " + p.User.LastName).Trim()
+                                : p.User.UserName ?? p.User.Email ?? ""
+                        )
+                        .FirstOrDefault()
+                    ?? "",
+                ScanType = s.ScanType,
+                Status = s.Status,
+                AutoCanceled = s.AutoCanceled,
+                CanceledReason = s.CanceledReason,
+                ClosedAt = s.ClosedAt,
+                StockAtCount = s.StockAtCount,
+                FoundCount = s.FoundCount,
+                MissingCount = s.MissingCount,
+                SurplusCount = s.SurplusCount,
+                TagsScanned = s.TagsScanned,
+                StateChangedCount = s.StateChangedCount,
+                StockGrossWeightTotal = s.StockGrossWeightTotal,
+                FoundGrossWeightTotal = s.FoundGrossWeightTotal,
+                MissingGrossWeightTotal = s.MissingGrossWeightTotal,
+                SurplusGrossWeightTotal = s.SurplusGrossWeightTotal,
+                StateChangedGrossWeightTotal = s.StateChangedGrossWeightTotal,
+                Participants = s
+                    .Participants.Select(p => new ParticipantSummaryDto
+                    {
+                        UserId = p.UserId,
+                        DisplayName =
+                            (p.User!.FirstName + " " + p.User.LastName).Trim() != ""
+                                ? (p.User.FirstName + " " + p.User.LastName).Trim()
+                                : p.User.UserName ?? p.User.Email ?? "",
+                        ScansCount = p.ScansCount,
+                        LastScanAt = p.LastScanAt,
+                    })
+                    .ToList(),
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
-            return Result.Failure<InventoryStockSummaryDto>(InventoryStockErrors.NotFound(request.Id));
+            return Result.Failure<InventoryStockReportDto>(InventoryStockErrors.NotFound(request.Id));
 
-        // Round trip 1: scanned product IDs as a HashSet for O(1) lookup.
-        var scannedProductIds = await dbContext
-            .InventoryStockDetails.Where(d => d.InventoryStockId == request.Id && d.ProductId.HasValue)
-            .Select(d => d.ProductId!.Value)
-            .ToHashSetAsync(cancellationToken);
-
-        // Round trip 2: snapshot weights only — project to a minimal anonymous type.
-        var snapshots = await dbContext
-            .InventoryStockProductSnapshots.Where(s => s.InventoryStockId == request.Id)
-            .Select(s => new
-            {
-                s.Kind,
-                s.ProductId,
-                s.GrossWeight,
-            })
-            .ToListAsync(cancellationToken);
-
-        // All weight totals computed in memory — no further DB round trips.
-        var stockRows = snapshots.Where(s => s.Kind == SnapshotKind.Stock).ToList();
-        var stockWeight = stockRows.Sum(s => s.GrossWeight ?? 0m);
-        var foundWeight = stockRows.Where(s => scannedProductIds.Contains(s.ProductId)).Sum(s => s.GrossWeight ?? 0m);
-        var surplusWeight = snapshots.Where(s => s.Kind == SnapshotKind.Surplus).Sum(s => s.GrossWeight ?? 0m);
-
-        return dto with
-        {
-            StockGrossWeightTotal = stockWeight,
-            FoundGrossWeightTotal = foundWeight,
-            MissingGrossWeightTotal = stockWeight - foundWeight,
-            SurplusGrossWeightTotal = surplusWeight,
-        };
+        return dto;
     }
 }

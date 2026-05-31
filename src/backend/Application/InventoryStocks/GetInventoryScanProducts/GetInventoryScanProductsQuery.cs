@@ -32,47 +32,76 @@ internal sealed class GetInventoryScanProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var stockExists = await dbContext
-            .InventoryStocks.AsNoTracking()
-            .AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken);
+        var page = await BuildQuery(request).PageByAsync(request);
 
-        if (!stockExists)
+        if (
+            page.TotalCount == 0
+            && !await dbContext.InventoryStocks.AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken)
+        )
             return Result.Failure<PaginatedList<InventoryProductDto>>(
                 InventoryStockErrors.NotFound(request.InventoryStockId)
             );
 
-        // Single source of truth: every product view is served from the snapshot table.
-        // Stock-kind rows drive Found / Missing; Surplus-kind rows drive Surplus.
+        foreach (var item in page.Items)
+            item.MainImageUrl = item.ImageKey is null ? null : cfSigningService.GetSignedImageUrls(item.ImageKey).Small;
+
+        return page;
+    }
+
+    private IQueryable<InventoryProductDto> BuildQuery(GetInventoryScanProductsQuery r)
+    {
         var snapshots = dbContext
             .InventoryStockProductSnapshots.AsNoTracking()
-            .Where(s => s.InventoryStockId == request.InventoryStockId);
+            .Where(s => s.InventoryStockId == r.InventoryStockId);
 
-        IQueryable<InventoryStockProductSnapshot> filtered = request.ProductType switch
+        IQueryable<InventoryStockProductSnapshot> filtered = r.ProductType switch
         {
-            InventoryScanProductType.Found => FilterFoundOrMissing(snapshots, request.InventoryStockId, present: true),
-            InventoryScanProductType.Missing => FilterFoundOrMissing(
-                snapshots,
-                request.InventoryStockId,
-                present: false
-            ),
+            InventoryScanProductType.Found => FilterFoundOrMissing(snapshots, r.InventoryStockId, present: true),
+            InventoryScanProductType.Missing => FilterFoundOrMissing(snapshots, r.InventoryStockId, present: false),
             InventoryScanProductType.Surplus => snapshots.Where(s => s.Kind == SnapshotKind.Surplus),
+            InventoryScanProductType.StateChanged => snapshots.Where(s =>
+                s.Kind == SnapshotKind.Stock && s.StateAtClose != null && s.StateAtClose != ProductState.Active
+            ),
             _ => throw new UnreachableException(),
         };
 
-        var query = filtered
-            .WhereIf(request.CategoryName, s => s.CategoryName.Contains(request.CategoryName!))
-            .WhereIf(request.MetalType, s => s.MetalType == request.MetalType!.Value)
-            .WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
-            .WhereIf(request.State, s => s.State == request.State!.Value)
-            .WhereIf(request.SearchTerm, s => s.Code.Contains(request.SearchTerm!))
-            // Code is unique within a tenant + monotonically generated, giving deterministic
-            // pagination when the caller does not specify an explicit sort.
-            .OrderBy(request.OrderBy ?? "Code");
+        var details = dbContext
+            .InventoryStockDetails.AsNoTracking()
+            .Where(d => d.InventoryStockId == r.InventoryStockId);
 
-        var page = await query.ProjectToPagedAsync<InventoryProductDto>(request);
-        await EnrichWithImageUrlsAsync(page.Items, cancellationToken);
-
-        return page;
+        return (
+            from s in filtered
+                .WhereIf(r.CategoryName, s => s.CategoryName.Contains(r.CategoryName!))
+                .WhereIf(r.MetalType, s => s.MetalType == r.MetalType!.Value)
+                .WhereIf(r.StoreId, s => s.StoreId == r.StoreId!.Value)
+                .WhereIf(r.State, s => s.State == r.State!.Value)
+                .WhereIf(r.SearchTerm, s => s.Code.Contains(r.SearchTerm!))
+            join d in details on s.ProductId equals d.ProductId into dg
+            from d in dg.DefaultIfEmpty()
+            join u in dbContext.Users.AsNoTracking() on d.CreatedBy equals (int?)u.Id into ug
+            from u in ug.DefaultIfEmpty()
+            select new InventoryProductDto
+            {
+                ProductId = s.ProductId,
+                Code = s.Code,
+                ShortCode = s.ShortCode,
+                CategoryName = s.CategoryName,
+                MetalType = s.MetalType,
+                Purity = s.Purity,
+                GrossWeight = s.GrossWeight,
+                NetWeight = s.NetWeight,
+                StoreId = s.StoreId,
+                StoreName = s.StoreName,
+                State = s.State,
+                ImageKey = s.ImageKey,
+                ScannedAt = (DateTimeOffset?)d.Created,
+                // Mirrors UserNameExtensions.ToDisplayName — kept inline for EF Core SQL translation
+                ScannedByUserName =
+                    (u.FirstName + " " + u.LastName).Trim() != ""
+                        ? (u.FirstName + " " + u.LastName).Trim()
+                        : u.UserName ?? u.Email,
+            }
+        ).OrderBy(r.OrderBy ?? "Code");
     }
 
     private IQueryable<InventoryStockProductSnapshot> FilterFoundOrMissing(
@@ -81,40 +110,23 @@ internal sealed class GetInventoryScanProductsQueryHandler(
         bool present
     )
     {
-        // Unknown tags (NULL ProductId) are not products — exclude them from set operations.
+        // Unknown tags (NULL ProductId) can no longer exist — SP uses INNER JOIN to discard unresolvable EPCs.
         var scannedIds = dbContext
-            .InventoryStockDetails.Where(d => d.InventoryStockId == inventoryStockId && d.ProductId.HasValue)
-            .Select(d => d.ProductId!.Value);
+            .InventoryStockDetails.Where(d => d.InventoryStockId == inventoryStockId)
+            .Select(d => d.ProductId);
 
+        // Race-condition handling: exclude Stock rows whose state transitioned during the scan
+        // window. Those belong to the StateChanged bucket, not Found/Missing.
         return present
-            ? snapshots.Where(s => s.Kind == SnapshotKind.Stock && scannedIds.Contains(s.ProductId))
-            : snapshots.Where(s => s.Kind == SnapshotKind.Stock && !scannedIds.Contains(s.ProductId));
-    }
-
-    private async Task EnrichWithImageUrlsAsync(
-        IReadOnlyCollection<InventoryProductDto> items,
-        CancellationToken cancellationToken
-    )
-    {
-        if (items.Count == 0)
-            return;
-
-        var productIds = items.Select(p => p.Id).ToList();
-        var imageKeys = await dbContext
-            .Products.AsNoTracking()
-            .WithDeleted()
-            .Where(p => productIds.Contains(p.Id))
-            .Select(p => new
-            {
-                p.Id,
-                ImageKey = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault(),
-            })
-            .ToDictionaryAsync(x => x.Id, x => x.ImageKey, cancellationToken);
-
-        foreach (var dto in items)
-        {
-            if (imageKeys.TryGetValue(dto.Id, out var key) && !string.IsNullOrEmpty(key))
-                dto.MainImageUrl = cfSigningService.GetSignedImageUrls(key).Small;
-        }
+            ? snapshots.Where(s =>
+                s.Kind == SnapshotKind.Stock
+                && (s.StateAtClose == null || s.StateAtClose == ProductState.Active)
+                && scannedIds.Contains(s.ProductId)
+            )
+            : snapshots.Where(s =>
+                s.Kind == SnapshotKind.Stock
+                && (s.StateAtClose == null || s.StateAtClose == ProductState.Active)
+                && !scannedIds.Contains(s.ProductId)
+            );
     }
 }

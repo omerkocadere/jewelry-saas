@@ -77,8 +77,8 @@ BEGIN
     -- 1. Create the scan session.
     --    StoreName is denormalized so reports survive a store rename or deletion.
     INSERT INTO dbo.InventoryStocks
-        (TenantId, StoreId, StoreName, Notes, Created, CreatedBy)
-    SELECT @TenantId, @StoreId, s.Name, @Notes, SYSDATETIMEOFFSET(), @UserId
+        (TenantId, StoreId, StoreName, Notes, ScanType, Created, CreatedBy)
+    SELECT @TenantId, @StoreId, s.Name, @Notes, 1 /*Rfid*/, SYSDATETIMEOFFSET(), @UserId
     FROM   dbo.Stores s
     WHERE  s.Id = @StoreId AND s.TenantId = @TenantId AND s.IsDeleted = 0;
 
@@ -107,13 +107,14 @@ BEGIN
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
-         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State)
+         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT
         @InventoryStockId,
         p.Id, @StoreId, s.Name, 1, /* SnapshotKind.Stock */
         p.Code, p.CustomBarcode, p.ShortCode,
         c.Id, c.Name,
-        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State
+        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State,
+        (SELECT TOP 1 pi.[ImageKey] FROM dbo.ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
     FROM   dbo.Products   p
     JOIN   dbo.Categories c ON c.Id = p.CategoryId
     JOIN   dbo.Stores     s ON s.Id = @StoreId
@@ -295,12 +296,13 @@ BEGIN
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,
-         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State)
+         CategoryId, CategoryName, MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT DISTINCT
         @id, p.Id, p.StoreId, ISNULL(s.Name, N''), 2, /* SnapshotKind.Surplus */
         p.Code, p.CustomBarcode, p.ShortCode,
         c.Id, c.Name,
-        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State
+        p.MetalType, p.Purity, p.GrossWeight, p.NetWeight, p.State,
+        (SELECT TOP 1 pi.[ImageKey] FROM dbo.ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
     FROM   dbo.InventoryStockDetails d
     JOIN   dbo.Products     p ON p.Id          = d.ProductId
                              AND p.TenantId    = @TenantId
@@ -377,18 +379,31 @@ BEGIN
                                                         AND s.StateAtClose <> 1, 1, 0) AS BIGINT)),
             StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1
                                                         AND s.StateAtClose IS NOT NULL
-                                                        AND s.StateAtClose <> 1, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(18, 3)))
+                                                        AND s.StateAtClose <> 1, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            -- Gross weight totals — uses (IS NULL OR = 1) for active check because RFID has no Pass 1 guarantee.
+            StockGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            FoundGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1
+                                                        AND (s.StateAtClose IS NULL OR s.StateAtClose = 1)
+                                                        AND dp.ProductId IS NOT NULL, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            MissingGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 1
+                                                        AND (s.StateAtClose IS NULL OR s.StateAtClose = 1)
+                                                        AND dp.ProductId IS NULL,     ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            SurplusGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 2, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3)))
         FROM      dbo.InventoryStockProductSnapshots s
         LEFT JOIN DetailProducts                     dp ON dp.ProductId = s.ProductId
         WHERE     s.InventoryStockId = @id
     )
     UPDATE i
-    SET    i.TagsScanned                 = ds.TagsScanned,
-           i.FoundCount                  = ISNULL(ss.FoundCount,                  0),
-           i.MissingCount                = ISNULL(ss.MissingCount,                0),
-           i.SurplusCount                = ISNULL(ss.SurplusCount,                0),
-           i.StateChangedCount           = ISNULL(ss.StateChangedCount,           0),
-           i.StateChangedGrossWeightTotal = ISNULL(ss.StateChangedGrossWeightTotal, 0),
+    SET    i.TagsScanned                  = ds.TagsScanned,
+           i.FoundCount                   = ISNULL(ss.FoundCount,                   0),
+           i.MissingCount                 = ISNULL(ss.MissingCount,                 0),
+           i.SurplusCount                 = ISNULL(ss.SurplusCount,                 0),
+           i.StateChangedCount            = ISNULL(ss.StateChangedCount,            0),
+           i.StateChangedGrossWeightTotal = ISNULL(ss.StateChangedGrossWeightTotal,  0),
+           i.StockGrossWeightTotal        = ISNULL(ss.StockGrossWeightTotal,         0),
+           i.FoundGrossWeightTotal        = ISNULL(ss.FoundGrossWeightTotal,         0),
+           i.MissingGrossWeightTotal      = ISNULL(ss.MissingGrossWeightTotal,       0),
+           i.SurplusGrossWeightTotal      = ISNULL(ss.SurplusGrossWeightTotal,       0),
            -- Mark the scan as Closed (2) — RFID scans are complete at this point.
            -- Aligns with QR Closed status so filters work uniformly across both scan types.
            i.Status                      = 2,

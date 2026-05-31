@@ -29,11 +29,11 @@ public sealed class InventoryStocks : IEndpointGroup
 
         tenantAdminOrSuperGroup
             .MapGet(GetInventoryStockList, string.Empty)
-            .Produces<PaginatedList<InventoryStockSummaryDto>>(StatusCodes.Status200OK);
+            .Produces<PaginatedList<InventoryStockReportDto>>(StatusCodes.Status200OK);
 
         tenantAdminOrSuperGroup
             .MapGet(GetInventoryScanReport, "{id:int}")
-            .Produces<InventoryStockSummaryDto>(StatusCodes.Status200OK)
+            .Produces<InventoryStockReportDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         tenantAdminOrSuperGroup
@@ -61,7 +61,10 @@ public sealed class InventoryStocks : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        authGroup.MapGet(StreamQrScanEvents, "qr/{id:int}/events");
+        authGroup
+            .MapGet(StreamQrScanEvents, "qr/{id:int}/events")
+            .Produces<QrScanLiveDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         authGroup
             .MapPost(FinalizeQrScan, "qr/{id:int}/finalize")

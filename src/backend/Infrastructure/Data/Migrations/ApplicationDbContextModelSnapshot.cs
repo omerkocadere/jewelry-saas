@@ -141,8 +141,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CanceledReason")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("ClosedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -155,6 +155,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<decimal>("FoundGrossWeightTotal")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)")
+                        .HasDefaultValue(0m);
+
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
 
@@ -166,14 +172,18 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<decimal>("MissingGrossWeightTotal")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
                     b.Property<int>("ScanType")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<int>("StateChangedCount")
                         .ValueGeneratedOnAdd()
@@ -194,6 +204,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<decimal>("StockGrossWeightTotal")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)")
+                        .HasDefaultValue(0m);
+
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
@@ -206,6 +222,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
+
+                    b.Property<decimal>("SurplusGrossWeightTotal")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 3)
+                        .HasColumnType("decimal(9,3)")
+                        .HasDefaultValue(0m);
 
                     b.Property<int>("TagsScanned")
                         .ValueGeneratedOnAdd()
@@ -330,6 +352,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<decimal?>("GrossWeight")
                         .HasPrecision(9, 2)
                         .HasColumnType("decimal(9,2)");
+
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("Kind")
                         .HasColumnType("int");

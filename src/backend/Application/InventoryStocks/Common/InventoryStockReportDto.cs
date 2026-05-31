@@ -1,0 +1,44 @@
+using KuyumSmart.Domain.InventoryStocks;
+
+namespace KuyumSmart.Application.InventoryStocks.Common;
+
+public record InventoryStockReportDto
+{
+    public int Id { get; init; }
+    public int StoreId { get; init; }
+    public string StoreName { get; init; } = string.Empty;
+    public string? Notes { get; init; }
+    public DateTimeOffset Created { get; init; }
+
+    public int? CreatedBy { get; init; }
+    public string DisplayName { get; init; } = string.Empty;
+
+    public InventoryScanType ScanType { get; init; }
+    public InventoryStockStatus? Status { get; init; }
+    public bool AutoCanceled { get; init; }
+    public CancelReason? CanceledReason { get; init; }
+
+    /// <summary>Timestamp at which a QR session moved out of Open. Null for RFID and still-open sessions.</summary>
+    public DateTimeOffset? ClosedAt { get; init; }
+
+    public int StockAtCount { get; init; }
+    public int FoundCount { get; init; }
+    public int MissingCount { get; init; }
+    public int SurplusCount { get; init; }
+    public int TagsScanned { get; init; }
+    public int StateChangedCount { get; init; }
+
+    /// <summary>Found / StockAtCount × 100, capped at 100 (1 decimal). 0 when StockAtCount is 0.</summary>
+    public decimal MatchPercentage =>
+        StockAtCount > 0 ? Math.Min(100m, Math.Round((decimal)FoundCount / StockAtCount * 100m, 1)) : 0m;
+
+    // Gross weight totals — populated from entity columns (set at finalize time by SPs).
+    // All are 0 for Open QR scans (not yet finalized).
+    public decimal StockGrossWeightTotal { get; init; }
+    public decimal FoundGrossWeightTotal { get; init; }
+    public decimal MissingGrossWeightTotal { get; init; }
+    public decimal SurplusGrossWeightTotal { get; init; }
+    public decimal StateChangedGrossWeightTotal { get; init; }
+
+    public List<ParticipantSummaryDto> Participants { get; init; } = [];
+}

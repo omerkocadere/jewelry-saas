@@ -1,0 +1,23 @@
+using KuyumSmart.Domain.InventoryStocks;
+
+namespace KuyumSmart.Application.InventoryStocks.Common;
+
+/// <summary>
+/// Live snapshot of a QR-scan session — sent as the SSE `initial-state` event payload
+/// and used to cast incoming SSE events on the frontend. Not exposed as a standalone REST endpoint.
+/// </summary>
+public sealed record QrScanLiveDto
+{
+    public string StoreName { get; init; } = string.Empty;
+    public int? CreatedBy { get; init; }
+    public InventoryStockStatus? Status { get; init; }
+
+    /// <summary>Number of Stock-kind snapshot rows (active products in the store at scan-open).</summary>
+    public int TotalProducts { get; init; }
+
+    /// <summary>Distinct product IDs scanned so far.</summary>
+    public int ScannedUniqueProducts { get; init; }
+
+    public List<ParticipantSummaryDto> Participants { get; init; } = [];
+    public List<QrScanItemDto> RecentItems { get; init; } = [];
+}

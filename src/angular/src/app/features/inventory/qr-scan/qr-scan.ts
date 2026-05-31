@@ -130,8 +130,7 @@ export class QrScan implements OnInit {
   protected readonly canManage = computed(() => {
     const data = this.liveData();
     return (
-      !!data &&
-      (this.core.session.isAnyAdmin() || data.createdByUserId === this.core.session.user()?.id)
+      !!data && (this.core.session.isAnyAdmin() || data.createdBy === this.core.session.user()?.id)
     );
   });
 

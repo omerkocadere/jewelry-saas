@@ -39,7 +39,7 @@ internal sealed class CancelQrScanCommandHandler(
             return Result.Failure(InventoryStockErrors.CannotCancelNotOwnerOrAdmin);
 
         scan.Status = InventoryStockStatus.Canceled;
-        scan.ClosedAt = DateTime.UtcNow;
+        scan.ClosedAt = DateTimeOffset.UtcNow;
         scan.AutoCanceled = false;
         scan.CanceledReason = CancelReason.ManualUserAction;
 

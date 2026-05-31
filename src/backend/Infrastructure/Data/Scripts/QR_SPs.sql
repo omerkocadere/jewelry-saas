@@ -47,14 +47,15 @@ BEGIN
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
-         MetalType, Purity, GrossWeight, NetWeight, State)
+         MetalType, Purity, GrossWeight, NetWeight, State, ImageKey)
     SELECT DISTINCT
         @ScanId,
         p.Id, p.StoreId, ISNULL(s.Name, N''), 2,  -- Kind = 2 = SnapshotKind.Surplus
         p.Code, p.CustomBarcode, p.ShortCode,
         c.Id, ISNULL(c.Name, N''),
         ISNULL(p.MetalType, 0), ISNULL(p.Purity, 0),
-        p.GrossWeight, p.NetWeight, p.State
+        p.GrossWeight, p.NetWeight, p.State,
+        (SELECT TOP 1 pi.[ImageKey] FROM dbo.ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
     FROM   dbo.InventoryStockDetails  d
     JOIN   dbo.Products               p ON p.Id       = d.ProductId
                                        AND p.TenantId = @TenantId
@@ -85,7 +86,11 @@ BEGIN
             MissingCount                 = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NULL,     1, 0) AS BIGINT)),
             SurplusCount                 = SUM(CAST(IIF(s.Kind = 2,                                                     1, 0) AS BIGINT)),
             StateChangedCount            = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1,                             1, 0) AS BIGINT)),
-            StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1, ISNULL(s.GrossWeight, 0),  0  ) AS DECIMAL(18, 3)))
+            StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1,                ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            StockGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            FoundGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NOT NULL, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            MissingGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NULL,     ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
+            SurplusGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 2,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3)))
         FROM      dbo.InventoryStockProductSnapshots s
         LEFT JOIN DetailProducts                     dp ON dp.ProductId = s.ProductId
         WHERE     s.InventoryStockId = @ScanId
@@ -98,6 +103,10 @@ BEGIN
            i.SurplusCount                 = ISNULL(ss.SurplusCount,                 0),
            i.StateChangedCount            = ISNULL(ss.StateChangedCount,            0),
            i.StateChangedGrossWeightTotal = ISNULL(ss.StateChangedGrossWeightTotal, 0),
+           i.StockGrossWeightTotal        = ISNULL(ss.StockGrossWeightTotal,        0),
+           i.FoundGrossWeightTotal        = ISNULL(ss.FoundGrossWeightTotal,        0),
+           i.MissingGrossWeightTotal      = ISNULL(ss.MissingGrossWeightTotal,      0),
+           i.SurplusGrossWeightTotal      = ISNULL(ss.SurplusGrossWeightTotal,      0),
            i.Status                       = 2,              -- InventoryStockStatus.Closed
            i.ClosedAt                     = GETUTCDATE(),
            i.LastModified                 = SYSDATETIMEOFFSET(),

@@ -8,7 +8,7 @@ import {
   InventoryProductDto,
   InventoryScanProductType,
   InventoryStocksClient,
-  InventoryStockSummaryDto,
+  InventoryStockReportDto,
   MetalType,
   ParticipantSummaryDto,
   ProductState,
@@ -107,7 +107,7 @@ export class InventoryScanReport {
     const r = this.report();
     if (!r) return false;
     return (
-      this.core.session.isTenantAdmin() || this.core.session.user()?.id === r['createdByUserId']
+      this.core.session.isTenantAdmin() || this.core.session.user()?.id === r.createdBy
     );
   });
 
@@ -132,7 +132,7 @@ export class InventoryScanReport {
   });
 
   // Summary data loading
-  private readonly resource = rxResource<InventoryStockSummaryDto | null, { id: string }>({
+  private readonly resource = rxResource<InventoryStockReportDto | null, { id: string }>({
     params: () => ({ id: this.id() }),
     stream: ({ params }) => {
       const numId = Number(params.id);

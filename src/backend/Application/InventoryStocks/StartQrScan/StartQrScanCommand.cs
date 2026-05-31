@@ -64,12 +64,13 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
             INSERT INTO InventoryStockProductSnapshots
                 (InventoryStockId, ProductId, StoreId, StoreName, Kind,
                  Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
-                 MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose)
+                 MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose, ImageKey)
             SELECT
                 {scan.Id}, p.Id, p.StoreId, {store.Name}, {(int)SnapshotKind.Stock},
                 p.Code, p.CustomBarcode, p.ShortCode, p.CategoryId, COALESCE(c.Name, ''),
                 COALESCE(p.MetalType, 0), COALESCE(p.Purity, 0),
-                p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL
+                p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL,
+                (SELECT TOP 1 pi.[ImageKey] FROM ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
             FROM Products p
             LEFT JOIN Categories c ON c.Id = p.CategoryId
             WHERE p.StoreId = {request.StoreId}

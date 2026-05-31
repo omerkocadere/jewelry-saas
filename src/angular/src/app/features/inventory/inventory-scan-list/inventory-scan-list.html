@@ -174,7 +174,7 @@
                 </div>
               } @else {
                 <p-tag
-                  [value]="scan.createdByUserName!"
+                  [value]="scan.displayName!"
                   severity="warn"
                   [pt]="{ root: { class: 'whitespace-nowrap' } }"
                 />
@@ -182,9 +182,15 @@
             </td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
-            <td class="text-center text-green-600 font-medium">{{ scan.isOpen ? '-' : scan.foundCount }}</td>
-            <td class="text-center text-red-600 font-medium">{{ scan.isOpen ? '-' : scan.missingCount }}</td>
-            <td class="text-center text-orange-600 font-medium">{{ scan.isOpen ? '-' : scan.surplusCount }}</td>
+            <td class="text-center text-green-600 font-medium">
+              {{ scan.isOpen ? '-' : scan.foundCount }}
+            </td>
+            <td class="text-center text-red-600 font-medium">
+              {{ scan.isOpen ? '-' : scan.missingCount }}
+            </td>
+            <td class="text-center text-orange-600 font-medium">
+              {{ scan.isOpen ? '-' : scan.surplusCount }}
+            </td>
             <td
               class="text-center font-medium"
               [class.text-slate-500]="!scan.isOpen && scan.stateChangedCount > 0"

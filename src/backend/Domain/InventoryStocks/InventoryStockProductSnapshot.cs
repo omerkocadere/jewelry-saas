@@ -64,5 +64,13 @@ public class InventoryStockProductSnapshot
     /// </summary>
     public ProductState? StateAtClose { get; set; }
 
+    /// <summary>
+    /// ImageKey of the product's first display image at snapshot-write time.
+    /// Populated by all four insertion paths so the report can show thumbnails without
+    /// joining back to <c>ProductImages</c> on every page fetch.
+    /// Null for historical rows created before this column was added.
+    /// </summary>
+    public string? ImageKey { get; set; }
+
     public virtual InventoryStock? InventoryStock { get; set; }
 }
