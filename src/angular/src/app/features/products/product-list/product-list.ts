@@ -12,7 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   API_BASE_URL,
@@ -449,6 +455,12 @@ export class ProductList {
         }
       });
 
+    // Auto-init storeId filter for store-scoped roles (StoreStaff / StockOfficer)
+    const userStoreId = this.sessionStore.storeId();
+    if (userStoreId !== null) {
+      this.filterForm.controls.storeId.setValue(userStoreId, { emitEvent: false });
+    }
+
     this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
       const sold = DateRangeBinding.formatPair(f.soldAtRange);
       const created = DateRangeBinding.formatPair(f.createdAtRange);
@@ -479,6 +491,10 @@ export class ProductList {
         ...args,
       );
     });
+  }
+
+  canEditProduct(product: ProductSummaryDto): boolean {
+    return this.sessionStore.canEditProduct(product.storeId);
   }
 
   // ── Product form (create / edit) ───────────────────────────────

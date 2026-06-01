@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { SubscriptionsClient, UserProfileDto, UsersClient } from '@core/api/api-client';
 import { ImpersonationManager } from '@core/auth';
 import { AppRoles } from '@core/constants';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
@@ -16,7 +17,7 @@ import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { of } from 'rxjs';
+import { filter, of } from 'rxjs';
 import { ResetPasswordDialog } from './reset-password-dialog/reset-password-dialog';
 import { UserFormDialog } from './user-form-dialog/user-form-dialog';
 
@@ -55,6 +56,7 @@ export class UserManagement {
   private readonly confirmationHelper = inject(ConfirmDialogHelper);
   private readonly messageHelper = inject(ToastHelper);
   private readonly impersonationService = inject(ImpersonationManager);
+  private readonly lookupData = inject(LookupData);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -96,6 +98,9 @@ export class UserManagement {
       ...user,
       roleLabel: this.getRoleLabel(user.roles),
       roleSeverity: this.getRoleSeverity(user.roles),
+      storeName: user.storeId
+        ? (this.lookupData.getStoreById(user.storeId)?.name ?? '—')
+        : null,
     })),
   );
 
@@ -118,6 +123,14 @@ export class UserManagement {
   readonly usage = computed(() => {
     return this.usageResource.hasValue() ? this.usageResource.value() : undefined;
   });
+
+  constructor() {
+    // Reset selected user when dialog closes so re-opening the same user
+    // triggers a new signal emission (null → user) bypassing distinctUntilChanged.
+    toObservable(this.formDialogVisible)
+      .pipe(filter((v) => !v), takeUntilDestroyed())
+      .subscribe(() => this.selectedUser.set(null));
+  }
 
   openCreateDialog() {
     this.selectedUser.set(null);
@@ -146,13 +159,15 @@ export class UserManagement {
 
   getRoleSeverity(roles: string[]): PrimeNGTagSeverity {
     if (roles.includes(AppRoles.TenantAdmin)) return 'warn';
-    if (roles.includes(AppRoles.TenantStaff)) return 'success';
+    if (roles.includes(AppRoles.StockOfficer)) return 'success';
+    if (roles.includes(AppRoles.StoreStaff)) return 'info';
     return 'secondary';
   }
 
   getRoleLabel(roles: string[]): string {
     if (roles.includes(AppRoles.TenantAdmin)) return this.t('users.roleAdmin');
-    if (roles.includes(AppRoles.TenantStaff)) return this.t('users.roleStaff');
+    if (roles.includes(AppRoles.StockOfficer)) return this.t('users.roleStockOfficer');
+    if (roles.includes(AppRoles.StoreStaff)) return this.t('users.roleStoreStaff');
     return this.t('users.roleUnknown');
   }
 

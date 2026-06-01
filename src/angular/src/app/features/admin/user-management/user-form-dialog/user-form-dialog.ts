@@ -8,7 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   CreateUserCommand,
@@ -18,6 +18,7 @@ import {
   UsersClient,
 } from '@core/api/api-client';
 import { AppRoles } from '@core/constants';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
@@ -55,10 +56,11 @@ export class UserFormDialog {
   private readonly messageHelper = inject(ToastHelper);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
+  readonly lookupData = inject(LookupData);
 
   visible = model.required<boolean>();
   user = input<UserProfileDto | null>(null);
-  usage = input<UsageInfoDto | null>(null); // Usage prop from parent
+  usage = input<UsageInfoDto | null>(null);
   saved = output<void>();
 
   readonly loading = signal(false);
@@ -68,16 +70,17 @@ export class UserFormDialog {
   );
 
   readonly submitEnabled = computed(() => {
-    if (this.isEditMode()) return true; // Edit mode always allowed
+    if (this.isEditMode()) return true;
     const usageData = this.usage();
-    if (!usageData) return true; // Loading state - allow
+    if (!usageData) return true;
     return usageData.userCount < usageData.limits.seatCount;
   });
 
   readonly saveDisabled = computed(() => this.loading() || !this.submitEnabled());
 
   readonly roleOptions = computed(() => [
-    { label: this.t('users.roleStaff'), value: AppRoles.TenantStaff },
+    { label: this.t('users.roleStoreStaff'), value: AppRoles.StoreStaff },
+    { label: this.t('users.roleStockOfficer'), value: AppRoles.StockOfficer },
     { label: this.t('users.roleAdmin'), value: AppRoles.TenantAdmin },
   ]);
 
@@ -86,10 +89,35 @@ export class UserFormDialog {
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
     phoneNumber: [''],
-    role: [AppRoles.TenantStaff as string, Validators.required],
+    role: [AppRoles.StoreStaff as string, Validators.required],
+    storeId: [null as number | null],
+  });
+
+  private readonly currentRole = toSignal(this.userForm.controls.role.valueChanges, {
+    initialValue: AppRoles.StoreStaff,
+  });
+
+  /** True when the selected role requires a store assignment. */
+  readonly isStoreScoped = computed(() => {
+    const role = this.currentRole();
+    return role === AppRoles.StoreStaff || role === AppRoles.StockOfficer;
   });
 
   constructor() {
+    // Toggle storeId required validator when role changes
+    this.userForm.controls.role.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((role) => {
+        const storeCtrl = this.userForm.controls.storeId;
+        if (role === AppRoles.StoreStaff || role === AppRoles.StockOfficer) {
+          storeCtrl.setValidators([Validators.required]);
+        } else {
+          storeCtrl.clearValidators();
+          storeCtrl.setValue(null);
+        }
+        storeCtrl.updateValueAndValidity();
+      });
+
     // Sync user data to form (signal → form)
     toObservable(this.user)
       .pipe(
@@ -103,10 +131,11 @@ export class UserFormDialog {
             firstName: userData.firstName,
             lastName: userData.lastName,
             phoneNumber: userData.phoneNumber ?? undefined,
-            role: userData.roles[0] ?? AppRoles.TenantStaff,
+            role: userData.roles[0] ?? AppRoles.StoreStaff,
+            storeId: (userData.storeId as number | null) ?? null,
           });
         } else {
-          this.userForm.reset({ role: AppRoles.TenantStaff });
+          this.userForm.reset({ role: AppRoles.StoreStaff, storeId: null });
         }
       });
   }
@@ -132,7 +161,11 @@ export class UserFormDialog {
 
     if (this.isEditMode()) {
       const userId = this.user()!.id.toString();
-      const command: UpdateUserCommand = { ...formValue, userId: userId };
+      const command: UpdateUserCommand = {
+        ...formValue,
+        userId,
+        storeId: formValue.storeId ?? null,
+      };
 
       this.api
         .updateUser(userId, command)
@@ -141,7 +174,8 @@ export class UserFormDialog {
     } else {
       const command: CreateUserCommand = {
         ...formValue,
-        password: 'Temp123!', // temporary password
+        password: 'Temp123!',
+        storeId: formValue.storeId ?? null,
       };
 
       this.api

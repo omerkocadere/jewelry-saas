@@ -54,6 +54,7 @@
         <th scope="col">{{ t('users.columnEmail') }}</th>
         <th scope="col">{{ t('users.columnPhone') }}</th>
         <th scope="col">{{ t('users.columnRole') }}</th>
+        <th scope="col">{{ t('users.columnStore') }}</th>
         <th scope="col" style="width: 10rem" class="text-center">{{ t('common.actions') }}</th>
       </tr>
     </ng-template>
@@ -66,14 +67,16 @@
         <td>
           <p-tag [value]="user.roleLabel" [severity]="user.roleSeverity" />
         </td>
+        <td>{{ user.storeName ?? '—' }}</td>
         <td>
           <div class="flex gap-2">
             <!-- Login As button (SuperAdmin only) -->
             @if (sessionStore.isSuperAdmin()) {
               <p-button
                 icon="pi pi-sign-in"
-                [rounded]="true"
+                size="small"
                 [text]="true"
+                [raised]="true"
                 severity="success"
                 (onClick)="loginAs(user)"
                 pTooltip="{{ t('users.loginAs') }}"
@@ -81,24 +84,27 @@
             }
             <p-button
               icon="pi pi-pencil"
-              [rounded]="true"
+              size="small"
               [text]="true"
+              [raised]="true"
               severity="info"
               (onClick)="openEditDialog(user)"
               pTooltip="{{ t('users.editTooltip') }}"
             />
             <p-button
               icon="pi pi-key"
-              [rounded]="true"
+              size="small"
               [text]="true"
+              [raised]="true"
               severity="warn"
               (onClick)="openResetPasswordDialog(user)"
               pTooltip="{{ t('users.resetPasswordTooltip') }}"
             />
             <p-button
               icon="pi pi-trash"
-              [rounded]="true"
+              size="small"
               [text]="true"
+              [raised]="true"
               severity="danger"
               (onClick)="deleteUser(user)"
               pTooltip="{{ t('users.deleteTooltip') }}"
@@ -109,7 +115,7 @@
     </ng-template>
     <ng-template #emptymessage>
       <tr>
-        <td colspan="6" class="text-center py-8 text-gray-500">{{ t('users.emptyMessage') }}</td>
+        <td colspan="7" class="text-center py-8 text-gray-500">{{ t('users.emptyMessage') }}</td>
       </tr>
     </ng-template>
   </p-table>

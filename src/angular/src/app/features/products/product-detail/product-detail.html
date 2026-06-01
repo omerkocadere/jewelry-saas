@@ -450,7 +450,7 @@
               </div>
 
               <!-- Sell / Make Available actions — admin only -->
-              @if (showAdminFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
+              @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
                 @if (p.state === 'Active') {
                   <p-button
                     [label]="t('productDetail.markAsSold')"

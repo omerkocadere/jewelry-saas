@@ -238,7 +238,9 @@ export class ProductDetail {
     if (!p) return 'error';
 
     if (p.state === 'Draft') {
-      return !!p.isOwner && this.session.isTenantAdmin() ? 'draft-editable' : 'draft-readonly';
+      return !!p.isOwner && this.session.canEditProduct(p.storeId)
+        ? 'draft-editable'
+        : 'draft-readonly';
     }
 
     return 'active';
@@ -246,7 +248,12 @@ export class ProductDetail {
 
   // Derived State (Computed)
   readonly showAdminFeatures = computed(
-    () => !!this.product()?.isOwner && this.session.isTenantAdmin(),
+    () => !!this.product()?.isOwner && this.session.canEditProduct(this.product()?.storeId),
+  );
+
+  /** Whether the current user can mark this product as sold / available. */
+  readonly showMarkSoldFeatures = computed(
+    () => !!this.product()?.isOwner && this.session.canMarkSold(this.product()?.storeId),
   );
   readonly showSaleInfo = computed(
     () => this.product()?.state === 'Sold' && this.session.isAnyAdmin(),

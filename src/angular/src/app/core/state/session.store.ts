@@ -67,9 +67,46 @@ export class SessionStore {
    */
   readonly isTenantAdmin = computed(() => this.#roles().includes(AppRoles.TenantAdmin));
   readonly isSuperAdmin = computed(() => this.#roles().includes(AppRoles.SuperAdmin));
+  readonly isStoreStaff = computed(() => this.#roles().includes(AppRoles.StoreStaff));
+  readonly isStockOfficer = computed(() => this.#roles().includes(AppRoles.StockOfficer));
 
-  /** True when the user is TenantAdmin or SuperAdmin — used for admin-only UI guards. */
+  /** True for TenantAdmin or SuperAdmin — used for admin-only UI guards. */
   readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());
+
+  /**
+   * True for roles that can create/edit/delete products (TenantAdmin = all stores, StockOfficer = own store).
+   * Use this for coarse role-level guards; use canEditProduct() when a specific store check is needed.
+   */
+  readonly canEditProducts = computed(() => this.isTenantAdmin() || this.isStockOfficer());
+
+  /**
+   * Whether the current user can edit/delete a specific product.
+   * - TenantAdmin: always true
+   * - StockOfficer: true only for products belonging to their own store
+   * - StoreStaff / unauthenticated: always false
+   */
+  canEditProduct(productStoreId: number | undefined): boolean {
+    return this.isTenantAdmin() || (this.isStockOfficer() && productStoreId === this.storeId());
+  }
+
+  /**
+   * Whether the current user can mark a specific product as sold or available.
+   * All three tenant roles can do this, but store-scoped roles only for their own store.
+   * - TenantAdmin: always true
+   * - StockOfficer / StoreStaff: true only for products belonging to their own store
+   */
+  canMarkSold(productStoreId: number | undefined): boolean {
+    return (
+      this.isTenantAdmin() ||
+      ((this.isStockOfficer() || this.isStoreStaff()) && productStoreId === this.storeId())
+    );
+  }
+
+  /**
+   * Store assignment for store-scoped roles (StoreStaff, StockOfficer).
+   * Null for TenantAdmin, SuperAdmin, and unauthenticated users.
+   */
+  readonly storeId = computed(() => (this.#user()?.['storeId'] as number | null) ?? null);
 
   /**
    * True when the current session is an impersonation (SuperAdmin acting as this user).
