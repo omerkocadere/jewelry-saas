@@ -1240,6 +1240,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L);
 
+                    b.Property<int?>("StoreId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TenantId")
                         .HasColumnType("int");
 
@@ -1262,6 +1265,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "StoreId")
+                        .HasFilter("[StoreId] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });

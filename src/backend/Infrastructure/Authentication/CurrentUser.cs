@@ -26,5 +26,11 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 
     public bool IsSuperAdmin => httpContextAccessor.HttpContext?.User.IsSuperAdmin() ?? false;
 
+    public bool IsStoreStaff => httpContextAccessor.HttpContext?.User.IsStoreStaff() ?? false;
+
+    public bool IsStockOfficer => httpContextAccessor.HttpContext?.User.IsStockOfficer() ?? false;
+
+    public int? StoreId => httpContextAccessor.HttpContext?.User.GetStoreId();
+
     public int? ImpersonatorId => httpContextAccessor.HttpContext?.User.GetImpersonatorId();
 }

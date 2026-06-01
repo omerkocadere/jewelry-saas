@@ -284,5 +284,13 @@
   "Export.LastModified": "Son Güncelleme",
   "Export.LastModifiedBy": "Son Güncelleyen",
   "Export.Yes": "Evet",
-  "Export.No": "Hayır"
+  "Export.No": "Hayır",
+
+  "Product.StoreScoped.Forbidden": "Bu ürün üzerinde işlem yapma yetkiniz yok. Yalnızca kendi mağazanızdaki ürünleri düzenleyebilirsiniz.",
+
+  "Role.TenantAdmin": "Yönetici",
+  "Role.StoreStaff": "Mağaza Personeli",
+  "Role.StockOfficer": "Stok Sorumlusu",
+
+  "Validation.User.StoreId.Required": "Bu rol için bir mağaza seçilmesi zorunludur."
 }

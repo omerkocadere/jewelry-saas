@@ -33,4 +33,9 @@ public sealed record UserProfileDto
     /// </summary>
     public string? PreferredLanguage { get; init; }
 
+    /// <summary>
+    /// Store assignment for store-scoped roles (StoreStaff, StockOfficer).
+    /// Null for TenantAdmin and SuperAdmin.
+    /// </summary>
+    public int? StoreId { get; init; }
 }

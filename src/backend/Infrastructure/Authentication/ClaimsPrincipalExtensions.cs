@@ -7,6 +7,9 @@ public static class ClaimsPrincipalExtensions
     // Custom claim type for tenant ID.
     public const string TenantIdClaimType = "tenant_id";
 
+    // Custom claim type for store ID (StoreStaff / StockOfficer roles only).
+    public const string StoreIdClaimType = "store_id";
+
     // Custom claim type for impersonator ID (SuperAdmin impersonating a user).
     public const string ImpersonatorIdClaimType = "impersonator_id";
 
@@ -50,6 +53,20 @@ public static class ClaimsPrincipalExtensions
         public bool IsSuperAdmin() => user.IsInRole(Roles.SuperAdmin);
 
         public bool IsTenantAdmin() => user.IsInRole(Roles.TenantAdmin);
+
+        public bool IsStoreStaff() => user.IsInRole(Roles.StoreStaff);
+
+        public bool IsStockOfficer() => user.IsInRole(Roles.StockOfficer);
+
+        /// <summary>
+        /// Gets the store ID from the user's claims.
+        /// Returns null for TenantAdmin and SuperAdmin (no store restriction).
+        /// </summary>
+        public int? GetStoreId()
+        {
+            var claim = user.FindFirstValue(StoreIdClaimType);
+            return claim is not null && int.TryParse(claim, out var id) ? id : null;
+        }
 
         /// <summary>
         /// Gets the impersonator ID if this session is an impersonation.

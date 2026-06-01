@@ -18,22 +18,19 @@ public static class Roles
     public const string TenantAdmin = "TenantAdmin";
 
     /// <summary>
-    /// Default role for registered users within a tenant.
+    /// Store-bound role: can view products within their assigned store.
+    /// Cannot create, update, or delete products.
     /// </summary>
-    public const string TenantStaff = "TenantStaff";
+    public const string StoreStaff = "StoreStaff";
 
-    // ============================================================
-    // Phase 2: Tenant-Scoped Roles (Future Implementation)
-    // ============================================================
-    // These roles will be implemented with a UserTenantRole junction table
-    // to support per-tenant role assignments.
-    //
-    // public const string TenantOwner = "TenantOwner";
-    // public const string TenantManager = "TenantManager";
-    // public const string TenantStaff = "TenantStaff";
+    /// <summary>
+    /// Store-bound role: can view, create, and delete products within their assigned store.
+    /// Cannot touch products belonging to a different store.
+    /// </summary>
+    public const string StockOfficer = "StockOfficer";
 
     /// <summary>
     /// All available system roles.
     /// </summary>
-    public static readonly string[] AllRoles = [SuperAdmin, TenantAdmin, TenantStaff];
+    public static readonly string[] AllRoles = [SuperAdmin, TenantAdmin, StoreStaff, StockOfficer];
 }

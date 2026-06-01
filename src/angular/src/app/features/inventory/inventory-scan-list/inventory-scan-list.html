@@ -117,8 +117,8 @@
             <th scope="col">{{ t('inventory.scan.filters.scanType') }}</th>
             <th scope="col">{{ t('inventory.col.store') }}</th>
             <th scope="col">{{ t('inventory.scan.filters.scannedBy') }}</th>
-            <th scope="col" class="text-center">{{ t('inventory.col.stockAtCount') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.report.totalScanned') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.stockAtCount') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.found') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.missing') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.surplus') }}</th>
@@ -162,26 +162,18 @@
             </td>
             <td>{{ scan.storeName }}</td>
             <td>
-              @if (scan.scanType === 'QrCode') {
-                <div class="flex flex-wrap gap-1">
-                  @for (p of scan.participants; track p.userId) {
-                    <p-tag
-                      [value]="p.displayName"
-                      severity="warn"
-                      [pt]="{ root: { class: 'whitespace-nowrap' } }"
-                    />
-                  }
-                </div>
-              } @else {
-                <p-tag
-                  [value]="scan.displayName!"
-                  severity="warn"
-                  [pt]="{ root: { class: 'whitespace-nowrap' } }"
-                />
-              }
+              <div class="flex flex-wrap gap-1">
+                @for (p of scan.participants; track p.userId) {
+                  <p-tag
+                    [value]="p.displayName"
+                    severity="warn"
+                    [pt]="{ root: { class: 'whitespace-nowrap' } }"
+                  />
+                }
+              </div>
             </td>
-            <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
+            <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
             <td class="text-center text-green-600 font-medium">
               {{ scan.isOpen ? '-' : scan.foundCount }}
             </td>

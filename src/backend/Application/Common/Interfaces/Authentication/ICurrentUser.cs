@@ -16,6 +16,8 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
     bool IsTenantAdmin { get; }
     bool IsSuperAdmin { get; }
+    bool IsStoreStaff { get; }
+    bool IsStockOfficer { get; }
     bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
     /// <summary>
@@ -23,6 +25,12 @@ public interface ICurrentUser
     /// Null for SuperAdmin users who don't belong to a specific tenant.
     /// </summary>
     int? TenantId { get; }
+
+    /// <summary>
+    /// The store this user is bound to.
+    /// Only set for StoreStaff and StockOfficer roles. Null for TenantAdmin and SuperAdmin.
+    /// </summary>
+    int? StoreId { get; }
 
     /// <summary>
     /// The impersonator's user ID if this is an impersonated session; otherwise null.

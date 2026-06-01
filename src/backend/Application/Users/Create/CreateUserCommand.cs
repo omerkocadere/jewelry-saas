@@ -8,7 +8,8 @@ public sealed record CreateUserCommand(
     string FirstName,
     string LastName,
     string? PhoneNumber,
-    string Role
+    string Role,
+    int? StoreId
 ) : ICommand<int>;
 
 public sealed class CreateUserCommandHandler(
@@ -32,14 +33,19 @@ public sealed class CreateUserCommandHandler(
             }
         }
 
-        // Create user using UserManager
+        // Create user using UserManager.
+        // Force StoreId to null for TenantAdmin — tenant-wide role must never be store-scoped
+        // even if the client sent a storeId value (defense-in-depth).
+        var storeId = request.Role == Roles.TenantAdmin ? null : request.StoreId;
+
         var createResult = await userManager.CreateUserAsync(
             request.Email,
             request.Password,
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
-            currentUser.TenantId
+            currentUser.TenantId,
+            storeId: storeId
         );
 
         if (createResult.IsFailure)

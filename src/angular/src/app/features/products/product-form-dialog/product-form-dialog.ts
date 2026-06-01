@@ -626,9 +626,15 @@ export class ProductFormDialog {
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         if (!this.isEditMode()) {
-          const defaultId = this.defaultStoreId();
-          if (defaultId && !this.productForm.controls.storeId.value) {
-            this.productForm.controls.storeId.setValue(defaultId);
+          if (this.sessionStore.isStockOfficer()) {
+            this.productForm.controls.storeId.setValue(this.sessionStore.storeId());
+            this.productForm.controls.storeId.disable();
+          } else {
+            this.productForm.controls.storeId.enable();
+            const defaultId = this.defaultStoreId();
+            if (defaultId && !this.productForm.controls.storeId.value) {
+              this.productForm.controls.storeId.setValue(defaultId);
+            }
           }
           return;
         }
@@ -721,6 +727,7 @@ export class ProductFormDialog {
     this.imageUpload()?.reset();
     this.isSaving.set(false);
     this.resetUploadState();
+    this.productForm.controls.storeId.enable({ emitEvent: false });
     this.productForm.reset({
       state: 'Draft' as ProductState,
       pricingMode: 'GramBased' as PricingMode,

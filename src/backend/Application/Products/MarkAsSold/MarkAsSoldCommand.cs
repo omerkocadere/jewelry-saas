@@ -45,6 +45,12 @@ internal sealed partial class MarkAsSoldCommandHandler(
             return Result.Failure(ProductErrors.NotFound(request.Id));
         }
 
+        // Store-scoped roles may only mark their own store's products sold.
+        if ((currentUser.IsStoreStaff || currentUser.IsStockOfficer) && product.StoreId != currentUser.StoreId)
+        {
+            return Result.Failure(ProductErrors.StoreForbidden);
+        }
+
         // Idempotent: already sold — treat as success.
         if (product.State == ProductState.Sold)
             return Result.Success();

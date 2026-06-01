@@ -284,5 +284,13 @@
   "Export.LastModified": "Zuletzt geändert",
   "Export.LastModifiedBy": "Zuletzt geändert von",
   "Export.Yes": "Ja",
-  "Export.No": "Nein"
+  "Export.No": "Nein",
+
+  "Product.StoreScoped.Forbidden": "Sie haben keine Berechtigung, dieses Produkt zu bearbeiten. Sie können nur Produkte in Ihrem eigenen Geschäft verwalten.",
+
+  "Role.TenantAdmin": "Verwalter",
+  "Role.StoreStaff": "Mitarbeiter",
+  "Role.StockOfficer": "Lagerist",
+
+  "Validation.User.StoreId.Required": "Für diese Rolle muss ein Geschäft ausgewählt werden."
 }

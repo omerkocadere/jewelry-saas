@@ -20,8 +20,11 @@ public sealed record DeleteProductCommand(int Id) : ICommand, ITenantScoped, ICa
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
-internal sealed class DeleteProductCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<DeleteProductCommand>
+internal sealed class DeleteProductCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : ICommandHandler<DeleteProductCommand>
 {
     public async Task<Result> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
     {
@@ -31,6 +34,10 @@ internal sealed class DeleteProductCommandHandler(IApplicationDbContext context,
         {
             return Result.Failure(ProductErrors.NotFound(request.Id));
         }
+
+        // StockOfficer can only delete products in their own store.
+        if (currentUser.IsStockOfficer && product.StoreId != currentUser.StoreId)
+            return Result.Failure(ProductErrors.StoreForbidden);
 
         // Move to trash (Deleted state) - NOT yet soft deleted
         // IsDeleted remains false so user can restore within 30 days

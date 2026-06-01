@@ -7,6 +7,11 @@ public static class SecurityExtensions
     public const string SuperAdminPolicy = "SuperAdminOnly";
     public const string TenantAdminPolicy = "TenantAdminOnly";
     public const string TenantAdminOrSuperAdminPolicy = "TenantAdminOrSuperAdmin";
+    public const string TenantAdminOrStockOfficerPolicy = "TenantAdminOrStockOfficer";
+
+    /// <summary>Any authenticated tenant-level role (TenantAdmin, StockOfficer, StoreStaff). Use for actions
+    /// all store personnel can perform; enforce ownership in the handler for store-scoped roles.</summary>
+    public const string AnyTenantRolePolicy = "AnyTenantRole";
 
     /// <summary>Rate limiter policy name for the login endpoint.</summary>
     public const string LoginRateLimitPolicy = "login";
@@ -18,9 +23,14 @@ public static class SecurityExtensions
             .AddAuthorizationBuilder()
             .AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin))
             .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin))
+            .AddPolicy(TenantAdminOrSuperAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin))
             .AddPolicy(
-                TenantAdminOrSuperAdminPolicy,
-                policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin)
+                TenantAdminOrStockOfficerPolicy,
+                policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer)
+            )
+            .AddPolicy(
+                AnyTenantRolePolicy,
+                policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer, Roles.StoreStaff)
             );
 
         // Rate limiting — protects the login endpoint against brute-force attacks.

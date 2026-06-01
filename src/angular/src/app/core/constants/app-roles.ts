@@ -6,7 +6,8 @@
 export const AppRoles = {
   SuperAdmin: 'SuperAdmin',
   TenantAdmin: 'TenantAdmin',
-  TenantStaff: 'TenantStaff',
+  StoreStaff: 'StoreStaff',
+  StockOfficer: 'StockOfficer',
 } as const;
 
 /** Union type of all valid role name values. */

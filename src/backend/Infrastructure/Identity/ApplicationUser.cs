@@ -33,6 +33,12 @@ public class ApplicationUser : IdentityUser<int>, IUser, IMayBelongToTenant, ISo
     public int? TenantId { get; set; }
     public virtual Tenant? Tenant { get; set; }
 
+    /// <summary>
+    /// The store this user is bound to. Only applies to StoreStaff and StockOfficer roles.
+    /// Null for TenantAdmin (tenant-wide access) and SuperAdmin.
+    /// </summary>
+    public int? StoreId { get; set; }
+
     // ============================================================
     // Navigation properties for roles (to avoid N+1 queries)
     // ============================================================

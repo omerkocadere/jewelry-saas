@@ -21,7 +21,7 @@ public sealed record MarkAsAvailableCommand(int Id) : ICommand, ITenantScoped, I
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
-internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext context)
+internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<MarkAsAvailableCommand>
 {
     public async Task<Result> Handle(MarkAsAvailableCommand request, CancellationToken cancellationToken)
@@ -31,6 +31,12 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
         if (product is null)
         {
             return Result.Failure(ProductErrors.NotFound(request.Id));
+        }
+
+        // Store-scoped roles may only revert their own store's products.
+        if ((currentUser.IsStoreStaff || currentUser.IsStockOfficer) && product.StoreId != currentUser.StoreId)
+        {
+            return Result.Failure(ProductErrors.StoreForbidden);
         }
 
         // Idempotent: already active — treat as success.

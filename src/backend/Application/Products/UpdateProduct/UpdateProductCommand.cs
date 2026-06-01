@@ -134,6 +134,10 @@ internal sealed class UpdateProductCommandHandler(
         if (product is null)
             return Result.Failure(ProductErrors.NotFound(request.Id));
 
+        // StockOfficer can only modify products in their own store.
+        if (currentUser.IsStockOfficer && product.StoreId != currentUser.StoreId)
+            return Result.Failure(ProductErrors.StoreForbidden);
+
         // ── 2. Load lookups (fail fast before any mutating work) ───────────────
         var category = await context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
         if (category is null)

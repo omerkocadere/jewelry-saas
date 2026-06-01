@@ -53,7 +53,7 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
@@ -62,13 +62,13 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         groupBuilder
             .MapDelete(DeleteProduct, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         // Trash endpoints
         groupBuilder
@@ -122,26 +122,26 @@ public class Products : IEndpointGroup
         groupBuilder
             .MapPost(GenerateLabels, "labels")
             .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         groupBuilder
             .MapPost(GenerateZplLabels, "labels/zpl")
             .Produces<string>(StatusCodes.Status200OK, ApplicationZpl)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         // State transition endpoints
         groupBuilder
             .MapPatch(MarkAsSold, "{id:int}/sold")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
         groupBuilder
             .MapPatch(MarkAsAvailable, "{id:int}/available")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
     }
 
     [EndpointSummary("Scan barcode — unified ShortCode + CustomBarcode lookup")]

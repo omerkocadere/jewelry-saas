@@ -55,6 +55,7 @@ public sealed class GetUsersByTenantQueryHandler(
                     FullName = $"{user.FirstName} {user.LastName}".Trim(),
                     PhoneNumber = user.PhoneNumber,
                     Roles = [.. roles],
+                    StoreId = user.StoreId,
                 };
             })
             .ToList();

@@ -77,7 +77,8 @@ export class PlatformUserManagement implements OnInit {
   readonly roleFilterOptions = computed(() => [
     { label: this.t('platformUsers.roleSuperAdmin'), value: AppRoles.SuperAdmin },
     { label: this.t('platformUsers.roleAdmin'), value: AppRoles.TenantAdmin },
-    { label: this.t('platformUsers.roleStaff'), value: AppRoles.TenantStaff },
+    { label: this.t('platformUsers.roleStoreStaff'), value: AppRoles.StoreStaff },
+    { label: this.t('platformUsers.roleStockOfficer'), value: AppRoles.StockOfficer },
   ]);
 
   readonly enrichedUsers = computed<EnrichedUser[]>(() =>
@@ -146,14 +147,16 @@ export class PlatformUserManagement implements OnInit {
   private getRoleSeverity(roles: string[]): PrimeNGTagSeverity {
     if (roles.includes(AppRoles.SuperAdmin)) return 'danger';
     if (roles.includes(AppRoles.TenantAdmin)) return 'warn';
-    if (roles.includes(AppRoles.TenantStaff)) return 'success';
+    if (roles.includes(AppRoles.StockOfficer)) return 'success';
+    if (roles.includes(AppRoles.StoreStaff)) return 'info';
     return 'secondary';
   }
 
   private getRoleLabel(roles: string[]): string {
     if (roles.includes(AppRoles.SuperAdmin)) return this.t('platformUsers.roleSuperAdmin');
     if (roles.includes(AppRoles.TenantAdmin)) return this.t('platformUsers.roleAdmin');
-    if (roles.includes(AppRoles.TenantStaff)) return this.t('platformUsers.roleStaff');
+    if (roles.includes(AppRoles.StockOfficer)) return this.t('platformUsers.roleStockOfficer');
+    if (roles.includes(AppRoles.StoreStaff)) return this.t('platformUsers.roleStoreStaff');
     return roles[0] ?? '—';
   }
 }

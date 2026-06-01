@@ -44,7 +44,8 @@ internal sealed partial class UserManagerService(
         string firstName = "",
         string lastName = "",
         string? phoneNumber = null,
-        int? tenantId = null
+        int? tenantId = null,
+        int? storeId = null
     )
     {
         var user = new ApplicationUser
@@ -55,6 +56,7 @@ internal sealed partial class UserManagerService(
             LastName = lastName,
             PhoneNumber = phoneNumber,
             TenantId = tenantId, // null for SuperAdmin users; must not be coerced to 0
+            StoreId = storeId, // null for TenantAdmin; set for StoreStaff / StockOfficer
         };
 
         if (await IsEmailTakenAsync(email))
@@ -100,6 +102,17 @@ internal sealed partial class UserManagerService(
         }
 
         return Result.Success();
+    }
+
+    public async Task<Result> SetUserStoreAsync(IUser user, int? storeId)
+    {
+        if (user is not ApplicationUser appUser)
+            return Result.Failure(UserErrors.InvalidUserType);
+
+        appUser.StoreId = storeId;
+        var result = await userManager.UpdateAsync(appUser);
+
+        return result.Succeeded ? Result.Success() : Result.Failure(ConvertIdentityErrors(result.Errors));
     }
 
     public async Task<Result> AddToRoleAsync(int userId, string role)

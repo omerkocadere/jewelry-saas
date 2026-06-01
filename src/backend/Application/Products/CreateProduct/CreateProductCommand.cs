@@ -115,7 +115,14 @@ internal sealed partial class CreateProductCommandHandler(
         if (category is null)
             return Result.Failure<int>(ProductErrors.CategoryNotFound);
 
-        var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
+        // StockOfficer can only create products in their own store; ignore any client-provided StoreId.
+        // Guard against stale cookies where the StockOfficer role claim is present but store_id is missing.
+        if (currentUser.IsStockOfficer && !currentUser.StoreId.HasValue)
+            return Result.Failure<int>(ProductErrors.StoreForbidden);
+
+        var effectiveStoreId = currentUser.IsStockOfficer ? currentUser.StoreId!.Value : request.StoreId;
+
+        var storeExists = await context.Stores.AnyAsync(s => s.Id == effectiveStoreId, cancellationToken);
         if (!storeExists)
             return Result.Failure<int>(ProductErrors.CreateStoreNotFound);
 
@@ -165,6 +172,7 @@ internal sealed partial class CreateProductCommandHandler(
         // to guarantee mode-correct nulling and prevent implicit Mapster behaviour changes.
         var product = request.Adapt<Product>();
         product.Code = code;
+        product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
         product.CustomBarcode = normalizedBarcode;
         product.MeasurementValue = measurementResult.Value;
         product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();

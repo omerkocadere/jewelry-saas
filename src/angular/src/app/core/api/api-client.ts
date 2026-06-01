@@ -7895,6 +7895,7 @@ export interface CreateUserCommand {
     lastName: string;
     phoneNumber: string | null;
     role: string;
+    storeId: number | null;
 
     [key: string]: any;
 }
@@ -8786,6 +8787,7 @@ export interface UpdateUserCommand {
     phoneNumber: string | null;
     email: string;
     role: string;
+    storeId: number | null;
 
     [key: string]: any;
 }
@@ -8830,6 +8832,7 @@ export interface UserProfileDto {
     isImpersonating: boolean;
     impersonatorName?: string | null;
     preferredLanguage?: string | null;
+    storeId?: number | null;
 
     [key: string]: any;
 }
