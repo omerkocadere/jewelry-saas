@@ -1,5 +1,14 @@
 import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, input, LOCALE_ID, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,8 +16,8 @@ import {
   API_BASE_URL,
   InventoryProductDto,
   InventoryScanProductType,
-  InventoryStocksClient,
   InventoryStockReportDto,
+  InventoryStocksClient,
   MetalType,
   ParticipantSummaryDto,
   ProductState,
@@ -27,9 +36,11 @@ import {
 } from '@features/products/product-list/product-helpers';
 import { FilterPanel, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
 import { AvatarModule } from 'primeng/avatar';
+import { AvatarGroupModule } from 'primeng/avatargroup';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DrawerModule } from 'primeng/drawer';
+import { PopoverModule } from 'primeng/popover';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -39,7 +50,11 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
-import { applyParticipantJoined, applyQrScanItem, formatRelativeTime } from '../inventory-sse.utils';
+import {
+  applyParticipantJoined,
+  applyQrScanItem,
+  formatRelativeTime,
+} from '../inventory-sse.utils';
 
 type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
 
@@ -53,8 +68,10 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     SummaryCard,
     ProductDetail,
     AvatarModule,
+    AvatarGroupModule,
     ButtonModule,
     DrawerModule,
+    PopoverModule,
     InputTextModule,
     MessageModule,
     ReactiveFormsModule,
@@ -106,9 +123,7 @@ export class InventoryScanReport {
   readonly canManage = computed(() => {
     const r = this.report();
     if (!r) return false;
-    return (
-      this.core.session.isTenantAdmin() || this.core.session.user()?.id === r.createdBy
-    );
+    return this.core.session.isTenantAdmin() || this.core.session.user()?.id === r.createdBy;
   });
 
   // Metal type filter options (localized)
@@ -277,12 +292,14 @@ export class InventoryScanReport {
     ];
   });
 
-  // Progress percentage for active QR scans (liveData.scannedUniqueProducts / stockAtCount)
+  // Progress percentage for active QR scans (scannedUniqueProducts / totalProducts)
   readonly progressPercent = computed(() => {
     const r = this.report();
-    if (!r || r.stockAtCount === 0) return 0;
+    if (!r) return 0;
     const scanned = this.liveData()?.scannedUniqueProducts ?? r.tagsScanned;
-    return Math.min(100, Math.round((scanned / r.stockAtCount) * 100));
+    const total = this.liveData()?.totalProducts ?? r.stockAtCount;
+    if (!total) return 0;
+    return Math.min(100, Math.round((scanned / total) * 100));
   });
 
   // Participants — live when SSE is active, fallback to resource data
@@ -290,7 +307,15 @@ export class InventoryScanReport {
     () => this.liveData()?.participants ?? this.report()?.participants ?? [],
   );
 
+  private readonly MAX_VISIBLE_AVATARS = 4;
 
+  protected readonly participantAvatars = computed(() =>
+    this.participants().slice(0, this.MAX_VISIBLE_AVATARS),
+  );
+
+  protected readonly hiddenParticipantsCount = computed(() =>
+    Math.max(0, this.participants().length - this.MAX_VISIBLE_AVATARS),
+  );
 
   selectCategory(category: InventoryScanProductType): void {
     this.activeScanType.set(category);

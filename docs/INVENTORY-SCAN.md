@@ -113,7 +113,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 
 | Field                        | Meaning                                                                                                                                                                          |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StockAtCount`               | Active products in the snapshot at scan-open (`Products.State = Active`)                                                                                                         |
+| `StockAtCount`               | Active products in the snapshot at scan-open (`Products.State = Active`). **Always `0` for QR scans** — QR flow takes no opening snapshot; use `QrScanLiveDto.TotalProducts` (SSE `initial-state`) for QR progress display. |
 | `TagsScanned`                | Total `InventoryStockDetails` rows for the scan (RFID: all rows since unresolvable EPCs are discarded by INNER JOIN before insert; QR: same — ProductId is always set on insert) |
 | `FoundCount`                 | Snapshot rows with `Kind = Stock` whose `ProductId` was scanned, **excluding** state-changed rows                                                                                |
 | `MissingCount`               | Snapshot rows with `Kind = Stock` whose `ProductId` was **not** scanned, **excluding** state-changed rows                                                                        |
@@ -365,7 +365,7 @@ top of the page:
   (`BarcodeScanner.pause()`) to prevent keystroke interception. User types the physical label's
   `ProductCode`; submits with Enter or "Onayla". Sends `codeType = ProductCode`. Dialog close
   resumes the scanner (`BarcodeScanner.resume()`).
-- Shows progress bar (`ScannedUniqueProducts / TotalProducts`), live participants
+- Shows progress bar (`ScannedUniqueProducts / TotalProducts`) — `TotalProducts` comes from `QrScanLiveDto.TotalProducts` in the SSE `initial-state` event (`liveData()?.totalProducts`), **not** from `stockAtCount` on the REST DTO (which is always `0` for QR scans). The `progressPercent` computed and the progress label template both fall back to `r.stockAtCount` only for closed/historical scans when no SSE connection is active. Live participants
   panel, and a recent-items feed (prepended from `scan-item` SSE events).
 - "Bitir" button (finalize) and "İptal Et" button visible only to TenantAdmin or
   scan owner.
@@ -406,6 +406,18 @@ Each `EventSource` connection subscribes a new `Channel` reader:
 | `initial-state`  | Full `QrScanLiveDto` JSON              | On first connect — gives the client the current state |
 | `scan-item`      | `QrScanItemDto` + `isDuplicate: bool`  | After each successful `RegisterQrScanItemCommand`     |
 | `status-changed` | `{ "status": "Closed" \| "Canceled" }` | After finalize, cancel, or auto-cancel timeout        |
+
+**`QrScanLiveDto` fields (initial-state payload):**
+
+| Field                  | Type                      | Description                                                                               |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| `storeName`            | `string`                  | Display name of the scanned store                                                         |
+| `createdBy`            | `int?`                    | UserId of the scan creator                                                                |
+| `status`               | `InventoryStockStatus?`   | Current scan status (`Open`, `Closed`, `Canceled`)                                        |
+| `totalProducts`        | `int`                     | Active products in the store at scan-open (Stock-kind snapshot rows). This is the denominator for QR progress — **`StockAtCount` on the REST DTO is always `0` for QR scans.** |
+| `scannedUniqueProducts`| `int`                     | Distinct products scanned so far                                                          |
+| `participants`         | `ParticipantSummaryDto[]` | Each active participant with `scansCount` and `lastScanAt`                                |
+| `recentItems`          | `QrScanItemDto[]`         | Last N scanned items (most recent first)                                                  |
 
 #### Client counter updates (no round-trip)
 
