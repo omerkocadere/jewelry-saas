@@ -27,8 +27,15 @@ public interface IUserManager
         string firstName = "",
         string lastName = "",
         string? phoneNumber = null,
-        int? tenantId = null
+        int? tenantId = null,
+        int? storeId = null
     );
+
+    /// <summary>
+    /// Set or clear the store assignment for a user.
+    /// Pass null to remove the store binding (e.g., when promoting a user to TenantAdmin).
+    /// </summary>
+    Task<Result> SetUserStoreAsync(IUser user, int? storeId);
 
     /// <summary>
     /// Delete a user by ID.

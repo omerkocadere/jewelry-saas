@@ -8,7 +8,8 @@ public sealed record CreateUserCommand(
     string FirstName,
     string LastName,
     string? PhoneNumber,
-    string Role
+    string Role,
+    int? StoreId
 ) : ICommand<int>;
 
 public sealed class CreateUserCommandHandler(
@@ -39,7 +40,8 @@ public sealed class CreateUserCommandHandler(
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
-            currentUser.TenantId
+            currentUser.TenantId,
+            storeId: request.StoreId
         );
 
         if (createResult.IsFailure)

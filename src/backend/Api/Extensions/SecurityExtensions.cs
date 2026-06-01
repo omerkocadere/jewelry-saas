@@ -7,6 +7,7 @@ public static class SecurityExtensions
     public const string SuperAdminPolicy = "SuperAdminOnly";
     public const string TenantAdminPolicy = "TenantAdminOnly";
     public const string TenantAdminOrSuperAdminPolicy = "TenantAdminOrSuperAdmin";
+    public const string TenantAdminOrStockOfficerPolicy = "TenantAdminOrStockOfficer";
 
     /// <summary>Rate limiter policy name for the login endpoint.</summary>
     public const string LoginRateLimitPolicy = "login";
@@ -18,9 +19,10 @@ public static class SecurityExtensions
             .AddAuthorizationBuilder()
             .AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin))
             .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin))
+            .AddPolicy(TenantAdminOrSuperAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin))
             .AddPolicy(
-                TenantAdminOrSuperAdminPolicy,
-                policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin)
+                TenantAdminOrStockOfficerPolicy,
+                policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer)
             );
 
         // Rate limiting — protects the login endpoint against brute-force attacks.

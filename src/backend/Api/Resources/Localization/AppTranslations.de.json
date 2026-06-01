@@ -159,7 +159,7 @@
   "Validation.TenantId.Invalid": "TenantId muss gültig sein.",
   "Validation.PageNumber.Invalid": "Seitennummer muss größer als 0 sein.",
   "Validation.PageSize.Range": "Seitengröße muss zwischen {0} und {1} liegen.",
-  "Validation.User.Role.Invalid": "Rolle muss eine der folgenden sein: {0}.",
+  "Validation.User.Role.Invalid": "Rolle muss eine der folgenden sein: {0}, {1} oder {2}.",
   "Validation.Language.Invalid": "Unterstützte Sprachen: {0}",
   "Validation.Subscription.Plan.Invalid": "Ein gültiger Abonnementplan muss ausgewählt werden.",
   "Validation.Subscription.BillingCycle.Invalid": "Ein gültiger Abrechnungszyklus muss ausgewählt werden.",
@@ -284,5 +284,13 @@
   "Export.LastModified": "Zuletzt geändert",
   "Export.LastModifiedBy": "Zuletzt geändert von",
   "Export.Yes": "Ja",
-  "Export.No": "Nein"
+  "Export.No": "Nein",
+
+  "Product.StoreScoped.Forbidden": "Sie haben keine Berechtigung, dieses Produkt zu bearbeiten. Sie können nur Produkte in Ihrem eigenen Geschäft verwalten.",
+
+  "Role.TenantAdmin": "Verwalter",
+  "Role.StoreStaff": "Mitarbeiter",
+  "Role.StockOfficer": "Lagerist",
+
+  "Validation.User.StoreId.Required": "Für diese Rolle muss ein Geschäft ausgewählt werden."
 }

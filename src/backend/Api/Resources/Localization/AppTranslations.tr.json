@@ -159,7 +159,7 @@
   "Validation.TenantId.Invalid": "TenantId geçerli olmalıdır.",
   "Validation.PageNumber.Invalid": "Sayfa numarası 0'dan büyük olmalıdır.",
   "Validation.PageSize.Range": "Sayfa boyutu {0} ile {1} arasında olmalıdır.",
-  "Validation.User.Role.Invalid": "Rol şunlardan biri olmalıdır: {0}.",
+  "Validation.User.Role.Invalid": "Rol şunlardan biri olmalıdır: {0}, {1} veya {2}.",
   "Validation.Language.Invalid": "Desteklenen diller: {0}",
   "Validation.Subscription.Plan.Invalid": "Geçerli bir abonelik planı seçilmelidir.",
   "Validation.Subscription.BillingCycle.Invalid": "Geçerli bir faturalama döngüsü seçilmelidir.",
@@ -284,5 +284,13 @@
   "Export.LastModified": "Son Güncelleme",
   "Export.LastModifiedBy": "Son Güncelleyen",
   "Export.Yes": "Evet",
-  "Export.No": "Hayır"
+  "Export.No": "Hayır",
+
+  "Product.StoreScoped.Forbidden": "Bu ürün üzerinde işlem yapma yetkiniz yok. Yalnızca kendi mağazanızdaki ürünleri düzenleyebilirsiniz.",
+
+  "Role.TenantAdmin": "Yönetici",
+  "Role.StoreStaff": "Mağaza Personeli",
+  "Role.StockOfficer": "Stok Sorumlusu",
+
+  "Validation.User.StoreId.Required": "Bu rol için bir mağaza seçilmesi zorunludur."
 }

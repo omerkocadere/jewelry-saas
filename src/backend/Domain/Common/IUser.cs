@@ -21,6 +21,7 @@ public interface IUser
     string LastName { get; set; }
     string? PhoneNumber { get; set; }
     int? TenantId { get; set; }
+    int? StoreId { get; set; }
     DateTimeOffset? LastLoginAt { get; set; }
 
     /// <summary>

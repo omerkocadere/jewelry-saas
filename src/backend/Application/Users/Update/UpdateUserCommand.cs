@@ -11,7 +11,8 @@ public sealed record UpdateUserCommand(
     string LastName,
     string? PhoneNumber,
     string Email,
-    string Role
+    string Role,
+    int? StoreId
 ) : ICommand;
 
 public sealed class UpdateUserCommandHandler(IUserManager userManager, ICurrentUser currentUser)
@@ -56,6 +57,13 @@ public sealed class UpdateUserCommandHandler(IUserManager userManager, ICurrentU
         if (profileResult.IsFailure)
             return Result.Failure(profileResult.Error);
 
-        return await userManager.UpdateUserRoleAsync(user, request.Role);
+        var roleResult = await userManager.UpdateUserRoleAsync(user, request.Role);
+        if (roleResult.IsFailure)
+            return Result.Failure(roleResult.Error);
+
+        // When promoting to TenantAdmin, clear any store binding.
+        // When switching between store-scoped roles, apply the new store.
+        var effectiveStoreId = request.Role == Roles.TenantAdmin ? null : request.StoreId;
+        return await userManager.SetUserStoreAsync(user, effectiveStoreId);
     }
 }

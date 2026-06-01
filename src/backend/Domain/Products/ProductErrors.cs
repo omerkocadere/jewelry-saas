@@ -133,4 +133,9 @@ public static class ProductErrors
         "Product.Label.EpcTenantIdOverflow",
         "Tenant ID exceeds the EPC encoding limit of 99999. Contact support."
     );
+
+    public static readonly Error StoreForbidden = Error.Forbidden(
+        "Product.StoreScoped.Forbidden",
+        "You are not authorized to perform operations on products belonging to a different store."
+    );
 }

@@ -31,5 +31,10 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
         // SessionVersion: monotonically-increasing counter for concurrent-session detection.
         // Incremented on every successful login; stored as "sv" claim in the auth cookie.
         builder.Property(u => u.SessionVersion).HasDefaultValue(0L);
+
+        // Composite index for tenant-scoped store queries (e.g. "all users in store Y of tenant X").
+        // Filtered to exclude TenantAdmin/SuperAdmin rows where StoreId IS NULL.
+        // Replaces both the auto-added TenantId index and the single-column StoreId index.
+        builder.HasIndex(u => new { u.TenantId, u.StoreId }).HasFilter("[StoreId] IS NOT NULL");
     }
 }

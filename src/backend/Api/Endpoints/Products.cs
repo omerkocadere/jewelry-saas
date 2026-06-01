@@ -53,7 +53,7 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         groupBuilder
             .MapPut(UpdateProduct, "{id:int}")
@@ -62,13 +62,13 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
             .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
             // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         groupBuilder
             .MapDelete(DeleteProduct, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
 
         // Trash endpoints
         groupBuilder

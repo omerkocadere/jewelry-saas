@@ -75,6 +75,13 @@ public class ApplicationUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
         }
 
+        // Emit store_id claim for store-bound roles (StoreStaff / StockOfficer).
+        // Null for TenantAdmin and SuperAdmin — they have no store restriction.
+        if (user.StoreId.HasValue)
+        {
+            identity.AddClaim(new Claim(ClaimsPrincipalExtensions.StoreIdClaimType, user.StoreId.Value.ToString()));
+        }
+
         // Concurrent-session version: embedded in the cookie so SessionVersionStampValidator
         // can compare this claim against ApplicationUser.SessionVersion in the DB on every
         // validation interval to detect sessions displaced by a newer login.
