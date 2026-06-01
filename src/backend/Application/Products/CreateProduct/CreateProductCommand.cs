@@ -116,6 +116,10 @@ internal sealed partial class CreateProductCommandHandler(
             return Result.Failure<int>(ProductErrors.CategoryNotFound);
 
         // StockOfficer can only create products in their own store; ignore any client-provided StoreId.
+        // Guard against stale cookies where the StockOfficer role claim is present but store_id is missing.
+        if (currentUser.IsStockOfficer && !currentUser.StoreId.HasValue)
+            return Result.Failure<int>(ProductErrors.StoreForbidden);
+
         var effectiveStoreId = currentUser.IsStockOfficer ? currentUser.StoreId!.Value : request.StoreId;
 
         var storeExists = await context.Stores.AnyAsync(s => s.Id == effectiveStoreId, cancellationToken);

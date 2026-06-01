@@ -159,7 +159,7 @@
   "Validation.TenantId.Invalid": "TenantId muss gültig sein.",
   "Validation.PageNumber.Invalid": "Seitennummer muss größer als 0 sein.",
   "Validation.PageSize.Range": "Seitengröße muss zwischen {0} und {1} liegen.",
-  "Validation.User.Role.Invalid": "Rolle muss eine der folgenden sein: {0}, {1} oder {2}.",
+  "Validation.User.Role.Invalid": "Rolle muss eine der folgenden sein: {0}.",
   "Validation.Language.Invalid": "Unterstützte Sprachen: {0}",
   "Validation.Subscription.Plan.Invalid": "Ein gültiger Abonnementplan muss ausgewählt werden.",
   "Validation.Subscription.BillingCycle.Invalid": "Ein gültiger Abrechnungszyklus muss ausgewählt werden.",

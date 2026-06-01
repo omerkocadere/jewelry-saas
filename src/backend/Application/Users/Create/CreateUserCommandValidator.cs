@@ -23,9 +23,7 @@ public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCom
             .WithMessage(
                 localizer.Format(
                     "Validation.User.Role.Invalid",
-                    Roles.TenantAdmin,
-                    Roles.StoreStaff,
-                    Roles.StockOfficer
+                    string.Join(", ", Roles.TenantAdmin, Roles.StoreStaff, Roles.StockOfficer)
                 )
             )
             .WithName(localizer["PropertyName.Role"]);

@@ -33,7 +33,11 @@ public sealed class CreateUserCommandHandler(
             }
         }
 
-        // Create user using UserManager
+        // Create user using UserManager.
+        // Force StoreId to null for TenantAdmin — tenant-wide role must never be store-scoped
+        // even if the client sent a storeId value (defense-in-depth).
+        var storeId = request.Role == Roles.TenantAdmin ? null : request.StoreId;
+
         var createResult = await userManager.CreateUserAsync(
             request.Email,
             request.Password,
@@ -41,7 +45,7 @@ public sealed class CreateUserCommandHandler(
             request.LastName,
             request.PhoneNumber,
             currentUser.TenantId,
-            storeId: request.StoreId
+            storeId: storeId
         );
 
         if (createResult.IsFailure)

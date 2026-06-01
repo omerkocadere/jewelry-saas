@@ -43,9 +43,11 @@ public class ApplicationUserClaimsPrincipalFactory(
         if (UserManager.SupportsUserClaim)
             identity.AddClaims(await UserManager.GetClaimsAsync(user));
 
+        // Roles are loaded outside the conditional so we can reference them for the store_id gate below.
+        IList<string> roles = [];
         if (UserManager.SupportsUserRole)
         {
-            var roles = await UserManager.GetRolesAsync(user);
+            roles = await UserManager.GetRolesAsync(user);
             foreach (var roleName in roles)
                 identity.AddClaim(new Claim(Options.ClaimsIdentity.RoleClaimType, roleName));
         }
@@ -75,9 +77,10 @@ public class ApplicationUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, user.TenantId.Value.ToString()));
         }
 
-        // Emit store_id claim for store-bound roles (StoreStaff / StockOfficer).
-        // Null for TenantAdmin and SuperAdmin — they have no store restriction.
-        if (user.StoreId.HasValue)
+        // Emit store_id claim only for store-bound roles (StoreStaff / StockOfficer).
+        // Gating on role prevents stale/legacy StoreId on TenantAdmin or SuperAdmin from
+        // accidentally creating an unintended store restriction client-side (defense-in-depth).
+        if (user.StoreId.HasValue && (roles.Contains(Roles.StoreStaff) || roles.Contains(Roles.StockOfficer)))
         {
             identity.AddClaim(new Claim(ClaimsPrincipalExtensions.StoreIdClaimType, user.StoreId.Value.ToString()));
         }
