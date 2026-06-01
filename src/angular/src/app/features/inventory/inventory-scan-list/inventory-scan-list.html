@@ -117,8 +117,8 @@
             <th scope="col">{{ t('inventory.scan.filters.scanType') }}</th>
             <th scope="col">{{ t('inventory.col.store') }}</th>
             <th scope="col">{{ t('inventory.scan.filters.scannedBy') }}</th>
-            <th scope="col" class="text-center">{{ t('inventory.col.stockAtCount') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.report.totalScanned') }}</th>
+            <th scope="col" class="text-center">{{ t('inventory.col.stockAtCount') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.found') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.missing') }}</th>
             <th scope="col" class="text-center">{{ t('inventory.col.surplus') }}</th>
@@ -172,8 +172,8 @@
                 }
               </div>
             </td>
-            <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
+            <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
             <td class="text-center text-green-600 font-medium">
               {{ scan.isOpen ? '-' : scan.foundCount }}
             </td>
