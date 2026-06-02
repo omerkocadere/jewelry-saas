@@ -75,7 +75,7 @@ AI Studio erişimi **iki bağımsız eksenin** kesişimidir:
 | Entity | Tip | Sorumluluk |
 | --- | --- | --- |
 | `CreditPackage` | `BaseAuditableEntity<int>` (tenant'a bağlı **değil**) | Katalog şablonu. `Name`, `Credits`, `ValidityDays` (default 365), `Price` (USD, `HasPrecision(18,2)`), `IsActive`. `EffectivePricePerCredit` runtime hesaplanır (saklanmaz). SuperAdmin CRUD + soft-deactivate. |
-| `CreditLot` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Bakiyenin kaynağı.** Bir satın alma/promo/iade partisi. `InitialCredits`, `RemainingCredits` (asla < 0), `PurchasedAt`, `ExpiresAt`, `Status`, `Source`, `PackageNameSnapshot`, `UnitPriceSnapshot`, opsiyonel `PaymentId`. **`RowVersion` (rowversion)** ile eşzamanlı tüketimde lost-update koruması. Davranış: `ConsumeUpTo(amount)`, `Refund(amount)`, `Expire()`, `IsUsable(now)`. |
+| `CreditLot` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Bakiyenin kaynağı.** Bir satın alma/promo/iade partisi. `InitialCredits`, `RemainingCredits` (asla < 0), `PurchasedAt`, `ExpiresAt`, `Status`, `Source`, `PackageNameSnapshot`, `UnitPriceSnapshot`, opsiyonel `PaymentId` (satın alma lot'ları için ilgili `Payment` satırına bağ; promo/manuel/iade lot'larında null). **`RowVersion` (rowversion)** ile eşzamanlı tüketimde lost-update koruması. Davranış: `ConsumeUpTo(amount)`, `Refund(amount)`, `Expire()`, `IsUsable(now)`. |
 | `CreditTransaction` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Değişmez hareket defteri** (denetim izi). `LotId?`, `Type`, `Amount` (signed: + grant, − consume), `Reference` (korelasyon: job id / purchase id), `Description`. Tek mantıksal işlem birden çok lot'a dokunursa lot başına bir kayıt; `Reference` ile ilişkilenir. |
 
 **Enum'lar:** `CreditLotStatus { Active, Depleted, Expired }`, `CreditSource { Purchase, Promo, ManualAdjustment, Refund }`, `CreditTransactionType { Purchase, Consumption, Refund, Expiry, PromoGrant, ManualAdjustment }`.
@@ -256,13 +256,14 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 
 ## 10. Veritabanı
 
-3 migration ([Data/Migrations/](../src/backend/Infrastructure/Data/Migrations/)):
+4 migration ([Data/Migrations/](../src/backend/Infrastructure/Data/Migrations/)):
 
-| Migration | Tablolar |
+| Migration | Tablolar / Değişiklik |
 | --- | --- |
 | `20260601060341_AddAiStudioCredits` | `CreditPackages`, `CreditLots` (rowversion + FIFO index), `CreditTransactions` |
 | `20260601080054_AddAiStudioJobs` | `AiStudioJobs`, `AiStudioAssets` |
 | `20260601132042_AddAiStudioPresets` | `AiStudioPresets` |
+| `20260602111418_AddPaymentPurpose` | `Payments` tablosuna `Purpose` kolonu (NOT NULL, default 0=`Subscription` → mevcut satırları backfill). Kredi satın almayı tek `Payment` para defterine taşır. |
 
 `IApplicationDbContext`: `CreditPackages`, `CreditLots`, `CreditTransactions`, `AiStudioJobs`, `AiStudioAssets`, `AiStudioPresets` DbSet'leri. Seeder'lar `DatabaseSeeder`'da kayıtlı (`CreditPackageSeeder`, `AiStudioPresetSeeder`).
 
@@ -290,7 +291,7 @@ Faz 1'in tüm dikey dilimleri kod olarak tamamlanmıştır.
 
 Faz 1'de **bilerek yapılmayan**, sonraki bir ihtiyaç ortaya çıkana kadar gerekmeyen tasarım kararları. Bunlar bekleyen iş değildir.
 
-- **Otomatik ödeme gateway'i yoktur ve olmayacaktır** (ürün kararı). Kredi satın alma manuel/elden tahsilattır: SuperAdmin subscription-view ekranından kaydeder → `CreditLot` + `Purchase` ledger.
+- **Otomatik ödeme gateway'i yoktur ve olmayacaktır** (ürün kararı). Kredi satın alma manuel/elden tahsilattır: SuperAdmin subscription-view ekranından kaydeder → tek `Payment` satırı (`Purpose = CreditPurchase`, `Amount = package.Price`, abonelik ödemeleriyle simetrik `PaymentMethod` [`Manual`/`BankTransfer`/`CreditCard`] + opsiyonel `TransactionReference`) + ona bağlı `CreditLot` (`PaymentId`) + `Purchase` kredi-ledger kaydı. **Üçü tek transaction'da yazılır** (`BeginTransactionAsync` → all-or-nothing; yarıda çökme parasız kredi / kredisiz para bırakmaz). **Idempotency:** `TransactionReference` verilirse `Payments(TenantId, TransactionReference)` filtered unique index + ön-kontrol çift tahsilatı engeller (`Credit.Purchase.DuplicateReference` / 409). Para tek `Payment` defterinde (abonelik ödemeleriyle aynı tablo); `SubscriptionPeriodId` null olduğu için abonelik ödeme geçmişine sızmaz.
 - **Çökme sonrası auto-resume yoktur** (tasarım tercihi). Worker render ortasında çökerse iş baştan devam ettirilmez; re-entrancy guard onu `AiStudio.Render.Interrupted` ile temiz kapatır ve çekilen krediyi iade eder, tenant yeniden oluşturur. Kredi güvenliği, parça-state'ten resume karmaşıklığına tercih edilmiştir.
 
 ---

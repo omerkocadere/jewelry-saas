@@ -125,24 +125,104 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 ### Core Entities
 
-| Entity                          | Base Class                          | Purpose                                                                                                         |
-| ------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Product`                       | FullAuditableEntity + ITenantEntity | Central aggregate — pricing, state machine, public visibility, sale tracking                                    |
-| `ProductImage`                  | BaseAuditableEntity                 | Per-product uploaded images; `DisplayOrder == 1` is the primary image                                          |
-| `Category`                      | BaseEntity                          | Global (non-auditable) product categories                                                                       |
-| `TenantCategorySetting`         | BaseAuditableEntity + ITenantEntity | Per-tenant category visibility and ordering overrides                                                           |
-| `Tenant`                        | FullAuditableEntity                 | Top-level tenant record; `IsVip` bypasses subscription status middleware (SuperAdmin only)                      |
-| `TenantSettings`                | BaseAuditableEntity + ITenantEntity | 1:1 per-tenant preference table (currency, public product toggle, label defaults, ZPL template)                 |
-| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                             |
-| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                 |
-| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed at runtime)                                                                |
-| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                            |
-| `Payment`                       | BaseAuditableEntity                 | Subscription payment record                                                                                     |
-| `OrphanedS3Image`               | BaseAuditableEntity                 | Tracks failed S3 deletions for retry                                                                            |
-| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR)                                                                      |
-| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row per session                                                                          |
-| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan open/close                                                         |
-| `InventoryStockParticipant`     | (composite PK entity)               | Per-user scan activity record `(InventoryStockId, UserId)`                                                      |
+**Error types**: `Failure`, `Validation`, `Problem`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`
+
+Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessage` is always in English (used as fallback by `ILocalizer`). User-facing localized messages live in `AppTranslations.{tr|en|de}.json` keyed by `Error.Code`.
+
+### Product Entity
+
+`Product` extends `FullAuditableEntity<int>` and implements `ITenantEntity`.
+
+**Core fields**: `Code`, `TenantId`, `StoreId`, `CategoryId`
+
+**GramBased pricing fields**: `MetalType` (Gold/Silver), `Purity` (Karat enum), `GrossWeight`, `NetWeight`, `Workmanship`
+
+**FixedCost pricing fields**: `FixedCost`, `FixedCostCurrency`, `FixedCostInfo` (value object)
+
+**Shared**: `PricingMode`, `ProfitMargin`, `State`, `IsPublic`, `ShortCode`, `Description`, `TrashedAt`
+
+**Sale snapshot fields** (populated by `MarkAsSoldCommand`): `SoldPrice (decimal?)`, `SoldCurrencyCode (DisplayCurrency, default None)`, `SoldAt (DateTimeOffset?)`, `SoldByUserId (int?)`, `SoldByUserFullName (string?)` — denormalized snapshot of the seller at the time of sale; cleared (reset to `null`/`None`) when reverting back to Active via `MarkAsAvailableCommand`.
+
+**Navigation**: `Tenant`, `Store`, `Category`, `Images` (ICollection\<ProductImage\>)
+
+### ProductState Enum (5 states)
+
+| State      | Value | Description                                   |
+| ---------- | ----- | --------------------------------------------- |
+| `Draft`    | 0     | Being prepared, not publicly visible          |
+| `Active`   | 1     | Available for sale, visible if public         |
+| `Archived` | 2     | Intentionally inactive, preserved for records |
+| `Deleted`  | 3     | In trash, 30-day retention before hard delete |
+| `Sold`     | 4     | Sold to customer, visible with "Sold" badge   |
+
+**Key difference**: `Deleted` sets `TrashedAt` but `IsDeleted` remains false. Only after 30 days or manual permanent delete does `IsDeleted` become true (hiding from query filters).
+
+### ProductImage Entity
+
+`ProductImage` extends `BaseAuditableEntity<int>`.
+
+Fields: `ProductId`, `ImageKey` (S3 object key), `DisplayOrder`, `OriginalFileName`
+
+Main image = `DisplayOrder == 1`.
+
+### Category Entity
+
+`Category` extends `BaseEntity<int>` (not auditable).
+
+Fields: `Code`, `Name`, `Description`, `DisplayOrder`
+
+Navigation: `Products`, `TenantCategorySettings`
+
+### TenantCategorySetting Entity
+
+`TenantCategorySetting` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
+
+Per-tenant category configuration (visibility, ordering). Unique constraint: `TenantId + CategoryId`.
+
+### Karat Enum & KaratFineness Constants
+
+**Gold**: `Karat8` (0.333), `Karat10` (0.417), `Karat14` (0.585), `Karat18` (0.750), `Karat22` (0.916), `Karat24` (0.999)
+
+**Silver**: `Silver800` (0.800), `Silver835` (0.835), `Silver925` (0.925), `Silver999` (0.999)
+
+**Sentinel**: `None` (for FixedCost products)
+
+`KaratFineness` contains only EF LINQ-safe members: `public const decimal` fineness fields and `GoldKarats`/`SilverKarats` FrozenSets. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` — call them after materializing data, never inside EF LINQ expressions.
+
+### Tenant Entity
+
+`Tenant` extends `FullAuditableEntity<int>`.
+
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`, `IsVip (bool)` — when `true`, bypasses subscription **status enforcement in middleware** (access-level gating: Full/ReadOnly/PaymentOnly); numeric limits (`ISubscriptionLimitService`) and module gating (`GetEffectiveModules()`) in command handlers are **not** bypassed; set via `SetTenantVipCommand` (SuperAdmin only).
+
+Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
+
+### TenantSettings Entity
+
+`TenantSettings` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`. **Dedicated 1:1 table** — every tenant has exactly one row. All mutable tenant-level preferences live here (not on `Tenant`).
+
+| Field                   | Type                            | Description                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access                                                                                                                                                                   |
+| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted)                                                                                                                                                             |
+| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation                                                                                                                                                                         |
+| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation                                                                                                                                                                         |
+| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
+
+### Other Domain Entities
+
+| Entity                          | Base Class                          | Purpose                                                                                                                                                                                                |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                                                                                                                    |
+| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                                                                                                       |
+| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                  |
+| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                   |
+| `Payment`                       | BaseAuditableEntity                 | Unified money journal — every tenant cash receipt. `Purpose` (`Subscription` / `CreditPurchase`) discriminates; subscription payments link to a period, AI Studio credit purchases link from `CreditLot.PaymentId` (null period)                |
+| `OrphanedS3Image`               | BaseAuditableEntity                 | Tracks failed S3 deletions for retry                                                                                                                                                                   |
+| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index                                                                                                      |
+| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                               |
+| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId |
+| `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                  |
 
 > For full InventoryStock / QR scan workflow, entities, SSE events, and endpoints see [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
 
