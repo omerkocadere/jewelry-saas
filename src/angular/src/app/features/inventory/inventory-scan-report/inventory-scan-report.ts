@@ -50,11 +50,7 @@ import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
-import {
-  applyParticipantJoined,
-  applyQrScanItem,
-  formatRelativeTime,
-} from '../inventory-sse.utils';
+import { applyParticipantJoined, applyQrScanItem } from '../inventory-sse.utils';
 
 type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
 
@@ -350,7 +346,13 @@ export class InventoryScanReport {
     });
   }
 
-  protected formatRelative(iso: string | null | undefined): string {
-    return formatRelativeTime(iso, this.core.language.currentDateFnsLocale());
+  protected getInitials(name: string | null | undefined): string {
+    if (!name?.trim()) return '?';
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('');
   }
 }
