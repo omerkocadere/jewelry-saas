@@ -161,6 +161,7 @@ public enum TenantModules
     Ecommerce  = 1 << 2,  // E-commerce integrations / public storefront
     EInvoice   = 1 << 3,  // E-Fatura / E-Arşiv
     Accounting = 1 << 4,  // Accounting integrations / GL exports
+    AiStudio   = 1 << 5,  // AI Studio access gate; generation additionally requires prepaid credits
 }
 
 public enum BillingCycle
@@ -176,6 +177,8 @@ public enum AccessLevel { Full, ReadOnly, PaymentOnly }
 
 public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 ```
+
+> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).
 
 ### Status Computation
 

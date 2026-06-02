@@ -628,8 +628,8 @@ Bu doküman için artık tek bir modeli peşinen kazanan ilan etmek yerine, resm
 | ----------------------------- | ------------------ | ---------------------------------------------------------------------- |
 | Arka plan ayırma              | BiRefNet v2        | İnce kenar ayrımı için güçlü aday, maliyet sabit image başı değil      |
 | Dengeli edit adayı            | FLUX.2 Pro edit    | Referans görsel girdisi, hız/kalite dengesi, production workflow odağı |
-| En yüksek FLUX sadakati adayı | FLUX.2 Max edit    | Resmi olarak en yüksek visual fidelity ve commercial production odağı   |
-| Eski nesil edit kontrol adayı | FLUX.1 Kontext Pro | Character consistency ve scene transformation tarafında hâlâ güçlü      |
+| En yüksek FLUX sadakati adayı | FLUX.2 Max edit    | Resmi olarak en yüksek visual fidelity ve commercial production odağı  |
+| Eski nesil edit kontrol adayı | FLUX.1 Kontext Pro | Character consistency ve scene transformation tarafında hâlâ güçlü     |
 
 ### 13.4 Resmi Sinyaller ve Nihai Okuma
 

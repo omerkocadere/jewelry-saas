@@ -1,0 +1,334 @@
+# KuyumSmart AI+ — Faz 1 (AI Studio) Sistem Referansı
+
+> **Bu dosya Faz 1'in tek kaynak referansıdır.** AI Studio üzerinde yapılacak her değişiklik bu dosyayı temel alır.
+> Strateji/vizyon için: [KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md](KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md).
+> Master roadmap (dilim planı): `.claude/plans/dostum-faz-1-i-in-moonlit-waffle.md`.
+
+**Son güncelleme:** 2026-06-02 · **Hedef:** .NET 10 / C# 14 / Angular 21 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil.
+
+---
+
+## 1. Amaç & Kapsam
+
+AI Studio, tek bir ürün fotoğrafından preset'e dayalı premium görsel varyasyonlar üreten, prepaid kredi ile satılan bir modüldür. Strateji dokümanındaki **Faz 1 gereksinimleri** ve karşılık gelen durum:
+
+| Faz 1 gereksinimi (strateji §17) | Karşılık | Durum |
+| --- | --- | --- |
+| upload | `POST /api/ai-studio/jobs` (multipart) + frontend upload | ✅ |
+| kalite doğrulama | `AiStudioStorage.UploadSourceAsync` (ImageSharp validate/normalize/WebP/EXIF-strip) | ✅ |
+| preset seçimi | `AiStudioPreset` katalog + picker | ✅ |
+| gerekirse ürün temizleme | `IAiImageProvider.RemoveBackgroundAsync` (Stub passthrough; FalAi = BiRefNet v2) | ✅ |
+| çoklu varyasyon üretimi | `GenerateVariationsAsync` (1–4), job lifecycle | ✅ |
+| export formatları | 6 boyut, 0 kredi (`AiStudioExportFormat`) | ✅ |
+| kredi sistemi | Lot + ledger cüzdanı, FIFO tüketim/iade/expiry | ✅ |
+
+**Faz 1 kapsamı dışında (sonraki fazlar):** içerik/caption üretimi (Faz 2), batch (Faz 3), marka kiti (Faz 4), kampanya motoru (Faz 5), reel/video (Faz 6).
+
+---
+
+## 2. Mimari Genel Bakış
+
+Clean Architecture katmanlarına yerleşim (Domain → Application → Infrastructure → Api):
+
+```
+Domain/AiStudio/
+├── Credits/          → CreditPackage, CreditLot, CreditTransaction + enum'lar + CreditErrors
+└── Studio/
+    ├── AiStudioJob, AiStudioJobStatus, AiStudioAsset, AiStudioExportFormat, AiStudioErrors
+    └── Presets/      → AiStudioPreset, PresetRenderProfile, PresetGroup, CropSafety, PresetErrors
+
+Application/
+├── Common/Interfaces/AiStudio/  → IAiStudioCreditService, IAiImageProvider, IAiStudioStorage,
+│                                   IPromptComposer, RenderSpec
+└── AiStudio/
+    ├── Credits/      → Purchase, Packages (CRUD), GetBalance, GetLedger, Common (DTO'lar)
+    └── Studio/       → Create, GetJob, Library, Download, Delete, Link, Presets (CRUD), Common
+
+Infrastructure/
+├── Services/AiStudio/        → CreditWalletService, AiStudioStorage, PromptComposer,
+│                               StubAiImageProvider, FalAiImageProvider, AiStudioOptions, ImageDecoding
+├── Services/Background/      → AiStudioJobRunner + AiStudioJobQueue (Hangfire), CreditExpirySweeper
+├── Data/Configurations/      → CreditPackage/Lot/Transaction + AiStudioJob/Asset/Preset configs
+└── Data/Seeders/             → CreditPackageSeeder, AiStudioPresetSeeder
+
+Api/Endpoints/    → AiStudio.cs, AiStudioCredits.cs, AiStudioPresets.cs
+
+Angular/features/ai-studio/                 → create flow, preset-picker, store, library
+Angular/features/admin/subscription/credit-wallet/  → bakiye kartı + cüzdan (defter) + satın alma
+```
+
+### İki eksenli erişim modeli
+
+AI Studio erişimi **iki bağımsız eksenin** kesişimidir:
+
+1. **Modül flag'i** — `TenantModules.AiStudio = 1 << 5` ([TenantModules.cs:30](../src/backend/Domain/Subscriptions/TenantModules.cs)). Tenant'ın abonelik planının `EnabledModules`'ünde bu bayrak yoksa AI Studio'ya erişim yoktur (`CreateAiStudioJobCommand` ilk olarak `subscription.GetEffectiveModules().HasFlag(TenantModules.AiStudio)` kontrolü yapar → yoksa `AiStudio.Create.ModuleNotEnabled` / 403).
+2. **Kredi bakiyesi** — modül açık olsa bile üretim için kredi gerekir (1 kredi = 1 varyasyon). Kredi cüzdanı abonelikten **tamamen bağımsızdır**.
+
+> Modül = "AI Studio'ya erişim/görünürlük (planla açılır)". Kredi = "üretim hakkı (prepaid ayrı satılır)". İkisi de gerekir.
+
+---
+
+## 3. S1 — Kredi Cüzdanı & Prepaid Paketler
+
+### Entity'ler ([Domain/AiStudio/Credits/](../src/backend/Domain/AiStudio/Credits/))
+
+| Entity | Tip | Sorumluluk |
+| --- | --- | --- |
+| `CreditPackage` | `BaseAuditableEntity<int>` (tenant'a bağlı **değil**) | Katalog şablonu. `Name`, `Credits`, `ValidityDays` (default 365), `Price` (USD, `HasPrecision(18,2)`), `IsActive`. `EffectivePricePerCredit` runtime hesaplanır (saklanmaz). SuperAdmin CRUD + soft-deactivate. |
+| `CreditLot` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Bakiyenin kaynağı.** Bir satın alma/promo/iade partisi. `InitialCredits`, `RemainingCredits` (asla < 0), `PurchasedAt`, `ExpiresAt`, `Status`, `Source`, `PackageNameSnapshot`, `UnitPriceSnapshot`, opsiyonel `PaymentId`. **`RowVersion` (rowversion)** ile eşzamanlı tüketimde lost-update koruması. Davranış: `ConsumeUpTo(amount)`, `Refund(amount)`, `Expire()`, `IsUsable(now)`. |
+| `CreditTransaction` | `BaseAuditableEntity<int>`, `ITenantEntity` | **Değişmez hareket defteri** (denetim izi). `LotId?`, `Type`, `Amount` (signed: + grant, − consume), `Reference` (korelasyon: job id / purchase id), `Description`. Tek mantıksal işlem birden çok lot'a dokunursa lot başına bir kayıt; `Reference` ile ilişkilenir. |
+
+**Enum'lar:** `CreditLotStatus { Active, Depleted, Expired }`, `CreditSource { Purchase, Promo, ManualAdjustment, Refund }`, `CreditTransactionType { Purchase, Consumption, Refund, Expiry, PromoGrant, ManualAdjustment }`.
+
+### Cüzdan servisi — `IAiStudioCreditService` → `CreditWalletService`
+
+Render hattının kullandığı seam ([Infrastructure/Services/AiStudio/CreditWalletService.cs](../src/backend/Infrastructure/Services/AiStudio/CreditWalletService.cs)):
+
+- `ConsumeAsync(tenantId, amount, reference, ct)` — **FIFO**: en erken `ExpiresAt` lot'tan başlayarak düşer; gerekirse birden çok lota yayılır; her dokunulan lot için bir ledger kaydı; tek `SaveChangesAsync` (atomik). `DbUpdateConcurrencyException` → bounded retry (reload). Yetersiz bakiye → `Credit.Consume.InsufficientBalance`.
+- `RefundAsync(tenantId, amount, reference, ct)` — başarısız iş için iade; ledger'a `Refund` hareketi.
+- `GetBalanceAsync(tenantId, ct)` — toplam kalan kredi + en yakın expiry (`CreditBalanceDto`).
+
+Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli.
+
+### Expiry sweep — `CreditExpirySweeper` (Hangfire recurring job)
+
+`ICreditExpirySweeper` → `CreditExpirySweeper`: `IgnoreQueryFilters()` ile tüm tenant'larda `Status==Active && ExpiresAt<now` lot'larını bulur, `Expire()` (kalan krediler için `Expiry` ledger kaydı), `Status=Expired`. **Hangfire recurring job** olarak çalışır (`Cron.Daily`, kayıt `Program.cs` → `UseAiStudioBackgroundJobs`) — eski per-instance `BackgroundService` yerine, böylece çoklu-instance'ta tek worker süpürür (çift `Expiry` kaydı riski kapanır). Açılışta bir kez de fire-and-forget tetiklenir (down iken lapse olan lot'ları yakalar). Sweep idempotent → Hangfire retry çift-forfeit yapamaz.
+
+### Endpoint'ler — `/api/ai-studio/credits` ([AiStudioCredits.cs](../src/backend/Api/Endpoints/AiStudioCredits.cs))
+
+| Method | Route | Policy |
+| --- | --- | --- |
+| GET | `packages?activeOnly=` | `.RequireAuthorization()` |
+| POST | `packages` | SuperAdmin |
+| PUT | `packages/{id}` | SuperAdmin |
+| POST | `packages/{id}/set-active` | SuperAdmin |
+| POST | `purchases` | SuperAdmin (manuel kayıt, subscription-view'dan) |
+| GET | `balance/{tenantId}` | TenantAdmin **veya** SuperAdmin |
+| GET | `ledger` (paged) | TenantAdmin **veya** SuperAdmin |
+
+### Seed — `CreditPackageSeeder` (düzenlenebilir)
+
+| Ad | Kredi | Geçerlilik | Fiyat |
+| --- | --- | --- | --- |
+| Studio Starter | 60 | 365 gün | 45$ |
+| Studio Plus | 180 | 365 gün | 120$ |
+| Studio Pro | 450 | 365 gün | 270$ |
+
+> Paket adları kullanıcı tarafından girilen DB değerleridir → lokalize edilmez.
+
+### Frontend — `credit-wallet` ([features/admin/subscription/credit-wallet/](../src/angular/src/app/features/admin/subscription/credit-wallet/))
+
+`CreditBalanceCard` (bakiye + en yakın expiry), `CreditWallet` (hareket defteri tablosu + SuperAdmin manuel satın alma kaydı), `CreditWalletStore`. **subscription-view ekranına** entegre: Overview'daki bakiye kartı ve "AI+" sekmesi aynı `CreditWalletStore.tenantId`'yi paylaşır.
+
+---
+
+## 4. S2 — Render Hattı Çekirdeği
+
+### Job yaşam döngüsü — `AiStudioJobStatus` ([AiStudioJobStatus.cs](../src/backend/Domain/AiStudio/Studio/AiStudioJobStatus.cs))
+
+İleri-yönlü (forward-only); geçişler `AiStudioJob` üzerindeki korumalı metotlarla yapılır.
+
+```
+AwaitingSource(6) ──MarkQueued──▶ Queued(0) ──StartValidating──▶ Validating(1)
+   └─ kaynak henüz yüklenmedi          └─ işlenebilir              └─ kaynağı indir
+                                                                       │
+   StartBackgroundRemoval ▶ RemovingBackground(2) ◀──────────────────┘
+       │
+       ├─ kredi tüketimi (ConsumeAsync) ─▶ StartRendering ─▶ Rendering(3)
+       │                                                        │
+       │                                          Complete ─▶ Completed(4)
+       └─ herhangi bir adımda hata ─▶ Fail ─▶ Failed(5)  (kredi çekildiyse iade)
+```
+
+> **`AwaitingSource = 6`** int değeri yüksek olsa da yaşam döngüsünde `Queued`'dan **önce** gelir. Create handler işi önce `AwaitingSource` olarak ekler; kaynak S3'e yazıldıktan **sonra** `MarkQueued()` ile `Queued`'a çevirir. Böylece **keyless (kaynaksız) bir Queued job asla oluşamaz** (aşağıdaki "empty-key" düzeltmesi). EF enum'u `int` sakladığı için bu üye **migration gerektirmedi**.
+
+### Create akışı — `CreateAiStudioJobCommand` ([dosya](../src/backend/Application/AiStudio/Studio/Create/CreateAiStudioJobCommand.cs))
+
+`ICommand<int>, ITenantScoped`. Sıra:
+1. **Modül gate** — `TenantModules.AiStudio` flag'i (yoksa 403).
+2. **Preset gate** — preset var mı + `IsActive` mi (yoksa 404 / 409).
+3. **Bakiye ön-kontrolü** — `balance.TotalCredits < variationCount` ise `InsufficientBalance` (fail-fast; gerçek tüketim render başında).
+4. Job'u **`AwaitingSource`** olarak ekle → SaveChanges (id'yi al; kaynak key'i job id'sini gömer).
+5. `UploadSourceAsync` (validate + normalize + WebP). Başarısızsa job'u sil (orphan yok).
+6. `SourceImageKey`'i yaz + `MarkQueued()` → tek SaveChanges. İş artık işlenebilir.
+7. `IAiStudioJobQueue.Enqueue(job.Id)` — commit'ten **sonra** Hangfire'a kuyruğa atar (worker başka instance'ta olsa bile tam persist edilmiş satırı görür).
+
+### Orchestration — Hangfire (SQL-backed)
+
+Render işleri **Hangfire** ile yürütülür (eski 5 sn polling `BackgroundService` kaldırıldı). Akış:
+- **Enqueue:** `IAiStudioJobQueue` (Application seam) → `AiStudioJobQueue` (Infrastructure, `IBackgroundJobClient`'i sarar) → `BackgroundJob.Enqueue<IAiStudioJobRunner>(r => r.RunAsync(jobId, …))`. Application Hangfire'ı görmez.
+- **Çalıştırma:** Hangfire her iş için bir DI scope açıp `AiStudioJobRunner.RunAsync(jobId, ct)`'yi çağırır (scoped `DbContext` + provider'lar). SQL storage → restart'a dayanıklı, tek-worker dequeue → çoklu-instance'ta çift-kapma yok.
+- **Storage:** Hangfire kendi `[HangFire]` şemasını ilk açılışta otomatik kurar — **EF migration gerekmez.** Uygulama DB'sini paylaşır (`ProdConnection`/`TestConnection`).
+- **Dashboard:** `/hangfire` — `SuperAdminDashboardAuthorizationFilter` ile sadece SuperAdmin.
+
+#### `AiStudioJobRunner` — re-entrancy guard + retry semantiği
+
+`[AutomaticRetry(Attempts = 0)]`: render kredi tüketir ve forward-only'dir → kör retry çift-tüketim/parça-state riski taşır. Bunun yerine `RunAsync` girişinde guard:
+- Job `null` → no-op (silinmiş).
+- `Completed`/`Failed` → no-op (idempotent re-delivery).
+- `Queued` **değil** (Validating/RemovingBackground/Rendering — yani worker yarı-yolda çökmüş) → `AiStudio.Render.Interrupted` ile **temiz fail + (çekildiyse) iade**. Takılı job kalmaz.
+- `Queued` → normal akış.
+
+`OperationCanceledException` (shutdown) yukarı fırlatılır → Hangfire işi yeniden kuyruğa alır → bir sonraki pickup'ta guard onu interrupted olarak kapatır. İş hataları (provider/storage) yakalanır, domain'de `Fail`+iade edilir, **yeniden fırlatılmaz** (Hangfire failed-list'i sadece gerçek altyapı hataları için temiz kalır).
+
+#### Render adımları (`RunAsync` → `RenderAsync`):
+1. `StartValidating` → **keyless guard** (boş `SourceImageKey` ise `AiStudio.Render.SourceMissing` ile temiz fail) → `DownloadAsync`.
+2. `StartBackgroundRemoval` → `provider.RemoveBackgroundAsync`.
+3. **Kredi tüketimi** (`ConsumeAsync`, 1/varyasyon) → `StartRendering` (charged kaydı) → `ComposedPrompt` saklanır.
+4. `GenerateVariationsAsync` → her varyasyonu `UploadVariationAsync` + `AiStudioAsset` ekle.
+5. `Complete`.
+
+Hata yönetimi: `FailJobAsync` **taze scoped DbContext** ile reload eder (yarı-uygulanmış tracked değişiklikler bozmasın), kredi çekildiyse iade eder, `FailureReason`'ı 1024'e truncate ederek yazar. `EnsureSuccess(result, step)` başarısızlıkta `[{step}] {Error.Code}: {Error.DeveloperMessage}` fırlatır → bu metin `FailureReason`'a düşer (adım-etiketli teşhis).
+
+### Asset — `AiStudioAsset` ([dosya](../src/backend/Domain/AiStudio/Studio/AiStudioAsset.cs))
+
+`ITenantEntity`. `JobId`, `AssetKey` (tam S3 key), `VariationIndex`. Tenant kütüphanesinin satırı.
+
+---
+
+## 5. S3 — Preset Sistemi
+
+### `AiStudioPreset` ([dosya](../src/backend/Domain/AiStudio/Studio/Presets/AiStudioPreset.cs))
+
+Global katalog (tenant'a bağlı değil), SuperAdmin/seed yönetimli. Alanlar: `Key` (kararlı, URL-safe, değişmez), `DisplayName`, `Description`, `Group`, `SortOrder`, `IsActive`, opsiyonel `ThumbnailKey`. **Yapılandırılmış model profili (düz kolonlar):** `SceneIntent`, `Lighting`, `CropSafety`, `ConsistencyWeight` (0–1), `NegativePack`, `BasePrompt` — bunlar `PresetRenderProfile` value object'i ile validate edilir.
+
+**Gruplar:** `PresetGroup` — Social/Campaign ve Catalog/Ecommerce. Seed: `AiStudioPresetSeeder` iki grupta preset kataloğu basar.
+
+`IPromptComposer` → `PromptComposer` preset profilini `RenderSpec`'e (prompt + negative + ayarlar) dönüştürür; provider bu spec'i tüketir.
+
+### Endpoint'ler — `/api/ai-studio/presets` ([AiStudioPresets.cs](../src/backend/Api/Endpoints/AiStudioPresets.cs))
+
+GET `?activeOnly=` (authenticated) · POST / PUT `{id}` / POST `{id}/set-active` (SuperAdmin).
+
+---
+
+## 6. S4 — Kütüphane, Export & Ürüne Bağlama
+
+Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs)), hepsi `TenantAdminPolicy`:
+
+| Method | Route | İş |
+| --- | --- | --- |
+| GET | `library` (paged) | Tenant'ın varyasyon kütüphanesi (`AiStudioLibraryItemDto`) |
+| GET | `assets/{id}/download?format=` | Varyasyonu (opsiyonel resize) indir — **0 kredi** |
+| DELETE | `assets/{id}` | Kütüphaneden sil |
+| POST | `assets/{id}/link?productId=` | Varyasyonu ürünün galerisine kopyala — **0 kredi** (mevcut `ProductImage` reuse) |
+
+**Export formatları** — `AiStudioExportFormat`: `Original`, `Web2048`, `Web1024`, `Social1080`, `Preview512`, `Thumbnail256` (6 boyut, resize 0 kredi).
+
+**Frontend** ([library/ai-studio-library.ts](../src/angular/src/app/features/ai-studio/library/ai-studio-library.ts)): paged galeri, per-item indirme menüsü (6 boyut), sil (`ConfirmDialogHelper`), ürüne bağla (autocomplete dialog). İndirme `HttpClient` blob ile yapılır (auth cookie taşınsın diye; NSwag binary taşıyamıyor), sonra tarayıcıda kaydet.
+
+---
+
+## 7. S5 — Görsel Sağlayıcı (Stub + fal.ai)
+
+`IAiImageProvider` seam ([dosya](../src/backend/Application/Common/Interfaces/AiStudio/IAiImageProvider.cs)): `RemoveBackgroundAsync(stream)` + `GenerateVariationsAsync(stream, count, spec)`. Stream-in/stream-out.
+
+| Impl | Ne zaman | Davranış |
+| --- | --- | --- |
+| `StubAiImageProvider` | **Default** (`AiStudio:Provider=Stub`) | Deterministik offline placeholder. Para yakmadan tüm akışı doğrular. |
+| `FalAiImageProvider` | `AiStudio:Provider=FalAi` + key | Gerçek fal.ai queue API: FLUX.2 Pro edit (varyasyon) + BiRefNet v2 (arka plan). URL-in/URL-out kuyruk modeli; kendi poll döngüsü. |
+
+**DI seçimi** ([DependencyInjection.cs:46-71](../src/backend/Infrastructure/DependencyInjection.cs)): `AiStudio:Provider=FalAi` ise key zorunlu (yoksa startup'ta exception); `AddHttpClient` ile typed client (120 sn timeout, `Authorization: Key {apiKey}`). Submit POST **bilerek retry edilmez** (bir network blip ikinci, faturalanan render yaratmasın). Aksi halde `StubAiImageProvider`.
+
+**Konfig** — `AiStudioOptions` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioOptions.cs)): `Provider`, `FalAi.{BaseUrl, ApiKey, EditModelId, BackgroundRemovalModelId, PollIntervalSeconds, PollTimeoutSeconds, SafetyTolerance}`. **`ApiKey` secret'tir** — `dotnet user-secrets` (dev) veya env değişkeni (prod). Asla appsettings'e yazılmaz, asla commit edilmez.
+
+---
+
+## 8. Görsel Depolama & CDN
+
+`IAiStudioStorage` → `AiStudioStorage` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioStorage.cs)). S3-backed.
+
+- **Key şeması:** `{prefix}/{tenantId}/{jobId}/source.webp` ve `.../{index}.webp`. Prefix: `aws.S3.AiStudioKeyPrefix` (default `ai-studio`).
+- `UploadSourceAsync` — validate + normalize + WebP (ImageSharp, EXIF-strip). `UploadVariationAsync`, `DownloadAsync`, `DownloadResizedAsync`, `PutAsync`.
+- **Hata teşhisi:** `DownloadAsync`/`PutAsync` hataları `AiStudioErrors.StorageFailed(operation, exception)` döner → S3 nedeni (`AccessDenied` vs `NoSuchKey` vs `ArgumentException`) `failureReason`'da görünür (self-diagnosing; sunucu log'u gerekmez).
+- **CDN:** AI asset URL'leri `GetAssetUrl` → `urlSigner.GetSignedUrl(assetKey)` ile **CloudFront imzalı URL** üretir (özel S3 bucket + signed URL — bkz. [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)).
+
+---
+
+## 9. Cross-Cutting
+
+- **Güvenlik:** Job/library/download/link → `TenantAdminPolicy`. Paket/preset CRUD → `SuperAdminPolicy`. Bakiye/defter → `TenantAdminOrSuperAdminPolicy`. Tenant izolasyonu global query filter ile otomatik. `[FromForm]` create endpoint'i `.DisableAntiforgery()` (SameSite=Lax + CORS ile CSRF). **`/hangfire` dashboard** sadece SuperAdmin (`SuperAdminDashboardAuthorizationFilter`).
+- **Cache:** `CacheTags.cs`'te `CreditWallet`, `CreditPackages` (+ preset tag'i). Consume/purchase/refund → ilgili tag invalidate. Tenant-scoped query'ler `t:{tenantId}:{key}` prefix alır.
+- **Lokalizasyon:** Hata kodları + statik UI etiketleri 6 dosyada (`AppTranslations.{tr,en,de}.json` + `i18n/{tr-TR,en-US,de-DE}.json`). DB içeriği (paket adı, preset DisplayName/Description) lokalize **edilmez**.
+- **Frontend routing/menü:** `app.routes.ts` → `/ai-studio` lazy `aiStudioRoutes` (root = create, `/library`). `menu-items.ts` → `nav.aiStudio` girişi.
+
+---
+
+## 10. Veritabanı
+
+3 migration ([Data/Migrations/](../src/backend/Infrastructure/Data/Migrations/)):
+
+| Migration | Tablolar |
+| --- | --- |
+| `20260601060341_AddAiStudioCredits` | `CreditPackages`, `CreditLots` (rowversion + FIFO index), `CreditTransactions` |
+| `20260601080054_AddAiStudioJobs` | `AiStudioJobs`, `AiStudioAssets` |
+| `20260601132042_AddAiStudioPresets` | `AiStudioPresets` |
+
+`IApplicationDbContext`: `CreditPackages`, `CreditLots`, `CreditTransactions`, `AiStudioJobs`, `AiStudioAssets`, `AiStudioPresets` DbSet'leri. Seeder'lar `DatabaseSeeder`'da kayıtlı (`CreditPackageSeeder`, `AiStudioPresetSeeder`).
+
+> **Hangfire tabloları EF migration'a dahil değildir.** Hangfire kendi `[HangFire]` şemasını uygulama DB'sinde ilk açılışta otomatik kurar (`PrepareSchemaIfNecessary`). DDL izni gerektirir (prod'da DB sahibi siz olduğunuz için sorun yok).
+
+---
+
+## 11. Kapsam Tamamlanma Durumu
+
+Faz 1'in tüm dikey dilimleri kod olarak tamamlanmıştır.
+
+| Dilim | İçerik | Durum |
+| --- | --- | --- |
+| **S0** Orchestration | Hangfire (SQL-backed): durable render + dashboard + recurring expiry sweep | ✅ |
+| **S1** Kredi cüzdanı | Entity'ler, FIFO servis, expiry sweep, endpoint'ler, seeder, frontend cüzdan | ✅ |
+| **S2** Render hattı | Job lifecycle, runner, storage, create akışı | ✅ |
+| **S3** Preset | Entity + profil, gruplar, seeder, CRUD endpoint'leri, picker | ✅ |
+| **S4** Kütüphane/export/link | Listele/sil/indir (6 format)/ürüne bağla + frontend | ✅ |
+| **S5** Gerçek fal.ai | `FalAiImageProvider`, options/secrets, config ile geçiş | ✅ |
+| **S6** Frontend feature | Create flow, preset picker, progress, kütüphane, cüzdan | ✅ |
+
+---
+
+## 12. Bilinçli Kapsam Kararları
+
+Faz 1'de **bilerek yapılmayan**, sonraki bir ihtiyaç ortaya çıkana kadar gerekmeyen tasarım kararları. Bunlar bekleyen iş değildir.
+
+- **Otomatik ödeme gateway'i yoktur ve olmayacaktır** (ürün kararı). Kredi satın alma manuel/elden tahsilattır: SuperAdmin subscription-view ekranından kaydeder → `CreditLot` + `Purchase` ledger.
+- **Çökme sonrası auto-resume yoktur** (tasarım tercihi). Worker render ortasında çökerse iş baştan devam ettirilmez; re-entrancy guard onu `AiStudio.Render.Interrupted` ile temiz kapatır ve çekilen krediyi iade eder, tenant yeniden oluşturur. Kredi güvenliği, parça-state'ten resume karmaşıklığına tercih edilmiştir.
+
+---
+
+## 13. Konfigürasyon Referansı
+
+```jsonc
+// appsettings.json (commit edilebilir, secret YOK)
+"AiStudio": {
+  "Provider": "Stub",                 // veya "FalAi"
+  "FalAi": {
+    "BaseUrl": "https://queue.fal.run",
+    "EditModelId": "fal-ai/flux-2-pro/edit",
+    "BackgroundRemovalModelId": "fal-ai/birefnet/v2",
+    "PollIntervalSeconds": 2,
+    "PollTimeoutSeconds": 180,
+    "SafetyTolerance": "2"
+    // ApiKey BURADA DEĞİL → user-secrets / env
+  }
+},
+"aws": { "S3": { "AiStudioKeyPrefix": "ai-studio" } }
+```
+
+**Hangfire:** Ayrı konfig gerektirmez — uygulama bağlantısını (`ProdConnection` prod / `TestConnection` diğer) paylaşır, `[HangFire]` şemasını otomatik kurar. Dashboard sabit `/hangfire` yolunda (SuperAdmin). Worker sayısı varsayılan (`Environment.ProcessorCount * 5`).
+
+**Secret'lar / sağlayıcı seçimi:** `Provider` ve `ApiKey`, dev'de `src/backend/.env` (gitignore'da), prod'da environment değişkeni ile verilir (`__` = nested):
+```ini
+AiStudio__Provider=FalAi        # gerçek fal.ai (ÜCRETLİ) — Stub'a dönmek için "Stub"
+AiStudio__FalAi__ApiKey=<fal-key>
+```
+`ApiKey` **asla** `appsettings.json`'a yazılmaz. `Provider=FalAi` iken key yoksa uygulama açılışta hata verir.
+
+---
+
+## 14. Anahtar Dosya Haritası
+
+**Backend** — Domain: [Credits/](../src/backend/Domain/AiStudio/Credits/), [Studio/](../src/backend/Domain/AiStudio/Studio/) · Application: [AiStudio/](../src/backend/Application/AiStudio/), seam [IAiStudioJobQueue.cs](../src/backend/Application/Common/Interfaces/AiStudio/IAiStudioJobQueue.cs) · Servisler: [Services/AiStudio/](../src/backend/Infrastructure/Services/AiStudio/) · Orchestration: [Background/AiStudioJobRunner.cs](../src/backend/Infrastructure/Services/Background/AiStudioJobRunner.cs), [Background/AiStudioJobQueue.cs](../src/backend/Infrastructure/Services/Background/AiStudioJobQueue.cs), [Background/CreditExpirySweeper.cs](../src/backend/Infrastructure/Services/Background/CreditExpirySweeper.cs) · DI/pipeline: [DependencyInjection.cs](../src/backend/Infrastructure/DependencyInjection.cs), [Extensions/HangfireExtensions.cs](../src/backend/Api/Extensions/HangfireExtensions.cs) · Endpoint'ler: [AiStudio.cs](../src/backend/Api/Endpoints/AiStudio.cs), [AiStudioCredits.cs](../src/backend/Api/Endpoints/AiStudioCredits.cs), [AiStudioPresets.cs](../src/backend/Api/Endpoints/AiStudioPresets.cs)
+
+**Frontend** — [features/ai-studio/](../src/angular/src/app/features/ai-studio/), [features/admin/subscription/credit-wallet/](../src/angular/src/app/features/admin/subscription/credit-wallet/)
+
+**Spec/Plan** — [specs/2026-06-01-ai-studio-render-pipeline-s2-design.md](superpowers/specs/2026-06-01-ai-studio-render-pipeline-s2-design.md), [plans/2026-06-01-ai-studio-render-pipeline-s2.md](superpowers/plans/2026-06-01-ai-studio-render-pipeline-s2.md), [plans/2026-06-02-ai-studio-fal-provider-s5.md](superpowers/plans/2026-06-02-ai-studio-fal-provider-s5.md)

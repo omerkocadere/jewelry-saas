@@ -2,7 +2,7 @@
 
 **Last Updated**: June 10, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
 ---
 
@@ -27,6 +27,7 @@
 17. [Caching Strategy](#caching-strategy)
 18. [Build & Run](#build--run)
 19. [Future Considerations](#future-considerations)
+20. [AI Studio (AI+ Faz 1)](#ai-studio-ai-faz-1)
 
 ---
 
@@ -59,6 +60,7 @@
 | SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping — **Community license expires 2027-08-17** (ID: `ctm_01krt8as09p4p1mzt86132m5xn`; renew at https://licensing.sixlabors.com — upgrade to Commercial if annual gross revenue exceeds $1M USD) |
 | Serilog              | Structured logging                                                                                                                                                                                                                                |
 | HybridCache          | L1 (memory) + L2 (distributed) caching                                                                                                                                                                                                            |
+| Hangfire (SqlServer) | Durable background orchestration for the AI Studio render pipeline + recurring credit-lot expiry sweep; SuperAdmin dashboard at `/hangfire`                                                                                                        |
 
 ### Frontend
 
@@ -710,16 +712,36 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 ### Product Features
 
 - **Bulk Import/Export**: CSV/Excel product import with validation
-- **Product History Timeline**: Audit log of all state transitions
-- **AI-Enhanced Images**: Background replacement, alternate angle generation
-- **Social Media Publishing**: Facebook, Instagram, X integration
+- **Product History Timeline**: Audit log showing all state transitions
+- **AI-Enhanced Images**: ✅ Delivered as **AI Studio** (AI+ Faz 1) — see [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md)
+- **Social Media Publishing**: Facebook, Instagram, X integration for product marketing
 
 ### Platform
 
 - **Demo Data Generation**: Automated trial tenant setup with sample products
 - **Tenant Logo Upload**: S3-based tenant branding
 - **User Profile Photos**: S3-based profile images
-- **Rate Limiting**: Per-IP limiting on anonymous endpoints (`/scan/{code}` is currently unthrottled)
-- **Email Service**: SMTP integration for confirmations, password reset, notifications
-- **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance
-- **CloudWatch/Application Insights**: Enhanced observability for S3 and rate provider health
+- **Rate Limiting**: Per-IP rate limiting on anonymous endpoints (not currently implemented — the public `/scan/{code}` ShortCode path is unthrottled)
+- **Email Service**: SMTP integration for email confirmation, password reset, notifications
+- **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance (SOC 2, GDPR)
+- **CloudWatch/Application Insights**: Enhanced observability for S3 operations and rate provider health
+
+---
+
+## AI Studio (AI+ Faz 1)
+
+AI Studio turns a single product photo into preset-driven premium variations, sold via a prepaid credit wallet. It is a self-contained subsystem with its own full reference.
+
+> **Full reference (entities, lifecycle, credit math, presets, library/export, fal.ai provider, Hangfire orchestration, config): [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).**
+
+**Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required.
+
+**Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation), `AiStudioPreset` (catalog render style).
+
+**API endpoint groups:** `/api/ai-studio` (jobs, library, download, delete, link — TenantAdmin), `/api/ai-studio/credits` (packages CRUD = SuperAdmin, purchase = SuperAdmin, balance/ledger = TenantAdminOrSuperAdmin), `/api/ai-studio/presets` (list = any auth, CRUD = SuperAdmin).
+
+**Orchestration:** Hangfire (SQL-backed) — the create handler enqueues via `IAiStudioJobQueue`; `AiStudioJobRunner` executes the render; `CreditExpirySweeper` runs daily as a recurring job. Dashboard at `/hangfire` (SuperAdmin only).
+
+**Provider:** `IAiImageProvider` seam — `StubAiImageProvider` (default) or `FalAiImageProvider` (FLUX.2 Pro edit + BiRefNet v2), selected by `AiStudio:Provider` config.
+
+**Frontend:** `features/ai-studio/` (create flow, preset picker, library) + `features/admin/subscription/credit-wallet/` (balance card, ledger, manual purchase).
