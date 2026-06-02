@@ -25,4 +25,7 @@ public enum TenantModules
 
     /// <summary>Accounting integrations (general ledger, exports).</summary>
     Accounting = 1 << 4,
+
+    /// <summary>AI Studio — AI-generated product visuals. Access gate; generation additionally requires prepaid credits.</summary>
+    AiStudio = 1 << 5,
 }
