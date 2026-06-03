@@ -1,0 +1,149 @@
+<!-- Purchase form (SuperAdmin only, requires a selected tenant) -->
+@if (sessionStore.isSuperAdmin() && creditWallet.tenantId() !== null) {
+  <p-card [header]="t('aiStudioCredits.recordPurchase')" class="mb-4">
+    <form [formGroup]="purchaseForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+      <p-floatlabel variant="on" class="md:flex-1">
+        <p-select
+          inputId="creditPackage"
+          formControlName="packageId"
+          [options]="packageOptions()"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+          appendTo="body"
+        >
+          <ng-template #selecteditem let-opt>
+            <div>
+              {{ opt.label }}
+            </div>
+          </ng-template>
+          <ng-template #item let-opt>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-medium text-surface-800">{{ opt.label }}</span>
+              <div class="flex items-center gap-1 text-sm text-surface-500">
+                <i class="pi pi-star-fill text-primary-500" style="font-size: 0.875rem"></i>
+                <span class="font-semibold text-surface-600">{{ opt.credits | number }}</span>
+                <span>{{ t('aiStudioCredits.credits') }}</span>
+                <span class="text-surface-300">·</span>
+                <span class="font-semibold text-surface-600">${{ opt.price.toFixed(2) }}</span>
+              </div>
+            </div>
+          </ng-template>
+        </p-select>
+        <label for="creditPackage">{{ t('aiStudioCredits.selectPackage') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on" class="md:flex-1">
+        <p-select
+          inputId="creditPaymentMethod"
+          formControlName="paymentMethod"
+          [options]="paymentMethodOptions()"
+          optionLabel="label"
+          optionValue="value"
+          class="w-full"
+          appendTo="body"
+        >
+          <ng-template #selecteditem let-opt>
+            <div class="flex items-center gap-2">
+              <i [class]="getPaymentIcon(opt.value) + ' text-primary-600 text-sm'"></i>
+              <span>{{ opt.label }}</span>
+            </div>
+          </ng-template>
+          <ng-template #item let-opt>
+            <div class="flex items-center gap-2">
+              <i [class]="getPaymentIcon(opt.value) + ' text-primary-600 text-sm'"></i>
+              <span>{{ opt.label }}</span>
+            </div>
+          </ng-template>
+        </p-select>
+        <label for="creditPaymentMethod">{{ t('aiStudioCredits.paymentMethod') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on" class="md:flex-1">
+        <input id="creditTxRef" pInputText formControlName="transactionReference" class="w-full" />
+        <label for="creditTxRef">{{ t('aiStudioCredits.transactionReference') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on" class="md:flex-1">
+        <textarea
+          id="creditNotes"
+          pTextarea
+          formControlName="notes"
+          rows="1"
+          class="w-full"
+        ></textarea>
+        <label for="creditNotes">{{ t('aiStudioCredits.notes') }}</label>
+      </p-floatlabel>
+
+      <p-button
+        [label]="t('aiStudioCredits.recordPurchase')"
+        icon="pi pi-check"
+        (onClick)="recordPurchase()"
+        [loading]="isSubmitting()"
+        [disabled]="purchaseForm.invalid"
+      />
+    </form>
+  </p-card>
+}
+
+<!-- Ledger -->
+<h4 class="mb-2 font-semibold">{{ t('aiStudioCredits.ledger') }}</h4>
+
+<p-table
+  [value]="ledgerTable.items()"
+  [rowHover]="true"
+  [lazy]="true"
+  [loading]="ledgerTable.status() === 'loading'"
+  [paginator]="true"
+  [rows]="ledgerTable.pageSize()"
+  [first]="ledgerTable.first()"
+  [rowsPerPageOptions]="[25, 50]"
+  [totalRecords]="ledgerTable.totalCount()"
+  (onLazyLoad)="ledgerTable.onLazyLoad($event)"
+  size="small"
+>
+  <ng-template #header>
+    <tr>
+      <th scope="col">{{ t('aiStudioCredits.column.date') }}</th>
+      <th scope="col">{{ t('aiStudioCredits.column.type') }}</th>
+      <th scope="col" class="text-right">{{ t('aiStudioCredits.column.amount') }}</th>
+      @if (sessionStore.isSuperAdmin()) {
+        <th scope="col">{{ t('aiStudioCredits.column.reference') }}</th>
+        <th scope="col">{{ t('aiStudioCredits.column.description') }}</th>
+      }
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr>
+      <td [attr.colspan]="sessionStore.isSuperAdmin() ? 5 : 3" class="text-center">
+        <div class="p-4">
+          <i class="pi pi-inbox text-4xl text-surface-400 mb-2"></i>
+          <p class="text-surface-600">{{ t('aiStudioCredits.noBalance') }}</p>
+        </div>
+      </td>
+    </tr>
+  </ng-template>
+  <ng-template #body let-tx>
+    <tr>
+      <td>{{ tx.created | date: 'short' }}</td>
+      <td>
+        <p-tag
+          [value]="typeMeta(tx.type).label"
+          [severity]="typeMeta(tx.type).severity"
+          [rounded]="true"
+        />
+      </td>
+      <td
+        class="text-right font-medium"
+        [class.text-red-600]="tx.amount < 0"
+        [class.text-green-600]="tx.amount > 0"
+      >
+        {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number }}
+      </td>
+      @if (sessionStore.isSuperAdmin()) {
+        <td>{{ tx.reference || '-' }}</td>
+        <td>{{ tx.description || '-' }}</td>
+      }
+    </tr>
+  </ng-template>
+</p-table>

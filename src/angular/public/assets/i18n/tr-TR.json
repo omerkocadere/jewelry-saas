@@ -12,6 +12,8 @@
   "aiStudioCredits.credits": "kredi",
   "aiStudioCredits.validityDays": "{{days}} gün geçerli",
   "aiStudioCredits.notes": "Not",
+  "aiStudioCredits.paymentMethod": "Ödeme Yöntemi",
+  "aiStudioCredits.transactionReference": "İşlem Referansı",
   "aiStudioCredits.column.date": "Tarih",
   "aiStudioCredits.column.type": "Tür",
   "aiStudioCredits.column.amount": "Tutar",

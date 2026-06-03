@@ -12,6 +12,8 @@
   "aiStudioCredits.credits": "credits",
   "aiStudioCredits.validityDays": "Valid for {{days}} days",
   "aiStudioCredits.notes": "Note",
+  "aiStudioCredits.paymentMethod": "Payment Method",
+  "aiStudioCredits.transactionReference": "Transaction Reference",
   "aiStudioCredits.column.date": "Date",
   "aiStudioCredits.column.type": "Type",
   "aiStudioCredits.column.amount": "Amount",

@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { PaginatedList } from '@core/models/common.model';
@@ -132,6 +132,12 @@ export class TableState<TDto> {
    */
   private readonly apiValues = signal<Record<string, unknown>>({}, { equal: deepEqual });
 
+  /**
+   * Optional external signal filter set by `withSignalFilter()`.
+   * When present, `params()` reads it directly — Angular tracks it without any effect().
+   */
+  private externalFilter: Signal<Record<string, unknown>> | null = null;
+
   /** Incremented by `reload()` to force a refetch without changing form/pagination state. */
   private readonly reloadTrigger = signal(0);
 
@@ -142,7 +148,7 @@ export class TableState<TDto> {
       pageSize: this.pageSize(),
       sortField: this.sortField(),
       sortOrder: this.sortOrder(),
-      values: this.apiValues(),
+      values: this.externalFilter ? this.externalFilter() : this.apiValues(),
     }),
     stream: ({ params }) => {
       if (!this.apiFn) return of({ items: [] as TDto[], totalCount: 0 });
@@ -180,6 +186,31 @@ export class TableState<TDto> {
   connectSource(fn: (p: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
     this.apiFn = (_, p) => fn(p);
     return this;
+  }
+  /**
+   * Attach a signal as the filter source — Angular tracks the signal directly inside
+   * `params()`, so no FormGroup, no effect(), no patchValue() needed.
+   *
+   * Ideal when the filter is a computed signal (e.g. `resolvedTenantId`) rather than a form.
+   *
+   * ```ts
+   * this.ledgerTable
+   *   .withSignalFilter(this.store.resolvedTenantId)
+   *   .connectSource((f, args) =>
+   *     f['tenantId'] == null ? EMPTY : this.client.getLedger(f['tenantId'] as number, ...args)
+   *   );
+   * ```
+   */
+  withSignalFilter<T extends Record<string, unknown>>(source: Signal<T>) {
+    this.externalFilter = source;
+    return {
+      connectSource: (
+        fn: (criteria: T, p: PaginationArgs) => Observable<PaginatedList<TDto>>,
+      ): TableState<TDto> => {
+        this.apiFn = (c, p) => fn(c as T, p);
+        return this;
+      },
+    };
   }
 
   /**
