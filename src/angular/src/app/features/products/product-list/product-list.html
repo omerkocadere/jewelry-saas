@@ -949,7 +949,11 @@
                 >
                   <span
                     class="inline-flex"
-                    [pTooltip]="!canEditProduct(product) ? t('products.cannotEditOtherStore') : t('common.edit')"
+                    [pTooltip]="
+                      !canEditProduct(product)
+                        ? t('products.cannotEditOtherStore')
+                        : t('common.edit')
+                    "
                     tooltipPosition="top"
                   >
                     <button
@@ -963,7 +967,11 @@
                   </span>
                   <span
                     class="inline-flex"
-                    [pTooltip]="!canEditProduct(product) ? t('products.cannotEditOtherStore') : t('common.delete')"
+                    [pTooltip]="
+                      !canEditProduct(product)
+                        ? t('products.cannotEditOtherStore')
+                        : t('common.delete')
+                    "
                     tooltipPosition="top"
                   >
                     <button
