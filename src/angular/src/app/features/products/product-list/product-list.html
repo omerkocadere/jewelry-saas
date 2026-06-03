@@ -354,8 +354,8 @@
       </ng-template>
 
       <ng-template #end>
-        @if (sessionStore.isAnyAdmin()) {
-          <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          @if (sessionStore.canEditProducts()) {
             <p-button
               icon="pi pi-tag"
               [label]="t('labels.printLabels')"
@@ -364,6 +364,8 @@
               [outlined]="true"
               (onClick)="showLabelDialog.set(true)"
             />
+          }
+          @if (sessionStore.isAnyAdmin()) {
             @if (sessionStore.isTenantAdmin()) {
               <p-button
                 icon="pi pi-arrow-right-arrow-left"
@@ -381,8 +383,8 @@
               size="small"
               (onClick)="bulkDelete()"
             />
-          </div>
-        }
+          }
+        </div>
       </ng-template>
     </p-toolbar>
   </app-expand-panel>
@@ -1010,7 +1012,7 @@
   />
 
   <!-- Label Print Dialog -->
-  @if (sessionStore.isAnyAdmin()) {
+  @if (sessionStore.canEditProducts()) {
     <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
   }
 

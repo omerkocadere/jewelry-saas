@@ -638,6 +638,10 @@ export class ProductFormDialog {
           }
           return;
         }
+        // Edit mode: StockOfficer cannot change the store.
+        if (this.sessionStore.isStockOfficer()) {
+          this.productForm.controls.storeId.disable();
+        }
         if (!this.productResource.isLoading()) {
           this.productResource.reload();
         }
@@ -707,6 +711,10 @@ export class ProductFormDialog {
     );
     // Mark dirty so that gross→net auto-sync ignores this value on subsequent gross changes.
     this.productForm.controls.netWeight.markAsDirty();
+    // StockOfficer cannot reassign a product to a different store.
+    if (this.sessionStore.isStockOfficer()) {
+      this.productForm.controls.storeId.disable();
+    }
   }
 
   onCostFocus(): void {
