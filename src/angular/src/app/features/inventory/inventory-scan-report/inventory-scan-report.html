@@ -198,10 +198,10 @@
               class="block w-full text-left cursor-pointer rounded-xl outline-none transition-all duration-200 ring-2 ring-surface-300 ring-offset-2 hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-primary/60"
               [class.!ring-primary]="activeScanType() === card.category"
             >
-              <app-summary-card [data]="card" />
+              <app-inventory-summary-card [data]="card" />
             </button>
           } @else {
-            <app-summary-card [data]="card" />
+            <app-inventory-summary-card [data]="card" />
           }
         }
       </div>

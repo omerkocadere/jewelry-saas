@@ -1,0 +1,86 @@
+<div
+  class="h-full rounded-xl shadow-sm border p-3 sm:p-4 xl:p-3 hover:shadow-md transition-shadow flex flex-col"
+  [class]="colors().card"
+>
+  <!-- Header row: title + icon -->
+  <div class="flex items-start justify-between mb-2">
+    <p class="text-xs sm:text-sm font-medium leading-snug" [class]="colors().title">
+      {{ data().title }}
+    </p>
+    <div
+      class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ml-2 self-start"
+      [class]="colors().icon"
+    >
+      <i [class]="'pi ' + data().icon + ' text-lg sm:text-xl'"></i>
+    </div>
+  </div>
+
+  <!-- Main metric -->
+  @if (isMatchCard()) {
+    <div class="flex items-baseline justify-between gap-1 flex-wrap">
+      <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">
+        {{ data().matchPercentage | number: '1.1-1' }}%
+      </span>
+      @if (data().matchLabel) {
+        <span class="font-medium shrink-0" [class]="colors().secondary">
+          {{ data().matchLabel }}
+        </span>
+      }
+    </div>
+  } @else {
+    <div class="flex items-baseline justify-between gap-1 flex-wrap">
+      <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">
+        {{ data().count | number: '1.0-0' }}
+      </span>
+      @if (data().grossWeight) {
+        <span class="font-medium shrink-0" [class]="colors().secondary">
+          {{ data().grossWeight | number: '1.2-2' }} gr
+        </span>
+      }
+    </div>
+  }
+
+  <!-- Purity breakdown -->
+  <div class="mt-2 pt-2" [class]="separatorClass()">
+    @for (group of metalGroups(); track group.metalType) {
+      @if (metalGroups().length > 1) {
+        <p class="text-xs font-semibold mt-1 mb-0.5" [class]="colors().title">
+          {{
+            group.metalType === 'Gold'
+              ? t('productForm.metalTypeGold')
+              : t('productForm.metalTypeSilver')
+          }}
+        </p>
+      }
+      @for (entry of group.entries; track entry.purity) {
+        @if (isMatchCard()) {
+          <div class="flex items-center justify-between gap-2 text-sm py-0.5">
+            <span class="font-medium" [class]="colors().secondary">{{ entry.purity }}</span>
+            <span class="font-semibold tabular-nums" [class]="colors().value">
+              {{ entry.matchPercentage | number: '1.1-1' }}%
+            </span>
+          </div>
+        } @else {
+          <div
+            class="flex items-center gap-1 text-sm py-0.5 leading-snug"
+            [class]="colors().secondary"
+          >
+            <span class="font-semibold shrink-0" [class]="colors().value">{{
+              entry.purity
+            }}</span>
+            <span class="opacity-50">·</span>
+            <span class="tabular-nums shrink-0">
+              {{ entry.count | number: '1.0-0' }}
+            </span>
+            @if (entry.grossWeight) {
+              <span class="opacity-50">·</span>
+              <span class="tabular-nums shrink-0"
+                >{{ entry.grossWeight | number: '1.2-2' }}&nbsp;gr</span
+              >
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+</div>

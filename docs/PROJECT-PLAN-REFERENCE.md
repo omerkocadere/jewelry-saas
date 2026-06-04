@@ -1,6 +1,6 @@
 # KuyumSmart — Product & Visibility System Reference Guide
 
-**Last Updated**: May 31, 2026
+**Last Updated**: June 4, 2026
 
 > Comprehensive reference for the product management, image storage, label generation, pricing, and visibility subsystems. For other subsystem docs see: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md).
 
@@ -374,7 +374,7 @@ Fetched **once per query** and reused across all items (no N+1).
 | Handler                         | Returns                                  | Notes                                                                                                                                  |
 | ------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `GetInventoryStocksQuery`       | `PaginatedList<InventoryStockReportDto>` | Paginated; filters: `StoreId`, `DateOn`, `ScanTypes[]`, `Statuses[]`, `ScannedByUserIds[]`                                             |
-| `GetInventoryScanReportQuery`   | `InventoryStockReportDto`                | Full report for a single scan session; same DTO as list — `ScannedSoFar` populated only for Open QR sessions                           |
+| `GetInventoryScanReportQuery`   | `InventoryStockReportDto`                | Full report for a single scan session; runs a second runtime GROUP BY over `InventoryStockProductSnapshots` to populate `purityBreakdowns` (per-MetalType/Karat aggregate counts and weights for all 7 report categories) |
 | `GetInventoryScanProductsQuery` | `PaginatedList<InventoryProductDto>`     | Scanned products; filters: `InventoryStockId`, `ProductType`, `CategoryName`, `MetalType`, `StoreId`, `State`                          |
 | `GetQrScanLiveQuery`            | `QrScanLiveDto`                          | Internal snapshot used by SSE handler (`StreamQrScanEvents`) to emit `initial-state` on connect; not exposed as a public REST endpoint |
 
