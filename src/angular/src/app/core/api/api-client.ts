@@ -8096,6 +8096,7 @@ export interface InventoryStockReportDto {
     surplusGrossWeightTotal: number;
     stateChangedGrossWeightTotal: number;
     participants: ParticipantSummaryDto[];
+    purityBreakdowns: PurityBreakdownDto[];
 
     [key: string]: any;
 }
@@ -8375,6 +8376,25 @@ export interface ProviderInfo {
 }
 
 export type ProviderStatus = "Valid" | "Anomalous" | "Missing";
+
+export interface PurityBreakdownDto {
+    metalType: MetalType;
+    purity: Karat;
+    stockAtCount: number;
+    stockGrossWeight: number;
+    foundCount: number;
+    foundGrossWeight: number;
+    missingCount: number;
+    missingGrossWeight: number;
+    surplusCount: number;
+    surplusGrossWeight: number;
+    stateChangedCount: number;
+    stateChangedGrossWeight: number;
+    tagsScannedCount: number;
+    tagsScannedGrossWeight: number;
+
+    [key: string]: any;
+}
 
 export interface PurityDistributionDto {
     purity: number;

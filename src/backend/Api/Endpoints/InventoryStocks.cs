@@ -22,21 +22,21 @@ public sealed class InventoryStocks : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // == TenantAdmin or SuperAdmin ================================================
-        var tenantAdminOrSuperGroup = groupBuilder
+        // == CanEditProducts (TenantAdmin, SuperAdmin, StockOfficer) ==================
+        var canEditProductsGroup = groupBuilder
             .MapGroup(string.Empty)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+            .RequireAuthorization(SecurityExtensions.CanEditProductsPolicy);
 
-        tenantAdminOrSuperGroup
+        canEditProductsGroup
             .MapGet(GetInventoryStockList, string.Empty)
             .Produces<PaginatedList<InventoryStockReportDto>>(StatusCodes.Status200OK);
 
-        tenantAdminOrSuperGroup
+        canEditProductsGroup
             .MapGet(GetInventoryScanReport, "{id:int}")
             .Produces<InventoryStockReportDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        tenantAdminOrSuperGroup
+        canEditProductsGroup
             .MapGet(GetInventoryScanProducts, "{inventoryStockId:int}/products")
             .Produces<PaginatedList<InventoryProductDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);

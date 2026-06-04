@@ -9,6 +9,10 @@ public static class SecurityExtensions
     public const string TenantAdminOrSuperAdminPolicy = "TenantAdminOrSuperAdmin";
     public const string TenantAdminOrStockOfficerPolicy = "TenantAdminOrStockOfficer";
 
+    /// <summary>Mirrors the frontend canEditProducts() signal: TenantAdmin, SuperAdmin, or StockOfficer.
+    /// Use for inventory read endpoints and any resource visible to product-editing roles.</summary>
+    public const string CanEditProductsPolicy = "CanEditProducts";
+
     /// <summary>Any authenticated tenant-level role (TenantAdmin, StockOfficer, StoreStaff). Use for actions
     /// all store personnel can perform; enforce ownership in the handler for store-scoped roles.</summary>
     public const string AnyTenantRolePolicy = "AnyTenantRole";
@@ -27,6 +31,10 @@ public static class SecurityExtensions
             .AddPolicy(
                 TenantAdminOrStockOfficerPolicy,
                 policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer)
+            )
+            .AddPolicy(
+                CanEditProductsPolicy,
+                policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin, Roles.StockOfficer)
             )
             .AddPolicy(
                 AnyTenantRolePolicy,

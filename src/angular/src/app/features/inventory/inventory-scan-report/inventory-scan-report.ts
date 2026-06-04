@@ -1,14 +1,5 @@
-import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  input,
-  LOCALE_ID,
-  signal,
-} from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -21,6 +12,7 @@ import {
   MetalType,
   ParticipantSummaryDto,
   ProductState,
+  PurityBreakdownDto,
   QrScanItemDto,
   QrScanLiveDto,
 } from '@core/api/api-client';
@@ -34,15 +26,15 @@ import {
   getProductStateOptions,
   getProductStateSeverity,
 } from '@features/products/product-list/product-helpers';
-import { FilterPanel, PageHeader, SummaryCard, SummaryCardData } from '@shared/ui';
+import { FilterPanel, PageHeader } from '@shared/ui';
 import { AvatarModule } from 'primeng/avatar';
 import { AvatarGroupModule } from 'primeng/avatargroup';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DrawerModule } from 'primeng/drawer';
-import { PopoverModule } from 'primeng/popover';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { PopoverModule } from 'primeng/popover';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -51,8 +43,13 @@ import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
 import { applyParticipantJoined, applyQrScanItem } from '../inventory-sse.utils';
+import {
+  InventorySummaryCard,
+  InventorySummaryCardData,
+  PurityBreakdownEntry,
+} from './inventory-summary-card/inventory-summary-card';
 
-type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
+type ReportCardData = InventorySummaryCardData;
 
 @Component({
   selector: 'app-inventory-scan-report',
@@ -61,7 +58,7 @@ type ReportCardData = SummaryCardData & { category?: InventoryScanProductType };
     DecimalPipe,
     RouterLink,
     PageHeader,
-    SummaryCard,
+    InventorySummaryCard,
     ProductDetail,
     AvatarModule,
     AvatarGroupModule,
@@ -88,7 +85,6 @@ export class InventoryScanReport {
   private readonly api = inject(InventoryStocksClient);
   private readonly apiBaseUrl = inject(API_BASE_URL);
   private readonly fb = inject(FormBuilder);
-  private readonly locale = inject(LOCALE_ID);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly core = inject(CoreContext);
@@ -222,68 +218,113 @@ export class InventoryScanReport {
     const r = this.report();
     if (!r) return [];
 
+    const bds: PurityBreakdownDto[] = r.purityBreakdowns ?? [];
+
+    const toEntries = (
+      countFn: (bd: PurityBreakdownDto) => number,
+      weightFn: (bd: PurityBreakdownDto) => number,
+    ): PurityBreakdownEntry[] =>
+      bds.map((bd) => ({
+        metalType: bd.metalType,
+        purity: bd.purity,
+        count: countFn(bd),
+        grossWeight: weightFn(bd),
+      }));
+
+    const tagsScannedGrossWeight = bds.reduce((sum, bd) => sum + bd.tagsScannedGrossWeight, 0);
+
     return [
       {
         title: this.t('inventory.report.tagsScanned'),
-        value: r.tagsScanned,
         icon: 'pi-wifi',
         iconColor: 'amber',
+        count: r.tagsScanned,
+        grossWeight: tagsScannedGrossWeight || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.tagsScannedCount,
+          (bd) => bd.tagsScannedGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.totalActive'),
-        value: r.stockAtCount,
-        subtitle: r.stockGrossWeightTotal
-          ? `${formatNumber(r.stockGrossWeightTotal, this.locale, '1.2-2')} gr`
-          : undefined,
         icon: 'pi-box',
         iconColor: 'sky',
+        count: r.stockAtCount,
+        grossWeight: r.stockGrossWeightTotal || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.stockAtCount,
+          (bd) => bd.stockGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.found'),
-        value: r.foundCount,
-        subtitle: r.foundGrossWeightTotal
-          ? `${formatNumber(r.foundGrossWeightTotal, this.locale, '1.2-2')} gr`
-          : undefined,
         icon: 'pi-check-circle',
         iconColor: 'emerald',
         category: 'Found',
+        count: r.foundCount,
+        grossWeight: r.foundGrossWeightTotal || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.foundCount,
+          (bd) => bd.foundGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.missing'),
-        value: r.missingCount,
-        subtitle: r.missingGrossWeightTotal
-          ? `${formatNumber(r.missingGrossWeightTotal, this.locale, '1.2-2')} gr`
-          : undefined,
         icon: 'pi-times-circle',
         iconColor: 'red',
         category: 'Missing',
+        count: r.missingCount,
+        grossWeight: r.missingGrossWeightTotal || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.missingCount,
+          (bd) => bd.missingGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.surplus'),
-        value: r.surplusCount,
-        subtitle: r.surplusGrossWeightTotal
-          ? `${formatNumber(r.surplusGrossWeightTotal, this.locale, '1.2-2')} gr`
-          : undefined,
         icon: 'pi-question-circle',
         iconColor: 'orange',
         category: 'Surplus',
+        count: r.surplusCount,
+        grossWeight: r.surplusGrossWeightTotal || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.surplusCount,
+          (bd) => bd.surplusGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.stateChanged'),
-        value: r.stateChangedCount,
-        subtitle: r.stateChangedGrossWeightTotal
-          ? `${formatNumber(r.stateChangedGrossWeightTotal, this.locale, '1.2-2')} gr`
-          : undefined,
         icon: 'pi-arrow-right-arrow-left',
         iconColor: 'slate',
         category: 'StateChanged',
+        count: r.stateChangedCount,
+        grossWeight: r.stateChangedGrossWeightTotal || undefined,
+        breakdowns: toEntries(
+          (bd) => bd.stateChangedCount,
+          (bd) => bd.stateChangedGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.matchPercent'),
-        value: r.matchPercentage,
-        subtitle: `${r.foundCount} / ${r.stockAtCount}`,
         icon: 'pi-percentage',
         iconColor: 'violet',
+        matchPercentage: r.matchPercentage,
+        matchFoundCount: r.foundCount,
+        matchTotalCount: r.stockAtCount,
+        breakdowns: bds
+          .filter((bd) => bd.stockAtCount > 0)
+          .map(
+            (bd): PurityBreakdownEntry => ({
+              metalType: bd.metalType,
+              purity: bd.purity,
+              count: 0,
+              grossWeight: 0,
+              matchPercentage: Math.min(
+                100,
+                Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
+              ),
+            }),
+          ),
       },
     ];
   });

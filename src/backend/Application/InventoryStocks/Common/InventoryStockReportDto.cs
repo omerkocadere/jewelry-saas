@@ -41,4 +41,6 @@ public record InventoryStockReportDto
     public decimal StateChangedGrossWeightTotal { get; init; }
 
     public List<ParticipantSummaryDto> Participants { get; init; } = [];
+
+    public IReadOnlyList<PurityBreakdownDto> PurityBreakdowns { get; init; } = [];
 }
