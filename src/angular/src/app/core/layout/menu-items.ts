@@ -64,7 +64,7 @@ export function getMenuItems(
   ];
 
   // Inventory is restricted to TenantAdmin and SuperAdmin — not visible to TenantStaff
-  if (session.isAnyAdmin()) {
+  if (session.canEditProducts()) {
     items.push({
       label: t('nav.inventory'),
       icon: 'pi pi-wifi',
@@ -74,7 +74,7 @@ export function getMenuItems(
   }
 
   // Coming-soon features — visible but disabled for all tenant users
-  if (session.isTenantAdmin()) {
+  if (session.canEditProducts()) {
     items.push(
       {
         label: t('nav.eInvoice'),

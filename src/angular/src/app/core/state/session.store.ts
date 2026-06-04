@@ -77,7 +77,7 @@ export class SessionStore {
    * True for roles that can create/edit/delete products (TenantAdmin = all stores, StockOfficer = own store).
    * Use this for coarse role-level guards; use canEditProduct() when a specific store check is needed.
    */
-  readonly canEditProducts = computed(() => this.isTenantAdmin() || this.isStockOfficer());
+  readonly canEditProducts = computed(() => this.isAnyAdmin() || this.isStockOfficer());
 
   /**
    * Whether the current user can edit/delete a specific product.
@@ -86,7 +86,7 @@ export class SessionStore {
    * - StoreStaff / unauthenticated: always false
    */
   canEditProduct(productStoreId: number | undefined): boolean {
-    return this.isTenantAdmin() || (this.isStockOfficer() && productStoreId === this.storeId());
+    return this.isAnyAdmin() || (this.isStockOfficer() && productStoreId === this.storeId());
   }
 
   /**
@@ -97,7 +97,7 @@ export class SessionStore {
    */
   canMarkSold(productStoreId: number | undefined): boolean {
     return (
-      this.isTenantAdmin() ||
+      this.isAnyAdmin() ||
       ((this.isStockOfficer() || this.isStoreStaff()) && productStoreId === this.storeId())
     );
   }
