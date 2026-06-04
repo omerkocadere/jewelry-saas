@@ -1,0 +1,61 @@
+<div class="relative inline-flex">
+  @if (notificationManager.unreadCount() > 0) {
+    <p-overlaybadge [value]="notificationManager.unreadCount()" severity="danger" badgeSize="small">
+      <p-button
+        icon="pi pi-bell"
+        [rounded]="true"
+        severity="secondary"
+        [text]="true"
+        (onClick)="togglePanel($event)"
+      />
+    </p-overlaybadge>
+  } @else {
+    <p-button
+      icon="pi pi-bell"
+      [rounded]="true"
+      severity="secondary"
+      [text]="true"
+      (onClick)="togglePanel($event)"
+    />
+  }
+
+  <p-popover #op styleClass="w-80">
+    <div class="flex items-center justify-between mb-3">
+      <span class="font-semibold text-sm">{{ t('notification.title') }}</span>
+      @if (notificationManager.unreadCount() > 0) {
+        <p-button
+          [label]="t('notification.markAllRead')"
+          size="small"
+          [text]="true"
+          (onClick)="markAllReadAndHide()"
+        />
+      }
+    </div>
+
+    @if (notificationManager.notifications().length === 0) {
+      <p class="text-sm text-surface-500 text-center py-4">{{ t('notification.empty') }}</p>
+    } @else {
+      <div class="flex flex-col gap-2 max-h-80 overflow-y-auto">
+        @for (n of notificationManager.notifications(); track n.id) {
+          <a
+            routerLink="/transfers"
+            (click)="markReadAndHide(n.id)"
+            class="flex items-start gap-2 p-2 rounded-lg hover:bg-surface-100 cursor-pointer no-underline"
+            [class.opacity-60]="n.isRead"
+          >
+            <i class="pi pi-arrow-right-arrow-left text-primary mt-0.5 shrink-0"></i>
+            <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+              <span class="text-xs font-medium text-surface-700 truncate">
+                {{ t('notification.' + n.type) }}
+              </span>
+              <span class="text-xs text-surface-500">{{ n.created | date: 'dd.MM.yyyy HH:mm' }}</span>
+            </div>
+            @if (!n.isRead) {
+              <span class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1"></span>
+            }
+          </a>
+        }
+      </div>
+    }
+  </p-popover>
+</div>

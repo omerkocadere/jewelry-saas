@@ -3,7 +3,7 @@
   @let items = displayItems();
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
-    @if (sessionStore.canEditProducts()) {
+    @if (sessionStore.canManageStore()) {
       <ng-template #actions>
         <p-button
           icon="pi pi-tag"
@@ -355,7 +355,7 @@
 
       <ng-template #end>
         <div class="flex items-center gap-2 flex-wrap">
-          @if (sessionStore.canEditProducts()) {
+          @if (sessionStore.canManageStore()) {
             <p-button
               icon="pi pi-tag"
               [label]="t('labels.printLabels')"
@@ -1020,7 +1020,7 @@
   />
 
   <!-- Label Print Dialog -->
-  @if (sessionStore.canEditProducts()) {
+  @if (sessionStore.canManageStore()) {
     <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
   }
 

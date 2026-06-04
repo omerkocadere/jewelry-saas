@@ -63,8 +63,18 @@ export function getMenuItems(
     },
   ];
 
-  // Inventory is restricted to TenantAdmin and SuperAdmin — not visible to TenantStaff
-  if (session.canEditProducts()) {
+  // Transfers — visible to TenantAdmin and StockOfficer
+  if (session.canManageStore()) {
+    items.push({
+      label: t('nav.transfers'),
+      icon: 'pi pi-arrow-right-arrow-left',
+      description: t('nav.desc.transfers'),
+      routerLink: '/transfers',
+    });
+  }
+
+  // Inventory is restricted to TenantAdmin and StockOfficer — not visible to TenantStaff
+  if (session.canManageStore()) {
     items.push({
       label: t('nav.inventory'),
       icon: 'pi pi-wifi',
@@ -74,7 +84,7 @@ export function getMenuItems(
   }
 
   // Coming-soon features — visible but disabled for all tenant users
-  if (session.canEditProducts()) {
+  if (session.canManageStore()) {
     items.push(
       {
         label: t('nav.eInvoice'),
