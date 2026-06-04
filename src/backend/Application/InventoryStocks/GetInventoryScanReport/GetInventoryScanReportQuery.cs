@@ -76,24 +76,24 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
                 SELECT
                     s.MetalType,
                     s.Purity,
-                    SUM(CASE WHEN s.Kind = 1 THEN 1 ELSE 0 END)                                                                    AS StockAtCount,
-                    SUM(CASE WHEN s.Kind = 1 THEN s.GrossWeight ELSE 0 END)                                                        AS StockGrossWeight,
+                    SUM(CASE WHEN s.Kind = 1 THEN 1 ELSE 0 END)                                                                                  AS StockAtCount,
+                    SUM(CASE WHEN s.Kind = 1 THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)                                                          AS StockGrossWeight,
                     SUM(CASE WHEN s.Kind = 1 AND d.ProductId IS NOT NULL
-                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN 1 ELSE 0 END)                AS FoundCount,
+                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN 1 ELSE 0 END)                              AS FoundCount,
                     SUM(CASE WHEN s.Kind = 1 AND d.ProductId IS NOT NULL
-                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN s.GrossWeight ELSE 0 END)    AS FoundGrossWeight,
+                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)       AS FoundGrossWeight,
                     SUM(CASE WHEN s.Kind = 1 AND d.ProductId IS NULL
-                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN 1 ELSE 0 END)                AS MissingCount,
+                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN 1 ELSE 0 END)                              AS MissingCount,
                     SUM(CASE WHEN s.Kind = 1 AND d.ProductId IS NULL
-                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN s.GrossWeight ELSE 0 END)    AS MissingGrossWeight,
+                                  AND (s.StateAtClose IS NULL OR s.StateAtClose = {activeState}) THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)       AS MissingGrossWeight,
                     SUM(CASE WHEN s.Kind = 1 AND s.StateAtClose IS NOT NULL
-                                  AND s.StateAtClose != {activeState} THEN 1 ELSE 0 END)                                           AS StateChangedCount,
+                                  AND s.StateAtClose != {activeState} THEN 1 ELSE 0 END)                                                         AS StateChangedCount,
                     SUM(CASE WHEN s.Kind = 1 AND s.StateAtClose IS NOT NULL
-                                  AND s.StateAtClose != {activeState} THEN s.GrossWeight ELSE 0 END)                               AS StateChangedGrossWeight,
-                    SUM(CASE WHEN s.Kind = 2 THEN 1 ELSE 0 END)                                                                    AS SurplusCount,
-                    SUM(CASE WHEN s.Kind = 2 THEN s.GrossWeight ELSE 0 END)                                                        AS SurplusGrossWeight,
-                    SUM(CASE WHEN d.ProductId IS NOT NULL THEN 1 ELSE 0 END)                                                       AS TagsScannedCount,
-                    SUM(CASE WHEN d.ProductId IS NOT NULL THEN s.GrossWeight ELSE 0 END)                                           AS TagsScannedGrossWeight
+                                  AND s.StateAtClose != {activeState} THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)                                  AS StateChangedGrossWeight,
+                    SUM(CASE WHEN s.Kind = 2 THEN 1 ELSE 0 END)                                                                                  AS SurplusCount,
+                    SUM(CASE WHEN s.Kind = 2 THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)                                                          AS SurplusGrossWeight,
+                    SUM(CASE WHEN d.ProductId IS NOT NULL THEN 1 ELSE 0 END)                                                                     AS TagsScannedCount,
+                    SUM(CASE WHEN d.ProductId IS NOT NULL THEN ISNULL(s.GrossWeight, 0) ELSE 0 END)                                              AS TagsScannedGrossWeight
                 FROM InventoryStockProductSnapshots s
                 LEFT JOIN InventoryStockDetails d
                     ON d.InventoryStockId = s.InventoryStockId AND d.ProductId = s.ProductId

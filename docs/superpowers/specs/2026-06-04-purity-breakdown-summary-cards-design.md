@@ -101,7 +101,7 @@ var breakdowns = await dbContext.Database
         FROM InventoryStockProductSnapshots s
         LEFT JOIN InventoryStockDetails d
             ON d.InventoryStockId = s.InventoryStockId AND d.ProductId = s.ProductId
-        WHERE s.InventoryStockId = {request.Id} AND s.TenantId = {tenantId}
+        WHERE s.InventoryStockId = {request.Id}
         GROUP BY s.MetalType, s.Purity
         """)
     .ToListAsync(cancellationToken);

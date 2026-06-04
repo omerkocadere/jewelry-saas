@@ -13,7 +13,8 @@ export interface InventorySummaryCardData {
   count?: number;
   grossWeight?: number;
   matchPercentage?: number;
-  matchLabel?: string;
+  matchFoundCount?: number;
+  matchTotalCount?: number;
   breakdowns: PurityBreakdownEntry[];
 }
 

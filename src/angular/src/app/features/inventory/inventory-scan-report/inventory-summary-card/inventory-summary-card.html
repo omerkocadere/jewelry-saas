@@ -21,9 +21,11 @@
       <span class="text-2xl sm:text-3xl font-bold" [class]="colors().value">
         {{ data().matchPercentage | number: '1.1-1' }}%
       </span>
-      @if (data().matchLabel) {
+      @if (data().matchFoundCount !== null && data().matchFoundCount !== undefined) {
         <span class="font-medium shrink-0" [class]="colors().secondary">
-          {{ data().matchLabel }}
+          {{ data().matchFoundCount | number: '1.0-0' }}&nbsp;/&nbsp;{{
+            data().matchTotalCount | number: '1.0-0'
+          }}
         </span>
       }
     </div>
@@ -54,30 +56,26 @@
       }
       @for (entry of group.entries; track entry.purity) {
         @if (isMatchCard()) {
-          <div class="flex items-center justify-between gap-2 text-sm py-0.5">
+          <div class="grid grid-cols-[1fr_auto] gap-x-2 text-sm py-0.5">
             <span class="font-medium" [class]="colors().secondary">{{ entry.purity }}</span>
-            <span class="font-semibold tabular-nums" [class]="colors().value">
+            <span class="font-semibold tabular-nums text-right" [class]="colors().value">
               {{ entry.matchPercentage | number: '1.1-1' }}%
             </span>
           </div>
         } @else {
           <div
-            class="flex items-center gap-1 text-sm py-0.5 leading-snug"
+            class="grid grid-cols-[auto_auto_1fr_auto_auto] gap-x-1 items-center text-sm py-0.5"
             [class]="colors().secondary"
           >
-            <span class="font-semibold shrink-0" [class]="colors().value">{{
-              entry.purity
-            }}</span>
-            <span class="opacity-50">·</span>
-            <span class="tabular-nums shrink-0">
+            <span class="font-semibold" [class]="colors().value">{{ entry.purity }}</span>
+            <span class="opacity-40">·</span>
+            <span class="tabular-nums font-medium text-right">
               {{ entry.count | number: '1.0-0' }}
             </span>
-            @if (entry.grossWeight) {
-              <span class="opacity-50">·</span>
-              <span class="tabular-nums shrink-0"
-                >{{ entry.grossWeight | number: '1.2-2' }}&nbsp;gr</span
-              >
-            }
+            <span class="opacity-40">-</span>
+            <span class="tabular-nums font-medium text-right"
+              >{{ entry.grossWeight | number: '1.2-2' }}&nbsp;gr</span
+            >
           </div>
         }
       }

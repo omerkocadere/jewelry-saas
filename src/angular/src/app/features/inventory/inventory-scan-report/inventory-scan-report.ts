@@ -1,13 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -239,10 +231,7 @@ export class InventoryScanReport {
         grossWeight: weightFn(bd),
       }));
 
-    const tagsScannedGrossWeight = bds.reduce(
-      (sum, bd) => sum + bd.tagsScannedGrossWeight,
-      0,
-    );
+    const tagsScannedGrossWeight = bds.reduce((sum, bd) => sum + bd.tagsScannedGrossWeight, 0);
 
     return [
       {
@@ -251,7 +240,10 @@ export class InventoryScanReport {
         iconColor: 'amber',
         count: r.tagsScanned,
         grossWeight: tagsScannedGrossWeight || undefined,
-        breakdowns: toEntries((bd) => bd.tagsScannedCount, (bd) => bd.tagsScannedGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.tagsScannedCount,
+          (bd) => bd.tagsScannedGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.totalActive'),
@@ -259,7 +251,10 @@ export class InventoryScanReport {
         iconColor: 'sky',
         count: r.stockAtCount,
         grossWeight: r.stockGrossWeightTotal || undefined,
-        breakdowns: toEntries((bd) => bd.stockAtCount, (bd) => bd.stockGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.stockAtCount,
+          (bd) => bd.stockGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.found'),
@@ -268,7 +263,10 @@ export class InventoryScanReport {
         category: 'Found',
         count: r.foundCount,
         grossWeight: r.foundGrossWeightTotal || undefined,
-        breakdowns: toEntries((bd) => bd.foundCount, (bd) => bd.foundGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.foundCount,
+          (bd) => bd.foundGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.missing'),
@@ -277,7 +275,10 @@ export class InventoryScanReport {
         category: 'Missing',
         count: r.missingCount,
         grossWeight: r.missingGrossWeightTotal || undefined,
-        breakdowns: toEntries((bd) => bd.missingCount, (bd) => bd.missingGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.missingCount,
+          (bd) => bd.missingGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.surplus'),
@@ -286,7 +287,10 @@ export class InventoryScanReport {
         category: 'Surplus',
         count: r.surplusCount,
         grossWeight: r.surplusGrossWeightTotal || undefined,
-        breakdowns: toEntries((bd) => bd.surplusCount, (bd) => bd.surplusGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.surplusCount,
+          (bd) => bd.surplusGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.stateChanged'),
@@ -295,26 +299,32 @@ export class InventoryScanReport {
         category: 'StateChanged',
         count: r.stateChangedCount,
         grossWeight: r.stateChangedGrossWeightTotal || undefined,
-        breakdowns: toEntries((bd) => bd.stateChangedCount, (bd) => bd.stateChangedGrossWeight),
+        breakdowns: toEntries(
+          (bd) => bd.stateChangedCount,
+          (bd) => bd.stateChangedGrossWeight,
+        ),
       },
       {
         title: this.t('inventory.report.matchPercent'),
         icon: 'pi-percentage',
         iconColor: 'violet',
         matchPercentage: r.matchPercentage,
-        matchLabel: `${r.foundCount} / ${r.stockAtCount}`,
+        matchFoundCount: r.foundCount,
+        matchTotalCount: r.stockAtCount,
         breakdowns: bds
           .filter((bd) => bd.stockAtCount > 0)
-          .map((bd): PurityBreakdownEntry => ({
-            metalType: bd.metalType,
-            purity: bd.purity,
-            count: 0,
-            grossWeight: 0,
-            matchPercentage: Math.min(
-              100,
-              Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
-            ),
-          })),
+          .map(
+            (bd): PurityBreakdownEntry => ({
+              metalType: bd.metalType,
+              purity: bd.purity,
+              count: 0,
+              grossWeight: 0,
+              matchPercentage: Math.min(
+                100,
+                Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
+              ),
+            }),
+          ),
       },
     ];
   });
