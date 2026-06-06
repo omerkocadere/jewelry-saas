@@ -282,6 +282,7 @@
   "productList.bulkDeleteConfirm": "{{count}} products selected. These products will be moved to the trash. Do you want to continue?",
   "productList.bulkDeleteSuccess": "{{count}} products successfully moved to trash.",
   "productList.moveToStore": "Move to Store",
+  "productList.moveToStoreMixedStores": "Selected products belong to different stores. Select products from a single store to move them.",
   "productList.moveToStoreHeader": "Move to Store",
   "productList.moveToStoreDescription": "Select the store you want to move the {{count}} selected products to.",
   "productList.targetStore": "Target Store",

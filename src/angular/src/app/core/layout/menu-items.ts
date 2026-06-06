@@ -73,7 +73,7 @@ export function getMenuItems(
     });
   }
 
-  // Inventory is restricted to TenantAdmin and StockOfficer — not visible to TenantStaff
+  // Inventory is restricted to TenantAdmin and StockOfficer
   if (session.canManageStore()) {
     items.push({
       label: t('nav.inventory'),

@@ -297,12 +297,8 @@ export class ProductList {
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
 
-  // TenantAdmin only — TenantStaff cannot create stores, so showing the prompt would be confusing.
   readonly hasNoStores = computed(
-    () =>
-      this.sessionStore.isTenantAdmin() &&
-      !this.lookupService.storesLoading() &&
-      this.lookupService.stores().length === 0,
+    () => !this.lookupService.storesLoading() && this.lookupService.stores().length === 0,
   );
 
   private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());

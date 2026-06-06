@@ -282,6 +282,7 @@
   "productList.bulkDeleteConfirm": "{{count}} ürün seçildi. Bu ürünler çöp kutusuna taşınacak. Devam etmek istiyor musunuz?",
   "productList.bulkDeleteSuccess": "{{count}} ürün başarıyla çöpe taşındı.",
   "productList.moveToStore": "Mağazaya Taşı",
+  "productList.moveToStoreMixedStores": "Seçili ürünler farklı mağazalara ait. Taşıma işlemi için tek bir mağazadan ürün seçin.",
   "productList.moveToStoreHeader": "Mağazaya Taşı",
   "productList.moveToStoreDescription": "Seçili {{count}} ürünü taşımak istediğiniz mağazayı seçin.",
   "productList.targetStore": "Hedef Mağaza",

@@ -282,6 +282,7 @@
   "productList.bulkDeleteConfirm": "{{count}} Produkte ausgewählt. Diese Produkte werden in den Papierkorb verschoben. Möchten Sie fortfahren?",
   "productList.bulkDeleteSuccess": "{{count}} Produkte erfolgreich in den Papierkorb verschoben.",
   "productList.moveToStore": "In Filiale verschieben",
+  "productList.moveToStoreMixedStores": "Die ausgewählten Produkte gehören zu verschiedenen Filialen. Wählen Sie Produkte aus einer einzigen Filiale aus, um sie zu verschieben.",
   "productList.moveToStoreHeader": "In Filiale verschieben",
   "productList.moveToStoreDescription": "Wählen Sie die Filiale aus, in die Sie die {{count}} ausgewählten Produkte verschieben möchten.",
   "productList.targetStore": "Zielfiliale",

@@ -365,17 +365,17 @@
               (onClick)="showLabelDialog.set(true)"
             />
           }
+          @if (sessionStore.canManageStore()) {
+            <p-button
+              icon="pi pi-arrow-right-arrow-left"
+              [label]="t('productList.moveToStore')"
+              severity="info"
+              size="small"
+              [outlined]="true"
+              (onClick)="showMoveDialog.set(true)"
+            />
+          }
           @if (sessionStore.isAnyAdmin()) {
-            @if (sessionStore.isTenantAdmin()) {
-              <p-button
-                icon="pi pi-arrow-right-arrow-left"
-                [label]="t('productList.moveToStore')"
-                severity="info"
-                size="small"
-                [outlined]="true"
-                (onClick)="showMoveDialog.set(true)"
-              />
-            }
             <p-button
               icon="pi pi-trash"
               [label]="t('productList.bulkDelete')"
@@ -404,12 +404,14 @@
         <p class="text-sm text-surface-500 mb-5">
           {{ t('productList.noStoreSubtitle') }}
         </p>
-        <p-button
-          routerLink="/admin/stores"
-          [label]="t('productList.goToStores')"
-          icon="pi pi-arrow-right"
-          iconPos="right"
-        />
+        @if (sessionStore.isTenantAdmin()) {
+          <p-button
+            routerLink="/admin/stores"
+            [label]="t('productList.goToStores')"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+          />
+        }
       </div>
     </p-card>
   }

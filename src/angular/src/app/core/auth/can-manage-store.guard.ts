@@ -9,7 +9,7 @@ import { SessionStore } from '@core/state';
  * Authentication is guaranteed upstream by authGuard on the shell route;
  * this guard only needs to verify the role.
  */
-export const canEditProductsGuard: CanMatchFn = () => {
+export const canManageStoreGuard: CanMatchFn = () => {
   const session = inject(SessionStore);
   const router = inject(Router);
 
