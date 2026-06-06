@@ -1,6 +1,6 @@
 <p-dialog
   [(visible)]="visible"
-  [header]="t('productList.moveToStoreHeader')"
+  [header]="t('transferRequest.createTitle')"
   [modal]="true"
   [closable]="!inProgress()"
   [closeOnEscape]="!inProgress()"
@@ -17,15 +17,26 @@
       </label>
       <p-select
         id="targetStoreSelect"
-        [options]="lookupService.stores()"
+        [options]="availableStores()"
         optionLabel="name"
         optionValue="id"
         [placeholder]="t('productList.selectStore')"
         [(ngModel)]="targetStoreId"
-        [filter]="true"
         appendTo="body"
         class="w-full"
       />
+    </div>
+
+    <div class="flex flex-col gap-1 mt-3">
+      <label for="transferDescription" class="text-sm text-surface-600">{{ t('transferRequest.descriptionLabel') }}</label>
+      <textarea
+        id="transferDescription"
+        pTextarea
+        [rows]="3"
+        [(ngModel)]="description"
+        [placeholder]="t('transferRequest.descriptionPlaceholder')"
+        [maxlength]="500"
+      ></textarea>
     </div>
   </div>
 
@@ -40,10 +51,10 @@
       />
       <p-button
         icon="pi pi-arrow-right-arrow-left"
-        [label]="t('productList.moveButton')"
+        [label]="t('transferRequest.createTitle')"
         [loading]="inProgress()"
         [disabled]="!targetStoreId() || inProgress()"
-        (onClick)="move()"
+        (onClick)="submit()"
       />
     </div>
   </ng-template>

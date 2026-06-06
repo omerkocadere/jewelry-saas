@@ -22,12 +22,13 @@ export class NotificationBell {
     this.popover().toggle(event);
   }
 
-  hidePanel(): void {
+  markAllReadAndHide(): void {
+    this.notificationManager.markAllRead();
     this.popover().hide();
   }
 
-  markAllReadAndHide(): void {
-    this.notificationManager.markAllRead();
+  markReadAndHide(id: number): void {
+    this.notificationManager.markOneRead(id);
     this.popover().hide();
   }
 }

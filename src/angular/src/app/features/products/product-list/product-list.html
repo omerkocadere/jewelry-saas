@@ -366,14 +366,21 @@
             />
           }
           @if (sessionStore.canManageStore()) {
-            <p-button
-              icon="pi pi-arrow-right-arrow-left"
-              [label]="t('productList.moveToStore')"
-              severity="info"
-              size="small"
-              [outlined]="true"
-              (onClick)="showMoveDialog.set(true)"
-            />
+            <span
+              class="inline-flex"
+              [pTooltip]="hasMixedStores() ? t('productList.moveToStoreMixedStores') : ''"
+              tooltipPosition="top"
+            >
+              <p-button
+                icon="pi pi-arrow-right-arrow-left"
+                [label]="t('productList.moveToStore')"
+                severity="info"
+                size="small"
+                [outlined]="true"
+                [disabled]="hasMixedStores()"
+                (onClick)="showMoveDialog.set(true)"
+              />
+            </span>
           }
           @if (sessionStore.isAnyAdmin()) {
             <p-button
@@ -1027,7 +1034,7 @@
   }
 
   <!-- Move to Store Dialog -->
-  @if (sessionStore.isTenantAdmin()) {
+  @if (sessionStore.canManageStore()) {
     <app-product-move-dialog
       [(visible)]="showMoveDialog"
       [selectedProducts]="selectedProducts()"

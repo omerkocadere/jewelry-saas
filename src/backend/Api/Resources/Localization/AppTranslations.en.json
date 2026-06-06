@@ -292,5 +292,15 @@
   "Role.StoreStaff": "Store Staff",
   "Role.StockOfficer": "Stock Officer",
 
-  "Validation.User.StoreId.Required": "A store must be selected for this role."
+  "Validation.User.StoreId.Required": "A store must be selected for this role.",
+
+  "TransferRequest.NotFound": "Transfer request with ID {0} was not found.",
+  "TransferRequest.NotPending": "Transfer request is no longer pending.",
+  "TransferRequest.SameStore": "Target store must differ from the source store.",
+  "TransferRequest.MixedSourceStores": "All products must belong to the same source store.",
+  "TransferRequest.TargetStoreNotFound": "Target store not found.",
+  "TransferRequest.Forbidden": "You are not authorized to review this transfer request.",
+  "TransferRequest.ProductsNotFound": "{0} product(s) were not found or are ineligible for transfer.",
+  "TransferRequest.NoProducts": "At least one product must be selected.",
+  "TransferRequest.Create.ProductsNotFromAssignedStore": "You can only transfer products from your assigned store."
 }

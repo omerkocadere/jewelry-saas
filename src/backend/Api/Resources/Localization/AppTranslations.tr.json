@@ -292,5 +292,15 @@
   "Role.StoreStaff": "Mağaza Personeli",
   "Role.StockOfficer": "Stok Sorumlusu",
 
-  "Validation.User.StoreId.Required": "Bu rol için bir mağaza seçilmesi zorunludur."
+  "Validation.User.StoreId.Required": "Bu rol için bir mağaza seçilmesi zorunludur.",
+
+  "TransferRequest.NotFound": "ID {0} olan transfer talebi bulunamadı.",
+  "TransferRequest.NotPending": "Transfer talebi artık beklemede değil.",
+  "TransferRequest.SameStore": "Hedef mağaza kaynak mağazadan farklı olmalıdır.",
+  "TransferRequest.MixedSourceStores": "Tüm ürünler aynı kaynak mağazaya ait olmalıdır.",
+  "TransferRequest.TargetStoreNotFound": "Hedef mağaza bulunamadı.",
+  "TransferRequest.Forbidden": "Bu transfer talebini inceleme yetkiniz yok.",
+  "TransferRequest.ProductsNotFound": "{0} ürün bulunamadı veya transfer için uygun değil.",
+  "TransferRequest.NoProducts": "En az bir ürün seçilmelidir.",
+  "TransferRequest.Create.ProductsNotFromAssignedStore": "Yalnızca kendi mağazanızdaki ürünleri transfer edebilirsiniz."
 }

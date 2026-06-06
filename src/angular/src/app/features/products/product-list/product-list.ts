@@ -40,8 +40,8 @@ import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { ProductLabelDialog } from '@features/products/product-label-dialog/product-label-dialog';
-import { ProductMoveDialog } from '@features/products/product-move-dialog/product-move-dialog';
+import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
+import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
 import { ExchangeRateBar } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
@@ -221,6 +221,9 @@ export class ProductList {
     computation: () => [],
   });
   readonly selectedProductIds = computed(() => this.selectedProducts().map((p) => p.id));
+  readonly hasMixedStores = computed(
+    () => new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
+  );
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
