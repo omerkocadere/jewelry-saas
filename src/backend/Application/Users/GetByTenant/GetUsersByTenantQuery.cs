@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetByTenant;
 
@@ -22,15 +23,20 @@ public sealed class GetUsersByTenantQueryHandler(
         {
             tenantId = request.TenantId;
 
-            // Validate tenant exists
+            // Validate tenant exists before querying users
             var tenantExists = await dbContext.Tenants.AnyAsync(t => t.Id == tenantId, cancellationToken);
 
             if (!tenantExists)
                 return Result.Failure<List<UserProfileDto>>(TenantErrors.NotFound);
         }
-        else if (currentUser.IsTenantAdmin)
+        else if (currentUser.IsTenantAdmin || currentUser.IsStockOfficer)
         {
+            // Non-SuperAdmin roles can only see users within their own tenant
             tenantId = currentUser.TenantId!.Value;
+        }
+        else
+        {
+            return Result.Failure<List<UserProfileDto>>(UserErrors.Forbidden);
         }
 
         // Get users for tenant

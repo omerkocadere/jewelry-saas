@@ -40,6 +40,10 @@ internal sealed class GenerateProductLabelsPdfCommandHandler(
             return Result.Failure<byte[]>(ProductErrors.NotFound(missingId));
         }
 
+        // StockOfficer may only generate labels for products belonging to their assigned store.
+        if (currentUser.IsStockOfficer && products.Any(p => p.StoreId != currentUser.StoreId!.Value))
+            return Result.Failure<byte[]>(ProductErrors.StoreForbidden);
+
         // Preserve caller ordering — ToArrayAsync returns DB order, not request order.
         var productsById = products.ToDictionary(p => p.Id);
         products = [.. request.ProductIds.Select(id => productsById[id])];

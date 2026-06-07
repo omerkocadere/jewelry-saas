@@ -30,118 +30,112 @@ public class Products : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        // ── Anonymous ────────────────────────────────────────────────────────────
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .AllowAnonymous();
 
-        groupBuilder
-            .MapGet(GetProducts, string.Empty)
-            .Produces<PaginatedList<ProductSummaryDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+        // ── Any authenticated user ────────────────────────────────────────────────
+        var authenticated = groupBuilder.MapGroup(string.Empty).RequireAuthorization();
 
-        groupBuilder
+        authenticated
+            .MapGet(GetProducts, string.Empty)
+            .Produces<PaginatedList<ProductSummaryDto>>(StatusCodes.Status200OK);
+
+        authenticated
             .MapGet(GetProductById, "{id:int}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        groupBuilder
+        authenticated
+            .MapGet(GetDeletedProducts, "trash")
+            .Produces<PaginatedList<DeletedProductDto>>(StatusCodes.Status200OK);
+
+        authenticated
+            .MapGet(ExportProducts, "export")
+            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv);
+
+        authenticated.MapGet(GetCategories, "categories").Produces<List<CategoryDto>>(StatusCodes.Status200OK);
+
+        // ── AnyTenantRole (TenantAdmin + TenantUser) ─────────────────────────────
+        var anyTenantRole = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+
+        anyTenantRole
+            .MapPatch(MarkAsSold, "{id:int}/sold")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        anyTenantRole
+            .MapPatch(MarkAsAvailable, "{id:int}/available")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ── CanManageStore (TenantAdmin + assigned TenantUser) ────────────────────
+        var canManageStore = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
+
+        // [FromForm] endpoints must call DisableAntiforgery — see COOKIE-AUTH-MIGRATION.md.
+        canManageStore
             .MapPost(CreateProduct, string.Empty)
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
-            .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
-            // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .DisableAntiforgery();
 
-        groupBuilder
+        canManageStore
             .MapPut(UpdateProduct, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict) // Code already exists
-            .DisableAntiforgery() // [FromForm] endpoints get antiforgery metadata by default in .NET 8+.
-            // We rely on SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .DisableAntiforgery();
 
-        groupBuilder
+        canManageStore
             .MapDelete(DeleteProduct, "{id:int}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Trash endpoints
-        groupBuilder
-            .MapGet(GetDeletedProducts, "trash")
-            .Produces<PaginatedList<DeletedProductDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization();
+        canManageStore.MapPost(RestoreProduct, "trash/{id:int}/restore").Produces(StatusCodes.Status204NoContent);
 
-        groupBuilder
-            .MapPost(RestoreProduct, "trash/{id:int}/restore")
-            .Produces(StatusCodes.Status204NoContent)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+        canManageStore.MapPost(GenerateLabels, "labels").Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf);
 
-        groupBuilder
-            .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
-            .Produces(StatusCodes.Status204NoContent)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
-
-        groupBuilder
-            .MapPost(BulkPermanentDeleteProducts, "trash/bulk-delete")
-            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
-
-        groupBuilder
-            .MapPost(EmptyTrash, "trash/empty")
-            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
-
-        // Bulk action endpoints
-        groupBuilder
-            .MapPost(BulkSoftDeleteProducts, "bulk/soft-delete")
-            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
-
-        groupBuilder
-            .MapPost(BulkMoveProductsToStore, "bulk/move-to-store")
-            .Produces<BulkMoveResultDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
-
-        groupBuilder
-            .MapGet(ExportProducts, "export")
-            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv)
-            .RequireAuthorization();
-
-        // Helper endpoints for dropdown data
-        groupBuilder
-            .MapGet(GetCategories, "categories")
-            .Produces<List<CategoryDto>>(StatusCodes.Status200OK)
-            .RequireAuthorization();
-
-        groupBuilder
-            .MapPost(GenerateLabels, "labels")
-            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
-
-        groupBuilder
+        canManageStore
             .MapPost(GenerateZplLabels, "labels/zpl")
             .Produces<string>(StatusCodes.Status200OK, ApplicationZpl)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.TenantAdminOrStockOfficerPolicy);
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // State transition endpoints
-        groupBuilder
-            .MapPatch(MarkAsSold, "{id:int}/sold")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+        // ── TenantAdmin only ──────────────────────────────────────────────────────
+        var tenantAdmin = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
-        groupBuilder
-            .MapPatch(MarkAsAvailable, "{id:int}/available")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+        tenantAdmin
+            .MapPost(BulkSoftDeleteProducts, "bulk/soft-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
+
+        canManageStore
+            .MapPost(BulkMoveProductsToStore, "bulk/move-to-store")
+            .Produces<BulkMoveResultDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ── TenantAdmin or SuperAdmin ─────────────────────────────────────────────
+        var tenantAdminOrSuperAdmin = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        tenantAdminOrSuperAdmin
+            .MapDelete(PermanentDeleteProduct, "trash/{id:int}")
+            .Produces(StatusCodes.Status204NoContent);
+
+        tenantAdminOrSuperAdmin
+            .MapPost(BulkPermanentDeleteProducts, "trash/bulk-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
+
+        tenantAdminOrSuperAdmin
+            .MapPost(EmptyTrash, "trash/empty")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
     }
 
     [EndpointSummary("Scan barcode — unified ShortCode + CustomBarcode lookup")]

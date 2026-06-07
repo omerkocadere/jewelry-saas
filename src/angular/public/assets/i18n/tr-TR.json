@@ -486,6 +486,7 @@
   "labels.printHint": "Listedeki {{count}} ürün için etiket oluşturulacak.",
   "labels.printHintSelected": "Seçili {{count}} ürün için etiket oluşturulacak.",
   "labels.printLabels": "Etiket Yazdır",
+  "labels.ownStoreOnly": "Seçili ürünler yalnızca kendi mağazanızdan olmalıdır",
   "labels.selectPrinter": "Yazıcı Seç",
   "labels.printerStatusChecking": "Yazıcı aranıyor…",
   "labels.printerStatusReady": "Yazıcı hazır: {{name}}",

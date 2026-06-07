@@ -89,15 +89,6 @@ public static class QueryableExtensions
         );
     }
 
-    /// <summary>
-    /// Converts IQueryable to PaginatedList with specified page number and page size.
-    /// </summary>
-    public static Task<PaginatedList<T>> ToPaginatedListAsync<T>(this IQueryable<T> query, int pageNumber, int pageSize)
-        where T : class
-    {
-        return PaginatedList<T>.CreateAsync(query.AsNoTracking(), pageNumber, pageSize);
-    }
-
     // ==================== SOFT DELETE EXTENSIONS ====================
 
     /// <summary>

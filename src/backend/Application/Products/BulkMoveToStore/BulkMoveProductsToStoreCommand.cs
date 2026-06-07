@@ -12,7 +12,7 @@ public sealed record BulkMoveProductsToStoreCommand(IReadOnlyList<int> ProductId
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
-internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContext context)
+internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<BulkMoveProductsToStoreCommand, BulkMoveResultDto>
 {
     public async Task<Result<BulkMoveResultDto>> Handle(
@@ -20,6 +20,10 @@ internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContex
         CancellationToken cancellationToken
     )
     {
+        // StockOfficer may only move products to their own assigned store.
+        if (currentUser.IsStockOfficer && request.TargetStoreId != currentUser.StoreId!.Value)
+            return Result.Failure<BulkMoveResultDto>(ProductErrors.StoreForbidden);
+
         // Validate that the target store exists within the current tenant.
         // Global tenant query filter automatically scopes Stores to the current user's tenant,
         // so a TenantAdmin cannot move products to a different tenant's store.
@@ -45,6 +49,10 @@ internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContex
             var missingIds = request.ProductIds.Where(id => !foundIds.Contains(id)).ToList();
             return Result.Failure<BulkMoveResultDto>(ProductErrors.BulkMoveProductsNotFound(missingIds));
         }
+
+        // StockOfficer may only move products belonging to their assigned store.
+        if (currentUser.IsStockOfficer && products.Any(p => p.StoreId != currentUser.StoreId!.Value))
+            return Result.Failure<BulkMoveResultDto>(ProductErrors.StoreForbidden);
 
         // Count only products that will actually change store — EF change tracker silently
         // omits unchanged entities (same StoreId → no UPDATE), but products.Count would

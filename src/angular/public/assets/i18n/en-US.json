@@ -486,6 +486,7 @@
   "labels.printHint": "Labels will be generated for {{count}} products in the list.",
   "labels.printHintSelected": "Labels will be generated for {{count}} selected products.",
   "labels.printLabels": "Print Labels",
+  "labels.ownStoreOnly": "Selected products must belong to your own store",
   "labels.selectPrinter": "Select Printer",
   "labels.printerStatusChecking": "Looking for printer…",
   "labels.printerStatusReady": "Printer ready: {{name}}",

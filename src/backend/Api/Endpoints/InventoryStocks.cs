@@ -1,7 +1,5 @@
 using System.Net.ServerSentEvents;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Threading.Channels;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.InventoryStocks.CancelQrScan;
 using KuyumSmart.Application.InventoryStocks.Common;
@@ -184,8 +182,21 @@ public sealed class InventoryStocks : IEndpointGroup
             return CustomResults.Problem(liveResult);
         }
 
-        var initialJson = JsonSerializer.Serialize(liveResult.Value, jsonOptions.Value.SerializerOptions);
-        return TypedResults.ServerSentEvents(GetEventStream(initialJson, reader, eventBus, id, ct));
+        var initialEvent = new SseItem<string>(
+            JsonSerializer.Serialize(liveResult.Value, jsonOptions.Value.SerializerOptions),
+            eventType: SseEventTypes.InitialState
+        );
+
+        // Bus events are already serialized (QrScanBusEvent.Data) and carry their own event type.
+        return TypedResults.ServerSentEvents(
+            ServerSentEventStream.Stream(
+                initialEvent,
+                reader,
+                evt => new SseItem<string>(evt.Data, eventType: evt.EventType),
+                () => eventBus.Unsubscribe(id, reader),
+                ct
+            )
+        );
     }
 
     [EndpointSummary("Finalize a QR scan session")]
@@ -208,67 +219,5 @@ public sealed class InventoryStocks : IEndpointGroup
     {
         var result = await sender.Send(new CancelQrScanCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
-    }
-
-    private static async IAsyncEnumerable<SseItem<string>> GetEventStream(
-        string initialJson,
-        ChannelReader<QrScanBusEvent> reader,
-        IQrScanEventBus eventBus,
-        int id,
-        [EnumeratorCancellation] CancellationToken ct
-    )
-    {
-        yield return new SseItem<string>(initialJson, eventType: SseEventTypes.InitialState);
-
-        try
-        {
-            while (true)
-            {
-                // null  → 30 s idle timeout, send ping
-                // false → channel completed, session ended
-                // true  → items available, drain the buffer
-                var canRead = await WaitToReadOrPingAsync(reader, ct);
-
-                if (canRead is null)
-                {
-                    yield return new SseItem<string>(string.Empty, eventType: SseEventTypes.Ping);
-                    continue;
-                }
-
-                if (!canRead.Value)
-                    break;
-
-                while (reader.TryRead(out var evt))
-                    yield return new SseItem<string>(evt.Data, eventType: evt.EventType);
-            }
-        }
-        finally
-        {
-            eventBus.Unsubscribe(id, reader);
-        }
-    }
-
-    /// <summary>
-    /// Waits for the channel to have data, with a 30-second keepalive timeout.
-    /// Returns <see langword="true"/> when items are available,
-    /// <see langword="false"/> when the channel is complete or the client disconnected, and
-    /// <see langword="null"/> when the 30-second timeout fires (caller should send a ping).
-    /// </summary>
-    private static async Task<bool?> WaitToReadOrPingAsync(ChannelReader<QrScanBusEvent> reader, CancellationToken ct)
-    {
-        using var pingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        pingCts.CancelAfter(TimeSpan.FromSeconds(30));
-        try
-        {
-            return await reader.WaitToReadAsync(pingCts.Token);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return false; // client disconnected — signal graceful shutdown, no error
-        }
-        catch (OperationCanceledException)
-        {
-            return null; // 30-second timer fired — send ping
-        }
     }
 }

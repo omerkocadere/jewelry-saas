@@ -486,6 +486,7 @@
   "labels.printHint": "Etiketten werden für {{count}} Produkte in der Liste erstellt.",
   "labels.printHintSelected": "Etiketten werden für {{count}} ausgewählte Produkte erstellt.",
   "labels.printLabels": "Etiketten drucken",
+  "labels.ownStoreOnly": "Ausgewählte Produkte müssen aus Ihrem eigenen Geschäft stammen",
   "labels.selectPrinter": "Drucker auswählen",
   "labels.printerStatusChecking": "Drucker wird gesucht…",
   "labels.printerStatusReady": "Drucker bereit: {{name}}",

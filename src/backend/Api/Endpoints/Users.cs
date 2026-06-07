@@ -79,8 +79,6 @@ public class Users : IEndpointGroup
 
         authGroup.MapGet(GetProfile, "profile").Produces<UserProfileDto>(StatusCodes.Status200OK);
 
-        authGroup.MapGet(SearchUsers, "search").Produces<List<UserSearchDto>>(StatusCodes.Status200OK);
-
         authGroup.MapPut(UpdateProfile, "profile").Produces(StatusCodes.Status204NoContent);
 
         authGroup
@@ -95,14 +93,19 @@ public class Users : IEndpointGroup
 
         tenantAdminGroup.MapPost(CreateUser, string.Empty).Produces<string>(StatusCodes.Status201Created);
 
+        // ── CanManageStore + SuperAdmin ───────────────────────────────────────────
+        var canManageStoreGroup = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);
+
+        canManageStoreGroup
+            .MapGet(GetUsersByTenant, "tenant/{tenantId}")
+            .Produces<List<UserProfileDto>>(StatusCodes.Status200OK);
+
         // ── TenantAdmin or SuperAdmin ─────────────────────────────────────────────
         var tenantAdminOrSuperGroup = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
-
-        tenantAdminOrSuperGroup
-            .MapGet(GetUsersByTenant, "tenant/{tenantId}")
-            .Produces<List<UserProfileDto>>(StatusCodes.Status200OK);
 
         tenantAdminOrSuperGroup
             .MapPut(UpdateUser, "{id}")
@@ -123,6 +126,8 @@ public class Users : IEndpointGroup
         var superAdminGroup = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
+
+        superAdminGroup.MapGet(SearchUsers, "search").Produces<List<UserSearchDto>>(StatusCodes.Status200OK);
 
         superAdminGroup.MapGet(GetAllUsers).Produces<PaginatedList<UserProfileDto>>(StatusCodes.Status200OK);
 
@@ -183,7 +188,7 @@ public class Users : IEndpointGroup
 
     [EndpointSummary("Get users for specific tenant")]
     [EndpointDescription(
-        "Retrieves all users belonging to a specific tenant. Accessible by SuperAdmin and TenantAdmin users."
+        "Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations."
     )]
     private static async Task<IResult> GetUsersByTenant(int tenantId, ISender sender)
     {
