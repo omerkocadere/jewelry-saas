@@ -66,6 +66,7 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { ImageModule } from 'primeng/image';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY, Observable, of } from 'rxjs';
@@ -131,6 +132,7 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     FilterPanel,
     PaginatorModule,
     TooltipModule,
+    ImageModule,
     SkeletonModule,
     ToolbarModule,
     TenantAutocomplete,

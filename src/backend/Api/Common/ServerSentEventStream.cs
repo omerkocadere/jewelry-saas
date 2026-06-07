@@ -1,0 +1,98 @@
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using KuyumSmart.Application.Common;
+
+namespace KuyumSmart.Api.Common;
+
+/// <summary>
+/// The single, canonical Server-Sent Events pump shared by every SSE endpoint.
+///
+/// Each SSE endpoint follows the same shape: subscribe to an in-process event bus, send one
+/// <c>initial-state</c> event, then stream live events forever with a 30-second <c>ping</c>
+/// keepalive, releasing the subscription when the client disconnects. This helper owns that
+/// loop so the endpoints differ only in <i>what</i> they stream, never in <i>how</i>.
+///
+/// The caller is responsible for the pre-stream work that can still produce an HTTP status:
+/// subscribe first (to avoid missing an event published between subscribe and the state query),
+/// await the initial-state query, and on failure unsubscribe and return a problem result —
+/// once this pump starts yielding, the response status is already committed.
+/// </summary>
+internal static class ServerSentEventStream
+{
+    /// <summary>Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts.</summary>
+    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Streams <paramref name="initialEvent"/> followed by every event drained from
+    /// <paramref name="reader"/>, interleaving <c>ping</c> keepalives during idle periods and
+    /// invoking <paramref name="onDisconnect"/> exactly once when the stream ends for any reason.
+    /// </summary>
+    /// <param name="initialEvent">The already-serialized <c>initial-state</c> event sent first.</param>
+    /// <param name="reader">The subscriber channel to drain live events from.</param>
+    /// <param name="map">Projects a bus event onto the wire — serializes the payload and picks the event type.</param>
+    /// <param name="onDisconnect">Cleanup run in <c>finally</c> (typically <c>() =&gt; bus.Unsubscribe(key, reader)</c>).</param>
+    public static async IAsyncEnumerable<SseItem<string>> Stream<T>(
+        SseItem<string> initialEvent,
+        ChannelReader<T> reader,
+        Func<T, SseItem<string>> map,
+        Action onDisconnect,
+        [EnumeratorCancellation] CancellationToken ct
+    )
+    {
+        try
+        {
+            // initial-state is yielded INSIDE the try so onDisconnect always runs — even if the
+            // client disconnects while suspended on this very first event.
+            yield return initialEvent;
+
+            while (true)
+            {
+                // null  → 30 s idle timeout, send ping
+                // false → channel completed or client disconnected
+                // true  → items available, drain the buffer
+                var canRead = await WaitToReadOrPingAsync(reader, ct);
+
+                if (canRead is null)
+                {
+                    yield return new SseItem<string>(string.Empty, eventType: SseEventTypes.Ping);
+                    continue;
+                }
+
+                if (!canRead.Value)
+                    break;
+
+                while (reader.TryRead(out var evt))
+                    yield return map(evt);
+            }
+        }
+        finally
+        {
+            onDisconnect();
+        }
+    }
+
+    /// <summary>
+    /// Waits for the channel to have data, with a 30-second keepalive timeout.
+    /// Returns <see langword="true"/> when items are available,
+    /// <see langword="false"/> when the channel is complete or the client disconnected, and
+    /// <see langword="null"/> when the 30-second timeout fires (caller should send a ping).
+    /// </summary>
+    private static async Task<bool?> WaitToReadOrPingAsync<T>(ChannelReader<T> reader, CancellationToken ct)
+    {
+        using var pingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        pingCts.CancelAfter(KeepAliveInterval);
+        try
+        {
+            return await reader.WaitToReadAsync(pingCts.Token);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return false; // client disconnected — signal graceful shutdown, no error
+        }
+        catch (OperationCanceledException)
+        {
+            return null; // keepalive timer fired — send ping
+        }
+    }
+}

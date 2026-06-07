@@ -610,8 +610,15 @@
               <p-tableCheckbox [value]="product" />
             </td>
             <td>
-              @if (product.mainImage?.smallUrl; as imgUrl) {
-                <img [src]="imgUrl" [alt]="product.code" class="w-12 h-12 object-cover rounded" />
+              @if (product.mainImage?.smallUrl) {
+                <p-image
+                  [src]="product.mainImage!.smallUrl!"
+                  [previewImageSrc]="product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!"
+                  [preview]="true"
+                  imageClass="w-12 h-12 object-cover rounded"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                />
               } @else {
                 <div
                   class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"

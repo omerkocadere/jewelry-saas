@@ -1126,6 +1126,7 @@
   "transferRequest.sourceStoreFilter": "Nach Quellfiliale filtern",
   "transferRequest.targetStoreFilter": "Nach Zielfiliale filtern",
   "transferRequest.createdAtFilter": "Nach Datumsbereich filtern",
+  "transferRequest.requestedByFilter": "Angefordert von",
   "transferRequest.reviewNotePlaceholder": "Optionale Notiz zur Entscheidung...",
   "transferRequest.approve": "Genehmigen",
   "transferRequest.reject": "Ablehnen",

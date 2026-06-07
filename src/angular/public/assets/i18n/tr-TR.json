@@ -1126,6 +1126,7 @@
   "transferRequest.sourceStoreFilter": "Kaynak mağazaya göre filtrele",
   "transferRequest.targetStoreFilter": "Hedef mağazaya göre filtrele",
   "transferRequest.createdAtFilter": "Tarih aralığına göre filtrele",
+  "transferRequest.requestedByFilter": "Talep Eden",
   "transferRequest.reviewNotePlaceholder": "Karar için isteğe bağlı not...",
   "transferRequest.approve": "Onayla",
   "transferRequest.reject": "Reddet",

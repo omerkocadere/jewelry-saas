@@ -11,7 +11,7 @@ internal sealed class MarkNotificationReadCommandHandler(IApplicationDbContext d
     {
         var userId = currentUser.UserId!.Value;
         var notification = await dbContext.Notifications.FirstOrDefaultAsync(
-            n => n.Id == request.Id && n.UserId == userId,
+            n => n.Id == request.Id && n.RecipientUserId == userId,
             cancellationToken
         );
 

@@ -1126,6 +1126,7 @@
   "transferRequest.sourceStoreFilter": "Filter by source store",
   "transferRequest.targetStoreFilter": "Filter by target store",
   "transferRequest.createdAtFilter": "Filter by date range",
+  "transferRequest.requestedByFilter": "Requested By",
   "transferRequest.reviewNotePlaceholder": "Optional note for the decision...",
   "transferRequest.approve": "Approve",
   "transferRequest.reject": "Reject",

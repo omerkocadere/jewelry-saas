@@ -11,7 +11,7 @@ internal sealed class MarkNotificationsReadCommandHandler(IApplicationDbContext 
         var now = DateTimeOffset.UtcNow;
 
         await dbContext
-            .Notifications.Where(n => n.UserId == userId && !n.IsRead)
+            .Notifications.Where(n => n.RecipientUserId == userId && !n.IsRead)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(n => n.IsRead, true).SetProperty(n => n.ReadAt, now),
                 cancellationToken

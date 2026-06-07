@@ -4,7 +4,7 @@ namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
 /// Exchange rate status endpoint — accessible to any authenticated user.
-/// All store roles (TenantStaff, TenantAdmin, SuperAdmin) need live market rates.
+/// All store roles (StoreStaff, TenantAdmin, SuperAdmin) need live market rates.
 /// Returns the unified ExchangeRateStatusDto consumed by both the product-list bar and the
 /// SuperAdmin dashboard.
 /// </summary>

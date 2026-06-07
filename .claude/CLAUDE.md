@@ -9,6 +9,19 @@ media. B2B — multiple stores share one instance with strict tenant isolation.
 
 ---
 
+## Superpowers Skills — MANDATORY
+
+**You MUST invoke the `using-superpowers` skill at the very start of every conversation, before anything else.**
+
+If there is even a 1% chance a skill applies to what you are doing, you MUST invoke it via the `skill` tool. This is not optional. Do not rationalize skipping it.
+
+Invoke skills **before** any response, exploration, clarification, or code change. Skills tell you HOW to approach the task — read them before you act.
+
+> [!CAUTION]
+> **NEVER commit automatically.** Do not run `git commit` or any git write command unless the user explicitly asks.
+
+---
+
 ## Agent Rules
 
 **Before touching anything, use the relevant MCP servers — your training data is stale:**
@@ -289,6 +302,7 @@ NSwag methods return RxJS Observables. Data loading → `rxResource` / `toSignal
 - **Decimal precision:** `HasPrecision(18, 2)` prices, `(9, 3)` weights. **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** don't add a standalone `HasIndex(e => e.TenantId)` for tenant entities — `ApplicationDbContext` auto-creates it. Do add explicit unique/composite indexes for uniqueness or query shape, e.g. filtered unique `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)` or EF emits a sentinel warning.
+- **Comments:** Write comments liberally. Explain the WHY behind logic, domain rules, non-obvious decisions, and anything a reader might pause on. Default to commenting — silence is not preferred here.
 
 ---
 
@@ -302,11 +316,14 @@ cd src/angular && npm start       # http://localhost:4201
 
 ### API Client Regeneration
 
-`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes, in **separate terminals** (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
+`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes — **Claude does this autonomously, never asks the user to do it.** Two background terminals are needed (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
 
 ```powershell
-cd src/backend/Api && dotnet run   # Terminal 1
-cd src/angular && npm run nswag    # Terminal 2
+# Terminal 1 — run in background, wait for "Now listening on: http://localhost:5122"
+cd src/backend/Api && dotnet run
+
+# Terminal 2 — run after backend is ready
+cd src/angular && npm run nswag
 ```
 
 ---

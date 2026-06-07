@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -7,6 +8,7 @@ using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Transfers;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -29,11 +31,17 @@ public interface IApplicationDbContext
     DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots { get; }
     DbSet<InventoryStockParticipant> InventoryStockParticipants { get; }
 
+    DbSet<Notification> Notifications { get; }
+
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }
     DbSet<SubscriptionPlan> SubscriptionPlans { get; }
     DbSet<SubscriptionPeriod> SubscriptionPeriods { get; }
     DbSet<Payment> Payments { get; }
+
+    // Transfer entities
+    DbSet<TransferRequest> TransferRequests { get; }
+    DbSet<TransferRequestItem> TransferRequestItems { get; }
 
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).
