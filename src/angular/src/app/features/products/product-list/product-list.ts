@@ -29,7 +29,7 @@ import {
   ProductSummaryDto,
   SubscriptionsClient,
   UsageInfoDto,
-  UserProfileDto,
+  UserSearchDto,
   UsersClient,
 } from '@core/api/api-client';
 import { LookupData } from '@core/data/lookup-data';
@@ -69,7 +69,7 @@ import { TagModule } from 'primeng/tag';
 import { ImageModule } from 'primeng/image';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable, map, of } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -194,26 +194,31 @@ export class ProductList {
     return stores.filter((s) => s.tenantId === tenantId);
   });
 
-  // Drives the sold-by filter: multi-select when a tenant is known, user-autocomplete otherwise.
-  // TenantAdmin: always loaded (passes 0; handler resolves own tenantId).
-  // SuperAdmin without tenant filter: returns [] — autocomplete is shown instead.
-  private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
-    params: () => {
-      if (this.sessionStore.isTenantAdmin()) return 0;
-      return this.selectedTenantId();
-    },
+  // SuperAdmin: fetches users for the selected tenant on demand.
+  // Non-SuperAdmin: this resource stays idle; lookupService.users() is used instead.
+  private readonly tenantUsersResource = rxResource<UserSearchDto[], number | null>({
+    params: () => (this.sessionStore.isSuperAdmin() ? this.selectedTenantId() : null),
     stream: ({ params: tenantId }) => {
-      if (tenantId === null) return of([]);
-      return this.usersClient.getUsersByTenant(tenantId);
+      if (tenantId === null) return of<UserSearchDto[]>([]);
+      return this.usersClient
+        .getUsersByTenant(tenantId)
+        .pipe(map((users) => users.map((u) => ({ id: u.id, fullName: u.fullName }))));
     },
   });
 
-  readonly tenantUsers = computed<UserProfileDto[]>(() =>
-    this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [],
-  );
+  readonly tenantUsers = computed<UserSearchDto[]>(() => {
+    if (!this.sessionStore.isSuperAdmin()) {
+      return this.lookupService.users();
+    }
+    return this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [];
+  });
 
+  // Show multi-select when the user list is known up front:
+  //   • Non-SuperAdmin always has it (from lookupService).
+  //   • SuperAdmin only gets it after selecting a tenant (fetched dynamically).
+  //   SuperAdmin without a tenant sees user-autocomplete for global search.
   readonly showUserMultiSelect = computed(
-    () => this.sessionStore.isTenantAdmin() || this.selectedTenantId() !== null,
+    () => !this.sessionStore.isSuperAdmin() || this.selectedTenantId() !== null,
   );
 
   // ── Table & selection ────────────────────────────────────────
@@ -443,7 +448,27 @@ export class ProductList {
       .subscribe(() => {
         this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
         this.filterForm.controls.soldByUserIds.setValue(null, { emitEvent: false });
+        // Reset single-value autocomplete controls too so the displayed selection clears.
+        this.soldByUserIdCtrl.setValue(null, { emitEvent: false });
+        this.createdByUserIdCtrl.setValue(null, { emitEvent: false });
+        this.lastModifiedByUserIdCtrl.setValue(null, { emitEvent: false });
       });
+
+    // Bridge single-value autocomplete controls to the array form controls.
+    // Each emits to the array control so TableState picks up the change.
+    this.createdByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.filterForm.controls.createdByUserIds.setValue(id ? [id] : null));
+
+    this.lastModifiedByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) =>
+        this.filterForm.controls.lastModifiedByUserIds.setValue(id ? [id] : null),
+      );
+
+    this.soldByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.filterForm.controls.soldByUserIds.setValue(id ? [id] : null));
 
     this.filterForm.controls.pricingMode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -565,27 +590,11 @@ export class ProductList {
     if (sameCode) this.productDetailComponent()?.reloadProduct();
   }
 
-  // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
-  // Factory: bridges a multi-value FormControl to a single-value autocomplete signal + setter.
-  private singleUserBinding(ctrl: FormControl<number[] | null>) {
-    const ids = toSignal(ctrl.valueChanges, { initialValue: ctrl.value });
-    return {
-      value: computed(() => ids()?.[0] ?? null),
-      onChange: (id: number | null) => ctrl.setValue(id ? [id] : null),
-    };
-  }
-
-  private readonly _soldBy = this.singleUserBinding(this.filterForm.controls.soldByUserIds);
-  readonly soldByAutocompleteValue = this._soldBy.value;
-  readonly onSoldByAutocompleteChange = this._soldBy.onChange;
-
-  private readonly _createdBy = this.singleUserBinding(this.filterForm.controls.createdByUserIds);
-  readonly createdByAutocompleteValue = this._createdBy.value;
-  readonly onCreatedByAutocompleteChange = this._createdBy.onChange;
-
-  private readonly _lastModifiedBy = this.singleUserBinding(
-    this.filterForm.controls.lastModifiedByUserIds,
-  );
-  readonly lastModifiedByAutocompleteValue = this._lastModifiedBy.value;
-  readonly onLastModifiedByAutocompleteChange = this._lastModifiedBy.onChange;
+  // ── User autocomplete controls (SuperAdmin: single-user select when no tenant chosen) ───
+  // Separate FormControl<number|null> instances are needed because [formControl] is the only
+  // reliable way to connect a CVA inside a [formGroup] — ngModel doesn't register onChange
+  // properly in that context.
+  readonly createdByUserIdCtrl = new FormControl<number | null>(null);
+  readonly lastModifiedByUserIdCtrl = new FormControl<number | null>(null);
+  readonly soldByUserIdCtrl = new FormControl<number | null>(null);
 }

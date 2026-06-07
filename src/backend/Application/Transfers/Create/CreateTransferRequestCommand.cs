@@ -7,11 +7,7 @@ namespace KuyumSmart.Application.Transfers.Create;
 
 public sealed record CreateTransferRequestCommand(int TargetStoreId, IReadOnlyList<int> ProductIds, string? Description)
     : ICommand<int>,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TransferRequests];
-}
+        ITenantScoped;
 
 internal sealed class CreateTransferRequestCommandHandler(
     IApplicationDbContext dbContext,
@@ -74,7 +70,6 @@ internal sealed class CreateTransferRequestCommandHandler(
         {
             SourceStoreId = sourceStoreId,
             TargetStoreId = request.TargetStoreId,
-            RequestedByUserId = currentUser.UserId!.Value,
             Status = TransferRequestStatus.Pending,
             Description = request.Description,
             Items = [.. products.Select(p => new TransferRequestItem { ProductId = p.Id, ProductCode = p.Code })],

@@ -275,8 +275,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="createdByAutocompleteValue()"
-            (ngModelChange)="onCreatedByAutocompleteChange($event)"
+            [formControl]="createdByUserIdCtrl"
             [placeholder]="t('productList.createdByFilter')"
             appendTo="body"
             class="w-full"
@@ -298,8 +297,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="lastModifiedByAutocompleteValue()"
-            (ngModelChange)="onLastModifiedByAutocompleteChange($event)"
+            [formControl]="lastModifiedByUserIdCtrl"
             [placeholder]="t('productList.lastModifiedByFilter')"
             appendTo="body"
             class="w-full"
@@ -321,8 +319,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="soldByAutocompleteValue()"
-            (ngModelChange)="onSoldByAutocompleteChange($event)"
+            [formControl]="soldByUserIdCtrl"
             [placeholder]="t('productList.soldByFilter')"
             appendTo="body"
             class="w-full"

@@ -237,20 +237,20 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 
 ### Queries
 
-| Handler                        | Interfaces                          | TTL    | Notes                                                            |
-| ------------------------------ | ----------------------------------- | ------ | ---------------------------------------------------------------- |
-| `GetTransferRequestsQuery`     | `IQuery`, `ITenantScoped`, `ICacheableQuery` | 5 min | Filter params: `Status?`, `SourceStoreId?`, `TargetStoreId?`, `CreatedAfter?`, `CreatedBefore?`; StockOfficer auto-scoped |
-| `GetTransferRequestDetailQuery`| `IQuery`, `ITenantScoped`           | —      | Not cached; loads `Items`; batch-fetches store/user/product names |
-| `GetNotificationsQuery`        | `IQuery`, `ITenantScoped`           | —      | `WHERE UserId = currentUser.UserId ORDER BY Created DESC TAKE 50` |
+| Handler                        | Interfaces                | TTL | Notes                                                                                                       |
+| ------------------------------ | ------------------------- | --- | ----------------------------------------------------------------------------------------------------------- |
+| `GetTransferRequestsQuery`     | `IQuery`, `ITenantScoped` | —   | Not cached — high filter cardinality (status, stores, dates, user arrays, pagination) makes hit rate near zero; real-time operational data. StockOfficer auto-scoped to own store. |
+| `GetTransferRequestDetailQuery`| `IQuery`, `ITenantScoped` | —   | Not cached; loads `Items`; batch-fetches store/user/product names |
+| `GetNotificationsQuery`        | `IQuery`, `ITenantScoped` | —   | `WHERE UserId = currentUser.UserId ORDER BY Created DESC TAKE 50` |
 
 ### Commands
 
-| Handler                        | Interfaces                             | Invalidates                        | Notes                                              |
-| ------------------------------ | -------------------------------------- | ---------------------------------- | -------------------------------------------------- |
-| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`, `ICacheInvalidating` | `TransferRequests` | 2× `SaveChangesAsync` (payload needs real `Id`)    |
-| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TransferRequests`, `TenantReport` | Updates `Product.StoreId` for each item            |
-| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TransferRequests`, `TenantReport` | No product mutation                                |
-| `MarkNotificationsReadCommand` | `ICommand`, `ITenantScoped`            | —                                  | `ExecuteUpdateAsync` bulk; not cache-invalidating  |
+| Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
+| ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
+| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`)   |
+| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item           |
+| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation                               |
+| `MarkNotificationsReadCommand` | `ICommand`, `ITenantScoped`                       | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
 
 ---
 
@@ -349,18 +349,15 @@ Lazy-loaded in `app.routes.ts`:
 
 ## Cache Strategy
 
-| Query                      | Tag               | TTL    |
-| -------------------------- | ----------------- | ------ |
-| `GetTransferRequestsQuery` | `TransferRequests`| 5 min  |
+Transfer request queries are **not cached**. The list query has very high filter cardinality (status × stores × date ranges × user ID arrays × pagination), so the cache hit rate is near zero. Transfer requests are also operationally real-time — approvals and rejections happen frequently and users expect immediate feedback after any state change.
 
-Commands that invalidate:
+Commands that still invalidate the cache:
 
-| Command                   | Tags invalidated                    |
-| ------------------------- | ----------------------------------- |
-| `CreateTransferRequestCommand` | `TransferRequests`             |
-| `ApproveTransferRequestCommand`| `TransferRequests`, `TenantReport` |
-| `RejectTransferRequestCommand` | `TransferRequests`, `TenantReport` |
+| Command                        | Tags invalidated |
+| ------------------------------ | ---------------- |
+| `ApproveTransferRequestCommand`| `TenantReport`   |
+| `RejectTransferRequestCommand` | `TenantReport`   |
 
-`TenantReport` is invalidated on approve/reject because product `StoreId` changes affect the store distribution counts in the report.
+`TenantReport` is invalidated on approve/reject because product `StoreId` changes affect the store distribution counts in the tenant report.
 
-`GetTransferRequestDetailQuery` is intentionally **not cached** — detail views include real-time status that must reflect approval/rejection immediately.
+`CreateTransferRequestCommand` does not invalidate any cache — it no longer participates in the caching pipeline.

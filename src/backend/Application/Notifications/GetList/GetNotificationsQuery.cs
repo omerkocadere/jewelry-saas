@@ -14,7 +14,7 @@ internal sealed class GetNotificationsQueryHandler(IApplicationDbContext dbConte
     {
         var userId = currentUser.UserId!.Value;
         var items = await dbContext
-            .Notifications.Where(n => n.UserId == userId)
+            .Notifications.Where(n => n.RecipientUserId == userId)
             .OrderByDescending(n => n.Created)
             .Take(10)
             .ProjectToListAsync<NotificationDto>(cancellationToken);

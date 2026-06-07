@@ -42,7 +42,6 @@ All tags live in `Application/Common/CacheTags.cs`.
 | `TenantCategorySettings` | `"tenant-category-settings"` | Tenant-scoped                                                                          |
 | `TenantReport`           | `"tenant-report"`            | Tenant-scoped                                                                          |
 | `Tenants`                | `"tenants"`                  | Global, SuperAdmin autocomplete                                                        |
-| `TransferRequests`       | `"transfer-requests"`        | Tenant-scoped — transfer request list and detail                                       |
 
 ---
 
@@ -57,7 +56,6 @@ All tags live in `Application/Common/CacheTags.cs`.
 | `GetTenantCategorySettingsQuery` | `TenantCategorySettings` | Tenant | 30 min    |                                                              |
 | `GetTenantLabelDefaultsQuery`    | `LabelDefaults`          | Tenant | 30 min    |                                                              |
 | `SearchTenantsQuery`             | `Tenants`                | Global | 30 min    | Manual pattern — see below                                   |
-| `GetTransferRequestsQuery`       | `TransferRequests`       | Tenant | **5 min** | Key includes all filter params; StockOfficer auto-scoped to own store |
 
 ---
 
@@ -76,7 +74,7 @@ When writing a new command, pick the tags for all queries whose cached data woul
 | Tenant label defaults                                                                                                        | `LabelDefaults`          |
 | Tenant category settings                                                                                                     | `TenantCategorySettings` |
 | InventoryStock (QR scan lifecycle: Start/Join/RegisterItem/Finalize/Cancel; also `QrScanAutoCancelService` background sweep) | `InventoryStocks`        |
-| TransferRequest (create, approve, reject)                                                                                     | `TransferRequests`, `TenantReport` |
+| TransferRequest (approve, reject)                                                                                             | `TenantReport`           |
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
 

@@ -177,7 +177,7 @@ Query handlers **must** use the fluent helpers in `Application/Common/Extensions
 .OrderBy(request.OrderBy ?? "Name asc").ThenBy("CreatedAt desc")          // dynamic sort from frontend string
 ```
 
-Terminate paginated queries with `ProjectToPagedAsync<TDto>(request)` (with projection, most common) or `PageByAsync(request)` (entity directly) — never manual `.ToListAsync()`. Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
+Terminate paginated queries with `ProjectToPagedAsync<TDto>(request)` (with projection via Mapster, most common) or `PageByAsync(request)` (after manual `.Select()` to DTO) — never manual `.ToListAsync()`. Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 
 ---
 

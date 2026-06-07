@@ -303,7 +303,7 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 #### Transfer Request Handlers
 
-`GetTransferRequestsQuery` (cached 5 min), `GetTransferRequestDetailQuery`, `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`.
+`GetTransferRequestsQuery` (not cached — high filter cardinality, real-time operational data), `GetTransferRequestDetailQuery`, `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`.
 
 #### Notification Handlers
 
