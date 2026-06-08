@@ -228,9 +228,22 @@ export class ProductList {
     computation: () => [],
   });
   readonly selectedProductIds = computed(() => this.selectedProducts().map((p) => p.id));
-  readonly hasMixedStores = computed(
-    () => new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
+
+  // True when selected products come from more than one store.
+  // Used as a UX guard on the move dialog — mixing source stores in a single move can be confusing,
+  // even though the backend technically supports it for TenantAdmin.
+  readonly hasMixedStores = computed(() =>
+    new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
   );
+
+  // True when StockOfficer has selected at least one product not belonging to their assigned store.
+  // StockOfficer is scoped to a single store; the backend enforces this and returns 403 StoreForbidden.
+  // This signal blocks label and move operations early on the frontend to give clear feedback.
+  readonly hasUnauthorizedStoreProducts = computed(() => {
+    if (!this.sessionStore.isStockOfficer()) return false;
+    const storeId = this.sessionStore.storeId();
+    return this.selectedProducts().some((p) => p.storeId !== storeId);
+  });
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({

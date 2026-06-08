@@ -5,13 +5,19 @@
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
     @if (sessionStore.canManageStore()) {
       <ng-template #actions>
-        <p-button
-          icon="pi pi-tag"
-          [label]="t('labels.printLabels')"
-          severity="secondary"
-          [disabled]="selectedProducts().length === 0"
-          (onClick)="showLabelDialog.set(true)"
-        />
+        <span
+          class="inline-flex"
+          [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
+          tooltipPosition="bottom"
+        >
+          <p-button
+            icon="pi pi-tag"
+            [label]="t('labels.printLabels')"
+            severity="secondary"
+            [disabled]="selectedProducts().length === 0 || hasUnauthorizedStoreProducts()"
+            (onClick)="showLabelDialog.set(true)"
+          />
+        </span>
         <p-button
           [label]="t('productList.newProduct')"
           severity="success"
@@ -353,19 +359,32 @@
       <ng-template #end>
         <div class="flex items-center gap-2 flex-wrap">
           @if (sessionStore.canManageStore()) {
-            <p-button
-              icon="pi pi-tag"
-              [label]="t('labels.printLabels')"
-              severity="warn"
-              size="small"
-              [outlined]="true"
-              (onClick)="showLabelDialog.set(true)"
-            />
+            <span
+              class="inline-flex"
+              [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
+              tooltipPosition="top"
+            >
+              <p-button
+                icon="pi pi-tag"
+                [label]="t('labels.printLabels')"
+                severity="warn"
+                size="small"
+                [outlined]="true"
+                [disabled]="hasUnauthorizedStoreProducts()"
+                (onClick)="showLabelDialog.set(true)"
+              />
+            </span>
           }
           @if (sessionStore.canManageStore()) {
             <span
               class="inline-flex"
-              [pTooltip]="hasMixedStores() ? t('productList.moveToStoreMixedStores') : ''"
+              [pTooltip]="
+                hasUnauthorizedStoreProducts()
+                  ? t('labels.ownStoreOnly')
+                  : hasMixedStores()
+                    ? t('productList.moveToStoreMixedStores')
+                    : ''
+              "
               tooltipPosition="top"
             >
               <p-button
@@ -374,7 +393,7 @@
                 severity="info"
                 size="small"
                 [outlined]="true"
-                [disabled]="hasMixedStores()"
+                [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
                 (onClick)="showMoveDialog.set(true)"
               />
             </span>
