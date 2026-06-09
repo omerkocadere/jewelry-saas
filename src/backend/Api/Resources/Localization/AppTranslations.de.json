@@ -295,12 +295,14 @@
   "Validation.User.StoreId.Required": "Für diese Rolle muss ein Geschäft ausgewählt werden.",
 
   "TransferRequest.NotFound": "Transferanfrage mit ID {0} wurde nicht gefunden.",
-  "TransferRequest.NotPending": "Transferanfrage ist nicht mehr ausstehend.",
+  "TransferRequest.Conflict.NotPending": "Die Transferanfrage ist nicht mehr ausstehend.",
   "TransferRequest.SameStore": "Das Ziellager muss sich vom Quelllager unterscheiden.",
   "TransferRequest.MixedSourceStores": "Alle Produkte müssen zum selben Quelllager gehören.",
   "TransferRequest.TargetStoreNotFound": "Ziellager nicht gefunden.",
   "TransferRequest.Forbidden": "Sie sind nicht berechtigt, diese Transferanfrage zu überprüfen.",
   "TransferRequest.ProductsNotFound": "{0} Produkt(e) wurden nicht gefunden oder sind nicht für den Transfer geeignet.",
   "TransferRequest.NoProducts": "Es muss mindestens ein Produkt ausgewählt werden.",
-  "TransferRequest.Create.ProductsNotFromAssignedStore": "Sie können nur Produkte aus Ihrem zugewiesenen Geschäft transferieren."
+  "TransferRequest.Create.ProductsNotFromAssignedStore": "Sie können nur Produkte aus Ihrem zugewiesenen Geschäft transferieren.",
+  "TransferRequest.Create.ProductsAlreadyPending": "Produkte {0} haben bereits eine ausstehende Transferanfrage.",
+  "TransferRequest.Conflict.StatusChanged": "Der Status der Transferanfrage wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
 }

@@ -117,6 +117,14 @@ export class TableState<TDto> {
   private defaultSortOrder = 1;
   private apiFn?: (criteria: unknown, p: PaginationArgs) => Observable<PaginatedList<TDto>>;
 
+  // ── DTO-based selection (opt-in via withSelection()) ─────────────────
+  // Stores full DTO objects keyed by their ID so selection survives page
+  // changes and business logic (hasMixedStores, etc.) sees all selected
+  // items regardless of which page is currently loaded.
+  private _idSelector: (item: TDto) => string | number = (item) =>
+    (item as Record<string, unknown>)['id'] as string | number;
+  private readonly _selectedDtos = signal<ReadonlyMap<string | number, TDto>>(new Map());
+
   /**
    * Drives `rxResource`. Deep equality is essential: `reset()` uses `emitEvent: true`
    * so the badge updates immediately, then the debounce fires the same empty values
@@ -317,4 +325,59 @@ export class TableState<TDto> {
       (v) => !isFilterValueActive(v),
     );
   }
+
+  // ── ID-based selection API ────────────────────────────────────────
+
+  /**
+   * Opt-in: persist selection across page changes and filter reloads.
+   * Chain anywhere in setup — no ordering requirement.
+   */
+  withSelection(idSelector: (item: TDto) => string | number = (item) => (item as Record<string, unknown>)['id'] as string | number): this {
+    this._idSelector = idSelector;
+    return this;
+  }
+
+  /**
+   * All selected DTOs across every page. Use this for business logic
+   * (hasMixedStores, bulk delete, etc.). Only non-empty after `withSelection()`.
+   */
+  readonly selection = computed<TDto[]>(() => Array.from(this._selectedDtos().values()));
+
+  /**
+   * Selected DTOs on the current page only, using the same object references
+   * PrimeNG rendered. Bind to `[selection]` — PrimeNG checks rows by reference.
+   */
+  readonly pageSelection = computed<TDto[]>(() => {
+    const map = this._selectedDtos();
+    return this.items().filter((item) => map.has(this._idSelector(item)));
+  });
+
+  /**
+   * Called from PrimeNG's `(selectionChange)`. Merges current-page changes
+   * into the DTO map while preserving selections from other pages.
+   *
+   * PrimeNG limitation: `(selectionChange)` only fires with current-page items.
+   * Navigating to page 2 would wipe page 1 selections. To prevent this, we
+   * replace only the current page's slice while preserving other pages.
+   */
+  setSelection(items: TDto[]): void {
+    const currentPageIds = new Set(this.items().map((i) => this._idSelector(i)));
+    const next = new Map<string | number, TDto>(this._selectedDtos() as Map<string | number, TDto>);
+    for (const id of currentPageIds) next.delete(id);
+    for (const item of items) next.set(this._idSelector(item), item);
+    this._selectedDtos.set(next);
+  }
+
+  /** Clear all selections. Call after a bulk action completes. */
+  clearSelection(): void {
+    this._selectedDtos.set(new Map());
+  }
+
+  /**
+   * Reactive signal of selected IDs. Use `.size` for count checks in templates.
+   * (`productsTable.selectedIds().size > 0`)
+   */
+  readonly selectedIds = computed<ReadonlySet<string | number>>(
+    () => new Set(this._selectedDtos().keys()),
+  );
 }

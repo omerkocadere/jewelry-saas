@@ -56,6 +56,20 @@ internal sealed class CreateTransferRequestCommandHandler(
         if (sourceStoreId == request.TargetStoreId)
             return Result.Failure<int>(TransferRequestErrors.SameStore);
 
+        // Guard against double-pending: if any of these products are already in a Pending
+        // transfer, approving both would silently overwrite Product.StoreId — data corruption.
+        // Reject early instead. No explicit TenantId filter needed: TransferRequest implements
+        // ITenantEntity and EF's global query filter scopes the join automatically.
+        var conflictingCodes = await dbContext
+            .TransferRequestItems.Where(i =>
+                request.ProductIds.Contains(i.ProductId) && i.TransferRequest.Status == TransferRequestStatus.Pending
+            )
+            .Select(i => i.ProductCode)
+            .ToListAsync(cancellationToken);
+
+        if (conflictingCodes.Count > 0)
+            return Result.Failure<int>(TransferRequestErrors.ProductsAlreadyInPendingTransfer(conflictingCodes));
+
         // 4. Find recipients: TenantAdmins of this tenant + StockOfficers of target store
         var recipientIds = await userManager.GetTenantAdminsAndTargetStoreOfficersAsync(
             currentUser.TenantId!.Value,

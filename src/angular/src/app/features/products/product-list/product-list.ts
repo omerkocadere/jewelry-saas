@@ -7,7 +7,6 @@ import {
   effect,
   inject,
   Injector,
-  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -222,11 +221,11 @@ export class ProductList {
   );
 
   // ── Table & selection ────────────────────────────────────────
-  // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
-  readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
-    source: () => this.productsTable.items(),
-    computation: () => [],
-  });
+  // ID-based selection: survives filter/page changes because the set of selected IDs
+  // is preserved across reloads. productsTable.selection recomputes the matched T[]
+  // from the current page on every items() change.
+  // withSelection() is called in the constructor after connectSource().
+  readonly selectedProducts = this.productsTable.selection;
   readonly selectedProductIds = computed(() => this.selectedProducts().map((p) => p.id));
 
   // True when selected products come from more than one store.
@@ -433,14 +432,16 @@ export class ProductList {
     barcodeScanner
       .scans$()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code) => this.openDetailByShortCode(code));
+      .subscribe((code) => {
+        // Move dialog subscribes to BarcodeScanner directly — don't also open product detail.
+        if (this.showMoveDialog()) return;
+        this.openDetailByShortCode(code);
+      });
 
-    // Pause the scanner whenever a keyboard-input dialog is open — same pattern as product-detail.
-    // Without this, keystrokes on non-INPUT elements (PrimeNG SelectButton, Dropdown, Button)
-    // inside the dialogs accumulate in the scanner buffer and trigger spurious scan requests
-    // when Enter is pressed (e.g. Save button, keyboard dialog confirm).
+    // Pause the scanner for dialogs that have keyboard-input but should NOT handle scan events.
+    // The move dialog is excluded: it subscribes to BarcodeScanner itself for silent scanning.
     effect((onCleanup) => {
-      if (this.dialogVisible() || this.showLabelDialog() || this.showMoveDialog()) {
+      if (this.dialogVisible() || this.showLabelDialog()) {
         barcodeScanner.pause();
         onCleanup(() => barcodeScanner.resume());
       }
@@ -500,36 +501,40 @@ export class ProductList {
       this.filterForm.controls.storeId.setValue(userStoreId, { emitEvent: false });
     }
 
-    this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      const sold = DateRangeBinding.formatPair(f.soldAtRange);
-      const created = DateRangeBinding.formatPair(f.createdAtRange);
-      const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+    // withSelection() tracks selection by product ID so checked rows survive
+    // filter changes and page navigation — the ID set is preserved across reloads.
+    this.productsTable
+      .withFilter(this.filterForm)
+      .connectSource((f, args) => {
+        const sold = DateRangeBinding.formatPair(f.soldAtRange);
+        const created = DateRangeBinding.formatPair(f.createdAtRange);
+        const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
-      return this.productsClient.getProducts(
-        f.productCode,
-        f.productName,
-        f.categoryId,
-        f.state,
-        f.isPublic,
-        f.storeId,
-        f.tenantId,
-        f.pricingMode,
-        f.metalType,
-        f.soldByUserIds,
-        sold?.after,
-        sold?.before,
-        f.soldPriceMin,
-        f.soldPriceMax,
-        f.measurementValue,
-        created?.after,
-        created?.before,
-        f.createdByUserIds,
-        lm?.after,
-        lm?.before,
-        f.lastModifiedByUserIds,
-        ...args,
-      );
-    });
+        return this.productsClient.getProducts(
+          f.productCode,
+          f.productName,
+          f.categoryId,
+          f.state,
+          f.isPublic,
+          f.storeId,
+          f.tenantId,
+          f.pricingMode,
+          f.metalType,
+          f.soldByUserIds,
+          sold?.after,
+          sold?.before,
+          f.soldPriceMin,
+          f.soldPriceMax,
+          f.measurementValue,
+          created?.after,
+          created?.before,
+          f.createdByUserIds,
+          lm?.after,
+          lm?.before,
+          f.lastModifiedByUserIds,
+          ...args,
+        );
+      });
   }
 
   canEditProduct(product: ProductSummaryDto): boolean {
@@ -579,7 +584,7 @@ export class ProductList {
         message: this.t('productList.bulkDeleteConfirm', { count: selected.length }),
         successMessage: this.t('productList.bulkDeleteSuccess', { count: selected.length }),
         onSuccess: () => {
-          this.selectedProducts.set([]);
+          this.productsTable.clearSelection();
           this.productsTable.reload();
         },
       },
@@ -587,8 +592,7 @@ export class ProductList {
   }
 
   onProductsMoved(): void {
-    this.selectedProducts.set([]);
-    this.productsTable.reload();
+    this.productsTable.clearSelection();
   }
 
   // ── Detail drawer ─────────────────────────────────────────────

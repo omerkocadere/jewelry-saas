@@ -37,6 +37,7 @@
           (onClick)="onExportClick($event)"
         />
       }
+
       <p-button
         icon="pi pi-filter-slash"
         [label]="t('common.clearFilters')"
@@ -46,6 +47,17 @@
         size="small"
         [ariaLabel]="t('common.clearFilters')"
         (onClick)="onClearClick($event)"
+      />
+
+      <!-- Reload button: re-fetches data without resetting filters -->
+      <p-button
+        icon="pi pi-refresh"
+        severity="secondary"
+        [text]="true"
+        [ariaLabel]="t('common.refresh')"
+        [pTooltip]="t('common.refresh')"
+        tooltipPosition="bottom"
+        (onClick)="onReloadClick($event)"
       />
     </ng-template>
     <ng-content />

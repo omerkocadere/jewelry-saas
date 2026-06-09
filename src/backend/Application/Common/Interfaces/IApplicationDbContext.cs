@@ -9,6 +9,7 @@ using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Transfers;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -58,6 +59,14 @@ public interface IApplicationDbContext
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).
     /// </summary>
     DbSet<TEntity> Set<TEntity>()
+        where TEntity : class;
+
+    /// <summary>
+    /// Gets the change-tracker entry for an entity instance.
+    /// Used to manually set EntityState (e.g., Detached) when a concurrency conflict
+    /// requires rolling back a partially-tracked entity without calling SaveChangesAsync.
+    /// </summary>
+    EntityEntry<TEntity> Entry<TEntity>(TEntity entity)
         where TEntity : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

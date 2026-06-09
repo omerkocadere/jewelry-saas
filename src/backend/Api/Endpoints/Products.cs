@@ -17,6 +17,7 @@ using KuyumSmart.Application.Products.MarkAsSold;
 using KuyumSmart.Application.Products.RestoreProduct;
 using KuyumSmart.Application.Products.ScanProduct;
 using KuyumSmart.Application.Products.UpdateProduct;
+using KuyumSmart.Domain.Products;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -138,13 +139,18 @@ public class Products : IEndpointGroup
             .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
     }
 
-    [EndpointSummary("Scan barcode — unified ShortCode + CustomBarcode lookup")]
+    [EndpointSummary("Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup")]
     [EndpointDescription(
-        "Discriminates ShortCode (cross-tenant, anonymous) from CustomBarcode (tenant-scoped, auth required) via round-trip validation."
+        "Auto mode: Sqids round-trip decides cross-tenant (ShortCode) vs tenant-scoped (CustomBarcode|Code). "
+            + "Pass codeType=ProductCode to bypass Sqids detection and match by product Code directly."
     )]
-    private static async Task<IResult> ScanProduct(ISender sender, string code)
+    private static async Task<IResult> ScanProduct(
+        ISender sender,
+        string code,
+        ScanCodeType codeType = ScanCodeType.Auto
+    )
     {
-        var result = await sender.Send(new ScanProductQuery(code));
+        var result = await sender.Send(new ScanProductQuery(code, codeType));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

@@ -7,11 +7,12 @@ import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { PanelModule } from 'primeng/panel';
+import { TooltipModule } from 'primeng/tooltip';
 import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-filter-panel',
-  imports: [BadgeModule, PanelModule, ButtonModule, CardModule],
+  imports: [BadgeModule, PanelModule, ButtonModule, CardModule, TooltipModule],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
@@ -27,6 +28,11 @@ export class FilterPanel {
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
   readonly exportFileName = input<string>('export.xlsx');
+
+  protected onReloadClick(e: Event): void {
+    e.stopPropagation();
+    this.tableState.reload();
+  }
 
   protected onClearClick(e: Event): void {
     e.stopPropagation();

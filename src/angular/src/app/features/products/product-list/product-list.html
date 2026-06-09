@@ -14,10 +14,16 @@
             icon="pi pi-tag"
             [label]="t('labels.printLabels')"
             severity="secondary"
-            [disabled]="selectedProducts().length === 0 || hasUnauthorizedStoreProducts()"
+            [disabled]="productsTable.selectedIds().size === 0 || hasUnauthorizedStoreProducts()"
             (onClick)="showLabelDialog.set(true)"
           />
         </span>
+        <p-button
+          icon="pi pi-qrcode"
+          [label]="t('productMove.scanTransfer')"
+          severity="secondary"
+          (onClick)="showMoveDialog.set(true)"
+        />
         <p-button
           [label]="t('productList.newProduct')"
           severity="success"
@@ -335,14 +341,14 @@
     </form>
   </app-filter-panel>
 
-  <!-- Selection Action Bar -->
-  <app-expand-panel [open]="selectedProducts().length > 0" negateGap="1rem">
+  <!-- Selection Action Bar — uses selectedIds().size so panel stays open across pages -->
+  <app-expand-panel [open]="productsTable.selectedIds().size > 0" negateGap="1rem">
     <p-toolbar class="bg-primary-50/50 border border-primary-200 rounded-lg">
       <ng-template #start>
         <div class="flex items-center gap-3">
           <p-tag
             severity="info"
-            [value]="t('productList.selectionBar', { count: selectedProducts().length })"
+            [value]="t('productList.selectionBar', { count: productsTable.selectedIds().size })"
             icon="pi pi-check-square"
           />
           <p-button
@@ -351,7 +357,7 @@
             severity="secondary"
             size="small"
             [text]="true"
-            (onClick)="selectedProducts.set([])"
+            (onClick)="productsTable.clearSelection()"
           />
         </div>
       </ng-template>
@@ -445,7 +451,8 @@
       <p-table
         [appTableState]="productsTable"
         [value]="items"
-        [(selection)]="selectedProducts"
+        [selection]="productsTable.pageSelection()"
+        (selectionChange)="productsTable.setSelection($event)"
         [lazy]="true"
         [paginator]="true"
         [rows]="productsTable.pageSize()"
@@ -1056,7 +1063,7 @@
     <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
   }
 
-  <!-- Move to Store Dialog -->
+  <!-- Move/Transfer Dialog — pre-seeded with selection when products are checked, empty otherwise. -->
   @if (sessionStore.canManageStore()) {
     <app-product-move-dialog
       [(visible)]="showMoveDialog"
