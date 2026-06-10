@@ -78,11 +78,7 @@ public interface IUserManager
     /// </summary>
     Task<List<int>> GetUserIdsByRoleAsync(string roleName, CancellationToken cancellationToken = default);
 
-    Task<List<int>> GetTenantAdminsAndTargetStoreOfficersAsync(
-        int tenantId,
-        int targetStoreId,
-        CancellationToken ct = default
-    );
+    Task<List<int>> GetTenantAdminsAndTargetStoreOfficersAsync(int targetStoreId, CancellationToken ct = default);
 
     /// <summary>
     /// Returns a composable, non-materialized IQueryable of user IDs belonging to a specific role.

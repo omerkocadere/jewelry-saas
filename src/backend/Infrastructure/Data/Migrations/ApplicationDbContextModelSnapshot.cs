@@ -443,9 +443,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("RecipientUserId", "IsRead");
-
-                    b.HasIndex("TenantId", "RecipientUserId");
+                    b.HasIndex("TenantId", "RecipientUserId", "IsRead");
 
                     b.ToTable("Notifications");
                 });

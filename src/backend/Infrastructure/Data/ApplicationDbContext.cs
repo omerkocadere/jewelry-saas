@@ -1,6 +1,7 @@
 using System.Reflection;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -8,6 +9,7 @@ using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Transfers;
 using KuyumSmart.Infrastructure.Data.ModelConfiguration;
 using KuyumSmart.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -51,11 +53,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots => Set<InventoryStockProductSnapshot>();
     public DbSet<InventoryStockParticipant> InventoryStockParticipants => Set<InventoryStockParticipant>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     // Subscription entities
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
     public DbSet<SubscriptionPeriod> SubscriptionPeriods => Set<SubscriptionPeriod>();
     public DbSet<Payment> Payments => Set<Payment>();
+
+    // Transfer entities
+    public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();
+    public DbSet<TransferRequestItem> TransferRequestItems => Set<TransferRequestItem>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

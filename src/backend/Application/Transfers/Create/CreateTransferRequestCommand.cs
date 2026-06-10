@@ -72,7 +72,6 @@ internal sealed class CreateTransferRequestCommandHandler(
 
         // 4. Find recipients: TenantAdmins of this tenant + StockOfficers of target store
         var recipientIds = await userManager.GetTenantAdminsAndTargetStoreOfficersAsync(
-            currentUser.TenantId!.Value,
             request.TargetStoreId,
             cancellationToken
         );

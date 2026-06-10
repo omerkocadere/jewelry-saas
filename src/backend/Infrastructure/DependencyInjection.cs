@@ -32,6 +32,9 @@ public static class DependencyInjection
         // Singleton bus for QR-scan SSE event delivery.
         services.AddSingleton<IQrScanEventBus, QrScanEventBus>();
 
+        // Singleton bus for per-user notification SSE delivery (multi-tab aware).
+        services.AddSingleton<INotificationEventBus, NotificationEventBus>();
+
         // Hosted services. Note: BusinessMetricsService is registered conditionally inside
         // OpenTelemetryExtensions (only when OTel is enabled). QrScanAutoCancelService must
         // always run — orphaned QR sessions would otherwise permanently block their store.
