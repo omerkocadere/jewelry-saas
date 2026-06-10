@@ -3,6 +3,7 @@ using System.Text.Json;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Notifications.Common;
+using KuyumSmart.Application.Notifications.Delete;
 using KuyumSmart.Application.Notifications.GetList;
 using KuyumSmart.Application.Notifications.MarkRead;
 using Microsoft.Extensions.Options;
@@ -28,6 +29,11 @@ public sealed class Notifications : IEndpointGroup
 
         groupBuilder
             .MapPost(MarkNotificationRead, "{id}/read")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapDelete(DeleteNotifications, string.Empty)
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
 
@@ -62,6 +68,14 @@ public sealed class Notifications : IEndpointGroup
     private static async Task<IResult> MarkNotificationRead(int id, ISender sender)
     {
         var result = await sender.Send(new MarkNotificationReadCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Delete all notifications for the current user")]
+    [EndpointDescription("Permanently removes every notification belonging to the authenticated user (bell 'clear all').")]
+    private static async Task<IResult> DeleteNotifications(ISender sender)
+    {
+        var result = await sender.Send(new DeleteNotificationsCommand());
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 

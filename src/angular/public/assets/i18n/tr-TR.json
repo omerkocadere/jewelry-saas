@@ -1123,6 +1123,8 @@
   "notification.title": "Bildirimler",
   "notification.empty": "Bildirim yok",
   "notification.markAllRead": "Tümünü okundu işaretle",
+  "notification.clearAll": "Tümünü temizle",
+  "notification.itemCount": "{{count}} ürün",
   "notification.TransferRequestCreated": "Yeni transfer talebi alındı",
   "notification.TransferRequestApproved": "Transfer talebi onaylandı",
   "notification.TransferRequestRejected": "Transfer talebi reddedildi",
@@ -1162,5 +1164,6 @@
   "transferRequest.createSuccess": "Transfer talebi başarıyla oluşturuldu",
   "transferRequest.descriptionPlaceholder": "Bu transfer için isteğe bağlı açıklama...",
   "nav.transfers": "Transferler",
-  "nav.desc.transfers": "Ürün transfer taleplerini başlatın ve takip edin"
+  "nav.desc.transfers": "Ürün transfer taleplerini başlatın ve takip edin",
+  "nav.transfersPendingAria": "{{count}} bekleyen transfer onayı"
 }

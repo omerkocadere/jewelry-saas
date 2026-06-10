@@ -5,7 +5,14 @@ import { AuthManager, ImpersonationManager } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
 import { SubscriptionNotifications } from '@core/components/subscription-notifications/subscription-notifications';
 import { injectT } from '@core/i18n';
-import { ErrorStore, NavigationStore, SessionStore, SubscriptionStore } from '@core/state';
+import {
+  ErrorStore,
+  NavigationStore,
+  SessionStore,
+  SubscriptionStore,
+  TransferAlertsStore,
+} from '@core/state';
+import { NotificationBell } from '@shared/components/notification-bell/notification-bell';
 import { MenuItem } from 'primeng/api';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
@@ -54,6 +61,7 @@ import { MobileNavMenu } from './mobile-nav-menu';
     TooltipModule,
     MobileNavMenu,
     DesktopNavMenu,
+    NotificationBell,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',
@@ -67,6 +75,8 @@ export class AppShell {
   private readonly router = inject(Router);
   private readonly navStore = inject(NavigationStore);
   private readonly errorStore = inject(ErrorStore);
+  /** Drives the Transfers menu badge (pending approvals awaiting this user). */
+  protected readonly transferAlerts = inject(TransferAlertsStore);
 
   // ── Layout signals (forwarded from NavigationStore for template access) ──────
 
@@ -101,9 +111,21 @@ export class AppShell {
    */
   readonly toggleRotation = computed(() => this.sidebarCollapsed());
 
-  /** Navigation menu tree — recomputed when session/subscription state changes. */
+  /**
+   * Navigation menu badges — maps routerLink → count.
+   * To add a badge to any menu item, add its routerLink key here.
+   * getMenuItems() reads this map generically; no changes needed there.
+   */
+  private readonly menuBadges = computed<Record<string, number>>(() => ({
+    transfers: this.transferAlerts.pendingCount(),
+  }));
+
+  /**
+   * Navigation menu tree — recomputed when session/subscription state or any
+   * badge count changes.
+   */
   readonly menuItems = computed(() =>
-    getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
+    getMenuItems(this.sessionStore, this.subscriptionStore, this.t, this.menuBadges()),
   );
 
   /**

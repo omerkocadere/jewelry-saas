@@ -1123,6 +1123,8 @@
   "notification.title": "Notifications",
   "notification.empty": "No notifications",
   "notification.markAllRead": "Mark all as read",
+  "notification.clearAll": "Clear all",
+  "notification.itemCount": "{{count}} items",
   "notification.TransferRequestCreated": "New transfer request received",
   "notification.TransferRequestApproved": "Transfer request approved",
   "notification.TransferRequestRejected": "Transfer request rejected",
@@ -1162,5 +1164,6 @@
   "transferRequest.createSuccess": "Transfer request created successfully",
   "transferRequest.descriptionPlaceholder": "Optional description for this transfer...",
   "nav.transfers": "Transfers",
-  "nav.desc.transfers": "Initiate and track product transfer requests"
+  "nav.desc.transfers": "Initiate and track product transfer requests",
+  "nav.transfersPendingAria": "{{count}} transfers awaiting your approval"
 }

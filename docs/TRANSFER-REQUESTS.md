@@ -1,8 +1,8 @@
 # Transfer Request System
 
-**Last Updated**: June 4, 2026
+**Last Updated**: June 10, 2026
 
-Inter-store product transfer workflow with a pending → approve/reject lifecycle, real-time SSE notifications, and full audit trail.
+Inter-store product transfer workflow with a pending → approve/reject/cancel lifecycle, real-time SSE notifications, and full audit trail.
 
 ---
 
@@ -67,9 +67,10 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 
 | Value      | Description                                                       |
 | ---------- | ----------------------------------------------------------------- |
-| `Pending`  | Created; awaiting review by target store admin/officer            |
-| `Approved` | Accepted; products `StoreId` updated to `TargetStoreId`           |
-| `Rejected` | Declined; no products moved; requester notified via SSE           |
+| `Pending`   | Created; awaiting review by target store admin/officer            |
+| `Approved`  | Accepted; products `StoreId` updated to `TargetStoreId`           |
+| `Rejected`  | Declined by a reviewer; no products moved; requester notified via SSE |
+| `Cancelled` | Withdrawn by the **original requester**; no products moved        |
 
 ### EF Configuration
 
@@ -86,14 +87,17 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 
 ## Authorization Model
 
-| Operation             | TenantAdmin               | StockOfficer                         | StoreStaff |
-| --------------------- | ------------------------- | ------------------------------------ | ----------- |
-| Create request        | ✓ (any store)             | ✓ (own store only as source)         | ✗           |
-| View list             | ✓ (all requests)          | ✓ (requests involving own store)     | ✗           |
-| View detail           | ✓                         | ✓ (must be source or target store)   | ✗           |
-| Approve / Reject      | ✓                         | ✓ (only if target store = own store) | ✗           |
+| Operation             | TenantAdmin                          | StockOfficer                         | StoreStaff |
+| --------------------- | ------------------------------------ | ------------------------------------ | ----------- |
+| Create request        | ✓ (any store)                        | ✓ (own store only as source)         | ✗           |
+| View list             | ✓ (all requests)                     | ✓ (requests involving own store)     | ✗           |
+| View detail           | ✓                                    | ✓ (must be source or target store)   | ✗           |
+| Approve / Reject      | ✓ (incl. own request)                | ✓ (only if target store = own store, and not own request) | ✗ |
+| Cancel                | ✓ (only own request)                 | ✓ (only own request)                 | ✗           |
 
 Backend policy: `TenantAdminOrStockOfficerPolicy` on all endpoints. Business-layer guards enforce store-scoping for StockOfficers.
+
+**Review-vs-cancel rule:** A reviewer cannot approve/reject their **own** request — except a TenantAdmin, who may review any request including ones they created. **Cancel is requester-only for every role**: nobody (not even a TenantAdmin) can cancel someone else's request; to stop another user's request a reviewer rejects it instead.
 
 ---
 
@@ -141,6 +145,10 @@ Reviewers receive bell notification in real time
       (TransferRequestApproved / Rejected)
 ```
 
+### Cancel path
+
+A fourth transition, `POST /{id}/cancel`, withdraws a still-`Pending` request. It is **requester-only** (guarded by `transferRequest.IsRequestedBy(currentUser.UserId)`) — no role can cancel another user's request — sets `Status = Cancelled`, moves no products, and creates no notification. The approve/reject self-action skip plus this rule mean a TenantAdmin acting on their *own* request reviews it (approve/reject) or cancels it without ever notifying themselves.
+
 ### Source Store Determination
 
 - **StockOfficer**: `sourceStoreId = currentUser.StoreId` (enforced; all products must belong to it)
@@ -163,39 +171,44 @@ This avoids cross-tenant leakage because both lookups are scoped by tenant or st
 
 Extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
 
-| Field      | Type               | Description                                        |
-| ---------- | ------------------ | -------------------------------------------------- |
-| `TenantId` | `int`              | Tenant isolation                                   |
-| `UserId`   | `int`              | Recipient                                          |
-| `Type`     | `NotificationType` | Event category                                     |
-| `Payload`  | `string`           | JSON payload (varies by type — see below)          |
-| `IsRead`   | `bool`             | Read state                                         |
-| `ReadAt`   | `DateTimeOffset?`  | When marked read                                   |
+| Field             | Type               | Description                                        |
+| ----------------- | ------------------ | -------------------------------------------------- |
+| `TenantId`        | `int`              | Tenant isolation                                   |
+| `RecipientUserId` | `int`              | Recipient                                          |
+| `ReferenceId`     | `int`              | The related `TransferRequest.Id` (used for deep-linking) |
+| `Type`            | `NotificationType` | Event category                                     |
+| `Payload`         | `string`           | JSON payload (varies by type — see below)          |
+| `IsRead`          | `bool`             | Read state                                         |
+| `ReadAt`          | `DateTimeOffset?`  | When marked read                                   |
 
 ### Notification Types & Payloads
 
-| Type                       | Sent to                      | Payload fields                                                          |
-| -------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
-| `TransferRequestCreated`   | TenantAdmin(s) + target StockOfficer(s) | `{ transferRequestId, sourceStoreId, targetStoreId, productCount }` |
-| `TransferRequestApproved`  | Original requester           | `{ transferRequestId, targetStoreId, productCount }`                    |
-| `TransferRequestRejected`  | Original requester           | `{ transferRequestId, targetStoreId }`                                  |
+The transfer request id lives in `Notification.ReferenceId` (not the payload). The payload carries **human-readable names** so the bell can render a rich line (`Source → Target · N ürün · Actor`) without extra lookups. `actorName` = the requester (Created) or the reviewer (Approved/Rejected).
+
+| Type                       | Sent to                                 | Payload fields                                                                                       |
+| -------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TransferRequestCreated`   | TenantAdmin(s) + target StockOfficer(s) | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
+| `TransferRequestApproved`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
+| `TransferRequestRejected`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
+
+**Self-action skip:** Approve/Reject do **not** create a notification when the reviewer is the requester (a TenantAdmin acting on their own request) — pinging yourself about your own action is noise.
 
 ### SSE Delivery
 
 Notifications are both **persisted** (DB) and **pushed** (SSE) simultaneously:
 
 1. `Notification` row inserted → `SaveChangesAsync` (gives us a real `Id`)
-2. `INotificationService.Push(userId, new NotificationSseEvent(notification.Id, type, payload))`
+2. `INotificationEventBus.Publish(userId, new NotificationSseEvent(notification.Id, type, referenceId, payload))`
 
-If the user is not connected when the push happens, the event is silently dropped — the persisted row ensures the user sees it on their next `GET /api/Notifications` call.
+If the user is not connected when the push happens, the event is silently dropped — the persisted row ensures the user sees it on their next `GET /api/Notifications` call (or the `initial-state` SSE event on reconnect).
 
-### INotificationService
+### INotificationEventBus
 
 `ConcurrentDictionary<int, Channel<NotificationSseEvent>>` keyed by `userId`.
 
 - `Subscribe(userId)` — `AddOrUpdate` atomically; replaces stale reconnections
-- `Unsubscribe(userId)` — `TryRemove` + `TryComplete` the channel
-- `Push(userId, event)` — `TryWrite`; no-op if disconnected
+- `Unsubscribe(userId, reader)` — `TryRemove` + `TryComplete` the channel
+- `Publish(userId, event)` — `TryWrite`; no-op if disconnected
 
 Lifetime: **Singleton**. Registered in `Infrastructure/DependencyInjection.cs`.
 
@@ -218,18 +231,21 @@ All routes under `/api/TransferRequests` — policy: `TenantAdminOrStockOfficerP
 | POST   | `/`             | `int` (new request ID)                     | Body: `CreateTransferRequestCommand`            |
 | GET    | `/`             | `PaginatedList<TransferRequestSummaryDto>` | Query params — see filters below                |
 | GET    | `/{id}`         | `TransferRequestDetailDto`                 | 403 if StockOfficer's store not involved        |
-| POST   | `/{id}/approve` | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending     |
-| POST   | `/{id}/reject`  | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending     |
+| POST   | `/{id}/approve` | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending; 403 if own request (non-admin) |
+| POST   | `/{id}/reject`  | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending; 403 if own request (non-admin) |
+| POST   | `/{id}/cancel`  | 204 No Content                             | Requester-only; 403 if not the creator; 409 if not Pending |
 
 ### Notification Endpoints
 
 All routes under `/api/Notifications` — policy: any authenticated user.
 
-| Method | Route      | Returns                  | Notes                               |
-| ------ | ---------- | ------------------------ | ----------------------------------- |
-| GET    | `/`        | `List<NotificationDto>`  | Last 50, newest first; not cached   |
-| POST   | `/read-all`| 204 No Content           | `ExecuteUpdateAsync` — bulk update  |
-| GET    | `/stream`  | SSE stream               | `text/event-stream`; 30 s ping      |
+| Method | Route        | Returns                  | Notes                                       |
+| ------ | ------------ | ------------------------ | ------------------------------------------- |
+| GET    | `/`          | `List<NotificationDto>`  | Recent, newest first; not cached            |
+| POST   | `/read-all`  | 204 No Content           | `ExecuteUpdateAsync` — bulk mark read       |
+| POST   | `/{id}/read` | 204 No Content           | Mark a single notification read             |
+| DELETE | `/`          | 204 No Content           | `ExecuteDeleteAsync` — hard-delete all (bell "clear all") |
+| GET    | `/stream`    | SSE stream               | `text/event-stream`; `initial-state` + 30 s ping |
 
 ---
 
@@ -241,16 +257,19 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 | ------------------------------ | ------------------------- | --- | ----------------------------------------------------------------------------------------------------------- |
 | `GetTransferRequestsQuery`     | `IQuery`, `ITenantScoped` | —   | Not cached — high filter cardinality (status, stores, dates, user arrays, pagination) makes hit rate near zero; real-time operational data. StockOfficer auto-scoped to own store. |
 | `GetTransferRequestDetailQuery`| `IQuery`, `ITenantScoped` | —   | Not cached; loads `Items`; batch-fetches store/user/product names |
-| `GetNotificationsQuery`        | `IQuery`, `ITenantScoped` | —   | `WHERE UserId = currentUser.UserId ORDER BY Created DESC TAKE 50` |
+| `GetNotificationsQuery`        | `IQuery`, `ITenantScoped` | —   | `WHERE RecipientUserId = currentUser.UserId ORDER BY Created DESC` (recent) |
 
 ### Commands
 
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
-| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`)   |
-| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item           |
-| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation                               |
-| `MarkNotificationsReadCommand` | `ICommand`, `ITenantScoped`                       | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
+| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names |
+| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; enriches payload; skips notification if reviewer == requester |
+| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; enriches payload; skips notification if reviewer == requester |
+| `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
+| `MarkNotificationsReadCommand` | `ICommand`                                        | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
+| `MarkNotificationReadCommand`  | `ICommand`                                        | —              | Single notification mark-read (bell row open)     |
+| `DeleteNotificationsCommand`   | `ICommand`                                        | —              | `ExecuteDeleteAsync` — hard-delete all for the user (bell "clear all") |
 
 ---
 
@@ -285,10 +304,10 @@ ProductId, ProductCode, ProductName?
 ### NotificationDto
 
 ```
-Id, Type (NotificationType), Payload (JSON string), IsRead, Created
+Id, Type (NotificationType), ReferenceId, Payload (JSON string), IsRead, Created
 ```
 
-The frontend parses `Payload` per `Type` to render notification text.
+The frontend parses `Payload` per `Type` to render the rich line, and uses `ReferenceId` to deep-link to the transfer's detail dialog.
 
 ---
 
@@ -298,12 +317,13 @@ The frontend parses `Payload` per `Type` to render notification text.
 
 | File                                                      | Purpose                                             |
 | --------------------------------------------------------- | --------------------------------------------------- |
-| `features/transfers/transfer-list/transfer-list.ts`       | Main page — paginated table, filter form, opens dialog |
-| `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve/reject actions       |
+| `features/transfers/transfer-list/transfer-list.ts`       | Main page — paginated table, filter form, opens dialog; opens detail from `?detail=<id>` deep-link |
+| `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve / reject / cancel actions (`canReview` / `canCancel`) |
 | `features/transfers/routes.ts`                            | `TRANSFER_ROUTES` — lazy-loaded under `/transfers`  |
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
-| `shared/components/notification-bell/notification-bell.ts`| Bell icon with unread badge; PrimeNG `Popover`      |
-| `core/services/notification.service.ts`                   | SSE `EventSource` client; exponential backoff reconnect |
+| `shared/components/notification-bell/notification-bell.ts`| Topbar bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal |
+| `core/services/notification-manager.ts`                   | SSE `EventSource` client (singleton); `notifications`/`unreadCount` signals; `markAllRead` / `markOneRead` / `clearAll` |
+| `core/services/transfer-alerts-store.ts`                  | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
 
 ### Route
 
@@ -324,19 +344,31 @@ Lazy-loaded in `app.routes.ts`:
 
 `transferRoleGuard` uses `SessionStore.canManageStore()` (computed: `isTenantAdmin() || isStockOfficer()`). Redirects to `/` on fail.
 
+### Two complementary channels
+
+Transfer signals are split across two surfaces, each carrying the concept it is best at:
+
+- **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On mobile the count shows on the in-drawer item; a small dot mirrors it onto the hamburger button when the drawer is closed.
+- **Topbar notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete.
+
 ### Notification Bell
 
-- SSE connection opened on `ngOnInit` via `NotificationService`
-- Bell shows unread count badge; click opens PrimeNG `Popover`
-- "Mark all read" calls `POST /api/Notifications/read-all`
-- List items link to `/transfers` filtered by the `transferRequestId` in payload
+- Reads from the singleton `NotificationManager` (`notifications`, `unreadCount`).
+- Bell icon shows an unread **dot** (no number); click opens a PrimeNG `Popover`.
+- Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, parsed from the notification payload.
+- **Clicking a row** marks it read and navigates to `/transfers?detail=<referenceId>`; `TransferList` reads the query param and opens that request's detail dialog (works from any page, then strips the param).
+- Header actions: ✓ "mark all read" (`POST /read-all`, clears the dot) and 🗑 "clear all" (`DELETE /api/Notifications`, empties the feed).
 
-### NotificationService (Angular)
+### NotificationManager (Angular)
 
-- `EventSource('/api/Notifications/stream', { withCredentials: true })`
-- Reconnect with exponential backoff (initial 5 s → max 30 s) on `onerror`
-- `loadNotifications()` — `GET /api/Notifications` via NSwag client
-- `markAllRead()` — `POST /api/Notifications/read-all`, then clears local unread count
+- `EventSource('/api/Notifications/stream', { withCredentials: true })`, opened on auth, exponential-backoff reconnect (5 s → max 30 s).
+- `initial-state` event seeds the list; live `notification` events prepend (deduped by id).
+- `markAllRead()` / `markOneRead(id)` / `clearAll()` call the matching endpoints and update local signals optimistically.
+
+### TransferAlertsStore (Angular)
+
+- `pendingCount` signal; `refresh()` reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
+- Recounts on every `NotificationManager.notifications` change (covers cross-reviewer activity), on login, and after the user's own approve/reject/create (`transfer-list` calls `refresh()`).
 
 ### Product Move Dialog (modified)
 
@@ -357,7 +389,8 @@ Commands that still invalidate the cache:
 | ------------------------------ | ---------------- |
 | `ApproveTransferRequestCommand`| `TenantReport`   |
 | `RejectTransferRequestCommand` | `TenantReport`   |
+| `CancelTransferRequestCommand` | `TenantReport`   |
 
-`TenantReport` is invalidated on approve/reject because product `StoreId` changes affect the store distribution counts in the tenant report.
+`TenantReport` is invalidated on approve (product `StoreId` changes affect store distribution counts in the tenant report) and, for consistency, on reject/cancel as the request leaves the Pending set.
 
 `CreateTransferRequestCommand` does not invalidate any cache — it no longer participates in the caching pipeline.

@@ -23,10 +23,10 @@ internal sealed class CancelTransferRequestCommandHandler(IApplicationDbContext 
         if (transferRequest.Status != TransferRequestStatus.Pending)
             return Result.Failure(TransferRequestErrors.NotPending);
 
-        // Only the original requester (CreatedBy) or a TenantAdmin may cancel.
-        // StockOfficers can cancel their own requests; they cannot cancel others' requests.
-        var isRequester = transferRequest.IsRequestedBy(currentUser.UserId);
-        if (!isRequester && !currentUser.IsTenantAdmin)
+        // Cancellation is reserved for the person who created the request — whoever opened it
+        // cancels it. This holds for every role (even TenantAdmin): nobody can cancel someone
+        // else's request. To stop another user's request, a reviewer rejects it instead.
+        if (!transferRequest.IsRequestedBy(currentUser.UserId))
             return Result.Failure(TransferRequestErrors.Forbidden);
 
         transferRequest.Status = TransferRequestStatus.Cancelled;

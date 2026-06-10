@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   TransferRequestDetailDto,
   TransferRequestsClient,
@@ -9,7 +11,7 @@ import {
 } from '@core/api/api-client';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
+import { SessionStore, TransferAlertsStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
@@ -50,6 +52,9 @@ import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-
 })
 export class TransferList {
   private readonly client = inject(TransferRequestsClient);
+  private readonly transferAlerts = inject(TransferAlertsStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   readonly sessionStore = inject(SessionStore);
   readonly lookupService = inject(LookupData);
   readonly table = inject(TableState<TransferRequestSummaryDto>);
@@ -93,6 +98,20 @@ export class TransferList {
         ...args,
       );
     });
+
+    // Deep-link from the notification bell: /transfers?detail=<id> opens that request's dialog.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const detailId = Number(params.get('detail'));
+      if (!detailId) return;
+      this.openDetail(detailId);
+      // Strip the param so reopening the same item (or a refresh/back) behaves cleanly.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { detail: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   }
 
   openDetail(id: number): void {
@@ -111,10 +130,14 @@ export class TransferList {
     // Approve/reject/cancel returns 204 (no reviewer data), so refetch the current
     // page to show the fresh status and reviewer columns from the server.
     this.table.refresh();
+    // The pending queue shrank — update the sidebar badge immediately, before SSE.
+    this.transferAlerts.refresh();
   }
 
   onTransferCreated(): void {
     this.table.reload();
+    // A new Pending request may now await this user's review — refresh the badge.
+    this.transferAlerts.refresh();
   }
 
   getStatusSeverity(status: TransferRequestStatus): Tag['severity'] {

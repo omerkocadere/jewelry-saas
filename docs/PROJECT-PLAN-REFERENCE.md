@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 4, 2026
+**Last Updated**: June 10, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -154,7 +154,7 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 ### Transfer Request & Notification Entities
 
-`TransferRequest` (`FullAuditableEntity<int>` + `ITenantEntity`), `TransferRequestItem` (`BaseEntity<int>`), `TransferRequestStatus` enum (Pending / Approved / Rejected).
+`TransferRequest` (`FullAuditableEntity<int>` + `ITenantEntity`), `TransferRequestItem` (`BaseEntity<int>`), `TransferRequestStatus` enum (Pending / Approved / Rejected / Cancelled).
 
 `Notification` (`BaseAuditableEntity<int>` + `ITenantEntity`), `NotificationType` enum (TransferRequestCreated / Approved / Rejected).
 
@@ -303,11 +303,11 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 #### Transfer Request Handlers
 
-`GetTransferRequestsQuery` (not cached — high filter cardinality, real-time operational data), `GetTransferRequestDetailQuery`, `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`.
+`GetTransferRequestsQuery` (not cached — high filter cardinality, real-time operational data), `GetTransferRequestDetailQuery`, `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`, `CancelTransferRequestCommand` (requester-only). Approve/Reject enrich the notification payload with store/actor names and skip the notification when the reviewer is the requester.
 
 #### Notification Handlers
 
-`GetNotificationsQuery` (last 50, not cached), `MarkNotificationsReadCommand`.
+`GetNotificationsQuery` (recent, not cached), `MarkNotificationsReadCommand`, `MarkNotificationReadCommand` (single), `DeleteNotificationsCommand` (bell "clear all" — hard delete).
 
 > Full handler details, DTOs, SSE delivery, and cache invalidation rules: [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -414,8 +414,8 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                          |
 | **Admin/ShortCodes**       | `/api/ShortCodes`             | Encode/decode utilities (SuperAdmin)                                                                                              |
 | **InventoryStocks**        | `/api/inventorystocks`        | RFID and QR inventory scan sessions — see [INVENTORY-SCAN.md](INVENTORY-SCAN.md)                                                  |
-| **TransferRequests**       | `/api/TransferRequests`       | Create, list, detail, approve, reject — TenantAdmin or StockOfficer                                                               |
-| **Notifications**          | `/api/Notifications`          | List (last 50), mark-all-read, SSE stream — see [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)                                      |
+| **TransferRequests**       | `/api/TransferRequests`       | Create, list, detail, approve, reject, cancel — TenantAdmin or StockOfficer                                                       |
+| **Notifications**          | `/api/Notifications`          | List, mark-all-read, mark-one-read, delete-all, SSE stream — see [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)                     |
 | **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity, subgroup of Users)                                               |
 
 ### Endpoint Conventions

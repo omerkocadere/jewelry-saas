@@ -1,10 +1,9 @@
-using KuyumSmart.Application.Transfers.Approve;
 using KuyumSmart.Application.Transfers.Cancel;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Application.Transfers.Create;
 using KuyumSmart.Application.Transfers.GetDetail;
 using KuyumSmart.Application.Transfers.GetList;
-using KuyumSmart.Application.Transfers.Reject;
+using KuyumSmart.Application.Transfers.Review;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -72,7 +71,7 @@ public sealed class TransferRequests : IEndpointGroup
     )]
     private static async Task<IResult> ApproveTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
     {
-        var result = await sender.Send(new ApproveTransferRequestCommand(id, body.ReviewNote));
+        var result = await sender.Send(new ReviewTransferRequestCommand(id, ReviewDecision.Approve, body.ReviewNote));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
@@ -83,7 +82,7 @@ public sealed class TransferRequests : IEndpointGroup
     )]
     private static async Task<IResult> RejectTransferRequest(ISender sender, int id, ReviewTransferRequestBody body)
     {
-        var result = await sender.Send(new RejectTransferRequestCommand(id, body.ReviewNote));
+        var result = await sender.Send(new ReviewTransferRequestCommand(id, ReviewDecision.Reject, body.ReviewNote));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 

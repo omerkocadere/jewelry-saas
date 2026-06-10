@@ -54,6 +54,9 @@
       >
         <i [class]="item.icon + ' text-lg shrink-0'"></i>
         <span class="font-medium text-sm">{{ item.label }}</span>
+        @if (item.badgeCount) {
+          <p-badge [value]="item.badgeCount" severity="danger" badgeSize="small" class="ml-auto" />
+        }
       </a>
     }
   }

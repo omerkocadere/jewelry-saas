@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { injectT } from '@core/i18n';
+import { Badge } from 'primeng/badge';
 import { Ripple } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { isNavItemExpanded, NAV_ACTIVE_CLASS, NavMenuItem } from './menu-items';
@@ -8,7 +9,7 @@ import { isNavItemExpanded, NAV_ACTIVE_CLASS, NavMenuItem } from './menu-items';
 @Component({
   selector: 'app-mobile-nav-menu',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, Ripple, TooltipModule],
+  imports: [RouterLink, RouterLinkActive, Ripple, TooltipModule, Badge],
   templateUrl: './mobile-nav-menu.html',
   // 'display: contents' makes the host element invisible to the layout engine,
   // so the inner <nav> participates directly in the parent flex/grid container

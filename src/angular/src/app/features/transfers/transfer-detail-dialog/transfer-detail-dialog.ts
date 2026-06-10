@@ -55,18 +55,23 @@ export class TransferDetailDialog {
     return !!d && d.requestedByUserId === this.sessionStore.user()?.id;
   });
 
-  /** TenantAdmin can cancel any pending request; requesters can cancel their own. */
+  /** Only the original requester may cancel their own pending request — no role can cancel another's. */
   readonly canCancel = computed(() => {
     if (this.detail()?.status !== 'Pending') return false;
-    return this.sessionStore.isTenantAdmin() || this.isOwnRequest();
+    return this.isOwnRequest();
   });
 
-  /** The requester cannot review their own request — they must cancel it instead. */
+  /**
+   * Who may approve/reject this pending request.
+   * TenantAdmin can review any request, including their own. Other roles cannot review
+   * their own request — they must cancel it instead. StockOfficers are limited to requests
+   * targeting their own store.
+   */
   readonly canReview = computed(() => {
     const d = this.detail();
     if (d?.status !== 'Pending') return false;
-    if (this.isOwnRequest()) return false;
     if (this.sessionStore.isTenantAdmin()) return true;
+    if (this.isOwnRequest()) return false;
     if (this.sessionStore.isStockOfficer()) return d.targetStoreId === this.sessionStore.storeId();
     return false;
   });

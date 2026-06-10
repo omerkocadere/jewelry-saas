@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { API_BASE_URL, NotificationDto, NotificationsClient, NotificationSseEvent } from '@core/api/api-client';
 import { SessionStore } from '@core/state';
+import { Subject } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationManager {
@@ -11,6 +12,10 @@ export class NotificationManager {
 
   readonly notifications = signal<NotificationDto[]>([]);
   readonly unreadCount = computed(() => this.notifications().filter((n) => !n.isRead).length);
+
+  /** Fires for each raw SSE notification event — use this to react to new notifications
+   *  without triggering on read/clear operations that also mutate the notifications signal. */
+  readonly sseEvents$ = new Subject<NotificationSseEvent>();
 
   private eventSource: EventSource | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -59,6 +64,7 @@ export class NotificationManager {
         this.notifications.update((prev) =>
           prev.some((n) => n.id === newNotification.id) ? prev : [newNotification, ...prev],
         );
+        this.sseEvents$.next(data);
         this.reconnectDelay = 5000;
       } catch {
         // malformed SSE data — ignore
@@ -96,6 +102,13 @@ export class NotificationManager {
       next: () => {
         this.notifications.update((prev) => prev.map((n) => ({ ...n, isRead: true })));
       },
+    });
+  }
+
+  /** Permanently deletes all of the user's notifications (bell "clear all"). */
+  clearAll(): void {
+    this.notificationsClient.deleteNotifications().subscribe({
+      next: () => this.notifications.set([]),
     });
   }
 

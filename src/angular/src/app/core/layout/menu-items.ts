@@ -13,6 +13,8 @@ export interface NavMenuItem {
   key?: string;
   /** When true the item is rendered as non-clickable with a "coming soon" badge. */
   disabled?: boolean;
+  /** Optional notification count rendered as a right-aligned badge (omitted when falsy). */
+  badgeCount?: number;
 }
 
 export const NAV_ACTIVE_CLASS =
@@ -28,6 +30,9 @@ export function isNavItemExpanded(item: NavMenuItem, expandedItems: Set<string>)
  * @param session - User session information
  * @param subscription - Subscription status information
  * @param t - Translation function from injectT()
+ * @param badges - Optional map of routerLink → badge count; any menu item whose
+ *   `routerLink` has a positive entry in this map will render a badge.
+ *   Add new badge sources in AppShell.menuBadges — no changes needed here.
  *
  * CRITICAL: PaymentOnly users (inactive subscription) should NOT see navigation menu.
  * They should be automatically redirected to payment page by interceptor.
@@ -37,6 +42,7 @@ export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
   t: TranslateFn,
+  badges: Record<string, number> = {},
 ): NavMenuItem[] {
   // PaymentOnly users: Return empty menu (they should be at /subscription/payment anyway)
   if (subscription.isPaymentOnly()) {
@@ -70,6 +76,7 @@ export function getMenuItems(
       icon: 'pi pi-arrow-right-arrow-left',
       description: t('nav.desc.transfers'),
       routerLink: '/transfers',
+      badgeCount: (badges['transfers'] ?? 0) > 0 ? badges['transfers'] : undefined,
     });
   }
 
@@ -90,14 +97,12 @@ export function getMenuItems(
         label: t('nav.eInvoice'),
         icon: 'pi pi-file-edit',
         description: t('nav.desc.eInvoice'),
-        key: 'eInvoice',
         disabled: true,
       },
       {
         label: t('nav.eCommerce'),
         icon: 'pi pi-shopping-cart',
         description: t('nav.desc.eCommerce'),
-        key: 'eCommerce',
         disabled: true,
       },
     );
