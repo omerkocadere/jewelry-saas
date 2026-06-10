@@ -35,6 +35,10 @@ internal sealed class ApproveTransferRequestCommandHandler(
         if (currentUser.IsStockOfficer && currentUser.StoreId != transferRequest.TargetStoreId)
             return Result.Failure(TransferRequestErrors.Forbidden);
 
+        // A user cannot approve their own transfer request — they must cancel it instead.
+        if (transferRequest.IsRequestedBy(currentUser.UserId))
+            return Result.Failure(TransferRequestErrors.Forbidden);
+
         var productIds = transferRequest.Items.Select(i => i.ProductId).ToList();
         var products = await dbContext.Products.Where(p => productIds.Contains(p.Id)).ToListAsync(cancellationToken);
 
@@ -61,7 +65,19 @@ internal sealed class ApproveTransferRequestCommandHandler(
         };
         dbContext.Notifications.Add(notification);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another operation (Cancel, Reject, or a duplicate Approve) already changed
+            // this row's RowVersion. Inform the caller so they can reload and retry.
+            // Detach the orphaned notification so it isn't accidentally persisted by a later
+            // SaveChangesAsync call on the same scoped DbContext.
+            dbContext.Entry(notification).State = EntityState.Detached;
+            return Result.Failure(TransferRequestErrors.StatusChanged);
+        }
 
         notificationEventBus.Publish(
             transferRequest.CreatedBy!.Value,

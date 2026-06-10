@@ -2,7 +2,18 @@
   <app-page-header
     [title]="t('transferRequest.title')"
     [subtitle]="t('transferRequest.subtitle')"
-  />
+  >
+    @if (sessionStore.canManageStore()) {
+      <ng-template #actions>
+        <p-button
+          icon="pi pi-qrcode"
+          [label]="t('productMove.scanTransfer')"
+          severity="success"
+          (onClick)="showCreateTransferDialog.set(true)"
+        />
+      </ng-template>
+    }
+  </app-page-header>
 
   <app-filter-panel>
     <form [formGroup]="filterForm">
@@ -157,4 +168,9 @@
   [(visible)]="detailVisible"
   [detail]="selectedDetail()"
   (reviewed)="onReviewed()"
+/>
+
+<app-product-move-dialog
+  [(visible)]="showCreateTransferDialog"
+  (moved)="onTransferCreated()"
 />

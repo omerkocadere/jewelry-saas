@@ -1,24 +1,22 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, model, output, signal } from '@angular/core';
-import { Observable } from 'rxjs';
-import { finalize } from 'rxjs/operators';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ReviewTransferRequestBody,
   TransferRequestDetailDto,
-  TransferRequestStatus,
   TransferRequestsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
-import { RouterLink } from '@angular/router';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ImageModule } from 'primeng/image';
 import { TableModule } from 'primeng/table';
-import { Tag, TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { Observable } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 
 @Component({
   selector: 'app-transfer-detail-dialog',
@@ -26,12 +24,11 @@ import { TextareaModule } from 'primeng/textarea';
     DialogModule,
     ButtonModule,
     TableModule,
-    TagModule,
     DatePipe,
     TextareaModule,
     FormsModule,
     ImageModule,
-    RouterLink,
+    ProductDetail,
   ],
   templateUrl: './transfer-detail-dialog.html',
 })
@@ -43,31 +40,62 @@ export class TransferDetailDialog {
 
   readonly visible = model<boolean>(false);
   readonly detail = input<TransferRequestDetailDto | null>(null);
+  /** Emitted after approve/reject/cancel succeeds so the parent can refresh the list. */
   readonly reviewed = output<void>();
 
   readonly reviewNote = signal('');
   readonly inProgress = signal(false);
 
-  canReview(): boolean {
+  /** Non-null = product detail drawer is open for that product id. */
+  readonly selectedProductId = signal<number | null>(null);
+
+  /** True when the current user is the one who created this request. Compared by user ID — far more reliable than full-name string matching. */
+  private readonly isOwnRequest = computed(() => {
+    const d = this.detail();
+    return !!d && d.requestedByUserId === this.sessionStore.user()?.id;
+  });
+
+  /** TenantAdmin can cancel any pending request; requesters can cancel their own. */
+  readonly canCancel = computed(() => {
+    if (this.detail()?.status !== 'Pending') return false;
+    return this.sessionStore.isTenantAdmin() || this.isOwnRequest();
+  });
+
+  /** The requester cannot review their own request — they must cancel it instead. */
+  readonly canReview = computed(() => {
     const d = this.detail();
     if (d?.status !== 'Pending') return false;
+    if (this.isOwnRequest()) return false;
     if (this.sessionStore.isTenantAdmin()) return true;
     if (this.sessionStore.isStockOfficer()) return d.targetStoreId === this.sessionStore.storeId();
     return false;
-  }
-
-  getStatusSeverity(status: TransferRequestStatus): Tag['severity'] {
-    if (status === 'Approved') return 'success';
-    if (status === 'Rejected') return 'danger';
-    return 'warn';
-  }
+  });
 
   approve(): void {
-    this.review((id, body) => this.client.approveTransferRequest(id, body), 'transferRequest.approveSuccess');
+    this.review(
+      (id, body) => this.client.approveTransferRequest(id, body),
+      'transferRequest.approveSuccess',
+    );
   }
 
   reject(): void {
     this.review((id, body) => this.client.rejectTransferRequest(id, body));
+  }
+
+  cancel(): void {
+    const d = this.detail();
+    if (!d) return;
+    this.inProgress.set(true);
+    this.client
+      .cancelTransferRequest(d.id)
+      .pipe(finalize(() => this.inProgress.set(false)))
+      .subscribe({
+        next: () => {
+          this.toast.success(this.t('transferRequest.cancelSuccess'));
+          this.reviewed.emit();
+          this.visible.set(false);
+        },
+      });
   }
 
   private review(
@@ -83,9 +111,9 @@ export class TransferDetailDialog {
       .subscribe({
         next: () => {
           if (successKey) this.toast.success(this.t(successKey));
-          this.visible.set(false);
-          this.reviewed.emit();
           this.reviewNote.set('');
+          this.reviewed.emit();
+          this.visible.set(false);
         },
       });
   }

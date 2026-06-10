@@ -12,6 +12,7 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
+import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -41,6 +42,7 @@ import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-
     FilterPanel,
     TableStateDirective,
     TransferDetailDialog,
+    ProductMoveDialog,
     MultiSelectModule,
   ],
   providers: [TableState],
@@ -68,12 +70,14 @@ export class TransferList {
     { label: this.t('transferRequest.status.Pending'), value: 'Pending' },
     { label: this.t('transferRequest.status.Approved'), value: 'Approved' },
     { label: this.t('transferRequest.status.Rejected'), value: 'Rejected' },
+    { label: this.t('transferRequest.status.Cancelled'), value: 'Cancelled' },
   ];
 
-  // ── Detail dialog state ──────────────────────────────────────────
+  // ── Dialog state ─────────────────────────────────────────────────
   readonly detailVisible = signal(false);
   readonly selectedDetail = signal<TransferRequestDetailDto | null>(null);
   readonly detailLoading = signal(false);
+  readonly showCreateTransferDialog = signal(false);
 
   constructor() {
     this.table.withFilter(this.filterForm).connectSource((f, args) => {
@@ -104,12 +108,18 @@ export class TransferList {
   }
 
   onReviewed(): void {
+    // Approve/reject/cancel returns 204 (no reviewer data), so refetch the current
+    // page to show the fresh status and reviewer columns from the server.
+    this.table.refresh();
+  }
+
+  onTransferCreated(): void {
     this.table.reload();
   }
 
   getStatusSeverity(status: TransferRequestStatus): Tag['severity'] {
     if (status === 'Approved') return 'success';
-    if (status === 'Rejected') return 'danger';
+    if (status === 'Rejected' || status === 'Cancelled') return 'danger';
     return 'warn';
   }
 

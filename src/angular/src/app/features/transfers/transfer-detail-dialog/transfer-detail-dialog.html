@@ -5,6 +5,7 @@
   styleClass="w-full max-w-2xl"
   [draggable]="false"
   [closable]="!inProgress()"
+  [closeOnEscape]="!inProgress()"
 >
   @if (detail(); as d) {
     <div class="flex flex-col gap-4">
@@ -56,10 +57,12 @@
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-item>
+          <!-- Row opens the product detail drawer instead of navigating away from the dialog -->
           <tr
-            [routerLink]="['/products']"
-            [queryParams]="{ searchTerm: item.productCode }"
             class="cursor-pointer"
+            (click)="selectedProductId.set(item.productId)"
+            (keydown.enter)="selectedProductId.set(item.productId)"
+            tabindex="0"
           >
             <td
               (click)="$event.stopPropagation()"
@@ -120,6 +123,27 @@
           />
         </div>
       }
+
+      @if (canCancel()) {
+        <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
+        <div class="flex justify-end">
+          <p-button
+            [label]="t('transferRequest.cancel')"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="inProgress()"
+            (onClick)="cancel()"
+          />
+        </div>
+      }
     </div>
   }
 </p-dialog>
+
+<!-- Product detail drawer — visible when selectedProductId is non-null -->
+<app-product-detail
+  [visible]="selectedProductId() !== null"
+  (visibleChange)="!$event && selectedProductId.set(null)"
+  [productId]="selectedProductId()"
+  [drawerMode]="true"
+/>

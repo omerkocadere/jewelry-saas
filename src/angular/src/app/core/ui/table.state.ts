@@ -258,6 +258,11 @@ export class TableState<TDto> {
     this.reloadTrigger.update((v) => v + 1);
   }
 
+  /** Refetch keeping the current page, sort, and filters (unlike reload() which jumps to page 1). */
+  refresh(): void {
+    this.reloadTrigger.update((v) => v + 1);
+  }
+
   /**
    * Restore filter form, pagination, and sort to their defaults. No-op when
    * already at defaults — keeps the FilterPanel "clear" button cheap to spam.
