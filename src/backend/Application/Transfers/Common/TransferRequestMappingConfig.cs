@@ -6,10 +6,13 @@ public sealed class TransferRequestMappingConfig : IRegister
 {
     public void Register(TypeAdapterConfig config)
     {
-        // SourceStoreName, TargetStoreName, ItemsCount all resolve by Mapster flattening convention.
-        // Only user full-name concatenations need explicit mapping.
+        // SourceStoreName and TargetStoreName resolve by Mapster flattening convention.
+        // ItemsCount and user full-name concatenations need explicit mapping.
+        // Items.Count must be explicit: Mapster's flattening doesn't translate collection .Count
+        // to a correlated COUNT(*) subquery in ProjectTo — it returns 0 when the collection isn't loaded.
         config
             .NewConfig<TransferRequest, TransferRequestSummaryDto>()
+            .Map(dest => dest.ItemsCount, src => src.Items.Count)
             .Map(
                 dest => dest.RequestedByFullName,
                 src => (src.CreatedByUser!.FirstName + " " + src.CreatedByUser.LastName).Trim()

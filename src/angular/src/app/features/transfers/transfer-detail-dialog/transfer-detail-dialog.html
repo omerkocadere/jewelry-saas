@@ -108,6 +108,17 @@
           ></textarea>
         </div>
         <div class="flex gap-2 justify-end">
+          @if (canCancel()) {
+            <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
+
+            <p-button
+              [label]="t('transferRequest.cancel')"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="inProgress()"
+              (onClick)="cancel()"
+            />
+          }
           <p-button
             [label]="t('transferRequest.reject')"
             severity="danger"
@@ -120,19 +131,6 @@
             severity="success"
             [loading]="inProgress()"
             (onClick)="approve()"
-          />
-        </div>
-      }
-
-      @if (canCancel()) {
-        <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
-        <div class="flex justify-end">
-          <p-button
-            [label]="t('transferRequest.cancel')"
-            severity="secondary"
-            [outlined]="true"
-            [loading]="inProgress()"
-            (onClick)="cancel()"
           />
         </div>
       }
