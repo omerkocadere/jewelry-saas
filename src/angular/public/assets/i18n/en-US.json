@@ -129,6 +129,7 @@
   "routes.productDetail": "Product Detail",
   "routes.productTrash": "Trash",
   "routes.products": "Products",
+  "routes.transfers": "Transfer Requests",
   "routes.profile": "My Profile",
   "routes.register": "Register",
   "routes.reports": "Reports",

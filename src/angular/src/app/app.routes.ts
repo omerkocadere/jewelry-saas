@@ -2,9 +2,9 @@ import { Routes } from '@angular/router';
 import { AppShell } from '@core/layout/app-shell';
 import { adminGuard } from './core/auth/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
+import { canManageStoreGuard } from './core/auth/can-manage-store.guard';
 import { guestGuard } from './core/auth/guest.guard';
 import { superAdminGuard } from './core/auth/super-admin.guard';
-import { canEditProductsGuard } from './core/auth/can-edit-products.guard';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 
 export const routes: Routes = [
@@ -86,9 +86,16 @@ export const routes: Routes = [
       },
       {
         path: 'inventory',
-        canMatch: [canEditProductsGuard],
+        canMatch: [canManageStoreGuard],
         loadChildren: () =>
           import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
+      },
+      {
+        path: 'transfers',
+        canMatch: [canManageStoreGuard],
+        loadComponent: () =>
+          import('./features/transfers/transfer-list/transfer-list').then((m) => m.TransferList),
+        title: 'transfers',
       },
       // Platform routes - SuperAdmin only
       // canMatch: bundle is never downloaded for non-SuperAdmin users
