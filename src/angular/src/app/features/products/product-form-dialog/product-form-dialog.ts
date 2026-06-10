@@ -783,6 +783,10 @@ export class ProductFormDialog {
     }
     if (files.length > 0) this.startUploadTracking();
 
+    // NOTE: reportProgress is deprecated in Angular v22 in favor of reportUploadProgress /
+    // reportDownloadProgress, but the released v22 package does NOT yet implement those options in
+    // the XHR backend — it only checks req.reportProgress. Keep reportProgress until Angular ships
+    // the full implementation.
     const request$: Observable<HttpEvent<number | null>> = isUpdate
       ? this.http.put<null>(`${this.baseUrl}${PRODUCT_API.UPDATE(this.productId()!)}`, formData, {
           reportProgress: true,
