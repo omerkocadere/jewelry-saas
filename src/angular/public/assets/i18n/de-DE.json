@@ -401,6 +401,7 @@
   "productImages.maxCountExceeded": "Es können nicht mehr als {{max}} Bilder hochgeladen werden",
   "productImages.reorderHint": "Bilder per Drag & Drop neu anordnen",
   "productImages.title": "Produktbilder",
+  "productImages.compressing": "Bilder werden optimiert...",
   "productImages.uploading": "Bilder werden hochgeladen...",
   "productImages.fallbackName": "Bild {{index}}",
   "productDetail.category": "Kategorie",

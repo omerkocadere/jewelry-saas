@@ -11,7 +11,7 @@ using SixLabors.ImageSharp.Processing;
 namespace KuyumSmart.Infrastructure.Services.S3;
 
 /// <summary>
-/// Manages product images in AWS S3: validates, encodes 3 WebP lossy Q80 thumbnails (100 / 400 / 800px longest-side) + 1 WebP lossy Q95 source sequentially,
+/// Manages product images in AWS S3: validates, encodes 3 WebP lossy Q80 thumbnails (100 / 400 / 800px longest-side) + 1 WebP lossy Q90 source (max 2000px longest-side) sequentially,
 /// strips EXIF, uploads all 4 variants in parallel, and returns the key prefix.
 /// Aspect ratio is always preserved — no cropping or padding.
 /// Thumbnail pattern: <c>{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp</c>
@@ -310,17 +310,22 @@ public partial class S3ImageService(
     } // clone disposed here; ms is returned to caller
 
     /// <summary>
-    /// Encodes <paramref name="image"/> as high-quality lossy WebP (Q95) at original resolution and returns a stream positioned at 0.
-    /// Visually indistinguishable from lossless for photographic content, but uses Vp8Encoder instead of Vp8LEncoder,
-    /// avoiding the O(width*height) unmanaged buffer pre-allocation that triggers OOM at MaxResolution (8000px).
-    /// Caller disposes the returned stream.
+    /// Clones <paramref name="image"/>, caps it at 2000px on the longest side (ResizeMode.Max),
+    /// encodes as WebP lossy Q90, and returns a stream positioned at 0. Caller disposes the returned stream.
+    /// Q90 matches frontend pre-processing quality — minimal generation loss when re-encoding
+    /// browser-compressed WebP (Q90 → Q90). Direct API uploads (JPEG/PNG, no frontend) are also
+    /// capped here, giving identical behaviour for all input sources with no conditional logic.
+    /// 2000px is sufficient for AI APIs (GPT-4o / Claude Vision high-detail ≤ 2048px) and 2× upscaling.
     /// </summary>
     private async Task<MemoryStream> EncodeSourceAsync(Image image)
     {
-        // Q95 lossy WebP — preserves perceptual fidelity for downstream AI APIs and browser display
-        // while sidestepping Vp8LEncoder's huge unmanaged allocation that OOMs at MaxResolution.
+        using var clone = image.Clone(_ => { });
+        if (Math.Max(clone.Width, clone.Height) > 2000)
+        {
+            clone.Mutate(x => x.Resize(new ResizeOptions { Size = new(2000, 2000), Mode = ResizeMode.Max }));
+        }
         var ms = new MemoryStream();
-        await image.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 95, FileFormat = WebpFileFormatType.Lossy });
+        await clone.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 90, FileFormat = WebpFileFormatType.Lossy });
         ms.Position = 0;
         return ms;
     }

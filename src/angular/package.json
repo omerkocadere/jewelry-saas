@@ -24,6 +24,7 @@
     "@primeuix/themes": "^2.0.3",
     "angularx-qrcode": "^21.0.5",
     "barcode-detector": "^3.2.0",
+    "browser-image-compression": "^2.0.2",
     "chart.js": "^4.5.1",
     "chartjs-plugin-datalabels": "^2.2.0",
     "date-fns": "^4.4.0",

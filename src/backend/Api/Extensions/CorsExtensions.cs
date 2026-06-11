@@ -12,6 +12,7 @@ public static class CorsExtensions
         "X-Access-Level",
         "X-Days-Remaining",
         "X-Is-Trial",
+        "X-Is-Vip",
         "X-Session-Takeover", // Used by auth.interceptor to show session-takeover toast on 401
     ];
 

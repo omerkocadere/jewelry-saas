@@ -344,7 +344,7 @@ Deep-dive docs in `docs/` — prefer linking over duplicating.
 | [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                            |
 | [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF global query filter + required navigation warning and mitigation                         |
 | [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                         | Transloco setup, pluralization, lazy loading                                                |
-| [CLOUDFRONT-SIGNED-URLS.md](../docs/CLOUDFRONT-SIGNED-URLS.md)                 | Private S3 + CloudFront signed URL architecture                                             |
+| [IMAGE-MANAGEMENT.md](../docs/IMAGE-MANAGEMENT.md)                             | Image pipeline, frontend compression, size variants, CloudFront CDN, S3 keys, orphan tracking |
 | [ZPL.md](../docs/ZPL.md)                                                       | Zebra ZD621R RFID label printing: ZPL templates, hardware integration                       |
 | [SSE-SCALING.md](../docs/SSE-SCALING.md)                                       | SSE real-time push architecture, multi-instance scaling                                     |
 | [TRANSFER-REQUESTS.md](../docs/TRANSFER-REQUESTS.md)                           | Inter-store transfer workflow: entities, approval flow, SSE, auth model, DTOs, cache        |

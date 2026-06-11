@@ -29,6 +29,16 @@
             </div>
           </div>
         </div>
+      } @else if (compressing()) {
+        <!-- Compression in progress -->
+        <div class="relative min-h-44">
+          <div class="absolute inset-0 flex items-center justify-center bg-surface-50 rounded-lg">
+            <div class="text-center">
+              <i class="pi pi-spin pi-spinner text-3xl text-primary mb-2"></i>
+              <p class="text-sm text-surface-600">{{ t('productImages.compressing') }}</p>
+            </div>
+          </div>
+        </div>
       } @else if (images().length > 0) {
         <div
           cdkDropList
