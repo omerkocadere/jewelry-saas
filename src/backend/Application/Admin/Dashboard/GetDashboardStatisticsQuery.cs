@@ -1,5 +1,4 @@
 using System.Globalization;
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Platform.Dashboard;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -70,6 +69,7 @@ internal sealed class GetDashboardStatisticsQueryHandler(
         // or all non-trial paid subscriptions will appear Inactive.
         var subscriptions = await dbContext
             .Subscriptions.AsNoTracking()
+            .AsSplitQuery()
             .Include(s => s.Plan)
             .Include(s => s.Periods)
                 .ThenInclude(p => p.Payments)

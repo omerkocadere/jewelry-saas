@@ -34,6 +34,7 @@ public static class SubscriptionQueryExtensions
         {
             PeriodIncludeStrategy.None => filteredQuery,
             PeriodIncludeStrategy.All => filteredQuery
+                .AsSplitQuery()
                 .Include(s => s.Periods.OrderBy(p => p.PeriodStart))
                     .ThenInclude(p => p.Payments),
             _ => throw new ArgumentOutOfRangeException(

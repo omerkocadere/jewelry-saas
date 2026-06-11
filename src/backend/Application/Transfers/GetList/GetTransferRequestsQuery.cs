@@ -55,6 +55,10 @@ internal sealed class GetTransferRequestsQueryHandler(IApplicationDbContext dbCo
         return Result.Success(
             await query
                 .OrderBy(request.OrderBy ?? "Created desc")
+                // Items.Count projects to a correlated COUNT(*) subquery, not a JOIN — no cartesian
+                // explosion risk. AsSingleQuery suppresses EF Core's MultipleCollectionIncludeWarning
+                // without adding the extra roundtrip that AsSplitQuery would introduce.
+                .AsSingleQuery()
                 .ProjectToPagedAsync<TransferRequestSummaryDto>(request)
         );
     }
