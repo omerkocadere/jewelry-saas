@@ -28,6 +28,9 @@ import {
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
+import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
+import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { DialogHeader, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -88,12 +91,15 @@ import {
     Textarea,
     FloatLabel,
     UsageIndicator,
+    CreditWallet,
+    CreditBalanceCard,
     PageHeader,
     DialogHeader,
     TooltipModule,
   ],
   templateUrl: './subscription-view.html',
   styleUrl: './subscription-view.css',
+  providers: [CreditWalletStore],
 })
 export class SubscriptionView {
   private readonly client = inject(SubscriptionsClient);
@@ -104,6 +110,7 @@ export class SubscriptionView {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
+  protected readonly creditWalletStore = inject(CreditWalletStore);
   protected readonly t = injectT();
 
   isModal = input<boolean>(false);
@@ -194,6 +201,14 @@ export class SubscriptionView {
         { label: this.t('subscriptionView.tabActions'), value: 5, icon: 'pi-cog', disabled: false },
       );
     }
+
+    // AI+ (credit wallet) — available to TenantAdmin and SuperAdmin alike.
+    baseTabs.push({
+      label: this.t('subscriptionView.tabAiPlus'),
+      value: 6,
+      icon: 'pi-sparkles',
+      disabled: false,
+    });
 
     return baseTabs;
   });
@@ -392,6 +407,13 @@ export class SubscriptionView {
   });
 
   constructor() {
+    // Keep the shared credit-wallet store's tenant in sync with this view's input,
+    // so the Overview balance card and the AI+ tab read the same tenant's wallet.
+    // Uses toObservable instead of effect() — effect() must not write to signals (anti-pattern).
+    toObservable(this.tenantId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.creditWalletStore.tenantId.set(id));
+
     // Update edit form + seat form when subscription changes
     toObservable(this.subscription)
       .pipe(
@@ -423,16 +445,8 @@ export class SubscriptionView {
     this.paymentForm.controls.periodCount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((newPeriodCount) => {
-        // this.paymentForm.controls.periodCount.setValue(newPeriodCount, { emitEvent: false });
         this.updatePaymentAmount(newPeriodCount ?? 1);
       });
-
-    // Same sync for amount field
-    // this.paymentForm.controls.amount.valueChanges
-    //   .pipe(takeUntilDestroyed(this.destroyRef))
-    //   .subscribe((value) => {
-    //     this.paymentForm.controls.amount.setValue(value ?? undefined, { emitEvent: false });
-    //   });
 
     // Toggle periodCount field when isSupplementary changes
     this.paymentForm.controls.isSupplementary.valueChanges

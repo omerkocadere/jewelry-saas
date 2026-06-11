@@ -128,6 +128,20 @@ Bunun nedeni şudur:
 
 Eğer ileride birden fazla ürün fotoğrafı gerçekten birinci sınıf ihtiyaç haline gelirse, bu ayrı bir advanced workflow olarak değerlendirilmelidir; V1 varsayımı olmamalıdır.
 
+### 6.2 Çoklu Referans Görseli — Değerlendirme Notu
+
+FLUX.2 [max] resmi dökümantasyonunda açıkça belirtilir: model, birden fazla referans görsel ile çalışırken bile "ürün kimliğini, oranları ve görsel tutarlılığı" koruyabilmektedir. Bu özelliğin kuyum sektörü için spesifik bir değeri vardır:
+
+- Takının tek fotoğrafı genellikle tek açıyı gösterir; taş dizilimi, pençe yapısı, gravür ve bant kalınlığı gibi 3D geometri eksik kalır.
+- İkinci bir referans görsel (örneğin makro detay çekimi ya da yan profil) modelin ürünü daha doğru anlamasını ve sahnelerken kimliği korumasını sağlayabilir.
+- FLUX.2 [max] bu senaryoda daha az "hallüsinasyon" ve daha güçlü form sadakati sunma potansiyeline sahiptir.
+
+**V1 kararı değişmez:** Tek referans görseli sade, anlaşılır ve düşük onboarding sürtünmeli bir akış sağlar; değer doğrulaması önce bu zeminde yapılmalıdır.
+
+**V1.1 için güçlü aday:** Opsiyonel ikinci referans görsel (makro / detay çekimi) — zorunlu değil, isteğe bağlı. Bu, UX karmaşıklığını minimumda tutarken 3D form korumasını artırır.
+
+**V2 için değerlendirme:** 2-3 açıdan çekilmiş referans seti ile yönlendirmeli çekim akışı (guided capture) — yüksek hacimli profesyonel kullanıcılar için ayrı bir workflow olarak düşünülebilir.
+
 ---
 
 ## 7. AI Studio Kullanıcı Akışı
@@ -650,7 +664,28 @@ Bu sinyallere göre belge şu çerçevede okunmalıdır:
 - FLUX.1 Kontext Pro, ana varsayılan değil; karşılaştırma setindeki kontrol modelidir
 - FLUX.2 Flex, tipografi ve esneklik tarafında güçlüdür; ancak ürün kimliği koruma sorusu nedeniyle ikinci benchmark halkasında tutulmalıdır
 
-### 13.5 Video ve Reel İçin Karar
+### 13.5 FLUX.2 Model Ailesi — Resmi Kullanım Alanı Karşılaştırması
+
+BFL'nin resmi dökümantasyonundan alınan aşağıdaki tablo, model seçim kararlarını desteklemek için buraya eklenmiştir. AI Studio için birincil referans satır **Product Marketing**'dir.
+
+| Kullanım Alanı | FLUX.2 [max] | FLUX.2 [pro] | FLUX.2 [flex] | FLUX.2 [klein] |
+| --- | --- | --- | --- | --- |
+| **Product Marketing** | En yüksek kalitede, marketplace'e hazır ürün fotoğrafı. Tutarlı ve profesyonel çıktı. | Ölçekli reklam üretimi; sosyal medya kampanyası içerikleri. | Küçük detayları korurken metin overlay ekleme. | Ürün konseptlerini hızlı prototipleme ve iterasyon. |
+| Movie Making | Yüksek sinematik kalite; ön-görselleştirme maliyetini düşürür. | Hızlı fikir üretimi; film banner'ları. | Jenerik, kredi gibi metin ağırlıklı içerik; reklam asset'leri. | Erken üretim için hızlı storyboard ve konsept görselleri. |
+| Creative Design Platform (çok katmanlı abonelik) | En üst katman için premium model. | Pro aboneliğin omurgası; yoğun trafik. | Metin yerleşimi ve overlay; pro ve üst katta yer alır. | Giriş katmanı için ölçeklenebilir, hızlı ve düşük maliyetli üretim. |
+| Food Imagery | Daha önce örneklenmiş görselin final retouching'i; yayına hazır hale getirme. | Cep telefonu yemek fotoğrafını upscale ederek iştah açıcı hale getirme. | Reklam içeriklerinde günlük metin/fiyat güncellemeleri. | A/B testi ve hızlı menü görseli varyasyonları. |
+
+**AI Studio okuma çerçevesi:**
+
+- Kuyum ürün fotoğrafı **Product Marketing** kategorisindedir.
+- FLUX.2 [max], "marketplace-ready, polished, consistent" çıktı için resmi önerilen modeldir — bu kuyumculukta ürün kimliği korunumu gereksinimi ile örtüşür.
+- FLUX.2 [pro], ölçekli üretim ve maliyet dengesi için doğru seçimdir; MVP benchmark başlangıç noktasıdır.
+- FLUX.2 [flex], metin overlay veya fiyat etiketi gerektiren kampanya görsellerinde (örn. "% İndirim" badge'i) devreye alınabilecek destekleyici modeldir.
+- FLUX.2 [klein], hızlı iterasyon ve düşük maliyetli prototipleme içindir; V1 kalite hedefiyle uyuşmaz.
+
+> **Not:** Bu tablodaki konumlandırma BFL'nin genel kullanım alanı önerisine dayanır. Kuyumculuk özelinde taş dizilimi ve form sadakati benchmark ile doğrulanmalıdır (bkz. §13.3 ve §13.4).
+
+### 13.6 Video ve Reel İçin Karar
 
 Video ve reel üretimi roadmap’tedir. MVP’de yer almamalıdır.
 
@@ -878,6 +913,12 @@ AI Studio için izlenmesi gereken ilk metrikler:
 - çoklu varyasyon üretimi
 - export formatları
 - kredi sistemi
+
+### Faz 1.1 — AI Studio Multi-Reference
+
+- opsiyonel ikinci referans görsel desteği (zorunlu değil, "daha iyi sonuç için ekleyebilirsiniz")
+- tercih edilen kullanım: makro/detay çekimi veya yan profil
+- benchmark sonuçlarına göre önceliklendirilecek — açı sapması ve ürün bozulması görünürse V1'e alınır
 
 ### Faz 2 — AI Content Assistant
 

@@ -2,6 +2,7 @@
   "aiStudioCredits.title": "AI Studio Credits",
   "aiStudioCredits.balance": "Remaining Credits",
   "aiStudioCredits.nearestExpiry": "Nearest Expiry",
+  "aiStudioCredits.expiresOn": "Expires:",
   "aiStudioCredits.expiringSoon": "Expiring soon: {{count}}",
   "aiStudioCredits.noBalance": "No credits yet",
   "aiStudioCredits.ledger": "Credit Ledger",

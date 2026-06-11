@@ -2,6 +2,7 @@
   "aiStudioCredits.title": "AI Studio-Guthaben",
   "aiStudioCredits.balance": "Verbleibendes Guthaben",
   "aiStudioCredits.nearestExpiry": "Nächster Ablauf",
+  "aiStudioCredits.expiresOn": "Läuft ab:",
   "aiStudioCredits.expiringSoon": "Läuft bald ab: {{count}}",
   "aiStudioCredits.noBalance": "Noch kein Guthaben",
   "aiStudioCredits.ledger": "Guthabenverlauf",

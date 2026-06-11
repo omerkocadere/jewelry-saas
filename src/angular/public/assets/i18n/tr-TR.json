@@ -2,6 +2,7 @@
   "aiStudioCredits.title": "AI Studio Kredileri",
   "aiStudioCredits.balance": "Kalan Kredi",
   "aiStudioCredits.nearestExpiry": "En Yakın Son Kullanım",
+  "aiStudioCredits.expiresOn": "Son kullanım:",
   "aiStudioCredits.expiringSoon": "Yakında dolacak: {{count}}",
   "aiStudioCredits.noBalance": "Henüz kredi yok",
   "aiStudioCredits.ledger": "Kredi Hareketleri",
