@@ -1,6 +1,6 @@
 # Transfer Request System
 
-**Last Updated**: June 10, 2026
+**Last Updated**: June 11, 2026
 
 Inter-store product transfer workflow with a pending → approve/reject/cancel lifecycle, real-time SSE notifications, and full audit trail.
 
@@ -185,13 +185,15 @@ Extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
 
 The transfer request id lives in `Notification.ReferenceId` (not the payload). The payload carries **human-readable names** so the bell can render a rich line (`Source → Target · N ürün · Actor`) without extra lookups. `actorName` = the requester (Created) or the reviewer (Approved/Rejected).
 
-| Type                       | Sent to                                 | Payload fields                                                                                       |
-| -------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `TransferRequestCreated`   | TenantAdmin(s) + target StockOfficer(s) | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
-| `TransferRequestApproved`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
-| `TransferRequestRejected`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
+| Type                       | Sent to                                                                                  | Payload fields                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `TransferRequestCreated`   | TenantAdmin(s) + target StockOfficer(s) (requester excluded)                             | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
+| `TransferRequestApproved`  | Original requester + TenantAdmin(s) + target StockOfficer(s) (reviewer & requester excluded from observer set) | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }` |
+| `TransferRequestRejected`  | Original requester + TenantAdmin(s) + target StockOfficer(s) (reviewer & requester excluded from observer set) | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }` |
 
-**Self-action skip:** Approve/Reject do **not** create a notification when the reviewer is the requester (a TenantAdmin acting on their own request) — pinging yourself about your own action is noise. Similarly, **Create** excludes the requester from the recipient list — a TenantAdmin who opens a transfer does not receive their own `TransferRequestCreated` notification.
+**Self-action skip:** Approve/Reject do **not** create a notification when the reviewer is the requester (a TenantAdmin acting on their own request) — pinging yourself about your own action is noise. Similarly, **Create** excludes the requester from the recipient list.
+
+**Observer notifications (Approved/Rejected):** When a request is approved or rejected, TenantAdmins and target-store StockOfficers (the same audience that received `TransferRequestCreated`) also receive the resolution notification. This is essential for badge accuracy — `TransferAlertsStore` refreshes only when an SSE event arrives; without the observer notification, the badge would never decrease for TenantAdmins who didn't perform the review themselves. The observer set excludes the reviewer (already knows) and the requester (gets their own notification row).
 
 ### SSE Delivery
 
@@ -264,8 +266,8 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
 | `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names |
-| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; enriches payload; skips notification if reviewer == requester |
-| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; enriches payload; skips notification if reviewer == requester |
+| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
+| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
 | `MarkNotificationsReadCommand` | `ICommand`                                        | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
 | `MarkNotificationReadCommand`  | `ICommand`                                        | —              | Single notification mark-read (bell row open)     |
@@ -321,7 +323,7 @@ The frontend parses `Payload` per `Type` to render the rich line, and uses `Refe
 | `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve / reject / cancel actions (`canReview` / `canCancel`) |
 | `features/transfers/routes.ts`                            | `TRANSFER_ROUTES` — lazy-loaded under `/transfers`  |
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
-| `shared/components/notification-bell/notification-bell.ts`| Topbar bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal |
+| `shared/components/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
 | `core/services/notification-manager.ts`                   | SSE `EventSource` client (singleton); `notifications`/`unreadCount` signals; `markAllRead` / `markOneRead` / `clearAll` |
 | `core/services/transfer-alerts-store.ts`                  | Derives the **sidebar "Transfers" badge** = count of Pending requests awaiting the user; refreshed on SSE + own actions |
 
@@ -349,11 +351,12 @@ Lazy-loaded in `app.routes.ts`:
 Transfer signals are split across two surfaces, each carrying the concept it is best at:
 
 - **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On mobile the count shows on the in-drawer item; a small dot mirrors it onto the hamburger button when the drawer is closed.
-- **Topbar notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete.
+- **Notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester and — since the observer-notification fix — also updates TenantAdmins and target StockOfficers. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete. The bell appears in the topbar under normal layout and in the sidebar footer when the topbar is hidden (compact/desktop-only mode).
 
 ### Notification Bell
 
 - Reads from the singleton `NotificationManager` (`notifications`, `unreadCount`).
+- **Placement:** rendered in the topbar under normal layout; moved to the sidebar footer (expanded state, desktop-only) when the topbar is hidden (`topbarHidden()` compact mode).
 - Bell icon shows an unread **dot** (no number); click opens a PrimeNG `Popover`.
 - Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, parsed from the notification payload.
 - **Clicking a row** marks it read and navigates to `/transfers?detail=<referenceId>`; `TransferList` reads the query param and opens that request's detail dialog (works from any page, then strips the param).

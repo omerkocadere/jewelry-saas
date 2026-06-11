@@ -104,11 +104,11 @@
 >
   <ng-template #header>
     <tr>
-      <th scope="col">{{ t('aiStudioCredits.column.date') }}</th>
-      <th scope="col">{{ t('aiStudioCredits.column.type') }}</th>
-      <th scope="col" class="text-right">{{ t('aiStudioCredits.column.amount') }}</th>
+      <th scope="col" style="width: 12rem">{{ t('aiStudioCredits.column.date') }}</th>
+      <th scope="col" class="text-center" style="width: 10rem">{{ t('aiStudioCredits.column.type') }}</th>
+      <th scope="col" class="text-right" style="width: 8rem">{{ t('aiStudioCredits.column.amount') }}</th>
       @if (sessionStore.isSuperAdmin()) {
-        <th scope="col">{{ t('aiStudioCredits.column.reference') }}</th>
+        <th scope="col" style="width: 16rem">{{ t('aiStudioCredits.column.reference') }}</th>
         <th scope="col">{{ t('aiStudioCredits.column.description') }}</th>
       }
     </tr>
@@ -126,7 +126,7 @@
   <ng-template #body let-tx>
     <tr>
       <td>{{ tx.created | date: 'short' }}</td>
-      <td>
+      <td class="text-center">
         <p-tag
           [value]="typeMeta(tx.type).label"
           [severity]="typeMeta(tx.type).severity"

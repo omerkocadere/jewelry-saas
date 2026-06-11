@@ -1,0 +1,39 @@
+<p-tabs [value]="activeTab()">
+  <p-tablist>
+    @for (group of groups(); track group.category) {
+      <p-tab [value]="group.category">
+        {{ t('aiStudioPreset.group.' + group.category) }}
+      </p-tab>
+    }
+  </p-tablist>
+  <p-tabpanels>
+    @for (group of groups(); track group.category) {
+      <p-tabpanel [value]="group.category">
+        <div class="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 lg:grid-cols-4">
+          @for (preset of group.presets; track preset.id) {
+            <div
+              role="button"
+              tabindex="0"
+              (click)="select(preset)"
+              (keydown.enter)="select(preset)"
+              (keydown.space)="$event.preventDefault(); select(preset)"
+              [class]="wrapperClass(preset)"
+            >
+              <p-card [class]="cardClass(preset)">
+                @if (preset.thumbnailUrl) {
+                  <img
+                    [src]="preset.thumbnailUrl"
+                    [alt]="preset.displayName"
+                    class="mb-3 h-20 w-full rounded-md object-cover"
+                  />
+                }
+                <span class="text-surface-900 block font-semibold">{{ preset.displayName }}</span>
+                <span class="text-surface-500 mt-0.5 block text-sm leading-snug">{{ preset.description }}</span>
+              </p-card>
+            </div>
+          }
+        </div>
+      </p-tabpanel>
+    }
+  </p-tabpanels>
+</p-tabs>
