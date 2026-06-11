@@ -401,6 +401,7 @@
   "productImages.maxCountExceeded": "Toplam {{max}} resimden fazla yüklenemez",
   "productImages.reorderHint": "Resimleri sürükleyip bırakarak sırasını değiştirebilirsiniz",
   "productImages.title": "Ürün Resimleri",
+  "productImages.compressing": "Resimler optimize ediliyor...",
   "productImages.uploading": "Resimler yükleniyor...",
   "productImages.fallbackName": "Resim {{index}}",
   "productDetail.category": "Kategori",

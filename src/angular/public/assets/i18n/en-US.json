@@ -401,6 +401,7 @@
   "productImages.maxCountExceeded": "Cannot upload more than {{max}} images",
   "productImages.reorderHint": "Drag and drop images to reorder them",
   "productImages.title": "Product Images",
+  "productImages.compressing": "Optimizing images...",
   "productImages.uploading": "Uploading images...",
   "productImages.fallbackName": "Image {{index}}",
   "productDetail.category": "Category",

@@ -43,10 +43,13 @@ export class LookupData {
   // Refresh trigger for manual reloads
   private readonly refreshTrigger = signal(0);
 
-  // rxResource for categories - reloads when authenticated or language changes (server-side localization)
+  // rxResource for categories - reloads when authenticated or language changes (server-side localization).
+  // userId is included so all resources automatically refetch when impersonation starts or ends
+  // (isAuthenticated stays true during impersonation, so it alone is not a sufficient trigger).
   private readonly categoriesResource = rxResource({
     params: () => ({
       isAuth: this.sessionStore.isAuthenticated(),
+      userId: this.sessionStore.user()?.id,
       refresh: this.refreshTrigger(),
       lang: this.activeLang(),
     }),
@@ -58,10 +61,13 @@ export class LookupData {
     },
   });
 
-  // rxResource for stores - loads when authenticated
+  // rxResource for stores - loads when authenticated.
+  // userId causes a refetch when impersonation changes identity, ensuring the new
+  // tenant-scoped store list replaces the previous one immediately.
   private readonly storesResource = rxResource({
     params: () => ({
       isAuth: this.sessionStore.isAuthenticated(),
+      userId: this.sessionStore.user()?.id,
       refresh: this.refreshTrigger(),
     }),
     stream: ({ params }) => {
@@ -76,6 +82,7 @@ export class LookupData {
   private readonly tenantSettingsResource = rxResource({
     params: () => ({
       isAuth: this.sessionStore.isAuthenticated(),
+      userId: this.sessionStore.user()?.id,
       refresh: this.refreshTrigger(),
     }),
     stream: ({ params }) => {
@@ -92,6 +99,7 @@ export class LookupData {
   private readonly usersResource = rxResource({
     params: () => ({
       isAuth: this.sessionStore.isAuthenticated(),
+      userId: this.sessionStore.user()?.id,
       canManageStore: this.sessionStore.canManageStore(),
       refresh: this.refreshTrigger(),
     }),
@@ -119,6 +127,7 @@ export class LookupData {
   private readonly tenantCategorySettingsResource = rxResource({
     params: () => ({
       isAdmin: this.sessionStore.isAnyAdmin(),
+      userId: this.sessionStore.user()?.id,
       refresh: this.refreshTrigger(),
     }),
     stream: ({ params }) => {

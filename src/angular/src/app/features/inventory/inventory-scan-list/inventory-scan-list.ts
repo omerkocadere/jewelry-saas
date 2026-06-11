@@ -126,11 +126,7 @@ export class InventoryScanList implements OnInit {
         ),
       );
   }
-
-  onRefresh(): void {
-    this.inventoryTable.reload();
-  }
-
+  
   private isPerfectMatch(scan: InventoryStockReportDto): boolean {
     return (
       scan.stockAtCount > 0 && scan.stockAtCount === scan.foundCount && scan.surplusCount === 0
