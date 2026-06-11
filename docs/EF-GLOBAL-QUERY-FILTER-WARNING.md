@@ -60,6 +60,8 @@ If a future requirement introduces direct queries against one of these dependent
 | `InventoryStockParticipant`     | `InventoryStock` | `TenantFilter`                               |
 | `InventoryStockProductSnapshot` | `InventoryStock` | `TenantFilter`                               |
 | `SubscriptionPeriod`            | `Subscription`   | `TenantFilter`                               |
+| `TransferRequestItem`           | `Product`        | `SoftDelete` + `TenantFilter`                |
+| `TransferRequestItem`           | `TransferRequest`| `SoftDelete` + `TenantFilter`                |
 
 ## Checklist — adding a new dependent entity
 

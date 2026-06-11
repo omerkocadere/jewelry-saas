@@ -17,7 +17,6 @@ internal sealed class CreateTransferRequestCommandHandler(
     INotificationEventBus notificationEventBus
 ) : ICommandHandler<CreateTransferRequestCommand, int>
 {
-
     public async Task<Result<int>> Handle(CreateTransferRequestCommand request, CancellationToken cancellationToken)
     {
         // 1. Verify target store exists and grab its name for the notification payload in one shot.
@@ -51,9 +50,7 @@ internal sealed class CreateTransferRequestCommandHandler(
             .ToListAsync(cancellationToken);
 
         if (productRows.Count != productIds.Count)
-            return Result.Failure<int>(
-                TransferRequestErrors.ProductsNotFound(productIds.Count - productRows.Count)
-            );
+            return Result.Failure<int>(TransferRequestErrors.ProductsNotFound(productIds.Count - productRows.Count));
 
         // 3. Determine source store
         int sourceStoreId;
@@ -84,11 +81,13 @@ internal sealed class CreateTransferRequestCommandHandler(
         if (conflictingCodes.Count > 0)
             return Result.Failure<int>(TransferRequestErrors.ProductsAlreadyInPendingTransfer(conflictingCodes));
 
-        // 4. Find recipients: TenantAdmins of this tenant + StockOfficers of target store
-        var recipientIds = await userManager.GetTenantAdminsAndTargetStoreOfficersAsync(
-            request.TargetStoreId,
-            cancellationToken
-        );
+        // 4. Find recipients: TenantAdmins of this tenant + StockOfficers of target store.
+        // Exclude the requester — notifying someone about their own action is noise.
+        var recipientIds = (
+            await userManager.GetTenantAdminsAndTargetStoreOfficersAsync(request.TargetStoreId, cancellationToken)
+        )
+            .Where(id => id != currentUser.UserId)
+            .ToList();
 
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

@@ -10,5 +10,12 @@ public sealed class TransferRequestItemConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.ProductCode).HasMaxLength(50);
 
         // No explicit index on TransferRequestId — EF auto-creates an index for FK columns.
+
+        // Both Product and TransferRequest carry soft-delete + tenant global query filters,
+        // but TransferRequestItem does not. Mark both relationships as optional at the EF model
+        // level to suppress the startup warning without any schema change.
+        // See docs/EF-GLOBAL-QUERY-FILTER-WARNING.md for the full rationale.
+        builder.HasOne(x => x.Product).WithMany().IsRequired(false);
+        builder.HasOne(x => x.TransferRequest).WithMany(r => r.Items).IsRequired(false);
     }
 }

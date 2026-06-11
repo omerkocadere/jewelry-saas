@@ -191,7 +191,7 @@ The transfer request id lives in `Notification.ReferenceId` (not the payload). T
 | `TransferRequestApproved`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
 | `TransferRequestRejected`  | Original requester                      | `{ sourceStoreId, targetStoreId, productCount, sourceStoreName, targetStoreName, actorName }`         |
 
-**Self-action skip:** Approve/Reject do **not** create a notification when the reviewer is the requester (a TenantAdmin acting on their own request) — pinging yourself about your own action is noise.
+**Self-action skip:** Approve/Reject do **not** create a notification when the reviewer is the requester (a TenantAdmin acting on their own request) — pinging yourself about your own action is noise. Similarly, **Create** excludes the requester from the recipient list — a TenantAdmin who opens a transfer does not receive their own `TransferRequestCreated` notification.
 
 ### SSE Delivery
 

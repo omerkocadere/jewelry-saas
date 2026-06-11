@@ -1782,15 +1782,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 {
                     b.HasOne("KuyumSmart.Domain.Products.Product", "Product")
                         .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("ProductId");
 
                     b.HasOne("KuyumSmart.Domain.Transfers.TransferRequest", "TransferRequest")
                         .WithMany("Items")
                         .HasForeignKey("TransferRequestId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Product");
 
