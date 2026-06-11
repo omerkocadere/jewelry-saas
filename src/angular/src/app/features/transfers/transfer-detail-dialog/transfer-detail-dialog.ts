@@ -7,7 +7,7 @@ import {
   TransferRequestsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
+import { SessionStore, TransferAlertsStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { ButtonModule } from 'primeng/button';
@@ -36,6 +36,7 @@ export class TransferDetailDialog {
   private readonly client = inject(TransferRequestsClient);
   private readonly toast = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
+  private readonly transferAlerts = inject(TransferAlertsStore);
   protected readonly t = injectT();
 
   readonly visible = model<boolean>(false);
@@ -97,6 +98,7 @@ export class TransferDetailDialog {
       .subscribe({
         next: () => {
           this.toast.success(this.t('transferRequest.cancelSuccess'));
+          this.transferAlerts.refresh();
           this.reviewed.emit();
           this.visible.set(false);
         },
@@ -117,6 +119,7 @@ export class TransferDetailDialog {
         next: () => {
           if (successKey) this.toast.success(this.t(successKey));
           this.reviewNote.set('');
+          this.transferAlerts.refresh();
           this.reviewed.emit();
           this.visible.set(false);
         },

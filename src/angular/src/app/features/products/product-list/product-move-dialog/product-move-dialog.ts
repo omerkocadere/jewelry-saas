@@ -6,6 +6,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { extractBarcode } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { CameraScanner } from '@core/media';
+import { TransferAlertsStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -47,6 +48,7 @@ export class ProductMoveDialog {
   private readonly productsClient = inject(ProductsClient);
   private readonly toast = inject(ToastHelper);
   private readonly lookupService = inject(LookupData);
+  private readonly transferAlerts = inject(TransferAlertsStore);
   protected readonly cameraScanner = inject(CameraScanner);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
@@ -244,6 +246,7 @@ export class ProductMoveDialog {
       .pipe(finalize(() => this.inProgress.set(false)))
       .subscribe(() => {
         this.toast.success(this.t('transferRequest.createSuccess'));
+        this.transferAlerts.refresh();
         this.visible.set(false);
         this.moved.emit();
       });
