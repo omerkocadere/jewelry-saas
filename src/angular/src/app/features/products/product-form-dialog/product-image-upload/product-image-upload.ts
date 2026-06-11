@@ -67,7 +67,7 @@ export class ProductImageUpload {
   }
 
   getSelectedFiles(): File[] {
-    return this.images().filter((img): img is File => img instanceof File);
+    return this.getFiles();
   }
 
   getFilePreviewUrl(file: File): string {
@@ -100,7 +100,8 @@ export class ProductImageUpload {
       this.toast.error(errors.join('\n'), this.t('productImages.invalidFiles'));
     }
 
-    const allowedCount = VALIDATION.MAX_COUNT - this.images().length;
+    const current = this.images();
+    const allowedCount = VALIDATION.MAX_COUNT - current.length;
 
     if (allowedCount <= 0) {
       this.toast.error(
@@ -133,9 +134,8 @@ export class ProductImageUpload {
       this.previewUrls.set(file, URL.createObjectURL(file));
     }
 
-    const updated = [...this.images(), ...compressedFiles];
-    this.images.set(updated);
-    upload.files = updated.filter((img): img is File => img instanceof File);
+    this.images.set([...current, ...compressedFiles]);
+    upload.files = this.getFiles();
     this.emitChange();
   }
 
@@ -148,9 +148,8 @@ export class ProductImageUpload {
       }
     }
 
-    const updated = this.images().filter((img) => img !== item);
-    this.images.set(updated);
-    this.fileUpload().files = updated.filter((img): img is File => img instanceof File);
+    this.images.set(this.images().filter((img) => img !== item));
+    this.fileUpload().files = this.getFiles();
     this.emitChange();
   }
 
@@ -188,21 +187,24 @@ export class ProductImageUpload {
     }
   }
 
+  private getFiles(): File[] {
+    return this.images().filter((img): img is File => img instanceof File);
+  }
+
+  private getExisting(): ProductImageDto[] {
+    return this.images().filter((img): img is ProductImageDto => 'id' in img);
+  }
+
   private emitChange(): void {
-    const all = this.images();
     this.imagesChange.emit({
-      selectedFiles: all.filter((img): img is File => img instanceof File),
-      existingImages: all.filter((img): img is ProductImageDto => 'id' in img),
+      selectedFiles: this.getFiles(),
+      existingImages: this.getExisting(),
     });
   }
 
   private cleanup(): void {
     for (const url of this.previewUrls.values()) {
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        // ignore
-      }
+      URL.revokeObjectURL(url);
     }
     this.previewUrls.clear();
   }
