@@ -66,12 +66,12 @@ Ordered — don't skip or reorder.
 1. `Domain/{Entity}/` — Entity (inherit correct base), Enums, `{Entity}Errors.cs`
 2. `Infrastructure/Data/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<T>`
 3. `IApplicationDbContext.cs` — add `DbSet<{Entity}>`
-4. Add migration (command → [Migrations](#migrations))
+4. Add migration (command → see **Migrations** section below)
 5. `Application/{Entity}/{Operation}/` — Command/Query + Handler (same file), Validator (separate file)
 6. `Application/Common/CacheTags.cs` — add tag constant if the query is cacheable
 7. `Api/Endpoints/{Entity}.cs` — endpoint group with correct auth policy
 8. **Localization — all 6 files:** `AppTranslations.{tr|en|de}.json` (backend) + `i18n/{tr-TR|en-US|de-DE}.json` (frontend)
-9. Regenerate NSwag client (→ [API Client](#api-client-regeneration))
+9. Regenerate NSwag client (→ see **API Client Regeneration** section below)
 10. `src/angular/src/app/features/{feature}/` — component + template + route
 
 ---
