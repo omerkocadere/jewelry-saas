@@ -73,11 +73,8 @@ export class SessionStore {
   /** True for TenantAdmin or SuperAdmin — used for admin-only UI guards. */
   readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());
 
-  /**
-   * True for roles that can create/edit/delete products (TenantAdmin = all stores, StockOfficer = own store).
-   * Use this for coarse role-level guards; use canEditProduct() when a specific store check is needed.
-   */
-  readonly canEditProducts = computed(() => this.isAnyAdmin() || this.isStockOfficer());
+  /** TenantAdmin or StockOfficer — can manage store inventory, create/edit/delete products, and initiate transfers. Use canEditProduct() for store-specific checks. */
+  readonly canManageStore = computed(() => this.isTenantAdmin() || this.isStockOfficer());
 
   /**
    * Whether the current user can edit/delete a specific product.

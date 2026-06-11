@@ -180,3 +180,48 @@ this.api.deleteProduct(id).subscribe(() => {
   this.productsTable.reload();
 });
 ```
+
+---
+
+## Persistent Selection (across filters/reloads)
+
+By default, selection resets when items change (use `linkedSignal` for this). For tables where the user
+selects items across multiple filter changes or pages, use `withSelection()`:
+
+```typescript
+ngOnInit() {
+  this.productsTable
+    .withSelection(p => p.id)     // enable DTO-based tracking (stores full objects)
+    .withFilter(this.filterForm)
+    .connectSource(...);
+}
+```
+
+**Two separate bindings:**
+
+```html
+<!-- PrimeNG needs current-page object references to render checkboxes correctly -->
+[selection]="productsTable.pageSelection()"
+(selectionChange)="productsTable.setSelection($event)"
+```
+
+```typescript
+// Business logic: all selected items across ALL pages
+readonly selectedProducts = this.productsTable.selection;
+// → hasMixedStores, hasUnauthorizedStoreProducts, bulk delete all use this
+
+// Count for badges / panel open condition
+[open]="productsTable.selectedIds().size > 0"
+
+// Clear after a bulk action
+this.productsTable.clearSelection();
+```
+
+| Method/Property | Description |
+|----------------|-------------|
+| `withSelection(idSelector)` | Opt-in: enable DTO-based selection tracking |
+| `pageSelection` | `computed<T[]>`: current-page DTOs that are selected — for `[selection]` binding |
+| `selection` | `computed<T[]>`: ALL selected DTOs across every page — for business logic |
+| `setSelection(items)` | Called from `(selectionChange)` — merges current page, preserves others |
+| `clearSelection()` | Reset all selections |
+| `selectedIds` | `computed<ReadonlySet<string \| number>>`: selected IDs (use `.size` for counts) |

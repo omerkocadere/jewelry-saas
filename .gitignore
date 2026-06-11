@@ -11,3 +11,9 @@ obj/
 
 # C# Dev Kit language service cache (IDE-generated, auto-regenerated)
 *.lscache
+
+# Visual Studio IDE files (machine-local, auto-regenerated)
+.vs/
+
+# Local temporary build/test artifacts
+.tmp/

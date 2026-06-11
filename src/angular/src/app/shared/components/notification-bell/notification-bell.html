@@ -1,0 +1,92 @@
+<!-- Wrapper lets us manually position the dot right on the icon,
+     because p-overlaybadge anchors to the bounding box which is much
+     larger than the visual area of a text+rounded button. -->
+<div class="relative inline-flex">
+  <p-button
+    icon="pi pi-bell"
+    [rounded]="true"
+    severity="secondary"
+    [text]="true"
+    (onClick)="togglePanel($event)"
+  />
+  @if (notificationManager.unreadCount() > 0) {
+    <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-600 pointer-events-none"></span>
+  }
+</div>
+
+<p-popover #op styleClass="w-80">
+  <div class="flex items-center justify-between mb-3">
+    <span class="font-semibold text-sm">{{ t('notification.title') }}</span>
+    @if (notificationManager.notifications().length > 0) {
+      <div class="flex items-center">
+        @if (notificationManager.unreadCount() > 0) {
+          <p-button
+            icon="pi pi-eye"
+            size="small"
+            [rounded]="true"
+            [text]="true"
+            severity="secondary"
+            [pTooltip]="t('notification.markAllRead')"
+            tooltipPosition="bottom"
+            (onClick)="markAllReadAndHide()"
+          />
+        }
+        <p-button
+          icon="pi pi-trash"
+          size="small"
+          [rounded]="true"
+          [text]="true"
+          severity="danger"
+          [pTooltip]="t('notification.clearAll')"
+          tooltipPosition="bottom"
+          (onClick)="clearAllAndHide()"
+        />
+      </div>
+    }
+  </div>
+
+  @if (notificationManager.notifications().length === 0) {
+    <p class="text-sm text-surface-500 text-center py-4">{{ t('notification.empty') }}</p>
+  } @else {
+    <div class="flex flex-col gap-1 max-h-96 overflow-y-auto">
+      @for (n of notificationManager.notifications(); track n.id) {
+        @let p = parsePayload(n);
+        <button
+          type="button"
+          (click)="openTransfer(n)"
+          class="flex items-start gap-2 p-2 rounded-lg hover:bg-surface-100 cursor-pointer text-left w-full"
+          [class.opacity-60]="n.isRead"
+        >
+          <i class="pi pi-arrow-right-arrow-left text-primary mt-0.5 shrink-0"></i>
+          <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span class="text-xs font-medium text-surface-700 truncate">
+              {{ t('notification.' + n.type) }}
+            </span>
+            @if (p.sourceStoreName && p.targetStoreName) {
+              <span class="text-xs text-surface-600 truncate">
+                {{ p.sourceStoreName }} → {{ p.targetStoreName }}
+                @if (p.productCount) {
+                  <span class="text-surface-400"
+                    >· {{ t('notification.itemCount', { count: p.productCount }) }}</span
+                  >
+                }
+              </span>
+            }
+            <span class="text-xs text-surface-500 flex items-center gap-1.5 min-w-0">
+              @if (p.actorName) {
+                <span class="inline-flex items-center gap-1 truncate">
+                  <i class="pi pi-user text-[10px] shrink-0"></i>{{ p.actorName }}
+                </span>
+                <span class="text-surface-300 shrink-0">•</span>
+              }
+              <span class="shrink-0">{{ n.created | date: 'short' }}</span>
+            </span>
+          </div>
+          @if (!n.isRead) {
+            <span class="w-2 h-2 rounded-full bg-primary shrink-0 mt-1"></span>
+          }
+        </button>
+      }
+    </div>
+  }
+</p-popover>

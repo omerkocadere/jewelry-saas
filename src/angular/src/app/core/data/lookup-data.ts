@@ -8,11 +8,14 @@ import {
   StoreDto,
   StoresClient,
   TenantCategorySettingsClient,
+  UserProfileDto,
+  UserSearchDto,
+  UsersClient,
   type DisplayCurrency,
 } from '@core/api/api-client';
 import { SessionStore } from '@core/state/session.store';
 import { TranslocoService } from '@jsverse/transloco';
-import { of } from 'rxjs';
+import { map, of } from 'rxjs';
 
 /**
  * Centralized service for managing reference/lookup data.
@@ -28,6 +31,7 @@ export class LookupData {
   private readonly storesClient = inject(StoresClient);
   private readonly settingsClient = inject(SettingsClient);
   private readonly tenantCategorySettingsClient = inject(TenantCategorySettingsClient);
+  private readonly usersClient = inject(UsersClient);
   private readonly sessionStore = inject(SessionStore);
   private readonly translocoService = inject(TranslocoService);
 
@@ -82,8 +86,36 @@ export class LookupData {
     },
   });
 
+  // rxResource for users - loads when authenticated.
+  // Only roles with store-management capability preload tenant users.
+  // SuperAdmin uses on-demand search/autocomplete instead of eager prefetch.
+  private readonly usersResource = rxResource({
+    params: () => ({
+      isAuth: this.sessionStore.isAuthenticated(),
+      canManageStore: this.sessionStore.canManageStore(),
+      refresh: this.refreshTrigger(),
+    }),
+    stream: ({ params }) => {
+      if (!params.isAuth) {
+        return of<UserSearchDto[]>([]);
+      }
+
+      if (params.canManageStore) {
+        return this.usersClient
+          .getUsersByTenant(0)
+          .pipe(
+            map((users: UserProfileDto[]) =>
+              users.map((u) => ({ id: u.id, fullName: u.fullName })),
+            ),
+          );
+      }
+
+      return of<UserSearchDto[]>([]);
+    },
+  });
+
   // rxResource for tenant category settings - loads when authenticated AND user is admin
-  // Backend requires TenantAdminOrSuperAdmin policy; TenantStaff has no access.
+  // Backend requires TenantAdminOrSuperAdmin policy.
   private readonly tenantCategorySettingsResource = rxResource({
     params: () => ({
       isAdmin: this.sessionStore.isAnyAdmin(),
@@ -114,6 +146,11 @@ export class LookupData {
     this.storesResource.hasValue() ? this.storesResource.value() : [],
   );
   readonly storesLoading = computed(() => this.storesResource.isLoading());
+
+  readonly users = computed(() =>
+    this.usersResource.hasValue() ? this.usersResource.value() : [],
+  );
+  readonly usersLoading = computed(() => this.usersResource.isLoading());
 
   readonly tenantCategorySettings = computed(() =>
     this.tenantCategorySettingsResource.hasValue()

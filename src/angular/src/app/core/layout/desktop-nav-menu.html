@@ -58,9 +58,23 @@
         class="flex items-center gap-3 p-3 rounded-lg text-surface-700 hover:bg-surface-100 hover:text-surface-900 transition-colors shrink-0 max-w-full"
         [title]="sidebarCollapsed() ? item.label : ''"
       >
-        <i [class]="item.icon + ' text-lg shrink-0'"></i>
+        <span class="relative flex shrink-0">
+          <i [class]="item.icon + ' text-lg'"></i>
+          <!-- Collapsed sidebar hides the label, so surface the unread signal as a dot on the icon -->
+          @if (item.badgeCount && sidebarCollapsed()) {
+            <span class="absolute -top-2 -right-2 w-1.5 h-1.5 rounded-full bg-red-600"></span>
+          }
+        </span>
         @if (!sidebarCollapsed()) {
           <span class="font-medium truncate">{{ item.label }}</span>
+          @if (item.badgeCount) {
+            <p-badge
+              [value]="item.badgeCount"
+              severity="danger"
+              badgeSize="small"
+              class="ml-auto"
+            />
+          }
         }
       </a>
     }

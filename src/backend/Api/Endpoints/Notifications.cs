@@ -1,0 +1,131 @@
+using System.Net.ServerSentEvents;
+using System.Text.Json;
+using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Notifications.Common;
+using KuyumSmart.Application.Notifications.Delete;
+using KuyumSmart.Application.Notifications.GetList;
+using KuyumSmart.Application.Notifications.MarkRead;
+using Microsoft.Extensions.Options;
+
+namespace KuyumSmart.Api.Endpoints;
+
+public sealed class Notifications : IEndpointGroup
+{
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        // The frontend consumes notifications via the SSE stream below, but this REST endpoint
+        // anchors the NotificationDto schema in the generated OpenAPI client (which the SSE
+        // initial-state handler types its payload with) and serves as a non-SSE fallback.
+        groupBuilder
+            .MapGet(GetNotifications, string.Empty)
+            .Produces<List<NotificationDto>>(StatusCodes.Status200OK)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapPost(MarkNotificationsRead, "read-all")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapPost(MarkNotificationRead, "{id}/read")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapDelete(DeleteNotifications, string.Empty)
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization();
+
+        groupBuilder
+            .MapGet(StreamNotifications, "stream")
+            .Produces<NotificationSseEvent>(StatusCodes.Status200OK)
+            .RequireAuthorization();
+    }
+
+    [EndpointSummary("Get notifications for the current user")]
+    [EndpointDescription(
+        "Returns the 50 most recent notifications for the authenticated user, ordered by newest first."
+    )]
+    private static async Task<IResult> GetNotifications(ISender sender)
+    {
+        var result = await sender.Send(new GetNotificationsQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Mark all notifications as read")]
+    [EndpointDescription("Sets IsRead=true and ReadAt=now for all unread notifications belonging to the current user.")]
+    private static async Task<IResult> MarkNotificationsRead(ISender sender)
+    {
+        var result = await sender.Send(new MarkNotificationsReadCommand());
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Mark a single notification as read")]
+    [EndpointDescription(
+        "Sets IsRead=true and ReadAt=now for the specified notification. Returns 404 if the notification does not belong to the current user."
+    )]
+    private static async Task<IResult> MarkNotificationRead(int id, ISender sender)
+    {
+        var result = await sender.Send(new MarkNotificationReadCommand(id));
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Delete all notifications for the current user")]
+    [EndpointDescription("Permanently removes every notification belonging to the authenticated user (bell 'clear all').")]
+    private static async Task<IResult> DeleteNotifications(ISender sender)
+    {
+        var result = await sender.Send(new DeleteNotificationsCommand());
+        return result.Match(() => Results.NoContent(), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Stream real-time notifications (SSE)")]
+    [EndpointDescription(
+        "Opens a Server-Sent Events stream for the current user. "
+            + "The first event is always 'initial-state' carrying the user's recent notifications as a JSON array. "
+            + "Subsequent 'notification' events deliver real-time pushes. "
+            + "A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects."
+    )]
+    private static async Task<IResult> StreamNotifications(
+        ICurrentUser currentUser,
+        INotificationEventBus notificationEventBus,
+        ISender sender,
+        IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        CancellationToken ct
+    )
+    {
+        if (currentUser.UserId is not { } userId)
+            return Results.Forbid();
+
+        // Subscribe before querying so no notification published between the two calls is missed.
+        var reader = notificationEventBus.Subscribe(userId);
+
+        // Await the initial-state query before opening the stream so a failure can still return a
+        // real HTTP error — once the SSE body starts streaming the response status is committed.
+        var initialResult = await sender.Send(new GetNotificationsQuery(), ct);
+        if (initialResult.IsFailure)
+        {
+            notificationEventBus.Unsubscribe(userId, reader);
+            return CustomResults.Problem(initialResult);
+        }
+
+        var serializerOptions = jsonOptions.Value.SerializerOptions;
+        var initialEvent = new SseItem<string>(
+            JsonSerializer.Serialize(initialResult.Value, serializerOptions),
+            eventType: SseEventTypes.InitialState
+        );
+
+        return TypedResults.ServerSentEvents(
+            ServerSentEventStream.Stream(
+                initialEvent,
+                reader,
+                evt => new SseItem<string>(
+                    JsonSerializer.Serialize(evt, serializerOptions),
+                    eventType: SseEventTypes.Notification
+                ),
+                () => notificationEventBus.Unsubscribe(userId, reader),
+                ct
+            )
+        );
+    }
+}

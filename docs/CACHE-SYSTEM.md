@@ -74,6 +74,7 @@ When writing a new command, pick the tags for all queries whose cached data woul
 | Tenant label defaults                                                                                                        | `LabelDefaults`          |
 | Tenant category settings                                                                                                     | `TenantCategorySettings` |
 | InventoryStock (QR scan lifecycle: Start/Join/RegisterItem/Finalize/Cancel; also `QrScanAutoCancelService` background sweep) | `InventoryStocks`        |
+| TransferRequest (approve, reject)                                                                                             | `TenantReport`           |
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
 

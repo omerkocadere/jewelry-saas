@@ -79,7 +79,7 @@ internal sealed class GetDeletedProductsQueryHandler(
                 LastModified = p.LastModified,
                 LastModifiedBy = p.LastModifiedBy,
             })
-            .ToPaginatedListAsync(request.PageNumberValue, request.PageSizeValue);
+            .PageByAsync(request);
 
         var userNames = await context.Users.GetNamesAsync(
             paginatedResult.Items.SelectMany(p => new[] { p.CreatedBy, p.LastModifiedBy }),

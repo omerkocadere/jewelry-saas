@@ -194,33 +194,49 @@ export class QrScan implements OnInit {
     });
 
     es.addEventListener('initial-state', (e: MessageEvent) => {
-      const data = JSON.parse(e.data) as QrScanLiveDto;
-      this.liveData.set(data);
-      this.items.set((data.recentItems ?? []).map((i) => ({ ...i })));
+      try {
+        const data = JSON.parse(e.data) as QrScanLiveDto;
+        this.liveData.set(data);
+        this.items.set((data.recentItems ?? []).map((i) => ({ ...i })));
+      } catch {
+        // malformed SSE data — ignore
+      }
     });
 
     es.addEventListener('scan-item', (e: MessageEvent) => {
-      const item = JSON.parse(e.data) as QrScanItemDto;
-      this.items.update((list) => [item, ...list].slice(0, 30));
-      this.liveData.update((d) => applyQrScanItem(d, item));
+      try {
+        const item = JSON.parse(e.data) as QrScanItemDto;
+        this.items.update((list) => [item, ...list].slice(0, 30));
+        this.liveData.update((d) => applyQrScanItem(d, item));
+      } catch {
+        // malformed SSE data — ignore
+      }
     });
 
     es.addEventListener('participant-joined', (e: MessageEvent) => {
-      const participant = JSON.parse(e.data) as ParticipantSummaryDto;
-      this.liveData.update((d) => applyParticipantJoined(d, participant));
+      try {
+        const participant = JSON.parse(e.data) as ParticipantSummaryDto;
+        this.liveData.update((d) => applyParticipantJoined(d, participant));
+      } catch {
+        // malformed SSE data — ignore
+      }
     });
 
     es.addEventListener('status-changed', (e: MessageEvent) => {
-      const { status } = JSON.parse(e.data) as { status: InventoryStockStatus };
-      // Update liveData so `stopped` computed and `statusSeverity` both react.
-      this.liveData.update((d) => (d ? { ...d, status } : d));
-      es.close();
-      this.eventSource = null;
-      // SSE event reaches all connected clients (actor + watchers). Navigate everyone.
-      if (status === 'Closed') {
-        void this.router.navigate(['/inventory', scanId]);
-      } else if (status === 'Canceled') {
-        void this.router.navigate(['/inventory']);
+      try {
+        const { status } = JSON.parse(e.data) as { status: InventoryStockStatus };
+        // Update liveData so `stopped` computed and `statusSeverity` both react.
+        this.liveData.update((d) => (d ? { ...d, status } : d));
+        es.close();
+        this.eventSource = null;
+        // SSE event reaches all connected clients (actor + watchers). Navigate everyone.
+        if (status === 'Closed') {
+          void this.router.navigate(['/inventory', scanId]);
+        } else if (status === 'Canceled') {
+          void this.router.navigate(['/inventory']);
+        }
+      } catch {
+        // malformed SSE data — ignore
       }
     });
 

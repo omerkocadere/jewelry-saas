@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { injectT } from '@core/i18n';
+import { NotificationManager } from '@core/services/notification-manager';
 import { ErrorStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { Button } from 'primeng/button';
@@ -29,6 +30,13 @@ const SEVERITY_ICON_MAP: Record<string, string> = {
   help: 'pi pi-question-circle',
 };
 
+// Resolve a severity to its Tailwind color / PrimeNG icon, falling back when the
+// severity is missing or unmapped. Shared by the confirm dialog and global dialog.
+const severityColor = (severity: string | undefined, fallback: string): string =>
+  SEVERITY_COLOR_MAP[severity ?? ''] ?? fallback;
+const severityIcon = (severity: string | undefined, fallback = 'pi pi-circle'): string =>
+  SEVERITY_ICON_MAP[severity ?? ''] ?? fallback;
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, Button, Toast, Dialog, DecorativeLine, InputText],
@@ -48,21 +56,20 @@ export class App {
   // Global BlockUI State (for confirmation operations)
   readonly confirmDialogHelper = inject(ConfirmDialogHelper);
 
-  readonly confirmationSeverityColor = computed(
-    () => SEVERITY_COLOR_MAP[this.confirmDialogHelper.config()?.severity ?? ''] ?? 'text-slate-500',
+  readonly confirmationSeverityColor = computed(() =>
+    severityColor(this.confirmDialogHelper.config()?.severity, 'text-slate-500'),
   );
 
   readonly confirmationIcon = computed(() => {
     const cfg = this.confirmDialogHelper.config();
-    return cfg?.icon ?? SEVERITY_ICON_MAP[cfg?.severity ?? ''] ?? 'pi pi-circle';
+    // An explicit icon on the config wins; otherwise derive it from the severity.
+    return cfg?.icon ?? severityIcon(cfg?.severity);
   });
 
-  readonly globalDialogIcon = computed(
-    () => SEVERITY_ICON_MAP[this.globalDialogHelper.severity() ?? ''] ?? 'pi pi-circle',
-  );
+  readonly globalDialogIcon = computed(() => severityIcon(this.globalDialogHelper.severity()));
 
-  readonly globalDialogSeverityColor = computed(
-    () => SEVERITY_COLOR_MAP[this.globalDialogHelper.severity() ?? ''] ?? 'text-slate-400',
+  readonly globalDialogSeverityColor = computed(() =>
+    severityColor(this.globalDialogHelper.severity(), 'text-slate-400'),
   );
 
   // Private Injections
@@ -70,6 +77,11 @@ export class App {
   private readonly errorStore = inject(ErrorStore);
 
   constructor() {
+    // Eagerly construct the notification manager so the SSE stream connects as soon
+    // as the user authenticates, regardless of which layout mode (compact/normal) is
+    // active. Injected purely for its side effect — no reference is kept.
+    inject(NotificationManager);
+
     // When the page changes (navigation starts), clear old errors
     // Global Navigation Listener
     this.router.events

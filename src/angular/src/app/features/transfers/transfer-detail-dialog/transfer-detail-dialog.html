@@ -1,0 +1,147 @@
+<p-dialog
+  [(visible)]="visible"
+  [header]="t('transferRequest.detailTitle')"
+  [modal]="true"
+  styleClass="w-full max-w-2xl"
+  [draggable]="false"
+  [closable]="!inProgress()"
+  [closeOnEscape]="!inProgress()"
+>
+  @if (detail(); as d) {
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.sourceStore') }}:</span>
+          {{ d.sourceStoreName }}
+        </div>
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.targetStore') }}:</span>
+          {{ d.targetStoreName }}
+        </div>
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.requestedBy') }}:</span>
+          {{ d.requestedByFullName || '—' }}
+        </div>
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.reviewedBy') }}:</span>
+          {{ d.reviewedByFullName || '—' }}
+        </div>
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.createdAt') }}:</span>
+          {{ d.created | date: 'dd.MM.yyyy HH:mm' }}
+        </div>
+        <div>
+          <span class="text-surface-500">{{ t('transferRequest.reviewedAt') }}:</span>
+          {{ d.reviewedAt ? (d.reviewedAt | date: 'dd.MM.yyyy HH:mm') : '—' }}
+        </div>
+        @if (d.description) {
+          <div class="col-span-2">
+            <span class="text-surface-500">{{ t('transferRequest.descriptionLabel') }}:</span>
+            {{ d.description }}
+          </div>
+        }
+        @if (d.reviewNote) {
+          <div class="col-span-2">
+            <span class="text-surface-500">{{ t('transferRequest.reviewNote') }}:</span>
+            {{ d.reviewNote }}
+          </div>
+        }
+      </div>
+
+      <p-table [value]="d.items" size="small">
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col" style="width: 3rem"></th>
+            <th scope="col">{{ t('transferRequest.productCode') }}</th>
+            <th scope="col">{{ t('transferRequest.productName') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-item>
+          <!-- Row opens the product detail drawer instead of navigating away from the dialog -->
+          <tr
+            class="cursor-pointer"
+            (click)="selectedProductId.set(item.productId)"
+            (keydown.enter)="selectedProductId.set(item.productId)"
+            tabindex="0"
+          >
+            <td
+              (click)="$event.stopPropagation()"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              @if (item.thumbnailUrl) {
+                <p-image
+                  [src]="item.thumbnailUrl"
+                  [previewImageSrc]="item.previewUrl ?? item.thumbnailUrl"
+                  [preview]="true"
+                  appendTo="body"
+                  imageClass="w-8 h-8 object-cover rounded"
+                />
+              } @else {
+                <div
+                  class="w-8 h-8 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                >
+                  <i class="pi pi-image text-surface-400 text-xs"></i>
+                </div>
+              }
+            </td>
+            <td class="font-mono font-semibold">{{ item.productCode }}</td>
+            <td>{{ item.productName ?? '—' }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+
+      @if (canReview()) {
+        <div class="flex flex-col gap-2">
+          <label for="transfer-review-note" class="text-sm font-medium">{{
+            t('transferRequest.reviewNote')
+          }}</label>
+          <textarea
+            id="transfer-review-note"
+            pTextarea
+            [rows]="3"
+            [ngModel]="reviewNote()"
+            (ngModelChange)="reviewNote.set($event)"
+            [placeholder]="t('transferRequest.reviewNotePlaceholder')"
+            [maxlength]="500"
+            class="w-full"
+          ></textarea>
+        </div>
+        <div class="flex gap-2 justify-end">
+          @if (canCancel()) {
+            <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
+
+            <p-button
+              [label]="t('transferRequest.cancel')"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="inProgress()"
+              (onClick)="cancel()"
+            />
+          }
+          <p-button
+            [label]="t('transferRequest.reject')"
+            severity="danger"
+            [outlined]="true"
+            [disabled]="inProgress()"
+            (onClick)="reject()"
+          />
+          <p-button
+            [label]="t('transferRequest.approve')"
+            severity="success"
+            [loading]="inProgress()"
+            (onClick)="approve()"
+          />
+        </div>
+      }
+    </div>
+  }
+</p-dialog>
+
+<!-- Product detail drawer — visible when selectedProductId is non-null -->
+<app-product-detail
+  [visible]="selectedProductId() !== null"
+  (visibleChange)="!$event && selectedProductId.set(null)"
+  [productId]="selectedProductId()"
+  [drawerMode]="true"
+/>

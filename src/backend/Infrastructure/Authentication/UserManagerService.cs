@@ -210,6 +210,22 @@ internal sealed partial class UserManagerService(
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<int>> GetTenantAdminsAndTargetStoreOfficersAsync(
+        int targetStoreId,
+        CancellationToken ct = default
+    )
+    {
+        var adminIds = GetUserIdsByRoleQueryable(Roles.TenantAdmin);
+        var officerIds = GetUserIdsByRoleQueryable(Roles.StockOfficer);
+
+        // No explicit tenant filter: the global TenantFilter already scopes dbContext.Users to the
+        // current tenant, so TenantAdmins resolve to this tenant's admins automatically.
+        return await dbContext
+            .Users.Where(u => adminIds.Contains(u.Id) || (officerIds.Contains(u.Id) && u.StoreId == targetStoreId))
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+    }
+
     public IQueryable<int> GetUserIdsByRoleQueryable(string roleName)
     {
         ArgumentNullException.ThrowIfNull(roleName);

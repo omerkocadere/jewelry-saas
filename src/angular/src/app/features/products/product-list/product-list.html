@@ -3,14 +3,26 @@
   @let items = displayItems();
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
-    @if (sessionStore.canEditProducts()) {
+    @if (sessionStore.canManageStore()) {
       <ng-template #actions>
+        <span
+          class="inline-flex"
+          [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
+          tooltipPosition="bottom"
+        >
+          <p-button
+            icon="pi pi-tag"
+            [label]="t('labels.printLabels')"
+            severity="secondary"
+            [disabled]="productsTable.selectedIds().size === 0 || hasUnauthorizedStoreProducts()"
+            (onClick)="showLabelDialog.set(true)"
+          />
+        </span>
         <p-button
-          icon="pi pi-tag"
-          [label]="t('labels.printLabels')"
+          icon="pi pi-qrcode"
+          [label]="t('productMove.scanTransfer')"
           severity="secondary"
-          [disabled]="selectedProducts().length === 0"
-          (onClick)="showLabelDialog.set(true)"
+          (onClick)="showMoveDialog.set(true)"
         />
         <p-button
           [label]="t('productList.newProduct')"
@@ -275,8 +287,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="createdByAutocompleteValue()"
-            (ngModelChange)="onCreatedByAutocompleteChange($event)"
+            [formControl]="createdByUserIdCtrl"
             [placeholder]="t('productList.createdByFilter')"
             appendTo="body"
             class="w-full"
@@ -298,8 +309,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="lastModifiedByAutocompleteValue()"
-            (ngModelChange)="onLastModifiedByAutocompleteChange($event)"
+            [formControl]="lastModifiedByUserIdCtrl"
             [placeholder]="t('productList.lastModifiedByFilter')"
             appendTo="body"
             class="w-full"
@@ -321,8 +331,7 @@
           />
         } @else {
           <app-user-autocomplete
-            [ngModel]="soldByAutocompleteValue()"
-            (ngModelChange)="onSoldByAutocompleteChange($event)"
+            [formControl]="soldByUserIdCtrl"
             [placeholder]="t('productList.soldByFilter')"
             appendTo="body"
             class="w-full"
@@ -332,14 +341,14 @@
     </form>
   </app-filter-panel>
 
-  <!-- Selection Action Bar -->
-  <app-expand-panel [open]="selectedProducts().length > 0" negateGap="1rem">
+  <!-- Selection Action Bar — uses selectedIds().size so panel stays open across pages -->
+  <app-expand-panel [open]="productsTable.selectedIds().size > 0" negateGap="1rem">
     <p-toolbar class="bg-primary-50/50 border border-primary-200 rounded-lg">
       <ng-template #start>
         <div class="flex items-center gap-3">
           <p-tag
             severity="info"
-            [value]="t('productList.selectionBar', { count: selectedProducts().length })"
+            [value]="t('productList.selectionBar', { count: productsTable.selectedIds().size })"
             icon="pi pi-check-square"
           />
           <p-button
@@ -348,34 +357,54 @@
             severity="secondary"
             size="small"
             [text]="true"
-            (onClick)="selectedProducts.set([])"
+            (onClick)="productsTable.clearSelection()"
           />
         </div>
       </ng-template>
 
       <ng-template #end>
         <div class="flex items-center gap-2 flex-wrap">
-          @if (sessionStore.canEditProducts()) {
-            <p-button
-              icon="pi pi-tag"
-              [label]="t('labels.printLabels')"
-              severity="warn"
-              size="small"
-              [outlined]="true"
-              (onClick)="showLabelDialog.set(true)"
-            />
+          @if (sessionStore.canManageStore()) {
+            <span
+              class="inline-flex"
+              [pTooltip]="hasUnauthorizedStoreProducts() ? t('labels.ownStoreOnly') : ''"
+              tooltipPosition="top"
+            >
+              <p-button
+                icon="pi pi-tag"
+                [label]="t('labels.printLabels')"
+                severity="warn"
+                size="small"
+                [outlined]="true"
+                [disabled]="hasUnauthorizedStoreProducts()"
+                (onClick)="showLabelDialog.set(true)"
+              />
+            </span>
           }
-          @if (sessionStore.isAnyAdmin()) {
-            @if (sessionStore.isTenantAdmin()) {
+          @if (sessionStore.canManageStore()) {
+            <span
+              class="inline-flex"
+              [pTooltip]="
+                hasUnauthorizedStoreProducts()
+                  ? t('labels.ownStoreOnly')
+                  : hasMixedStores()
+                    ? t('productList.moveToStoreMixedStores')
+                    : ''
+              "
+              tooltipPosition="top"
+            >
               <p-button
                 icon="pi pi-arrow-right-arrow-left"
                 [label]="t('productList.moveToStore')"
                 severity="info"
                 size="small"
                 [outlined]="true"
+                [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
                 (onClick)="showMoveDialog.set(true)"
               />
-            }
+            </span>
+          }
+          @if (sessionStore.isAnyAdmin()) {
             <p-button
               icon="pi pi-trash"
               [label]="t('productList.bulkDelete')"
@@ -404,12 +433,14 @@
         <p class="text-sm text-surface-500 mb-5">
           {{ t('productList.noStoreSubtitle') }}
         </p>
-        <p-button
-          routerLink="/admin/stores"
-          [label]="t('productList.goToStores')"
-          icon="pi pi-arrow-right"
-          iconPos="right"
-        />
+        @if (sessionStore.isTenantAdmin()) {
+          <p-button
+            routerLink="/admin/stores"
+            [label]="t('productList.goToStores')"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+          />
+        }
       </div>
     </p-card>
   }
@@ -420,7 +451,8 @@
       <p-table
         [appTableState]="productsTable"
         [value]="items"
-        [(selection)]="selectedProducts"
+        [selection]="productsTable.pageSelection()"
+        (selectionChange)="productsTable.setSelection($event)"
         [lazy]="true"
         [paginator]="true"
         [rows]="productsTable.pageSize()"
@@ -601,8 +633,15 @@
               <p-tableCheckbox [value]="product" />
             </td>
             <td>
-              @if (product.mainImage?.smallUrl; as imgUrl) {
-                <img [src]="imgUrl" [alt]="product.code" class="w-12 h-12 object-cover rounded" />
+              @if (product.mainImage?.smallUrl) {
+                <p-image
+                  [src]="product.mainImage!.smallUrl!"
+                  [previewImageSrc]="product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!"
+                  [preview]="true"
+                  imageClass="w-12 h-12 object-cover rounded"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="$event.stopPropagation()"
+                />
               } @else {
                 <div
                   class="w-12 h-12 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
@@ -1020,12 +1059,12 @@
   />
 
   <!-- Label Print Dialog -->
-  @if (sessionStore.canEditProducts()) {
+  @if (sessionStore.canManageStore()) {
     <app-product-label-dialog [(visible)]="showLabelDialog" [productIds]="selectedProductIds()" />
   }
 
-  <!-- Move to Store Dialog -->
-  @if (sessionStore.isTenantAdmin()) {
+  <!-- Move/Transfer Dialog — pre-seeded with selection when products are checked, empty otherwise. -->
+  @if (sessionStore.canManageStore()) {
     <app-product-move-dialog
       [(visible)]="showMoveDialog"
       [selectedProducts]="selectedProducts()"

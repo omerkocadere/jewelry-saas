@@ -43,6 +43,10 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
             return Result.Failure<string>(ProductErrors.NotFound(missingId));
         }
 
+        // StockOfficer may only generate labels for products belonging to their assigned store.
+        if (currentUser.IsStockOfficer && products.Any(p => p.StoreId != currentUser.StoreId!.Value))
+            return Result.Failure<string>(ProductErrors.StoreForbidden);
+
         // Preserve caller ordering — ToArrayAsync returns DB order.
         var productsById = products.ToDictionary(p => p.Id);
         products = [.. request.ProductIds.Select(id => productsById[id])];
@@ -71,7 +75,13 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
         if (logger.IsEnabled(LogLevel.Information))
         {
             var shortCodes = string.Join(", ", products.Select(p => p.ShortCode));
-            LogZplLabelsGenerated(LogCodes.ZplGenerated, tenantId, products.Length * request.PrintCount, request.PrintCount, shortCodes);
+            LogZplLabelsGenerated(
+                LogCodes.ZplGenerated,
+                tenantId,
+                products.Length * request.PrintCount,
+                request.PrintCount,
+                shortCodes
+            );
         }
 
         var tenantTag = new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, currentUser.TenantId);
@@ -85,5 +95,11 @@ internal sealed partial class GenerateProductLabelsZplCommandHandler(
         Message = "ZPL labels generated [{LogCode}] — TenantId: {TenantId}, TotalLabels: {TotalLabels}, PrintCount: {PrintCount}, ShortCodes: [{ShortCodes}]",
         SkipEnabledCheck = true
     )]
-    private partial void LogZplLabelsGenerated(string logCode, int tenantId, int totalLabels, int printCount, string shortCodes);
+    private partial void LogZplLabelsGenerated(
+        string logCode,
+        int tenantId,
+        int totalLabels,
+        int printCount,
+        string shortCodes
+    );
 }

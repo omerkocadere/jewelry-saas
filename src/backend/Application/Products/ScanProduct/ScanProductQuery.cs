@@ -4,14 +4,14 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Application.Products.ScanProduct;
 
 /// <summary>
-/// Unified barcode/QR scan endpoint. Discriminates between Sqids ShortCodes and legacy CustomBarcodes
-/// using in-memory round-trip validation (zero DB queries for discrimination).
+/// Unified barcode/QR scan endpoint. Dispatches to one of three lookup paths:
 /// <list type="bullet">
-///   <item>ShortCode → cross-tenant lookup (bypasses tenant filter).</item>
-///   <item>CustomBarcode → tenant-scoped lookup (requires authentication, uses tenant filter).</item>
+///   <item><see cref="ScanCodeType.ProductCode"/> → tenant-scoped point lookup on product Code.</item>
+///   <item><see cref="ScanCodeType.Auto"/> + Sqids round-trip passes → cross-tenant point lookup by decoded product ID.</item>
+///   <item><see cref="ScanCodeType.Auto"/> + Sqids round-trip fails → tenant-scoped lookup by CustomBarcode or product Code.</item>
 /// </list>
 /// </summary>
-public sealed record ScanProductQuery(string Code) : IQuery<ProductDto>;
+public sealed record ScanProductQuery(string Code, ScanCodeType CodeType = ScanCodeType.Auto) : IQuery<ProductDto>;
 
 internal sealed class ScanProductQueryHandler(
     IApplicationDbContext context,
@@ -24,45 +24,43 @@ internal sealed class ScanProductQueryHandler(
 {
     public async Task<Result<ProductDto>> Handle(ScanProductQuery request, CancellationToken cancellationToken)
     {
-        var code = request.Code?.Trim() ?? string.Empty;
-        if (string.IsNullOrEmpty(code))
+        if (string.IsNullOrWhiteSpace(request.Code))
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
-        // Round-trip validation: if Encode(Decode(code)) == code, it's a genuine ShortCode
-        if (shortCodeService.TryDecode(code, out _, out _))
-        {
-            var shortCodeResult = await LookupByShortCodeAsync(code, cancellationToken);
+        var code = request.Code.Trim();
 
-            // Fallback: a CustomBarcode may coincidentally pass Sqids round-trip validation.
-            // If the ShortCode lookup found nothing, try CustomBarcode before giving up.
-            if (shortCodeResult.IsFailure)
-            {
-                var barcodeResult = await LookupByCustomBarcodeAsync(code, cancellationToken);
-                if (barcodeResult.IsSuccess)
-                    return barcodeResult;
-            }
+        // Caller already knows the value is a product Code — skip Sqids detection entirely.
+        if (request.CodeType == ScanCodeType.ProductCode)
+            return await LookupTenantScopedAsync(code, productCodeOnly: true, cancellationToken);
 
-            return shortCodeResult;
-        }
+        // Sqids round-trip: if it decodes cleanly the value is definitively a ShortCode — not a
+        // CustomBarcode that happens to share the Sqids alphabet. Use the decoded IDs for a PK
+        // lookup instead of a cross-tenant string scan.
+        if (shortCodeService.TryDecode(code, out int tenantId, out int productId))
+            return await LookupByShortCodeAsync(tenantId, productId, cancellationToken);
 
-        // Not a ShortCode → treat as CustomBarcode (requires authentication for tenant scoping)
-        return await LookupByCustomBarcodeAsync(code, cancellationToken);
+        return await LookupTenantScopedAsync(code, productCodeOnly: false, cancellationToken);
     }
 
-    private async Task<Result<ProductDto>> LookupByShortCodeAsync(string shortCode, CancellationToken cancellationToken)
+    /// <summary>
+    /// Cross-tenant point lookup using the IDs decoded from the ShortCode.
+    /// One PK seek — no string matching, no ORDER BY.
+    /// Applies public-visibility access rules for non-owner callers.
+    /// </summary>
+    private async Task<Result<ProductDto>> LookupByShortCodeAsync(
+        int tenantId,
+        int productId,
+        CancellationToken cancellationToken
+    )
     {
-        var normalizedShortCode = shortCode.ToLowerInvariant();
-
         var dto = await context
             .Products.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(p => p.ShortCode == normalizedShortCode)
+            .OnlyScannable()
+            .Where(p => p.Id == productId && p.TenantId == tenantId)
             .ProjectToType<ProductDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
-            return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
-
-        if (dto.State is not (ProductState.Draft or ProductState.Active or ProductState.Sold))
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);
 
         var isOwner = currentUser.IsAuthenticated && currentUser.TenantId == dto.TenantId;
@@ -87,20 +85,23 @@ internal sealed class ScanProductQueryHandler(
         dto.IsOwner = isOwner;
 
         if (isOwner)
-        {
             dto.AccessWarnings = GetOwnerWarnings(dto);
-        }
 
         if (!isOwner && !isSuperAdmin)
-        {
             NullConfidentialFields(dto);
-        }
 
         return dto;
     }
 
-    private async Task<Result<ProductDto>> LookupByCustomBarcodeAsync(
-        string barcode,
+    /// <summary>
+    /// Tenant-scoped lookup. Tenant isolation is enforced by the EF Core global query filter.
+    /// <paramref name="productCodeOnly"/> skips CustomBarcode matching when the caller already
+    /// knows the value is a product Code; otherwise both CustomBarcode and Code are checked,
+    /// with CustomBarcode taking priority.
+    /// </summary>
+    private async Task<Result<ProductDto>> LookupTenantScopedAsync(
+        string code,
+        bool productCodeOnly,
         CancellationToken cancellationToken
     )
     {
@@ -110,14 +111,13 @@ internal sealed class ScanProductQueryHandler(
         if (currentUser.TenantId is null)
             return Result.Failure<ProductDto>(ProductErrors.ScanRequiresTenantContext);
 
-        // Global tenant filter automatically scopes to current tenant
-        var dto = await context
-            .Products.Where(p =>
-                p.CustomBarcode == barcode
-                && (p.State == ProductState.Draft || p.State == ProductState.Active || p.State == ProductState.Sold)
-            )
-            .ProjectToType<ProductDto>()
-            .FirstOrDefaultAsync(cancellationToken);
+        var query = context.Products.OnlyScannable();
+
+        query = productCodeOnly
+            ? query.Where(p => p.Code == code)
+            : query.Where(p => p.CustomBarcode == code || p.Code == code).OrderBy(p => p.CustomBarcode == code ? 0 : 1); // CustomBarcode takes priority
+
+        var dto = await query.ProjectToType<ProductDto>().FirstOrDefaultAsync(cancellationToken);
 
         if (dto is null)
             return Result.Failure<ProductDto>(ProductErrors.ScanProductNotFound);

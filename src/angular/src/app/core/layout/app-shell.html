@@ -13,15 +13,24 @@
       </a>
       <div class="relative h-full flex items-center shrink-0 ml-3">
         <div class="h-full w-px bg-surface-200"></div>
-        <button
-          type="button"
-          pRipple
-          (click)="toggleSidebar()"
-          class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 absolute left-1/2 -translate-x-1/2 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
-          [class.rotate-180]="drawerVisible()"
-        >
-          <i class="pi pi-chevron-right text-sm"></i>
-        </button>
+        <!-- Wrapper keeps badge visible outside pRipple's overflow:hidden boundary -->
+        <div class="absolute left-1/2 -translate-x-1/2">
+          <button
+            type="button"
+            pRipple
+            (click)="toggleSidebar()"
+            class="cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition-all duration-1000 bg-surface-0/80 backdrop-blur border border-surface-200/50 shadow-sm"
+            [class.rotate-180]="drawerVisible()"
+          >
+            <i class="pi pi-chevron-right text-sm"></i>
+          </button>
+          <!-- Pending-approval signal: a dot is enough here; full count shows on the in-drawer menu item -->
+          @if (transferAlerts.pendingCount()) {
+            <span
+              class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-surface-0 pointer-events-none"
+            ></span>
+          }
+        </div>
       </div>
     }
 
@@ -69,6 +78,9 @@
       @if (sessionStore.isTenantAdmin()) {
         <app-subscription-notifications />
       }
+
+      <!-- Transfer event feed (created/approved/rejected); dot signals unread -->
+      <app-notification-bell />
 
       <!-- User Profile Dropdown -->
       <button

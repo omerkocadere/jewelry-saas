@@ -24,14 +24,13 @@ public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped;
 internal sealed class RestoreProductCommandHandler(
     IApplicationDbContext context,
     ICacheService cacheService,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ICurrentUser currentUser
 ) : ICommandHandler<RestoreProductCommand>
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
-        // Query only products in Deleted state.
-        // For TenantAdmin: global tenant filter scopes results to their own tenant.
-        // For SuperAdmin (no impersonation): filter is bypassed — the product ID is the isolation boundary.
+        // Global tenant filter scopes results to the calling user's tenant automatically.
         var product = await context
             .Products.Where(p => p.Id == request.Id && p.State == ProductState.Deleted)
             .FirstOrDefaultAsync(cancellationToken);
@@ -41,6 +40,10 @@ internal sealed class RestoreProductCommandHandler(
         {
             return Result.Failure(ProductErrors.RestoreNotInTrash(request.Id));
         }
+
+        // StockOfficer may only restore products belonging to their assigned store.
+        if (currentUser.IsStockOfficer && product.StoreId != currentUser.StoreId)
+            return Result.Failure(ProductErrors.StoreForbidden);
 
         // Check 30-day retention period using TrashedAt (not DeletedAt)
         // TrashedAt = when moved to trash, DeletedAt = when permanently deleted

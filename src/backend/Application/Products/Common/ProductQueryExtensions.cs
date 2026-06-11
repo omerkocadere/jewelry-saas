@@ -12,6 +12,14 @@ public static class ProductQueryExtensions
         query.Where(p => p.State == ProductState.Deleted);
 
     /// <summary>
+    /// Restricts to states visible during a scan: Draft (owner preview), Active, and Sold (historical lookup).
+    /// </summary>
+    public static IQueryable<Product> OnlyScannable(this IQueryable<Product> query) =>
+        query.Where(p =>
+            p.State == ProductState.Draft || p.State == ProductState.Active || p.State == ProductState.Sold
+        );
+
+    /// <summary>
     /// Applies filters shared by all product queries: tenant/store scope and audit trail date/user filters.
     /// Used by both the active product list and the trash query.
     /// </summary>

@@ -5,7 +5,7 @@ import { SessionStore } from '@core/state';
 /**
  * canMatch guard — protects routes accessible by TenantAdmin or SuperAdmin.
  * Applied at the loadChildren boundary so the lazy bundle is never downloaded
- * for users with only the TenantStaff role.
+ * for users with only the StoreStaff role.
  *
  * Authentication is guaranteed upstream by authGuard on the shell route;
  * this guard only needs to verify the role.

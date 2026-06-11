@@ -35,7 +35,7 @@ SuperAdmin users can temporarily assume any tenant user's identity to see the ap
 
 ### Why full user impersonation instead of tenant switching?
 
-A simple `X-Tenant-Id` header approach only switches the tenant context — the active user's roles, permissions, and user-specific data remain those of the SuperAdmin. In real support scenarios, the SuperAdmin needs to see things exactly as that user does: the difference between TenantAdmin and TenantStaff roles, user-specific settings, and the complete UI experience.
+A simple `X-Tenant-Id` header approach only switches the tenant context — the active user's roles, permissions, and user-specific data remain those of the SuperAdmin. In real support scenarios, the SuperAdmin needs to see things exactly as that user does: the difference between TenantAdmin and StoreStaff roles, user-specific settings, and the complete UI experience.
 
 ### Why a cookie claim instead of a separate impersonation token?
 

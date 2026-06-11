@@ -20,6 +20,9 @@ public interface ICurrentUser
     bool IsStockOfficer { get; }
     bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
+    /// <summary>Full display name, trimmed. Empty string if both names are absent.</summary>
+    string FullName => $"{FirstName} {LastName}".Trim();
+
     /// <summary>
     /// The tenant ID the user belongs to.
     /// Null for SuperAdmin users who don't belong to a specific tenant.

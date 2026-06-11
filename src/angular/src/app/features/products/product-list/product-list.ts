@@ -7,7 +7,6 @@ import {
   effect,
   inject,
   Injector,
-  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -29,7 +28,7 @@ import {
   ProductSummaryDto,
   SubscriptionsClient,
   UsageInfoDto,
-  UserProfileDto,
+  UserSearchDto,
   UsersClient,
 } from '@core/api/api-client';
 import { LookupData } from '@core/data/lookup-data';
@@ -40,8 +39,8 @@ import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { ProductLabelDialog } from '@features/products/product-label-dialog/product-label-dialog';
-import { ProductMoveDialog } from '@features/products/product-move-dialog/product-move-dialog';
+import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
+import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
 import { ExchangeRateBar } from '@shared/components/exchange-rate-bar/exchange-rate-bar';
 import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
@@ -66,9 +65,10 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { ImageModule } from 'primeng/image';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TooltipModule } from 'primeng/tooltip';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable, map, of } from 'rxjs';
 import { ProductFormDialog } from '../product-form-dialog/product-form-dialog';
 import {
   getProductStateLabel,
@@ -131,6 +131,7 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     FilterPanel,
     PaginatorModule,
     TooltipModule,
+    ImageModule,
     SkeletonModule,
     ToolbarModule,
     TenantAutocomplete,
@@ -192,35 +193,56 @@ export class ProductList {
     return stores.filter((s) => s.tenantId === tenantId);
   });
 
-  // Drives the sold-by filter: multi-select when a tenant is known, user-autocomplete otherwise.
-  // TenantAdmin: always loaded (passes 0; handler resolves own tenantId).
-  // SuperAdmin without tenant filter: returns [] — autocomplete is shown instead.
-  private readonly tenantUsersResource = rxResource<UserProfileDto[], number | null>({
-    params: () => {
-      if (this.sessionStore.isTenantAdmin()) return 0;
-      return this.selectedTenantId();
-    },
+  // SuperAdmin: fetches users for the selected tenant on demand.
+  // Non-SuperAdmin: this resource stays idle; lookupService.users() is used instead.
+  private readonly tenantUsersResource = rxResource<UserSearchDto[], number | null>({
+    params: () => (this.sessionStore.isSuperAdmin() ? this.selectedTenantId() : null),
     stream: ({ params: tenantId }) => {
-      if (tenantId === null) return of([]);
-      return this.usersClient.getUsersByTenant(tenantId);
+      if (tenantId === null) return of<UserSearchDto[]>([]);
+      return this.usersClient
+        .getUsersByTenant(tenantId)
+        .pipe(map((users) => users.map((u) => ({ id: u.id, fullName: u.fullName }))));
     },
   });
 
-  readonly tenantUsers = computed<UserProfileDto[]>(() =>
-    this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [],
-  );
+  readonly tenantUsers = computed<UserSearchDto[]>(() => {
+    if (!this.sessionStore.isSuperAdmin()) {
+      return this.lookupService.users();
+    }
+    return this.tenantUsersResource.hasValue() ? (this.tenantUsersResource.value() ?? []) : [];
+  });
 
+  // Show multi-select when the user list is known up front:
+  //   • Non-SuperAdmin always has it (from lookupService).
+  //   • SuperAdmin only gets it after selecting a tenant (fetched dynamically).
+  //   SuperAdmin without a tenant sees user-autocomplete for global search.
   readonly showUserMultiSelect = computed(
-    () => this.sessionStore.isTenantAdmin() || this.selectedTenantId() !== null,
+    () => !this.sessionStore.isSuperAdmin() || this.selectedTenantId() !== null,
   );
 
   // ── Table & selection ────────────────────────────────────────
-  // linkedSignal: resets to [] automatically whenever items() changes (page/filter change).
-  readonly selectedProducts = linkedSignal<ProductSummaryDto[], ProductSummaryDto[]>({
-    source: () => this.productsTable.items(),
-    computation: () => [],
-  });
+  // ID-based selection: survives filter/page changes because the set of selected IDs
+  // is preserved across reloads. productsTable.selection recomputes the matched T[]
+  // from the current page on every items() change.
+  // withSelection() is called in the constructor after connectSource().
+  readonly selectedProducts = this.productsTable.selection;
   readonly selectedProductIds = computed(() => this.selectedProducts().map((p) => p.id));
+
+  // True when selected products come from more than one store.
+  // Used as a UX guard on the move dialog — mixing source stores in a single move can be confusing,
+  // even though the backend technically supports it for TenantAdmin.
+  readonly hasMixedStores = computed(() =>
+    new Set(this.selectedProducts().map((p) => p.storeId)).size > 1,
+  );
+
+  // True when StockOfficer has selected at least one product not belonging to their assigned store.
+  // StockOfficer is scoped to a single store; the backend enforces this and returns 403 StoreForbidden.
+  // This signal blocks label and move operations early on the frontend to give clear feedback.
+  readonly hasUnauthorizedStoreProducts = computed(() => {
+    if (!this.sessionStore.isStockOfficer()) return false;
+    const storeId = this.sessionStore.storeId();
+    return this.selectedProducts().some((p) => p.storeId !== storeId);
+  });
 
   readonly displayItems = computed(() =>
     this.productsTable.items().map((p) => ({
@@ -297,12 +319,8 @@ export class ProductList {
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
 
-  // TenantAdmin only — TenantStaff cannot create stores, so showing the prompt would be confusing.
   readonly hasNoStores = computed(
-    () =>
-      this.sessionStore.isTenantAdmin() &&
-      !this.lookupService.storesLoading() &&
-      this.lookupService.stores().length === 0,
+    () => !this.lookupService.storesLoading() && this.lookupService.stores().length === 0,
   );
 
   private readonly preferredCurrency = computed(() => this.lookupService.preferredCurrency());
@@ -414,14 +432,16 @@ export class ProductList {
     barcodeScanner
       .scans$()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code) => this.openDetailByShortCode(code));
+      .subscribe((code) => {
+        // Move dialog subscribes to BarcodeScanner directly — don't also open product detail.
+        if (this.showMoveDialog()) return;
+        this.openDetailByShortCode(code);
+      });
 
-    // Pause the scanner whenever a keyboard-input dialog is open — same pattern as product-detail.
-    // Without this, keystrokes on non-INPUT elements (PrimeNG SelectButton, Dropdown, Button)
-    // inside the dialogs accumulate in the scanner buffer and trigger spurious scan requests
-    // when Enter is pressed (e.g. Save button, keyboard dialog confirm).
+    // Pause the scanner for dialogs that have keyboard-input but should NOT handle scan events.
+    // The move dialog is excluded: it subscribes to BarcodeScanner itself for silent scanning.
     effect((onCleanup) => {
-      if (this.dialogVisible() || this.showLabelDialog() || this.showMoveDialog()) {
+      if (this.dialogVisible() || this.showLabelDialog()) {
         barcodeScanner.pause();
         onCleanup(() => barcodeScanner.resume());
       }
@@ -442,7 +462,27 @@ export class ProductList {
       .subscribe(() => {
         this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
         this.filterForm.controls.soldByUserIds.setValue(null, { emitEvent: false });
+        // Reset single-value autocomplete controls too so the displayed selection clears.
+        this.soldByUserIdCtrl.setValue(null, { emitEvent: false });
+        this.createdByUserIdCtrl.setValue(null, { emitEvent: false });
+        this.lastModifiedByUserIdCtrl.setValue(null, { emitEvent: false });
       });
+
+    // Bridge single-value autocomplete controls to the array form controls.
+    // Each emits to the array control so TableState picks up the change.
+    this.createdByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.filterForm.controls.createdByUserIds.setValue(id ? [id] : null));
+
+    this.lastModifiedByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) =>
+        this.filterForm.controls.lastModifiedByUserIds.setValue(id ? [id] : null),
+      );
+
+    this.soldByUserIdCtrl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => this.filterForm.controls.soldByUserIds.setValue(id ? [id] : null));
 
     this.filterForm.controls.pricingMode.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -461,36 +501,40 @@ export class ProductList {
       this.filterForm.controls.storeId.setValue(userStoreId, { emitEvent: false });
     }
 
-    this.productsTable.withFilter(this.filterForm).connectSource((f, args) => {
-      const sold = DateRangeBinding.formatPair(f.soldAtRange);
-      const created = DateRangeBinding.formatPair(f.createdAtRange);
-      const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
+    // withSelection() tracks selection by product ID so checked rows survive
+    // filter changes and page navigation — the ID set is preserved across reloads.
+    this.productsTable
+      .withFilter(this.filterForm)
+      .connectSource((f, args) => {
+        const sold = DateRangeBinding.formatPair(f.soldAtRange);
+        const created = DateRangeBinding.formatPair(f.createdAtRange);
+        const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
-      return this.productsClient.getProducts(
-        f.productCode,
-        f.productName,
-        f.categoryId,
-        f.state,
-        f.isPublic,
-        f.storeId,
-        f.tenantId,
-        f.pricingMode,
-        f.metalType,
-        f.soldByUserIds,
-        sold?.after,
-        sold?.before,
-        f.soldPriceMin,
-        f.soldPriceMax,
-        f.measurementValue,
-        created?.after,
-        created?.before,
-        f.createdByUserIds,
-        lm?.after,
-        lm?.before,
-        f.lastModifiedByUserIds,
-        ...args,
-      );
-    });
+        return this.productsClient.getProducts(
+          f.productCode,
+          f.productName,
+          f.categoryId,
+          f.state,
+          f.isPublic,
+          f.storeId,
+          f.tenantId,
+          f.pricingMode,
+          f.metalType,
+          f.soldByUserIds,
+          sold?.after,
+          sold?.before,
+          f.soldPriceMin,
+          f.soldPriceMax,
+          f.measurementValue,
+          created?.after,
+          created?.before,
+          f.createdByUserIds,
+          lm?.after,
+          lm?.before,
+          f.lastModifiedByUserIds,
+          ...args,
+        );
+      });
   }
 
   canEditProduct(product: ProductSummaryDto): boolean {
@@ -540,7 +584,7 @@ export class ProductList {
         message: this.t('productList.bulkDeleteConfirm', { count: selected.length }),
         successMessage: this.t('productList.bulkDeleteSuccess', { count: selected.length }),
         onSuccess: () => {
-          this.selectedProducts.set([]);
+          this.productsTable.clearSelection();
           this.productsTable.reload();
         },
       },
@@ -548,8 +592,7 @@ export class ProductList {
   }
 
   onProductsMoved(): void {
-    this.selectedProducts.set([]);
-    this.productsTable.reload();
+    this.productsTable.clearSelection();
   }
 
   // ── Detail drawer ─────────────────────────────────────────────
@@ -564,27 +607,11 @@ export class ProductList {
     if (sameCode) this.productDetailComponent()?.reloadProduct();
   }
 
-  // ── User autocomplete bindings (SuperAdmin: single-user select when no tenant chosen) ───
-  // Factory: bridges a multi-value FormControl to a single-value autocomplete signal + setter.
-  private singleUserBinding(ctrl: FormControl<number[] | null>) {
-    const ids = toSignal(ctrl.valueChanges, { initialValue: ctrl.value });
-    return {
-      value: computed(() => ids()?.[0] ?? null),
-      onChange: (id: number | null) => ctrl.setValue(id ? [id] : null),
-    };
-  }
-
-  private readonly _soldBy = this.singleUserBinding(this.filterForm.controls.soldByUserIds);
-  readonly soldByAutocompleteValue = this._soldBy.value;
-  readonly onSoldByAutocompleteChange = this._soldBy.onChange;
-
-  private readonly _createdBy = this.singleUserBinding(this.filterForm.controls.createdByUserIds);
-  readonly createdByAutocompleteValue = this._createdBy.value;
-  readonly onCreatedByAutocompleteChange = this._createdBy.onChange;
-
-  private readonly _lastModifiedBy = this.singleUserBinding(
-    this.filterForm.controls.lastModifiedByUserIds,
-  );
-  readonly lastModifiedByAutocompleteValue = this._lastModifiedBy.value;
-  readonly onLastModifiedByAutocompleteChange = this._lastModifiedBy.onChange;
+  // ── User autocomplete controls (SuperAdmin: single-user select when no tenant chosen) ───
+  // Separate FormControl<number|null> instances are needed because [formControl] is the only
+  // reliable way to connect a CVA inside a [formGroup] — ngModel doesn't register onChange
+  // properly in that context.
+  readonly createdByUserIdCtrl = new FormControl<number | null>(null);
+  readonly lastModifiedByUserIdCtrl = new FormControl<number | null>(null);
+  readonly soldByUserIdCtrl = new FormControl<number | null>(null);
 }

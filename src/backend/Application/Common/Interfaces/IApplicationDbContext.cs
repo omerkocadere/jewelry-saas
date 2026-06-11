@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -7,6 +8,8 @@ using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.TenantCategorySettings;
 using KuyumSmart.Domain.Tenants;
+using KuyumSmart.Domain.Transfers;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -29,11 +32,17 @@ public interface IApplicationDbContext
     DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots { get; }
     DbSet<InventoryStockParticipant> InventoryStockParticipants { get; }
 
+    DbSet<Notification> Notifications { get; }
+
     // Subscription entities
     DbSet<Subscription> Subscriptions { get; }
     DbSet<SubscriptionPlan> SubscriptionPlans { get; }
     DbSet<SubscriptionPeriod> SubscriptionPeriods { get; }
     DbSet<Payment> Payments { get; }
+
+    // Transfer entities
+    DbSet<TransferRequest> TransferRequests { get; }
+    DbSet<TransferRequestItem> TransferRequestItems { get; }
 
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).
@@ -50,6 +59,14 @@ public interface IApplicationDbContext
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).
     /// </summary>
     DbSet<TEntity> Set<TEntity>()
+        where TEntity : class;
+
+    /// <summary>
+    /// Gets the change-tracker entry for an entity instance.
+    /// Used to manually set EntityState (e.g., Detached) when a concurrency conflict
+    /// requires rolling back a partially-tracked entity without calling SaveChangesAsync.
+    /// </summary>
+    EntityEntry<TEntity> Entry<TEntity>(TEntity entity)
         where TEntity : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
