@@ -9,6 +9,19 @@ media. B2B — multiple stores share one instance with strict tenant isolation.
 
 ---
 
+## Superpowers Skills — MANDATORY
+
+**You MUST invoke the `using-superpowers` skill at the very start of every conversation, before anything else.**
+
+If there is even a 1% chance a skill applies to what you are doing, you MUST invoke it via the `skill` tool. This is not optional. Do not rationalize skipping it.
+
+Invoke skills **before** any response, exploration, clarification, or code change. Skills tell you HOW to approach the task — read them before you act.
+
+> [!CAUTION]
+> **NEVER commit automatically.** Do not run `git commit` or any git write command unless the user explicitly asks.
+
+---
+
 ## Agent Rules
 
 **Before touching anything, use the relevant MCP servers — your training data is stale:**
@@ -53,12 +66,12 @@ Ordered — don't skip or reorder.
 1. `Domain/{Entity}/` — Entity (inherit correct base), Enums, `{Entity}Errors.cs`
 2. `Infrastructure/Data/Configurations/{Entity}Configuration.cs` — `IEntityTypeConfiguration<T>`
 3. `IApplicationDbContext.cs` — add `DbSet<{Entity}>`
-4. Add migration (command → [Migrations](#migrations))
+4. Add migration (command → see **Migrations** section below)
 5. `Application/{Entity}/{Operation}/` — Command/Query + Handler (same file), Validator (separate file)
 6. `Application/Common/CacheTags.cs` — add tag constant if the query is cacheable
 7. `Api/Endpoints/{Entity}.cs` — endpoint group with correct auth policy
 8. **Localization — all 6 files:** `AppTranslations.{tr|en|de}.json` (backend) + `i18n/{tr-TR|en-US|de-DE}.json` (frontend)
-9. Regenerate NSwag client (→ [API Client](#api-client-regeneration))
+9. Regenerate NSwag client (→ see **API Client Regeneration** section below)
 10. `src/angular/src/app/features/{feature}/` — component + template + route
 
 ---
@@ -97,16 +110,16 @@ public static Error NotFound(int id) => Error.NotFound("Product.Get.NotFound", "
 
 Pick the factory matching the HTTP semantic:
 
-| Method                  | HTTP | When                            |
-| ----------------------- | ---- | ------------------------------- |
-| `Error.Validation`      | 400  | Invalid input                   |
-| `Error.NotFound`        | 404  | Entity doesn't exist            |
-| `Error.Conflict`        | 409  | Duplicate, constraint violation |
-| `Error.Unauthorized`    | 401  | Not authenticated               |
-| `Error.Forbidden`       | 403  | Authenticated but not allowed   |
-| `Error.Problem`         | 400  | Business rule violation         |
-| `Error.Failure`         | 500  | Unexpected failure              |
-| `Error.ServiceUnavailable` | 503 | External service down          |
+| Method                     | HTTP | When                            |
+| -------------------------- | ---- | ------------------------------- |
+| `Error.Validation`         | 400  | Invalid input                   |
+| `Error.NotFound`           | 404  | Entity doesn't exist            |
+| `Error.Conflict`           | 409  | Duplicate, constraint violation |
+| `Error.Unauthorized`       | 401  | Not authenticated               |
+| `Error.Forbidden`          | 403  | Authenticated but not allowed   |
+| `Error.Problem`            | 400  | Business rule violation         |
+| `Error.Failure`            | 500  | Unexpected failure              |
+| `Error.ServiceUnavailable` | 503  | External service down           |
 
 ---
 
@@ -125,11 +138,11 @@ Pick the factory matching the HTTP semantic:
 
 Use custom interfaces from `Application/Common/Interfaces/Messaging/`, **not** raw MediatR (`IRequest`). Command/Query + Handler go in the **same file**; Validator in a **separate** `{Command}Validator.cs`.
 
-| Interface (+ matching Handler)   | Returns             |
-| -------------------------------- | ------------------- |
-| `IQuery<TResponse>`              | `Result<TResponse>` |
-| `ICommand`                       | `Result`            |
-| `ICommand<TResponse>`            | `Result<TResponse>` |
+| Interface (+ matching Handler) | Returns             |
+| ------------------------------ | ------------------- |
+| `IQuery<TResponse>`            | `Result<TResponse>` |
+| `ICommand`                     | `Result`            |
+| `ICommand<TResponse>`          | `Result<TResponse>` |
 
 ```csharp
 public record CreateTenantCommand(string Name) : ICommand<int>;
@@ -164,7 +177,7 @@ Query handlers **must** use the fluent helpers in `Application/Common/Extensions
 .OrderBy(request.OrderBy ?? "Name asc").ThenBy("CreatedAt desc")          // dynamic sort from frontend string
 ```
 
-Terminate paginated queries with `ProjectToPagedAsync<TDto>(request)` (with projection, most common) or `PageByAsync(request)` (entity directly) — never manual `.ToListAsync()`. Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
+Terminate paginated queries with `ProjectToPagedAsync<TDto>(request)` (with projection via Mapster, most common) or `PageByAsync(request)` (after manual `.Select()` to DTO) — never manual `.ToListAsync()`. Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 
 ---
 
@@ -289,6 +302,7 @@ NSwag methods return RxJS Observables. Data loading → `rxResource` / `toSignal
 - **Decimal precision:** `HasPrecision(18, 2)` prices, `(9, 3)` weights. **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** don't add a standalone `HasIndex(e => e.TenantId)` for tenant entities — `ApplicationDbContext` auto-creates it. Do add explicit unique/composite indexes for uniqueness or query shape, e.g. filtered unique `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)` or EF emits a sentinel warning.
+- **Comments:** Write comments liberally. Explain the WHY behind logic, domain rules, non-obvious decisions, and anything a reader might pause on. Default to commenting — silence is not preferred here.
 
 ---
 
@@ -302,11 +316,14 @@ cd src/angular && npm start       # http://localhost:4201
 
 ### API Client Regeneration
 
-`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes, in **separate terminals** (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
+`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes — **the coding agent does this autonomously, never asks the user to do it.** Two background terminals are needed (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
 
 ```powershell
-cd src/backend/Api && dotnet run   # Terminal 1
-cd src/angular && npm run nswag    # Terminal 2
+# Terminal 1 — run in background, wait for "Now listening on: http://localhost:5122"
+cd src/backend/Api && dotnet run
+
+# Terminal 2 — run after backend is ready
+cd src/angular && npm run nswag
 ```
 
 ---
@@ -315,22 +332,22 @@ cd src/angular && npm run nswag    # Terminal 2
 
 Deep-dive docs in `docs/` — prefer linking over duplicating.
 
-| Doc                                                                            | Covers                                                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)                 | Full system reference: entities, endpoints, pricing, image management, labels, lifecycle    |
-| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                                     | Cache architecture, tag registry, invalidation, known gaps                                  |
-| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                  |
-| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                     |
-| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth, SameSite, CSRF rationale, identity endpoint flow                               |
-| [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR scan workflows, endpoints, snapshot logic, StateChanged                           |
-| [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                         |
-| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                            |
-| [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF global query filter + required navigation warning and mitigation                         |
-| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                         | Transloco setup, pluralization, lazy loading                                                |
-| [CLOUDFRONT-SIGNED-URLS.md](../docs/CLOUDFRONT-SIGNED-URLS.md)                 | Private S3 + CloudFront signed URL architecture                                             |
-| [ZPL.md](../docs/ZPL.md)                                                       | Zebra ZD621R RFID label printing: ZPL templates, hardware integration                       |
-| [SSE-SCALING.md](../docs/SSE-SCALING.md)                                       | SSE real-time push architecture, multi-instance scaling                                     |
-| [TRANSFER-REQUESTS.md](../docs/TRANSFER-REQUESTS.md)                           | Inter-store transfer workflow: entities, approval flow, SSE, auth model, DTOs, cache        |
+| Doc                                                                            | Covers                                                                                        |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)                 | Full system reference: entities, endpoints, pricing, image management, labels, lifecycle      |
+| [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                                     | Cache architecture, tag registry, invalidation, known gaps                                    |
+| [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                    |
+| [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                       |
+| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth, SameSite, CSRF rationale, identity endpoint flow                                 |
+| [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR scan workflows, endpoints, snapshot logic, StateChanged                             |
+| [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                           |
+| [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                              |
+| [EF-GLOBAL-QUERY-FILTER-WARNING.md](../docs/EF-GLOBAL-QUERY-FILTER-WARNING.md) | EF global query filter + required navigation warning and mitigation                           |
+| [I18N-GUIDE.md](../docs/I18N-GUIDE.md)                                         | Transloco setup, pluralization, lazy loading                                                  |
+| [IMAGE-MANAGEMENT.md](../docs/IMAGE-MANAGEMENT.md)                             | Image pipeline, frontend compression, size variants, CloudFront CDN, S3 keys, orphan tracking |
+| [ZPL.md](../docs/ZPL.md)                                                       | Zebra ZD621R RFID label printing: ZPL templates, hardware integration                         |
+| [SSE-SCALING.md](../docs/SSE-SCALING.md)                                       | SSE real-time push architecture, multi-instance scaling                                       |
+| [TRANSFER-REQUESTS.md](../docs/TRANSFER-REQUESTS.md)                           | Inter-store transfer workflow: entities, approval flow, SSE, auth model, DTOs, cache          |
 
 ---
 

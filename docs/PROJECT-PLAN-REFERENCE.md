@@ -2,7 +2,7 @@
 
 **Last Updated**: June 10, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
 ---
 
@@ -316,7 +316,7 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 ## Infrastructure Services
 
 ### S3ImageService
-Validates images via magic bytes, strips metadata, resizes to 4 variants in parallel, and uploads to S3. Images are served via CloudFront signed URLs — see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
+Validates images via magic bytes, strips metadata, resizes to 4 variants in parallel, and uploads to S3. Images are served via CloudFront signed URLs — see [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 ### ShortCodeService (Singleton)
 Sqids-based encode/decode for `(tenantId, productId)` pairs — generates URL-safe short codes for QR product links.
@@ -557,9 +557,9 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 
 ## Image Management (S3)
 
-> For CloudFront signed URL architecture (CDN, private bucket via OAC, key rotation, daily-snap expiry), see [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md).
+> Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan tracking, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
-Upload pipeline: magic byte validation → metadata strip → 4-size parallel resize → JPEG conversion → S3 upload. Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Failed S3 deletions are tracked in `OrphanedS3Image` for retry. Image reordering during update handles mixed existing/new references in a single transaction.
+Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2000px) → parallel S3 upload. Frontend pre-compresses to WebP Q90/2000px before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Failed S3 deletions tracked in `OrphanedS3Image` for retry.
 
 ---
 

@@ -1,5 +1,5 @@
 import { registerLocaleData } from '@angular/common';
-import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withNoXsrfProtection, withXhr } from '@angular/common/http';
 import localeDe from '@angular/common/locales/de';
 import localeEn from '@angular/common/locales/en';
 import localeTr from '@angular/common/locales/tr';
@@ -194,8 +194,10 @@ export const appConfig: ApplicationConfig = {
     // TranslocoTitleStrategy resolves them via 'routes.home' → 'Home | KuyumSmart'
     { provide: TitleStrategy, useClass: TranslocoTitleStrategy },
     provideHttpClient(
-      // NOTE: withFetch() intentionally omitted — Fetch API does not support upload progress events
-      // (HttpEventType.UploadProgress). XHR backend is required for product image upload progress tracking.
+      // NOTE: withXhr() required — Angular v22 switched the default HttpClient backend to FetchBackend.
+      // FetchBackend does not support HttpEventType.UploadProgress. Product image uploads
+      // rely on upload progress tracking, so XHR backend must be explicitly opted in.
+      withXhr(),
       withInterceptors([
         credentialsInterceptor, // 1. withCredentials: true (cookie transmission)
         languageInterceptor, // 2. Accept-Language header (language info)

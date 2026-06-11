@@ -85,7 +85,7 @@ export class CameraManager {
     if (!ctx) throw new Error('Could not create canvas context.');
 
     ctx.drawImage(video, 0, 0);
-    // Full quality — callers can compress via image.utils.ts if needed
+    // Full quality — callers handle compression if needed
     const result = canvas.toDataURL('image/jpeg', 1);
     // Release the pixel buffer immediately (GC is not guaranteed to do it promptly).
     canvas.width = 0;
