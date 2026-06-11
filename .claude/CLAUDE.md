@@ -316,7 +316,7 @@ cd src/angular && npm start       # http://localhost:4201
 
 ### API Client Regeneration
 
-`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes — **Claude does this autonomously, never asks the user to do it.** Two background terminals are needed (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
+`api-client.ts` is the NSwag-generated client from the backend OpenAPI spec — the source of truth. **Never edit it manually.** Regenerate after backend changes — **the coding agent does this autonomously, never asks the user to do it.** Two background terminals are needed (`npm run nswag` in the same terminal as `dotnet run` kills the backend):
 
 ```powershell
 # Terminal 1 — run in background, wait for "Now listening on: http://localhost:5122"

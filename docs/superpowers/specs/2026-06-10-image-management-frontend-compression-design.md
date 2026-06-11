@@ -11,6 +11,7 @@
 Product images are currently uploaded at full size (up to 5 MB JPEG/PNG) to the backend, which then runs a full ImageSharp pipeline (validate → EXIF orient → metadata strip → 4 variants → S3). There is no dedicated reference document for this pipeline; it is only briefly mentioned in PROJECT-PLAN-REFERENCE.md. A separate CLOUDFRONT-SIGNED-URLS.md exists for the CDN layer.
 
 Two goals:
+
 1. **Consolidate documentation** — create a single IMAGE-MANAGEMENT.md (pipeline + CloudFront), delete the separate CloudFront doc.
 2. **Move pre-processing to the frontend** — compress images in the browser before upload to reduce upload bandwidth (~75–80% smaller files) and reduce backend ImageSharp workload on large originals.
 
@@ -20,9 +21,10 @@ Two goals:
 
 ### 1. Frontend Pre-Processing
 
-**Library:** `browser-image-compression` (npm, ~30 KB gzip, no transitive deps)
+**Library:** `browser-image-compression` (npm, ~30 KB gzip, minimal transitive deps — currently pulls in `uzip`)
 
 **Compression settings:**
+
 ```typescript
 {
   maxWidthOrHeight: 2000,   // caps source resolution consistently
@@ -70,6 +72,7 @@ private async Task<MemoryStream> EncodeSourceAsync(Image image)
 ```
 
 **Why this is safe:**
+
 - All upstream security steps are unchanged: magic byte check, dimension validation (min 200 / max 8000 px), full `Image.LoadAsync`, `AutoOrient`, metadata strip — all run for every input.
 - Only the quality and max-resolution of the source storage changes.
 - Direct API callers (no frontend) still work correctly — large images get downscaled to 2000 px at Q90 instead of being stored at full resolution Q95.
@@ -80,12 +83,13 @@ private async Task<MemoryStream> EncodeSourceAsync(Image image)
 
 ### 3. Quality Consistency
 
-| | Frontend | Backend source | Backend variants |
-|--|--|--|--|
-| **Before** | (no processing) | Full res, Q95 | 100/400/800 px, Q80 |
-| **After** | 2000 px, Q90 WebP | 2000 px, Q90 WebP | 100/400/800 px, Q80 (unchanged) |
+|            | Frontend          | Backend source    | Backend variants                |
+| ---------- | ----------------- | ----------------- | ------------------------------- |
+| **Before** | (no processing)   | Full res, Q95     | 100/400/800 px, Q80             |
+| **After**  | 2000 px, Q90 WebP | 2000 px, Q90 WebP | 100/400/800 px, Q80 (unchanged) |
 
 Q90 at 2000 px is sufficient for:
+
 - Screen display (large variant is 800 px)
 - AI image APIs (GPT-4o / Claude Vision high-detail uses max 2048 px)
 - 2× AI upscaling (2000 → 4000 px)
@@ -95,11 +99,11 @@ Q90 at 2000 px is sufficient for:
 
 ### 4. Upload Size Impact
 
-| Scenario | Before | After |
-|--|--|--|
-| 5 MP JPEG from phone | ~3–5 MB | ~400–600 KB WebP Q90 |
-| 12 MP JPEG from DSLR | ~5 MB (capped) | ~500–700 KB WebP Q90 |
-| Already-small WebP | ~300 KB | ~300 KB (minimal change) |
+| Scenario             | Before         | After                    |
+| -------------------- | -------------- | ------------------------ |
+| 5 MP JPEG from phone | ~3–5 MB        | ~400–600 KB WebP Q90     |
+| 12 MP JPEG from DSLR | ~5 MB (capped) | ~500–700 KB WebP Q90     |
+| Already-small WebP   | ~300 KB        | ~300 KB (minimal change) |
 
 Bandwidth reduction: **~75–85%** for typical phone/DSLR product photos.
 
@@ -109,6 +113,7 @@ Bandwidth reduction: **~75–85%** for typical phone/DSLR product photos.
 
 **New:** `docs/IMAGE-MANAGEMENT.md`  
 Content sections:
+
 1. Upload Pipeline (backend: validation → EXIF → metadata strip → 4 variants → S3)
 2. Frontend Pre-Processing (browser-image-compression settings, flow)
 3. 4 Size Variants table (100/400/800/2000 px, quality, S3 key suffix, use cases)
@@ -125,15 +130,15 @@ Content sections:
 
 ## Files to Create / Modify
 
-| File | Change |
-|--|--|
-| `src/angular/package.json` | Add `browser-image-compression` |
-| `src/angular/src/app/features/products/product-form-dialog/product-image-upload/product-image-upload.ts` | Async `onFileSelect`, compress files before storing |
-| `src/angular/src/app/services/image.utils.ts` | Delete (replaced; only reference is a comment in camera-manager.ts — update that comment too) |
-| `src/backend/Infrastructure/Services/S3/S3ImageService.cs` | Modify `EncodeSourceAsync`: 2000 px cap + Q90 |
-| `docs/IMAGE-MANAGEMENT.md` | Create (new) |
-| `docs/CLOUDFRONT-SIGNED-URLS.md` | Delete |
-| `docs/PROJECT-PLAN-REFERENCE.md` | Update image management section reference |
+| File                                                                                                     | Change                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `src/angular/package.json`                                                                               | Add `browser-image-compression`                                                               |
+| `src/angular/src/app/features/products/product-form-dialog/product-image-upload/product-image-upload.ts` | Async `onFileSelect`, compress files before storing                                           |
+| `src/angular/src/app/services/image.utils.ts`                                                            | Delete (replaced; only reference is a comment in camera-manager.ts — update that comment too) |
+| `src/backend/Infrastructure/Services/S3/S3ImageService.cs`                                               | Modify `EncodeSourceAsync`: 2000 px cap + Q90                                                 |
+| `docs/IMAGE-MANAGEMENT.md`                                                                               | Create (new)                                                                                  |
+| `docs/CLOUDFRONT-SIGNED-URLS.md`                                                                         | Delete                                                                                        |
+| `docs/PROJECT-PLAN-REFERENCE.md`                                                                         | Update image management section reference                                                     |
 
 ---
 

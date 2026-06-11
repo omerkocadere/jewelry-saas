@@ -32,21 +32,22 @@ Steps 1–7 always run. There is no bypass for pre-processed input.
 
 ## 2. Frontend Pre-Processing
 
-`ProductImageUpload` compresses each selected file in the browser using [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, no transitive dependencies) before the upload request is sent.
+`ProductImageUpload` compresses each selected file in the browser using [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) before the upload request is sent.
 
 ```typescript
 imageCompression(file, {
-  maxSizeMB: 5,             // hard ceiling matching backend validation
-  maxWidthOrHeight: 2000,   // caps longest side — matches backend source variant cap
-  fileType: 'image/webp',   // converts JPEG/PNG to WebP
-  initialQuality: 0.9,      // Q90 — matches backend source variant quality
-  useWebWorker: true,        // runs in a WebWorker; UI stays responsive
-})
+  maxSizeMB: 5, // hard ceiling matching backend validation
+  maxWidthOrHeight: 2000, // caps longest side — matches backend source variant cap
+  fileType: "image/webp", // converts JPEG/PNG to WebP
+  initialQuality: 0.9, // Q90 — matches backend source variant quality
+  useWebWorker: true, // runs in a WebWorker; UI stays responsive
+});
 ```
 
 The compressed file is used only if it is smaller than the original (`compressed.size < file.size`). If compression produces a larger result or throws, the original file is used as a silent fallback.
 
 **Processing order:**
+
 1. File validation (5 MB cap, JPEG/PNG/WebP format, max 5 images) runs against the **original** file before compression.
 2. Files that pass validation are compressed in parallel via `Promise.all`.
 3. Compressed `File` objects (WebP) replace originals everywhere: preview URLs, upload payload, `imagesChange` event.
@@ -56,11 +57,11 @@ The compressed file is used only if it is smaller than the original (`compressed
 
 **Upload bandwidth impact:**
 
-| Source | Before | After |
-|---|---|---|
-| 5 MP phone JPEG | ~3–5 MB | ~400–600 KB WebP Q90 |
-| 12 MP DSLR JPEG | ~5 MB (capped at validation) | ~500–700 KB WebP Q90 |
-| Already-small WebP (≤300 KB) | ~300 KB | ~300 KB (minimal change) |
+| Source                       | Before                       | After                    |
+| ---------------------------- | ---------------------------- | ------------------------ |
+| 5 MP phone JPEG              | ~3–5 MB                      | ~400–600 KB WebP Q90     |
+| 12 MP DSLR JPEG              | ~5 MB (capped at validation) | ~500–700 KB WebP Q90     |
+| Already-small WebP (≤300 KB) | ~300 KB                      | ~300 KB (minimal change) |
 
 Reduction: **~75–85%** for typical phone/DSLR product photos.
 
@@ -70,16 +71,17 @@ Reduction: **~75–85%** for typical phone/DSLR product photos.
 
 Four variants are encoded sequentially and uploaded to S3 in parallel:
 
-| Variant | Size (longest side) | Quality | S3 key suffix | Primary use |
-|---|---|---|---|---|
-| Small | 100 px | WebP lossy Q80 | `_small.webp` | Thumbnails, grid lists |
-| Medium | 400 px | WebP lossy Q80 | `_medium.webp` | Product cards |
-| Large | 800 px | WebP lossy Q80 | `_large.webp` | Product detail view |
-| Source | 2000 px (max) | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
+| Variant | Size (longest side) | Quality        | S3 key suffix  | Primary use                   |
+| ------- | ------------------- | -------------- | -------------- | ----------------------------- |
+| Small   | 100 px              | WebP lossy Q80 | `_small.webp`  | Thumbnails, grid lists        |
+| Medium  | 400 px              | WebP lossy Q80 | `_medium.webp` | Product cards                 |
+| Large   | 800 px              | WebP lossy Q80 | `_large.webp`  | Product detail view           |
+| Source  | 2000 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
 
 All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding). A 1000×600 image resized to max 100px → 100×60, not 100×100.
 
 **Why 2000px source:**
+
 - GPT-4o / Claude Vision high-detail mode uses at most ~2048px — 2000px captures all available detail.
 - 2× AI upscaling (2000 → 4000px) is sufficient for print-quality output.
 - Storing the original full resolution (e.g. 6000px DSLR raw) wastes S3 space and AI API costs with no quality benefit.
@@ -94,13 +96,13 @@ All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding
 Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 ```
 
-| Segment | Source |
-|---|---|
-| `prefix` | `AWS:S3:ImageKeyPrefix` config (default: `product-images`) |
-| `tenantId` | Integer tenant ID |
-| `productId` | Integer product ID |
-| `imageId` | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
-| `size` | `small` \| `medium` \| `large` \| `source` |
+| Segment     | Source                                                            |
+| ----------- | ----------------------------------------------------------------- |
+| `prefix`    | `AWS:S3:ImageKeyPrefix` config (default: `product-images`)        |
+| `tenantId`  | Integer tenant ID                                                 |
+| `productId` | Integer product ID                                                |
+| `imageId`   | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
+| `size`      | `small` \| `medium` \| `large` \| `source`                        |
 
 `UploadProductImageAsync` returns the key prefix (without `_{size}.webp`) which is stored in `ProductImage.ImageKey`. All URL generation appends the size suffix.
 
@@ -149,13 +151,13 @@ An unsigned or expired URL receives `403 Forbidden` from the CloudFront edge —
 
 ### Why This Setup?
 
-| Requirement | How it is met |
-|---|---|
-| S3 bucket must be private | OAC — CloudFront is the only principal that can call `s3:GetObject` |
-| Images visible only to authenticated users | Query handlers return `403` before URL enrichment for private products + anonymous callers |
-| Signed cookies unsafe in multi-tenant context | Cookies are domain-scoped and can bleed across tenants; per-resource signed URLs are isolated |
+| Requirement                                       | How it is met                                                                                                         |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| S3 bucket must be private                         | OAC — CloudFront is the only principal that can call `s3:GetObject`                                                   |
+| Images visible only to authenticated users        | Query handlers return `403` before URL enrichment for private products + anonymous callers                            |
+| Signed cookies unsafe in multi-tenant context     | Cookies are domain-scoped and can bleed across tenants; per-resource signed URLs are isolated                         |
 | Browser caching without re-downloading on refresh | Deterministic daily-snap `Expires` → identical URLs all day → CDN cache hits + `Cache-Control: public, max-age=86400` |
-| Key rotation without redeployment | Rotate in AWS CloudFront + update `KeyPairId` and `PrivateKeyPem` in app config; no code change |
+| Key rotation without redeployment                 | Rotate in AWS CloudFront + update `KeyPairId` and `PrivateKeyPem` in app config; no code change                       |
 
 ### Signed URL Anatomy
 
@@ -166,11 +168,11 @@ https://d3imt6smofqsnj.cloudfront.net/product-images/5/123/abc_small.webp
     &Key-Pair-Id=K2SNV56JWEM848
 ```
 
-| Parameter | Description |
-|---|---|
-| `Expires` | Unix epoch seconds of expiry (midnight UTC next day) |
-| `Signature` | RSA-SHA1 signature over the canned policy, URL-safe Base64 encoded (`+→-`, `=→_`, `/→~`) |
-| `Key-Pair-Id` | CloudFront public key ID — identifies which key in the KeyGroup to use for verification |
+| Parameter     | Description                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| `Expires`     | Unix epoch seconds of expiry (midnight UTC next day)                                     |
+| `Signature`   | RSA-SHA1 signature over the canned policy, URL-safe Base64 encoded (`+→-`, `=→_`, `/→~`) |
+| `Key-Pair-Id` | CloudFront public key ID — identifies which key in the KeyGroup to use for verification  |
 
 ### Daily Snap Strategy
 
@@ -286,15 +288,15 @@ aws cloudfront create-invalidation \
 
 Template: `src/infrastructure/cloudformation/s3-cloudfront.yaml`
 
-| Resource | Type | Purpose |
-|---|---|---|
-| `ImageBucket` | `AWS::S3::Bucket` | Private image storage; all public access blocked |
-| `ImageBucketPolicy` | `AWS::S3::BucketPolicy` | Grants `cloudfront.amazonaws.com` `s3:GetObject`; pins to this distribution ARN |
-| `OriginAccessControl` | `AWS::CloudFront::OriginAccessControl` | SigV4 origin signing (`always`); replaces legacy OAI |
-| `SigningPublicKey` | `AWS::CloudFront::PublicKey` | RSA-2048 public key used to verify signed URL signatures |
-| `SigningKeyGroup` | `AWS::CloudFront::KeyGroup` | Groups `SigningPublicKey`; referenced as `TrustedKeyGroups` |
-| `ImageResponseHeadersPolicy` | `AWS::CloudFront::ResponseHeadersPolicy` | Adds `Cache-Control: public, max-age=86400` to every viewer response |
-| `CloudFrontDistribution` | `AWS::CloudFront::Distribution` | https-only, `CachingOptimized` cache policy, `TrustedKeyGroups` enforced |
+| Resource                     | Type                                     | Purpose                                                                         |
+| ---------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
+| `ImageBucket`                | `AWS::S3::Bucket`                        | Private image storage; all public access blocked                                |
+| `ImageBucketPolicy`          | `AWS::S3::BucketPolicy`                  | Grants `cloudfront.amazonaws.com` `s3:GetObject`; pins to this distribution ARN |
+| `OriginAccessControl`        | `AWS::CloudFront::OriginAccessControl`   | SigV4 origin signing (`always`); replaces legacy OAI                            |
+| `SigningPublicKey`           | `AWS::CloudFront::PublicKey`             | RSA-2048 public key used to verify signed URL signatures                        |
+| `SigningKeyGroup`            | `AWS::CloudFront::KeyGroup`              | Groups `SigningPublicKey`; referenced as `TrustedKeyGroups`                     |
+| `ImageResponseHeadersPolicy` | `AWS::CloudFront::ResponseHeadersPolicy` | Adds `Cache-Control: public, max-age=86400` to every viewer response            |
+| `CloudFrontDistribution`     | `AWS::CloudFront::Distribution`          | https-only, `CachingOptimized` cache policy, `TrustedKeyGroups` enforced        |
 
 ```bash
 aws cloudformation deploy \
@@ -311,17 +313,17 @@ Stack outputs to copy into app config: `DistributionDomainName` → `AWS:CloudFr
 
 ## 7. Configuration Reference
 
-| Config key | Default | Description |
-|---|---|---|
-| `AWS:S3:ImageKeyPrefix` | `product-images` | S3 key prefix for all image variants |
-| `AWS:S3:BucketName` | — | S3 bucket name |
-| `AWS:Region` | — | AWS region, e.g. `eu-north-1` |
-| `AWS:CloudFront:DomainName` | — | CloudFront domain (omit in dev for S3 fallback) |
-| `AWS:CloudFront:KeyPairId` | — | CloudFront public key ID |
-| `AWS:CloudFront:PrivateKeyPem` | — | RSA-2048 private key PEM (secrets only — never commit) |
-| `ImageOptions:MaxFileSizeBytes` | 5 MB | Max upload size enforced in `S3ImageService` |
-| `ImageOptions:MinResolution` | 200 | Min dimension in pixels (width and height) |
-| `ImageOptions:MaxResolution` | 8000 | Max dimension in pixels (width and height) |
+| Config key                      | Default          | Description                                            |
+| ------------------------------- | ---------------- | ------------------------------------------------------ |
+| `AWS:S3:ImageKeyPrefix`         | `product-images` | S3 key prefix for all image variants                   |
+| `AWS:S3:BucketName`             | —                | S3 bucket name                                         |
+| `AWS:Region`                    | —                | AWS region, e.g. `eu-north-1`                          |
+| `AWS:CloudFront:DomainName`     | —                | CloudFront domain (omit in dev for S3 fallback)        |
+| `AWS:CloudFront:KeyPairId`      | —                | CloudFront public key ID                               |
+| `AWS:CloudFront:PrivateKeyPem`  | —                | RSA-2048 private key PEM (secrets only — never commit) |
+| `ImageOptions:MaxFileSizeBytes` | 5 MB             | Max upload size enforced in `S3ImageService`           |
+| `ImageOptions:MinResolution`    | 200              | Min dimension in pixels (width and height)             |
+| `ImageOptions:MaxResolution`    | 8000             | Max dimension in pixels (width and height)             |
 
 ### Local Development
 
