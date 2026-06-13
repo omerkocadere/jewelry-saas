@@ -4,7 +4,7 @@
 > Strateji/vizyon için: [KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md](KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md).
 > Master roadmap (dilim planı): `.claude/plans/dostum-faz-1-i-in-moonlit-waffle.md`.
 
-**Son güncelleme:** 2026-06-12 · **Hedef:** .NET 10 / C# 14 / Angular 22 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil. Görsel depolama `Infrastructure/Services/Images/` paylaşılan çekirdeğine (ImageDecoder/WebpEncoding) refactor edildi; source kalitesi product ile Q90'da birleştirildi; frontend WebP ön-sıkıştırma eklendi.
+**Son güncelleme:** 2026-06-13 · **Hedef:** .NET 10 / C# 14 / Angular 22 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil. Görsel depolama `Infrastructure/Services/Images/` paylaşılan çekirdeğine (ImageDecoder/WebpEncoding) refactor edildi; source kalitesi product ile Q90'da birleştirildi; frontend WebP ön-sıkıştırma eklendi. Render hata yolu sertleştirildi: defter-otoriteli idempotent iade (`RefundConsumedAsync`), consume sonrası job re-fetch (detach koruması) ve `Failed`'da best-effort S3 prefix temizliği.
 
 ---
 
@@ -86,7 +86,8 @@ AI Studio erişimi **iki bağımsız eksenin** kesişimidir:
 Render hattının kullandığı seam ([Infrastructure/Services/AiStudio/CreditWalletService.cs](../src/backend/Infrastructure/Services/AiStudio/CreditWalletService.cs)):
 
 - `ConsumeAsync(tenantId, amount, reference, ct)` — **FIFO**: en erken `ExpiresAt` lot'tan başlayarak düşer; gerekirse birden çok lota yayılır; her dokunulan lot için bir ledger kaydı; tek `SaveChangesAsync` (atomik). `DbUpdateConcurrencyException` → bounded retry (reload). Yetersiz bakiye → `Credit.Consume.InsufficientBalance`.
-- `RefundAsync(tenantId, amount, reference, ct)` — başarısız iş için iade; ledger'a `Refund` hareketi.
+- `RefundAsync(tenantId, amount, reference, ct)` — sabit miktar iade; ledger'a `Refund` hareketi (hâlâ kullanılabilen lota geri, yoksa yeni refund lot mint eder).
+- `RefundConsumedAsync(tenantId, consumeReference, refundReference, ct)` — **defter-otoriteli, idempotent iade.** `consumeReference` altındaki tüketimi `refundReference` altında önceden yapılmış iadelere karşı netler (signed `Amount` toplamı) ve yalnızca kalan borcu iade eder. Render hata yolu bunu kullanır: çağıran tarafça tutulan bir miktara (`CreditsCharged`) güvenmez — o alan defterden lag'leyebilir — ve iki kez çağrılsa net 0 olur, çift iade etmez.
 - `GetBalanceAsync(tenantId, ct)` — toplam kalan kredi + en yakın expiry (`CreditBalanceDto`).
 
 Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli.
@@ -138,7 +139,7 @@ AwaitingSource(6) ──MarkQueued──▶ Queued(0) ──StartValidating─�
        ├─ kredi tüketimi (ConsumeAsync) ─▶ StartRendering ─▶ Rendering(3)
        │                                                        │
        │                                          Complete ─▶ Completed(4)
-       └─ herhangi bir adımda hata ─▶ Fail ─▶ Failed(5)  (kredi çekildiyse iade)
+       └─ herhangi bir adımda hata ─▶ Fail ─▶ Failed(5)  (defterden iade + S3 temizliği)
 ```
 
 > **`AwaitingSource = 6`** int değeri yüksek olsa da yaşam döngüsünde `Queued`'dan **önce** gelir. Create handler işi önce `AwaitingSource` olarak ekler; kaynak S3'e yazıldıktan **sonra** `MarkQueued()` ile `Queued`'a çevirir. Böylece **keyless (kaynaksız) bir Queued job asla oluşamaz** (aşağıdaki "empty-key" düzeltmesi). EF enum'u `int` sakladığı için bu üye **migration gerektirmedi**.
@@ -175,11 +176,17 @@ Render işleri **Hangfire** ile yürütülür (eski 5 sn polling `BackgroundServ
 #### Render adımları (`RunAsync` → `RenderAsync`):
 1. `StartValidating` → **keyless guard** (boş `SourceImageKey` ise `AiStudio.Render.SourceMissing` ile temiz fail) → `storage.GetExternalDownloadUrl` ile 15 dakikalık S3 presigned URL üretilir (sunucu indirmez).
 2. `StartBackgroundRemoval` → `provider.RemoveBackgroundAsync(sourceUrl)` — fal.ai URL'i direk S3'ten çeker.
-3. **Kredi tüketimi** (`ConsumeAsync`, 1/varyasyon) → `StartRendering` (charged kaydı) → `ComposedPrompt` saklanır.
-4. `GenerateVariationsAsync` → her varyasyonu `UploadVariationAsync` + `AiStudioAsset` ekle.
+3. **Kredi tüketimi** (`ConsumeAsync`, 1/varyasyon) → **job context'ten yeniden yüklenir** → `StartRendering` (charged kaydı) → `ComposedPrompt` saklanır.
+   > `ConsumeAsync` bu scoped `DbContext`'i paylaşır ve concurrency-retry'da `ChangeTracker.Clear()` çağırır → izlenen `job` **detach olabilir**, sonraki geçişleri sessizce persist edilmezdi. Consume'dan hemen sonra `job` re-fetch edilerek izlenen örnek garanti edilir (job DB'de `RemovingBackground`).
+4. `GenerateVariationsAsync` → her varyasyonu `UploadVariationAsync` + `AiStudioAsset` ekle (asset satırları döngü sonrası tek `SaveChanges`'te yazılır → kısmi yüklemede yarım DB satırı kalmaz).
 5. `Complete`.
 
-Hata yönetimi: `FailJobAsync` **taze scoped DbContext** ile reload eder (yarı-uygulanmış tracked değişiklikler bozmasın), kredi çekildiyse iade eder, `FailureReason`'ı 1024'e truncate ederek yazar. `EnsureSuccess(result, step)` başarısızlıkta `[{step}] {Error.Code}: {Error.DeveloperMessage}` fırlatır → bu metin `FailureReason`'a düşer (adım-etiketli teşhis).
+Hata yönetimi: `FailJobAsync` **taze scoped DbContext** ile reload eder (yarı-uygulanmış tracked değişiklikler bozmasın), ardından:
+- **İade defterden** yapılır — `RefundConsumedAsync(ConsumeRef(id), RefundRef(id))`. `CreditsCharged` alanına bağlı değildir: tüketim commit olup job'un `CreditsCharged` yazımı (ayrı `SaveChanges`) düşmese bile doğru iade eder; idempotenttir.
+- `FailureReason`'ı 1024'e truncate ederek yazar.
+- **S3 prefix temizliği (best-effort):** `assets.DeleteJobAssetsAsync(tenantId, id, variationCount)` — başarısız denemenin yazdığı nesneleri (source + kısmi varyasyon yüklemeleri) deterministik aday anahtarlarla (`source.webp` + `0..n-1.webp`) `DeleteManyAsync` ile siler. DB satırları hiç commit olmadığından bu nesnelere başka kimse referans vermez. Fail-write'tan **sonra** ve **asla fırlatmadan** çalışır → işin `Failed` yazılmasını engelleyemez.
+
+`EnsureSuccess(result, step)` başarısızlıkta `[{step}] {Error.Code}: {Error.DeveloperMessage}` fırlatır → bu metin `FailureReason`'a düşer (adım-etiketli teşhis).
 
 ### Asset — `AiStudioAsset` ([dosya](../src/backend/Domain/AiStudio/Studio/AiStudioAsset.cs))
 
@@ -191,11 +198,11 @@ Hata yönetimi: `FailJobAsync` **taze scoped DbContext** ile reload eder (yarı-
 
 ### `AiStudioPreset` ([dosya](../src/backend/Domain/AiStudio/Studio/Presets/AiStudioPreset.cs))
 
-Global katalog (tenant'a bağlı değil), SuperAdmin/seed yönetimli. Alanlar: `Key` (kararlı, URL-safe, değişmez), `DisplayName`, `Description`, `Group`, `SortOrder`, `IsActive`, opsiyonel `ThumbnailKey`. **Yapılandırılmış model profili (düz kolonlar):** `SceneIntent`, `Lighting`, `CropSafety`, `ConsistencyWeight` (0–1), `NegativePack`, `BasePrompt` — bunlar `PresetRenderProfile` value object'i ile validate edilir.
+Global katalog (tenant'a bağlı değil), SuperAdmin/seed yönetimli. Alanlar: `Key` (kararlı, URL-safe, değişmez), `DisplayName`, `Description`, `Group`, `SortOrder`, `IsActive`, opsiyonel `ThumbnailKey`. **Yapılandırılmış model profili (düz kolonlar):** `SceneIntent`, `Lighting`, `CropSafety`, `NegativePack`, `BasePrompt` — bunlar `PresetRenderProfile` value object'i ile validate edilir.
 
 **Gruplar:** `PresetGroup` — Social/Campaign ve Catalog/Ecommerce. Seed: `AiStudioPresetSeeder` iki grupta preset kataloğu basar.
 
-`IPromptComposer` → `PromptComposer` preset profilini `RenderSpec`'e (prompt + negative + ayarlar) dönüştürür; provider bu spec'i tüketir.
+`IPromptComposer` → `PromptComposer` preset profilini `RenderSpec`'e (`Prompt` + `Seed`) dönüştürür; provider bu spec'i tüketir. `ConsistencyWeight` alanı kaldırıldı — fal.ai API'si bu parametreyi desteklemiyor.
 
 ### Endpoint'ler — `/api/ai-studio/presets` ([AiStudioPresets.cs](../src/backend/Api/Endpoints/AiStudioPresets.cs))
 
@@ -295,6 +302,7 @@ Faz 1'de **bilerek yapılmayan**, sonraki bir ihtiyaç ortaya çıkana kadar ger
 
 - **Otomatik ödeme gateway'i yoktur ve olmayacaktır** (ürün kararı). Kredi satın alma manuel/elden tahsilattır: SuperAdmin subscription-view ekranından kaydeder → tek `Payment` satırı (`Purpose = CreditPurchase`, `Amount = package.Price`, abonelik ödemeleriyle simetrik `PaymentMethod` [`Manual`/`BankTransfer`/`CreditCard`] + opsiyonel `TransactionReference`) + ona bağlı `CreditLot` (`PaymentId`) + `Purchase` kredi-ledger kaydı. **Üçü tek transaction'da yazılır** (`BeginTransactionAsync` → all-or-nothing; yarıda çökme parasız kredi / kredisiz para bırakmaz). **Idempotency:** `TransactionReference` verilirse `Payments(TenantId, TransactionReference)` filtered unique index + ön-kontrol çift tahsilatı engeller (`Credit.Purchase.DuplicateReference` / 409). Para tek `Payment` defterinde (abonelik ödemeleriyle aynı tablo); `SubscriptionPeriodId` null olduğu için abonelik ödeme geçmişine sızmaz.
 - **Çökme sonrası auto-resume yoktur** (tasarım tercihi). Worker render ortasında çökerse iş baştan devam ettirilmez; re-entrancy guard onu `AiStudio.Render.Interrupted` ile temiz kapatır ve çekilen krediyi iade eder, tenant yeniden oluşturur. Kredi güvenliği, parça-state'ten resume karmaşıklığına tercih edilmiştir.
+- **AI Studio için kalıcı orphan-sweep background job yoktur** (bilinçli). Hata yolu nesneleri kaynakta siler (`DeleteJobAssetsAsync`, best-effort); geriye yalnızca delete'in kendisi de başarısız olursa nadir bir artık kalır. Proje ürün görselleri için bile süpürmeyi ertelemiştir (`OrphanedS3Image` tablosuna yazılır ama işleyen aktif processor yoktur), bu duruşla tutarlı. Periyodik reconciliation gerçek artık birikimi kanıtlanırsa — tercihen tüm modüller için tek bir iş olarak — eklenir.
 
 ---
 

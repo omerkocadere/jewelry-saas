@@ -125,6 +125,29 @@ public sealed partial class CreditWalletService(
         );
     }
 
+    public async Task<Result> RefundConsumedAsync(
+        int tenantId,
+        string consumeReference,
+        string refundReference,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // The ledger is authoritative: sum every movement tied to this operation. Consumption entries are
+        // negative, refund entries positive, so the signed total is the net still owed back to the tenant.
+        // Querying both references (not a caller-supplied amount) keeps this correct even when a denormalized
+        // "charged" field never persisted, and idempotent — a second call sees its own refund and nets to 0.
+        var net = await dbContext
+            .CreditTransactions.IgnoreQueryFilters()
+            .Where(t => t.TenantId == tenantId && (t.Reference == consumeReference || t.Reference == refundReference))
+            .SumAsync(t => t.Amount, cancellationToken);
+
+        var outstanding = net < 0 ? -net : 0;
+        if (outstanding == 0)
+            return Result.Success();
+
+        return await RefundAsync(tenantId, outstanding, refundReference, cancellationToken);
+    }
+
     public async Task<CreditBalanceDto> GetBalanceAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
@@ -158,7 +181,10 @@ public sealed partial class CreditWalletService(
             }
             catch (DbUpdateConcurrencyException)
             {
-                // Another operation changed a lot we touched; discard our attempt and re-read on the next pass.
+                // A concurrent writer (another job or purchase) changed a lot's rowversion between our read and
+                // our SaveChanges. EF already knows the stale version — if we retry without clearing, it re-sends
+                // the same WHERE rowversion = <old> predicate and fails again immediately. Clear() detaches those
+                // stale lot entities so the next loop iteration fetches a fresh snapshot from the DB.
                 dbContext.ChangeTracker.Clear();
             }
         }
