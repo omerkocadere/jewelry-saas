@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 10, 2026
+**Last Updated**: June 12, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -310,7 +310,8 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 | `IApplicationDbContext`     | `Common/Interfaces/IApplicationDbContext.cs`              | DbSets, SaveChanges, Transactions                  |
 | `ICurrentUser`              | `Common/Interfaces/Authentication/ICurrentUser.cs`        | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
 | `IUserManager`              | `Common/Interfaces/Authentication/IUserManager.cs`        | User CRUD, role management, sign-in/impersonation  |
-| `IS3ImageService`           | `Common/Interfaces/Services/IS3ImageService.cs`           | Upload, delete, presigned URLs (4 size variants)   |
+| `IProductImageService`      | `Common/Interfaces/Services/IProductImageService.cs`      | Upload + delete product images (4 size variants); URLs come from `ICloudFrontSigningService` |
+| `IAiStudioAssetService`     | `Common/Interfaces/AiStudio/IAiStudioAssetService.cs`     | Upload/download/delete + signed-URL build for AI Studio assets |
 | `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids encode/decode for `(tenantId, productId)`    |
 | `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status              |
 | `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping          |
@@ -397,8 +398,8 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 ## Infrastructure Services
 
-### S3ImageService
-Validates images via magic bytes, strips metadata, resizes to 4 variants in parallel, and uploads to S3. Images are served via CloudFront signed URLs — see [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
+### ProductImageService (`Infrastructure/Services/Images/`)
+Validates images via magic bytes, strips metadata, encodes 4 WebP variants (Q80 thumbnails + Q90 source) and uploads to S3 in parallel. Writes/deletes only — display URLs come from `ICloudFrontSigningService`. Shares the decode/validate/encode core (`ImageDecoder`, `WebpEncoding`, `ImageErrors` in `Services/Images/`) with AI Studio's `AiStudioAssetService`, so both pipelines use one Q90 quality standard with no duplicated logic. See [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 ### ShortCodeService (Singleton)
 Sqids-based encode/decode for `(tenantId, productId)` pairs — generates URL-safe short codes for QR product links.
@@ -641,7 +642,7 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 
 > Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan tracking, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
-Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2000px) → parallel S3 upload. Frontend pre-compresses to WebP Q90/2000px before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Failed S3 deletions tracked in `OrphanedS3Image` for retry.
+Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2048px) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Failed S3 deletions tracked in `OrphanedS3Image` for retry.
 
 ---
 

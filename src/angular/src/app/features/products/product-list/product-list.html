@@ -465,6 +465,7 @@
         [currentPageReportTemplate]="t('productList.pageReport')"
         [rowHover]="true"
         dataKey="id"
+        size="small"
       >
         <ng-template #header>
           <tr>
@@ -638,7 +639,7 @@
                   [src]="product.mainImage!.smallUrl!"
                   [previewImageSrc]="product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!"
                   [preview]="true"
-                  imageClass="w-12 h-12 object-cover rounded"
+                  imageClass="w-12 h-12 object-contain rounded"
                   (click)="$event.stopPropagation()"
                   (keydown)="$event.stopPropagation()"
                 />

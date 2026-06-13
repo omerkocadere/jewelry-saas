@@ -26,8 +26,9 @@ export class PresetPicker {
   }
 
   protected wrapperClass(preset: AiStudioPresetDto): string {
+    // Reset native <button> chrome; cursor-pointer is explicit because some resets clear it.
     const base =
-      'rounded-xl cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
+      'w-full bg-transparent p-0 text-left rounded-xl cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
     return this.selectedId() === preset.id
       ? `${base} ring-2 ring-primary-500`
       : `${base} ring-1 ring-surface-200 hover:ring-primary-300`;

@@ -28,23 +28,39 @@ Steps 1–7 always run. There is no bypass for pre-processed input.
 
 **Why sequential encode + parallel upload:** Encoding all 4 variants simultaneously would keep multiple full-resolution copies alive in RAM. Sequential encoding followed by parallel upload keeps peak memory at ~1 clone at a time while still parallelising the network I/O.
 
+### Shared image utilities (`Infrastructure/Services/Images/`)
+
+The decode, validate, normalize and encode steps live in one shared place, consumed by **both** the product pipeline and AI Studio so there is no duplicated image logic:
+
+| File | Responsibility |
+| --- | --- |
+| [`ImageDecoder`](../src/backend/Infrastructure/Services/Images/ImageDecoder.cs) | Hardened ImageSharp config (JPEG/PNG/WebP only), `ValidateAsync` (header-only format/size/dimension check), `NormalizeInPlace` (AutoOrient + metadata strip) |
+| [`WebpEncoding`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs) | Single source of truth for WebP encoding: quality constants (`ThumbnailQuality` 80, `SourceQuality` 90, `ResizedQuality` 85), the `SourceMaxDimension` (2048) cap + `EncodeAsync` / `EncodeResizedAsync` (resize never upscales) |
+| [`ImageErrors`](../src/backend/Infrastructure/Services/Images/ImageErrors.cs) | Shared `Image.*` error vocabulary (generic — not S3-specific) |
+| [`ProductImageService`](../src/backend/Infrastructure/Services/Images/ProductImageService.cs) | The product pipeline above (`IProductImageService`). Writes and deletes only — **never builds display URLs** |
+
+> **URLs come from one place.** `ProductImageService` does not generate display URLs. Every product image URL is produced by [`ICloudFrontSigningService.GetSignedImageUrls`](../src/backend/Infrastructure/Services/CloudFront/CloudFrontSigningService.cs) in the query handlers (signed CloudFront in production, direct S3 in dev — see §6). A previous unused `GetImageUrls` method on the image service was dead code and has been removed.
+
 ---
 
 ## 2. Frontend Pre-Processing
 
-`ProductImageUpload` compresses each selected file in the browser using [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) before the upload request is sent.
+Browser-side compression is centralized in one shared helper, **`compressImageToWebp`** ([core/utils/image-compression.ts](../src/angular/src/app/core/utils/image-compression.ts)), used by **both** the product image upload (`ProductImageUpload`) and **AI Studio** source upload. It wraps [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) and converts each selected file to WebP before the upload request is sent.
 
 ```typescript
+// compressImageToWebp defaults — aligned with the backend pipeline
 imageCompression(file, {
-  maxSizeMB: 5, // hard ceiling matching backend validation
-  maxWidthOrHeight: 2000, // caps longest side — matches backend source variant cap
+  maxSizeMB: 5, // hard ceiling matching backend validation (ImageOptions.MaxFileSizeBytes)
+  maxWidthOrHeight: 2048, // caps longest side at the source standard (WebpEncoding.SourceMaxDimension)
   fileType: "image/webp", // converts JPEG/PNG to WebP
-  initialQuality: 0.9, // Q90 — matches backend source variant quality
+  initialQuality: 0.9, // Q90 — the single source/compression quality standard (WebpEncoding.SourceQuality)
   useWebWorker: true, // runs in a WebWorker; UI stays responsive
 });
 ```
 
-The compressed file is used only if it is smaller than the original (`compressed.size < file.size`). If compression produces a larger result or throws, the original file is used as a silent fallback.
+The compressed file is used only if it is smaller than the original (`compressed.size < file.size`). If compression produces a larger result or throws, the original file is used as a silent fallback — **the helper owns this fallback so callers never repeat it**.
+
+> **One quality standard (Q90).** Product and AI Studio source images both encode at Q90 on the backend (`WebpEncoding.SourceQuality`), and the frontend compresses to the same Q90. A browser-compressed WebP re-encoded at Q90 is near lossless. Q90 is visually indistinguishable from Q95 for jewelry photography but produces meaningfully smaller files — less S3 storage, bandwidth, and AI-provider cost.
 
 **Processing order:**
 
@@ -76,15 +92,16 @@ Four variants are encoded sequentially and uploaded to S3 in parallel:
 | Small   | 100 px              | WebP lossy Q80 | `_small.webp`  | Thumbnails, grid lists        |
 | Medium  | 400 px              | WebP lossy Q80 | `_medium.webp` | Product cards                 |
 | Large   | 800 px              | WebP lossy Q80 | `_large.webp`  | Product detail view           |
-| Source  | 2000 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
+| Source  | 2048 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
 
-All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding). A 1000×600 image resized to max 100px → 100×60, not 100×100.
+All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 100px → 100×60, not 100×100; a 1500px image at the source cap stays 1500px.
 
-**Why 2000px source:**
+**Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
 
-- GPT-4o / Claude Vision high-detail mode uses at most ~2048px — 2000px captures all available detail.
-- 2× AI upscaling (2000 → 4000px) is sufficient for print-quality output.
-- Storing the original full resolution (e.g. 6000px DSLR raw) wastes S3 space and AI API costs with no quality benefit.
+- Sized for the AI provider — [fal.ai FLUX.2 pro edit](https://fal.ai/models/fal-ai/flux-2-pro/edit) accepts **up to 9 MP of reference input** and renders at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most: safely under the 9 MP cap and at/above the model's output resolution, so no usable detail is lost.
+- **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) would *exceed the 9 MP input limit and be rejected* by the provider, and the model downscales anyway. 2048 guarantees we never push an oversized image through.
+- 2× AI upscaling (2048 → 4096px) is sufficient for print-quality output.
+- **Both pipelines cap at the same 2048** — `ProductImageService` and `AiStudioAssetService.UploadSourceAsync`. Previously only the product pipeline downscaled; AI Studio stored sources at full resolution (up to the 8000px validation limit), so a direct API upload without the frontend pushed a multi-megapixel original to the provider. Now fixed.
 
 ---
 

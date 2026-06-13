@@ -1,8 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="t('transferRequest.title')"
-    [subtitle]="t('transferRequest.subtitle')"
-  >
+  <app-page-header [title]="t('transferRequest.title')" [subtitle]="t('transferRequest.subtitle')">
     @if (sessionStore.canManageStore()) {
       <ng-template #actions>
         <p-button
@@ -107,6 +104,7 @@
       [loading]="table.status() === 'loading'"
       [rowHover]="true"
       (onLazyLoad)="table.onLazyLoad($event)"
+      size="small"
     >
       <ng-template #header>
         <tr>
@@ -170,7 +168,4 @@
   (reviewed)="onReviewed()"
 />
 
-<app-product-move-dialog
-  [(visible)]="showCreateTransferDialog"
-  (moved)="onTransferCreated()"
-/>
+<app-product-move-dialog [(visible)]="showCreateTransferDialog" (moved)="onTransferCreated()" />

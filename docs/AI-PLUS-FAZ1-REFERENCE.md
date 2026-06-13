@@ -4,7 +4,7 @@
 > Strateji/vizyon için: [KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md](KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md).
 > Master roadmap (dilim planı): `.claude/plans/dostum-faz-1-i-in-moonlit-waffle.md`.
 
-**Son güncelleme:** 2026-06-02 · **Hedef:** .NET 10 / C# 14 / Angular 21 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil.
+**Son güncelleme:** 2026-06-12 · **Hedef:** .NET 10 / C# 14 / Angular 22 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil. Görsel depolama `Infrastructure/Services/Images/` paylaşılan çekirdeğine (ImageDecoder/WebpEncoding) refactor edildi; source kalitesi product ile Q90'da birleştirildi; frontend WebP ön-sıkıştırma eklendi.
 
 ---
 
@@ -14,8 +14,8 @@ AI Studio, tek bir ürün fotoğrafından preset'e dayalı premium görsel varya
 
 | Faz 1 gereksinimi (strateji §17) | Karşılık | Durum |
 | --- | --- | --- |
-| upload | `POST /api/ai-studio/jobs` (multipart) + frontend upload | ✅ |
-| kalite doğrulama | `AiStudioStorage.UploadSourceAsync` (ImageSharp validate/normalize/WebP/EXIF-strip) | ✅ |
+| upload | `POST /api/ai-studio/jobs` (multipart) + frontend WebP ön-sıkıştırma (`compressImageToWebp`) | ✅ |
+| kalite doğrulama | `AiStudioAssetService.UploadSourceAsync` (paylaşılan `ImageDecoder` validate/normalize + `WebpEncoding` Q90/EXIF-strip) | ✅ |
 | preset seçimi | `AiStudioPreset` katalog + picker | ✅ |
 | gerekirse ürün temizleme | `IAiImageProvider.RemoveBackgroundAsync` (Stub passthrough; FalAi = BiRefNet v2) | ✅ |
 | çoklu varyasyon üretimi | `GenerateVariationsAsync` (1–4), job lifecycle | ✅ |
@@ -45,8 +45,9 @@ Application/
     └── Studio/       → Create, GetJob, Library, Download, Delete, Link, Presets (CRUD), Common
 
 Infrastructure/
-├── Services/AiStudio/        → CreditWalletService, AiStudioStorage, PromptComposer,
-│                               StubAiImageProvider, FalAiImageProvider, AiStudioOptions, ImageDecoding
+├── Services/AiStudio/        → CreditWalletService, AiStudioAssetService, PromptComposer,
+│                               StubAiImageProvider, FalAiImageProvider, AiStudioOptions
+├── Services/Images/          → ImageDecoder, WebpEncoding, ImageErrors (product ile paylaşılan görsel çekirdeği)
 ├── Services/Background/      → AiStudioJobRunner + AiStudioJobQueue (Hangfire), CreditExpirySweeper
 ├── Data/Configurations/      → CreditPackage/Lot/Transaction + AiStudioJob/Asset/Preset configs
 └── Data/Seeders/             → CreditPackageSeeder, AiStudioPresetSeeder
@@ -172,8 +173,8 @@ Render işleri **Hangfire** ile yürütülür (eski 5 sn polling `BackgroundServ
 `OperationCanceledException` (shutdown) yukarı fırlatılır → Hangfire işi yeniden kuyruğa alır → bir sonraki pickup'ta guard onu interrupted olarak kapatır. İş hataları (provider/storage) yakalanır, domain'de `Fail`+iade edilir, **yeniden fırlatılmaz** (Hangfire failed-list'i sadece gerçek altyapı hataları için temiz kalır).
 
 #### Render adımları (`RunAsync` → `RenderAsync`):
-1. `StartValidating` → **keyless guard** (boş `SourceImageKey` ise `AiStudio.Render.SourceMissing` ile temiz fail) → `DownloadAsync`.
-2. `StartBackgroundRemoval` → `provider.RemoveBackgroundAsync`.
+1. `StartValidating` → **keyless guard** (boş `SourceImageKey` ise `AiStudio.Render.SourceMissing` ile temiz fail) → `storage.GetExternalDownloadUrl` ile 15 dakikalık S3 presigned URL üretilir (sunucu indirmez).
+2. `StartBackgroundRemoval` → `provider.RemoveBackgroundAsync(sourceUrl)` — fal.ai URL'i direk S3'ten çeker.
 3. **Kredi tüketimi** (`ConsumeAsync`, 1/varyasyon) → `StartRendering` (charged kaydı) → `ComposedPrompt` saklanır.
 4. `GenerateVariationsAsync` → her varyasyonu `UploadVariationAsync` + `AiStudioAsset` ekle.
 5. `Complete`.
@@ -221,12 +222,12 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 
 ## 7. S5 — Görsel Sağlayıcı (Stub + fal.ai)
 
-`IAiImageProvider` seam ([dosya](../src/backend/Application/Common/Interfaces/AiStudio/IAiImageProvider.cs)): `RemoveBackgroundAsync(stream)` + `GenerateVariationsAsync(stream, count, spec)`. Stream-in/stream-out.
+`IAiImageProvider` seam ([dosya](../src/backend/Application/Common/Interfaces/AiStudio/IAiImageProvider.cs)): `RemoveBackgroundAsync(imageUrl)` (URL-in/stream-out) + `GenerateVariationsAsync(stream, count, spec)` (stream-in/stream-out).
 
 | Impl | Ne zaman | Davranış |
 | --- | --- | --- |
-| `StubAiImageProvider` | **Default** (`AiStudio:Provider=Stub`) | Deterministik offline placeholder. Para yakmadan tüm akışı doğrular. |
-| `FalAiImageProvider` | `AiStudio:Provider=FalAi` + key | Gerçek fal.ai queue API: FLUX.2 Pro edit (varyasyon) + BiRefNet v2 (arka plan). URL-in/URL-out kuyruk modeli; kendi poll döngüsü. |
+| `StubAiImageProvider` | **Default** (`AiStudio:Provider=Stub`) | Deterministik placeholder. `RemoveBackgroundAsync` presigned URL'den indirir, `GenerateVariationsAsync` deterministik hue/brightness/contrast kayması uygular. |
+| `FalAiImageProvider` | `AiStudio:Provider=FalAi` + key | Gerçek fal.ai queue API: FLUX.2 Pro edit (varyasyon) + BiRefNet v2 (arka plan). `RemoveBackgroundAsync` presigned URL'i direk `image_url` field'ına koyar — sunucu byte'a dokunmaz. Variations için cleaned stream base64 data URI olarak gönderilir (S3'te saklanmadığı için URL yolu yok). |
 
 **DI seçimi** ([DependencyInjection.cs:46-71](../src/backend/Infrastructure/DependencyInjection.cs)): `AiStudio:Provider=FalAi` ise key zorunlu (yoksa startup'ta exception); `AddHttpClient` ile typed client (120 sn timeout, `Authorization: Key {apiKey}`). Submit POST **bilerek retry edilmez** (bir network blip ikinci, faturalanan render yaratmasın). Aksi halde `StubAiImageProvider`.
 
@@ -236,12 +237,13 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 
 ## 8. Görsel Depolama & CDN
 
-`IAiStudioStorage` → `AiStudioStorage` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioStorage.cs)). S3-backed.
+`IAiStudioAssetService` → `AiStudioAssetService` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioAssetService.cs)). S3-backed.
 
 - **Key şeması:** `{prefix}/{tenantId}/{jobId}/source.webp` ve `.../{index}.webp`. Prefix: `aws.S3.AiStudioKeyPrefix` (default `ai-studio`).
-- `UploadSourceAsync` — validate + normalize + WebP (ImageSharp, EXIF-strip). `UploadVariationAsync`, `DownloadAsync`, `DownloadResizedAsync`, `PutAsync`.
-- **Hata teşhisi:** `DownloadAsync`/`PutAsync` hataları `AiStudioErrors.StorageFailed(operation, exception)` döner → S3 nedeni (`AccessDenied` vs `NoSuchKey` vs `ArgumentException`) `failureReason`'da görünür (self-diagnosing; sunucu log'u gerekmez).
-- **CDN:** AI asset URL'leri `GetAssetUrl` → `urlSigner.GetSignedUrl(assetKey)` ile **CloudFront imzalı URL** üretir (özel S3 bucket + signed URL — bkz. [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)).
+- `UploadSourceAsync` — paylaşılan `ImageDecoder` ile validate + normalize (EXIF-strip), `WebpEncoding.EncodeResizedAsync` ile **Q90 + 2048px cap** (`WebpEncoding.SourceMaxDimension`; product source ile birebir aynı standart; eski Q95 + resize-yok yerine). Böylece frontend'siz direct API upload'larda çok-megapiksel kaynak fal.ai'a gönderilmez (sağlayıcı zaten ~2MP'de çalışıp küçültüyor). `UploadVariationAsync`, `DownloadResizedAsync` (`WebpEncoding.EncodeResizedAsync`, Q85), `PutAsync`. `DownloadAsync` **private** — sadece `DownloadResizedAsync` tarafından kullanılır.
+- **Paylaşılan görsel çekirdeği:** decode/validate/encode mantığı `Infrastructure/Services/Images/` altında (`ImageDecoder`, `WebpEncoding`) — `ProductImageService` ile bire bir aynı kod yolu, tekrar yok.
+- **Hata teşhisi:** `PutAsync` hataları `AiStudioErrors.StorageFailed(operation, exception)` döner → S3 nedeni (`AccessDenied` vs `NoSuchKey` vs `ArgumentException`) `failureReason`'da görünür (self-diagnosing; sunucu log'u gerekmez).
+- **URL'ler:** `GetAssetUrl` → CloudFront imzalı URL (browser teslimi, CDN caching — bkz. [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)). `GetExternalDownloadUrl` → 15 dakika TTL'li S3 presigned GET URL (fal.ai gibi harici servisler için; CF'ten bağımsız, her ortamda çalışır).
 
 ---
 

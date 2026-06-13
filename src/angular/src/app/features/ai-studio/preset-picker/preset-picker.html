@@ -11,15 +11,8 @@
       <p-tabpanel [value]="group.category">
         <div class="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 lg:grid-cols-4">
           @for (preset of group.presets; track preset.id) {
-            <div
-              role="button"
-              tabindex="0"
-              (click)="select(preset)"
-              (keydown.enter)="select(preset)"
-              (keydown.space)="$event.preventDefault(); select(preset)"
-              [class]="wrapperClass(preset)"
-            >
-              <p-card [class]="cardClass(preset)">
+            <button type="button" (click)="select(preset)" [class]="wrapperClass(preset)">
+              <p-card [class]="cardClass(preset)" [pt]="{ body: { class: 'p-3' } }">
                 @if (preset.thumbnailUrl) {
                   <img
                     [src]="preset.thumbnailUrl"
@@ -28,9 +21,11 @@
                   />
                 }
                 <span class="text-surface-900 block font-semibold">{{ preset.displayName }}</span>
-                <span class="text-surface-500 mt-0.5 block text-sm leading-snug">{{ preset.description }}</span>
+                <span class="text-surface-500 mt-0.5 block text-sm leading-snug">{{
+                  preset.description
+                }}</span>
               </p-card>
-            </div>
+            </button>
           }
         </div>
       </p-tabpanel>

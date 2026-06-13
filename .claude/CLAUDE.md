@@ -73,6 +73,7 @@ Ordered — don't skip or reorder.
 8. **Localization — all 6 files:** `AppTranslations.{tr|en|de}.json` (backend) + `i18n/{tr-TR|en-US|de-DE}.json` (frontend)
 9. Regenerate NSwag client (→ see **API Client Regeneration** section below)
 10. `src/angular/src/app/features/{feature}/` — component + template + route
+11. **Run the `update-reference` skill** to keep `docs/` in sync
 
 ---
 
