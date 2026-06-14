@@ -1,0 +1,164 @@
+<app-page-header [title]="t('aiStudio.title')" [subtitle]="t('aiStudio.subtitle')">
+  <ng-template #actions>
+    <p-button
+      [label]="t('aiStudio.library.link')"
+      icon="pi pi-images"
+      routerLink="/ai-studio/library"
+    />
+
+    <!-- Credit balance -->
+    <div class="bg-surface-50 border-surface-200 rounded-lg border px-4 py-2 text-right">
+      <div class="text-surface-500 text-xs">{{ t('aiStudioCredits.balance') }}</div>
+      @if (store.balanceLoading()) {
+        <p-skeleton height="1.5rem" width="4rem" />
+      } @else {
+        <div class="text-primary-600 text-xl font-bold">
+          {{ store.totalCredits() | number }}
+          <span class="text-surface-500 text-xs font-normal">{{
+            t('aiStudioCredits.credits')
+          }}</span>
+        </div>
+      }
+    </div>
+  </ng-template>
+</app-page-header>
+
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-2 mt-5">
+  <!-- ===== Left column: configuration ===== -->
+  <div class="flex flex-col gap-5">
+    <!-- Step 1: source image -->
+    <p-card>
+      <h3 class="text-surface-800 mb-3 font-semibold">{{ t('aiStudio.step.upload') }}</h3>
+      @if (previewUrl(); as url) {
+        <p-image
+          [src]="url"
+          [alt]="t('aiStudio.sourcePreview')"
+          imageClass="border-surface-200 max-h-64 w-full mb-2 rounded-lg border object-contain"
+        />
+      }
+      <p-fileupload
+        mode="basic"
+        accept="image/jpeg,image/png,image/webp"
+        [chooseLabel]="previewUrl() ? t('aiStudio.changeImage') : t('aiStudio.chooseImage')"
+        chooseIcon="pi pi-upload"
+        [disabled]="processing()"
+        (onSelect)="onFileSelect($event)"
+      />
+      @if (processing()) {
+        <div class="text-surface-500 mt-2 flex items-center gap-2 text-xs">
+          <i class="pi pi-spin pi-spinner"></i> {{ t('aiStudio.processingImage') }}
+        </div>
+      } @else {
+        <p class="text-surface-400 mt-2 text-xs">{{ t('aiStudio.uploadHint') }}</p>
+      }
+    </p-card>
+
+    <!-- Step 2: preset -->
+    <p-card>
+      <h3 class="text-surface-800 font-semibold">{{ t('aiStudio.step.preset') }}</h3>
+      @if (store.presetsLoading()) {
+        <p-skeleton height="6rem" />
+      } @else if (store.presetsError()) {
+        <p-message severity="error" styleClass="w-full">{{
+          t('aiStudio.presetsLoadError')
+        }}</p-message>
+      } @else {
+        <app-preset-picker [groups]="store.presetGroups()" [(selectedId)]="presetId" />
+      }
+    </p-card>
+
+    <!-- Step 3: variations + generate -->
+    <p-card>
+      <h3 class="text-surface-800 mb-3 font-semibold">{{ t('aiStudio.step.variations') }}</h3>
+      <div class="flex gap-2">
+        @for (n of variationOptions; track n) {
+          <p-button
+            [label]="n.toString()"
+            [outlined]="variationCount() !== n"
+            (onClick)="variationCount.set(n)"
+            styleClass="w-12"
+          />
+        }
+      </div>
+      <div class="text-surface-600 mt-3 text-sm">
+        {{ t('aiStudio.costPreview', { count: variationCount() }) }}
+      </div>
+
+      @if (!store.balanceLoading() && !hasEnoughCredits()) {
+        <p-message severity="warn" styleClass="mt-3 w-full">{{
+          t('aiStudio.insufficientCredits')
+        }}</p-message>
+      }
+
+      <p-button
+        [label]="t('aiStudio.generate')"
+        icon="pi pi-sparkles"
+        styleClass="mt-4 w-full"
+        [disabled]="!canGenerate()"
+        [loading]="store.isSubmitting() || store.isPolling()"
+        (onClick)="generate()"
+      />
+    </p-card>
+  </div>
+
+  <!-- ===== Right column: result ===== -->
+  <div>
+    <p-card>
+      <h3 class="text-surface-800 mb-3 font-semibold">{{ t('aiStudio.step.result') }}</h3>
+
+      @if (store.job(); as job) {
+        @if (store.isPolling()) {
+          <div class="py-4">
+            <div class="text-surface-700 mb-2 text-sm font-medium">
+              {{ t('aiStudio.status.' + job.status) }}
+            </div>
+            <p-progressbar mode="indeterminate" [style]="{ height: '6px' }" />
+          </div>
+        } @else if (store.isFailed()) {
+          <p-message severity="error" styleClass="w-full">
+            {{ job.failureReason || t('aiStudio.renderFailed') }}
+          </p-message>
+          <p-button
+            [label]="t('aiStudio.startOver')"
+            icon="pi pi-refresh"
+            [text]="true"
+            styleClass="mt-3"
+            (onClick)="startOver()"
+          />
+        } @else if (store.isCompleted()) {
+          <div class="grid grid-cols-2 gap-3">
+            @for (asset of job.assets; track asset.variationIndex) {
+              <div class="border-surface-200 overflow-hidden rounded-lg border">
+                <img
+                  [src]="asset.url"
+                  [alt]="t('aiStudio.variation', { index: asset.variationIndex + 1 })"
+                  class="aspect-square w-full object-cover"
+                />
+                <a
+                  [href]="asset.url"
+                  target="_blank"
+                  rel="noopener"
+                  class="text-primary-600 hover:bg-surface-50 flex items-center justify-center gap-1 py-2 text-sm font-medium"
+                >
+                  <i class="pi pi-download text-xs"></i> {{ t('aiStudio.download') }}
+                </a>
+              </div>
+            }
+          </div>
+          <p-button
+            [label]="t('aiStudio.startOver')"
+            icon="pi pi-refresh"
+            [text]="true"
+            styleClass="mt-4"
+            (onClick)="startOver()"
+          />
+        }
+      } @else {
+        <div class="text-surface-400 flex flex-col items-center justify-center py-12 text-center">
+          <i class="pi pi-image mb-3 text-4xl"></i>
+          <p class="text-sm">{{ t('aiStudio.resultPlaceholder') }}</p>
+        </div>
+      }
+    </p-card>
+  </div>
+</div>

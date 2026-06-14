@@ -85,6 +85,11 @@ export const routes: Routes = [
           import('./features/products/product.routes').then((m) => m.productRoutes),
       },
       {
+        path: 'ai-studio',
+        canMatch: [canManageStoreGuard],
+        loadChildren: () => import('./features/ai-studio/ai-studio.routes').then((m) => m.aiStudioRoutes),
+      },
+      {
         path: 'inventory',
         canMatch: [canManageStoreGuard],
         loadChildren: () =>
