@@ -20,7 +20,7 @@ public sealed record GetAiStudioPresetsQuery(bool ActiveOnly = false, string Lan
 
 internal sealed class GetAiStudioPresetsQueryHandler(
     IApplicationDbContext dbContext,
-    IAiStudioStorage storage,
+    IAiStudioAssetService assets,
     ILocalizer localizer
 ) : IQueryHandler<GetAiStudioPresetsQuery, IReadOnlyList<AiStudioPresetDto>>
 {
@@ -31,7 +31,7 @@ internal sealed class GetAiStudioPresetsQueryHandler(
     {
         // Project only picker-facing columns at SQL level — model-side recipe columns (BasePrompt,
         // NegativePack, SceneIntent, etc.) are internal and excluded. ThumbnailUrl is resolved in-memory
-        // via the storage service after materialization, as it can't translate to SQL.
+        // via the asset service after materialization, as it can't translate to SQL.
         var rows = await dbContext
             .AiStudioPresets.AsNoTracking()
             .WhereIf(request.ActiveOnly, p => p.IsActive)
@@ -65,7 +65,7 @@ internal sealed class GetAiStudioPresetsQueryHandler(
                 Group = p.Group,
                 SortOrder = p.SortOrder,
                 IsActive = p.IsActive,
-                ThumbnailUrl = string.IsNullOrEmpty(p.ThumbnailKey) ? null : storage.GetAssetUrl(p.ThumbnailKey),
+                ThumbnailUrl = string.IsNullOrEmpty(p.ThumbnailKey) ? null : assets.GetAssetUrl(p.ThumbnailKey),
             }),
         ];
 

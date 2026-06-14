@@ -109,6 +109,10 @@ public static class OpenTelemetryExtensions
             {
                 metrics
                     .AddMeter($"{KuyumSmartTelemetry.SourceNamePrefix}.*")
+                    // EF Core's built-in metrics meter (EF Core 9.0+). Surfaces DB health signals:
+                    // queries, savechanges, active_dbcontexts, compiled-query cache hit/miss, and
+                    // execution_strategy_operation_failures (how often connection-resiliency retries fire).
+                    .AddMeter("Microsoft.EntityFrameworkCore")
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()

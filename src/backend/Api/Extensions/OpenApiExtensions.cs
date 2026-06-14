@@ -45,6 +45,17 @@ public static class OpenApiExtensions
             // NSwag's markOptionalProperties:true to add `?` to every TypeScript property.
             options.AddSchemaTransformer(static (schema, context, _) => MarkRequiredProperties(schema, context));
 
+            // .NET 10's OpenAPI generator emits IFormFile as an empty object component schema instead of a
+            // binary string. NSwag then references an undefined `FileParameter` TypeScript type (compile error)
+            // for single-file uploads. Rewriting the IFormFile schema to `{ type: string, format: binary }`
+            // makes NSwag emit and use a proper FileParameter. Applies to every file-upload endpoint.
+            options.AddSchemaTransformer(static (schema, context, _) => MapFormFileToBinary(schema, context));
+
+            // ...and inline that binary schema into multipart request bodies. NSwag only emits the
+            // FileParameter type for an *inline* binary form property — a `$ref` to a binary component is
+            // not recognized as a file, so the reference must be replaced with an inline binary schema.
+            options.AddDocumentTransformer(static (document, _, _) => InlineBinaryFormProperties(document));
+
             // Fix: .NET 10 bug (dotnet/aspnetcore#65017) — when an enum type is used as both
             // nullable and non-nullable in the same API surface, the shared component schema
             // gets a spurious `null` appended to its `enum` values array.
@@ -104,6 +115,46 @@ public static class OpenApiExtensions
         }
 
         return Task.CompletedTask;
+    }
+
+    private static Task MapFormFileToBinary(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        if (context.JsonTypeInfo.Type != typeof(IFormFile))
+            return Task.CompletedTask;
+
+        schema.Type = JsonSchemaType.String;
+        schema.Format = "binary";
+        schema.Properties?.Clear();
+        schema.Required?.Clear(); // string schema must not carry an object `required` list (set by MarkRequiredProperties)
+        return Task.CompletedTask;
+    }
+
+    private static Task InlineBinaryFormProperties(OpenApiDocument document)
+    {
+        var requestSchemas =
+            from pathItem in document.Paths.Values
+            from operation in pathItem.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()
+            from mediaType in operation.RequestBody?.Content?.Values ?? Enumerable.Empty<OpenApiMediaType>()
+            let properties = mediaType.Schema?.Properties
+            where properties is not null
+            select properties;
+
+        foreach (var properties in requestSchemas)
+            InlineBinaryProperties(properties);
+
+        return Task.CompletedTask;
+    }
+
+    private static void InlineBinaryProperties(IDictionary<string, IOpenApiSchema> properties)
+    {
+        foreach (var key in properties.Keys.ToList())
+        {
+            // The IFormFile component was already rewritten to binary; a reference proxies its Format, so any
+            // binary-format property (ref or inline) is replaced with a fresh inline binary schema that NSwag
+            // recognizes as a file.
+            if (properties[key].Format == "binary")
+                properties[key] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" };
+        }
     }
 
     private static bool IsNonNullable(NullabilityInfo nullInfo) =>

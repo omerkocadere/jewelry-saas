@@ -117,11 +117,13 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 | ----------- | ----------------------------------------------------------------- |
 | `prefix`    | `AWS:S3:ImageKeyPrefix` config (default: `product-images`)        |
 | `tenantId`  | Integer tenant ID                                                 |
-| `productId` | Integer product ID                                                |
+| `productId` | Integer product ID (lets the bucket be browsed per product; `ImageCleanupOrchestrator` parses it back from the key) |
 | `imageId`   | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
 | `size`      | `small` \| `medium` \| `large` \| `source`                        |
 
 `UploadProductImageAsync` returns the key prefix (without `_{size}.webp`) which is stored in `ProductImage.ImageKey`. All URL generation appends the size suffix.
+
+**Upload is a non-transactional side effect — it runs outside the retriable DB write.** Connection-resiliency retry (`EnableRetryOnFailure`) can replay a transactional delegate, and a replay must never re-run the upload. So handlers upload first, then persist the `ProductImage` row in a short DB write; on failure they delete the uploaded key (compensation), because there is no bucket-scanning orphan reconciliation — `OrphanedS3Image` only retries failed **deletes**. `CreateProduct` is two-phase: the product row commits first (productId is then known and stable), then images upload and attach.
 
 ---
 

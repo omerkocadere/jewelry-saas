@@ -1,12 +1,13 @@
 namespace KuyumSmart.Application.Common.Behaviours;
 
 public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
-    ILogger<TRequest> logger,
+    ILogger<PerformanceBehaviour<TRequest, TResponse>> logger,
     TimeProvider timeProvider,
     ICurrentUser user
 ) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
+    // Requests slower than this threshold are logged as a "long running request" warning.
     private const int LongRunningThresholdMs = 500;
 
     public async Task<TResponse> Handle(
@@ -15,6 +16,7 @@ public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
         CancellationToken cancellationToken
     )
     {
+        // Measure via TimeProvider rather than DateTime.Now for testability and a monotonic clock.
         var startTime = timeProvider.GetTimestamp();
 
         var response = await next(cancellationToken);
@@ -22,6 +24,7 @@ public sealed partial class PerformanceBehaviour<TRequest, TResponse>(
         var elapsed = timeProvider.GetElapsedTime(startTime);
         var elapsedMilliseconds = elapsed.TotalMilliseconds;
 
+        // Only log requests that exceed the threshold — avoid noise for normal requests.
         if (elapsedMilliseconds > LongRunningThresholdMs)
         {
             LogLongRunningRequest(logger, typeof(TRequest).Name, elapsedMilliseconds, user.UserId, user.TenantId);

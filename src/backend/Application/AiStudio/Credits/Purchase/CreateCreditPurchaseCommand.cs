@@ -50,55 +50,64 @@ internal sealed class CreateCreditPurchaseCommandHandler(IApplicationDbContext d
 
         // All-or-nothing: the cash record (Payment), the credit grant (CreditLot) and the ledger entry
         // must commit together. A crash between the writes would otherwise record money without credits
-        // (or an orphan lot without its ledger row). Retry-on-failure is disabled, so a plain transaction
-        // is sufficient — no execution-strategy wrapper needed (mirrors LinkAiStudioAssetToProductCommand).
-        using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
-
-        // Money journal entry: a credit purchase is real cash collected, so it lives in the single
-        // Payment table alongside subscription payments. SubscriptionPeriodId stays null, so it never
-        // leaks into period-scoped subscription payment history.
-        var payment = new Payment
+        // (or an orphan lot without its ledger row). Retry-on-failure is enabled, so the manual transaction
+        // runs through the execution strategy as a single retriable unit. All work is DB-only, so a
+        // transient-failure replay is safe.
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            TenantId = request.TenantId,
-            Purpose = PaymentPurpose.CreditPurchase,
-            Amount = package.Price,
-            PaidAt = now,
-            PaymentMethod = request.PaymentMethod,
-            TransactionReference = request.TransactionReference,
-            Notes = request.Notes,
-        };
+            // Start each retry attempt from clean state so a transient-failure replay can't double-insert.
+            // Safe here: the package read above is AsNoTracking, and payment/lot/transaction are built inside.
+            dbContext.ChangeTracker.Clear();
 
-        dbContext.Payments.Add(payment);
-        await dbContext.SaveChangesAsync(cancellationToken); // assigns payment.Id for the lot link
+            using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
 
-        // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, so the
-        // TenantEntityInterceptor (which derives TenantId from the current user) must not apply.
-        var lot = CreditLot.Create(
-            request.TenantId,
-            package.Credits,
-            now,
-            now.AddDays(package.ValidityDays),
-            CreditSource.Purchase,
-            new CreditLotSnapshot(package.Name, package.EffectivePricePerCredit, payment.Id)
-        );
+            // Money journal entry: a credit purchase is real cash collected, so it lives in the single
+            // Payment table alongside subscription payments. SubscriptionPeriodId stays null, so it never
+            // leaks into period-scoped subscription payment history.
+            var payment = new Payment
+            {
+                TenantId = request.TenantId,
+                Purpose = PaymentPurpose.CreditPurchase,
+                Amount = package.Price,
+                PaidAt = now,
+                PaymentMethod = request.PaymentMethod,
+                TransactionReference = request.TransactionReference,
+                Notes = request.Notes,
+            };
 
-        dbContext.CreditLots.Add(lot);
-        await dbContext.SaveChangesAsync(cancellationToken); // assigns lot.Id for the ledger reference
+            dbContext.Payments.Add(payment);
+            await dbContext.SaveChangesAsync(cancellationToken); // assigns payment.Id for the lot link
 
-        dbContext.CreditTransactions.Add(
-            CreditTransaction.Create(
+            // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, so the
+            // TenantEntityInterceptor (which derives TenantId from the current user) must not apply.
+            var lot = CreditLot.Create(
                 request.TenantId,
-                lot.Id,
-                CreditTransactionType.Purchase,
                 package.Credits,
-                reference: $"purchase:{lot.Id}",
-                description: request.Notes
-            )
-        );
-        await dbContext.SaveChangesAsync(cancellationToken);
+                now,
+                now.AddDays(package.ValidityDays),
+                CreditSource.Purchase,
+                new CreditLotSnapshot(package.Name, package.EffectivePricePerCredit, payment.Id)
+            );
 
-        await transaction.CommitAsync(cancellationToken);
+            dbContext.CreditLots.Add(lot);
+            await dbContext.SaveChangesAsync(cancellationToken); // assigns lot.Id for the ledger reference
 
-        return lot.Id;
+            dbContext.CreditTransactions.Add(
+                CreditTransaction.Create(
+                    request.TenantId,
+                    lot.Id,
+                    CreditTransactionType.Purchase,
+                    package.Credits,
+                    reference: $"purchase:{lot.Id}",
+                    description: request.Notes
+                )
+            );
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return Result.Success(lot.Id);
+        });
     }
 }

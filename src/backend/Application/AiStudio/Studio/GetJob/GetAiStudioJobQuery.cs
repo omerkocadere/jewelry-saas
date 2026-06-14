@@ -23,10 +23,7 @@ internal sealed class GetAiStudioJobQueryHandler(IApplicationDbContext dbContext
             .Where(j => j.Id == request.Id) // tenant filter applied globally
             .Select(j => new AiStudioJobDto
             {
-                Id = j.Id,
                 Status = j.Status,
-                VariationCount = j.VariationCount,
-                PresetId = j.PresetId,
                 FailureReason = j.FailureReason,
                 Assets = j
                     .Assets.OrderBy(a => a.VariationIndex)
