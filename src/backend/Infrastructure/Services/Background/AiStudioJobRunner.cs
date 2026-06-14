@@ -131,38 +131,52 @@ public sealed partial class AiStudioJobRunner(
         // CreditWalletService.RetryOnConcurrencyAsync calls dbContext.ChangeTracker.Clear() between lot-conflict
         // retries. Both services share this scoped DbContext, so that Clear detaches every entity being tracked
         // here — including `job`. A mutation on a detached entity is silently dropped by SaveChanges. Re-fetch
-        // so `job` is guaranteed to be tracked before StartRendering mutates it.
+        // into a distinct variable so the original `job` reference (used above for pre-charge reads) and the
+        // newly tracked entity are never confused.
         // (DB status is already RemovingBackground from the SaveChanges above.)
-        job = await dbContext.AiStudioJobs.IgnoreQueryFilters().FirstAsync(j => j.Id == job.Id, cancellationToken);
+        var trackedJob = await dbContext
+            .AiStudioJobs.IgnoreQueryFilters()
+            .FirstAsync(j => j.Id == job.Id, cancellationToken);
 
-        EnsureSuccess(job.StartRendering(job.VariationCount));
-        job.ComposedPrompt = Truncate(spec.Prompt, 2000); // audit only — spec.Prompt goes to the provider unmodified
+        EnsureSuccess(trackedJob.StartRendering(trackedJob.VariationCount));
+        trackedJob.ComposedPrompt = spec.Prompt.Truncate(2000); // audit only — spec.Prompt goes to the provider unmodified
         await dbContext.SaveChangesAsync(cancellationToken);
 
         // 4. Generate the variations and persist each as a library asset.
         var variations = await provider.GenerateVariationsAsync(
             cleanedSource,
-            job.VariationCount,
+            trackedJob.VariationCount,
             spec,
             cancellationToken
         );
         EnsureSuccess(variations); // DeveloperMessage already names the step; no redundant prefix needed.
 
+        // Track how far the loop has progressed so the outer finally can dispose only the streams that
+        // were never started. Each iteration's inner finally owns disposal of that iteration's stream;
+        // disposeFromIndex advances past it so the outer finally skips it — no double-dispose.
+        var disposeFromIndex = 0;
         try
         {
             for (var i = 0; i < variations.Value.Count; i++)
             {
                 var webp = variations.Value[i];
+                disposeFromIndex = i + 1; // this stream is now owned by the inner finally below
                 try
                 {
-                    var upload = await assets.UploadVariationAsync(job.TenantId, job.Id, i, webp, cancellationToken);
+                    var upload = await assets.UploadVariationAsync(
+                        trackedJob.TenantId,
+                        trackedJob.Id,
+                        i,
+                        webp,
+                        cancellationToken
+                    );
                     EnsureSuccess(upload, $"upload-variation[{i}]");
 
                     dbContext.AiStudioAssets.Add(
                         new AiStudioAsset
                         {
-                            TenantId = job.TenantId,
-                            JobId = job.Id,
+                            TenantId = trackedJob.TenantId,
+                            JobId = trackedJob.Id,
                             AssetKey = upload.Value,
                             VariationIndex = i,
                         }
@@ -176,16 +190,13 @@ public sealed partial class AiStudioJobRunner(
         }
         finally
         {
-            // Dispose any variation streams not yet reached (e.g. when an upload threw mid-loop).
-            foreach (var leftover in variations.Value)
-            {
-                if (leftover.CanRead)
-                    await leftover.DisposeAsync();
-            }
+            // Dispose streams the loop never reached (e.g. an upload threw before iteration i was started).
+            for (var i = disposeFromIndex; i < variations.Value.Count; i++)
+                await variations.Value[i].DisposeAsync();
         }
 
         // 5. Completed.
-        EnsureSuccess(job.Complete(timeProvider.GetUtcNow()));
+        EnsureSuccess(trackedJob.Complete(timeProvider.GetUtcNow()));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -221,7 +232,7 @@ public sealed partial class AiStudioJobRunner(
                 LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
 
             // Truncate to the column limit (1024) so an oversized exception message can't break the save.
-            var failResult = fresh.Fail(Truncate(reason, 1024), timeProvider.GetUtcNow());
+            var failResult = fresh.Fail(reason.Truncate(1024), timeProvider.GetUtcNow());
             if (failResult.IsSuccess)
                 await freshDb.SaveChangesAsync(cancellationToken);
 
@@ -250,9 +261,6 @@ public sealed partial class AiStudioJobRunner(
             throw new InvalidOperationException($"{prefix}{result.Error.Code}: {result.Error.DeveloperMessage}");
         }
     }
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength];
 
     // Ledger correlation references. Kept in one place so the consume entry and its matching refund entry
     // always agree — RefundConsumedAsync nets one against the other.

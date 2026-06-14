@@ -98,7 +98,7 @@ public sealed partial class CreditWalletService(
                     var refundLot = CreditLot.CreateRefundLot(tenantId, amount, now);
                     dbContext.CreditLots.Add(refundLot);
 
-                    await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+                    await using var tx = await dbContext.BeginTransactionAsync(ct);
                     await dbContext.SaveChangesAsync(ct); // assigns refundLot.Id for the ledger entry
                     dbContext.CreditTransactions.Add(
                         CreditTransaction.Create(
@@ -141,7 +141,7 @@ public sealed partial class CreditWalletService(
             .Where(t => t.TenantId == tenantId && (t.Reference == consumeReference || t.Reference == refundReference))
             .SumAsync(t => t.Amount, cancellationToken);
 
-        var outstanding = net < 0 ? -net : 0;
+        var outstanding = Math.Max(-net, 0);
         if (outstanding == 0)
             return Result.Success();
 

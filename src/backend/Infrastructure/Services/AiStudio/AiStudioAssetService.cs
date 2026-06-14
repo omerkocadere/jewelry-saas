@@ -108,7 +108,7 @@ public sealed partial class AiStudioAssetService(
         if (download.IsFailure)
             return download;
 
-        // Original: return the stored bytes untouched (no re-encode).
+        // Original: return the stored bytes untouched (no re-encode). Caller owns and must dispose the stream.
         if (maxSize is null or <= 0)
             return download;
 
@@ -127,7 +127,7 @@ public sealed partial class AiStudioAssetService(
         catch (Exception ex)
         {
             LogStorageFailed(ex, $"resize:{key}", 0);
-            return Result.Failure<Stream>(ImageErrors.ProcessingFailed);
+            return Result.Failure<Stream>(AiStudioErrors.StorageFailed($"resize:{key}"));
         }
     }
 
@@ -142,7 +142,7 @@ public sealed partial class AiStudioAssetService(
         catch (Exception ex)
         {
             LogStorageFailed(ex, $"delete:{key}", 0);
-            return Result.Failure(ImageErrors.ProcessingFailed);
+            return Result.Failure(AiStudioErrors.StorageFailed($"delete:{key}"));
         }
     }
 
