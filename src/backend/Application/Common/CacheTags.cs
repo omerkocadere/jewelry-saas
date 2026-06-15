@@ -41,6 +41,12 @@ public static class CacheTags
 
     public const string SubscriptionPlans = "subscription-plans";
 
+    /// <summary>AI Studio prepaid credit package catalog cache (global — SuperAdmin-managed).</summary>
+    public const string CreditPackages = "credit-packages";
+
+    /// <summary>AI Studio render preset catalog cache (global — seed + SuperAdmin-managed).</summary>
+    public const string AiStudioPresets = "ai-studio-presets";
+
     /// <summary>Inventory stock (RFID/QR scan) caches — tenant-scoped.</summary>
     public const string InventoryStocks = "inventory-stocks";
 

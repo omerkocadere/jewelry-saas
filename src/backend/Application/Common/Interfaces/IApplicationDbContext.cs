@@ -1,3 +1,6 @@
+using KuyumSmart.Domain.AiStudio.Credits;
+using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Presets;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -26,7 +29,6 @@ public interface IApplicationDbContext
     DbSet<TenantCategorySetting> TenantCategorySettings { get; }
     DbSet<ProductImage> ProductImages { get; }
     DbSet<ProductCodeCounter> ProductCodeCounters { get; }
-    DbSet<OrphanedS3Image> OrphanedS3Images { get; }
     DbSet<InventoryStock> InventoryStocks { get; }
     DbSet<InventoryStockDetail> InventoryStockDetails { get; }
     DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots { get; }
@@ -44,6 +46,16 @@ public interface IApplicationDbContext
     DbSet<TransferRequest> TransferRequests { get; }
     DbSet<TransferRequestItem> TransferRequestItems { get; }
 
+    // AI Studio credit wallet entities
+    DbSet<CreditPackage> CreditPackages { get; }
+    DbSet<CreditLot> CreditLots { get; }
+    DbSet<CreditTransaction> CreditTransactions { get; }
+
+    // AI Studio render pipeline entities
+    DbSet<AiStudioJob> AiStudioJobs { get; }
+    DbSet<AiStudioAsset> AiStudioAssets { get; }
+    DbSet<AiStudioPreset> AiStudioPresets { get; }
+
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).
     /// Cast to ApplicationUser in Infrastructure layer when needed.
@@ -54,6 +66,12 @@ public interface IApplicationDbContext
     /// Provides access to database-related information and operations (for execution strategy).
     /// </summary>
     DatabaseFacade Database { get; }
+
+    /// <summary>
+    /// Change tracker for the context. Used to call <c>Clear()</c> at the top of an execution-strategy
+    /// delegate so each retry attempt starts from clean state (no double-insert on a transient-failure replay).
+    /// </summary>
+    ChangeTracker ChangeTracker { get; }
 
     /// <summary>
     /// Gets a DbSet for any entity type (used for keyless entities and stored procedure results).

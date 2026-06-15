@@ -119,7 +119,7 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
 internal sealed class UpdateProductCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    IS3ImageService s3ImageService
+    IProductImageService ProductImageService
 ) : ICommandHandler<UpdateProductCommand>
 {
     public async Task<Result> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
@@ -151,21 +151,15 @@ internal sealed class UpdateProductCommandHandler(
         string normalizedCode;
         if (request.RegenerateCode)
         {
-            // Auto-generate for the (possibly new) category — same loop as Create.
-            // Excludes self (p.Id != request.Id) so a regeneration within the same category works.
-            do
-            {
-                var seq = await ProductHandlerHelpers.NextSequenceAsync(
-                    context,
-                    tenantId,
-                    request.CategoryId,
-                    cancellationToken
-                );
-                normalizedCode = $"{category.Code}-{seq:D5}";
-            } while (
-                await context
-                    .Products.WithDeleted()
-                    .AnyAsync(p => p.Code == normalizedCode && p.Id != request.Id, cancellationToken)
+            // Auto-generate for the (possibly new) category, excluding self so a regeneration within the
+            // same category works.
+            normalizedCode = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
+                context,
+                tenantId,
+                request.CategoryId,
+                category.Code,
+                excludeProductId: request.Id,
+                cancellationToken
             );
         }
         else
@@ -184,7 +178,7 @@ internal sealed class UpdateProductCommandHandler(
         }
 
         // ── 4. Validate barcode uniqueness ─────────────────────────────────────
-        var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
+        var normalizedBarcode = request.CustomBarcode.TrimToNull();
 
         if (normalizedBarcode is not null && normalizedBarcode != product.CustomBarcode)
         {
@@ -210,25 +204,71 @@ internal sealed class UpdateProductCommandHandler(
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
         product.MeasurementValue = measurementResult.Value;
-        product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
-        product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        product.ProductName = request.ProductName.TrimToNull();
+        product.Description = request.Description.TrimToNull();
         product.State = request.State;
         product.IsPublic = request.IsPublic;
         product.Code = normalizedCode;
         product.CustomBarcode = normalizedBarcode;
 
-        // ── 7. Persist inside a transaction ────────────────────────────────────
-        // All validation is complete above — start the transaction as late as possible.
-        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+        // ── 7. Image changes: keep the S3 side effects out of the DB write ──────
+        // Determine which existing images are being removed (pure — uses the loaded product.Images).
+        var imagesToDelete = GetImagesToDelete(product, request);
 
-        // Image updates run inside the transaction so a partial S3 upload is never
-        // committed without its corresponding DB row.
-        var imageResult = await ProcessImageUpdatesAsync(product, request);
-        if (imageResult.IsFailure)
-            return imageResult;
+        // Upload any new images to S3 first (the upload is a non-idempotent side effect; it must run once,
+        // outside the DB write that the execution strategy may auto-retry). No new images → empty key list.
+        List<string> newImageKeys = [];
+        if (request.NewImages?.Count > 0)
+        {
+            var uploadResult = await ProductHandlerHelpers.UploadImagesAsync(
+                ProductImageService,
+                currentUser.TenantId!.Value,
+                product.Id,
+                request.NewImages,
+                cancellationToken
+            );
+            if (uploadResult.IsFailure)
+                return Result.Failure(uploadResult.Error);
+            newImageKeys = uploadResult.Value;
+        }
 
-        await context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        // Stage DB changes: remove deleted rows (their S3 objects are deleted AFTER the commit, so we never
+        // drop a file still referenced by a committed row), add new rows, apply the final DisplayOrder.
+        if (imagesToDelete.Count > 0)
+            context.ProductImages.RemoveRange(imagesToDelete);
+
+        var orderResult = ApplyImageOrder(product, request, newImageKeys);
+        if (orderResult.IsFailure)
+        {
+            // Invalid order after upload — delete the just-uploaded objects so they don't orphan.
+            if (newImageKeys.Count > 0)
+                await ProductImageService.DeleteProductImagesAsync(newImageKeys, cancellationToken);
+            return orderResult;
+        }
+
+        // ── 8. Persist — a single SaveChanges. EF wraps it in an implicit transaction and the execution
+        //       strategy auto-retries it, so no manual transaction is needed (and no change-tracker reset:
+        //       a single-operation retry reuses the same staged changes correctly).
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The DB write failed — delete the just-uploaded objects so they don't orphan, then surface it.
+            if (newImageKeys.Count > 0)
+                await ProductImageService.DeleteProductImagesAsync(newImageKeys, cancellationToken);
+            throw;
+        }
+
+        // ── 9. Committed — now delete the removed images' S3 objects (delete-after-dereference). Best-effort:
+        //       a delete failure only orphans S3 objects (cost only) and must not fail a saved update; such
+        //       failures are surfaced via the StorageDeletionsFailed metric (emitted in ProductImageService).
+        if (imagesToDelete.Count > 0)
+            await ProductImageService.DeleteProductImagesAsync(
+                [.. imagesToDelete.Select(img => img.ImageKey)],
+                cancellationToken
+            );
 
         return Result.Success();
     }
@@ -271,82 +311,30 @@ internal sealed class UpdateProductCommandHandler(
     }
 
     // ── Image management ───────────────────────────────────────────────────────
-    // Processing order is intentional: delete first, then upload, then apply order.
-    // This prevents orphaned S3 files and ensures we never exceed image limits.
+    // S3 side effects are split from the DB transaction: new images upload BEFORE the transaction (via the
+    // shared ProductHandlerHelpers.UploadImagesAsync), removed images' objects are deleted AFTER commit. The
+    // handler orchestrates this; the helpers below are pure building blocks (resolve-to-delete, apply-order).
 
-    private async Task<Result> ProcessImageUpdatesAsync(Product product, UpdateProductCommand request)
+    /// <summary>
+    /// Resolves which existing <see cref="ProductImage"/> rows the request removes: all of them when
+    /// <see cref="UpdateProductCommand.DeleteAllImages"/> is set, otherwise those absent from the requested
+    /// order. Pure — the S3 objects are deleted by the caller after the DB commit.
+    /// </summary>
+    private static List<ProductImage> GetImagesToDelete(Product product, UpdateProductCommand request)
     {
-        var deleteResult = await DeleteRemovedImagesAsync(product, request);
-        if (deleteResult.IsFailure)
-            return deleteResult;
+        if (request.DeleteAllImages)
+            return [.. product.Images];
 
-        var uploadResult = await UploadNewImagesAsync(product.Id, request.NewImages);
-        if (uploadResult.IsFailure)
-            return uploadResult;
+        if (request.ImageOrder is null || request.ImageOrder.Count == 0)
+            return [];
 
-        return ApplyImageOrder(product, request, uploadResult.Value);
-    }
-
-    private async Task<Result> DeleteRemovedImagesAsync(Product product, UpdateProductCommand request)
-    {
-        // No image changes requested — skip.
-        if (!request.DeleteAllImages && (request.ImageOrder is null || request.ImageOrder.Count == 0))
-            return Result.Success();
-
-        var toDelete = request.DeleteAllImages ? [.. product.Images] : GetImagesToDelete(product, request.ImageOrder!);
-
-        return toDelete.Count == 0 ? Result.Success() : await DeleteImagesFromS3AndDbAsync(toDelete);
-    }
-
-    /// <summary>Returns images present on the product but absent from the requested order.</summary>
-    private static List<ProductImage> GetImagesToDelete(Product product, IReadOnlyList<string> imageOrder)
-    {
-        var keepIds = imageOrder
-            .Select(ImageOrderParser.Parse)
+        var keepIds = request
+            .ImageOrder.Select(ImageOrderParser.Parse)
             .Where(r => r.IsSuccess && r.Value.IsExisting)
             .Select(r => r.Value.Id)
             .ToHashSet();
 
         return product.Images.Where(img => !keepIds.Contains(img.Id)).ToList();
-    }
-
-    private async Task<Result> DeleteImagesFromS3AndDbAsync(List<ProductImage> images)
-    {
-        var keys = images.Select(img => img.ImageKey).ToList();
-        var result = await s3ImageService.DeleteProductImagesAsync(keys);
-
-        if (result.IsFailure)
-            return Result.Failure(result.Error);
-
-        if (result.Value.FailedKeys.Count > 0)
-            return Result.Failure(ProductErrors.ImageDeletionPartialFailure(result.Value.FailedKeys.Count, keys.Count));
-
-        context.ProductImages.RemoveRange(images);
-        return Result.Success();
-    }
-
-    private async Task<Result<List<string>>> UploadNewImagesAsync(int productId, IReadOnlyList<IFormFile>? newImages)
-    {
-        if (newImages is null || newImages.Count == 0)
-            return Result.Success(new List<string>());
-
-        var uploadTasks = newImages.Select(async file =>
-        {
-            await using var stream = file.OpenReadStream();
-            return await s3ImageService.UploadProductImageAsync(
-                currentUser.TenantId!.Value,
-                productId,
-                stream,
-                file.FileName
-            );
-        });
-
-        var results = await Task.WhenAll(uploadTasks);
-        var failure = results.FirstOrDefault(r => r.IsFailure);
-
-        return failure is not null
-            ? Result.Failure<List<string>>(failure.Error)
-            : Result.Success(results.Select(r => r.Value).ToList());
     }
 
     /// <summary>
@@ -391,7 +379,7 @@ internal sealed class UpdateProductCommandHandler(
                         ProductId = product.Id,
                         ImageKey = newImageKeys[id],
                         DisplayOrder = displayOrder,
-                        OriginalFileName = request.NewImages![id].FileName,
+                        OriginalFileName = Path.GetFileName(request.NewImages![id].FileName),
                     }
                 );
             }

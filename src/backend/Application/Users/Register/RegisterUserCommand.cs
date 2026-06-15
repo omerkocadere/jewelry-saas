@@ -36,11 +36,18 @@ public sealed class RegisterUserCommandHandler(
         if (await userManager.IsEmailTakenAsync(request.Email, cancellationToken: cancellationToken))
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
 
-        // Use execution strategy to wrap transaction (required with EnableRetryOnFailure)
+        // Retry-on-failure is enabled, so the manual transaction must run through the execution strategy
+        // as a single retriable unit (otherwise EF throws "does not support user-initiated transactions").
+        // All work here is DB-only, so a transient-failure replay is safe.
         var strategy = dbContext.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async () =>
         {
+            // Start each retry attempt from clean state so a transient-failure replay can't double-insert.
+            // Safe here: the email pre-check above is read-only; every entity below is built inside this
+            // delegate (tenant, settings, user, store, subscription).
+            dbContext.ChangeTracker.Clear();
+
             await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
 
             // 1. Create Tenant first

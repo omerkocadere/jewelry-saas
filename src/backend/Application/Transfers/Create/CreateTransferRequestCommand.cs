@@ -89,21 +89,8 @@ internal sealed class CreateTransferRequestCommandHandler(
             .Where(id => id != currentUser.UserId)
             .ToList();
 
-        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-        // 5. Save transfer request — Id is set by EF Core after this call
-        var transferRequest = new TransferRequest
-        {
-            SourceStoreId = sourceStoreId,
-            TargetStoreId = request.TargetStoreId,
-            Status = TransferRequestStatus.Pending,
-            Description = request.Description,
-            Items = [.. productRows.Select(p => new TransferRequestItem { ProductId = p.Id, ProductCode = p.Code })],
-        };
-        dbContext.TransferRequests.Add(transferRequest);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        // 6. Persist notifications with real ReferenceId and Payload.
+        // 5. Build the notification payload up front (pure, no DB) so it can be reused inside the
+        // retriable block and for the post-commit SSE publish.
         // Enrich the payload with human-readable names so the notification bell can render
         // "Source → Target · N ürün · Requester" without any extra client-side lookups.
         // Store names are already in hand — no extra DB round-trip needed.
@@ -119,24 +106,58 @@ internal sealed class CreateTransferRequestCommandHandler(
             ),
             JsonDefaults.Web
         );
-        var notifications = recipientIds
-            .Select(userId => new Notification
+
+        // Retry-on-failure is enabled, so the manual transaction runs through the execution strategy
+        // as a single retriable unit. The block is DB-only; the SSE publish (a non-idempotent side
+        // effect) is deliberately kept OUTSIDE the delegate so a transient-failure replay can't
+        // double-publish notifications.
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        var (transferRequestId, notifications) = await strategy.ExecuteAsync(async () =>
+        {
+            // Start each retry attempt from clean state so a transient-failure replay can't double-insert.
+            // Safe here: the reads above use projections (untracked); transferRequest/notifications are built
+            // inside this delegate, and the SSE publish (a side effect) stays outside it.
+            dbContext.ChangeTracker.Clear();
+
+            await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            // 6. Save transfer request — Id is set by EF Core after this call
+            var transferRequest = new TransferRequest
             {
-                RecipientUserId = userId,
-                Type = NotificationType.TransferRequestCreated,
-                ReferenceId = transferRequest.Id,
-                Payload = payload,
-            })
-            .ToList();
-        dbContext.Notifications.AddRange(notifications);
-        await dbContext.SaveChangesAsync(cancellationToken);
+                SourceStoreId = sourceStoreId,
+                TargetStoreId = request.TargetStoreId,
+                Status = TransferRequestStatus.Pending,
+                Description = request.Description,
+                Items =
+                [
+                    .. productRows.Select(p => new TransferRequestItem { ProductId = p.Id, ProductCode = p.Code }),
+                ],
+            };
+            dbContext.TransferRequests.Add(transferRequest);
+            await dbContext.SaveChangesAsync(cancellationToken);
 
-        await tx.CommitAsync(cancellationToken);
+            // 7. Persist notifications with real ReferenceId and Payload.
+            var created = recipientIds
+                .Select(userId => new Notification
+                {
+                    RecipientUserId = userId,
+                    Type = NotificationType.TransferRequestCreated,
+                    ReferenceId = transferRequest.Id,
+                    Payload = payload,
+                })
+                .ToList();
+            dbContext.Notifications.AddRange(created);
+            await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 7. Publish SSE after commit — DB is consistent
+            await tx.CommitAsync(cancellationToken);
+
+            return (transferRequest.Id, created);
+        });
+
+        // 8. Publish SSE after commit — DB is consistent
         PublishCreatedEvents(notifications, payload);
 
-        return Result.Success(transferRequest.Id);
+        return Result.Success(transferRequestId);
     }
 
     /// <summary>Pushes a real-time "created" event to every recipient over SSE.</summary>

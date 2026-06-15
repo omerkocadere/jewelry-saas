@@ -123,17 +123,19 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 
 `UploadProductImageAsync` returns the key prefix (without `_{size}.webp`) which is stored in `ProductImage.ImageKey`. All URL generation appends the size suffix.
 
-**Upload is a non-transactional side effect — it runs outside the retriable DB write.** Connection-resiliency retry (`EnableRetryOnFailure`) can replay a transactional delegate, and a replay must never re-run the upload. So handlers upload first, then persist the `ProductImage` row in a short DB write; on failure they delete the uploaded key (compensation), because there is no bucket-scanning orphan reconciliation — `OrphanedS3Image` only retries failed **deletes**. `CreateProduct` is two-phase: the product row commits first (productId is then known and stable), then images upload and attach.
+**Upload is a non-transactional side effect — it runs outside the retriable DB write.** Connection-resiliency retry (`EnableRetryOnFailure`) can replay a transactional delegate, and a replay must never re-run the upload. So handlers upload first, then persist the `ProductImage` row in a short DB write; on failure they delete the uploaded key (compensation). There is no bucket-scanning orphan reconciliation — a delete that itself fails only leaves cost-only orphans, surfaced via the `StorageDeletionsFailed` metric (see §5). `CreateProduct` is two-phase: the product row commits first (productId is then known and stable), then images upload and attach.
 
 ---
 
-## 5. Deletion & Orphan Tracking
+## 5. Deletion & Orphan Handling
 
 `DeleteProductImagesAsync` sends one `DeleteObjects` call per chunk of 250 image keys (AWS hard limit: 1000 objects per call; 250 keys × 4 variants = 1000 objects exactly).
 
-**Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the orphaned key is logged and tracked in `OrphanedS3Image` for a background retry sweep (`ImageCleanupOrchestrator`).
+**Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the objects become cost-only orphans (no integrity risk) — counted via the `StorageDeletionsFailed` metric, not actively reclaimed.
 
-**Permanent product deletion:** Hard delete + S3 cleanup via `ImageCleanupOrchestrator`. DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
+**Permanent product deletion:** Hard delete + best-effort S3 cleanup via `ImageCleanupOrchestrator.CleanupAsync`. DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
+
+**Orphan philosophy — accept + observe:** Failed deletes are **rare** (S3 `DeleteObject` is idempotent and the SDK retries transient faults) and **cost-only**. There is deliberately no orphan-tracking table or background retry sweeper (that would be a partial solution anyway — it misses crash/partial-upload orphans). Instead, every failed delete increments the `StorageDeletionsFailed` OpenTelemetry counter, tagged `source` (`product` | `aistudio`), emitted at source in `ProductImageService.DeleteProductImagesAsync` and `AiStudioAssetService.DeleteJobAssetsAsync`. Alert on it (e.g. `increase(kuyumsmart_storage_deletions_failed_total[1h]) > N`); if real orphan accumulation is ever proven, add a periodic bucket↔DB **reconciliation** job (covers all orphan sources) rather than per-failure tracking.
 
 ---
 

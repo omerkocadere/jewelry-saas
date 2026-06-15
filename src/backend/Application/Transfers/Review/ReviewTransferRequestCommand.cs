@@ -23,6 +23,7 @@ public sealed record ReviewTransferRequestCommand(int TransferRequestId, ReviewD
 internal sealed class ReviewTransferRequestCommandHandler(
     IApplicationDbContext dbContext,
     ICurrentUser currentUser,
+    IUserManager userManager,
     INotificationEventBus notificationEventBus
 ) : ICommandHandler<ReviewTransferRequestCommand>
 {
@@ -96,21 +97,35 @@ internal sealed class ReviewTransferRequestCommandHandler(
                 ? NotificationType.TransferRequestApproved
                 : NotificationType.TransferRequestRejected;
 
-        // Skip the notification when the reviewer IS the requester (a TenantAdmin reviewing
-        // their own request) — pinging yourself about your own action is just noise.
-        Notification? notification = null;
-        if (transferRequest.CreatedBy != currentUser.UserId)
-        {
-            notification = new Notification
+        // Recipients = the requester + TenantAdmins + target-store StockOfficers (the same audience
+        // that received TransferRequestCreated). Notifying admins/officers drives their sidebar badge
+        // refresh via the SSE event — without it the badge never decreases for observers who didn't
+        // review themselves. The requester may fall outside that audience (e.g. a source-store
+        // officer), so prepend them explicitly; Distinct() dedups the overlap. Exclude only the
+        // reviewer — pinging yourself about your own action is just noise.
+        var recipientIds = (
+            await userManager.GetTenantAdminsAndTargetStoreOfficersAsync(
+                transferRequest.TargetStoreId,
+                cancellationToken
+            )
+        )
+            .Prepend(transferRequest.CreatedBy!.Value)
+            .Distinct()
+            .Where(id => id != currentUser.UserId)
+            .ToList();
+
+        var notifications = recipientIds
+            .Select(userId => new Notification
             {
                 TenantId = currentUser.TenantId!.Value,
-                RecipientUserId = transferRequest.CreatedBy!.Value,
+                RecipientUserId = userId,
                 ReferenceId = transferRequest.Id,
                 Type = notificationType,
                 Payload = payload,
-            };
-            dbContext.Notifications.Add(notification);
-        }
+            })
+            .ToList();
+
+        dbContext.Notifications.AddRange(notifications);
 
         try
         {
@@ -120,17 +135,17 @@ internal sealed class ReviewTransferRequestCommandHandler(
         {
             // Another operation (Cancel, the opposite decision, or a duplicate) already changed
             // this row's RowVersion. Inform the caller so they can reload and retry.
-            // Detach the orphaned notification so it isn't accidentally persisted by a later
+            // Detach orphaned notifications so they aren't accidentally persisted by a later
             // SaveChangesAsync call on the same scoped DbContext.
-            if (notification is not null)
-                dbContext.Entry(notification).State = EntityState.Detached;
+            foreach (var n in notifications)
+                dbContext.Entry(n).State = EntityState.Detached;
             return Result.Failure(TransferRequestErrors.StatusChanged);
         }
 
         // Publish SSE after commit — DB is consistent at this point.
-        if (notification is not null)
+        foreach (var notification in notifications)
             notificationEventBus.Publish(
-                transferRequest.CreatedBy!.Value,
+                notification.RecipientUserId,
                 new NotificationSseEvent(notification.Id, notificationType, notification.ReferenceId, payload)
             );
 

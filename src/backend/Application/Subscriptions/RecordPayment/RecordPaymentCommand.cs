@@ -84,6 +84,7 @@ public sealed partial class RecordPaymentCommandHandler(
         var payment = new Payment
         {
             TenantId = request.TenantId,
+            Purpose = PaymentPurpose.Subscription,
             Amount = amount,
             PaidAt = now,
             PaymentMethod = request.PaymentMethod,
