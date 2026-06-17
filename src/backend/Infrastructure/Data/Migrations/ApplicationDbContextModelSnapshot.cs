@@ -136,8 +136,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("TenantId", "Status", "ExpiresAt");
 
                     b.ToTable("CreditLots");
@@ -233,8 +231,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("LotId");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("TenantId", "Created");
 
                     b.ToTable("CreditTransactions");
@@ -278,7 +274,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("JobId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "Created");
 
                     b.ToTable("AiStudioAssets");
                 });
@@ -337,8 +333,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PresetId");
-
-                    b.HasIndex("Status");
 
                     b.HasIndex("TenantId");
 
@@ -424,66 +418,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Group", "SortOrder");
 
                     b.ToTable("AiStudioPresets");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Common.OrphanedS3Image", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ErrorCode")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<string>("ImageKey")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<bool>("IsProcessed")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("LastRetryAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("ProductId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RetryCount")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ImageKey");
-
-                    b.HasIndex("IsProcessed")
-                        .HasFilter("IsProcessed = 0");
-
-                    b.HasIndex("ProductId");
-
-                    b.HasIndex("IsProcessed", "RetryCount")
-                        .HasFilter("IsProcessed = 0 AND RetryCount < 5");
-
-                    b.ToTable("OrphanedS3Images");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.ExchangeRates.ExchangeRate", b =>
@@ -644,8 +578,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("StoreId");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Created");
 
@@ -845,8 +777,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("TenantId", "RecipientUserId", "IsRead");
 
                     b.ToTable("Notifications");
@@ -908,8 +838,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SubscriptionPeriodId");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "PaidAt");
 
@@ -1122,8 +1050,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("StoreId");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("TrashedAt");
 
                     b.HasIndex("TenantId", "CategoryId");
@@ -1266,8 +1192,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Name");
 
@@ -1487,8 +1411,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("TenantId");
-
                     b.HasIndex("TenantId", "CategoryId")
                         .IsUnique();
 
@@ -1680,7 +1602,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TargetStoreId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "Created");
 
                     b.HasIndex("TenantId", "SourceStoreId");
 

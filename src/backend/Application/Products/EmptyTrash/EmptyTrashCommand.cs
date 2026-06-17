@@ -1,5 +1,5 @@
-using KuyumSmart.Application.Common.Services;
 using KuyumSmart.Application.Products.BulkPermanentDelete;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.EmptyTrash;
@@ -12,7 +12,7 @@ internal sealed class EmptyTrashCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     ICacheService cacheService,
-    ImageCleanupOrchestrator imageCleanup
+    IProductImageService imageService
 ) : ICommandHandler<EmptyTrashCommand, BulkDeleteResultDto>
 {
     public async Task<Result<BulkDeleteResultDto>> Handle(
@@ -51,22 +51,8 @@ internal sealed class EmptyTrashCommandHandler(
             return Result.Success(new BulkDeleteResultDto(0));
         }
 
-        // Collect ALL image keys before removing images
-        var allImageKeys = products.SelectMany(p => p.Images.Select(i => i.ImageKey)).ToList();
-
-        // Explicitly remove images so EF marks them EntityState.Deleted (hard delete).
-        // Calling product.Images.Clear() would sever the navigation and cause EF to attempt
-        // ClientSetNull on the non-nullable ProductId FK, throwing InvalidOperationException.
-        var allImages = products.SelectMany(p => p.Images).ToList();
-        context.ProductImages.RemoveRange(allImages);
-
-        context.Products.RemoveRange(products);
-
-        // Commit DB transaction FIRST
-        await context.SaveChangesAsync(cancellationToken);
-
-        // Delete images from S3 AFTER successful DB transaction
-        await imageCleanup.DeleteAndQueueFailuresAsync(allImageKeys, "EmptyTrash", cancellationToken);
+        // Destroy products + images (DB first, then object storage). See ProductHandlerHelpers.PurgeProductsAsync.
+        await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
 
         // Always derive the tenant ID to invalidate from the authenticated identity, not the
         // request body, to prevent a TenantAdmin from supplying a foreign TenantId and

@@ -49,38 +49,11 @@ public interface IProductImageService
     );
 
     /// <summary>
-    /// Batch-deletes multiple product images using S3 DeleteObjects API. Returns partial success/failure per image key.
+    /// Best-effort batch delete of product images (each key expands to its stored size variants). Fire-and-forget:
+    /// never throws and returns no result — a failed delete only leaves cost-only orphaned objects, surfaced via the
+    /// <c>StorageDeletionsFailed</c> metric. Use for post-commit / compensation cleanup, not user-facing deletes.
     /// </summary>
     /// <param name="imageKeys">S3 key prefixes without size suffix.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<Result<ImageBatchDeleteResult>> DeleteProductImagesAsync(
-        List<string> imageKeys,
-        CancellationToken cancellationToken = default
-    );
-}
-
-/// <summary>
-/// Outcome of a batch product-image deletion, reported at <b>image</b> granularity (one entry per image key,
-/// not per stored variant). An image counts as deleted only when all of its size variants were removed.
-/// This is the provider-agnostic image-layer view; the underlying object-level outcome is
-/// <see cref="ObjectBatchDeleteResult"/>.
-/// </summary>
-public record ImageBatchDeleteResult
-{
-    /// <summary>Image key prefixes whose every variant was deleted.</summary>
-    public required List<string> SuccessfulKeys { get; init; }
-
-    public required List<ImageDeleteError> FailedKeys { get; init; }
-}
-
-/// <summary>Details of a failed product-image deletion (image granularity).</summary>
-public record ImageDeleteError
-{
-    /// <summary>Image key prefix (without size-variant suffix) that failed to delete.</summary>
-    public required string ImageKey { get; init; }
-
-    /// <summary>Provider error code propagated from the storage port (e.g., "AccessDenied", "InternalError").</summary>
-    public required string ErrorCode { get; init; }
-
-    public required string ErrorMessage { get; init; }
+    Task DeleteProductImagesAsync(List<string> imageKeys, CancellationToken cancellationToken = default);
 }

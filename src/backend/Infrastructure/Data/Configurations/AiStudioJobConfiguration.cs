@@ -1,0 +1,26 @@
+using KuyumSmart.Domain.AiStudio.Studio;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KuyumSmart.Infrastructure.Data.Configurations;
+
+public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
+{
+    public void Configure(EntityTypeBuilder<AiStudioJob> builder)
+    {
+        builder.Property(j => j.SourceImageKey).HasMaxLength(512).IsRequired();
+        builder.Property(j => j.FailureReason).HasMaxLength(1024);
+        builder.Property(j => j.ComposedPrompt).HasMaxLength(2000);
+
+        // No index on Status: jobs are dispatched to the background runner by Id through the durable Hangfire
+        // queue (CreateAiStudioJobCommand enqueues job.Id; the runner reloads by Id), and the runner's own
+        // Status check happens in memory on that loaded row — no query filters by Status. Add a {Status} index
+        // only if a real cross-tenant "scan Queued jobs" sweep is introduced (e.g. an S5 recovery pass).
+
+        // Only the non-default delete behavior is configured; the relationship and its PresetId FK are
+        // discovered by convention. Override the convention default (Cascade, for a required FK) with Restrict
+        // so a preset in use can't be hard-deleted (presets are soft-deactivated via IsActive, never removed).
+        // The Job→Assets relationship is left fully conventional: bidirectional navigations + required JobId FK
+        // already default to Cascade, which is exactly what we want.
+        builder.HasOne(j => j.Preset).WithMany().OnDelete(DeleteBehavior.Restrict);
+    }
+}

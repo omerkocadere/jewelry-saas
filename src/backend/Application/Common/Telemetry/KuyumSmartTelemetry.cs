@@ -84,15 +84,15 @@ public static class KuyumSmartTelemetry
         );
 
         /// <summary>
-        /// Incremented for each stored object that failed to delete (orphaned in object storage). Orphans are
-        /// cost-only (no data-integrity risk) and are NOT actively reclaimed; this counter is the signal to act.
-        /// Tagged by <see cref="Tags.Source"/> ("product" | "aistudio").
+        /// Incremented for each stored object that failed to delete during a batch cleanup (orphaned in object
+        /// storage). Orphans are cost-only (no data-integrity risk) and are NOT actively reclaimed; this counter is
+        /// the signal to act. Emitted once at the storage choke point (<c>S3ObjectStorage.DeleteManyAsync</c>).
         /// Alert on: <c>increase(kuyumsmart_storage_deletions_failed_total[1h]) &gt; N</c>.
         /// </summary>
         public static readonly Counter<int> StorageDeletionsFailed = Meter.CreateCounter<int>(
             name: "kuyumsmart.storage.deletions.failed",
             unit: "{object}",
-            description: "Number of stored objects that failed to delete (orphaned in object storage), tagged by source."
+            description: "Number of stored objects that failed to delete during batch cleanup (orphaned in object storage)."
         );
     }
 
@@ -100,8 +100,5 @@ public static class KuyumSmartTelemetry
     {
         public const string TenantId = "tenant_id";
         public const string SubscriptionStatus = "subscription_status";
-
-        /// <summary>Origin of a storage operation for low-cardinality metric splitting: "product" | "aistudio".</summary>
-        public const string Source = "source";
     }
 }

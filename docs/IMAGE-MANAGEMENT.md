@@ -117,7 +117,7 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 | ----------- | ----------------------------------------------------------------- |
 | `prefix`    | `AWS:S3:ImageKeyPrefix` config (default: `product-images`)        |
 | `tenantId`  | Integer tenant ID                                                 |
-| `productId` | Integer product ID (lets the bucket be browsed per product; `ImageCleanupOrchestrator` parses it back from the key) |
+| `productId` | Integer product ID (lets the bucket be browsed per product) |
 | `imageId`   | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
 | `size`      | `small` \| `medium` \| `large` \| `source`                        |
 
@@ -133,9 +133,9 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 
 **Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the objects become cost-only orphans (no integrity risk) — counted via the `StorageDeletionsFailed` metric, not actively reclaimed.
 
-**Permanent product deletion:** Hard delete + best-effort S3 cleanup via `ImageCleanupOrchestrator.CleanupAsync`. DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
+**Permanent product deletion:** Hard delete + best-effort S3 cleanup via `IProductImageService.DeleteProductImagesAsync` (fire-and-forget). DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
 
-**Orphan philosophy — accept + observe:** Failed deletes are **rare** (S3 `DeleteObject` is idempotent and the SDK retries transient faults) and **cost-only**. There is deliberately no orphan-tracking table or background retry sweeper (that would be a partial solution anyway — it misses crash/partial-upload orphans). Instead, every failed delete increments the `StorageDeletionsFailed` OpenTelemetry counter, tagged `source` (`product` | `aistudio`), emitted at source in `ProductImageService.DeleteProductImagesAsync` and `AiStudioAssetService.DeleteJobAssetsAsync`. Alert on it (e.g. `increase(kuyumsmart_storage_deletions_failed_total[1h]) > N`); if real orphan accumulation is ever proven, add a periodic bucket↔DB **reconciliation** job (covers all orphan sources) rather than per-failure tracking.
+**Orphan philosophy — accept + observe:** Failed deletes are **rare** (S3 `DeleteObject` is idempotent and the SDK retries transient faults) and **cost-only**. There is deliberately no orphan-tracking table or background retry sweeper (that would be a partial solution anyway — it misses crash/partial-upload orphans). All cleanup deletes (`DeleteProductImagesAsync`, `DeleteJobAssetsAsync`) are best-effort/fire-and-forget and funnel through `IObjectStorage.DeleteManyAsync`; that single choke point increments the `StorageDeletionsFailed` OpenTelemetry counter for every failed object, so coverage never depends on each caller. Alert on it (e.g. `increase(kuyumsmart_storage_deletions_failed_total[1h]) > N`); if real orphan accumulation is ever proven, add a periodic bucket↔DB **reconciliation** job (covers all orphan sources) rather than per-failure tracking.
 
 ---
 

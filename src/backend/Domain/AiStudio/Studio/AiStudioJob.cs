@@ -30,7 +30,12 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Number of variations requested (1–4). Also the credit cost (1 credit each).</summary>
     public int VariationCount { get; set; }
 
-    /// <summary>Credits actually consumed for this job; 0 until the <see cref="AiStudioJobStatus.Rendering"/> step.</summary>
+    /// <summary>
+    /// Denormalized display/audit copy of the credits consumed for this job; 0 until the
+    /// <see cref="AiStudioJobStatus.Rendering"/> step. NOT authoritative for refunds — the credit ledger
+    /// (<c>CreditTransaction</c>) is the single source of truth, since this field can lag the ledger if the
+    /// charge commits but its job write does not. Refund logic reads the ledger, not this value.
+    /// </summary>
     public int CreditsCharged { get; set; }
 
     /// <summary>Developer-facing reason set when the job ends <see cref="AiStudioJobStatus.Failed"/>.</summary>
@@ -45,11 +50,9 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// <see cref="AiStudioJobStatus.Queued"/> once its source image has been stored. Called by the create
     /// handler — the only writer before the processor takes over — so a keyless job is never made processable.
     /// </summary>
-    public Result MarkQueued() =>
-        Transition(AiStudioJobStatus.AwaitingSource, AiStudioJobStatus.Queued);
+    public Result MarkQueued() => Transition(AiStudioJobStatus.AwaitingSource, AiStudioJobStatus.Queued);
 
-    public Result StartValidating() =>
-        Transition(AiStudioJobStatus.Queued, AiStudioJobStatus.Validating);
+    public Result StartValidating() => Transition(AiStudioJobStatus.Queued, AiStudioJobStatus.Validating);
 
     public Result StartBackgroundRemoval() =>
         Transition(AiStudioJobStatus.Validating, AiStudioJobStatus.RemovingBackground);

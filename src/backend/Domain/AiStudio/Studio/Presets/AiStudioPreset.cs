@@ -33,7 +33,6 @@ public sealed class AiStudioPreset : BaseAuditableEntity<int>
     public string SceneIntent { get; private set; } = string.Empty;
     public string Lighting { get; private set; } = string.Empty;
     public CropSafety CropSafety { get; private set; }
-    public decimal ConsistencyWeight { get; private set; }
     public string NegativePack { get; private set; } = string.Empty;
     public string BasePrompt { get; private set; } = string.Empty;
 
@@ -51,7 +50,6 @@ public sealed class AiStudioPreset : BaseAuditableEntity<int>
     {
         var preset = new AiStudioPreset { Key = NormalizeKey(key) };
         preset.Apply(displayName, description, group, sortOrder, profile, thumbnailKey);
-        preset.IsActive = true;
         return preset;
     }
 
@@ -85,9 +83,6 @@ public sealed class AiStudioPreset : BaseAuditableEntity<int>
         ArgumentException.ThrowIfNullOrWhiteSpace(profile.NegativePack);
         ArgumentException.ThrowIfNullOrWhiteSpace(profile.BasePrompt);
         ArgumentOutOfRangeException.ThrowIfNegative(sortOrder);
-        ArgumentOutOfRangeException.ThrowIfLessThan(profile.ConsistencyWeight, 0m);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(profile.ConsistencyWeight, 1m);
-
         DisplayName = displayName.Trim();
         Description = description.Trim();
         Group = group;
@@ -95,7 +90,6 @@ public sealed class AiStudioPreset : BaseAuditableEntity<int>
         SceneIntent = profile.SceneIntent.Trim();
         Lighting = profile.Lighting.Trim();
         CropSafety = profile.CropSafety;
-        ConsistencyWeight = profile.ConsistencyWeight;
         NegativePack = profile.NegativePack.Trim();
         BasePrompt = profile.BasePrompt.Trim();
         ThumbnailKey = string.IsNullOrWhiteSpace(thumbnailKey) ? null : thumbnailKey.Trim();

@@ -58,14 +58,12 @@ public static class AiStudioErrors
     public static Error ProviderReturnedNoImage(string step) =>
         Error.Failure("AiStudio.Provider.NoImage", $"The image provider returned no image for '{step}'.");
 
-    // ─── Storage (S3) ─────────────────────────────────────────────────────────
-    // Surfaced in the job's failureReason (developer text) and logs. Carries the underlying S3 detail so a
-    // production storage failure (e.g. AccessDenied vs NoSuchKey) is self-diagnosing without server log access.
-    public static Error StorageFailed(string operation, Exception exception) =>
-        Error.Failure(
-            "AiStudio.Storage.Failed",
-            $"Storage operation '{operation}' failed: {exception.GetType().Name}: {exception.Message}"
-        );
+    // ─── Storage ──────────────────────────────────────────────────────────────
+    // Surfaced in the job's failureReason (developer text). Carries only the operation context (which step +
+    // key failed); the raw SDK exception — which can expose bucket names/ARNs/request IDs — is captured by the
+    // storage adapter's structured logging, not embedded here. Mirrors ImageErrors' no-leak policy.
+    public static Error StorageFailed(string operation) =>
+        Error.Failure("AiStudio.Storage.Failed", $"Storage operation '{operation}' failed.");
 
     // ─── State machine ────────────────────────────────────────────────────────
     public static readonly Error InvalidStateTransition = Error.Problem(

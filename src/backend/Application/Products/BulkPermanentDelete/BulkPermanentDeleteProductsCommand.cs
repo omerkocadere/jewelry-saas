@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Common.Services;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.BulkPermanentDelete;
@@ -12,7 +12,7 @@ public sealed record BulkPermanentDeleteProductsCommand(IReadOnlyList<int> Produ
 internal sealed class BulkPermanentDeleteProductsCommandHandler(
     IApplicationDbContext context,
     ICacheService cacheService,
-    ImageCleanupOrchestrator imageCleanup
+    IProductImageService imageService
 ) : ICommandHandler<BulkPermanentDeleteProductsCommand, BulkDeleteResultDto>
 {
     public async Task<Result<BulkDeleteResultDto>> Handle(
@@ -38,27 +38,8 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
             return Result.Failure<BulkDeleteResultDto>(ProductErrors.BulkPermanentDeleteNotAllInTrash(missingIds));
         }
 
-        // Collect ALL image keys before removing images
-        var allImageKeys = products.SelectMany(p => p.Images.Select(i => i.ImageKey)).ToList();
-
-        // Explicitly remove images so EF marks them EntityState.Deleted (hard delete).
-        // Calling product.Images.Clear() would sever the navigation and cause EF to attempt
-        // ClientSetNull on the non-nullable ProductId FK, throwing InvalidOperationException.
-        var allImages = products.SelectMany(p => p.Images).ToList();
-        context.ProductImages.RemoveRange(allImages);
-
-        // SoftDeleteInterceptor converts this RemoveRange to a soft delete: IsDeleted=true (row stays in DB).
-        context.Products.RemoveRange(products);
-
-        // Commit DB transaction FIRST — if this fails, S3 remains untouched
-        await context.SaveChangesAsync(cancellationToken);
-
-        // Delete images from S3 AFTER successful DB transaction
-        await imageCleanup.DeleteAndQueueFailuresAsync(
-            allImageKeys,
-            $"BulkDelete {products.Count} products",
-            cancellationToken
-        );
+        // Destroy products + images (DB first, then object storage). See ProductHandlerHelpers.PurgeProductsAsync.
+        await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
 
         // Invalidate per-tenant caches using product.TenantId.
         // CacheInvalidationBehaviour cannot be used here because it derives TenantId

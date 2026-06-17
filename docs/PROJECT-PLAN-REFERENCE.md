@@ -641,7 +641,7 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 
 > Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan handling, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
-Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2048px) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Orphan handling is **accept + observe**: a failed S3 delete only leaves cost-only orphans (no integrity risk) and is not actively reclaimed — it is surfaced at source via the `StorageDeletionsFailed` OpenTelemetry counter (tagged `source` = `product`|`aistudio`) for monitoring/alerting. Best-effort post-commit cleanup is centralized in `ImageCleanupOrchestrator` (`CleanupAsync`).
+Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2048px) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Orphan handling is **accept + observe**: a failed S3 delete only leaves cost-only orphans (no integrity risk) and is not actively reclaimed — it is counted once at the storage choke point (`S3ObjectStorage.DeleteManyAsync`) via the `StorageDeletionsFailed` OpenTelemetry counter for monitoring/alerting. Cleanup deletes (`IProductImageService.DeleteProductImagesAsync`, `IAiStudioAssetService.DeleteJobAssetsAsync`) are best-effort/fire-and-forget.
 
 ---
 
@@ -667,7 +667,7 @@ IsDeleted=true (permanent, S3 images cleaned)
 
 - **Delete**: `State=Deleted`, `TrashedAt=now` — `IsDeleted` stays false
 - **Restore**: Within 30 days → `State=Draft`, `TrashedAt` cleared
-- **Permanent delete**: Hard delete + S3 image cleanup via `ImageCleanupOrchestrator`
+- **Permanent delete**: Hard delete + best-effort S3 image cleanup via `IProductImageService.DeleteProductImagesAsync`
 - DB transaction commits first, S3 deletion after — ensures data consistency on failure
 
 ---

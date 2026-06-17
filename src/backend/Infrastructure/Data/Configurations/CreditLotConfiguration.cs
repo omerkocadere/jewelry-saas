@@ -1,0 +1,28 @@
+using KuyumSmart.Domain.AiStudio.Credits;
+using KuyumSmart.Domain.Tenants;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KuyumSmart.Infrastructure.Data.Configurations;
+
+public sealed class CreditLotConfiguration : IEntityTypeConfiguration<CreditLot>
+{
+    public void Configure(EntityTypeBuilder<CreditLot> builder)
+    {
+        builder.Property(l => l.PackageNameSnapshot).HasMaxLength(100).IsRequired();
+        builder.Property(l => l.UnitPriceSnapshot).HasPrecision(18, 2);
+
+        // SQL Server rowversion optimistic-concurrency token — guards FIFO consumption against double-spend.
+        builder.Property(l => l.RowVersion).IsRowVersion();
+
+        // Composite index for the FIFO consumption / balance query:
+        // filter by tenant + active status, order by soonest expiry.
+        builder.HasIndex(l => new
+        {
+            l.TenantId,
+            l.Status,
+            l.ExpiresAt,
+        });
+
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

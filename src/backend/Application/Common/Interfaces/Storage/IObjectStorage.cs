@@ -30,17 +30,20 @@ public interface IObjectStorage
     /// <summary>
     /// Uploads <paramref name="body"/> under <paramref name="key"/> with the given <paramref name="contentType"/>.
     /// The stream is rewound to position 0 before upload, so callers never have to reset it (e.g. when the
-    /// body came from an external producer that left the position mid-stream). Throws on a hard storage fault.
+    /// body came from an external producer that left the position mid-stream).
     /// </summary>
+    /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing bucket) — see the failure-model remarks on this interface.</exception>
     Task PutAsync(string key, Stream body, string contentType, CancellationToken cancellationToken);
 
     /// <summary>
     /// Downloads the object at <paramref name="key"/> into a seekable, caller-owned stream positioned at 0
-    /// (pre-sized from the stored ContentLength to avoid MemoryStream regrowth). Throws on a hard storage fault.
+    /// (pre-sized from the stored ContentLength to avoid MemoryStream regrowth).
     /// </summary>
+    /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing key/bucket) — see the failure-model remarks on this interface.</exception>
     Task<Stream> GetAsync(string key, CancellationToken cancellationToken);
 
-    /// <summary>Deletes a single object. Idempotent — deleting a missing key succeeds. Throws on a hard fault.</summary>
+    /// <summary>Deletes a single object. Idempotent — deleting a missing key succeeds.</summary>
+    /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing bucket) — see the failure-model remarks on this interface. Callers that must react to failure catch and translate it (the Result boundary), e.g. <c>AiStudioAssetService.DeleteAsync</c>.</exception>
     Task DeleteAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>
@@ -48,6 +51,7 @@ public interface IObjectStorage
     /// object limit (S3/R2: 1000). Returns which keys were deleted and which individually failed; a total
     /// request failure (network/auth) throws.
     /// </summary>
+    /// <exception cref="System.Exception">Thrown only on a total request failure. Per-object failures are returned in <see cref="ObjectBatchDeleteResult.Failed"/>, not thrown.</exception>
     Task<ObjectBatchDeleteResult> DeleteManyAsync(
         IReadOnlyCollection<string> keys,
         CancellationToken cancellationToken

@@ -172,4 +172,37 @@ internal static class ProductHandlerHelpers
 
         return Result.Success(results.Select(r => r.Value).ToList());
     }
+
+    /// <summary>
+    /// Permanently purges the given products and their images — shared by the bulk permanent-delete and
+    /// empty-trash handlers, which run the identical destroy sequence and differ only in how they scope
+    /// products and invalidate caches (left to each caller). Order matters: the DB transaction commits
+    /// first, so a failure leaves object storage untouched; S3 deletion runs only after a clean commit.
+    /// Callers must <c>Include(p =&gt; p.Images)</c> so the images are loaded for removal.
+    /// </summary>
+    internal static async Task PurgeProductsAsync(
+        IApplicationDbContext context,
+        IProductImageService imageService,
+        IReadOnlyList<Product> products,
+        CancellationToken ct
+    )
+    {
+        // Collect ALL image keys before removing the images so the storage keys survive the removal.
+        var allImages = products.SelectMany(p => p.Images).ToList();
+        var allImageKeys = allImages.Select(i => i.ImageKey).ToList();
+
+        // Explicitly remove images so EF marks them EntityState.Deleted (hard delete).
+        // Calling product.Images.Clear() would sever the navigation and cause EF to attempt
+        // ClientSetNull on the non-nullable ProductId FK, throwing InvalidOperationException.
+        context.ProductImages.RemoveRange(allImages);
+
+        // SoftDeleteInterceptor converts this RemoveRange to a soft delete: IsDeleted=true (row stays in DB).
+        context.Products.RemoveRange(products);
+
+        // Commit DB transaction FIRST — if this fails, object storage remains untouched.
+        await context.SaveChangesAsync(ct);
+
+        // Delete images from object storage AFTER the successful DB transaction.
+        await imageService.DeleteProductImagesAsync(allImageKeys, ct);
+    }
 }

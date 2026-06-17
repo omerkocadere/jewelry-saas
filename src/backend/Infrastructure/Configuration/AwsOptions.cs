@@ -62,6 +62,17 @@ public class S3Options
     /// </summary>
     [Required]
     public required string ImageKeyPrefix { get; init; }
+
+    /// <summary>
+    /// S3 key prefix for AI Studio generated assets (source + variations).
+    /// Default: "ai-studio". Same character rules as <see cref="ImageKeyPrefix"/>
+    /// (letters, digits, hyphens; no leading/trailing slashes).
+    /// <para>
+    /// Not <c>required</c>: it has a default so existing configuration keeps working.
+    /// Override per environment to isolate data (e.g. "ai-studio-test" for non-production).
+    /// </para>
+    /// </summary>
+    public string AiStudioKeyPrefix { get; init; } = "ai-studio";
 }
 
 /// <summary>
