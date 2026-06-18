@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
 
 namespace KuyumSmart.Infrastructure.Configuration;
 
@@ -78,7 +79,7 @@ public class S3Options
 /// <summary>
 /// CloudFront signed URL configuration for private content delivery.
 /// </summary>
-public class CloudFrontOptions
+public class CloudFrontOptions : IValidatableObject
 {
     /// <summary>
     /// CloudFront distribution domain name (e.g., "d1234abcd.cloudfront.net").
@@ -96,9 +97,50 @@ public class CloudFrontOptions
     /// RSA-2048 private key in PEM format used for URL signing.
     /// Use <c>dotnet user-secrets</c> in development, environment variable in production.
     /// Example env var: <c>AWS__CloudFront__PrivateKeyPem</c>
-    /// Required when <see cref="DomainName"/> or <see cref="KeyPairId"/> are set —
-    /// the signing service throws <see cref="InvalidOperationException"/> on partial config.
-    /// When the entire <see cref="CloudFrontOptions"/> section is absent, the service falls back to direct S3 URLs.
+    /// Required whenever this <see cref="CloudFrontOptions"/> section is configured — validated, along with
+    /// PEM well-formedness, at application startup (see <see cref="Validate"/>).
+    /// When the entire section is absent, <see cref="ICloudFrontSigningService"/> falls back to direct S3 URLs.
     /// </summary>
     public string? PrivateKeyPem { get; init; }
+
+    /// <summary>
+    /// Enforces that <see cref="PrivateKeyPem"/> is present and a well-formed PEM-encoded RSA key whenever this
+    /// section is bound. Runs as part of <c>ValidateOnStart()</c>, so misconfiguration fails at app startup
+    /// rather than on the first signed-URL request.
+    /// </summary>
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (string.IsNullOrWhiteSpace(PrivateKeyPem))
+        {
+            yield return new ValidationResult(
+                "AWS:CloudFront:PrivateKeyPem is required when the CloudFront section is configured. "
+                    + "Set it via the .env file (development) or environment variable (production).",
+                [nameof(PrivateKeyPem)]
+            );
+            yield break;
+        }
+
+        var pemError = TryGetPemError(PrivateKeyPem);
+        if (pemError is not null)
+            yield return new ValidationResult(
+                $"AWS:CloudFront:PrivateKeyPem is not a valid PEM-encoded RSA private key: {pemError}",
+                [nameof(PrivateKeyPem)]
+            );
+    }
+
+    private static string? TryGetPemError(string privateKeyPem)
+    {
+        try
+        {
+            // Normalize literal \n sequences produced by Azure App Service / environment variables
+            // where a multi-line value is stored as the two-char sequence backslash+n.
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(privateKeyPem.Replace("\\n", "\n").AsSpan());
+            return null;
+        }
+        catch (CryptographicException ex)
+        {
+            return ex.Message;
+        }
+    }
 }

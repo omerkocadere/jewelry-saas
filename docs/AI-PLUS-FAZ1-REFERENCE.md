@@ -4,7 +4,7 @@
 > Strateji/vizyon için: [KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md](KUYUMSMART-AI-PLUS-STRATEJI-VE-URUN-VIZYONU.md).
 > Master roadmap (dilim planı): `.claude/plans/dostum-faz-1-i-in-moonlit-waffle.md`.
 
-**Son güncelleme:** 2026-06-13 · **Hedef:** .NET 10 / C# 14 / Angular 22 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil. Görsel depolama `Infrastructure/Services/Images/` paylaşılan çekirdeğine (ImageDecoder/WebpEncoding) refactor edildi; source kalitesi product ile Q90'da birleştirildi; frontend WebP ön-sıkıştırma eklendi. Render hata yolu sertleştirildi: defter-otoriteli idempotent iade (`RefundConsumedAsync`), consume sonrası job re-fetch (detach koruması) ve `Failed`'da best-effort S3 prefix temizliği.
+**Son güncelleme:** 2026-06-17 · **Hedef:** .NET 10 / C# 14 / Angular 22 · **Durum:** Faz 1 (AI Studio MVP) backend + frontend **tamamlandı** — Hangfire orchestration ve gerçek fal.ai sağlayıcı dahil. Görsel depolama `Infrastructure/Services/Images/` paylaşılan çekirdeğine (ImageDecoder/WebpEncoding) refactor edildi; source kalitesi product ile Q90'da birleştirildi; frontend WebP ön-sıkıştırma eklendi. Render hata yolu sertleştirildi: defter-otoriteli idempotent iade (`RefundConsumedAsync`), consume sonrası job re-fetch (detach koruması) ve `Failed`'da best-effort S3 prefix temizliği. Cüzdan ve sweeper concurrency sertleştirmesi: `RefundAsync`'in lot-mint dalı `CreditTransaction.Lot` navigasyonuyla tek `SaveChangesAsync`'e indirildi; `CreditExpirySweeper` artık bounded concurrency-retry + `[DisableConcurrentExecution]` ile korunuyor.
 
 ---
 
@@ -86,7 +86,7 @@ AI Studio erişimi **iki bağımsız eksenin** kesişimidir:
 Render hattının kullandığı seam ([Infrastructure/Services/AiStudio/CreditWalletService.cs](../src/backend/Infrastructure/Services/AiStudio/CreditWalletService.cs)):
 
 - `ConsumeAsync(tenantId, amount, reference, ct)` — **FIFO**: en erken `ExpiresAt` lot'tan başlayarak düşer; gerekirse birden çok lota yayılır; her dokunulan lot için bir ledger kaydı; tek `SaveChangesAsync` (atomik). `DbUpdateConcurrencyException` → bounded retry (reload). Yetersiz bakiye → `Credit.Consume.InsufficientBalance`.
-- `RefundAsync(tenantId, amount, reference, ct)` — sabit miktar iade; ledger'a `Refund` hareketi (hâlâ kullanılabilen lota geri, yoksa yeni refund lot mint eder).
+- `RefundAsync(tenantId, amount, reference, ct)` — sabit miktar iade; ledger'a `Refund` hareketi (hâlâ kullanılabilen lota geri, yoksa yeni refund lot mint eder — `CreditTransaction.Lot` navigasyonu sayesinde mint+ledger tek `SaveChangesAsync` ile, ekstra transaction'a gerek yok).
 - `RefundConsumedAsync(tenantId, consumeReference, refundReference, ct)` — **defter-otoriteli, idempotent iade.** `consumeReference` altındaki tüketimi `refundReference` altında önceden yapılmış iadelere karşı netler (signed `Amount` toplamı) ve yalnızca kalan borcu iade eder. Render hata yolu bunu kullanır: çağıran tarafça tutulan bir miktara (`CreditsCharged`) güvenmez — o alan defterden lag'leyebilir — ve iki kez çağrılsa net 0 olur, çift iade etmez.
 - `GetBalanceAsync(tenantId, ct)` — toplam kalan kredi + en yakın expiry (`CreditBalanceDto`).
 
@@ -94,7 +94,7 @@ Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli.
 
 ### Expiry sweep — `CreditExpirySweeper` (Hangfire recurring job)
 
-`ICreditExpirySweeper` → `CreditExpirySweeper`: `IgnoreQueryFilters()` ile tüm tenant'larda `Status==Active && ExpiresAt<now` lot'larını bulur, `Expire()` (kalan krediler için `Expiry` ledger kaydı), `Status=Expired`. **Hangfire recurring job** olarak çalışır (`Cron.Daily`, kayıt `Program.cs` → `UseAiStudioBackgroundJobs`) — eski per-instance `BackgroundService` yerine, böylece çoklu-instance'ta tek worker süpürür (çift `Expiry` kaydı riski kapanır). Açılışta bir kez de fire-and-forget tetiklenir (down iken lapse olan lot'ları yakalar). Sweep idempotent → Hangfire retry çift-forfeit yapamaz.
+`ICreditExpirySweeper` → `CreditExpirySweeper`: `IgnoreQueryFilters()` ile tüm tenant'larda `Status==Active && ExpiresAt<now` lot'larını bulur, `Expire()` (kalan krediler için `Expiry` ledger kaydı), `Status=Expired`. **Hangfire recurring job** olarak çalışır (`Cron.Daily`, kayıt `Program.cs` → `UseAiStudioBackgroundJobs`) — eski per-instance `BackgroundService` yerine, böylece çoklu-instance'ta tek worker süpürür (çift `Expiry` kaydı riski kapanır). Açılışta bir kez de fire-and-forget tetiklenir (down iken lapse olan lot'ları yakalar); `[DisableConcurrentExecution]` bu açılış-tetikli koşunun bir recurring run'la (veya başka bir instance'ın koşusuyla) çakışmasını engeller. `SweepAsync` artık `CreditWalletService.RetryOnConcurrencyAsync` ile aynı tehlikeye (eşzamanlı `ConsumeAsync`/`RefundAsync` lot'un rowversion'ını değiştirir) karşı bounded retry (3 deneme, `ChangeTracker.Clear()`) yapıyor; retry tükenirse `CreditExpirySweepConcurrencyException` fırlatıp run'ı Hangfire dashboard'da failed olarak işaretliyor (sessizce atlamıyor). Sweep idempotent → Hangfire retry çift-forfeit yapamaz.
 
 ### Endpoint'ler — `/api/ai-studio/credits` ([AiStudioCredits.cs](../src/backend/Api/Endpoints/AiStudioCredits.cs))
 

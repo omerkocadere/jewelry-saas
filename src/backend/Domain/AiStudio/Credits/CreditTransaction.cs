@@ -13,6 +13,13 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The lot this movement applied to. Null only for movements not bound to a specific lot.</summary>
     public int? LotId { get; private set; }
 
+    /// <summary>
+    /// Navigation paired with <see cref="LotId"/>. Set (instead of <see cref="LotId"/> directly) when the lot
+    /// is being inserted in the same <c>SaveChanges</c> call — EF resolves the FK from the tracked relationship
+    /// once the lot's IDENTITY id is assigned, so the two rows can be written in one round-trip.
+    /// </summary>
+    public CreditLot? Lot { get; private set; }
+
     public CreditTransactionType Type { get; private set; }
 
     /// <summary>Signed credit delta: positive for grants (purchase, refund, promo), negative for consumption/expiry.</summary>
@@ -25,9 +32,15 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
 
     private CreditTransaction() { }
 
+    /// <summary>
+    /// <paramref name="lot"/> is bound via navigation rather than <see cref="LotId"/> directly — this works
+    /// identically whether the lot is already persisted (FK resolved immediately) or being inserted in the
+    /// same <c>SaveChanges</c> call (EF resolves the FK from the tracked relationship once the lot's IDENTITY
+    /// id is assigned). Pass <c>null</c> only for a movement not bound to any lot.
+    /// </summary>
     public static CreditTransaction Create(
         int tenantId,
-        int? lotId,
+        CreditLot? lot,
         CreditTransactionType type,
         int amount,
         string? reference = null,
@@ -41,7 +54,7 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
         return new CreditTransaction
         {
             TenantId = tenantId,
-            LotId = lotId,
+            Lot = lot,
             Type = type,
             Amount = amount,
             Reference = reference,

@@ -59,7 +59,7 @@ public sealed partial class CreditWalletService(
 
                     remaining -= taken;
                     dbContext.CreditTransactions.Add(
-                        CreditTransaction.Create(tenantId, lot.Id, CreditTransactionType.Consumption, -taken, reference)
+                        CreditTransaction.Create(tenantId, lot, CreditTransactionType.Consumption, -taken, reference)
                     );
                 }
 
@@ -91,32 +91,21 @@ public sealed partial class CreditWalletService(
 
                 if (lot is null)
                 {
-                    // No usable lot remains — mint a fresh refund lot.
-                    // Two saves are required: the lot's IDENTITY Id is not populated until the first SaveChanges,
-                    // and the transaction record needs that Id. Both are wrapped in a transaction to prevent a
-                    // partial write (lot committed, transaction record missing) on failure between the two saves.
+                    // No usable lot remains — mint a fresh refund lot. The ledger entry binds to it via
+                    // navigation (CreditTransaction.Create(tenantId, lot, ...)), so EF resolves the FK from
+                    // the tracked relationship in a single SaveChanges — no explicit transaction needed.
                     var refundLot = CreditLot.CreateRefundLot(tenantId, amount, now);
                     dbContext.CreditLots.Add(refundLot);
-
-                    await using var tx = await dbContext.BeginTransactionAsync(ct);
-                    await dbContext.SaveChangesAsync(ct); // assigns refundLot.Id for the ledger entry
                     dbContext.CreditTransactions.Add(
-                        CreditTransaction.Create(
-                            tenantId,
-                            refundLot.Id,
-                            CreditTransactionType.Refund,
-                            amount,
-                            reference
-                        )
+                        CreditTransaction.Create(tenantId, refundLot, CreditTransactionType.Refund, amount, reference)
                     );
                     await dbContext.SaveChangesAsync(ct);
-                    await tx.CommitAsync(ct);
                     return Result.Success();
                 }
 
                 lot.Refund(amount);
                 dbContext.CreditTransactions.Add(
-                    CreditTransaction.Create(tenantId, lot.Id, CreditTransactionType.Refund, amount, reference)
+                    CreditTransaction.Create(tenantId, lot, CreditTransactionType.Refund, amount, reference)
                 );
                 await dbContext.SaveChangesAsync(ct);
                 return Result.Success();

@@ -1,5 +1,6 @@
 using Amazon.S3;
 using Amazon.S3.Model;
+using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Infrastructure.Configuration;
 
 namespace KuyumSmart.Infrastructure.Services.Storage;
@@ -93,6 +94,11 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
                 })
             );
         }
+
+        // Single choke point for every batch delete (product images, AI Studio assets) — count failed deletes
+        // (cost-only orphaned objects) here so observability never depends on each caller remembering to.
+        if (failed.Count != 0)
+            KuyumSmartTelemetry.Metrics.StorageDeletionsFailed.Add(failed.Count);
 
         return new ObjectBatchDeleteResult { Deleted = deleted, Failed = failed };
     }

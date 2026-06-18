@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 15, 2026
+**Last Updated**: June 17, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -262,6 +262,18 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 | `ICacheableQuery`    | Marks queries for caching (provides CacheKey, Tags, Expiration) |
 | `ICacheInvalidating` | Marks commands that invalidate cache tags                       |
 | `ITenantScoped`      | Auto-validates tenant context in pipeline                       |
+
+### Multi-Step Atomic Writes
+
+When a handler needs more than one `SaveChanges` to commit as a unit (e.g. an aggregate root plus a dependent
+that needs the root's IDENTITY id), use `dbContext.ExecuteInTransactionAsync<T>(...)` from
+[`DbContextTransactionExtensions`](../src/backend/Application/Common/Extensions/DbContextTransactionExtensions.cs)
+instead of hand-rolling `CreateExecutionStrategy()` + `BeginTransactionAsync`. It wraps the manual transaction in
+the SqlServer execution strategy (required since EF rejects a user-initiated transaction that isn't retry-aware),
+clears the change tracker before each retry attempt, and commits only when the delegate returns a successful
+`Result<T>` — a failure path inside the delegate rolls back via disposal instead of persisting a partial write.
+Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCommand`, `StartQrScanCommand`,
+`CreateCreditPurchaseCommand`.
 
 ### Product Handlers
 

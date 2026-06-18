@@ -173,9 +173,6 @@ public static class LabelDocumentFactory
 
     private static string FormatPurity(Karat purity) => purity.GetDisplayString();
 
-    private static string Truncate(string? value, int maxLength) =>
-        string.IsNullOrEmpty(value) ? string.Empty : value[..Math.Min(value.Length, maxLength)];
-
     // ─── Documents ────────────────────────────────────────────────────────
 
     /// <summary>
@@ -345,7 +342,7 @@ public static class LabelDocumentFactory
                             .RotateLeft()
                             .AlignCenter()
                             .AlignTop()
-                            .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                            .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
                             .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                     });
 
@@ -356,11 +353,11 @@ public static class LabelDocumentFactory
                     .Column(col =>
                     {
                         col.Item()
-                            .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                            .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
                             .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
 
                         col.Item()
-                            .Text(Truncate(product.Code, Typography.MaxCodeLength))
+                            .Text(product.Code.Truncate(Typography.MaxCodeLength))
                             .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
 
                         if (product is { Purity: { } flagPurity, GrossWeight: decimal flagWeight })
@@ -409,7 +406,7 @@ public static class LabelDocumentFactory
                                     .RotateLeft()
                                     .AlignCenter()
                                     .AlignTop()
-                                    .Text(Truncate(product.Store?.Name, Typography.MaxCodeLength))
+                                    .Text((product.Store?.Name).Truncate(Typography.MaxCodeLength))
                                     .Style(BaseStyle.FontSize(Typography.DetailsFontSize));
                             });
 
@@ -422,7 +419,7 @@ public static class LabelDocumentFactory
                             {
                                 lower
                                     .Item()
-                                    .Text(Truncate(product.Code, Typography.MaxCodeLength))
+                                    .Text(product.Code.Truncate(Typography.MaxCodeLength))
                                     .Style(BaseStyle.FontSize(Typography.ProductCodeFontSize).Bold());
 
                                 if (product is { Purity: { } rfidPurity, GrossWeight: decimal rfidWeight })

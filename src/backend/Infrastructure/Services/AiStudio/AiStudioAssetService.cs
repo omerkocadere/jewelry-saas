@@ -29,6 +29,11 @@ public sealed partial class AiStudioAssetService(
     /// <summary>External-download presigned URL TTL: ample for a render job, single-use from the caller's view.</summary>
     private static readonly TimeSpan ExternalDownloadTtl = TimeSpan.FromMinutes(15);
 
+    private const string SourceFileName = "source.webp";
+    private const string WebpContentType = "image/webp";
+
+    private static string VariationFileName(int variationIndex) => $"{variationIndex}.webp";
+
     private string JobPrefix(int tenantId, int jobId) => $"{aws.S3.AiStudioKeyPrefix}/{tenantId}/{jobId}";
 
     public async Task<Result<string>> UploadSourceAsync(
@@ -58,7 +63,7 @@ public sealed partial class AiStudioAssetService(
                 cancellationToken
             );
 
-            var key = $"{JobPrefix(tenantId, jobId)}/source.webp";
+            var key = $"{JobPrefix(tenantId, jobId)}/{SourceFileName}";
             var put = await PutAsync(key, ms, cancellationToken);
             return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
         }
@@ -77,7 +82,7 @@ public sealed partial class AiStudioAssetService(
         CancellationToken cancellationToken
     )
     {
-        var key = $"{JobPrefix(tenantId, jobId)}/{variationIndex}.webp";
+        var key = $"{JobPrefix(tenantId, jobId)}/{VariationFileName(variationIndex)}";
         var put = await PutAsync(key, webp, cancellationToken);
         return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
     }
@@ -158,9 +163,9 @@ public sealed partial class AiStudioAssetService(
         // Every object the job could have written: the source plus one key per requested variation. Listing the
         // bucket is unnecessary — keys are deterministic and DeleteManyAsync treats absent keys as deleted, so
         // enumerating candidates covers a partial upload without knowing which indices actually landed.
-        var keys = new List<string>(variationCount + 1) { $"{prefix}/source.webp" };
+        var keys = new List<string>(variationCount + 1) { $"{prefix}/{SourceFileName}" };
         for (var i = 0; i < variationCount; i++)
-            keys.Add($"{prefix}/{i}.webp");
+            keys.Add($"{prefix}/{VariationFileName(i)}");
 
         try
         {
@@ -171,7 +176,8 @@ public sealed partial class AiStudioAssetService(
         catch (Exception ex)
         {
             // Best-effort: a failed cleanup must never propagate and block the job's failure write. The objects
-            // become orphaned storage (cost only, no integrity risk) for a future reconciliation pass.
+            // become orphaned storage (cost only, no integrity risk); the StorageDeletionsFailed metric (emitted
+            // in S3ObjectStorage.DeleteManyAsync) surfaces them.
             LogStorageFailed(ex, $"job-cleanup:{prefix}", jobId);
         }
     }
@@ -192,7 +198,7 @@ public sealed partial class AiStudioAssetService(
         {
             // PutAsync rewinds the body internally — the variation path feeds an external provider stream
             // whose position is not guaranteed (source/resize streams are already at 0, so it's a no-op there).
-            await storage.PutAsync(key, body, "image/webp", cancellationToken);
+            await storage.PutAsync(key, body, WebpContentType, cancellationToken);
             return Result.Success();
         }
         catch (Exception ex)
