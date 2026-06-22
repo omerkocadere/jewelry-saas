@@ -34,13 +34,6 @@ public static class CreditErrors
         "A payment with this transaction reference already exists."
     );
 
-    // ─── Package management ───────────────────────────────────────────────────
-    public static Error PackageNotFoundById(int id) =>
-        Error.NotFound("Credit.Package.NotFound", "Credit package with ID {0} was not found.", id);
-
-    public static Error DuplicatePackageName(string name) =>
-        Error.Conflict("Credit.Package.DuplicateName", "A credit package named '{0}' already exists.", name);
-
     // ─── Authorization ────────────────────────────────────────────────────────
 
     public static readonly Error AccessDenied = Error.Forbidden(

@@ -35,7 +35,7 @@ internal static class AiStudioServiceExtensions
         }
         else
         {
-            services.AddScoped<IAiImageProvider, StubAiImageProvider>();
+            services.AddHttpClient<IAiImageProvider, StubAiImageProvider>();
         }
 
         services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();

@@ -9,15 +9,15 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// Dev/staging placeholder. Background removal is a no-op (returns the source unchanged);
 /// each variation applies a distinct hue shift so outputs are visually distinguishable.
 /// Replaced by FalAiImageProvider via config — no caller changes needed.
+/// Registered as a typed client, so it receives a factory-managed, pooled <see cref="HttpClient"/>.
 /// </summary>
-public sealed class StubAiImageProvider(IHttpClientFactory httpClientFactory) : IAiImageProvider
+public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvider
 {
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
         // Dummy: download and return as-is — no actual background removal.
-        using var client = httpClientFactory.CreateClient();
         var ms = new MemoryStream();
-        await using var network = await client.GetStreamAsync(imageUrl, cancellationToken);
+        await using var network = await httpClient.GetStreamAsync(imageUrl, cancellationToken);
         await network.CopyToAsync(ms, cancellationToken);
         ms.Position = 0;
         return Result.Success<Stream>(ms);

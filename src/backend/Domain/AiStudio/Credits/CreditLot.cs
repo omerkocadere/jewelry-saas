@@ -112,10 +112,6 @@ public sealed class CreditLot : BaseAuditableEntity<int>, ITenantEntity
         return forfeited;
     }
 
-    /// <summary>True when the lot can still be consumed at <paramref name="now"/>.</summary>
-    public bool IsUsable(DateTimeOffset now) =>
-        Status == CreditLotStatus.Active && RemainingCredits > 0 && ExpiresAt > now;
-
     /// <summary>Days a minted refund lot stays usable. Mirrors the default credit-package validity (1 year).</summary>
     private const int RefundValidityDays = 365;
 
