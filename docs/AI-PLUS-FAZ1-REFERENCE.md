@@ -190,7 +190,7 @@ Hata yönetimi: `FailJobAsync` **taze scoped DbContext** ile reload eder (yarı-
 
 ### Asset — `AiStudioAsset` ([dosya](../src/backend/Domain/AiStudio/Studio/AiStudioAsset.cs))
 
-`ITenantEntity`. `JobId`, `AssetKey` (tam S3 key), `VariationIndex`. Tenant kütüphanesinin satırı.
+`ITenantEntity`. `JobId`, `AssetKey` (tam S3 key), `VariationNumber` (1-based, 1..N — S3 key/dosya adı ve kullanıcıya gösterilen sıra). Tenant kütüphanesinin satırı.
 
 ---
 

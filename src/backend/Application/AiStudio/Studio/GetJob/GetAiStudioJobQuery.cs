@@ -26,8 +26,8 @@ internal sealed class GetAiStudioJobQueryHandler(IApplicationDbContext dbContext
                 Status = j.Status,
                 FailureReason = j.FailureReason,
                 Assets = j
-                    .Assets.OrderBy(a => a.VariationIndex)
-                    .Select(a => new AiStudioAssetDto { VariationIndex = a.VariationIndex, Url = a.AssetKey })
+                    .Assets.OrderBy(a => a.VariationNumber)
+                    .Select(a => new AiStudioAssetDto { VariationNumber = a.VariationNumber, Url = a.AssetKey })
                     .ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken);

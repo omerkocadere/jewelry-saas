@@ -32,7 +32,7 @@ public sealed partial class AiStudioAssetService(
     private const string SourceFileName = "source.webp";
     private const string WebpContentType = "image/webp";
 
-    private static string VariationFileName(int variationIndex) => $"{variationIndex}.webp";
+    private static string VariationFileName(int variationNumber) => $"{variationNumber}.webp";
 
     private string JobPrefix(int tenantId, int jobId) => $"{aws.S3.AiStudioKeyPrefix}/{tenantId}/{jobId}";
 
@@ -77,12 +77,12 @@ public sealed partial class AiStudioAssetService(
     public async Task<Result<string>> UploadVariationAsync(
         int tenantId,
         int jobId,
-        int variationIndex,
+        int variationNumber,
         Stream webp,
         CancellationToken cancellationToken
     )
     {
-        var key = $"{JobPrefix(tenantId, jobId)}/{VariationFileName(variationIndex)}";
+        var key = $"{JobPrefix(tenantId, jobId)}/{VariationFileName(variationNumber)}";
         var put = await PutAsync(key, webp, cancellationToken);
         return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
     }
@@ -162,10 +162,11 @@ public sealed partial class AiStudioAssetService(
 
         // Every object the job could have written: the source plus one key per requested variation. Listing the
         // bucket is unnecessary — keys are deterministic and DeleteManyAsync treats absent keys as deleted, so
-        // enumerating candidates covers a partial upload without knowing which indices actually landed.
+        // enumerating candidates covers a partial upload without knowing which numbers actually landed.
+        // Variations are numbered 1..N (see AiStudioAsset.VariationNumber), so candidate keys are 1.webp..N.webp.
         var keys = new List<string>(variationCount + 1) { $"{prefix}/{SourceFileName}" };
-        for (var i = 0; i < variationCount; i++)
-            keys.Add($"{prefix}/{VariationFileName(i)}");
+        for (var number = 1; number <= variationCount; number++)
+            keys.Add($"{prefix}/{VariationFileName(number)}");
 
         try
         {

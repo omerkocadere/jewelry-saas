@@ -13,11 +13,11 @@ public interface IAiStudioAssetService
     /// </summary>
     Task<Result<string>> UploadSourceAsync(int tenantId, int jobId, Stream source, CancellationToken cancellationToken);
 
-    /// <summary>Stores one variation WebP at the job's variation key. Returns its S3 key.</summary>
+    /// <summary>Stores one variation WebP at the job's variation key (1-based number). Returns its S3 key.</summary>
     Task<Result<string>> UploadVariationAsync(
         int tenantId,
         int jobId,
-        int variationIndex,
+        int variationNumber,
         Stream webp,
         CancellationToken cancellationToken
     );

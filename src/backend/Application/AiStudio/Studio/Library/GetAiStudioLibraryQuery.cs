@@ -34,7 +34,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbCon
             {
                 Id = a.Id,
                 JobId = a.JobId,
-                VariationIndex = a.VariationIndex,
+                VariationNumber = a.VariationNumber,
                 Url = a.AssetKey,
             })
             .PageByAsync(request);

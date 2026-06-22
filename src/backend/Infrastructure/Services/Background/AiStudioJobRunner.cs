@@ -163,14 +163,18 @@ public sealed partial class AiStudioJobRunner(
                 disposeFromIndex = i + 1; // this stream is now owned by the inner finally below
                 try
                 {
+                    // Variations are numbered 1..N for the user; the loop index is converted to that ordinal
+                    // exactly once, here at the producer, so every downstream consumer (S3 key, DB row,
+                    // filename, frontend) reads the value verbatim with no further +1 adjustment.
+                    var variationNumber = i + 1;
                     var upload = await assets.UploadVariationAsync(
                         trackedJob.TenantId,
                         trackedJob.Id,
-                        i,
+                        variationNumber,
                         webp,
                         cancellationToken
                     );
-                    EnsureSuccess(upload, $"upload-variation[{i}]");
+                    EnsureSuccess(upload, $"upload-variation[{variationNumber}]");
 
                     dbContext.AiStudioAssets.Add(
                         new AiStudioAsset
@@ -178,7 +182,7 @@ public sealed partial class AiStudioJobRunner(
                             TenantId = trackedJob.TenantId,
                             JobId = trackedJob.Id,
                             AssetKey = upload.Value,
-                            VariationIndex = i,
+                            VariationNumber = variationNumber,
                         }
                     );
                 }

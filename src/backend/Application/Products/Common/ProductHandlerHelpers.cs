@@ -163,9 +163,11 @@ internal static class ProductHandlerHelpers
         if (failure is not null)
         {
             // Some uploads may have succeeded before another failed — delete those so they don't orphan.
+            // CancellationToken.None: the failure may itself be a cancellation, and this compensation must
+            // still run rather than abort on the same cancelled token (which would leave the objects orphaned).
             var orphanKeys = results.Where(r => r.IsSuccess).Select(r => r.Value).ToList();
             if (orphanKeys.Count > 0)
-                await imageService.DeleteProductImagesAsync(orphanKeys, ct);
+                await imageService.DeleteProductImagesAsync(orphanKeys, CancellationToken.None);
 
             return Result.Failure<List<string>>(failure.Error);
         }
@@ -202,7 +204,8 @@ internal static class ProductHandlerHelpers
         // Commit DB transaction FIRST — if this fails, object storage remains untouched.
         await context.SaveChangesAsync(ct);
 
-        // Delete images from object storage AFTER the successful DB transaction.
-        await imageService.DeleteProductImagesAsync(allImageKeys, ct);
+        // Delete images from object storage AFTER the successful DB transaction. CancellationToken.None: the
+        // commit already succeeded, so a cancellation now must not skip cleanup and orphan the just-purged keys.
+        await imageService.DeleteProductImagesAsync(allImageKeys, CancellationToken.None);
     }
 }

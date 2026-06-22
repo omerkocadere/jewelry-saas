@@ -267,7 +267,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<int>("VariationIndex")
+                    b.Property<int>("VariationNumber")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -1911,7 +1911,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditTransaction", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.AiStudio.Credits.CreditLot", null)
+                    b.HasOne("KuyumSmart.Domain.AiStudio.Credits.CreditLot", "Lot")
                         .WithMany()
                         .HasForeignKey("LotId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -1921,6 +1921,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Lot");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.AiStudioAsset", b =>

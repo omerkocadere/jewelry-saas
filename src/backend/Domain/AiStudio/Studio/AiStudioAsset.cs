@@ -14,8 +14,9 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Full S3 object key of the stored variation (e.g. <c>ai-studio/5/123/2.webp</c>).</summary>
     public string AssetKey { get; set; } = string.Empty;
 
-    /// <summary>1-based position within the job's variation set.</summary>
-    public int VariationIndex { get; set; }
+    /// <summary>1-based ordinal of this variation within its job (1..N). Surfaced verbatim to the user
+    /// ("Variation 1, 2, …") and embedded in the variation's S3 key and download filename.</summary>
+    public int VariationNumber { get; set; }
 
     public AiStudioJob? Job { get; set; }
 }
