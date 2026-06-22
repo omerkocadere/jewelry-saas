@@ -17,7 +17,7 @@ public enum AiImageProviderKind
 /// <see cref="AiImageProviderKind.Stub"/> is the default so the system runs unchanged until a key is set
 /// and the provider flipped to <see cref="AiImageProviderKind.FalAi"/>.
 /// </summary>
-public sealed class AiStudioOptions
+public sealed class AiStudioOptions : IValidatableObject
 {
     public const string SectionName = "AiStudio";
 
@@ -25,6 +25,22 @@ public sealed class AiStudioOptions
 
     [ValidateObjectMembers]
     public FalAiOptions FalAi { get; init; } = new();
+
+    /// <summary>
+    /// Enforces that <see cref="FalAiOptions.ApiKey"/> is set whenever <see cref="Provider"/> is
+    /// <see cref="AiImageProviderKind.FalAi"/>. Runs as part of <c>ValidateOnStart()</c>
+    /// (see <see cref="Configuration.OptionsServiceExtensions"/>), so misconfiguration fails at
+    /// app startup rather than on the first render request.
+    /// </summary>
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Provider == AiImageProviderKind.FalAi && string.IsNullOrWhiteSpace(FalAi.ApiKey))
+            yield return new ValidationResult(
+                "AiStudio:Provider is FalAi but AiStudio:FalAi:ApiKey is not set. "
+                    + "Set it via 'dotnet user-secrets' (development) or an environment variable (production).",
+                [$"{nameof(FalAi)}.{nameof(FalAiOptions.ApiKey)}"]
+            );
+    }
 }
 
 /// <summary>

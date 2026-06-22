@@ -46,9 +46,4 @@ internal static class ImageErrors
         "Image.Upload.Failed",
         "Image upload failed. Please try again."
     );
-
-    public static readonly Error DeletionFailed = Error.ServiceUnavailable(
-        "Image.Delete.Failed",
-        "Image deletion failed. Please try again."
-    );
 }

@@ -170,15 +170,10 @@ internal sealed partial class CreateProductCommandHandler(
         // (phase 2). This keeps the non-idempotent S3 upload out of the retriable transaction.
         //
         // Two SaveChanges are required (the Id is needed for ShortCode), so this runs through the execution
-        // strategy as a single retriable unit. ChangeTracker.Clear() + building the entity INSIDE the delegate
-        // guarantee each retry attempt starts from clean state (no double-insert on a transient-failure replay).
-        var strategy = context.Database.CreateExecutionStrategy();
-        var createResult = await strategy.ExecuteAsync(async () =>
+        // strategy as a single retriable unit (via ExecuteInTransactionAsync) — building the entity INSIDE
+        // the delegate guarantees each retry attempt starts from clean state.
+        var createResult = await context.ExecuteInTransactionAsync<int>(async ct =>
         {
-            context.ChangeTracker.Clear();
-
-            using var transaction = await context.BeginTransactionAsync(cancellationToken);
-
             // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
             // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
             // TenantEntityInterceptor.
@@ -193,15 +188,14 @@ internal sealed partial class CreateProductCommandHandler(
             ApplySaleMetadata(product, request);
 
             context.Products.Add(product);
-            await context.SaveChangesAsync(cancellationToken); // assigns product.Id
+            await context.SaveChangesAsync(ct); // assigns product.Id
 
             // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
             product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
-            await context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(ct);
 
-            await transaction.CommitAsync(cancellationToken);
             return Result.Success(product.Id);
-        });
+        }, cancellationToken);
 
         if (createResult.IsFailure)
             return createResult;

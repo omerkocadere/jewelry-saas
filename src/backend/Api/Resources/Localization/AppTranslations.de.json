@@ -250,7 +250,6 @@
   "Image.Upload.NonSeekableStream": "Der Bildstream muss wahlfreien Zugriff unterstützen (seekable sein).",
   "Image.Process.Failed": "Bildverarbeitung fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "Image.Upload.Failed": "Bild-Upload fehlgeschlagen. Bitte versuchen Sie es erneut.",
-  "Image.Delete.Failed": "Bild konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
 
   "QRCode.Generate.EmptyUrl": "URL darf nicht leer sein.",
   "QRCode.Generate.InvalidPixelSize": "Pixelgröße muss größer als null sein.",

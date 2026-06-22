@@ -36,79 +36,74 @@ public sealed class RegisterUserCommandHandler(
         if (await userManager.IsEmailTakenAsync(request.Email, cancellationToken: cancellationToken))
             return Result.Failure<int>(UserErrors.EmailAlreadyExists);
 
-        // Retry-on-failure is enabled, so the manual transaction must run through the execution strategy
-        // as a single retriable unit (otherwise EF throws "does not support user-initiated transactions").
-        // All work here is DB-only, so a transient-failure replay is safe.
-        var strategy = dbContext.Database.CreateExecutionStrategy();
-
-        return await strategy.ExecuteAsync(async () =>
-        {
-            // Start each retry attempt from clean state so a transient-failure replay can't double-insert.
-            // Safe here: the email pre-check above is read-only; every entity below is built inside this
-            // delegate (tenant, settings, user, store, subscription).
-            dbContext.ChangeTracker.Clear();
-
-            await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
-
-            // 1. Create Tenant first
-            var tenant = new Tenant { Name = request.TenantName, ContactEmail = request.Email };
-
-            dbContext.Tenants.Add(tenant);
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            // 1b. Create TenantSettings (1:1 with Tenant) — staged, flushed with Store+Subscription below
-            var settings = new TenantSettings { TenantId = tenant.Id, PreferredCurrency = request.PreferredCurrency };
-            dbContext.TenantSettings.Add(settings);
-
-            // 2. Create User with TenantId
-            var createResult = await userManager.CreateUserAsync(
-                request.Email,
-                request.Password,
-                request.FirstName ?? string.Empty,
-                request.LastName ?? string.Empty,
-                null,
-                tenant.Id
-            );
-
-            if (createResult.IsFailure)
+        // All work here is DB-only, so a transient-failure replay (handled by the execution strategy inside
+        // ExecuteInTransactionAsync) is safe.
+        return await dbContext.ExecuteInTransactionAsync<int>(
+            async ct =>
             {
-                return Result.Failure<int>(createResult.Error);
-            }
+                // 1. Create Tenant first
+                var tenant = new Tenant { Name = request.TenantName, ContactEmail = request.Email };
 
-            var user = createResult.Value;
+                dbContext.Tenants.Add(tenant);
+                await dbContext.SaveChangesAsync(ct);
 
-            // 3. Assign Admin role (first user of tenant is admin)
-            var roleResult = await userManager.AddToRoleAsync(user, Roles.TenantAdmin);
-            if (roleResult.IsFailure)
-            {
-                return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
-            }
+                // 1b. Create TenantSettings (1:1 with Tenant) — staged, flushed with Store+Subscription below
+                var settings = new TenantSettings
+                {
+                    TenantId = tenant.Id,
+                    PreferredCurrency = request.PreferredCurrency,
+                };
+                dbContext.TenantSettings.Add(settings);
 
-            // 4. Create Store with TenantId
-            var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
-            dbContext.Stores.Add(store);
+                // 2. Create User with TenantId
+                var createResult = await userManager.CreateUserAsync(
+                    request.Email,
+                    request.Password,
+                    request.FirstName ?? string.Empty,
+                    request.LastName ?? string.Empty,
+                    null,
+                    tenant.Id
+                );
 
-            // 5. Create trial subscription on the active default plan, Monthly billing.
-            var defaultPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.IsActive, cancellationToken);
-            if (defaultPlan is null)
-                return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
+                if (createResult.IsFailure)
+                {
+                    return Result.Failure<int>(createResult.Error);
+                }
 
-            var subscription = Subscription.StartTrial(
-                tenant.Id,
-                defaultPlan,
-                BillingCycle.Monthly,
-                timeProvider.GetUtcToday(),
-                _subscriptionOptions.DefaultTrialDays,
-                _subscriptionOptions.GracePeriodDays
-            );
+                var user = createResult.Value;
 
-            dbContext.Subscriptions.Add(subscription);
+                // 3. Assign Admin role (first user of tenant is admin)
+                var roleResult = await userManager.AddToRoleAsync(user, Roles.TenantAdmin);
+                if (roleResult.IsFailure)
+                {
+                    return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
+                }
 
-            await dbContext.SaveChangesAsync(cancellationToken);
+                // 4. Create Store with TenantId
+                var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
+                dbContext.Stores.Add(store);
 
-            await transaction.CommitAsync(cancellationToken);
+                // 5. Create trial subscription on the active default plan, Monthly billing.
+                var defaultPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.IsActive, ct);
+                if (defaultPlan is null)
+                    return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
 
-            return Result.Success(user.Id);
-        });
+                var subscription = Subscription.StartTrial(
+                    tenant.Id,
+                    defaultPlan,
+                    BillingCycle.Monthly,
+                    timeProvider.GetUtcToday(),
+                    _subscriptionOptions.DefaultTrialDays,
+                    _subscriptionOptions.GracePeriodDays
+                );
+
+                dbContext.Subscriptions.Add(subscription);
+
+                await dbContext.SaveChangesAsync(ct);
+
+                return Result.Success(user.Id);
+            },
+            cancellationToken
+        );
     }
 }

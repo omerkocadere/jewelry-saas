@@ -41,72 +41,65 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
         if (hasOpen)
             return Result.Failure<int>(InventoryStockErrors.StoreHasActiveQrScan);
 
-        // Retry-on-failure is enabled, so the manual transaction must run through the execution
-        // strategy as a single retriable unit. All work here is DB-only (no external side effects),
-        // so a transient-failure replay is safe.
-        var strategy = dbContext.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
-        {
-            // Start each retry attempt from clean state — drops any entities staged by a failed prior
-            // attempt so a transient-failure replay can't double-insert. Safe here: the reads above use
-            // projections (untracked), and everything written is built inside this delegate.
-            dbContext.ChangeTracker.Clear();
-
-            await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
-
-            // 3. Create the scan header. TenantId stamped by interceptor.
-            var scan = new InventoryStock
+        // All work here is DB-only (no external side effects), so a transient-failure replay
+        // (handled by the execution strategy inside ExecuteInTransactionAsync) is safe.
+        return await dbContext.ExecuteInTransactionAsync<int>(
+            async ct =>
             {
-                StoreId = request.StoreId,
-                StoreName = storeName,
-                ScanType = InventoryScanType.QrCode,
-                Status = InventoryStockStatus.Open,
-                Notes = request.Notes,
-            };
-            dbContext.InventoryStocks.Add(scan);
-            await dbContext.SaveChangesAsync(cancellationToken); // assigns scan.Id
-
-            // 4. Bulk-insert Stock baseline snapshots via a single INSERT...SELECT.
-            //    Bypasses EF change tracking entirely — no C# objects allocated, one DB roundtrip
-            //    regardless of product count (vs ~N/42 roundtrips with AddRange for large stores).
-            //    Raw SQL is required because EF Core has no built-in INSERT...SELECT API.
-            //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit.
-            await dbContext.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO InventoryStockProductSnapshots
-                    (InventoryStockId, ProductId, StoreId, StoreName, Kind,
-                     Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
-                     MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose, ImageKey)
-                SELECT
-                    {scan.Id}, p.Id, p.StoreId, {storeName}, {(int)SnapshotKind.Stock},
-                    p.Code, p.CustomBarcode, p.ShortCode, p.CategoryId, COALESCE(c.Name, ''),
-                    COALESCE(p.MetalType, 0), COALESCE(p.Purity, 0),
-                    p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL,
-                    (SELECT TOP 1 pi.[ImageKey] FROM ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
-                FROM Products p
-                LEFT JOIN Categories c ON c.Id = p.CategoryId
-                WHERE p.StoreId = {request.StoreId}
-                  AND p.State = {(int)ProductState.Active}
-                  AND p.IsDeleted = 0
-                """,
-                cancellationToken
-            );
-
-            // 5. First participant — the creator.
-            dbContext.InventoryStockParticipants.Add(
-                new InventoryStockParticipant
+                // 3. Create the scan header. TenantId stamped by interceptor.
+                var scan = new InventoryStock
                 {
-                    InventoryStockId = scan.Id,
-                    UserId = currentUser.UserId!.Value,
-                    JoinedAt = DateTimeOffset.UtcNow,
-                    ScansCount = 0,
-                }
-            );
+                    StoreId = request.StoreId,
+                    StoreName = storeName,
+                    ScanType = InventoryScanType.QrCode,
+                    Status = InventoryStockStatus.Open,
+                    Notes = request.Notes,
+                };
+                dbContext.InventoryStocks.Add(scan);
+                await dbContext.SaveChangesAsync(ct); // assigns scan.Id
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+                // 4. Bulk-insert Stock baseline snapshots via a single INSERT...SELECT.
+                //    Bypasses EF change tracking entirely — no C# objects allocated, one DB roundtrip
+                //    regardless of product count (vs ~N/42 roundtrips with AddRange for large stores).
+                //    Raw SQL is required because EF Core has no built-in INSERT...SELECT API.
+                //    NOTE: Global query filters don't apply to raw SQL — IsDeleted filter is explicit.
+                await dbContext.Database.ExecuteSqlAsync(
+                    $"""
+                    INSERT INTO InventoryStockProductSnapshots
+                        (InventoryStockId, ProductId, StoreId, StoreName, Kind,
+                         Code, CustomBarcode, ShortCode, CategoryId, CategoryName,
+                         MetalType, Purity, GrossWeight, NetWeight, State, StateAtClose, ImageKey)
+                    SELECT
+                        {scan.Id}, p.Id, p.StoreId, {storeName}, {(int)SnapshotKind.Stock},
+                        p.Code, p.CustomBarcode, p.ShortCode, p.CategoryId, COALESCE(c.Name, ''),
+                        COALESCE(p.MetalType, 0), COALESCE(p.Purity, 0),
+                        p.GrossWeight, p.NetWeight, {(int)ProductState.Active}, NULL,
+                        (SELECT TOP 1 pi.[ImageKey] FROM ProductImages pi WHERE pi.ProductId = p.Id ORDER BY pi.DisplayOrder)
+                    FROM Products p
+                    LEFT JOIN Categories c ON c.Id = p.CategoryId
+                    WHERE p.StoreId = {request.StoreId}
+                      AND p.State = {(int)ProductState.Active}
+                      AND p.IsDeleted = 0
+                    """,
+                    ct
+                );
 
-            return Result.Success(scan.Id);
-        });
+                // 5. First participant — the creator.
+                dbContext.InventoryStockParticipants.Add(
+                    new InventoryStockParticipant
+                    {
+                        InventoryStockId = scan.Id,
+                        UserId = currentUser.UserId!.Value,
+                        JoinedAt = DateTimeOffset.UtcNow,
+                        ScansCount = 0,
+                    }
+                );
+
+                await dbContext.SaveChangesAsync(ct);
+
+                return Result.Success(scan.Id);
+            },
+            cancellationToken
+        );
     }
 }

@@ -2,9 +2,10 @@ using Amazon.S3;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
+using KuyumSmart.Infrastructure.Services.Products;
 using KuyumSmart.Infrastructure.Services.QRCode;
-using KuyumSmart.Infrastructure.Services.S3;
 using KuyumSmart.Infrastructure.Services.ShortCode;
+using KuyumSmart.Infrastructure.Services.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure;
@@ -24,7 +25,10 @@ internal static class InfrastructureServicesExtensions
 
         // AWS S3 image service
         services.AddAWSService<IAmazonS3>();
-        services.AddScoped<IS3ImageService, S3ImageService>();
+        // Provider-agnostic object storage seam (S3 today, R2-swappable later) — the single place that
+        // talks to the storage SDK. Scoped to match the SDK client's lifetime registered by AddAWSService.
+        services.AddScoped<IObjectStorage, S3ObjectStorage>();
+        services.AddScoped<IProductImageService, ProductImageService>();
 
         // CloudFront signed URL service — Singleton: RSA parameters imported once, per-call RSA instances
         // ensure thread safety. Falls back to direct S3 URLs when AWS:CloudFront is not configured.

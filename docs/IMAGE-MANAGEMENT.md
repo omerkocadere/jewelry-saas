@@ -129,7 +129,7 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 
 ## 5. Deletion & Orphan Handling
 
-`DeleteProductImagesAsync` sends one `DeleteObjects` call per chunk of 250 image keys (AWS hard limit: 1000 objects per call; 250 keys × 4 variants = 1000 objects exactly).
+`DeleteProductImagesAsync` expands each image key into its 4 variant objects and issues a single `IObjectStorage.DeleteManyAsync` call. The chunking lives in the storage port (`S3ObjectStorage.DeleteManyAsync`), which splits the flattened object-key list into batches of 1000 (the AWS `DeleteObjects` hard limit) — so 250 image keys × 4 variants = 1000 objects fill exactly one batch.
 
 **Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the objects become cost-only orphans (no integrity risk) — counted via the `StorageDeletionsFailed` metric, not actively reclaimed.
 

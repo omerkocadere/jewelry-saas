@@ -250,7 +250,6 @@
   "Image.Upload.NonSeekableStream": "Image stream must be seekable.",
   "Image.Process.Failed": "Image processing failed. Please try again.",
   "Image.Upload.Failed": "Image upload failed. Please try again.",
-  "Image.Delete.Failed": "Image deletion failed. Please try again.",
 
   "QRCode.Generate.EmptyUrl": "URL cannot be empty.",
   "QRCode.Generate.InvalidPixelSize": "Pixel size must be greater than zero.",

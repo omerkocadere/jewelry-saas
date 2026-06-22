@@ -250,7 +250,6 @@
   "Image.Upload.NonSeekableStream": "Resim akışı konum belirlenebilir (seekable) olmalıdır.",
   "Image.Process.Failed": "Resim işleme başarısız oldu. Lütfen tekrar deneyin.",
   "Image.Upload.Failed": "Resim yükleme başarısız oldu. Lütfen tekrar deneyin.",
-  "Image.Delete.Failed": "Resim silinemedi. Lütfen tekrar deneyin.",
 
   "QRCode.Generate.EmptyUrl": "URL boş olamaz.",
   "QRCode.Generate.InvalidPixelSize": "Piksel boyutu sıfırdan büyük olmalıdır.",

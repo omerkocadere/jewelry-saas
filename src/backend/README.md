@@ -1,5 +1,38 @@
 # KuyumSmart Backend
 
+## Killing Running Processes
+
+Stop all running backend (and frontend) processes from a PowerShell terminal.
+
+**Kill all dotnet processes (backend + EF tooling):**
+
+```pwsh
+Get-Process dotnet -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Kill Angular dev server (node):**
+
+```pwsh
+Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Kill both at once:**
+
+```pwsh
+Get-Process dotnet, node -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Verify everything is down:**
+
+```pwsh
+# Should return nothing if all killed
+Get-Process dotnet, node -ErrorAction SilentlyContinue
+```
+
+> **Note:** `-ErrorAction SilentlyContinue` prevents an error when the process isn't running. Safe to run even if nothing is up.
+
+---
+
 ## Migrations
 
 Run these commands from the repository root (project workspace root). When running from root, you must pass both the target project and the startup project so EF and user-secrets know which projects to operate on.
