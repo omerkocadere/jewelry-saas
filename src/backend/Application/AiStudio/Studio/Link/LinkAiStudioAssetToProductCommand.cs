@@ -44,6 +44,11 @@ internal sealed class LinkAiStudioAssetToProductCommandHandler(
         if (product is null)
             return Result.Failure(ProductErrors.NotFound(request.ProductId));
 
+        // StockOfficer can only link assets into products in their own store (mirrors the product write
+        // path). TenantAdmin has no StoreId and is unrestricted within the tenant.
+        if (currentUser.IsStockOfficer && product.StoreId != currentUser.StoreId)
+            return Result.Failure(ProductErrors.StoreForbidden);
+
         var maxImages = imageOptions.Value.MaxImageCount;
         if (product.Images.Count >= maxImages)
             return Result.Failure(AiStudioErrors.ProductImageLimitReached(maxImages));

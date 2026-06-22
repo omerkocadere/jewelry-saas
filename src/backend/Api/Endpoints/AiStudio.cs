@@ -1,0 +1,137 @@
+using KuyumSmart.Application.AiStudio.Studio.Common;
+using KuyumSmart.Application.AiStudio.Studio.Create;
+using KuyumSmart.Application.AiStudio.Studio.Delete;
+using KuyumSmart.Application.AiStudio.Studio.Download;
+using KuyumSmart.Application.AiStudio.Studio.GetJob;
+using KuyumSmart.Application.AiStudio.Studio.Library;
+using KuyumSmart.Application.AiStudio.Studio.Link;
+using KuyumSmart.Domain.AiStudio.Studio;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// AI Studio render jobs: upload a source image to queue a render (1–4 variations), and poll job
+/// status/progress. The actual rendering runs in the background processor; the create call only queues.
+/// </summary>
+public sealed class AiStudio : IEndpointGroup
+{
+    public static string? RoutePrefix => "/api/ai-studio";
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        // Store-management roles (TenantAdmin + StockOfficer) share the whole group. StockOfficer is
+        // additionally confined to its own store inside LinkAssetToProduct — the only operation with a
+        // store dimension; jobs/library are tenant-scoped, so the remaining endpoints need no store check.
+        var group = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
+
+        group
+            .MapPost(CreateJob, "jobs")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest) // invalid image / variation count
+            .ProducesProblem(StatusCodes.Status409Conflict) // insufficient credit balance
+            // [FromForm] endpoints get antiforgery metadata by default in .NET 8+. We rely on
+            // SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
+            .DisableAntiforgery();
+
+        group
+            .MapGet(GetJob, "jobs/{id:int}")
+            .Produces<AiStudioJobDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ===== Library (S4): browse / export / delete rendered variations =====
+        group.MapGet(GetLibrary, "library").Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);
+
+        group
+            .MapGet(DownloadAsset, "assets/{id:int}/download")
+            .Produces(StatusCodes.Status200OK, contentType: "image/webp")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group
+            .MapDelete(DeleteAsset, "assets/{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group
+            .MapPost(LinkAssetToProduct, "assets/{id:int}/link")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound) // asset or product not found
+            .ProducesProblem(StatusCodes.Status409Conflict); // product image limit reached
+    }
+
+    [EndpointSummary("Queue an AI Studio render job from an uploaded source image")]
+    private static async Task<IResult> CreateJob(
+        IFormFile file,
+        int variationCount,
+        int presetId,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        // `file` binds from the multipart body; `variationCount` and `presetId` bind from the query string.
+        // IFormFile is kept as the lone body parameter (not a [FromForm] record) so NSwag emits a proper
+        // FileParameter type rather than a complex form model in the generated OpenAPI schema.
+        // Hand the handler IFormFile's own buffered stream directly — do NOT copy it into a MemoryStream.
+        // Model binding already buffers the upload (in memory under 64 KB, else spooled to a temp file on
+        // disk), so OpenReadStream is seekable, which is all the validation/decode path needs. Copying it
+        // into a MemoryStream would force the entire file onto the managed heap (Large Object Heap for any
+        // real image), adding GC pressure and a documented DoS risk for no benefit: the handler consumes the
+        // stream inline (uploads to S3 before returning) — the background processor only ever gets a job id,
+        // never this stream — so there is no request-lifetime decoupling to justify the copy.
+        using var source = file.OpenReadStream();
+
+        // Strip any path components from the client-supplied filename to prevent path traversal attacks.
+        var safeFileName = Path.GetFileName(file.FileName);
+        var command = new CreateAiStudioJobCommand(source, safeFileName, variationCount, presetId);
+        var result = await mediator.Send(command, cancellationToken);
+        return result.Match(id => Results.Created($"/api/ai-studio/jobs/{id}", id), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Get an AI Studio render job's status and variation URLs")]
+    private static async Task<IResult> GetJob(int id, IMediator mediator, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetAiStudioJobQuery(id), cancellationToken);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("List the tenant's rendered variation library (paged)")]
+    private static async Task<IResult> GetLibrary(
+        [AsParameters] GetAiStudioLibraryQuery query,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(query, cancellationToken);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Download a rendered variation, optionally resized (0 credits)")]
+    private static async Task<IResult> DownloadAsset(
+        int id,
+        AiStudioExportFormat format,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new DownloadAiStudioAssetQuery(id, format), cancellationToken);
+        return result.Match(file => Results.File(file.Content, file.ContentType, file.FileName), CustomResults.Problem);
+    }
+
+    [EndpointSummary("Delete a rendered variation from the library")]
+    private static async Task<IResult> DeleteAsset(int id, IMediator mediator, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new DeleteAiStudioAssetCommand(id), cancellationToken);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Copy a rendered variation into a product's image gallery (0 credits)")]
+    private static async Task<IResult> LinkAssetToProduct(
+        int id,
+        int productId,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(new LinkAiStudioAssetToProductCommand(id, productId), cancellationToken);
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+}

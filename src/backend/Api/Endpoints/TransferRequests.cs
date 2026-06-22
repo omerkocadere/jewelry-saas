@@ -36,7 +36,6 @@ public sealed class TransferRequests : IEndpointGroup
             .MapPost(CancelTransferRequest, "{id:int}/cancel")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
 
@@ -49,7 +48,6 @@ public sealed class TransferRequests : IEndpointGroup
             .MapGet(GetTransferRequestDetail, "{id:int}")
             .Produces<TransferRequestDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
     }
 

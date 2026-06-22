@@ -38,15 +38,11 @@ public sealed class AiStudioCredits : IEndpointGroup
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
         // Wallet views — tenant's own balance, or any tenant for SuperAdmin
-        tenantOrAdmin
-            .MapGet(GetBalance, "balance/{tenantId:int}")
-            .Produces<CreditBalanceDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+        tenantOrAdmin.MapGet(GetBalance, "balance/{tenantId:int}").Produces<CreditBalanceDto>(StatusCodes.Status200OK);
 
         tenantOrAdmin
             .MapGet(GetLedger, "ledger")
-            .Produces<PaginatedList<CreditTransactionDto>>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+            .Produces<PaginatedList<CreditTransactionDto>>(StatusCodes.Status200OK);
     }
 
     [EndpointSummary("List AI Studio credit packages")]

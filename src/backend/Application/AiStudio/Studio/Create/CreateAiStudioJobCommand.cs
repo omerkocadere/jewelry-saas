@@ -12,8 +12,10 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// processor performs the actual render. Returns the new job id.
 /// </summary>
 /// <remarks>
-/// <paramref name="Source"/> must be a seekable stream (the endpoint copies the upload into a MemoryStream).
-/// Tenant-scoped: only TenantAdmin reaches this (endpoint policy), so the tenant id is always present.
+/// <paramref name="Source"/> must be a seekable stream (the endpoint passes the buffered upload stream
+/// directly — see the CreateJob endpoint for why it is not copied into a MemoryStream).
+/// Tenant-scoped: only store-management roles (TenantAdmin/StockOfficer) reach this (endpoint policy),
+/// both of which always carry a tenant id, so it is guaranteed present.
 /// </remarks>
 public sealed record CreateAiStudioJobCommand(Stream Source, string FileName, int VariationCount, int PresetId)
     : ICommand<int>,
@@ -29,7 +31,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
 {
     public async Task<Result<int>> Handle(CreateAiStudioJobCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId!.Value; // ITenantScoped + TenantAdmin policy guarantee non-null
+        var tenantId = currentUser.TenantId!.Value; // ITenantScoped + CanManageStore policy guarantee non-null
 
         // 1. Module gate — AI Studio must be enabled on the tenant's effective plan modules.
         var subscription = await dbContext
