@@ -1,8 +1,7 @@
-import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
-import { TableState, ToastHelper } from '@core/ui';
+import { FileDownloadHelper, TableState, ToastHelper } from '@core/ui';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -16,9 +15,9 @@ import { Observable } from 'rxjs';
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
-  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastHelper);
+  private readonly fileDownload = inject(FileDownloadHelper);
 
   protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
@@ -59,15 +58,8 @@ export class FilterPanel {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const a = this.document.createElement('a');
-          a.href = url;
           const name = this.exportFileName();
-          a.download = typeof name === 'function' ? name() : name;
-          this.document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.fileDownload.saveAs(blob, typeof name === 'function' ? name() : name);
           this.exporting.set(false);
         },
         error: () => this.exporting.set(false),

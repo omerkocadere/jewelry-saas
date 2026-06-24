@@ -40,7 +40,7 @@ export interface IAiStudioClient {
      * Download a rendered variation, optionally resized (0 credits)
      * @return OK
      */
-    downloadAsset(id: number, format: AiStudioExportFormat): Observable<void>;
+    downloadAsset(id: number, format: AiStudioExportFormat): Observable<FileResponse>;
     /**
      * Delete a rendered variation from the library
      * @return No Content
@@ -320,7 +320,7 @@ export class AiStudioClient implements IAiStudioClient {
      * Download a rendered variation, optionally resized (0 credits)
      * @return OK
      */
-    downloadAsset(id: number, format: AiStudioExportFormat, httpContext?: HttpContext): Observable<void> {
+    downloadAsset(id: number, format: AiStudioExportFormat, httpContext?: HttpContext): Observable<FileResponse> {
         let url_ = this.baseUrl + "/api/ai-studio/assets/{id}/download?";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -336,6 +336,7 @@ export class AiStudioClient implements IAiStudioClient {
             responseType: "blob",
             context: httpContext,
             headers: new HttpHeaders({
+                "Accept": "image/webp"
             })
         };
 
@@ -346,24 +347,31 @@ export class AiStudioClient implements IAiStudioClient {
                 try {
                     return this.processDownloadAsset(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<void>;
+                    return _observableThrow(e) as any as Observable<FileResponse>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<void>;
+                return _observableThrow(response_) as any as Observable<FileResponse>;
         }));
     }
 
-    protected processDownloadAsset(response: HttpResponseBase): Observable<void> {
+    protected processDownloadAsset(response: HttpResponseBase): Observable<FileResponse> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            return _observableOf(null as any);
-            }));
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return _observableOf({ fileName: fileName, data: responseBlob as any, status: status, headers: _headers });
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Bad Request", status, _responseText, _headers);
@@ -11249,6 +11257,13 @@ export interface UserSearchDto {
 export interface FileParameter {
     data: any;
     fileName: string;
+}
+
+export interface FileResponse {
+    data: Blob;
+    status: number;
+    fileName?: string;
+    headers?: { [name: string]: any };
 }
 
 export class ApiException extends Error {

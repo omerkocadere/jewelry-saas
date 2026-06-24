@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, model, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -14,7 +13,7 @@ import {
 import { ZebraPrint } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ToastHelper } from '@core/ui';
+import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -40,9 +39,9 @@ export class ProductLabelDialog {
 
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
-  private readonly document = inject(DOCUMENT);
   private readonly settingsClient = inject(SettingsClient);
   private readonly toastHelper = inject(ToastHelper);
+  private readonly fileDownload = inject(FileDownloadHelper);
   private readonly destroyRef = inject(DestroyRef);
   readonly zebraPrint = inject(ZebraPrint);
   readonly sessionStore = inject(SessionStore);
@@ -113,14 +112,7 @@ export class ProductLabelDialog {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const a = this.document.createElement('a');
-          a.href = url;
-          a.download = `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`;
-          this.document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.fileDownload.saveAs(blob, `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`);
           this.actionInProgress.set(false);
           this.visible.set(false);
         },

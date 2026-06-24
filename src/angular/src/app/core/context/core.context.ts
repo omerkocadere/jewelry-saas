@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { PERMISSIONS } from '../constants/permissions';
 import { LanguageManager } from '../i18n';
 import { BusyStore, ErrorStore, SessionStore } from '../state';
-import { ConfirmDialogHelper, ToastHelper } from '../ui';
+import { ConfirmDialogHelper, FileDownloadHelper, ToastHelper } from '../ui';
 
 @Injectable({
   providedIn: 'root',
@@ -13,6 +13,7 @@ export class CoreContext {
   readonly msg = inject(ToastHelper);
   readonly error = inject(ErrorStore);
   readonly confirm = inject(ConfirmDialogHelper);
+  readonly fileDownload = inject(FileDownloadHelper);
   readonly language = inject(LanguageManager);
 
   // ============ CONSTANTS ============

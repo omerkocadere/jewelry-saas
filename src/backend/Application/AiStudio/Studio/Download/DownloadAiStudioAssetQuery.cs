@@ -33,14 +33,14 @@ internal sealed class DownloadAiStudioAssetQueryHandler(IApplicationDbContext db
         if (download.IsFailure)
             return Result.Failure<AiStudioFileDownload>(download.Error);
 
-        await using var stream = download.Value;
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer, cancellationToken);
-
         var fileName =
             $"ai-studio-{asset.JobId}-v{asset.VariationNumber}-{request.Format.ToString().ToLowerInvariant()}.webp";
 
-        return new AiStudioFileDownload(buffer.ToArray(), fileName, "image/webp");
+        // Hand the stream straight to the endpoint — it's already a seekable, position-0 MemoryStream (S3 fetch
+        // and resize both buffer in memory). Do NOT dispose it here: ownership transfers to Results.File, which
+        // disposes it after the response is written. Buffering it into a byte[] would just hold the image in
+        // memory a second (and third) time for no benefit.
+        return new AiStudioFileDownload(download.Value, fileName, "image/webp");
     }
 
     /// <summary>

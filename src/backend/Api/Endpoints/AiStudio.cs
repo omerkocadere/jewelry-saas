@@ -43,7 +43,12 @@ public sealed class AiStudio : IEndpointGroup
 
         group
             .MapGet(DownloadAsset, "assets/{id:int}/download")
-            .Produces(StatusCodes.Status200OK, contentType: "image/webp")
+            // TResponse=Stream makes .NET 10 emit an OpenAPI `type: string, format: binary` response schema, which
+            // NSwag turns into an Observable<FileResponse> (real Blob). A plain .Produces(contentType:) emits no
+            // schema, so NSwag generates Observable<void> and discards the bytes. Mirror of the IFormFile→binary
+            // handling on the upload side (OpenApiExtensions.MapFormFileToBinary). Schema-only: the handler still
+            // returns Results.File over the same Stream.
+            .Produces<Stream>(StatusCodes.Status200OK, contentType: "image/webp")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group
@@ -113,7 +118,12 @@ public sealed class AiStudio : IEndpointGroup
     )
     {
         var result = await mediator.Send(new DownloadAiStudioAssetQuery(id, format), cancellationToken);
-        return result.Match(file => Results.File(file.Content, file.ContentType, file.FileName), CustomResults.Problem);
+        // Stream the file straight from the (seekable) source stream. Results.File takes ownership and disposes
+        // it after writing; enableRangeProcessing lets clients resume/seek since the stream supports it.
+        return result.Match(
+            file => Results.File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: true),
+            CustomResults.Problem
+        );
     }
 
     [EndpointSummary("Delete a rendered variation from the library")]

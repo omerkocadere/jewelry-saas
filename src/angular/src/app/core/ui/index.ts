@@ -11,3 +11,4 @@ export * from './table-state.directive';
 export * from './theme-manager';
 export * from './toast.helper';
 export * from './confirm-dialog.helper';
+export * from './file-download.helper';
