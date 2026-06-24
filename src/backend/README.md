@@ -1,8 +1,41 @@
 # KuyumSmart Backend
 
+## Killing Running Processes
+
+Stop all running backend (and frontend) processes from a PowerShell terminal.
+
+**Kill all dotnet processes (backend + EF tooling):**
+
+```pwsh
+Get-Process dotnet -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Kill Angular dev server (node):**
+
+```pwsh
+Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Kill both at once:**
+
+```pwsh
+Get-Process dotnet, node -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+**Verify everything is down:**
+
+```pwsh
+# Should return nothing if all killed
+Get-Process dotnet, node -ErrorAction SilentlyContinue
+```
+
+> **Note:** `-ErrorAction SilentlyContinue` prevents an error when the process isn't running. Safe to run even if nothing is up.
+
+---
+
 ## Migrations
 
-Run these commands from the repository root (project workspace root). When running from root, you must pass both the target project and the startup project so EF and user-secrets know which projects to operate on.
+Run these commands from the repository root (project workspace root). When running from root, you must pass both the target project and the startup project so EF knows which projects to operate on.
 
 - **Add migration:**
   ```pwsh
@@ -27,34 +60,25 @@ Run these commands from the repository root (project workspace root). When runni
 
 ## Secret Management
 
-- **Initialize**
+Secrets live in **`src/backend/.env`** — loaded at startup by DotNetEnv (`Env.TraversePath().NoClobber().Load()` in `Program.cs`). The file is git-ignored, and real OS/CI environment variables take precedence over it (`NoClobber`). Edit the file directly; see it for the full key list.
 
-  ```pwsh
-  # From repository root
-  dotnet user-secrets init --project backend/Api/Api.csproj
-  ```
+Nested configuration keys use `__` (double underscore) instead of `:`:
 
-- **Add connection string:**
+```bash
+# src/backend/.env   (values redacted)
+ConnectionStrings__ProdConnection=...
+ConnectionStrings__TestConnection=...
+SuperAdmin__Email=...          # used by SuperAdminSeeder to create/update the SuperAdmin on startup
+SuperAdmin__Password=...
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS__CloudFront__PrivateKeyPem=...
+AiStudio__FalAi__ApiKey=...
+```
 
-  ```pwsh
-  # From repository root
-  dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<Value>" --project backend/Api/Api.csproj
-  ```
-
-- **Seed SuperAdmin (local development only):**
-
-  These values are used by the `SuperAdminSeeder` to create or update the SuperAdmin account on startup.
-
-  ```pwsh
-  # Set SuperAdmin email and password (local only)
-  dotnet user-secrets set "SuperAdmin:Email" "<Value>" --project backend/Api/Api.csproj
-  dotnet user-secrets set "SuperAdmin:Password" "<Value>" --project backend/Api/Api.csproj
-  ```
-
-  Notes:
-  - These secrets are stored locally in the user secrets store and are NOT committed to git.
-  - DO NOT use these secrets in production. For production, use a secure secret manager (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault) or environment variables with proper access control.
-  - To change or remove secrets later, use `dotnet user-secrets set` or `dotnet user-secrets remove`.
+Notes:
+- `.env` is NOT committed to git. Never commit real secret values.
+- In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.
 
 ## Temporarily Connecting to Prod DB Locally
 

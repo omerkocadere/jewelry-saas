@@ -9,7 +9,6 @@
   styleClass="w-full max-w-xl"
 >
   <div class="flex flex-col gap-4 pt-1">
-
     <!-- ─── Tab Switcher (PrimeNG Tabs) ─── -->
     <p-tabs [(value)]="scanMode">
       <p-tablist>
@@ -22,8 +21,7 @@
           {{ t('productMove.tabCode') }}
         </p-tab>
       </p-tablist>
-      <p-tabpanels>
-
+      <p-tabpanels [pt]="{ root: { class: 'pb-0' } }">
         <!-- ─── HID / Camera Tab ─── -->
         <p-tabpanel value="hid">
           <div class="flex flex-col gap-3 pt-1">
@@ -41,7 +39,10 @@
 
             <!-- Camera Preview -->
             @if (cameraMode()) {
-              <div class="relative overflow-hidden rounded-lg bg-surface-950" style="max-height: 180px;">
+              <div
+                class="relative overflow-hidden rounded-lg bg-surface-950"
+                style="max-height: 180px"
+              >
                 @if (cameraScanner.stream(); as stream) {
                   <video
                     #cameraVideo
@@ -52,20 +53,28 @@
                     (loadedmetadata)="onVideoReady(cameraVideo)"
                     (canplay)="onVideoReady(cameraVideo)"
                     class="w-full object-cover"
-                    style="max-height: 180px;"
+                    style="max-height: 180px"
                   ></video>
                 }
                 <!-- Corner brackets -->
-                <div class="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-primary-400 rounded-tl-sm"></div>
-                <div class="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-primary-400 rounded-tr-sm"></div>
-                <div class="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-primary-400 rounded-bl-sm"></div>
-                <div class="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-primary-400 rounded-br-sm"></div>
+                <div
+                  class="absolute top-2 left-2 w-6 h-6 border-t-2 border-l-2 border-primary-400 rounded-tl-sm"
+                ></div>
+                <div
+                  class="absolute top-2 right-2 w-6 h-6 border-t-2 border-r-2 border-primary-400 rounded-tr-sm"
+                ></div>
+                <div
+                  class="absolute bottom-2 left-2 w-6 h-6 border-b-2 border-l-2 border-primary-400 rounded-bl-sm"
+                ></div>
+                <div
+                  class="absolute bottom-2 right-2 w-6 h-6 border-b-2 border-r-2 border-primary-400 rounded-br-sm"
+                ></div>
               </div>
             }
 
             <!-- Camera error -->
             @if (cameraScanner.error(); as camErr) {
-              <p class="text-xs text-red-500 flex items-center gap-1">
+              <p class="text-sm text-red-500 flex items-center gap-1">
                 <i class="pi pi-exclamation-circle"></i>
                 {{ t(camErr) }}
               </p>
@@ -74,7 +83,7 @@
         </p-tabpanel>
 
         <!-- ─── Code Entry Tab ─── -->
-        <p-tabpanel value="code">
+        <p-tabpanel value="code" [pt]="{ root: { style: { padding: '0' } } }">
           <div class="flex flex-col gap-1 pt-1">
             <div class="relative">
               <input
@@ -90,18 +99,19 @@
                 autocomplete="off"
               />
               @if (scanLoading()) {
-                <i class="pi pi-spin pi-spinner absolute right-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-sm"></i>
+                <i
+                  class="pi pi-spin pi-spinner absolute right-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-sm"
+                ></i>
               }
             </div>
           </div>
         </p-tabpanel>
-
       </p-tabpanels>
     </p-tabs>
 
     <!-- Scan / lookup error -->
     @if (scanError()) {
-      <p class="text-xs text-red-500 flex items-center gap-1">
+      <p class="text text-red-500 flex items-center gap-1">
         <i class="pi pi-exclamation-circle"></i>
         {{ scanError() }}
       </p>
@@ -112,7 +122,8 @@
       <div>
         <!-- Source store info -->
         <p class="text-sm text-surface-500 mb-1">
-          {{ t('productMove.sourceStore') }}: <span class="font-medium">{{ sourceStoreName() }}</span>
+          {{ t('productMove.sourceStore') }}:
+          <span class="font-medium">{{ sourceStoreName() }}</span>
           &nbsp;·&nbsp;
           {{ t('productMove.productCount', { count: products().length }) }}
         </p>
@@ -136,10 +147,16 @@
                     [preview]="true"
                     appendTo="body"
                     imageClass="w-7 h-7 object-cover rounded"
-                    [pt]="{ original: { style: { maxHeight: '400px', maxWidth: '400px', objectFit: 'contain' } } }"
+                    [pt]="{
+                      original: {
+                        style: { maxHeight: '400px', maxWidth: '400px', objectFit: 'contain' },
+                      },
+                    }"
                   />
                 } @else {
-                  <div class="w-7 h-7 bg-surface-100 border border-surface-200 rounded flex items-center justify-center">
+                  <div
+                    class="w-7 h-7 bg-surface-100 border border-surface-200 rounded flex items-center justify-center"
+                  >
                     <i class="pi pi-image text-surface-400 text-xs"></i>
                   </div>
                 }
@@ -167,7 +184,9 @@
       <!-- Empty state — hint changes based on active tab -->
       <div class="flex flex-col items-center gap-1 py-4 text-surface-400">
         <i [class]="scanMode() === 'hid' ? 'pi pi-qrcode text-3xl' : 'pi pi-keyboard text-3xl'"></i>
-        <p class="text-sm">{{ t(scanMode() === 'hid' ? 'productMove.emptyHint' : 'productMove.emptyHintCode') }}</p>
+        <p class="text-sm">
+          {{ t(scanMode() === 'hid' ? 'productMove.emptyHint' : 'productMove.emptyHintCode') }}
+        </p>
       </div>
     }
 
@@ -205,7 +224,6 @@
         autoResize="true"
       ></textarea>
     </div>
-
   </div>
 
   <ng-template #footer>

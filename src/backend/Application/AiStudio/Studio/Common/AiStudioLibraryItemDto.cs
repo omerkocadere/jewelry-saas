@@ -1,0 +1,12 @@
+namespace KuyumSmart.Application.AiStudio.Studio.Common;
+
+/// <summary>One stored variation in the tenant's render library (gallery item).</summary>
+public sealed record AiStudioLibraryItemDto
+{
+    public int Id { get; init; }
+    public int JobId { get; init; }
+    public int VariationNumber { get; init; }
+
+    /// <summary>Signed CDN URL — temporarily holds AssetKey after paging; replaced in-memory via `with` since URL signing is not SQL-translatable.</summary>
+    public string Url { get; init; } = string.Empty;
+}

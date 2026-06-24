@@ -12,14 +12,18 @@ import {
 import { ProductImageDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import imageCompression from 'browser-image-compression';
+import {
+  compressImageToWebp,
+  IMAGE_MAX_FILE_SIZE,
+  IMAGE_VALID_TYPES,
+} from '@core/utils/image-compression';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
 
 const VALIDATION = {
-  MAX_FILE_SIZE: 5 * 1024 * 1024,
-  VALID_TYPES: new Set(['image/jpeg', 'image/png', 'image/webp']),
+  MAX_FILE_SIZE: IMAGE_MAX_FILE_SIZE,
+  VALID_TYPES: IMAGE_VALID_TYPES,
   MAX_COUNT: 5,
 } as const;
 
@@ -67,7 +71,7 @@ export class ProductImageUpload {
   }
 
   getSelectedFiles(): File[] {
-    return this.getFiles();
+    return this.images().filter((img): img is File => img instanceof File);
   }
 
   getFilePreviewUrl(file: File): string {
@@ -121,21 +125,18 @@ export class ProductImageUpload {
     }
 
     // Compress all selected files in parallel via WebWorker (non-blocking UI).
-    // On compression error, falls back to the original file — never blocks the upload.
+    // compressImageToWebp falls back to the original file on error — never blocks the upload.
     this.compressing.set(true);
-    let compressedFiles: File[];
-    try {
-      compressedFiles = await Promise.all(filesToAdd.map((f) => this.compressFile(f)));
-    } finally {
-      this.compressing.set(false);
-    }
+    const compressedFiles = await Promise.all(
+      filesToAdd.map((f) => compressImageToWebp(f)),
+    ).finally(() => this.compressing.set(false));
 
     for (const file of compressedFiles) {
       this.previewUrls.set(file, URL.createObjectURL(file));
     }
 
     this.images.set([...current, ...compressedFiles]);
-    upload.files = this.getFiles();
+    upload.files = this.getSelectedFiles();
     this.emitChange();
   }
 
@@ -149,7 +150,7 @@ export class ProductImageUpload {
     }
 
     this.images.set(this.images().filter((img) => img !== item));
-    this.fileUpload().files = this.getFiles();
+    this.fileUpload().files = this.getSelectedFiles();
     this.emitChange();
   }
 
@@ -160,46 +161,15 @@ export class ProductImageUpload {
     this.emitChange();
   }
 
-  // Converts to WebP, caps at 2000px longest side, Q90, via WebWorker.
-  // Falls back to original file if compression throws (e.g. unusual format edge case).
-  // maxSizeMB cap prevents the library from producing a file larger than the backend limit,
-  // which can happen with already-optimized small JPEGs at high quality settings.
-  // Note: browser-image-compression may return a Blob (not a File) in some environments.
-  // We always wrap the result in `new File(...)` so instanceof File checks remain reliable.
-  private async compressFile(file: File): Promise<File> {
-    try {
-      const blob = await imageCompression(file, {
-        maxSizeMB: 5,
-        maxWidthOrHeight: 2000,
-        fileType: 'image/webp',
-        initialQuality: 0.9,
-        useWebWorker: true,
-      });
-      // Skip compression if the result is larger (e.g. already-optimized small WebP).
-      if (blob.size >= file.size) return file;
-      // Wrap in File so instanceof File stays reliable across all environments.
-      return new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), {
-        type: 'image/webp',
-        lastModified: Date.now(),
-      });
-    } catch {
-      return file;
-    }
-  }
-
-  private getFiles(): File[] {
-    return this.images().filter((img): img is File => img instanceof File);
-  }
-
-  private getExisting(): ProductImageDto[] {
-    return this.images().filter((img): img is ProductImageDto => 'id' in img);
-  }
-
   private emitChange(): void {
-    this.imagesChange.emit({
-      selectedFiles: this.getFiles(),
-      existingImages: this.getExisting(),
-    });
+    // Single pass to partition the mixed array — avoids two separate filter iterations per emit.
+    const selectedFiles: File[] = [];
+    const existingImages: ProductImageDto[] = [];
+    for (const img of this.images()) {
+      if (img instanceof File) selectedFiles.push(img);
+      else existingImages.push(img);
+    }
+    this.imagesChange.emit({ selectedFiles, existingImages });
   }
 
   private cleanup(): void {

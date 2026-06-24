@@ -1,11 +1,13 @@
 global using FluentValidation;
 global using KuyumSmart.Application.Common;
+global using KuyumSmart.Application.Common.DTOs;
 global using KuyumSmart.Application.Common.Extensions;
 global using KuyumSmart.Application.Common.Interfaces;
 global using KuyumSmart.Application.Common.Interfaces.Authentication;
 global using KuyumSmart.Application.Common.Interfaces.Localization;
 global using KuyumSmart.Application.Common.Interfaces.Messaging;
 global using KuyumSmart.Application.Common.Interfaces.Services;
+global using KuyumSmart.Application.Common.Interfaces.Storage;
 global using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 global using KuyumSmart.Application.Common.Logging;
 global using KuyumSmart.Application.Common.Models;

@@ -1,0 +1,47 @@
+using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Infrastructure.Services.Background;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KuyumSmart.Infrastructure.Services.AiStudio;
+
+internal static class AiStudioServiceExtensions
+{
+    // AI Studio: credit wallet, expiry sweep, image provider (Stub or fal.ai), storage, prompt composer,
+    // and render job orchestration. Provider is config-selectable; Stub is the safe default.
+    internal static IServiceCollection AddAiStudioInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        services.AddScoped<IAiStudioCreditService, CreditWalletService>();
+        services.AddScoped<ICreditExpirySweeper, CreditExpirySweeper>();
+
+        var providerKind = configuration.GetValue<AiImageProviderKind>($"{AiStudioOptions.SectionName}:Provider");
+        if (providerKind == AiImageProviderKind.FalAi)
+        {
+            // ApiKey presence is enforced by AiStudioOptions.Validate (IValidatableObject), wired via
+            // ValidateOnStart in OptionsServiceExtensions — fails fast at app startup, not here.
+            var apiKey = configuration[$"{AiStudioOptions.SectionName}:FalAi:ApiKey"];
+
+            // Plain typed client — no resilience handler by design. The submit POST is one-shot:
+            // a network blip must not create a second, billed render. The poll loop handles its own
+            // transient errors within its configured timeout window.
+            services.AddHttpClient<IAiImageProvider, FalAiImageProvider>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(120);
+                client.DefaultRequestHeaders.Add("Authorization", $"Key {apiKey}");
+            });
+        }
+        else
+        {
+            services.AddHttpClient<IAiImageProvider, StubAiImageProvider>();
+        }
+
+        services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();
+        services.AddScoped<IAiStudioJobQueue, AiStudioJobQueue>();
+        services.AddScoped<IAiStudioJobRunner, AiStudioJobRunner>();
+
+        return services;
+    }
+}

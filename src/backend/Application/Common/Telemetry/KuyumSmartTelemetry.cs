@@ -82,6 +82,18 @@ public static class KuyumSmartTelemetry
             unit: "{failure}",
             description: "Number of times BusinessMetricsService failed to refresh gauge snapshots. A non-zero rate means gauges are stale."
         );
+
+        /// <summary>
+        /// Incremented for each stored object that failed to delete during a batch cleanup (orphaned in object
+        /// storage). Orphans are cost-only (no data-integrity risk) and are NOT actively reclaimed; this counter is
+        /// the signal to act. Emitted once at the storage choke point (<c>S3ObjectStorage.DeleteManyAsync</c>).
+        /// Alert on: <c>increase(kuyumsmart_storage_deletions_failed_total[1h]) &gt; N</c>.
+        /// </summary>
+        public static readonly Counter<int> StorageDeletionsFailed = Meter.CreateCounter<int>(
+            name: "kuyumsmart.storage.deletions.failed",
+            unit: "{object}",
+            description: "Number of stored objects that failed to delete during batch cleanup (orphaned in object storage)."
+        );
     }
 
     public static class Tags

@@ -14,6 +14,13 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>
+    /// What this payment was collected for. Defaults to <see cref="PaymentPurpose.Subscription"/>; a
+    /// credit-package purchase sets <see cref="PaymentPurpose.CreditPurchase"/>. The single Payment table
+    /// is the money journal — this discriminator says where each tahsilat was applied.
+    /// </summary>
+    public PaymentPurpose Purpose { get; set; } = PaymentPurpose.Subscription;
+
+    /// <summary>
     /// Amount paid (in USD). Matches the billing currency used by <c>SubscriptionPlan.PricePerSeat</c>.
     /// </summary>
     public decimal Amount { get; set; }

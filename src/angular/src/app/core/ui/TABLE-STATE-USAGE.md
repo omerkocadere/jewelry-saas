@@ -170,6 +170,44 @@ No component method needed — `onPageChange` is built into `TableState`.
 
 ---
 
+## Infinite Scroll (grid / card view)
+
+For a card grid that loads more as the user scrolls (instead of a paginator), `TableState`
+**accumulates** pages. The accumulation is a lazy `linkedSignal` derived purely from the
+paged response (`pageNumber` / `hasNextPage`), so consumers that don't read it pay nothing,
+and **no `effect`/`untracked` is used**.
+
+| Member | Description |
+|--------|-------------|
+| `accumulatedItems` | `Signal<T[]>`: all items loaded via sequential `loadMore()`. Resets on a fresh page-1 load (filter / sort / `reload()`), appends on each next page. |
+| `hasMore` | `computed<boolean>`: backend's `hasNextPage` — render the scroll sentinel only while true. |
+| `loadMore()` | Advance one page. No-op while loading or when there is no next page, so the sentinel can fire freely. |
+
+Pair it with the `[appInfiniteScroll]` directive (`@core/ui`) — an `IntersectionObserver`
+sentinel that emits `scrolled` when it nears the viewport:
+
+```html
+@for (item of items(); track item.id) { … }
+
+@if (table.hasMore()) {
+  <div appInfiniteScroll (scrolled)="table.loadMore()" aria-hidden="true"></div>
+}
+<div aria-live="polite">
+  @if (table.status() === 'loading') { {{ t('list.loadingMore') }} }
+  @else if (!table.hasMore()) { {{ t('list.endOfResults') }} }
+</div>
+```
+
+Notes:
+- Read **either** `accumulatedItems()` (infinite scroll) **or** `items()` + a paginator on a
+  given `TableState` instance — don't mix both paradigms on one instance.
+- Show the full skeleton only on the initial load (`status === 'loading' && items().length === 0`);
+  on subsequent `loadMore()` the existing cards stay and a small inline spinner shows instead.
+- Buttonless by design: keyboard users scroll the page (the observer fires for them too); the
+  `aria-live` region announces progress. Reference: `features/products/product-list`.
+
+---
+
 ## After Mutations
 
 Call `reload()` after successful create/update/delete to refresh the current page without resetting pagination:

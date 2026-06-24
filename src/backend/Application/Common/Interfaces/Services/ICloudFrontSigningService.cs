@@ -23,4 +23,15 @@ public interface ICloudFrontSigningService
     /// Returns direct S3 URLs when CloudFront is not configured.
     /// </returns>
     ProductImageUrls GetSignedImageUrls(string imageKey);
+
+    /// <summary>
+    /// Signs a single, fully-qualified S3 object key (no size-variant suffix). Used for assets that are
+    /// stored under one exact key — e.g. AI Studio variations (<c>ai-studio/{tenant}/{job}/{index}.webp</c>).
+    /// </summary>
+    /// <param name="key">Full S3 object key, including extension (e.g. <c>ai-studio/1/6/0.webp</c>).</param>
+    /// <returns>
+    /// A CloudFront signed URL valid until midnight UTC of the next day, or a direct S3 URL when
+    /// CloudFront is not configured (local development).
+    /// </returns>
+    string GetSignedUrl(string key);
 }

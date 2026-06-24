@@ -1,4 +1,4 @@
-import { registerLocaleData } from '@angular/common';
+import { DOCUMENT, IMAGE_LOADER, ImageLoaderConfig, registerLocaleData } from '@angular/common';
 import { provideHttpClient, withInterceptors, withNoXsrfProtection, withXhr } from '@angular/common/http';
 import localeDe from '@angular/common/locales/de';
 import localeEn from '@angular/common/locales/en';
@@ -20,6 +20,7 @@ import {
   withRouterConfig,
   withViewTransitions,
 } from '@angular/router';
+import { ThemeManager } from '@core/ui';
 import { provideTransloco } from '@jsverse/transloco';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
@@ -29,8 +30,8 @@ import { providePrimeNG } from 'primeng/config';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { API_BASE_URL } from './core/api/api-client';
-import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthManager } from './core/auth/auth-manager';
+import { authInterceptor } from './core/auth/auth.interceptor';
 import {
   languageInterceptor,
   LanguageManager,
@@ -41,7 +42,6 @@ import { credentialsInterceptor } from './core/interceptors/credentials.intercep
 import { errorInterceptor } from './core/interceptors/error/error.interceptor';
 import { loadingInterceptor } from './core/interceptors/loading.interceptor';
 import { subscriptionStatusInterceptor } from './core/interceptors/subscription-status.interceptor';
-import { ThemeManager } from '@core/ui';
 import { provideTouchRipple } from './core/utils/touch-ripple.provider';
 
 // Register locale data for all supported languages.
@@ -248,7 +248,25 @@ export const appConfig: ApplicationConfig = {
     // API Base URL (clients are providedIn: 'root' via NSwag useSingletonProvider)
     { provide: API_BASE_URL, useValue: environment.apiUrl },
 
+    // Pass-through loader: the backend already returns the exact signed CloudFront URL to display, and
+    // the CDN has no on-the-fly width resizing — so NgOptimizedImage must not rewrite the URL. Images
+    // opt out of srcset generation via `disableOptimizedSrcset`; we pick the right variant server-side.
+    { provide: IMAGE_LOADER, useValue: (config: ImageLoaderConfig) => config.src },
+
     // App Initialization (runs before app renders, in order of declaration)
+
+    // 0. Warm the image-CDN connection (DNS + TLS) before the first image fetch. The link also
+    //    satisfies NgOptimizedImage's preconnect check, so no dev warning for priority images.
+    provideAppInitializer(() => {
+      const cdnUrl = environment.cdnUrl;
+      if (!cdnUrl) return;
+      const doc = inject(DOCUMENT);
+      const link = doc.createElement('link');
+      link.rel = 'preconnect';
+      link.href = cdnUrl;
+      link.crossOrigin = 'anonymous'; // signed-URL image requests are CORS-mode
+      doc.head.appendChild(link);
+    }),
 
     // 1. Load translations first — prevents flash of untranslated content (FOUC).
     provideAppInitializer(() => inject(LanguageManager).init()),

@@ -98,7 +98,7 @@
               </h4>
             </div>
           </ng-template>
-          <p-table [value]="goldPurityTableData()" sortField="purity" [sortOrder]="1">
+          <p-table [value]="goldPurityTableData()" size="small" sortField="purity" [sortOrder]="1">
             <ng-template #header>
               <tr>
                 <th scope="col" pSortableColumn="purity">
@@ -146,7 +146,12 @@
                 </h4>
               </div>
             </ng-template>
-            <p-table [value]="silverPurityTableData()" sortField="purity" [sortOrder]="1">
+            <p-table
+              [value]="silverPurityTableData()"
+              size="small"
+              sortField="purity"
+              [sortOrder]="1"
+            >
               <ng-template #header>
                 <tr>
                   <th scope="col" pSortableColumn="purity">
@@ -194,7 +199,12 @@
               </h4>
             </div>
           </ng-template>
-          <p-table [value]="categoryTableData()" sortField="categoryName" [sortOrder]="1">
+          <p-table
+            [value]="categoryTableData()"
+            size="small"
+            sortField="categoryName"
+            [sortOrder]="1"
+          >
             <ng-template #header>
               <tr>
                 <th scope="col" pSortableColumn="categoryName">
@@ -247,7 +257,7 @@
                 </h4>
               </div>
             </ng-template>
-            <p-table [value]="storeTableData()" sortField="storeName" [sortOrder]="1">
+            <p-table [value]="storeTableData()" sortField="storeName" size="small" [sortOrder]="1">
               <ng-template #header>
                 <tr>
                   <th scope="col" pSortableColumn="storeName">

@@ -5,7 +5,7 @@
     [draggable]="false"
     [resizable]="false"
     [closable]="false"
-    [style]="{ width: '90vw', maxWidth: '1200px' }"
+    [style]="{ width: '90vw', maxWidth: '1200px', height: '90vh' }"
   >
     <ng-template pTemplate="header">
       <app-dialog-header
@@ -243,6 +243,11 @@
                         [unit]="t('subscriptionView.storeUnit')"
                       />
                     </div>
+
+                    <!-- AI Studio credit balance summary -->
+                    <div class="border-surface-200 mt-1 border-t pt-3">
+                      <app-credit-balance-card />
+                    </div>
                   </div>
                 </p-card>
               }
@@ -253,7 +258,13 @@
             <!-- Tab 1: Payment History -->
             <p-tabpanel [value]="1">
               @if (data.payments && data.payments.length > 0) {
-                <p-table [value]="data.payments" [rowHover]="true" [paginator]="true" [rows]="10">
+                <p-table
+                  [value]="data.payments"
+                  [rowHover]="true"
+                  size="small"
+                  [paginator]="true"
+                  [rows]="10"
+                >
                   <ng-template #header>
                     <tr>
                       <th scope="col">{{ t('subscriptionView.paymentDate') }}</th>
@@ -282,7 +293,13 @@
             <!-- Tab 2: Period History -->
             <p-tabpanel [value]="2">
               @if (data.periods && data.periods.length > 0) {
-                <p-table [value]="data.periods" [rowHover]="true" [paginator]="true" [rows]="10">
+                <p-table
+                  [value]="data.periods"
+                  [rowHover]="true"
+                  size="small"
+                  [paginator]="true"
+                  [rows]="10"
+                >
                   <ng-template #header>
                     <tr>
                       <th scope="col">{{ t('subscriptionView.periodStart') }}</th>
@@ -788,6 +805,11 @@
               }
             </p-tabpanel>
           }
+
+          <!-- Tab 6: AI+ (credit wallet) — all roles -->
+          <p-tabpanel [value]="6">
+            <app-credit-wallet />
+          </p-tabpanel>
         }
       </p-tabpanels>
     </p-tabs>

@@ -11,7 +11,8 @@ public class PaginatedList<T>(IReadOnlyCollection<T> items, int totalCount, int 
 
     public IReadOnlyCollection<T> Items { get; } = items;
 
-    public static PaginatedList<T> Empty() => new([], 0, 1, 10);
+    public PaginatedList<TResult> Map<TResult>(Func<T, TResult> mapper) =>
+        new([.. Items.Select(mapper)], TotalCount, PageNumber, PageSize);
 
     public static async Task<PaginatedList<T>> CreateAsync(IQueryable<T> source, int pageNumber, int pageSize)
     {

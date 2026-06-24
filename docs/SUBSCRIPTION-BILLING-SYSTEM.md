@@ -59,7 +59,7 @@ SubscriptionPlan (1)──(N) Subscription (1:1) Tenant
 - A **`SubscriptionPlan`** is a template (name, modules, default per-seat price, default product limit).
 - A **`Subscription`** binds a tenant to a plan and stores per-tenant overrides + seat count + billing cycle.
 - A **`SubscriptionPeriod`** is the unit of billing: each payment that opens a new cycle creates a fresh period, snapshotting the plan/modules/seats/price/discount at the moment of payment.
-- A **`Payment`** is always linked to a period (standard or supplementary).
+- A **`Payment`** is the single money-journal row for any cash received from a tenant. A `Purpose` discriminator says what it was for: **subscription** payments (standard or supplementary) are linked to a `SubscriptionPeriod`; **credit-purchase** payments (AI Studio prepaid packages) carry `Purpose = CreditPurchase`, have a **null** `SubscriptionPeriodId`, and are instead linked from `CreditLot.PaymentId`. The null period keeps credit purchases out of period-scoped subscription payment history.
 
 Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscription — never a new `Subscription` row. Plan changes update the FK on `Subscription` and take effect for future periods only; existing snapshots are immutable.
 
@@ -140,13 +140,14 @@ Snapshots are immutable historical records — neither plan changes nor override
 | ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `Id`                   | `int`            | Primary key                                                                                                                     |
 | `TenantId`             | `int`            | FK to paying tenant                                                                                                             |
+| `Purpose`              | `PaymentPurpose` | What the money was for: `Subscription` (default) or `CreditPurchase` (AI Studio prepaid package)                                |
 | `Amount`               | `decimal(18,2)`  | Charged / received amount **in TRY**                                                                                            |
 | `PaidAt`               | `DateTimeOffset` | Receipt timestamp (UTC offset preserved)                                                                                        |
 | `PaymentMethod`        | `PaymentMethod`  | `Manual` / `BankTransfer` / `CreditCard`                                                                                        |
 | `TransactionReference` | `string?`        | Bank dekont / gateway tx — used for idempotency (unique per tenant). **Required for `BankTransfer`**, ≤ 100 chars               |
 | `InvoiceUrl`           | `string?`        | URL to invoice PDF (future)                                                                                                     |
 | `Notes`                | `string?`        | Operator notes                                                                                                                  |
-| `SubscriptionPeriodId` | `int?`           | FK to the period this payment belongs to (always set in current flows; nullable for forward-compat with future credits/refunds) |
+| `SubscriptionPeriodId` | `int?`           | FK to the period this payment belongs to. Set for `Subscription` payments; **null** for `CreditPurchase` payments (which link via `CreditLot.PaymentId` instead) |
 
 ### Enums
 
@@ -161,6 +162,7 @@ public enum TenantModules
     Ecommerce  = 1 << 2,  // E-commerce integrations / public storefront
     EInvoice   = 1 << 3,  // E-Fatura / E-Arşiv
     Accounting = 1 << 4,  // Accounting integrations / GL exports
+    AiStudio   = 1 << 5,  // AI Studio access gate; generation additionally requires prepaid credits
 }
 
 public enum BillingCycle
@@ -175,7 +177,12 @@ public enum SubscriptionStatus { Active, Overdue, Suspended, Inactive }
 public enum AccessLevel { Full, ReadOnly, PaymentOnly }
 
 public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
+
+// Domain/Payments/PaymentPurpose.cs — what a Payment was collected for (money-journal discriminator)
+public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 ```
+
+> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).
 
 ### Status Computation
 

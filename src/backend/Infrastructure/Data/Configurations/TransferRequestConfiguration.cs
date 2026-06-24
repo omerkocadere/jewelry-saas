@@ -15,6 +15,10 @@ public sealed class TransferRequestConfiguration : IEntityTypeConfiguration<Tran
         builder.HasIndex(x => new { x.TenantId, x.SourceStoreId });
         builder.HasIndex(x => new { x.TenantId, x.TargetStoreId });
 
+        // GetTransferRequestsQuery defaults to "Created desc"; this composite gives index-ordered
+        // Top-N pagination, mirroring the {TenantId, Created} indexes on Product/CreditTransaction/AiStudioAsset.
+        builder.HasIndex(x => new { x.TenantId, x.Created });
+
         builder
             .HasOne(x => x.SourceStore)
             .WithMany()

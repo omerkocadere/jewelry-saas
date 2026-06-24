@@ -3,8 +3,8 @@ Description: >
   KuyumSmart CloudFront + S3 image delivery stack.
   Provisions a private S3 bucket, an Origin Access Control (OAC), a CloudFront distribution
   with signed URL enforcement, a PublicKey, and a KeyGroup.
-  After deployment, set the CloudFront domain and key pair ID in appsettings or user-secrets,
-  and place the private key PEM in AWS__CloudFront__PrivateKeyPem.
+  After deployment, set AWS__CloudFront__DomainName, AWS__CloudFront__KeyPairId, and the private key
+  PEM (AWS__CloudFront__PrivateKeyPem) in src/backend/.env (or as real env vars in prod).
 
 Parameters:
   BucketName:

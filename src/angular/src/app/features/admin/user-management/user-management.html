@@ -42,7 +42,7 @@
 
 <!-- Main content (always rendered) -->
 <ng-template #productContent>
-  <p-table [value]="enrichedUsers()" [loading]="loading()" [rowHover]="true">
+  <p-table [value]="enrichedUsers()" [loading]="loading()" [rowHover]="true" size="small">
     <ng-template #header>
       <tr>
         <th pSortableColumn="firstName" scope="col">

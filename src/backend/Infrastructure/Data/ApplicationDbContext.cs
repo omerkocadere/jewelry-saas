@@ -1,4 +1,7 @@
 using System.Reflection;
+using KuyumSmart.Domain.AiStudio.Credits;
+using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Presets;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -47,7 +50,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantCategorySetting> TenantCategorySettings => Set<TenantCategorySetting>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<ProductCodeCounter> ProductCodeCounters => Set<ProductCodeCounter>();
-    public DbSet<OrphanedS3Image> OrphanedS3Images => Set<OrphanedS3Image>();
     public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();
     public DbSet<InventoryStockDetail> InventoryStockDetails => Set<InventoryStockDetail>();
     public DbSet<InventoryStockProductSnapshot> InventoryStockProductSnapshots => Set<InventoryStockProductSnapshot>();
@@ -64,6 +66,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();
     public DbSet<TransferRequestItem> TransferRequestItems => Set<TransferRequestItem>();
+
+    // AI Studio credit wallet entities
+    public DbSet<CreditPackage> CreditPackages => Set<CreditPackage>();
+    public DbSet<CreditLot> CreditLots => Set<CreditLot>();
+    public DbSet<CreditTransaction> CreditTransactions => Set<CreditTransaction>();
+
+    // AI Studio render pipeline entities
+    public DbSet<AiStudioJob> AiStudioJobs => Set<AiStudioJob>();
+    public DbSet<AiStudioAsset> AiStudioAssets => Set<AiStudioAsset>();
+    public DbSet<AiStudioPreset> AiStudioPresets => Set<AiStudioPreset>();
 
     /// <summary>
     /// Access to Identity Users as IQueryable<IUser>.

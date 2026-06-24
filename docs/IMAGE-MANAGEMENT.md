@@ -28,23 +28,39 @@ Steps 1–7 always run. There is no bypass for pre-processed input.
 
 **Why sequential encode + parallel upload:** Encoding all 4 variants simultaneously would keep multiple full-resolution copies alive in RAM. Sequential encoding followed by parallel upload keeps peak memory at ~1 clone at a time while still parallelising the network I/O.
 
+### Shared image utilities (`Infrastructure/Services/Images/`)
+
+The decode, validate, normalize and encode steps live in one shared place, consumed by **both** the product pipeline and AI Studio so there is no duplicated image logic:
+
+| File | Responsibility |
+| --- | --- |
+| [`ImageDecoder`](../src/backend/Infrastructure/Services/Images/ImageDecoder.cs) | Hardened ImageSharp config (JPEG/PNG/WebP only), `ValidateAsync` (header-only format/size/dimension check), `NormalizeInPlace` (AutoOrient + metadata strip) |
+| [`WebpEncoding`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs) | Single source of truth for WebP encoding: quality constants (`ThumbnailQuality` 80, `SourceQuality` 90, `ResizedQuality` 85), the `SourceMaxDimension` (2048) cap + `EncodeAsync` / `EncodeResizedAsync` (resize never upscales) |
+| [`ImageErrors`](../src/backend/Infrastructure/Services/Images/ImageErrors.cs) | Shared `Image.*` error vocabulary (generic — not S3-specific) |
+| [`ProductImageService`](../src/backend/Infrastructure/Services/Images/ProductImageService.cs) | The product pipeline above (`IProductImageService`). Writes and deletes only — **never builds display URLs** |
+
+> **URLs come from one place.** `ProductImageService` does not generate display URLs. Every product image URL is produced by [`ICloudFrontSigningService.GetSignedImageUrls`](../src/backend/Infrastructure/Services/CloudFront/CloudFrontSigningService.cs) in the query handlers (signed CloudFront in production, direct S3 in dev — see §6). A previous unused `GetImageUrls` method on the image service was dead code and has been removed.
+
 ---
 
 ## 2. Frontend Pre-Processing
 
-`ProductImageUpload` compresses each selected file in the browser using [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) before the upload request is sent.
+Browser-side compression is centralized in one shared helper, **`compressImageToWebp`** ([core/utils/image-compression.ts](../src/angular/src/app/core/utils/image-compression.ts)), used by **both** the product image upload (`ProductImageUpload`) and **AI Studio** source upload. It wraps [`browser-image-compression`](https://www.npmjs.com/package/browser-image-compression) (~30 KB gzip, minimal transitive dependencies — currently `uzip`) and converts each selected file to WebP before the upload request is sent.
 
 ```typescript
+// compressImageToWebp defaults — aligned with the backend pipeline
 imageCompression(file, {
-  maxSizeMB: 5, // hard ceiling matching backend validation
-  maxWidthOrHeight: 2000, // caps longest side — matches backend source variant cap
+  maxSizeMB: 5, // hard ceiling matching backend validation (ImageOptions.MaxFileSizeBytes)
+  maxWidthOrHeight: 2048, // caps longest side at the source standard (WebpEncoding.SourceMaxDimension)
   fileType: "image/webp", // converts JPEG/PNG to WebP
-  initialQuality: 0.9, // Q90 — matches backend source variant quality
+  initialQuality: 0.9, // Q90 — the single source/compression quality standard (WebpEncoding.SourceQuality)
   useWebWorker: true, // runs in a WebWorker; UI stays responsive
 });
 ```
 
-The compressed file is used only if it is smaller than the original (`compressed.size < file.size`). If compression produces a larger result or throws, the original file is used as a silent fallback.
+The compressed file is used only if it is smaller than the original (`compressed.size < file.size`). If compression produces a larger result or throws, the original file is used as a silent fallback — **the helper owns this fallback so callers never repeat it**.
+
+> **One quality standard (Q90).** Product and AI Studio source images both encode at Q90 on the backend (`WebpEncoding.SourceQuality`), and the frontend compresses to the same Q90. A browser-compressed WebP re-encoded at Q90 is near lossless. Q90 is visually indistinguishable from Q95 for jewelry photography but produces meaningfully smaller files — less S3 storage, bandwidth, and AI-provider cost.
 
 **Processing order:**
 
@@ -71,20 +87,23 @@ Reduction: **~75–85%** for typical phone/DSLR product photos.
 
 Four variants are encoded sequentially and uploaded to S3 in parallel:
 
-| Variant | Size (longest side) | Quality        | S3 key suffix  | Primary use                   |
-| ------- | ------------------- | -------------- | -------------- | ----------------------------- |
-| Small   | 100 px              | WebP lossy Q80 | `_small.webp`  | Thumbnails, grid lists        |
-| Medium  | 400 px              | WebP lossy Q80 | `_medium.webp` | Product cards                 |
-| Large   | 800 px              | WebP lossy Q80 | `_large.webp`  | Product detail view           |
-| Source  | 2000 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
+| Variant | Size (longest side) | Quality        | S3 key suffix  | Primary use                          |
+| ------- | ------------------- | -------------- | -------------- | ------------------------------------ |
+| Small   | 160 px              | WebP lossy Q80 | `_small.webp`  | Table-row & gallery thumbnails       |
+| Medium  | 640 px              | WebP lossy Q80 | `_medium.webp` | Grid cards + table zoom-preview      |
+| Large   | 1280 px             | WebP lossy Q80 | `_large.webp`  | Product detail main image            |
+| Source  | 2048 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads        |
 
-All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding). A 1000×600 image resized to max 100px → 100×60, not 100×100.
+Display sizes are picked per frontend surface for the **common device** (1× desktop / 2× phone — see §8), not to cover every edge (4K-retina grid, 3× flagship). Constants live in [`ProductImageService`](../src/backend/Infrastructure/Services/Products/ProductImageService.cs) and apply to **new uploads**; changing them does not re-encode existing images (each variant is a distinct S3 object).
 
-**Why 2000px source:**
+All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 100px → 100×60, not 100×100; a 1500px image at the source cap stays 1500px.
 
-- GPT-4o / Claude Vision high-detail mode uses at most ~2048px — 2000px captures all available detail.
-- 2× AI upscaling (2000 → 4000px) is sufficient for print-quality output.
-- Storing the original full resolution (e.g. 6000px DSLR raw) wastes S3 space and AI API costs with no quality benefit.
+**Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
+
+- Sized for the AI provider — [fal.ai FLUX.2 pro edit](https://fal.ai/models/fal-ai/flux-2-pro/edit) accepts **up to 9 MP of reference input** and renders at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most: safely under the 9 MP cap and at/above the model's output resolution, so no usable detail is lost.
+- **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) would *exceed the 9 MP input limit and be rejected* by the provider, and the model downscales anyway. 2048 guarantees we never push an oversized image through.
+- 2× AI upscaling (2048 → 4096px) is sufficient for print-quality output.
+- **Both pipelines cap at the same 2048** — `ProductImageService` and `AiStudioAssetService.UploadSourceAsync`. Previously only the product pipeline downscaled; AI Studio stored sources at full resolution (up to the 8000px validation limit), so a direct API upload without the frontend pushed a multi-megapixel original to the provider. Now fixed.
 
 ---
 
@@ -100,21 +119,25 @@ Example: product-images/5/123/a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6_small.webp
 | ----------- | ----------------------------------------------------------------- |
 | `prefix`    | `AWS:S3:ImageKeyPrefix` config (default: `product-images`)        |
 | `tenantId`  | Integer tenant ID                                                 |
-| `productId` | Integer product ID                                                |
+| `productId` | Integer product ID (lets the bucket be browsed per product) |
 | `imageId`   | `Guid.NewGuid().ToString("N")` — 32-char lowercase hex, no dashes |
 | `size`      | `small` \| `medium` \| `large` \| `source`                        |
 
 `UploadProductImageAsync` returns the key prefix (without `_{size}.webp`) which is stored in `ProductImage.ImageKey`. All URL generation appends the size suffix.
 
+**Upload is a non-transactional side effect — it runs outside the retriable DB write.** Connection-resiliency retry (`EnableRetryOnFailure`) can replay a transactional delegate, and a replay must never re-run the upload. So handlers upload first, then persist the `ProductImage` row in a short DB write; on failure they delete the uploaded key (compensation). There is no bucket-scanning orphan reconciliation — a delete that itself fails only leaves cost-only orphans, surfaced via the `StorageDeletionsFailed` metric (see §5). `CreateProduct` is two-phase: the product row commits first (productId is then known and stable), then images upload and attach.
+
 ---
 
-## 5. Deletion & Orphan Tracking
+## 5. Deletion & Orphan Handling
 
-`DeleteProductImagesAsync` sends one `DeleteObjects` call per chunk of 250 image keys (AWS hard limit: 1000 objects per call; 250 keys × 4 variants = 1000 objects exactly).
+`DeleteProductImagesAsync` expands each image key into its 4 variant objects and issues a single `IObjectStorage.DeleteManyAsync` call. The chunking lives in the storage port (`S3ObjectStorage.DeleteManyAsync`), which splits the flattened object-key list into batches of 1000 (the AWS `DeleteObjects` hard limit) — so 250 image keys × 4 variants = 1000 objects fill exactly one batch.
 
-**Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the orphaned key is logged and tracked in `OrphanedS3Image` for a background retry sweep (`ImageCleanupOrchestrator`).
+**Rollback on upload failure:** If any S3 upload fails, `DeleteProductImagesAsync` is called immediately for the partially-uploaded key. If the rollback itself fails (network), the objects become cost-only orphans (no integrity risk) — counted via the `StorageDeletionsFailed` metric, not actively reclaimed.
 
-**Permanent product deletion:** Hard delete + S3 cleanup via `ImageCleanupOrchestrator`. DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
+**Permanent product deletion:** Hard delete + best-effort S3 cleanup via `IProductImageService.DeleteProductImagesAsync` (fire-and-forget). DB transaction commits first — ensures data consistency if S3 deletion fails transiently.
+
+**Orphan philosophy — accept + observe:** Failed deletes are **rare** (S3 `DeleteObject` is idempotent and the SDK retries transient faults) and **cost-only**. There is deliberately no orphan-tracking table or background retry sweeper (that would be a partial solution anyway — it misses crash/partial-upload orphans). All cleanup deletes (`DeleteProductImagesAsync`, `DeleteJobAssetsAsync`) are best-effort/fire-and-forget and funnel through `IObjectStorage.DeleteManyAsync`; that single choke point increments the `StorageDeletionsFailed` OpenTelemetry counter for every failed object, so coverage never depends on each caller. Alert on it (e.g. `increase(kuyumsmart_storage_deletions_failed_total[1h]) > N`); if real orphan accumulation is ever proven, add a periodic bucket↔DB **reconciliation** job (covers all orphan sources) rather than per-failure tracking.
 
 ---
 
@@ -264,7 +287,7 @@ openssl rsa -check -in cf_private.pem
 ```
 
 - `cf_public.pem` → CloudFormation parameter `PublicKeyPem`
-- `cf_private.pem` → `AWS:CloudFront:PrivateKeyPem` in secrets; backup in AWS Secrets Manager
+- `cf_private.pem` → `AWS__CloudFront__PrivateKeyPem` in `src/backend/.env` (git-ignored); backup in AWS Secrets Manager
 - Delete both files from local disk after storing the private key
 
 ### Key Rotation
@@ -342,13 +365,39 @@ Omit the `CloudFront` section entirely — `CloudFrontOptions?` binds as `null` 
 
 ### Staging / Production
 
-```bash
-dotnet user-secrets set "AWS:CloudFront:PrivateKeyPem" "$(cat cf_private.pem)" --project Api/Api.csproj
+Secrets are set in **`src/backend/.env`** (loaded by DotNetEnv; git-ignored; real OS/CI env vars override it). Nested keys use `__`:
 
-# Environment variables (Docker / ECS)
+```bash
+# src/backend/.env
 AWS__CloudFront__DomainName=d3imt6smofqsnj.cloudfront.net
 AWS__CloudFront__KeyPairId=K2SNV56JWEM848
-AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----
-...
------END RSA PRIVATE KEY-----
+AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----
 ```
+
+In Docker / ECS, provide the same `AWS__*` keys as real environment variables (they take precedence over `.env`).
+
+---
+
+## 8. Frontend Rendering (NgOptimizedImage)
+
+**Two display tiers, not responsive srcset.** Display surfaces use exactly two variants: **Small** (100px) for thumbnails and **Large** (800px) for everything shown bigger. Each surface binds a single fixed variant — there is deliberately **no** `srcset`/`sizes`/per-DPR selection. Rationale: the backend already ships only the variant(s) each surface needs (so a client-side responsive `srcset` would have to re-inflate the response with extra signed URLs), Large is sharp on every screen incl. retina, and at ~11KB (Small) / ~44KB (Large) the absolute sizes are too small for byte-tuning to matter on this internal-admin + QR-detail catalog. Medium (400px) is still generated but **not currently served** to any display surface; Source (2048px) stays reserved for AI/zoom/downloads.
+
+Per surface:
+
+| Surface | Variant (px) | Sent by |
+| --- | --- | --- |
+| Product table row thumbnail | Small (160) | list query (`MainImage.SmallUrl`) |
+| Product table click-to-zoom preview | Medium (640) | list query (`MainImage.MediumUrl`) |
+| Product grid card | Medium (640) | list query (`MainImage.MediumUrl`) |
+| Product detail main image | Large (1280) | detail enrichment (`Images[].LargeUrl`) |
+| Product detail gallery thumbnail | Small (160) | detail enrichment (`Images[].SmallUrl`) |
+
+The list query sends `Small + Medium` ([`GetProductsQuery`](../src/backend/Application/Products/GetProducts/GetProductsQuery.cs)); detail enrichment sends `Small + Large` ([`ProductEnrichment.EnrichDetailImages`](../src/backend/Application/Products/Common/ProductEnrichment.cs)). Each surface binds one fixed variant — no responsive `srcset`.
+
+**Pass-through loader.** The app-wide `IMAGE_LOADER` ([`app.config.ts`](../src/angular/src/app/app.config.ts)) returns `config.src` unchanged — the backend already returns the exact signed URL and the CDN has no on-the-fly resizing, so NgOptimizedImage must not rewrite it. Grid/detail images set `disableOptimizedSrcset` to opt out of automatic density-srcset generation.
+
+**Why NgOptimizedImage at all (vs a plain `<img>`):** automatic `loading=lazy`, `priority` handling, `fill` mode, and dev-time CLS/oversize warnings.
+
+**LCP.** Above-the-fold images are marked `priority` (eager + `fetchpriority=high`): the product grid's first row (`$index < 5`) and the product-detail main image. Everything else keeps the default `loading=lazy`.
+
+**Preconnect.** When `environment.cdnUrl` is set — the CloudFront domain, used in **both** dev and prod (dev also signs CloudFront URLs; see §6 — the committed config keeps the CloudFront section and the backend requires `PrivateKeyPem` at startup) — a `<link rel="preconnect" crossorigin>` to that origin is injected at bootstrap ([`app.config.ts`](../src/angular/src/app/app.config.ts)). That link both warms the DNS+TLS handshake and satisfies NgOptimizedImage's preconnect check, so no extra blocklist is needed to silence its dev warning.

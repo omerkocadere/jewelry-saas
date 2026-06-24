@@ -4,6 +4,7 @@ using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Identity;
 using KuyumSmart.Infrastructure.Localization;
 using KuyumSmart.Infrastructure.Services;
+using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
 using Microsoft.Extensions.Configuration;
@@ -39,6 +40,9 @@ public static class DependencyInjection
         // OpenTelemetryExtensions (only when OTel is enabled). QrScanAutoCancelService must
         // always run — orphaned QR sessions would otherwise permanently block their store.
         services.AddHostedService<QrScanAutoCancelService>();
+
+        services.AddHangfireInfrastructure(configuration, env);
+        services.AddAiStudioInfrastructure(configuration);
 
         return services;
     }

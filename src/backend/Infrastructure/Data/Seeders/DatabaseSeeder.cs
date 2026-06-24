@@ -58,6 +58,12 @@ public static partial class DatabaseSeeder
             // 4. Seed subscription plans (must run before any tenant registration creates a trial)
             await SubscriptionPlanSeeder.SeedAsync(context, logger);
 
+            // 5. Seed AI Studio credit packages (catalog; editable by SuperAdmin afterwards)
+            await CreditPackageSeeder.SeedAsync(context, logger);
+
+            // 6. Seed AI Studio render presets (catalog; editable by SuperAdmin afterwards)
+            await AiStudioPresetSeeder.SeedAsync(context, logger);
+
             LogSeedingCompleted(logger);
         }
         catch (Exception ex)

@@ -1,8 +1,8 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 10, 2026
+**Last Updated**: June 23, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
 ---
 
@@ -27,6 +27,7 @@
 17. [Caching Strategy](#caching-strategy)
 18. [Build & Run](#build--run)
 19. [Future Considerations](#future-considerations)
+20. [AI Studio (AI+ Faz 1)](#ai-studio-ai-faz-1)
 
 ---
 
@@ -59,6 +60,7 @@
 | SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping — **Community license expires 2027-08-17** (ID: `ctm_01krt8as09p4p1mzt86132m5xn`; renew at https://licensing.sixlabors.com — upgrade to Commercial if annual gross revenue exceeds $1M USD) |
 | Serilog              | Structured logging                                                                                                                                                                                                                                |
 | HybridCache          | L1 (memory) + L2 (distributed) caching                                                                                                                                                                                                            |
+| Hangfire (SqlServer) | Durable background orchestration for the AI Studio render pipeline + recurring credit-lot expiry sweep; SuperAdmin dashboard at `/hangfire`                                                                                                        |
 
 ### Frontend
 
@@ -123,24 +125,103 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 ### Core Entities
 
-| Entity                          | Base Class                          | Purpose                                                                                                         |
-| ------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Product`                       | FullAuditableEntity + ITenantEntity | Central aggregate — pricing, state machine, public visibility, sale tracking                                    |
-| `ProductImage`                  | BaseAuditableEntity                 | Per-product uploaded images; `DisplayOrder == 1` is the primary image                                          |
-| `Category`                      | BaseEntity                          | Global (non-auditable) product categories                                                                       |
-| `TenantCategorySetting`         | BaseAuditableEntity + ITenantEntity | Per-tenant category visibility and ordering overrides                                                           |
-| `Tenant`                        | FullAuditableEntity                 | Top-level tenant record; `IsVip` bypasses subscription status middleware (SuperAdmin only)                      |
-| `TenantSettings`                | BaseAuditableEntity + ITenantEntity | 1:1 per-tenant preference table (currency, public product toggle, label defaults, ZPL template)                 |
-| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                             |
-| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                 |
-| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed at runtime)                                                                |
-| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                            |
-| `Payment`                       | BaseAuditableEntity                 | Subscription payment record                                                                                     |
-| `OrphanedS3Image`               | BaseAuditableEntity                 | Tracks failed S3 deletions for retry                                                                            |
-| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR)                                                                      |
-| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row per session                                                                          |
-| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan open/close                                                         |
-| `InventoryStockParticipant`     | (composite PK entity)               | Per-user scan activity record `(InventoryStockId, UserId)`                                                      |
+**Error types**: `Failure`, `Validation`, `Problem`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`
+
+Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessage` is always in English (used as fallback by `ILocalizer`). User-facing localized messages live in `AppTranslations.{tr|en|de}.json` keyed by `Error.Code`.
+
+### Product Entity
+
+`Product` extends `FullAuditableEntity<int>` and implements `ITenantEntity`.
+
+**Core fields**: `Code`, `TenantId`, `StoreId`, `CategoryId`
+
+**GramBased pricing fields**: `MetalType` (Gold/Silver), `Purity` (Karat enum), `GrossWeight`, `NetWeight`, `Workmanship`
+
+**FixedCost pricing fields**: `FixedCost`, `FixedCostCurrency`, `FixedCostInfo` (value object)
+
+**Shared**: `PricingMode`, `ProfitMargin`, `State`, `IsPublic`, `ShortCode`, `Description`, `TrashedAt`
+
+**Sale snapshot fields** (populated by `MarkAsSoldCommand`): `SoldPrice (decimal?)`, `SoldCurrencyCode (DisplayCurrency, default None)`, `SoldAt (DateTimeOffset?)`, `SoldByUserId (int?)`, `SoldByUserFullName (string?)` — denormalized snapshot of the seller at the time of sale; cleared (reset to `null`/`None`) when reverting back to Active via `MarkAsAvailableCommand`.
+
+**Navigation**: `Tenant`, `Store`, `Category`, `Images` (ICollection\<ProductImage\>)
+
+### ProductState Enum (5 states)
+
+| State      | Value | Description                                   |
+| ---------- | ----- | --------------------------------------------- |
+| `Draft`    | 0     | Being prepared, not publicly visible          |
+| `Active`   | 1     | Available for sale, visible if public         |
+| `Archived` | 2     | Intentionally inactive, preserved for records |
+| `Deleted`  | 3     | In trash, 30-day retention before hard delete |
+| `Sold`     | 4     | Sold to customer, visible with "Sold" badge   |
+
+**Key difference**: `Deleted` sets `TrashedAt` but `IsDeleted` remains false. Only after 30 days or manual permanent delete does `IsDeleted` become true (hiding from query filters).
+
+### ProductImage Entity
+
+`ProductImage` extends `BaseAuditableEntity<int>`.
+
+Fields: `ProductId`, `ImageKey` (S3 object key), `DisplayOrder`, `OriginalFileName`
+
+Main image = `DisplayOrder == 1`.
+
+### Category Entity
+
+`Category` extends `BaseEntity<int>` (not auditable).
+
+Fields: `Code`, `Name`, `Description`, `DisplayOrder`
+
+Navigation: `Products`, `TenantCategorySettings`
+
+### TenantCategorySetting Entity
+
+`TenantCategorySetting` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`.
+
+Per-tenant category configuration (visibility, ordering). Unique constraint: `TenantId + CategoryId`.
+
+### Karat Enum & KaratFineness Constants
+
+**Gold**: `Karat8` (0.333), `Karat10` (0.417), `Karat14` (0.585), `Karat18` (0.750), `Karat22` (0.916), `Karat24` (0.999)
+
+**Silver**: `Silver800` (0.800), `Silver835` (0.835), `Silver925` (0.925), `Silver999` (0.999)
+
+**Sentinel**: `None` (for FixedCost products)
+
+`KaratFineness` contains only EF LINQ-safe members: `public const decimal` fineness fields and `GoldKarats`/`SilverKarats` FrozenSets. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` — call them after materializing data, never inside EF LINQ expressions.
+
+### Tenant Entity
+
+`Tenant` extends `FullAuditableEntity<int>`.
+
+Fields: `Name` (globally unique), `Description`, `ContactEmail`, `ContactPhone`, `LogoImageKey`, `IsVip (bool)` — when `true`, bypasses subscription **status enforcement in middleware** (access-level gating: Full/ReadOnly/PaymentOnly); numeric limits (`ISubscriptionLimitService`) and module gating (`GetEffectiveModules()`) in command handlers are **not** bypassed; set via `SetTenantVipCommand` (SuperAdmin only).
+
+Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `TenantSettings`)
+
+### TenantSettings Entity
+
+`TenantSettings` extends `BaseAuditableEntity<int>`, implements `ITenantEntity`. **Dedicated 1:1 table** — every tenant has exactly one row. All mutable tenant-level preferences live here (not on `Tenant`).
+
+| Field                   | Type                            | Description                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AllowPublicProducts`   | `bool` (default true)           | Master switch for public short-code product access                                                                                                                                                                   |
+| `PreferredCurrency`     | `DisplayCurrency` (default TRY) | Display currency (prices stored in TRY, shown converted)                                                                                                                                                             |
+| `DefaultLabelType`      | `LabelType?`                    | Pre-selected label type for label generation                                                                                                                                                                         |
+| `DefaultLabelSheetSize` | `LabelSheetSize?`               | Pre-selected sheet size for label generation                                                                                                                                                                         |
+| `LabelZplTemplate`      | `string?`                       | Custom ZPL template for Zebra RFID label printing; supports placeholders `{PRODUCT_CODE}`, `{KARAT}`, `{WEIGHT}`, `{BRAND}`, `{QR_DATA}`, `{EPC}`, `{PRINT_COUNT}`; falls back to embedded ZD621R template when null |
+
+### Other Domain Entities
+
+| Entity                          | Base Class                          | Purpose                                                                                                                                                                                                |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                                                                                                                    |
+| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                                                                                                       |
+| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                  |
+| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                   |
+| `Payment`                       | BaseAuditableEntity                 | Unified money journal — every tenant cash receipt. `Purpose` (`Subscription` / `CreditPurchase`) discriminates; subscription payments link to a period, AI Studio credit purchases link from `CreditLot.PaymentId` (null period)                |
+| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index                                                                                                      |
+| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                               |
+| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId |
+| `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                  |
 
 > For full InventoryStock / QR scan workflow, entities, SSE events, and endpoints see [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
 
@@ -181,6 +262,18 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 | `ICacheableQuery`    | Marks queries for caching (provides CacheKey, Tags, Expiration) |
 | `ICacheInvalidating` | Marks commands that invalidate cache tags                       |
 | `ITenantScoped`      | Auto-validates tenant context in pipeline                       |
+
+### Multi-Step Atomic Writes
+
+When a handler needs more than one `SaveChanges` to commit as a unit (e.g. an aggregate root plus a dependent
+that needs the root's IDENTITY id), use `dbContext.ExecuteInTransactionAsync<T>(...)` from
+[`DbContextTransactionExtensions`](../src/backend/Application/Common/Extensions/DbContextTransactionExtensions.cs)
+instead of hand-rolling `CreateExecutionStrategy()` + `BeginTransactionAsync`. It wraps the manual transaction in
+the SqlServer execution strategy (required since EF rejects a user-initiated transaction that isn't retry-aware),
+clears the change tracker before each retry attempt, and commits only when the delegate returns a successful
+`Result<T>` — a failure path inside the delegate rolls back via disposal instead of persisting a partial write.
+Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCommand`, `StartQrScanCommand`,
+`CreateCreditPurchaseCommand`.
 
 ### Product Handlers
 
@@ -228,7 +321,8 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 | `IApplicationDbContext`     | `Common/Interfaces/IApplicationDbContext.cs`              | DbSets, SaveChanges, Transactions                  |
 | `ICurrentUser`              | `Common/Interfaces/Authentication/ICurrentUser.cs`        | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
 | `IUserManager`              | `Common/Interfaces/Authentication/IUserManager.cs`        | User CRUD, role management, sign-in/impersonation  |
-| `IS3ImageService`           | `Common/Interfaces/Services/IS3ImageService.cs`           | Upload, delete, presigned URLs (4 size variants)   |
+| `IProductImageService`      | `Common/Interfaces/Services/IProductImageService.cs`      | Upload + delete product images (4 size variants); URLs come from `ICloudFrontSigningService` |
+| `IAiStudioAssetService`     | `Common/Interfaces/AiStudio/IAiStudioAssetService.cs`     | Upload/download/delete + signed-URL build for AI Studio assets |
 | `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids encode/decode for `(tenantId, productId)`    |
 | `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status              |
 | `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping          |
@@ -315,8 +409,8 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 ## Infrastructure Services
 
-### S3ImageService
-Validates images via magic bytes, strips metadata, resizes to 4 variants in parallel, and uploads to S3. Images are served via CloudFront signed URLs — see [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
+### ProductImageService (`Infrastructure/Services/Images/`)
+Validates images via magic bytes, strips metadata, encodes 4 WebP variants (Q80 thumbnails + Q90 source) and uploads to S3 in parallel. Writes/deletes only — display URLs come from `ICloudFrontSigningService`. Shares the decode/validate/encode core (`ImageDecoder`, `WebpEncoding`, `ImageErrors` in `Services/Images/`) with AI Studio's `AiStudioAssetService`, so both pipelines use one Q90 quality standard with no duplicated logic. See [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 ### ShortCodeService (Singleton)
 Sqids-based encode/decode for `(tenantId, productId)` pairs — generates URL-safe short codes for QR product links.
@@ -437,7 +531,7 @@ src/angular/src/app/
 │   ├── api/            → NSwag-generated API client (DO NOT edit manually)
 │   ├── auth/           → AuthService, ImpersonationService, guards
 │   ├── state/          → SessionStore, SubscriptionStore, NavigationStore
-│   ├── ui/             → ErrorStore, TableState, BusyStore
+│   ├── ui/             → ErrorStore, TableState, BusyStore, InfiniteScroll directive
 │   ├── i18n/           → LanguageService, interceptor, PrimeNG locales
 │   ├── layout/         → AppShell, menu items
 │   ├── services/       → ToastHelper, ConfirmDialogHelper, ThemeService, NotificationService
@@ -527,7 +621,7 @@ src/angular/src/app/
 | `NavigationStore`   | Global    | Mobile/desktop breakpoint, sidebar/drawer state, compact mode                                                                      |
 | `BusyStore`         | Global    | Loading/spinner state for async operations                                                                                         |
 | `ErrorStore`        | Page      | Error parsing from ProblemDetails                                                                                                  |
-| `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider)                                                                                 |
+| `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider); also exposes `linkedSignal` accumulation (`accumulatedItems`/`hasMore`/`loadMore`) for infinite-scroll grids via the `[appInfiniteScroll]` directive — see [TABLE-STATE-USAGE.md](../src/angular/src/app/core/ui/TABLE-STATE-USAGE.md) |
 
 ### API Integration
 
@@ -557,9 +651,11 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 
 ## Image Management (S3)
 
-> Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan tracking, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
+> Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan handling, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
-Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2000px) → parallel S3 upload. Frontend pre-compresses to WebP Q90/2000px before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Failed S3 deletions tracked in `OrphanedS3Image` for retry.
+Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2048px) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Orphan handling is **accept + observe**: a failed S3 delete only leaves cost-only orphans (no integrity risk) and is not actively reclaimed — it is counted once at the storage choke point (`S3ObjectStorage.DeleteManyAsync`) via the `StorageDeletionsFailed` OpenTelemetry counter for monitoring/alerting. Cleanup deletes (`IProductImageService.DeleteProductImagesAsync`, `IAiStudioAssetService.DeleteJobAssetsAsync`) are best-effort/fire-and-forget.
+
+**Frontend rendering** uses `NgOptimizedImage` with a **two-tier** scheme — Small (100px) thumbnails, Large (800px) for grid cards / detail / previews — each surface binding one fixed variant (no responsive `srcset`; the backend already ships only the variant each surface needs). The app-wide `IMAGE_LOADER` is a pass-through (CDN has no on-the-fly resizing), above-the-fold images are marked `priority` for LCP, and a CDN preconnect is wired from `environment.cdnUrl`. See [IMAGE-MANAGEMENT.md §8](IMAGE-MANAGEMENT.md#8-frontend-rendering-ngoptimizedimage).
 
 ---
 
@@ -585,7 +681,7 @@ IsDeleted=true (permanent, S3 images cleaned)
 
 - **Delete**: `State=Deleted`, `TrashedAt=now` — `IsDeleted` stays false
 - **Restore**: Within 30 days → `State=Draft`, `TrashedAt` cleared
-- **Permanent delete**: Hard delete + S3 image cleanup via `ImageCleanupOrchestrator`
+- **Permanent delete**: Hard delete + best-effort S3 image cleanup via `IProductImageService.DeleteProductImagesAsync`
 - DB transaction commits first, S3 deletion after — ensures data consistency on failure
 
 ---
@@ -669,10 +765,17 @@ dotnet ef migrations add {Name} --project src/backend/Infrastructure --startup-p
 dotnet ef database update --project src/backend/Infrastructure --startup-project src/backend/Api
 ```
 
-### User Secrets
+### Secrets (`.env`)
+
+Secrets are read from **`src/backend/.env`** (loaded by DotNetEnv at startup; git-ignored; real OS/CI env vars override it). Edit that file — see it for the full key list. Nested config keys use `__`:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project src/backend/Api/Api.csproj
+# src/backend/.env  (example keys — values redacted)
+ConnectionStrings__ProdConnection=...
+SuperAdmin__Email=...
+SuperAdmin__Password=...
+AWS__CloudFront__PrivateKeyPem=...
+AiStudio__FalAi__ApiKey=...
 ```
 
 ### NSwag Client Regeneration
@@ -710,16 +813,36 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 ### Product Features
 
 - **Bulk Import/Export**: CSV/Excel product import with validation
-- **Product History Timeline**: Audit log of all state transitions
-- **AI-Enhanced Images**: Background replacement, alternate angle generation
-- **Social Media Publishing**: Facebook, Instagram, X integration
+- **Product History Timeline**: Audit log showing all state transitions
+- **AI-Enhanced Images**: ✅ Delivered as **AI Studio** (AI+ Faz 1) — see [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md)
+- **Social Media Publishing**: Facebook, Instagram, X integration for product marketing
 
 ### Platform
 
 - **Demo Data Generation**: Automated trial tenant setup with sample products
 - **Tenant Logo Upload**: S3-based tenant branding
 - **User Profile Photos**: S3-based profile images
-- **Rate Limiting**: Per-IP limiting on anonymous endpoints (`/scan/{code}` is currently unthrottled)
-- **Email Service**: SMTP integration for confirmations, password reset, notifications
-- **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance
-- **CloudWatch/Application Insights**: Enhanced observability for S3 and rate provider health
+- **Rate Limiting**: Per-IP rate limiting on anonymous endpoints (not currently implemented — the public `/scan/{code}` ShortCode path is unthrottled)
+- **Email Service**: SMTP integration for email confirmation, password reset, notifications
+- **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance (SOC 2, GDPR)
+- **CloudWatch/Application Insights**: Enhanced observability for S3 operations and rate provider health
+
+---
+
+## AI Studio (AI+ Faz 1)
+
+AI Studio turns a single product photo into preset-driven premium variations, sold via a prepaid credit wallet. It is a self-contained subsystem with its own full reference.
+
+> **Full reference (entities, lifecycle, credit math, presets, library/export, fal.ai provider, Hangfire orchestration, config): [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).**
+
+**Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required.
+
+**Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation), `AiStudioPreset` (catalog render style).
+
+**API endpoint groups:** `/api/ai-studio` (jobs, library, download, delete, link — TenantAdmin), `/api/ai-studio/credits` (packages CRUD = SuperAdmin, purchase = SuperAdmin, balance/ledger = TenantAdminOrSuperAdmin), `/api/ai-studio/presets` (list = any auth, CRUD = SuperAdmin).
+
+**Orchestration:** Hangfire (SQL-backed) — the create handler enqueues via `IAiStudioJobQueue`; `AiStudioJobRunner` executes the render; `CreditExpirySweeper` runs daily as a recurring job. Dashboard at `/hangfire` (SuperAdmin only).
+
+**Provider:** `IAiImageProvider` seam — `StubAiImageProvider` (default) or `FalAiImageProvider` (FLUX.2 Pro edit + BiRefNet v2), selected by `AiStudio:Provider` config.
+
+**Frontend:** `features/ai-studio/` (create flow, preset picker, library) + `features/admin/subscription/credit-wallet/` (balance card, ledger, manual purchase).

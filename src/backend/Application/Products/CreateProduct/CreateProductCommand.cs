@@ -93,7 +93,7 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
 internal sealed partial class CreateProductCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    IS3ImageService s3ImageService,
+    IProductImageService ProductImageService,
     IShortCodeService shortCodeService,
     ISubscriptionLimitService limitService,
     ILogger<CreateProductCommandHandler> logger
@@ -137,22 +137,19 @@ internal sealed partial class CreateProductCommandHandler(
         }
         else
         {
-            // Auto-generate "{CategoryCode}-{seq:D5}". Loops only when a manually-entered code
-            // has already consumed the next sequence number — in practice always one iteration.
-            do
-            {
-                var seq = await ProductHandlerHelpers.NextSequenceAsync(
-                    context,
-                    tenantId,
-                    request.CategoryId,
-                    cancellationToken
-                );
-                code = $"{category.Code}-{seq:D5}";
-            } while (await context.Products.WithDeleted().AnyAsync(p => p.Code == code, cancellationToken));
+            // Auto-generate "{CategoryCode}-{seq:D5}" (excludeProductId 0 — no self on create).
+            code = await ProductHandlerHelpers.GenerateSequentialCodeAsync(
+                context,
+                tenantId,
+                request.CategoryId,
+                category.Code,
+                excludeProductId: 0,
+                cancellationToken
+            );
         }
 
         // ── 4. Validate barcode uniqueness ─────────────────────────────────────
-        var normalizedBarcode = string.IsNullOrWhiteSpace(request.CustomBarcode) ? null : request.CustomBarcode.Trim();
+        var normalizedBarcode = request.CustomBarcode.TrimToNull();
 
         if (
             normalizedBarcode is not null
@@ -167,51 +164,62 @@ internal sealed partial class CreateProductCommandHandler(
         if (measurementResult.IsFailure)
             return Result.Failure<int>(measurementResult.Error);
 
-        // ── 6. Build product entity ────────────────────────────────────────────
-        // Mapster copies scalar fields. Pricing and sale fields are set explicitly below
-        // to guarantee mode-correct nulling and prevent implicit Mapster behaviour changes.
-        var product = request.Adapt<Product>();
-        product.Code = code;
-        product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
-        product.CustomBarcode = normalizedBarcode;
-        product.MeasurementValue = measurementResult.Value;
-        product.ProductName = string.IsNullOrWhiteSpace(request.ProductName) ? null : request.ProductName.Trim();
-        product.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        // ── 6. Phase 1 — create the product row (+ ShortCode) ──────────────────
+        // The S3 key embeds productId, which is IDENTITY-generated, so the upload cannot precede the insert.
+        // We therefore split the work: first commit the product (DB-only, retriable), then attach images
+        // (phase 2). This keeps the non-idempotent S3 upload out of the retriable transaction.
+        //
+        // Two SaveChanges are required (the Id is needed for ShortCode), so this runs through the execution
+        // strategy as a single retriable unit (via ExecuteInTransactionAsync) — building the entity INSIDE
+        // the delegate guarantees each retry attempt starts from clean state.
+        var createResult = await context.ExecuteInTransactionAsync<int>(async ct =>
+        {
+            // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
+            // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
+            // TenantEntityInterceptor.
+            var product = request.Adapt<Product>();
+            product.Code = code;
+            product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
+            product.CustomBarcode = normalizedBarcode;
+            product.MeasurementValue = measurementResult.Value;
+            product.ProductName = request.ProductName.TrimToNull();
+            product.Description = request.Description.TrimToNull();
+            ProductHandlerHelpers.ApplyPricingMode(product, request);
+            ApplySaleMetadata(product, request);
 
-        // Explicit pricing assignment — overrides Mapster, guarantees opposing-mode fields are null.
-        ProductHandlerHelpers.ApplyPricingMode(product, request);
+            context.Products.Add(product);
+            await context.SaveChangesAsync(ct); // assigns product.Id
 
-        // Sale metadata — always set explicitly to override any Mapster-mapped values.
-        ApplySaleMetadata(product, request);
+            // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
+            product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
+            await context.SaveChangesAsync(ct);
 
-        // ── 7. Persist inside a transaction ────────────────────────────────────
-        // TenantId is stamped automatically by TenantEntityInterceptor.
-        using var transaction = await context.BeginTransactionAsync(cancellationToken);
+            return Result.Success(product.Id);
+        }, cancellationToken);
 
-        context.Products.Add(product);
-        await context.SaveChangesAsync(cancellationToken); // assigns product.Id
+        if (createResult.IsFailure)
+            return createResult;
+        var productId = createResult.Value;
 
+        // ── 7. Phase 2 — upload images and attach them to the now-committed product ──
+        // Trade-off: if S3 is unreachable the product exists without images (a valid state — images are
+        // optional) and the caller gets a clear error to retry the image add. No orphaned objects: a failed
+        // upload or row-write deletes whatever made it to S3.
         if (request.Images?.Count > 0)
         {
-            var imageResult = await UploadAndSaveImagesAsync(product.Id, request.Images, cancellationToken);
-            if (imageResult.IsFailure)
-                return Result.Failure<int>(imageResult.Error); // transaction rolls back on dispose
+            var attachResult = await UploadAndAttachImagesAsync(productId, request.Images, cancellationToken);
+            if (attachResult.IsFailure)
+                return Result.Failure<int>(attachResult.Error);
         }
-
-        // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
-        product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
-        await context.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
 
         // ── 8. Telemetry ───────────────────────────────────────────────────────
         KuyumSmartTelemetry.Metrics.ProductsCreated.Add(
             1,
             new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId)
         );
-        LogProductCreated(LogCodes.ProductCreated, tenantId, product.Id, product.Code, request.Images?.Count ?? 0);
+        LogProductCreated(LogCodes.ProductCreated, tenantId, productId, code, request.Images?.Count ?? 0);
 
-        return Result.Success(product.Id);
+        return Result.Success(productId);
     }
 
     /// <summary>
@@ -240,48 +248,53 @@ internal sealed partial class CreateProductCommandHandler(
     }
 
     /// <summary>
-    /// Uploads images in parallel and persists the resulting <see cref="ProductImage"/> rows in one batch.
-    /// Returns on the first upload failure — the caller's transaction rolls back automatically on dispose.
+    /// Phase 2 of creation: uploads images to S3 (productId is known and stable now) and persists their
+    /// <see cref="ProductImage"/> rows in one <c>SaveChanges</c> — a single retriable operation, so no manual
+    /// transaction/execution-strategy is needed. The upload runs once (outside any retried block). On any
+    /// failure the uploaded objects are deleted so nothing orphans (there is no bucket-scanning reconciliation).
     /// </summary>
-    private async Task<Result> UploadAndSaveImagesAsync(
+    private async Task<Result> UploadAndAttachImagesAsync(
         int productId,
         IReadOnlyList<IFormFile> images,
         CancellationToken cancellationToken
     )
     {
-        var uploadTasks = images.Select(
-            async (file, index) =>
-            {
-                await using var stream = file.OpenReadStream();
-                var result = await s3ImageService.UploadProductImageAsync(
-                    currentUser.TenantId!.Value,
-                    productId,
-                    stream,
-                    file.FileName
-                );
-                return new { Result = result, Index = index };
-            }
+        var uploadResult = await ProductHandlerHelpers.UploadImagesAsync(
+            ProductImageService,
+            currentUser.TenantId!.Value,
+            productId,
+            images,
+            cancellationToken
         );
+        if (uploadResult.IsFailure)
+            return Result.Failure(uploadResult.Error);
 
-        var results = await Task.WhenAll(uploadTasks);
-        var failure = results.FirstOrDefault(r => r.Result.IsFailure);
-
-        if (failure is not null)
-            return Result.Failure(failure.Result.Error);
-
-        // Index → DisplayOrder (1-based). Index 0 = main image (DisplayOrder 1).
+        // Keys come back in input order → index 0 = main image (DisplayOrder 1).
+        var keys = uploadResult.Value;
         context.ProductImages.AddRange(
-            results
-                .OrderBy(r => r.Index)
-                .Select(r => new ProductImage
-                {
-                    ProductId = productId,
-                    ImageKey = r.Result.Value,
-                    DisplayOrder = r.Index + 1,
-                    OriginalFileName = images[r.Index].FileName,
-                })
+            keys.Select(
+                (key, index) =>
+                    new ProductImage
+                    {
+                        ProductId = productId,
+                        ImageKey = key,
+                        DisplayOrder = index + 1,
+                        OriginalFileName = Path.GetFileName(images[index].FileName),
+                    }
+            )
         );
-        await context.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The product is already committed but the image rows didn't persist — delete the uploaded
+            // objects so they don't orphan, then surface the failure.
+            await ProductImageService.DeleteProductImagesAsync(keys, cancellationToken);
+            throw;
+        }
 
         return Result.Success();
     }

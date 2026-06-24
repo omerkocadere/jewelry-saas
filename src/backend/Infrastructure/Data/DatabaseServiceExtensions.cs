@@ -27,8 +27,20 @@ public static class DatabaseServiceExtensions
                     connectionString,
                     sqlOptions =>
                     {
-                        // Retry policy disabled to support user-initiated transactions with side effects (e.g. S3 uploads)
-                        // sqlOptions.EnableRetryOnFailure(...);
+                        // Connection resiliency: retries transient SQL Server / Azure SQL failures
+                        // (deadlocks, timeouts, dropped connections). Microsoft-recommended default for
+                        // cloud SQL — see learn.microsoft.com/ef/core/miscellaneous/connection-resiliency.
+                        //
+                        // IMPORTANT: with retry enabled, any handler that opens a manual transaction via
+                        // BeginTransactionAsync MUST wrap the whole unit in Database.CreateExecutionStrategy()
+                        // .ExecuteAsync(...), otherwise EF throws "does not support user-initiated transactions".
+                        // The retrying strategy replays the entire delegate on a transient failure, so
+                        // non-idempotent side effects (e.g. S3 uploads) must stay outside the retried block.
+                        sqlOptions.EnableRetryOnFailure(
+                            maxRetryCount: 5,
+                            maxRetryDelay: TimeSpan.FromSeconds(10),
+                            errorNumbersToAdd: null
+                        );
                     }
                 );
 

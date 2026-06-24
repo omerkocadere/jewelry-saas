@@ -5,4 +5,10 @@ export const environment: Environment = {
   apiUrl: 'https://api.kuyumsmart.com',
   // apiUrl: 'http://localhost:5122',
   localUrl: 'http://localhost:5122',
+  // Dev also serves images through CloudFront (the committed appsettings.json keeps the CloudFront
+  // section, and the backend requires PrivateKeyPem at startup when it's present) — same domain as
+  // prod. Set cdnUrl so dev gets the preconnect and NgOptimizedImage's dev-only preconnect warning
+  // is silenced. Only a dev who explicitly removes the backend CloudFront section (S3 fallback) won't
+  // hit this host — a harmless unused preconnect in that case.
+  cdnUrl: 'https://d3imt6smofqsnj.cloudfront.net',
 };

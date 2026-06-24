@@ -1,7 +1,9 @@
 namespace KuyumSmart.Application.Common.Behaviours;
 
-public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TRequest> logger, ICurrentUser user)
-    : IPipelineBehavior<TRequest, TResponse>
+public sealed partial class LoggingBehaviour<TRequest, TResponse>(
+    ILogger<LoggingBehaviour<TRequest, TResponse>> logger,
+    ICurrentUser user
+) : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
     where TResponse : IOperationResult
 {
@@ -19,6 +21,8 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(ILogger<TReque
 
         var result = await next(cancellationToken);
 
+        // Pick the log level based on the result type: success/validation/business-rule errors are
+        // logged at a low level to avoid noise, while system errors are logged at Error level.
         switch (result)
         {
             case { IsSuccess: true }:
