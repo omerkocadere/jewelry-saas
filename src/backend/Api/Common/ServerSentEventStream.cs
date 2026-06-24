@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
@@ -18,7 +19,7 @@ namespace KuyumSmart.Api.Common;
 /// await the initial-state query, and on failure unsubscribe and return a problem result —
 /// once this pump starts yielding, the response status is already committed.
 /// </summary>
-internal static class ServerSentEventStream
+internal static partial class ServerSentEventStream
 {
     /// <summary>Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts.</summary>
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
@@ -32,14 +33,23 @@ internal static class ServerSentEventStream
     /// <param name="reader">The subscriber channel to drain live events from.</param>
     /// <param name="map">Projects a bus event onto the wire — serializes the payload and picks the event type.</param>
     /// <param name="onDisconnect">Cleanup run in <c>finally</c> (typically <c>() =&gt; bus.Unsubscribe(key, reader)</c>).</param>
+    /// <param name="logger">Logger for the open/close lifetime trace; identity (UserId/TenantId) is added by the ambient Serilog log context.</param>
+    /// <param name="streamName">Short label identifying which SSE endpoint this is (e.g. <c>notifications</c>, <c>qr-scan</c>), so the two streams are distinguishable in logs.</param>
     public static async IAsyncEnumerable<SseItem<string>> Stream<T>(
         SseItem<string> initialEvent,
         ChannelReader<T> reader,
         Func<T, SseItem<string>> map,
         Action onDisconnect,
+        ILogger logger,
+        string streamName,
         [EnumeratorCancellation] CancellationToken ct
     )
     {
+        // Monotonic stopwatch (not wall-clock / TimeProvider) so the logged lifetime is accurate and
+        // immune to clock adjustments. A plain Stopwatch timestamp keeps this infra-level pump free of
+        // DI for what is purely a diagnostic concern.
+        var startTimestamp = Stopwatch.GetTimestamp();
+        LogConnectionOpened(logger, streamName);
         try
         {
             // initial-state is yielded INSIDE the try so onDisconnect always runs — even if the
@@ -69,6 +79,12 @@ internal static class ServerSentEventStream
         finally
         {
             onDisconnect();
+            // Logged at Debug on purpose: a closing SSE connection that lived for hours is normal, not
+            // noteworthy. The honest lifetime here replaces the misleading multi-hour "response time"
+            // that Serilog's (now Debug-demoted) request-completion line reported for this same request.
+            // Raise the Debug threshold when diagnosing reconnect storms (many short-lived opens/closes)
+            // or subscription leaks (opens without matching closes).
+            LogConnectionClosed(logger, streamName, Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds);
         }
     }
 
@@ -95,4 +111,10 @@ internal static class ServerSentEventStream
             return null; // keepalive timer fired — send ping
         }
     }
+
+    [LoggerMessage(LogLevel.Debug, "SSE connection opened: {StreamName}")]
+    private static partial void LogConnectionOpened(ILogger logger, string streamName);
+
+    [LoggerMessage(LogLevel.Debug, "SSE connection closed: {StreamName} (lasted {DurationSeconds:0.0} s)")]
+    private static partial void LogConnectionClosed(ILogger logger, string streamName, double durationSeconds);
 }

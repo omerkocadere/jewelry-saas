@@ -72,7 +72,9 @@ public sealed class Notifications : IEndpointGroup
     }
 
     [EndpointSummary("Delete all notifications for the current user")]
-    [EndpointDescription("Permanently removes every notification belonging to the authenticated user (bell 'clear all').")]
+    [EndpointDescription(
+        "Permanently removes every notification belonging to the authenticated user (bell 'clear all')."
+    )]
     private static async Task<IResult> DeleteNotifications(ISender sender)
     {
         var result = await sender.Send(new DeleteNotificationsCommand());
@@ -91,6 +93,7 @@ public sealed class Notifications : IEndpointGroup
         INotificationEventBus notificationEventBus,
         ISender sender,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        ILogger<Notifications> logger,
         CancellationToken ct
     )
     {
@@ -124,6 +127,8 @@ public sealed class Notifications : IEndpointGroup
                     eventType: SseEventTypes.Notification
                 ),
                 () => notificationEventBus.Unsubscribe(userId, reader),
+                logger,
+                "notifications",
                 ct
             )
         );

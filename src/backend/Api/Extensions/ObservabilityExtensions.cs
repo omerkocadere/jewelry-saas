@@ -11,32 +11,57 @@ namespace KuyumSmart.Api.Extensions;
 public static class ObservabilityExtensions
 {
     /// <summary>
-    /// Registers Serilog request logging with appropriate log levels per endpoint type.
-    /// Health-check probes are suppressed to <see cref="LogEventLevel.Debug"/> to reduce noise.
-    /// 5xx responses and unhandled exceptions are elevated to <see cref="LogEventLevel.Error"/>.
+    /// Registers Serilog request logging. The per-request level is chosen by
+    /// <see cref="ResolveRequestLogLevel"/>: 5xx / exceptions → <see cref="LogEventLevel.Error"/>;
+    /// health probes and SSE streams → <see cref="LogEventLevel.Debug"/>; everything else →
+    /// <see cref="LogEventLevel.Information"/>.
     /// <para>Must be placed <b>early</b> in the pipeline to capture the full request/response cycle.</para>
     /// </summary>
     public static WebApplication UseObservabilityRequestLogging(this WebApplication app)
     {
-        app.UseSerilogRequestLogging(options =>
-        {
-            options.GetLevel = static (httpContext, _, ex) =>
-            {
-                if (
-                    httpContext.Request.Path.StartsWithSegments("/healthz")
-                    || httpContext.Request.Path.StartsWithSegments("/readyz")
-                )
-                    return LogEventLevel.Debug;
-
-                if (ex is not null || httpContext.Response.StatusCode >= 500)
-                    return LogEventLevel.Error;
-
-                return LogEventLevel.Information;
-            };
-        });
-
+        app.UseSerilogRequestLogging(options => options.GetLevel = ResolveRequestLogLevel);
         return app;
     }
+
+    /// <summary>
+    /// Chooses the Serilog level for a completed request. Priority order is deliberate: failures
+    /// always win, then expected noise (health probes, long-lived SSE streams) is demoted to
+    /// <see cref="LogEventLevel.Debug"/> to keep the <see cref="LogEventLevel.Information"/> stream
+    /// signal-rich; everything else stays Information.
+    /// </summary>
+    /// <param name="elapsedMs">Request duration in ms, supplied by Serilog — not used here.</param>
+    private static LogEventLevel ResolveRequestLogLevel(HttpContext httpContext, double elapsedMs, Exception? ex)
+    {
+        // Failures surface at Error regardless of route — a 5xx (including an unhealthy health probe)
+        // is always worth seeing.
+        if (ex is not null || httpContext.Response.StatusCode >= 500)
+            return LogEventLevel.Error;
+
+        // Expected, high-volume / long-lived traffic — demoted to Debug so it doesn't drown out real
+        // requests at Information:
+        //  • health probes fire every few seconds.
+        //  • SSE streams stay open for hours; Serilog logs their full lifetime as Elapsed on close,
+        //    which at Information looks like a multi-hour "slow request" and poisons request-duration
+        //    metrics. The SSE pump emits its own honest open/close log (also Debug) instead.
+        if (IsHealthProbe(httpContext) || IsServerSentEventsResponse(httpContext))
+            return LogEventLevel.Debug;
+
+        return LogEventLevel.Information;
+    }
+
+    /// <summary>True for the liveness/readiness probe paths (<c>/healthz</c>, <c>/readyz</c>).</summary>
+    private static bool IsHealthProbe(HttpContext httpContext) =>
+        httpContext.Request.Path.StartsWithSegments("/healthz")
+        || httpContext.Request.Path.StartsWithSegments("/readyz");
+
+    /// <summary>
+    /// True when the response is a Server-Sent Events stream (<c>text/event-stream</c>). Used to
+    /// recognize long-lived SSE connections at request-completion time regardless of the route.
+    /// Matched by content-type so every SSE endpoint (current and future) is covered without
+    /// hardcoding paths.
+    /// </summary>
+    private static bool IsServerSentEventsResponse(HttpContext httpContext) =>
+        httpContext.Response.ContentType?.StartsWith("text/event-stream", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Registers <see cref="LogContextMiddleware"/> to enrich all downstream Serilog log entries
