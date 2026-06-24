@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgOptimizedImage } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -101,7 +101,6 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     AppCurrencyPipe,
     DatePipe,
     DecimalPipe,
-    NgOptimizedImage,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,

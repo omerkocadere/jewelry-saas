@@ -67,7 +67,6 @@
           icon="pi pi-list"
           [severity]="mode === 'table' ? 'primary' : 'secondary'"
           [pTooltip]="t('productList.viewTable')"
-          [ariaLabel]="t('productList.viewTable')"
           tooltipPosition="top"
           (onClick)="setView('table')"
         />
@@ -75,7 +74,6 @@
           icon="pi pi-th-large"
           [severity]="mode === 'grid' ? 'primary' : 'secondary'"
           [pTooltip]="t('productList.viewGrid')"
-          [ariaLabel]="t('productList.viewGrid')"
           tooltipPosition="top"
           (onClick)="setView('grid')"
         />
@@ -123,7 +121,6 @@
           optionValue="id"
           [placeholder]="t('productList.categoryFilter')"
           [showClear]="true"
-          ariaLabel="Filter by category"
           appendTo="body"
           class="w-full"
         />
@@ -135,7 +132,6 @@
           optionValue="value"
           [placeholder]="t('productList.statusFilter')"
           [showClear]="true"
-          ariaLabel="Filter by status"
           appendTo="body"
           class="w-full"
         />
@@ -147,7 +143,6 @@
           optionValue="value"
           [placeholder]="t('productList.visibilityFilter')"
           [showClear]="true"
-          ariaLabel="Filter by visibility"
           appendTo="body"
           class="w-full"
         />
@@ -159,7 +154,6 @@
           optionValue="id"
           [placeholder]="t('productList.storeFilter')"
           [showClear]="true"
-          ariaLabel="Filter by store"
           appendTo="body"
           class="w-full"
         />
@@ -171,7 +165,6 @@
           optionValue="value"
           [placeholder]="t('productList.pricingModeFilter')"
           [showClear]="true"
-          ariaLabel="Filter by pricing mode"
           appendTo="body"
           class="w-full"
         />
@@ -183,7 +176,6 @@
           optionValue="value"
           [placeholder]="t('productList.metalTypeFilter')"
           [showClear]="true"
-          ariaLabel="Filter by metal type"
           appendTo="body"
           class="w-full"
         />
@@ -638,7 +630,9 @@
               @if (product.mainImage?.smallUrl) {
                 <p-image
                   [src]="product.mainImage!.smallUrl!"
-                  [previewImageSrc]="product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!"
+                  [previewImageSrc]="
+                    product.mainImage!.largeUrl ?? product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!
+                  "
                   [preview]="true"
                   imageClass="w-12 h-12 object-cover rounded"
                   (click)="$event.stopPropagation()"
@@ -693,9 +687,6 @@
                   [class.text-green-500]="product.isPublic"
                   [class.pi-times]="!product.isPublic"
                   [class.text-red-500]="!product.isPublic"
-                  [attr.aria-label]="
-                    product.isPublic ? t('productList.public') : t('productList.private')
-                  "
                 ></i>
               </td>
             }
@@ -819,7 +810,6 @@
                       size="small"
                       severity="secondary"
                       [disabled]="!canEditProduct(product)"
-                      [ariaLabel]="t('common.edit') + ' ' + product.code"
                       (onClick)="openEditDialog(product.id); $event.stopPropagation()"
                     />
                   </span>
@@ -835,7 +825,6 @@
                       size="small"
                       severity="danger"
                       [disabled]="!canEditProduct(product)"
-                      [ariaLabel]="t('common.delete') + ' ' + product.code"
                       (onClick)="confirmDelete(product); $event.stopPropagation()"
                     />
                   </span>
@@ -906,16 +895,22 @@
                 class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl relative overflow-hidden shrink-0"
               >
                 @if (product.mainImage?.mediumUrl; as imgUrl) {
-                  <!-- Single medium (640px) variant, sized for the common grid card. First row
-                       priority for LCP; rest lazy. disableOptimizedSrcset because the CDN serves one
-                       pre-signed file (no width resizing). -->
-                  <img
-                    [ngSrc]="imgUrl"
-                    fill
-                    disableOptimizedSrcset
-                    [priority]="$index < 5"
+                  <!-- Grid card shows the Medium variant and opens the Large variant in a fullscreen
+                       preview on click, falling back to Medium when Large is missing. Lazy loading keeps
+                       off-screen cards from fetching during infinite scroll until they become visible.
+                       The image sits one stacking level above the full-card navigation overlay so clicking
+                       it previews rather than navigating, while the rest of the card still opens the detail.
+                       The preview mask is attached to the body to avoid being clipped by the card overflow. -->
+                  <p-image
+                    [src]="imgUrl"
+                    [previewImageSrc]="product.mainImage!.largeUrl ?? imgUrl"
+                    [preview]="true"
+                    [appendTo]="'body'"
+                    loading="lazy"
                     [alt]="product.code"
-                    class="object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                    class="absolute inset-0 z-2"
+                    [pt]="{ root: { class: 'block w-full h-full' } }"
+                    imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                   />
                 } @else {
                   <div
@@ -926,15 +921,16 @@
                   </div>
                 }
 
-                <!-- Visibility & Status Badges -->
-                <div class="absolute top-3 left-3 flex flex-col gap-2">
+                <!-- Visibility & Status Badges — kept above the z-2 image (z-3) so they stay visible, with
+                     pointer-events-none so clicks fall through to the image preview rather than being blocked. -->
+                <div class="absolute top-3 left-3 z-3 pointer-events-none flex flex-col gap-2">
                   <p-tag
                     [value]="product.stateLabel"
                     [severity]="product.stateSeverity"
                     class="text-[10px] px-2 py-0.5 shadow-sm rounded-md font-medium"
                   />
                 </div>
-                <div class="absolute top-3 right-3">
+                <div class="absolute top-3 right-3 z-3 pointer-events-none">
                   <span
                     class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-0/90 backdrop-blur-sm shadow-sm border border-surface-200 transition-colors"
                   >
@@ -1005,7 +1001,6 @@
                   >
                     <button
                       class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-surface-50 focus:bg-surface-50 focus:ring-2 focus:ring-primary-500 text-surface-700 transition-colors border border-surface-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                      [attr.aria-label]="t('common.edit') + ' ' + product.code"
                       [disabled]="!canEditProduct(product)"
                       (click)="canEditProduct(product) && openEditDialog(product.id)"
                     >
@@ -1023,7 +1018,6 @@
                   >
                     <button
                       class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                      [attr.aria-label]="t('common.delete') + ' ' + product.code"
                       [disabled]="!canEditProduct(product)"
                       (click)="canEditProduct(product) && confirmDelete(product)"
                     >
@@ -1044,13 +1038,23 @@
             appInfiniteScroll
             [disabled]="productsTable.status() === 'loading'"
             (scrolled)="productsTable.loadMore()"
-            aria-hidden="true"
           ></div>
         }
         <div aria-live="polite" class="flex items-center justify-center gap-2 py-4 text-sm text-surface-500">
           @if (productsTable.status() === 'loading') {
             <i class="pi pi-spinner pi-spin"></i>
             <span>{{ t('productList.loadingMore') }}</span>
+          } @else if (productsTable.loadMoreError()) {
+            <!-- A scroll-triggered page failed; refresh() retries it and keeps loaded rows. -->
+            <span class="text-red-500">{{ t('productList.loadMoreError') }}</span>
+            <p-button
+              [label]="t('common.retry')"
+              icon="pi pi-refresh"
+              size="small"
+              severity="secondary"
+              [text]="true"
+              (onClick)="productsTable.refresh()"
+            />
           } @else if (!productsTable.hasMore()) {
             <span>{{ t('productList.endOfResults') }}</span>
           }

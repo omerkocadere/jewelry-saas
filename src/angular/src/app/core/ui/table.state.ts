@@ -239,6 +239,18 @@ export class TableState<TDto> {
     this.resource.hasValue() ? (this.resource.value()?.hasNextPage ?? false) : false,
   );
 
+  /**
+   * True when an infinite-scroll `loadMore()` (page > 1) failed — as opposed to an initial or
+   * `reload()` failure (page 1), which lands the whole grid in an error state. The errored page
+   * number disambiguates the two: `loadMore()` advances `page` *before* the fetch, so a failure
+   * with `page > 1` is always a load-more failure with rows already on screen.
+   *
+   * Grids bind this to show an inline "couldn't load more — retry" affordance instead of falsely
+   * reporting end-of-list (`hasMore()` reads `null` and returns false in the error state). Retry
+   * with `refresh()`, which re-fetches the same failed page and appends it.
+   */
+  readonly loadMoreError = computed(() => this.status() === 'error' && this.page() > 1);
+
   /** Wire a source without a filter form — simple lists, dashboard tables. */
   connectSource(fn: (p: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
     this.apiFn = (_, p) => fn(p);

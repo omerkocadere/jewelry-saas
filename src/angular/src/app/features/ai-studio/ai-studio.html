@@ -127,11 +127,11 @@
           />
         } @else if (store.isCompleted()) {
           <div class="grid grid-cols-2 gap-3">
-            @for (asset of job.assets; track asset.variationIndex) {
+            @for (asset of job.assets; track asset.variationNumber) {
               <div class="border-surface-200 overflow-hidden rounded-lg border">
                 <img
                   [src]="asset.url"
-                  [alt]="t('aiStudio.variation', { index: asset.variationIndex + 1 })"
+                  [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
                   class="aspect-square w-full object-cover"
                 />
                 <a

@@ -206,11 +206,16 @@ internal sealed class GetProductsQueryHandler(
 
             if (dto.MainImageKey is { Length: > 0 })
             {
-                // Two display tiers for the list: Small (160px) for table-row thumbnails, Medium (640px)
-                // for grid cards + the row's click-to-zoom preview. Large (detail-sized) and Source are
-                // not needed here, so they are omitted to keep the payload lean.
+                // Three display tiers for the list: Small for table-row thumbnails, Medium for grid cards,
+                // and Large for the click-to-zoom preview (both the table row and the grid card open the
+                // full-size image). Source is omitted to keep the payload lean.
                 var urls = cfSigningService.GetSignedImageUrls(dto.MainImageKey);
-                dto.MainImage = new() { SmallUrl = urls.Small, MediumUrl = urls.Medium };
+                dto.MainImage = new()
+                {
+                    SmallUrl = urls.Small,
+                    MediumUrl = urls.Medium,
+                    LargeUrl = urls.Large,
+                };
             }
         }
 
