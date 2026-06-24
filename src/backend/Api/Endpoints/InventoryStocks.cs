@@ -168,6 +168,7 @@ public sealed class InventoryStocks : IEndpointGroup
         ISender sender,
         IQrScanEventBus eventBus,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        ILogger<InventoryStocks> logger,
         CancellationToken ct
     )
     {
@@ -194,6 +195,8 @@ public sealed class InventoryStocks : IEndpointGroup
                 reader,
                 evt => new SseItem<string>(evt.Data, eventType: evt.EventType),
                 () => eventBus.Unsubscribe(id, reader),
+                logger,
+                "qr-scan",
                 ct
             )
         );

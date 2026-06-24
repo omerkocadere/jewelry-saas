@@ -152,3 +152,41 @@ local `Channel<T>`, which the SSE endpoints already consume.
 
 Redis Pub/Sub is the correct long-term architecture. Both bus interfaces make the swap
 a one-class-per-bus Infrastructure change with no ripple effect to other layers.
+
+---
+
+## Observability & Logging
+
+SSE connections are **long-lived by design** — a healthy idle stream stays open for hours
+until the browser tab closes. This breaks the usual request-logging assumptions in two ways,
+both handled deliberately:
+
+**1. Serilog request-completion line is demoted to `Debug` for SSE.**
+Serilog's `RequestLoggingMiddleware` measures `Elapsed` as the full request lifetime, which it
+logs only when the request *completes* — i.e. when the SSE connection closes. At `Information`
+level this made a normal multi-hour stream look like a multi-hour "slow request" (e.g.
+`responded 200 in 33621060 ms`) and poisoned any request-duration metric built on the completion
+event. `ObservabilityExtensions.UseObservabilityRequestLogging` detects SSE responses by the
+`text/event-stream` content-type (not by hardcoded path, so every current and future SSE endpoint
+is covered) and returns `LogEventLevel.Debug` for them. 5xx / exception responses still elevate
+to `Error`.
+
+**2. The shared SSE pump emits honest open/close logs.**
+`ServerSentEventStream.Stream` (the single pump both buses share) logs at `Debug` when a connection
+opens and when it closes, the close line carrying the real connection lifetime
+(`SSE connection closed: {StreamName} (lasted {DurationSeconds} s)`). Duration is measured with a
+monotonic `Stopwatch`, not wall-clock. `StreamName` distinguishes the endpoints (`notifications`,
+`qr-scan`). Identity fields (`UserId`, `TenantId`, `UserName`) are attached automatically by the
+ambient Serilog log context (`LogContextMiddleware`).
+
+Both signals sit at `Debug`: a connection that lived for hours is normal and not worth
+`Information`-level noise. **Raise the Debug threshold when diagnosing:**
+
+- **Reconnect storms** — many short-lived open/close pairs for one user point to a frontend
+  `EventSource` reconnect loop.
+- **Subscription leaks** — opens without matching closes suggest a reader was never released.
+
+> Note: the `PerformanceBehaviour` "Long Running Request" warning (>500 ms) never fires for SSE.
+> It is a MediatR pipeline behavior and only times the initial-state query (`GetNotificationsQuery`
+> / `GetQrScanLiveQuery`), which returns in milliseconds. The streaming phase runs *after* the
+> handler returns its `IResult`, entirely outside the MediatR pipeline.
