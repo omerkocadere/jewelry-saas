@@ -512,7 +512,7 @@
                       {{ t('productDetail.soldAt') }}
                     </span>
                     <span class="text-surface-800 dark:text-white font-light tracking-wider">
-                      {{ p.soldAt ? (p.soldAt | date: 'dd.MM.yyyy HH:mm') : '—' }}
+                      {{ p.soldAt ? (p.soldAt | date: 'short') : '—' }}
                     </span>
                   </div>
                 </div>

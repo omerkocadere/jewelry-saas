@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 23, 2026
+**Last Updated**: June 24, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -397,7 +397,7 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 
 #### Transfer Request Handlers
 
-`GetTransferRequestsQuery` (not cached — high filter cardinality, real-time operational data), `GetTransferRequestDetailQuery`, `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`, `CancelTransferRequestCommand` (requester-only). Approve/Reject enrich the notification payload with store/actor names and skip the notification when the reviewer is the requester.
+`GetTransferRequestsQuery` (not cached — high filter cardinality, real-time operational data), `GetTransferRequestDetailQuery`, `GetTransferRequestExportQuery` (Excel of the transfer's items), `CreateTransferRequestCommand`, `ApproveTransferRequestCommand`, `RejectTransferRequestCommand`, `CancelTransferRequestCommand` (requester-only). Create snapshots each product's gross/net weight onto the item. Approve/Reject enrich the notification payload with store/actor names and skip the notification when the reviewer is the requester.
 
 #### Notification Handlers
 
@@ -508,7 +508,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                          |
 | **Admin/ShortCodes**       | `/api/ShortCodes`             | Encode/decode utilities (SuperAdmin)                                                                                              |
 | **InventoryStocks**        | `/api/inventorystocks`        | RFID and QR inventory scan sessions — see [INVENTORY-SCAN.md](INVENTORY-SCAN.md)                                                  |
-| **TransferRequests**       | `/api/TransferRequests`       | Create, list, detail, approve, reject, cancel — TenantAdmin or StockOfficer                                                       |
+| **TransferRequests**       | `/api/TransferRequests`       | Create, list, detail, export (Excel), approve, reject, cancel — TenantAdmin or StockOfficer                                       |
 | **Notifications**          | `/api/Notifications`          | List, mark-all-read, mark-one-read, delete-all, SSE stream — see [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)                     |
 | **Identity**               | `/api/users/identity/*`       | Login, refresh, register, password reset (ASP.NET Core Identity, subgroup of Users)                                               |
 

@@ -47,6 +47,8 @@ internal sealed class GetTransferRequestDetailQueryHandler(
                         i.ProductId,
                         i.ProductCode,
                         i.Product!.ProductName,
+                        // Snapshotted weight on the item itself — survives product edit/deletion.
+                        i.GrossWeight,
                         MainImageKey = i
                             .Product.Images.OrderBy(img => img.DisplayOrder)
                             .Select(img => img.ImageKey)
@@ -77,7 +79,16 @@ internal sealed class GetTransferRequestDetailQueryHandler(
                     ? cfSigningService.GetSignedImageUrls(i.MainImageKey)
                     : null;
 
-                return new TransferRequestItemDto(i.ProductId, i.ProductCode, i.ProductName, urls?.Small, urls?.Medium);
+                // ThumbnailUrl = Small (160px) for the row icon; PreviewUrl = Large (1280px) so the
+                // p-image overlay opens the high-res variant on click.
+                return new TransferRequestItemDto(
+                    i.ProductId,
+                    i.ProductCode,
+                    i.ProductName,
+                    i.GrossWeight,
+                    urls?.Small,
+                    urls?.Large
+                );
             })
             .ToList();
 

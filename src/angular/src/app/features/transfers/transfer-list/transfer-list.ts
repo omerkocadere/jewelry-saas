@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -31,6 +31,7 @@ import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-
   selector: 'app-transfer-list',
   imports: [
     DatePipe,
+    DecimalPipe,
     ReactiveFormsModule,
     FormsModule,
     TableModule,

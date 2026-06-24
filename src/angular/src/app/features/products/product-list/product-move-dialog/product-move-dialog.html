@@ -95,6 +95,7 @@
                 (ngModelChange)="scanCode.set($event); scanError.set(null)"
                 (keydown)="onScanKeydown($event)"
                 [placeholder]="t('productMove.codeScanPlaceholder')"
+                [attr.aria-label]="t('productMove.codeScanLabel')"
                 [disabled]="scanLoading() || inProgress()"
                 autocomplete="off"
               />

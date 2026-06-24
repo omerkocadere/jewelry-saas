@@ -113,6 +113,7 @@
           </th>
           <th scope="col">{{ t('transferRequest.sourceStore') }}</th>
           <th scope="col">{{ t('transferRequest.targetStore') }}</th>
+          <th scope="col" class="text-right">{{ t('transferRequest.totalGrossWeight') }}</th>
           <th scope="col" class="text-center">{{ t('transferRequest.productCount') }}</th>
           <th scope="col">{{ t('transferRequest.status') }}</th>
           <th scope="col">{{ t('transferRequest.requestedBy') }}</th>
@@ -123,11 +124,12 @@
       <ng-template #body let-row>
         <tr>
           <td>
-            <div>{{ row.created | date: 'dd.MM.yyyy' }}</div>
-            <div class="text-sm text-surface-400">{{ row.created | date: 'HH:mm' }}</div>
+            <div>{{ row.created | date: 'shortDate' }}</div>
+            <div class="text-sm text-surface-400">{{ row.created | date: 'shortTime' }}</div>
           </td>
           <td>{{ row.sourceStoreName }}</td>
           <td>{{ row.targetStoreName }}</td>
+          <td class="text-right tabular-nums">{{ row.totalGrossWeight | number: '1.2-2' }}</td>
           <td class="text-center">{{ row.itemsCount }}</td>
           <td>
             <p-tag
@@ -153,7 +155,7 @@
       </ng-template>
       <ng-template #empty>
         <tr>
-          <td colspan="8" class="text-center py-8 text-surface-400">
+          <td colspan="9" class="text-center py-8 text-surface-400">
             {{ t('transferRequest.empty') }}
           </td>
         </tr>

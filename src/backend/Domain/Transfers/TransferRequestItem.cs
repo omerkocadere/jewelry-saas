@@ -8,6 +8,12 @@ public class TransferRequestItem : BaseEntity<int>
     public int ProductId { get; set; }
     public string ProductCode { get; set; } = string.Empty;
 
+    // Weights are snapshotted at creation time (like ProductCode) so the transfer keeps a faithful
+    // historical record: the totals stay correct even if the product is later edited or soft-deleted.
+    // Null when the product is FixedCost-priced (no weight). Grams.
+    public decimal? GrossWeight { get; set; }
+    public decimal? NetWeight { get; set; }
+
     public virtual TransferRequest TransferRequest { get; set; } = null!;
 
     // Navigation property used for projection queries — no extra column, FK ProductId is the join key.

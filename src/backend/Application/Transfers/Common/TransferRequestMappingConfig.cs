@@ -13,6 +13,10 @@ public sealed class TransferRequestMappingConfig : IRegister
         config
             .NewConfig<TransferRequest, TransferRequestSummaryDto>()
             .Map(dest => dest.ItemsCount, src => src.Items.Count)
+            // Like ItemsCount, this must be explicit so Mapster projects it to a correlated SUM
+            // subquery. Sums the snapshotted weight on the items themselves (no product join), so the
+            // total stays correct even if a product was later edited or deleted.
+            .Map(dest => dest.TotalGrossWeight, src => src.Items.Sum(i => i.GrossWeight ?? 0m))
             .Map(
                 dest => dest.RequestedByFullName,
                 src => (src.CreatedByUser!.FirstName + " " + src.CreatedByUser.LastName).Trim()

@@ -21,9 +21,11 @@
         class="grid grid-cols-1 gap-2 p-4"
         [class]="gridCount() === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'"
       >
+        <label for="productTrashSearchCode" class="sr-only">{{ t('productTrash.searchPlaceholder') }}</label>
         <p-iconfield iconPosition="left">
           <p-inputicon class="pi pi-search" />
           <input
+            id="productTrashSearchCode"
             pInputText
             type="text"
             formControlName="productCode"
@@ -245,14 +247,14 @@
             <td>{{ product.storeName }}</td>
           }
           <td>
-            {{ product.trashedAt | date: 'dd.MM.yyyy HH:mm' }}
+            {{ product.trashedAt | date: 'short' }}
           </td>
           <td>
             <p-tag [value]="product.remainingDaysText" [severity]="product.remainingDaysSeverity" />
           </td>
           <td class="whitespace-nowrap">
-            <div>{{ product.created | date: 'dd.MM.yyyy' }}</div>
-            <div class="text-sm text-surface-400">{{ product.created | date: 'HH:mm' }}</div>
+            <div>{{ product.created | date: 'shortDate' }}</div>
+            <div class="text-sm text-surface-400">{{ product.created | date: 'shortTime' }}</div>
           </td>
           <td>
             @if (product.createdByFullName) {
@@ -263,8 +265,10 @@
           </td>
           <td class="whitespace-nowrap">
             @if (product.lastModified) {
-              <div>{{ product.lastModified | date: 'dd.MM.yyyy' }}</div>
-              <div class="text-sm text-surface-400">{{ product.lastModified | date: 'HH:mm' }}</div>
+              <div>{{ product.lastModified | date: 'shortDate' }}</div>
+              <div class="text-sm text-surface-400">
+                {{ product.lastModified | date: 'shortTime' }}
+              </div>
             } @else {
               —
             }

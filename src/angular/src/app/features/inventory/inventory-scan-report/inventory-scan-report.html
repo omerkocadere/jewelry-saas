@@ -39,8 +39,7 @@
         ><strong>{{ t('inventory.report.store') }}:</strong> {{ r.storeName }}</span
       >
       <span
-        ><strong>{{ t('inventory.report.date') }}:</strong>
-        {{ r.created | date: 'dd.MM.yyyy HH:mm' }}</span
+        ><strong>{{ t('inventory.report.date') }}:</strong> {{ r.created | date: 'short' }}</span
       >
       @if (r.notes) {
         <span class="truncate max-w-xs" [title]="r.notes">
@@ -162,9 +161,7 @@
         </p>
         @if (r.closedAt) {
           <p class="text-surface-500 text-xs">
-            {{
-              t('inventory.report.canceledAt', { date: (r.closedAt | date: 'dd.MM.yyyy HH:mm') })
-            }}
+            {{ t('inventory.report.canceledAt', { date: (r.closedAt | date: 'short') }) }}
           </p>
         }
       </div>
@@ -401,7 +398,7 @@
                     <span>{{ p.scannedByUserName }}</span>
                     @if (p.scannedAt) {
                       <span class="text-xs text-surface-500">{{
-                        p.scannedAt | date: 'HH:mm'
+                        p.scannedAt | date: 'shortTime'
                       }}</span>
                     }
                   </div>
