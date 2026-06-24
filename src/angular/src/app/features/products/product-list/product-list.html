@@ -19,12 +19,27 @@
             (onClick)="showLabelDialog.set(true)"
           />
         </span>
-        <p-button
-          icon="pi pi-qrcode"
-          [label]="t('productMove.scanTransfer')"
-          severity="secondary"
-          (onClick)="showMoveDialog.set(true)"
-        />
+        <!-- The move dialog is pre-seeded from the table selection, so the same
+             mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
+        <span
+          class="inline-flex"
+          [pTooltip]="
+            hasUnauthorizedStoreProducts()
+              ? t('labels.ownStoreOnly')
+              : hasMixedStores()
+                ? t('productList.moveToStoreMixedStores')
+                : ''
+          "
+          tooltipPosition="bottom"
+        >
+          <p-button
+            icon="pi pi-qrcode"
+            [label]="t('productMove.scanTransfer')"
+            severity="secondary"
+            [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
+            (onClick)="showMoveDialog.set(true)"
+          />
+        </span>
         <p-button
           [label]="t('productList.newProduct')"
           severity="success"

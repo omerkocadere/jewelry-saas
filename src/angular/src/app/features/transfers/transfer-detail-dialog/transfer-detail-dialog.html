@@ -140,34 +140,39 @@
             class="w-full"
           ></textarea>
         </div>
-        <div class="flex gap-2 justify-end">
-          @if (canCancel()) {
-            <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
-
-            <p-button
-              [label]="t('transferRequest.cancel')"
-              severity="secondary"
-              [outlined]="true"
-              [loading]="inProgress()"
-              (onClick)="cancel()"
-            />
-          }
-          <p-button
-            [label]="t('transferRequest.reject')"
-            severity="danger"
-            [outlined]="true"
-            [disabled]="inProgress()"
-            (onClick)="reject()"
-          />
-          <p-button
-            [label]="t('transferRequest.approve')"
-            severity="success"
-            [loading]="inProgress()"
-            (onClick)="approve()"
-          />
-        </div>
       }
     </div>
+  }
+
+  <!-- Review action buttons live in the dialog footer so they stay pinned below the content. -->
+  @if (canReview()) {
+    <ng-template #footer>
+      <div class="flex gap-2 justify-end">
+        @if (canCancel()) {
+          <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
+          <p-button
+            [label]="t('transferRequest.cancel')"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="inProgress()"
+            (onClick)="cancel()"
+          />
+        }
+        <p-button
+          [label]="t('transferRequest.reject')"
+          severity="danger"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (onClick)="reject()"
+        />
+        <p-button
+          [label]="t('transferRequest.approve')"
+          severity="success"
+          [loading]="inProgress()"
+          (onClick)="approve()"
+        />
+      </div>
+    </ng-template>
   }
 </p-dialog>
 
