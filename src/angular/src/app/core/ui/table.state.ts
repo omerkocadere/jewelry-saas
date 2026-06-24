@@ -1,4 +1,12 @@
-import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  Injectable,
+  linkedSignal,
+  Signal,
+  signal,
+} from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { PaginatedList } from '@core/models/common.model';
@@ -64,7 +72,9 @@ const deepEqual = (a: unknown, b: unknown) =>
 function removeNulls<T>(obj: unknown): T {
   if (obj === null) return undefined as T;
   if (obj instanceof Date) return obj as T;
-  if (typeof obj !== 'object' || obj === undefined) return obj as T;
+  // `null` is handled above; `undefined` and primitives fall through here because
+  // `typeof undefined === 'undefined'` — it can never satisfy `typeof obj === 'object'`.
+  if (typeof obj !== 'object') return obj as T;
   if (Array.isArray(obj)) return obj.map(removeNulls) as T;
   const out: Record<string, unknown> = {};
   for (const k in obj) {
@@ -151,7 +161,17 @@ export class TableState<TDto> {
       values: this.externalFilter ? this.externalFilter() : this.apiValues(),
     }),
     stream: ({ params }) => {
-      if (!this.apiFn) return of({ items: [] as TDto[], totalCount: 0 });
+      if (!this.apiFn) {
+        const empty: PaginatedList<TDto> = {
+          items: [],
+          totalCount: 0,
+          pageNumber: 1,
+          totalPages: 0,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+        return of(empty);
+      }
 
       const searchTerm = params.values[this.opts.searchFieldName] as string | undefined;
       const criteria = Object.fromEntries(
@@ -181,6 +201,43 @@ export class TableState<TDto> {
     if (this.resource.isLoading()) return 'loading';
     return this.resource.value() ? 'success' : 'idle';
   });
+
+  /**
+   * Accumulated items across sequential `loadMore()` calls — for infinite-scroll grids.
+   * Derived purely from the resource value (which carries `pageNumber`/`hasNextPage`), so there is
+   * no desync with the `page` signal. `linkedSignal` resets the accumulation whenever a fresh
+   * page 1 arrives (filter/sort/reload all reset to page 1) and appends on each subsequent page.
+   * Lazy like `computed`: table/paginator consumers that never read it pay nothing.
+   */
+  private readonly _accumulated = linkedSignal<PaginatedList<TDto> | null, TDto[]>({
+    source: () => (this.resource.hasValue() ? this.resource.value() : null),
+    computation: (data, prev) => {
+      if (!data) return prev?.value ?? [];
+      if (data.pageNumber <= 1) return data.items ?? []; // fresh start (filter/sort/reload)
+
+      // Append only rows we haven't accumulated yet. Keying on id (not on the
+      // previous source's pageNumber) makes this idempotent: a page that re-arrives
+      // — e.g. via refresh()/retry, where the previous source briefly goes null
+      // during loading — can no longer duplicate rows.
+      const prevItems = prev?.value ?? [];
+      const seen = new Set(prevItems.map((it) => this._idSelector(it)));
+      const fresh = (data.items ?? []).filter((it) => !seen.has(this._idSelector(it)));
+      return fresh.length ? [...prevItems, ...fresh] : prevItems;
+    },
+  });
+
+  /** Read-only accumulated list for infinite-scroll grids. Only meaningful with sequential `loadMore()`. */
+  readonly accumulatedItems = this._accumulated.asReadonly();
+
+  /**
+   * Whether the backend reports a further page (drives the scroll sentinel).
+   * Guarded with `hasValue()`: reading `resource.value()` in the error state throws at
+   * runtime (Angular resource contract), and the grid template reads `hasMore()` during
+   * render — so an unguarded read would crash change detection on a failed fetch.
+   */
+  readonly hasMore = computed(() =>
+    this.resource.hasValue() ? (this.resource.value()?.hasNextPage ?? false) : false,
+  );
 
   /** Wire a source without a filter form — simple lists, dashboard tables. */
   connectSource(fn: (p: PaginationArgs) => Observable<PaginatedList<TDto>>): this {
@@ -346,6 +403,17 @@ export class TableState<TDto> {
     }
   }
 
+  /**
+   * Advance one page for infinite-scroll grids. No-op while loading or when there is no next page,
+   * so the scroll sentinel can fire freely without guards on its side.
+   */
+  loadMore(): void {
+    if (this.status() === 'loading' || !this.hasMore()) return;
+    const next = this.page() + 1;
+    this.page.set(next);
+    this.first.set((next - 1) * this.pageSize());
+  }
+
   private isAtDefaults(): boolean {
     return (
       this.formIsEmpty() &&
@@ -368,7 +436,10 @@ export class TableState<TDto> {
    * Opt-in: persist selection across page changes and filter reloads.
    * Chain anywhere in setup — no ordering requirement.
    */
-  withSelection(idSelector: (item: TDto) => string | number = (item) => (item as Record<string, unknown>)['id'] as string | number): this {
+  withSelection(
+    idSelector: (item: TDto) => string | number = (item) =>
+      (item as Record<string, unknown>)['id'] as string | number,
+  ): this {
     this._idSelector = idSelector;
     return this;
   }

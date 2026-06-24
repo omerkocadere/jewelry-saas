@@ -353,6 +353,8 @@
   "productList.confirmDelete": "Möchten Sie das Produkt mit dem Code \"{{code}}\" wirklich löschen?",
   "productList.emptyMessage": "Keine Produkte gefunden",
   "productList.emptySubtitle": "Fügen Sie ein Produkt hinzu, um sofort mit dem Verkauf zu beginnen.",
+  "productList.loadingMore": "Mehr wird geladen…",
+  "productList.endOfResults": "Alle Produkte geladen",
   "productList.noStoreTitle": "Noch kein Geschäft erstellt",
   "productList.noStoreSubtitle": "Sie müssen zuerst ein Geschäft erstellen, bevor Sie Produkte hinzufügen können.",
   "productList.goToStores": "Zu den Geschäften",

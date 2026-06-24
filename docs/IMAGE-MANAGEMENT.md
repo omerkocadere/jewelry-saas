@@ -87,12 +87,14 @@ Reduction: **~75–85%** for typical phone/DSLR product photos.
 
 Four variants are encoded sequentially and uploaded to S3 in parallel:
 
-| Variant | Size (longest side) | Quality        | S3 key suffix  | Primary use                   |
-| ------- | ------------------- | -------------- | -------------- | ----------------------------- |
-| Small   | 100 px              | WebP lossy Q80 | `_small.webp`  | Thumbnails, grid lists        |
-| Medium  | 400 px              | WebP lossy Q80 | `_medium.webp` | Product cards                 |
-| Large   | 800 px              | WebP lossy Q80 | `_large.webp`  | Product detail view           |
-| Source  | 2048 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads |
+| Variant | Size (longest side) | Quality        | S3 key suffix  | Primary use                          |
+| ------- | ------------------- | -------------- | -------------- | ------------------------------------ |
+| Small   | 160 px              | WebP lossy Q80 | `_small.webp`  | Table-row & gallery thumbnails       |
+| Medium  | 640 px              | WebP lossy Q80 | `_medium.webp` | Grid cards + table zoom-preview      |
+| Large   | 1280 px             | WebP lossy Q80 | `_large.webp`  | Product detail main image            |
+| Source  | 2048 px (max)       | WebP lossy Q90 | `_source.webp` | AI APIs, upscaling, downloads        |
+
+Display sizes are picked per frontend surface for the **common device** (1× desktop / 2× phone — see §8), not to cover every edge (4K-retina grid, 3× flagship). Constants live in [`ProductImageService`](../src/backend/Infrastructure/Services/Products/ProductImageService.cs) and apply to **new uploads**; changing them does not re-encode existing images (each variant is a distinct S3 object).
 
 All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding) and never upscale. A 1000×600 image resized to max 100px → 100×60, not 100×100; a 1500px image at the source cap stays 1500px.
 
@@ -285,7 +287,7 @@ openssl rsa -check -in cf_private.pem
 ```
 
 - `cf_public.pem` → CloudFormation parameter `PublicKeyPem`
-- `cf_private.pem` → `AWS:CloudFront:PrivateKeyPem` in secrets; backup in AWS Secrets Manager
+- `cf_private.pem` → `AWS__CloudFront__PrivateKeyPem` in `src/backend/.env` (git-ignored); backup in AWS Secrets Manager
 - Delete both files from local disk after storing the private key
 
 ### Key Rotation
@@ -363,13 +365,39 @@ Omit the `CloudFront` section entirely — `CloudFrontOptions?` binds as `null` 
 
 ### Staging / Production
 
-```bash
-dotnet user-secrets set "AWS:CloudFront:PrivateKeyPem" "$(cat cf_private.pem)" --project Api/Api.csproj
+Secrets are set in **`src/backend/.env`** (loaded by DotNetEnv; git-ignored; real OS/CI env vars override it). Nested keys use `__`:
 
-# Environment variables (Docker / ECS)
+```bash
+# src/backend/.env
 AWS__CloudFront__DomainName=d3imt6smofqsnj.cloudfront.net
 AWS__CloudFront__KeyPairId=K2SNV56JWEM848
-AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----
-...
------END RSA PRIVATE KEY-----
+AWS__CloudFront__PrivateKeyPem=-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----
 ```
+
+In Docker / ECS, provide the same `AWS__*` keys as real environment variables (they take precedence over `.env`).
+
+---
+
+## 8. Frontend Rendering (NgOptimizedImage)
+
+**Two display tiers, not responsive srcset.** Display surfaces use exactly two variants: **Small** (100px) for thumbnails and **Large** (800px) for everything shown bigger. Each surface binds a single fixed variant — there is deliberately **no** `srcset`/`sizes`/per-DPR selection. Rationale: the backend already ships only the variant(s) each surface needs (so a client-side responsive `srcset` would have to re-inflate the response with extra signed URLs), Large is sharp on every screen incl. retina, and at ~11KB (Small) / ~44KB (Large) the absolute sizes are too small for byte-tuning to matter on this internal-admin + QR-detail catalog. Medium (400px) is still generated but **not currently served** to any display surface; Source (2048px) stays reserved for AI/zoom/downloads.
+
+Per surface:
+
+| Surface | Variant (px) | Sent by |
+| --- | --- | --- |
+| Product table row thumbnail | Small (160) | list query (`MainImage.SmallUrl`) |
+| Product table click-to-zoom preview | Medium (640) | list query (`MainImage.MediumUrl`) |
+| Product grid card | Medium (640) | list query (`MainImage.MediumUrl`) |
+| Product detail main image | Large (1280) | detail enrichment (`Images[].LargeUrl`) |
+| Product detail gallery thumbnail | Small (160) | detail enrichment (`Images[].SmallUrl`) |
+
+The list query sends `Small + Medium` ([`GetProductsQuery`](../src/backend/Application/Products/GetProducts/GetProductsQuery.cs)); detail enrichment sends `Small + Large` ([`ProductEnrichment.EnrichDetailImages`](../src/backend/Application/Products/Common/ProductEnrichment.cs)). Each surface binds one fixed variant — no responsive `srcset`.
+
+**Pass-through loader.** The app-wide `IMAGE_LOADER` ([`app.config.ts`](../src/angular/src/app/app.config.ts)) returns `config.src` unchanged — the backend already returns the exact signed URL and the CDN has no on-the-fly resizing, so NgOptimizedImage must not rewrite it. Grid/detail images set `disableOptimizedSrcset` to opt out of automatic density-srcset generation.
+
+**Why NgOptimizedImage at all (vs a plain `<img>`):** automatic `loading=lazy`, `priority` handling, `fill` mode, and dev-time CLS/oversize warnings.
+
+**LCP.** Above-the-fold images are marked `priority` (eager + `fetchpriority=high`): the product grid's first row (`$index < 5`) and the product-detail main image. Everything else keeps the default `loading=lazy`.
+
+**Preconnect.** When `environment.cdnUrl` is set — the CloudFront domain, used in **both** dev and prod (dev also signs CloudFront URLs; see §6 — the committed config keeps the CloudFront section and the backend requires `PrivateKeyPem` at startup) — a `<link rel="preconnect" crossorigin>` to that origin is injected at bootstrap ([`app.config.ts`](../src/angular/src/app/app.config.ts)). That link both warms the DNS+TLS handshake and satisfies NgOptimizedImage's preconnect check, so no extra blocklist is needed to silence its dev warning.

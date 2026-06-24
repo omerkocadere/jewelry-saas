@@ -238,7 +238,7 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 
 **DI seçimi** ([DependencyInjection.cs:46-71](../src/backend/Infrastructure/DependencyInjection.cs)): `AiStudio:Provider=FalAi` ise key zorunlu (yoksa startup'ta exception); `AddHttpClient` ile typed client (120 sn timeout, `Authorization: Key {apiKey}`). Submit POST **bilerek retry edilmez** (bir network blip ikinci, faturalanan render yaratmasın). Aksi halde `StubAiImageProvider`.
 
-**Konfig** — `AiStudioOptions` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioOptions.cs)): `Provider`, `FalAi.{BaseUrl, ApiKey, EditModelId, BackgroundRemovalModelId, PollIntervalSeconds, PollTimeoutSeconds, SafetyTolerance}`. **`ApiKey` secret'tir** — `dotnet user-secrets` (dev) veya env değişkeni (prod). Asla appsettings'e yazılmaz, asla commit edilmez.
+**Konfig** — `AiStudioOptions` ([dosya](../src/backend/Infrastructure/Services/AiStudio/AiStudioOptions.cs)): `Provider`, `FalAi.{BaseUrl, ApiKey, EditModelId, BackgroundRemovalModelId, PollIntervalSeconds, PollTimeoutSeconds, SafetyTolerance}`. **`ApiKey` secret'tir** — `src/backend/.env` dosyasında `AiStudio__FalAi__ApiKey` olarak tutulur (DotNetEnv ile yüklenir, git-ignored; prod'da gerçek env değişkeni override eder). Asla appsettings'e yazılmaz, asla commit edilmez.
 
 ---
 
@@ -319,7 +319,7 @@ Faz 1'de **bilerek yapılmayan**, sonraki bir ihtiyaç ortaya çıkana kadar ger
     "PollIntervalSeconds": 2,
     "PollTimeoutSeconds": 180,
     "SafetyTolerance": "2"
-    // ApiKey BURADA DEĞİL → user-secrets / env
+    // ApiKey BURADA DEĞİL → src/backend/.env (AiStudio__FalAi__ApiKey)
   }
 },
 "aws": { "S3": { "AiStudioKeyPrefix": "ai-studio" } }

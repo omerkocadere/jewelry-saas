@@ -353,6 +353,8 @@
   "productList.confirmDelete": "\"{{code}}\" kodlu ürünü silmek istediğinize emin misiniz?",
   "productList.emptyMessage": "Ürün bulunamadı",
   "productList.emptySubtitle": "Ürün ekleyerek hemen satışa başlayın.",
+  "productList.loadingMore": "Daha fazla yükleniyor…",
+  "productList.endOfResults": "Tüm ürünler yüklendi",
   "productList.noStoreTitle": "Henüz bir mağaza oluşturulmadı",
   "productList.noStoreSubtitle": "Ürün ekleyebilmek için önce bir mağaza oluşturmanız gerekiyor.",
   "productList.goToStores": "Mağazalara Git",

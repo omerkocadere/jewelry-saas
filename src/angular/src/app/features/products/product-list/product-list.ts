@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgOptimizedImage } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -35,7 +35,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
+import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { createModalHistorySync, ModalHistorySync } from '@core/utils/modal-history.utils';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -60,7 +60,6 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
-import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -102,6 +101,7 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     AppCurrencyPipe,
     DatePipe,
     DecimalPipe,
+    NgOptimizedImage,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -128,8 +128,8 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
     ProductLabelDialog,
     ProductMoveDialog,
     TableStateDirective,
+    InfiniteScroll,
     FilterPanel,
-    PaginatorModule,
     TooltipModule,
     ImageModule,
     SkeletonModule,
@@ -244,20 +244,26 @@ export class ProductList {
     return this.selectedProducts().some((p) => p.storeId !== storeId);
   });
 
-  readonly displayItems = computed(() =>
-    this.productsTable.items().map((p) => ({
-      ...p,
-      stateLabel: getProductStateLabel(this.t, p.state),
-      stateSeverity: getProductStateSeverity(p.state),
-    })),
-  );
+  // Decorates a raw DTO with derived UI-only fields (translated state label/severity).
+  // Shared by both table (page-at-a-time) and grid (accumulated, infinite-scroll) views.
+  private readonly decorate = (p: ProductSummaryDto) => ({
+    ...p,
+    stateLabel: getProductStateLabel(this.t, p.state),
+    stateSeverity: getProductStateSeverity(p.state),
+  });
+
+  readonly displayItems = computed(() => this.productsTable.items().map(this.decorate));
+  readonly gridItems = computed(() => this.productsTable.accumulatedItems().map(this.decorate));
 
   protected readonly skeletonItems = Array.from({ length: 10 });
 
   // ── Export ────────────────────────────────────────────────────
-  readonly exportFileName = computed(
-    () => `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`,
-  );
+  // Factory (not a computed): the timestamp must reflect the moment the user clicks export,
+  // not first render. A signal-less `computed` would evaluate once and cache forever, so a
+  // tab left open for hours would download with a stale page-load timestamp. FilterPanel
+  // resolves this at click time.
+  readonly exportFileName = (): string =>
+    `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
 
   readonly exportFn = (): Observable<Blob> =>
     this.http.get(`${this.baseUrl}/api/Products/export`, {
@@ -318,6 +324,16 @@ export class ProductList {
 
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
+
+  // Switches table/grid view. Grid uses a larger page size (24 vs 10) since it loads
+  // via infinite-scroll accumulation rather than per-page paginator clicks — fewer,
+  // larger fetches reduce round-trips while scrolling. Both reload() to start clean
+  // at page 1 so accumulatedItems() doesn't carry over stale pages from the other view.
+  protected setView(mode: 'table' | 'grid'): void {
+    if (this.viewMode() === mode) return;
+    this.viewMode.set(mode);
+    this.productsTable.withPageSize(mode === 'grid' ? 24 : 10).reload();
+  }
 
   readonly hasNoStores = computed(
     () => !this.lookupService.storesLoading() && this.lookupService.stores().length === 0,
@@ -503,6 +519,8 @@ export class ProductList {
 
     // withSelection() tracks selection by product ID so checked rows survive
     // filter changes and page navigation — the ID set is preserved across reloads.
+    // (Called explicitly below so intent is visible even though the default id selector
+    // already keys on `.id`.)
     this.productsTable
       .withFilter(this.filterForm)
       .connectSource((f, args) => {
@@ -534,7 +552,8 @@ export class ProductList {
           f.lastModifiedByUserIds,
           ...args,
         );
-      });
+      })
+      .withSelection();
   }
 
   canEditProduct(product: ProductSummaryDto): boolean {

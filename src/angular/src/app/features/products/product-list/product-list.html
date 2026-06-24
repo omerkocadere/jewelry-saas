@@ -1,6 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   @let mode = viewMode();
   @let items = displayItems();
+  @let gridList = gridItems();
   <!-- Modern SaaS Header: Title + Primary Action -->
   <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
     @if (sessionStore.canManageStore()) {
@@ -68,7 +69,7 @@
           [pTooltip]="t('productList.viewTable')"
           [ariaLabel]="t('productList.viewTable')"
           tooltipPosition="top"
-          (onClick)="viewMode.set('table')"
+          (onClick)="setView('table')"
         />
         <p-button
           icon="pi pi-th-large"
@@ -76,14 +77,14 @@
           [pTooltip]="t('productList.viewGrid')"
           [ariaLabel]="t('productList.viewGrid')"
           tooltipPosition="top"
-          (onClick)="viewMode.set('grid')"
+          (onClick)="setView('grid')"
         />
       </p-buttongroup>
     </div>
   </div>
 
   <!-- Collapsible Filter Panel: closed by default, clear button always visible in header -->
-  <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName()">
+  <app-filter-panel [exportFn]="exportFn" [exportFileName]="exportFileName">
     <form [formGroup]="filterForm">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-5">
         <p-iconfield iconPosition="left">
@@ -94,7 +95,7 @@
             formControlName="productCode"
             [placeholder]="t('productList.searchPlaceholder')"
             [attr.aria-label]="t('productList.searchPlaceholder')"
-            title="Filter by product code"
+            [title]="t('productList.searchPlaceholder')"
             maxlength="20"
             class="w-full"
           />
@@ -108,7 +109,7 @@
             formControlName="productName"
             [placeholder]="t('productList.productNameFilter')"
             [attr.aria-label]="t('productList.productNameFilter')"
-            title="Filter by product name"
+            [title]="t('productList.productNameFilter')"
             maxlength="200"
             class="w-full"
           />
@@ -639,7 +640,7 @@
                   [src]="product.mainImage!.smallUrl!"
                   [previewImageSrc]="product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!"
                   [preview]="true"
-                  imageClass="w-12 h-12 object-contain rounded"
+                  imageClass="w-12 h-12 object-cover rounded"
                   (click)="$event.stopPropagation()"
                   (keydown)="$event.stopPropagation()"
                 />
@@ -859,7 +860,7 @@
   } @else if (!hasNoStores()) {
     <!-- Grid View -->
     <div class="flex flex-col gap-5">
-      @if (productsTable.status() === 'loading') {
+      @if (productsTable.status() === 'loading' && gridList.length === 0) {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
           @for (_ of skeletonItems; track $index) {
             <div
@@ -874,7 +875,7 @@
             </div>
           }
         </div>
-      } @else if (items.length === 0) {
+      } @else if (gridList.length === 0) {
         <p-card>
           <div class="flex flex-col items-center justify-center py-20 text-center">
             <div
@@ -890,7 +891,7 @@
         </p-card>
       } @else {
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
-          @for (product of items; track product.id) {
+          @for (product of gridList; track product.id) {
             <div
               class="group relative flex flex-col bg-surface-0 rounded-xl border border-surface-200 shadow-sm hover:shadow-md hover:border-primary-300 transition-all duration-200 cursor-pointer overflow-hidden focus-within:ring-1 focus-within:ring-primary-500"
             >
@@ -905,10 +906,16 @@
                 class="aspect-square bg-surface-50 border border-surface-100 m-2 rounded-xl relative overflow-hidden shrink-0"
               >
                 @if (product.mainImage?.mediumUrl; as imgUrl) {
+                  <!-- Single medium (640px) variant, sized for the common grid card. First row
+                       priority for LCP; rest lazy. disableOptimizedSrcset because the CDN serves one
+                       pre-signed file (no width resizing). -->
                   <img
-                    [src]="imgUrl"
+                    [ngSrc]="imgUrl"
+                    fill
+                    disableOptimizedSrcset
+                    [priority]="$index < 5"
                     [alt]="product.code"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                    class="object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                   />
                 } @else {
                   <div
@@ -1029,16 +1036,25 @@
           }
         </div>
 
-        <!-- Grid Paginator -->
-        <p-paginator
-          [first]="productsTable.first()"
-          [rows]="productsTable.pageSize()"
-          [totalRecords]="productsTable.totalCount()"
-          [rowsPerPageOptions]="[10, 25, 50]"
-          [showCurrentPageReport]="true"
-          [currentPageReportTemplate]="t('productList.pageReport')"
-          (onPageChange)="productsTable.onPageChange($event)"
-        />
+        <!-- Infinite-scroll sentinel: fires loadMore() when scrolled near the bottom.
+             [disabled] gates emissions during a fetch and lets the directive auto-continue
+             if an appended page is too short to push the sentinel out of view. -->
+        @if (productsTable.hasMore()) {
+          <div
+            appInfiniteScroll
+            [disabled]="productsTable.status() === 'loading'"
+            (scrolled)="productsTable.loadMore()"
+            aria-hidden="true"
+          ></div>
+        }
+        <div aria-live="polite" class="flex items-center justify-center gap-2 py-4 text-sm text-surface-500">
+          @if (productsTable.status() === 'loading') {
+            <i class="pi pi-spinner pi-spin"></i>
+            <span>{{ t('productList.loadingMore') }}</span>
+          } @else if (!productsTable.hasMore()) {
+            <span>{{ t('productList.endOfResults') }}</span>
+          }
+        </div>
       }
     </div>
   }

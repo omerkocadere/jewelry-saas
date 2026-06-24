@@ -27,10 +27,12 @@ public partial class ProductImageService(
     private readonly AwsOptions awsOptions = awsOptions.Value;
     private readonly ImageOptions imageOptions = imageOptions.Value;
 
-    // Thumbnail longest-side targets (pixels). The source cap is the shared WebpEncoding.SourceMaxDimension.
-    private const int SmallSize = 100;
-    private const int MediumSize = 400;
-    private const int LargeSize = 800;
+    // Display-variant longest-side targets (pixels), sized per frontend surface for the common device
+    // (see docs/IMAGE-MANAGEMENT.md §8): Small = table/gallery thumbnails, Medium = grid cards + table
+    // zoom-preview, Large = detail main image. The source cap is the shared WebpEncoding.SourceMaxDimension.
+    private const int SmallSize = 160;
+    private const int MediumSize = 640;
+    private const int LargeSize = 1280;
 
     private const string WebpContentType = "image/webp";
 

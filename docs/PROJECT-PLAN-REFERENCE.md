@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 17, 2026
+**Last Updated**: June 23, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -531,7 +531,7 @@ src/angular/src/app/
 │   ├── api/            → NSwag-generated API client (DO NOT edit manually)
 │   ├── auth/           → AuthService, ImpersonationService, guards
 │   ├── state/          → SessionStore, SubscriptionStore, NavigationStore
-│   ├── ui/             → ErrorStore, TableState, BusyStore
+│   ├── ui/             → ErrorStore, TableState, BusyStore, InfiniteScroll directive
 │   ├── i18n/           → LanguageService, interceptor, PrimeNG locales
 │   ├── layout/         → AppShell, menu items
 │   ├── services/       → ToastHelper, ConfirmDialogHelper, ThemeService, NotificationService
@@ -621,7 +621,7 @@ src/angular/src/app/
 | `NavigationStore`   | Global    | Mobile/desktop breakpoint, sidebar/drawer state, compact mode                                                                      |
 | `BusyStore`         | Global    | Loading/spinner state for async operations                                                                                         |
 | `ErrorStore`        | Page      | Error parsing from ProblemDetails                                                                                                  |
-| `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider)                                                                                 |
+| `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider); also exposes `linkedSignal` accumulation (`accumulatedItems`/`hasMore`/`loadMore`) for infinite-scroll grids via the `[appInfiniteScroll]` directive — see [TABLE-STATE-USAGE.md](../src/angular/src/app/core/ui/TABLE-STATE-USAGE.md) |
 
 ### API Integration
 
@@ -654,6 +654,8 @@ Two pricing modes: `GramBased` (metal weight × fineness × rate × margin) and 
 > Full reference — pipeline, frontend compression, size variants, CloudFront CDN, S3 key pattern, orphan handling, configuration: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 Upload pipeline: magic byte validation → AutoOrient → metadata strip → 4 WebP variants (small/medium/large Q80, source Q90 max 2048px) → parallel S3 upload. The decode/validate/encode core lives in `Infrastructure/Services/Images/` (`ImageDecoder`, `WebpEncoding`, `ImageErrors`) and is shared by both `ProductImageService` and AI Studio's `AiStudioAssetService` — one Q90 / 2048px source standard (`WebpEncoding.SourceMaxDimension`), no duplicated logic. Frontend pre-compresses to WebP Q90/2048px via the shared `compressImageToWebp` helper (used by product upload **and** AI Studio) before upload (~75–85% bandwidth reduction). Key pattern: `{prefix}/{tenantId}/{productId}/{imageId}_{size}.webp`. Orphan handling is **accept + observe**: a failed S3 delete only leaves cost-only orphans (no integrity risk) and is not actively reclaimed — it is counted once at the storage choke point (`S3ObjectStorage.DeleteManyAsync`) via the `StorageDeletionsFailed` OpenTelemetry counter for monitoring/alerting. Cleanup deletes (`IProductImageService.DeleteProductImagesAsync`, `IAiStudioAssetService.DeleteJobAssetsAsync`) are best-effort/fire-and-forget.
+
+**Frontend rendering** uses `NgOptimizedImage` with a **two-tier** scheme — Small (100px) thumbnails, Large (800px) for grid cards / detail / previews — each surface binding one fixed variant (no responsive `srcset`; the backend already ships only the variant each surface needs). The app-wide `IMAGE_LOADER` is a pass-through (CDN has no on-the-fly resizing), above-the-fold images are marked `priority` for LCP, and a CDN preconnect is wired from `environment.cdnUrl`. See [IMAGE-MANAGEMENT.md §8](IMAGE-MANAGEMENT.md#8-frontend-rendering-ngoptimizedimage).
 
 ---
 
@@ -763,10 +765,17 @@ dotnet ef migrations add {Name} --project src/backend/Infrastructure --startup-p
 dotnet ef database update --project src/backend/Infrastructure --startup-project src/backend/Api
 ```
 
-### User Secrets
+### Secrets (`.env`)
+
+Secrets are read from **`src/backend/.env`** (loaded by DotNetEnv at startup; git-ignored; real OS/CI env vars override it). Edit that file — see it for the full key list. Nested config keys use `__`:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<conn-string>" --project src/backend/Api/Api.csproj
+# src/backend/.env  (example keys — values redacted)
+ConnectionStrings__ProdConnection=...
+SuperAdmin__Email=...
+SuperAdmin__Password=...
+AWS__CloudFront__PrivateKeyPem=...
+AiStudio__FalAi__ApiKey=...
 ```
 
 ### NSwag Client Regeneration

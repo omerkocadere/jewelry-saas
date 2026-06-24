@@ -1,4 +1,4 @@
-import { DatePipe, Location, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, Location, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -58,6 +58,7 @@ interface DetailItem {
     ProductFormDialog,
     MarkAsSoldDialog,
     GalleriaModule,
+    NgOptimizedImage,
     ButtonModule,
     DrawerModule,
   ],

@@ -5,6 +5,7 @@
  */
 
 export * from './global-dialog.helper';
+export * from './infinite-scroll.directive';
 export * from './table.state';
 export * from './table-state.directive';
 export * from './theme-manager';

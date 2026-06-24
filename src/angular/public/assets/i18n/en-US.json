@@ -353,6 +353,8 @@
   "productList.confirmDelete": "Are you sure you want to delete the product with code \"{{code}}\"?",
   "productList.emptyMessage": "No products found",
   "productList.emptySubtitle": "Add a product to start selling right away.",
+  "productList.loadingMore": "Loading more…",
+  "productList.endOfResults": "All products loaded",
   "productList.noStoreTitle": "No stores created yet",
   "productList.noStoreSubtitle": "You need to create a store before you can add products.",
   "productList.goToStores": "Go to Stores",

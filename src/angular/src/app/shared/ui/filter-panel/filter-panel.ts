@@ -27,7 +27,12 @@ export class FilterPanel {
   protected readonly exporting = signal(false);
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
-  readonly exportFileName = input<string>('export.xlsx');
+  /**
+   * File name for the downloaded export. Accepts a factory so callers can stamp a fresh
+   * timestamp at click time — a plain string (or a `computed`) would freeze the value at
+   * first render. Resolved in `onExportClick`.
+   */
+  readonly exportFileName = input<string | (() => string)>('export.xlsx');
 
   protected onReloadClick(e: Event): void {
     e.stopPropagation();
@@ -57,7 +62,8 @@ export class FilterPanel {
           const url = URL.createObjectURL(blob);
           const a = this.document.createElement('a');
           a.href = url;
-          a.download = this.exportFileName();
+          const name = this.exportFileName();
+          a.download = typeof name === 'function' ? name() : name;
           this.document.body.appendChild(a);
           a.click();
           a.remove();
