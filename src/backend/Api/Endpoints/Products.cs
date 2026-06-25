@@ -56,7 +56,9 @@ public class Products : IEndpointGroup
 
         authenticated
             .MapGet(ExportProducts, "export")
-            .Produces<byte[]>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv);
+            // Stream (not byte[]) makes .NET emit a binary OpenAPI schema so NSwag generates a valid
+            // Observable<FileResponse> instead of a broken Observable<string>. See TransferRequests export.
+            .Produces<Stream>(StatusCodes.Status200OK, ApplicationXlsx, TextCsv);
 
         authenticated.MapGet(GetCategories, "categories").Produces<List<CategoryDto>>(StatusCodes.Status200OK);
 
@@ -100,7 +102,8 @@ public class Products : IEndpointGroup
 
         canManageStore.MapPost(RestoreProduct, "trash/{id:int}/restore").Produces(StatusCodes.Status204NoContent);
 
-        canManageStore.MapPost(GenerateLabels, "labels").Produces<byte[]>(StatusCodes.Status200OK, ApplicationPdf);
+        // Stream (not byte[]) → binary OpenAPI schema → NSwag generates Observable<FileResponse>.
+        canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ApplicationPdf);
 
         canManageStore
             .MapPost(GenerateZplLabels, "labels/zpl")

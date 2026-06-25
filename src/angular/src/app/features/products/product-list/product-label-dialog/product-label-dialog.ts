@@ -8,6 +8,7 @@ import {
   GenerateProductLabelsZplCommand,
   LabelSheetSize,
   LabelType,
+  ProductsClient,
   SettingsClient,
 } from '@core/api/api-client';
 import { ZebraPrint } from '@core/hardware';
@@ -39,6 +40,7 @@ export class ProductLabelDialog {
 
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+  private readonly productsClient = inject(ProductsClient);
   private readonly settingsClient = inject(SettingsClient);
   private readonly toastHelper = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
@@ -104,15 +106,17 @@ export class ProductLabelDialog {
       sheetSize: this.selectedSheetSize(),
     };
 
-    this.http
-      .post(`${this.baseUrl}/api/Products/labels`, body, {
-        responseType: 'blob',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },
-      })
+    // Generated client returns a FileResponse (real Blob) now that the endpoint declares a binary
+    // response schema; the auth cookie rides along via the global credentials interceptor.
+    this.productsClient
+      .generateLabels(body)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (blob) => {
-          this.fileDownload.saveAs(blob, `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`);
+        next: (file) => {
+          this.fileDownload.saveAs(
+            file.data,
+            `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`,
+          );
           this.actionInProgress.set(false);
           this.visible.set(false);
         },
