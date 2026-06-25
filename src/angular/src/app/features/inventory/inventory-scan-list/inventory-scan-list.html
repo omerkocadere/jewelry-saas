@@ -130,8 +130,8 @@
           >
             <td class="font-medium text-surface-500" [class]="scan.borderClass">#{{ scan.id }}</td>
             <td>
-              <div>{{ scan.created | date: 'dd.MM.yyyy' }}</div>
-              <div class="text-sm text-surface-400">{{ scan.created | date: 'HH:mm' }}</div>
+              <div>{{ scan.created | date: 'shortDate' }}</div>
+              <div class="text-sm text-surface-400">{{ scan.created | date: 'shortTime' }}</div>
             </td>
             <td>
               <div class="flex items-center gap-1 flex-wrap">

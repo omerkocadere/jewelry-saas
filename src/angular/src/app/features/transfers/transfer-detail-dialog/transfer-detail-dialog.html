@@ -28,11 +28,11 @@
         </div>
         <div>
           <span class="text-surface-500">{{ t('transferRequest.createdAt') }}:</span>
-          {{ d.created | date: 'dd.MM.yyyy HH:mm' }}
+          {{ d.created | date: 'short' }}
         </div>
         <div>
           <span class="text-surface-500">{{ t('transferRequest.reviewedAt') }}:</span>
-          {{ d.reviewedAt ? (d.reviewedAt | date: 'dd.MM.yyyy HH:mm') : '—' }}
+          {{ d.reviewedAt ? (d.reviewedAt | date: 'short') : '—' }}
         </div>
         @if (d.description) {
           <div class="col-span-2">
@@ -48,12 +48,42 @@
         }
       </div>
 
+      <!-- Summary stats (total count + total gross weight) on their own row, with the Excel export
+           button aligned right on the same line. -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 pt-3 text-sm"
+      >
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+          <div>
+            <span class="text-surface-500">{{ t('transferRequest.totalProductCount') }}:</span>
+            {{ d.itemsCount }}
+          </div>
+          <div>
+            <span class="text-surface-500 tabular-nums"
+              >{{ t('transferRequest.totalGrossWeight') }}:</span
+            >
+            {{ totalGrossWeight() | number: '1.2-2' }}
+          </div>
+        </div>
+        <p-button
+          icon="pi pi-file-excel"
+          [label]="t('transferRequest.exportExcel')"
+          severity="secondary"
+          size="small"
+          [outlined]="true"
+          [loading]="exporting()"
+          [disabled]="d.items.length === 0"
+          (onClick)="exportExcel()"
+        />
+      </div>
+
       <p-table [value]="d.items" size="small">
         <ng-template pTemplate="header">
           <tr>
             <th scope="col" style="width: 3rem"></th>
             <th scope="col">{{ t('transferRequest.productCode') }}</th>
             <th scope="col">{{ t('transferRequest.productName') }}</th>
+            <th scope="col" class="text-right">{{ t('transferRequest.grossWeight') }}</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-item>
@@ -87,6 +117,9 @@
             </td>
             <td class="font-mono font-semibold">{{ item.productCode }}</td>
             <td>{{ item.productName ?? '—' }}</td>
+            <td class="text-right tabular-nums">
+              {{ item.grossWeight !== null ? (item.grossWeight | number: '1.2-2') : '—' }}
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -107,34 +140,39 @@
             class="w-full"
           ></textarea>
         </div>
-        <div class="flex gap-2 justify-end">
-          @if (canCancel()) {
-            <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
-
-            <p-button
-              [label]="t('transferRequest.cancel')"
-              severity="secondary"
-              [outlined]="true"
-              [loading]="inProgress()"
-              (onClick)="cancel()"
-            />
-          }
-          <p-button
-            [label]="t('transferRequest.reject')"
-            severity="danger"
-            [outlined]="true"
-            [disabled]="inProgress()"
-            (onClick)="reject()"
-          />
-          <p-button
-            [label]="t('transferRequest.approve')"
-            severity="success"
-            [loading]="inProgress()"
-            (onClick)="approve()"
-          />
-        </div>
       }
     </div>
+  }
+
+  <!-- Review action buttons live in the dialog footer so they stay pinned below the content. -->
+  @if (canReview()) {
+    <ng-template #footer>
+      <div class="flex gap-2 justify-end">
+        @if (canCancel()) {
+          <!-- Cancel button for the requester or TenantAdmin while the request is still Pending -->
+          <p-button
+            [label]="t('transferRequest.cancel')"
+            severity="secondary"
+            [outlined]="true"
+            [loading]="inProgress()"
+            (onClick)="cancel()"
+          />
+        }
+        <p-button
+          [label]="t('transferRequest.reject')"
+          severity="danger"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (onClick)="reject()"
+        />
+        <p-button
+          [label]="t('transferRequest.approve')"
+          severity="success"
+          [loading]="inProgress()"
+          (onClick)="approve()"
+        />
+      </div>
+    </ng-template>
   }
 </p-dialog>
 

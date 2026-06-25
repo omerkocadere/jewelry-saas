@@ -6,6 +6,9 @@ public record TransferRequestItemDto(
     int ProductId,
     string ProductCode,
     string? ProductName,
+    // Gross (scale) weight in grams, snapshotted on the item at request time — it survives later
+    // product edits or deletion. Null only when the product was FixedCost-priced (no weight to capture).
+    decimal? GrossWeight,
     string? ThumbnailUrl,
     string? PreviewUrl
 );

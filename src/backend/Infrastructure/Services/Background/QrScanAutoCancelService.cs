@@ -12,7 +12,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// initiating client crashes, loses connectivity, or simply walks away.
 /// </summary>
 /// <remarks>
-/// Runs as a singleton <see cref="BackgroundService"/> on a 5-minute tick. Each sweep
+/// Runs as a singleton <see cref="BackgroundService"/> on a 10-minute tick. Each sweep
 /// acquires a scoped <see cref="IApplicationDbContext"/> via <see cref="IServiceScopeFactory"/>
 /// because <c>DbContext</c> is registered as Scoped and cannot be resolved from a singleton.
 /// <para>
@@ -26,7 +26,7 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// </remarks>
 public sealed class QrScanAutoCancelService : BackgroundService
 {
-    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan StaleThreshold = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopeFactory;

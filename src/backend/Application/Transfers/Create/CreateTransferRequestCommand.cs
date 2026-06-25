@@ -42,6 +42,8 @@ internal sealed class CreateTransferRequestCommandHandler(
                 p.Id,
                 p.Code,
                 p.StoreId,
+                p.GrossWeight,
+                p.NetWeight,
                 SourceStoreName = p.Store!.Name,
                 HasPendingTransfer = dbContext.TransferRequestItems.Any(i =>
                     i.ProductId == p.Id && i.TransferRequest.Status == TransferRequestStatus.Pending
@@ -123,7 +125,15 @@ internal sealed class CreateTransferRequestCommandHandler(
                     Description = request.Description,
                     Items =
                     [
-                        .. productRows.Select(p => new TransferRequestItem { ProductId = p.Id, ProductCode = p.Code }),
+                        .. productRows.Select(p => new TransferRequestItem
+                        {
+                            ProductId = p.Id,
+                            ProductCode = p.Code,
+                            // Snapshot the weights at request time so the transfer's totals never drift
+                            // if the product is later edited or deleted.
+                            GrossWeight = p.GrossWeight,
+                            NetWeight = p.NetWeight,
+                        }),
                     ],
                 };
                 dbContext.TransferRequests.Add(transferRequest);

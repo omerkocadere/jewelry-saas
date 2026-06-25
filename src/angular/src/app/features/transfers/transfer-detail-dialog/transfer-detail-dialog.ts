@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -8,8 +8,9 @@ import {
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { SessionStore, TransferAlertsStore } from '@core/state';
-import { ToastHelper } from '@core/ui';
+import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
+import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ImageModule } from 'primeng/image';
@@ -25,6 +26,7 @@ import { finalize } from 'rxjs/operators';
     ButtonModule,
     TableModule,
     DatePipe,
+    DecimalPipe,
     TextareaModule,
     FormsModule,
     ImageModule,
@@ -34,6 +36,7 @@ import { finalize } from 'rxjs/operators';
 })
 export class TransferDetailDialog {
   private readonly client = inject(TransferRequestsClient);
+  private readonly fileDownload = inject(FileDownloadHelper);
   private readonly toast = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
   private readonly transferAlerts = inject(TransferAlertsStore);
@@ -46,6 +49,16 @@ export class TransferDetailDialog {
 
   readonly reviewNote = signal('');
   readonly inProgress = signal(false);
+  /** Guards the Excel export button against double-clicks while the download is in flight. */
+  readonly exporting = signal(false);
+
+  /**
+   * Total gross weight (grams) of the transfer, derived from the loaded items so no extra
+   * backend round-trip is needed. Items whose product has no gross weight contribute 0.
+   */
+  readonly totalGrossWeight = computed(() =>
+    (this.detail()?.items ?? []).reduce((sum, i) => sum + (i.grossWeight ?? 0), 0),
+  );
 
   /** Non-null = product detail drawer is open for that product id. */
   readonly selectedProductId = signal<number | null>(null);
@@ -86,6 +99,26 @@ export class TransferDetailDialog {
 
   reject(): void {
     this.review((id, body) => this.client.rejectTransferRequest(id, body));
+  }
+
+  /**
+   * Downloads the transfer's products as an .xlsx file. The generated client returns a
+   * FileResponse (real Blob) because the endpoint declares a binary response schema; the auth
+   * cookie rides along via the global credentials interceptor. Mirrors the AI-studio download.
+   */
+  exportExcel(): void {
+    const d = this.detail();
+    if (!d || this.exporting()) return;
+    this.exporting.set(true);
+    this.client
+      .exportTransferRequest(d.id)
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: (file) => {
+          const name = `${this.t('export.filePrefix.transferItems')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
+          this.fileDownload.saveAs(file.data, name);
+        },
+      });
   }
 
   cancel(): void {

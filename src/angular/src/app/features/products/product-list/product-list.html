@@ -19,12 +19,27 @@
             (onClick)="showLabelDialog.set(true)"
           />
         </span>
-        <p-button
-          icon="pi pi-qrcode"
-          [label]="t('productMove.scanTransfer')"
-          severity="secondary"
-          (onClick)="showMoveDialog.set(true)"
-        />
+        <!-- The move dialog is pre-seeded from the table selection, so the same
+             mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
+        <span
+          class="inline-flex"
+          [pTooltip]="
+            hasUnauthorizedStoreProducts()
+              ? t('labels.ownStoreOnly')
+              : hasMixedStores()
+                ? t('productList.moveToStoreMixedStores')
+                : ''
+          "
+          tooltipPosition="bottom"
+        >
+          <p-button
+            icon="pi pi-qrcode"
+            [label]="t('productMove.scanTransfer')"
+            severity="secondary"
+            [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
+            (onClick)="showMoveDialog.set(true)"
+          />
+        </span>
         <p-button
           [label]="t('productList.newProduct')"
           severity="success"
@@ -629,7 +644,9 @@
                 <p-image
                   [src]="product.mainImage!.smallUrl!"
                   [previewImageSrc]="
-                    product.mainImage!.largeUrl ?? product.mainImage!.mediumUrl ?? product.mainImage!.smallUrl!
+                    product.mainImage!.largeUrl ??
+                    product.mainImage!.mediumUrl ??
+                    product.mainImage!.smallUrl!
                   "
                   [preview]="true"
                   imageClass="w-12 h-12 object-cover rounded"
@@ -736,8 +753,10 @@
             @if (isColVisible('soldAt')) {
               <td class="whitespace-nowrap">
                 @if (product.soldAt) {
-                  <div>{{ product.soldAt | date: 'dd.MM.yyyy' }}</div>
-                  <div class="text-sm text-surface-400">{{ product.soldAt | date: 'HH:mm' }}</div>
+                  <div>{{ product.soldAt | date: 'shortDate' }}</div>
+                  <div class="text-sm text-surface-400">
+                    {{ product.soldAt | date: 'shortTime' }}
+                  </div>
                 } @else {
                   —
                 }
@@ -759,8 +778,10 @@
             }
             @if (isColVisible('created')) {
               <td class="whitespace-nowrap">
-                <div>{{ product.created | date: 'dd.MM.yyyy' }}</div>
-                <div class="text-sm text-surface-400">{{ product.created | date: 'HH:mm' }}</div>
+                <div>{{ product.created | date: 'shortDate' }}</div>
+                <div class="text-sm text-surface-400">
+                  {{ product.created | date: 'shortTime' }}
+                </div>
               </td>
             }
             @if (isColVisible('createdBy')) {
@@ -775,9 +796,9 @@
             @if (isColVisible('lastModified')) {
               <td class="whitespace-nowrap">
                 @if (product.lastModified) {
-                  <div>{{ product.lastModified | date: 'dd.MM.yyyy' }}</div>
+                  <div>{{ product.lastModified | date: 'shortDate' }}</div>
                   <div class="text-sm text-surface-400">
-                    {{ product.lastModified | date: 'HH:mm' }}
+                    {{ product.lastModified | date: 'shortTime' }}
                   </div>
                 } @else {
                   —
@@ -1037,7 +1058,10 @@
             (scrolled)="productsTable.loadMore()"
           ></div>
         }
-        <div aria-live="polite" class="flex items-center justify-center gap-2 py-4 text-sm text-surface-500">
+        <div
+          aria-live="polite"
+          class="flex items-center justify-center gap-2 py-4 text-sm text-surface-500"
+        >
           @if (productsTable.status() === 'loading') {
             <i class="pi pi-spinner pi-spin"></i>
             <span>{{ t('productList.loadingMore') }}</span>

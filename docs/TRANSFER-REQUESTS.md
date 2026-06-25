@@ -1,6 +1,6 @@
 # Transfer Request System
 
-**Last Updated**: June 11, 2026
+**Last Updated**: June 24, 2026
 
 Inter-store product transfer workflow with a pending → approve/reject/cancel lifecycle, real-time SSE notifications, and full audit trail.
 
@@ -57,11 +57,15 @@ Extends `FullAuditableEntity<int>`, implements `ITenantEntity` (soft-delete + te
 
 Extends `BaseEntity<int>` (no soft delete, no audit).
 
-| Field               | Type     | Description                                            |
-| ------------------- | -------- | ------------------------------------------------------ |
-| `TransferRequestId` | `int`    | FK → `TransferRequest`                                 |
-| `ProductId`         | `int`    | FK → `Product`                                         |
-| `ProductCode`       | `string` | Denormalized snapshot of `Product.Code` at request time |
+| Field               | Type       | Description                                            |
+| ------------------- | ---------- | ------------------------------------------------------ |
+| `TransferRequestId` | `int`      | FK → `TransferRequest`                                 |
+| `ProductId`         | `int`      | FK → `Product`                                         |
+| `ProductCode`       | `string`   | Denormalized snapshot of `Product.Code` at request time |
+| `GrossWeight`       | `decimal?` | Snapshot of `Product.GrossWeight` (grams) at request time; `null` for FixedCost products |
+| `NetWeight`         | `decimal?` | Snapshot of `Product.NetWeight` (grams) at request time; `null` for FixedCost products |
+
+**Why snapshot the weights?** Like `ProductCode`, the weights are frozen onto the item at creation time so the transfer remains a faithful historical record — its totals and per-item weights stay correct even if the product is later edited (weight corrected) or soft-deleted. List/detail/export all read these columns directly, with no join back to `Product`.
 
 ### TransferRequestStatus Enum
 
@@ -81,6 +85,7 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 
 `TransferRequestItemConfiguration`:
 - `ProductCode`: `HasMaxLength(50)`
+- `GrossWeight` / `NetWeight`: `HasPrecision(9, 2)` (matches `Product` weight precision)
 - Index: `TransferRequestId`
 
 ---
@@ -233,6 +238,7 @@ All routes under `/api/TransferRequests` — policy: `TenantAdminOrStockOfficerP
 | POST   | `/`             | `int` (new request ID)                     | Body: `CreateTransferRequestCommand`            |
 | GET    | `/`             | `PaginatedList<TransferRequestSummaryDto>` | Query params — see filters below                |
 | GET    | `/{id}`         | `TransferRequestDetailDto`                 | 403 if StockOfficer's store not involved        |
+| GET    | `/{id}/export`  | `.xlsx` file (`byte[]`)                     | Excel of the transfer's products (code, name, gross/net weight); 403 if StockOfficer's store not involved |
 | POST   | `/{id}/approve` | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending; 403 if own request (non-admin) |
 | POST   | `/{id}/reject`  | 204 No Content                             | Body: `{ reviewNote? }`; 409 if not Pending; 403 if own request (non-admin) |
 | POST   | `/{id}/cancel`  | 204 No Content                             | Requester-only; 403 if not the creator; 409 if not Pending |
@@ -258,14 +264,15 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 | Handler                        | Interfaces                | TTL | Notes                                                                                                       |
 | ------------------------------ | ------------------------- | --- | ----------------------------------------------------------------------------------------------------------- |
 | `GetTransferRequestsQuery`     | `IQuery`, `ITenantScoped` | —   | Not cached — high filter cardinality (status, stores, dates, user arrays, pagination) makes hit rate near zero; real-time operational data. StockOfficer auto-scoped to own store. |
-| `GetTransferRequestDetailQuery`| `IQuery`, `ITenantScoped` | —   | Not cached; loads `Items`; batch-fetches store/user/product names |
+| `GetTransferRequestDetailQuery`| `IQuery`, `ITenantScoped` | —   | Not cached; loads `Items` (incl. snapshot `GrossWeight`); item preview image uses the **Large** variant; batch-fetches store/user/product names |
+| `GetTransferRequestExportQuery`| `IQuery`, `ITenantScoped` | —   | Returns `byte[]` `.xlsx` of the transfer's items via `IExportBuilder` (ClosedXML); reads snapshot weights; same StockOfficer store-scoping as detail |
 | `GetNotificationsQuery`        | `IQuery`, `ITenantScoped` | —   | `WHERE RecipientUserId = currentUser.UserId ORDER BY Created DESC` (recent) |
 
 ### Commands
 
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
-| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names |
+| `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names; **snapshots each product's gross/net weight onto the item** |
 | `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
@@ -280,28 +287,28 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 ### TransferRequestSummaryDto (list view)
 
 ```
-Id, Status, SourceStoreId, SourceStoreName, TargetStoreId, TargetStoreName,
-ProductCount, Description, RequestedByFullName, Created,
-ReviewedAt?, ReviewedByFullName?, ReviewNote?
+Id, Status, SourceStoreName, TargetStoreName, ItemsCount, TotalGrossWeight,
+RequestedByFullName, Created, ReviewedByFullName?
 ```
 
-Store names and user full names are batch-fetched for the current page only (no N+1).
+`TotalGrossWeight` (grams) is a correlated `SUM` over the items' snapshot `GrossWeight` — no join to `Product`. Store names and user full names are batch-fetched for the current page only (no N+1).
 
 ### TransferRequestDetailDto (detail view)
 
-All summary fields plus:
-
 ```
+Id, Status, SourceStoreId, SourceStoreName, TargetStoreId, TargetStoreName,
+ItemsCount, Description?, RequestedByFullName, RequestedByUserId, Created,
+ReviewedAt?, ReviewedByFullName?, ReviewNote?,
 Items: IReadOnlyList<TransferRequestItemDto>
 ```
 
 ### TransferRequestItemDto
 
 ```
-ProductId, ProductCode, ProductName?
+ProductId, ProductCode, ProductName?, GrossWeight?, ThumbnailUrl?, PreviewUrl?
 ```
 
-`ProductName` is fetched from the current product state (may differ from the state at request time, but code is snapshotted in `TransferRequestItem.ProductCode`).
+`ProductName` is fetched from the current product state (may differ from request time; `ProductCode` and `GrossWeight` are snapshotted on the item). `ThumbnailUrl` = **Small** image variant (row icon); `PreviewUrl` = **Large** variant (click-to-zoom overlay).
 
 ### NotificationDto
 
@@ -319,8 +326,8 @@ The frontend parses `Payload` per `Type` to render the rich line, and uses `Refe
 
 | File                                                      | Purpose                                             |
 | --------------------------------------------------------- | --------------------------------------------------- |
-| `features/transfers/transfer-list/transfer-list.ts`       | Main page — paginated table, filter form, opens dialog; opens detail from `?detail=<id>` deep-link |
-| `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve / reject / cancel actions (`canReview` / `canCancel`) |
+| `features/transfers/transfer-list/transfer-list.ts`       | Main page — paginated table (incl. **Total Gross Weight** column), filter form, opens dialog; opens detail from `?detail=<id>` deep-link |
+| `features/transfers/transfer-detail-dialog/transfer-detail-dialog.ts` | Detail view + approve / reject / cancel actions (`canReview` / `canCancel`); shows total item count + total gross weight + per-item gross weight; **Excel export** button (raw `HttpClient` blob → `FileDownloadHelper`); item preview opens the Large image variant |
 | `features/transfers/routes.ts`                            | `TRANSFER_ROUTES` — lazy-loaded under `/transfers`  |
 | `features/transfers/transfer-role.guard.ts`               | Functional guard — redirects to `/` if not `canManageStore()` |
 | `shared/components/notification-bell/notification-bell.ts`| Bell — event feed (created/approved/rejected), unread **dot**, mark-all-read, clear-all, row→detail-modal. Appears in the topbar (normal mode) and in the sidebar footer (compact/topbar-hidden mode). |
