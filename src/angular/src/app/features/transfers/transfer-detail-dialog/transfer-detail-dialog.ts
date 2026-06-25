@@ -1,9 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  API_BASE_URL,
   ReviewTransferRequestBody,
   TransferRequestDetailDto,
   TransferRequestsClient,
@@ -38,8 +36,6 @@ import { finalize } from 'rxjs/operators';
 })
 export class TransferDetailDialog {
   private readonly client = inject(TransferRequestsClient);
-  private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
   private readonly fileDownload = inject(FileDownloadHelper);
   private readonly toast = inject(ToastHelper);
   readonly sessionStore = inject(SessionStore);
@@ -106,23 +102,21 @@ export class TransferDetailDialog {
   }
 
   /**
-   * Downloads the transfer's products as an .xlsx file. Uses raw HttpClient (not the NSwag
-   * client) because the response is a binary blob; mirrors the product-list export pattern.
+   * Downloads the transfer's products as an .xlsx file. The generated client returns a
+   * FileResponse (real Blob) because the endpoint declares a binary response schema; the auth
+   * cookie rides along via the global credentials interceptor. Mirrors the AI-studio download.
    */
   exportExcel(): void {
     const d = this.detail();
     if (!d || this.exporting()) return;
     this.exporting.set(true);
-    this.http
-      .get(`${this.baseUrl}/api/TransferRequests/${d.id}/export`, {
-        responseType: 'blob',
-        withCredentials: true,
-      })
+    this.client
+      .exportTransferRequest(d.id)
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
-        next: (blob) => {
+        next: (file) => {
           const name = `${this.t('export.filePrefix.transferItems')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
-          this.fileDownload.saveAs(blob, name);
+          this.fileDownload.saveAs(file.data, name);
         },
       });
   }

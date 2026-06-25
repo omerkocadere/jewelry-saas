@@ -85,7 +85,7 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 
 `TransferRequestItemConfiguration`:
 - `ProductCode`: `HasMaxLength(50)`
-- `GrossWeight` / `NetWeight`: `HasPrecision(9, 3)` (matches `Product` weight precision)
+- `GrossWeight` / `NetWeight`: `HasPrecision(9, 2)` (matches `Product` weight precision)
 - Index: `TransferRequestId`
 
 ---

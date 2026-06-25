@@ -13,17 +13,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             migrationBuilder.AddColumn<decimal>(
                 name: "GrossWeight",
                 table: "TransferRequestItems",
-                type: "decimal(9,3)",
+                type: "decimal(9,2)",
                 precision: 9,
-                scale: 3,
+                scale: 2,
                 nullable: true);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "NetWeight",
                 table: "TransferRequestItems",
-                type: "decimal(9,3)",
+                type: "decimal(9,2)",
                 precision: 9,
-                scale: 3,
+                scale: 2,
                 nullable: true);
 
             // Backfill existing items with the current product weights — the best available value

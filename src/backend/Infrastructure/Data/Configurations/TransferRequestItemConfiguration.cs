@@ -9,9 +9,10 @@ public sealed class TransferRequestItemConfiguration : IEntityTypeConfiguration<
     {
         builder.Property(x => x.ProductCode).HasMaxLength(50);
 
-        // Snapshotted weights — same precision as Product.GrossWeight/NetWeight (grams).
-        builder.Property(x => x.GrossWeight).HasPrecision(9, 3);
-        builder.Property(x => x.NetWeight).HasPrecision(9, 3);
+        // Snapshotted weights (grams) — same precision as Product.GrossWeight/NetWeight (9,2),
+        // so the snapshot is a faithful copy of the source column with no precision drift.
+        builder.Property(x => x.GrossWeight).HasPrecision(9, 2);
+        builder.Property(x => x.NetWeight).HasPrecision(9, 2);
 
         // No explicit index on TransferRequestId — EF auto-creates an index for FK columns.
 
