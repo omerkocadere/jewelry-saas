@@ -9,11 +9,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: windows-latest
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - uses: actions/checkout@v6
@@ -44,6 +43,25 @@ jobs:
           SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
         run: dotnet publish Api/Api.csproj -c Release -o "../publish"
 
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-publish
+          path: src/backend/publish
+
+  deploy:
+    runs-on: windows-latest
+    needs: build
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: api-publish
+          path: publish
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -56,4 +74,4 @@ jobs:
         with:
           app-name: "kuyumsmart"
           slot-name: "Production"
-          package: src/publish
+          package: publish

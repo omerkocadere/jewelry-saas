@@ -27,7 +27,8 @@ Invoke skills **before** any response, exploration, clarification, or code chang
 **Before touching anything, use the relevant MCP servers — your training data is stale:**
 
 - **Always:** #context7 and #microsoft-docs
-- **Frontend involved:** #primeng and #angular-cli as well
+- **Frontend involved:** use #primeng and #angular-cli as well, and explicitly invoke the `angular-developer` skill before making Angular/PrimeNG/Tailwind changes
+
 
 Never assume you know the answer — frameworks change and your knowledge is likely out of date even for familiar tech.
 
@@ -40,7 +41,7 @@ Never assume you know the answer — frameworks change and your knowledge is lik
 - Keep business logic out of controllers and UI components. Composition over inheritance. Avoid premature abstraction.
 - Don't finish until backend and frontend compile with zero errors and no new lint warnings.
 
-**AI tooling (installed, global):** MCP servers context7, microsoft-docs, primeng, angular-cli. Angular Agent Skills in `.claude/skills/`: `angular-developer` and `angular-new-app`.
+**AI tooling (installed, global):** MCP servers context7, microsoft-learn, primeng, angular-cli. Angular Agent Skills in `.claude/skills/`: `angular-developer` and `angular-new-app`.
 
 **Angular official AI coding guidelines** loaded via `.claude/rules/angular-guidelines.md` (source: https://angular.dev/assets/context/guidelines.md)
 

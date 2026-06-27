@@ -11,7 +11,9 @@ public sealed class CreditTransaction : BaseAuditableEntity<int>, ITenantEntity
     public int TenantId { get; set; }
 
     /// <summary>The lot this movement applied to. Null only for movements not bound to a specific lot.</summary>
+#pragma warning disable S1144 // EF Core materializes this FK shadow property via the Lot navigation, never via app code
     public int? LotId { get; private set; }
+#pragma warning restore S1144
 
     /// <summary>
     /// Navigation paired with <see cref="LotId"/>. Set (instead of <see cref="LotId"/> directly) when the lot

@@ -1,4 +1,5 @@
 {
   "tailwindCSS.rootFontSize": 14,
-  "sonarlint.analysisExcludesStandalone": "**/Api/.env"
+  "sonarlint.analysisExcludesStandalone": "**/Api/.env",
+  "markdown.validate.enabled": true
 }
