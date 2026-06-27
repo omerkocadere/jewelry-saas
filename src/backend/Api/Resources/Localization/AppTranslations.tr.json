@@ -278,6 +278,8 @@
 
   "InventoryStock.Scan.ProductCodeNotFound": "Bu koda sahip bir ürün bu mağazada bulunamadı.",
 
+  "InventoryStock.Start.CategoryNotFound": "Seçilen kategori bulunamadı.",
+
   "Export.ProductCode": "Ürün Kodu",
   "Export.ProductName": "Ürün Adı",
   "Export.Description": "Açıklama",

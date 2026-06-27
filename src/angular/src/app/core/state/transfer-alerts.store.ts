@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TransferRequestsClient } from '@core/api/api-client';
 import { NotificationManager } from '@core/services/notification-manager';
+import { merge } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
@@ -16,9 +17,15 @@ import { SessionStore } from './session.store';
  * for its `totalCount`. StockOfficers are scoped to requests targeting their own store;
  * TenantAdmins see every Pending request in the tenant.
  *
- * Trigger: we subscribe to {@link NotificationManager.sseEvents$} filtered to transfer
- * types only — this avoids the DB round-trip that the old approach fired on every
- * mark-read or clear-all notification mutation.
+ * Trigger: we refresh the badge in two cases:
+ * 1. a live SSE notification arrives
+ * 2. the notification stream reconnects and sends its initial snapshot again
+ *
+ * We do not refresh on every local bell change such as mark-read or clear-all, because
+ * those actions do not change how many Pending transfers are awaiting review.
+ *
+ * The reconnect snapshot matters because a browser that wakes from sleep may miss the
+ * live event that removed a Pending transfer, so we re-query the real count after reconnect.
  */
 @Injectable({ providedIn: 'root' })
 export class TransferAlertsStore {
@@ -30,10 +37,10 @@ export class TransferAlertsStore {
   readonly pendingCount = signal(0);
 
   constructor() {
-    // Re-count on every new SSE notification — all current notification types are transfer
-    // events, so no filtering needed. This avoids the DB round-trip fired by the old approach
-    // on mark-read/clear-all mutations that don't affect the pending count.
-    this.notificationManager.sseEvents$
+    // Re-count on live notifications and on reconnect snapshots. Browsers usually
+    // re-open EventSource after sleep and receive only initial-state, not the missed
+    // live notification events; the snapshot trigger closes that badge drift.
+    merge(this.notificationManager.sseEvents$, this.notificationManager.streamResynced$)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.refresh());
 

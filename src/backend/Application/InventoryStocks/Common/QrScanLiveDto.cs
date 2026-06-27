@@ -9,6 +9,10 @@ namespace KuyumSmart.Application.InventoryStocks.Common;
 public sealed record QrScanLiveDto
 {
     public string StoreName { get; init; } = string.Empty;
+
+    /// <summary>Category name frozen at scan-open. Null = whole store was counted.</summary>
+    public string? CategoryName { get; init; }
+
     public int? CreatedBy { get; init; }
     public InventoryStockStatus? Status { get; init; }
 

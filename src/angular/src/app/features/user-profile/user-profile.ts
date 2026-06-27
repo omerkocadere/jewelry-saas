@@ -65,26 +65,18 @@ export class UserProfile {
   // Single source of truth: SessionStore's user signal (no API call on init!)
   protected readonly userProfile = this.sessionStore.user;
 
-  // Profile form (firstName, lastName, phoneNumber, email) - CORRECTED: Email is part of profile
   readonly profileForm = linkedSignal({
     source: this.userProfile,
-    computation: (profile) => {
-      if (!profile) {
-        return this.fb.group({
-          firstName: ['', [Validators.required, Validators.maxLength(100)]],
-          lastName: ['', [Validators.required, Validators.maxLength(100)]],
-          phoneNumber: ['', [Validators.maxLength(50)]],
-          email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
-        });
-      }
-
-      return this.fb.group({
-        firstName: [profile.firstName, [Validators.required, Validators.maxLength(100)]],
-        lastName: [profile.lastName, [Validators.required, Validators.maxLength(100)]],
-        phoneNumber: [profile.phoneNumber || '', [Validators.maxLength(50)]],
-        email: [profile.email, [Validators.required, Validators.email, Validators.maxLength(256)]],
-      });
-    },
+    computation: (profile) =>
+      this.fb.group({
+        firstName: [profile?.firstName ?? '', [Validators.required, Validators.maxLength(50)]],
+        lastName: [profile?.lastName ?? '', [Validators.required, Validators.maxLength(50)]],
+        phoneNumber: [profile?.phoneNumber ?? '', [Validators.maxLength(50)]],
+        email: [
+          profile?.email ?? '',
+          [Validators.required, Validators.email, Validators.maxLength(50)],
+        ],
+      }),
   });
 
   // Password reset form (separate from profile) - WITH CONFIRMATION
@@ -98,6 +90,8 @@ export class UserProfile {
   );
 
   onProfileSubmit(): void {
+    this.errorStore.clearErrors();
+
     const form = this.profileForm();
     if (form.invalid) {
       form.markAllAsTouched();
@@ -117,9 +111,11 @@ export class UserProfile {
     this.apiClient
       .updateProfile(command)
       .pipe(
-        tap(() => this.messageHelper.success(this.t('profilePage.updateSuccess'))),
         switchMap(() => this.authService.fetchCurrentUserProfile()),
-        tap(() => this.authService.broadcastSessionUpdate()),
+        tap(() => {
+          this.authService.broadcastSessionUpdate();
+          this.messageHelper.success(this.t('profilePage.updateSuccess'));
+        }),
         finalize(() => this.profileLoading.set(false)),
       )
       .subscribe({
@@ -130,6 +126,7 @@ export class UserProfile {
   onLanguageChange(lang: SupportedLang): void {
     if (lang === this.currentLang()) return;
 
+    this.errorStore.clearErrors();
     this.pendingLang.set(lang);
     const command: UpdateUserLanguageCommand = { language: lang };
     this.apiClient
@@ -142,6 +139,8 @@ export class UserProfile {
   }
 
   onPasswordResetSubmit(): void {
+    this.errorStore.clearErrors();
+
     if (this.passwordResetForm.invalid) {
       this.passwordResetForm.markAllAsTouched();
       return;

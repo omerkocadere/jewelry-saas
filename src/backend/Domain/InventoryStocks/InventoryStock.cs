@@ -10,6 +10,19 @@ public class InventoryStock : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Store name captured at scan-open time. Historical reference — survives store rename/delete and removes the live JOIN to Stores.</summary>
     public string StoreName { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Scan scope. <c>null</c> means the whole store was counted; a value means only this category
+    /// was counted (QR scans only — the user may narrow a QR scan to a single category). Always
+    /// <c>null</c> for RFID, which always scans the whole store.
+    /// </summary>
+    public int? CategoryId { get; set; }
+
+    /// <summary>
+    /// Category name frozen at scan-open time (display/audit) — survives category rename/delete,
+    /// mirroring <see cref="StoreName"/>. <c>null</c> when the whole store was counted.
+    /// </summary>
+    public string? CategoryName { get; set; }
+
     public string? Notes { get; set; }
 
     /// <summary>How the scan is performed (RFID single-shot vs. QR multi-participant session).</summary>

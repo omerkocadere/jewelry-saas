@@ -1,112 +1,79 @@
-import { Component, inject, input, Signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  ControlContainer,
-  StatusChangeEvent,
-  TouchedChangeEvent,
-  ValueChangeEvent,
-} from '@angular/forms';
-import { combineLatest, filter, map, merge, of, startWith, switchMap } from 'rxjs';
+import { ChangeDetectorRef, Component, effect, inject, input } from '@angular/core';
+import { AbstractControl, ControlContainer, ValidationErrors } from '@angular/forms';
 import { MessageModule } from 'primeng/message';
+import { merge } from 'rxjs';
 import { ValidationMessage } from './validation-message';
 
 @Component({
   selector: 'app-field-errors',
+  imports: [MessageModule],
   template: `
-    @if (errorMessage()) {
-      <p-message severity="error" size="small" variant="simple">
-        {{ errorMessage() }}
+    @if (errorMessage; as message) {
+      <p-message
+        [attr.id]="for() + '-error'"
+        severity="error"
+        size="small"
+        variant="simple"
+      >
+        {{ message }}
       </p-message>
     }
   `,
-  imports: [MessageModule],
 })
 export class FieldErrors {
-  private readonly resolver = inject(ValidationMessage);
-  private readonly parentForm = inject(ControlContainer, { optional: true });
+  private readonly messages = inject(ValidationMessage);
+  private readonly container = inject(ControlContainer, { optional: true });
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   readonly for = input.required<string>();
   readonly label = input<string>();
-  readonly formErrorKeys = input<string[]>([]);
-  readonly customMessages = input<Record<string, string>>();
-
-  protected readonly errorMessage: Signal<string>;
+  readonly formErrorKeys = input<readonly string[]>([]);
+  readonly customMessages = input<Readonly<Record<string, string>>>();
 
   constructor() {
-    // Capture parent once — it's stable for the lifetime of the component.
-    const parent = this.parentForm?.control ?? null;
+    effect((onCleanup) => {
+      const parent = this.parent;
+      const control = parent?.get(this.for());
+      if (!parent || !control) return;
 
-    // Reactively derive the error message signal:
-    //   combineLatest re-triggers when 'for' or 'formErrorKeys' inputs change.
-    //   switchMap switches to a fresh event stream for the new control.
-    //   startWith(null) forces an immediate evaluation on first subscription
-    //   (handles edit dialogs that open with a pre-touched/pre-invalid form).
-    //   toSignal wires the observable back into Angular's signal graph —
-    //   no manual subscribe/unsubscribe needed.
-    const errorMessage$ = combineLatest([
-      toObservable(this.for),
-      toObservable(this.formErrorKeys),
-    ]).pipe(
-      switchMap(([fieldName, keys]) => {
-        const ctrl = parent?.get(fieldName) ?? null;
-        if (!ctrl || !parent) return of('');
+      const events =
+        this.formErrorKeys().length > 0 ? merge(control.events, parent.events) : control.events;
 
-        // ctrl.events catches: value changes, validity changes, and touch-state
-        // changes (including propagation from form.markAllAsTouched()).
-        const streams = [
-          ctrl.events.pipe(
-            filter(
-              (e) =>
-                e instanceof TouchedChangeEvent ||
-                e instanceof StatusChangeEvent ||
-                e instanceof ValueChangeEvent,
-            ),
-          ),
-        ];
-
-        // Only subscribe to parent when there are form-group-level error keys
-        // to watch (e.g. passwordMismatch, netWeightExceedsGrossWeight).
-        if (keys.length > 0) {
-          streams.push(parent.events.pipe(filter((e) => e instanceof StatusChangeEvent)));
-        }
-
-        return merge(...streams).pipe(
-          startWith(null),
-          map(() => this.resolve(ctrl, parent)),
-        );
-      }),
-    );
-
-    this.errorMessage = toSignal(errorMessage$, { initialValue: '' });
+      const subscription = events.subscribe(() => this.changeDetector.markForCheck());
+      onCleanup(() => subscription.unsubscribe());
+    });
   }
 
-  private resolve(ctrl: AbstractControl, parent: AbstractControl): string {
-    const fieldLabel = this.label() ?? this.formatFieldName(this.for());
+  protected get errorMessage(): string {
+    const parent = this.parent;
+    const control = parent?.get(this.for());
+    if (!parent || !control || control.disabled) return '';
 
-    // 1. Control-level errors (required, minlength, etc.)
-    if (this.resolver.isInvalidAndTouched(ctrl) && ctrl.errors) {
-      return this.resolver.resolve(ctrl.errors, fieldLabel, this.customMessages());
+    const label = this.label() ?? this.formatFieldName(this.for());
+
+    if (control.errors && control.invalid && (control.dirty || control.touched)) {
+      return this.messages.resolve(control.errors, label, this.customMessages());
     }
 
-    // 2. FormGroup-level errors (passwordMismatch, netWeightExceedsGrossWeight)
-    const keys = this.formErrorKeys();
-    if (parent.errors && keys.length > 0 && (ctrl.dirty || ctrl.touched)) {
-      const matchingErrors = Object.fromEntries(
-        keys.filter((k) => parent.errors![k]).map((k) => [k, parent.errors![k]]),
-      );
-      if (Object.keys(matchingErrors).length > 0) {
-        return this.resolver.resolve(matchingErrors, fieldLabel, this.customMessages());
-      }
-    }
+    const errors = this.formErrors(parent, control);
+    return errors ? this.messages.resolve(errors, label, this.customMessages()) : '';
+  }
 
-    return '';
+  private formErrors(parent: AbstractControl, control: AbstractControl): ValidationErrors | null {
+    if (!control.dirty && !control.touched) return null;
+
+    const key = this.formErrorKeys().find((errorKey) => parent.hasError(errorKey));
+    return key ? { [key]: parent.getError(key) } : null;
   }
 
   private formatFieldName(name: string): string {
     return name
       .replaceAll(/([A-Z])/g, ' $1')
-      .replace(/^./, (s) => s.toUpperCase())
+      .replace(/^./, (character) => character.toUpperCase())
       .trim();
+  }
+
+  private get parent(): AbstractControl | null {
+    return this.container?.control ?? null;
   }
 }

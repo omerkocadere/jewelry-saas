@@ -2623,7 +2623,7 @@ export interface IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<string>;
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined): Observable<FileResponse>;
     /**
      * Get all categories
      * @return OK
@@ -2648,7 +2648,7 @@ export interface IProductsClient {
      * Generate bulk thermal-label PDF for selected products
      * @return OK
      */
-    generateLabels(body: GenerateProductLabelsPdfCommand): Observable<string>;
+    generateLabels(body: GenerateProductLabelsPdfCommand): Observable<FileResponse>;
     /**
      * Generate raw ZPL payload for direct printing via Zebra Browser Print
      * @return OK
@@ -3572,7 +3572,7 @@ export class ProductsClient implements IProductsClient {
      * @param lastModifiedByUserIds (optional) 
      * @return OK
      */
-    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<string> {
+    exportProducts(productCode?: string | undefined, productName?: string | undefined, categoryId?: number | undefined, state?: ProductState | undefined, isPublic?: boolean | undefined, storeId?: number | undefined, tenantId?: number | undefined, pricingMode?: PricingMode | undefined, metalType?: MetalType | undefined, soldByUserIds?: number[] | undefined, soldAfter?: string | undefined, soldBefore?: string | undefined, soldPriceMin?: number | undefined, soldPriceMax?: number | undefined, measurementValue?: number | undefined, format?: ExportFormat | undefined, createdAfter?: string | undefined, createdBefore?: string | undefined, createdByUserIds?: number[] | undefined, lastModifiedAfter?: string | undefined, lastModifiedBefore?: string | undefined, lastModifiedByUserIds?: number[] | undefined, httpContext?: HttpContext): Observable<FileResponse> {
         let url_ = this.baseUrl + "/api/Products/export?";
         if (productCode === null)
             throw new globalThis.Error("The parameter 'productCode' cannot be null.");
@@ -3680,26 +3680,31 @@ export class ProductsClient implements IProductsClient {
                 try {
                     return this.processExportProducts(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<string>;
+                    return _observableThrow(e) as any as Observable<FileResponse>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<string>;
+                return _observableThrow(response_) as any as Observable<FileResponse>;
         }));
     }
 
-    protected processExportProducts(response: HttpResponseBase): Observable<string> {
+    protected processExportProducts(response: HttpResponseBase): Observable<FileResponse> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
-            return _observableOf(result200);
-            }));
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return _observableOf({ fileName: fileName, data: responseBlob as any, status: status, headers: _headers });
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Bad Request", status, _responseText, _headers);
@@ -3996,7 +4001,7 @@ export class ProductsClient implements IProductsClient {
      * Generate bulk thermal-label PDF for selected products
      * @return OK
      */
-    generateLabels(body: GenerateProductLabelsPdfCommand, httpContext?: HttpContext): Observable<string> {
+    generateLabels(body: GenerateProductLabelsPdfCommand, httpContext?: HttpContext): Observable<FileResponse> {
         let url_ = this.baseUrl + "/api/Products/labels";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -4020,26 +4025,31 @@ export class ProductsClient implements IProductsClient {
                 try {
                     return this.processGenerateLabels(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<string>;
+                    return _observableThrow(e) as any as Observable<FileResponse>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<string>;
+                return _observableThrow(response_) as any as Observable<FileResponse>;
         }));
     }
 
-    protected processGenerateLabels(response: HttpResponseBase): Observable<string> {
+    protected processGenerateLabels(response: HttpResponseBase): Observable<FileResponse> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
-            return _observableOf(result200);
-            }));
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return _observableOf({ fileName: fileName, data: responseBlob as any, status: status, headers: _headers });
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Bad Request", status, _responseText, _headers);
@@ -6521,7 +6531,7 @@ export interface ITransferRequestsClient {
      * Export a transfer request's products as Excel
      * @return OK
      */
-    exportTransferRequest(id: number): Observable<string>;
+    exportTransferRequest(id: number): Observable<FileResponse>;
 }
 
 @Injectable({
@@ -7049,7 +7059,7 @@ export class TransferRequestsClient implements ITransferRequestsClient {
      * Export a transfer request's products as Excel
      * @return OK
      */
-    exportTransferRequest(id: number, httpContext?: HttpContext): Observable<string> {
+    exportTransferRequest(id: number, httpContext?: HttpContext): Observable<FileResponse> {
         let url_ = this.baseUrl + "/api/TransferRequests/{id}/export";
         if (id === undefined || id === null)
             throw new globalThis.Error("The parameter 'id' must be defined.");
@@ -7072,26 +7082,31 @@ export class TransferRequestsClient implements ITransferRequestsClient {
                 try {
                     return this.processExportTransferRequest(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<string>;
+                    return _observableThrow(e) as any as Observable<FileResponse>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<string>;
+                return _observableThrow(response_) as any as Observable<FileResponse>;
         }));
     }
 
-    protected processExportTransferRequest(response: HttpResponseBase): Observable<string> {
+    protected processExportTransferRequest(response: HttpResponseBase): Observable<FileResponse> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
             (response as any).error instanceof Blob ? (response as any).error : undefined;
 
         let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
-        if (status === 200) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as string;
-            return _observableOf(result200);
-            }));
+        if (status === 200 || status === 206) {
+            const contentDisposition = response.headers ? response.headers.get("content-disposition") : undefined;
+            let fileNameMatch = contentDisposition ? /filename\*=(?:(\\?['"])(.*?)\1|(?:[^\s]+'.*?')?([^;\n]*))/g.exec(contentDisposition) : undefined;
+            let fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[3] || fileNameMatch[2] : undefined;
+            if (fileName) {
+                fileName = decodeURIComponent(fileName);
+            } else {
+                fileNameMatch = contentDisposition ? /filename="?([^"]*?)"?(;|$)/g.exec(contentDisposition) : undefined;
+                fileName = fileNameMatch && fileNameMatch.length > 1 ? fileNameMatch[1] : undefined;
+            }
+            return _observableOf({ fileName: fileName, data: responseBlob as any, status: status, headers: _headers });
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Bad Request", status, _responseText, _headers);
@@ -10406,6 +10421,8 @@ export interface InventoryStockReportDto {
     id: number;
     storeId: number;
     storeName: string;
+    categoryId?: number | null;
+    categoryName?: string | null;
     notes?: string | null;
     created: string;
     createdBy?: number | null;
@@ -10813,6 +10830,7 @@ export interface QrScanItemDto {
     productCode: string;
     imageUrl: string | null;
     isDuplicate: boolean;
+    isSurplus: boolean;
     scannedByUserName: string | null;
     scannedByUserId: number | null;
     scannedAt: string;
@@ -10822,6 +10840,7 @@ export interface QrScanItemDto {
 
 export interface QrScanLiveDto {
     storeName: string;
+    categoryName?: string | null;
     createdBy?: number | null;
     status?: InventoryStockStatus | null;
     totalProducts: number;
@@ -10942,6 +10961,7 @@ export interface SetTenantVipCommand {
 
 export interface StartQrScanCommand {
     storeId: number;
+    categoryId?: number | null;
     notes?: string | null;
 
     [key: string]: any;

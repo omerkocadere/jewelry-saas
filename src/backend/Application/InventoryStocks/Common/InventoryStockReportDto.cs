@@ -7,6 +7,13 @@ public record InventoryStockReportDto
     public int Id { get; init; }
     public int StoreId { get; init; }
     public string StoreName { get; init; } = string.Empty;
+
+    /// <summary>Scan scope. Null = whole store; a value means only this category was counted (QR).</summary>
+    public int? CategoryId { get; init; }
+
+    /// <summary>Category name frozen at scan-open. Null = whole store (also for all RFID scans).</summary>
+    public string? CategoryName { get; init; }
+
     public string? Notes { get; init; }
     public DateTimeOffset Created { get; init; }
 

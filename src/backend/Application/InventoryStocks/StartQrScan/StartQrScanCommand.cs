@@ -5,10 +5,14 @@ namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 
 /// <summary>
 /// Opens a new QR-scan inventory session for a store: creates the <see cref="InventoryStock"/>
-/// row, the Stock baseline snapshots for every active product in the store, and registers the
-/// current user as the first participant. Atomic — all-or-nothing via DB transaction.
+/// row, the Stock baseline snapshots for the products in scope, and registers the current user
+/// as the first participant. Atomic — all-or-nothing via DB transaction.
+/// <para>
+/// <paramref name="CategoryId"/> narrows the scope: <c>null</c> counts the whole store, a value
+/// counts only that category's active products. (RFID always counts the whole store.)
+/// </para>
 /// </summary>
-public sealed record StartQrScanCommand(int StoreId, string? Notes = null)
+public sealed record StartQrScanCommand(int StoreId, int? CategoryId = null, string? Notes = null)
     : ICommand<int>,
         ITenantScoped,
         ICacheInvalidating
@@ -29,6 +33,19 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
             .FirstOrDefaultAsync(cancellationToken);
         if (storeName is null)
             return Result.Failure<int>(InventoryStockErrors.StartStoreNotFound);
+
+        // 1b. If a category scope was requested, resolve (and validate) its name.
+        //     The name is frozen onto the scan header so reports survive category rename/delete.
+        string? categoryName = null;
+        if (request.CategoryId is { } categoryId)
+        {
+            categoryName = await dbContext
+                .Categories.Where(c => c.Id == categoryId)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (categoryName is null)
+                return Result.Failure<int>(InventoryStockErrors.StartCategoryNotFound);
+        }
 
         // 2. Ensure no existing open QR scan for this store.
         var hasOpen = await dbContext.InventoryStocks.AnyAsync(
@@ -51,6 +68,8 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                 {
                     StoreId = request.StoreId,
                     StoreName = storeName,
+                    CategoryId = request.CategoryId,
+                    CategoryName = categoryName,
                     ScanType = InventoryScanType.QrCode,
                     Status = InventoryStockStatus.Open,
                     Notes = request.Notes,
@@ -80,6 +99,7 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                     WHERE p.StoreId = {request.StoreId}
                       AND p.State = {(int)ProductState.Active}
                       AND p.IsDeleted = 0
+                      AND ({request.CategoryId} IS NULL OR p.CategoryId = {request.CategoryId})
                     """,
                     ct
                 );

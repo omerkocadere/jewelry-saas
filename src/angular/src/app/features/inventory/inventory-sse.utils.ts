@@ -23,9 +23,16 @@ export function applyQrScanItem(
       ? { ...p, scansCount: p.scansCount + 1, lastScanAt: item.scannedAt }
       : p,
   );
+  // Progress tracks in-scope products only. A duplicate (already counted) or a surplus read
+  // (outside the scan's store/category scope — no Stock baseline row) must not advance it, so the
+  // bar never exceeds totalProducts. Surplus reads are still recorded server-side (they surface as
+  // Surplus at finalize) and shown in the live feed with a badge.
+  const countsTowardProgress = !item.isDuplicate && !item.isSurplus;
   return {
     ...d,
-    scannedUniqueProducts: item.isDuplicate ? d.scannedUniqueProducts : d.scannedUniqueProducts + 1,
+    scannedUniqueProducts: countsTowardProgress
+      ? d.scannedUniqueProducts + 1
+      : d.scannedUniqueProducts,
     participants,
   };
 }

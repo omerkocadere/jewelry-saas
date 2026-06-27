@@ -38,6 +38,11 @@ public static class InventoryStockErrors
         "Store not found."
     );
 
+    public static readonly Error StartCategoryNotFound = Error.NotFound(
+        "InventoryStock.Start.CategoryNotFound",
+        "Category not found."
+    );
+
     public static readonly Error StoreHasActiveQrScan = Error.Conflict(
         "InventoryStock.Scan.StoreHasActiveQrScan",
         "This store already has an open QR scan session. Close or cancel it before starting a new one."

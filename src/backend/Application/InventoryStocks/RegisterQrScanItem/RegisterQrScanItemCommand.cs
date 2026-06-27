@@ -94,14 +94,28 @@ internal sealed class RegisterQrScanItemCommandHandler(
 
         var scannedAt = DateTimeOffset.UtcNow;
 
-        // 4. Check for duplicate then insert atomically.
-        //    AnyAsync is the normal-path check (clean, no exception overhead).
-        //    The unique index on (InventoryStockId, ProductId) remains as a safety net
-        //    for the rare concurrent-scan edge case.
-        var isDuplicate = await dbContext.InventoryStockDetails.AnyAsync(
-            d => d.InventoryStockId == request.InventoryStockId && d.ProductId == product.Id,
-            cancellationToken
-        );
+        // 4. Resolve duplicate + scope membership in ONE round-trip. Both are EXISTS sub-queries
+        //    keyed on (this scan, this product), each served by an index seek — the unique index on
+        //    InventoryStockDetails(InventoryStockId, ProductId) and the snapshots PK
+        //    (InventoryStockId, ProductId). Folding them into a single query keeps the hot scan path
+        //    at the same round-trip count as before the scope feature.
+        //    - IsDuplicate: product already scanned in this session (unique index also guards inserts).
+        //    - IsInScope:   product has a Stock baseline row. The baseline was built with this scan's
+        //                   scope filter (store + optional category), so a missing Stock row means the
+        //                   read is out of scope (different store/category). Out-of-scope reads are
+        //                   still recorded below (they surface as Surplus at finalize) but must not
+        //                   advance the live progress bar, which counts only in-scope products.
+        var membership = await dbContext
+            .InventoryStocks.Where(s => s.Id == request.InventoryStockId)
+            .Select(s => new
+            {
+                IsDuplicate = s.Details.Any(d => d.ProductId == product.Id),
+                IsInScope = s.ProductSnapshots.Any(ps => ps.ProductId == product.Id && ps.Kind == SnapshotKind.Stock),
+            })
+            .FirstAsync(cancellationToken);
+
+        var isDuplicate = membership.IsDuplicate;
+        var isSurplus = !membership.IsInScope;
 
         if (!isDuplicate)
         {
@@ -131,7 +145,15 @@ internal sealed class RegisterQrScanItemCommandHandler(
             new QrScanBusEvent(
                 SseEventTypes.ScanItem,
                 JsonSerializer.Serialize(
-                    new QrScanItemDto(product.Code, imageUrl, isDuplicate, displayName, currentUser.UserId, scannedAt),
+                    new QrScanItemDto(
+                        product.Code,
+                        imageUrl,
+                        isDuplicate,
+                        isSurplus,
+                        displayName,
+                        currentUser.UserId,
+                        scannedAt
+                    ),
                     JsonSerializerOptions.Web
                 )
             )

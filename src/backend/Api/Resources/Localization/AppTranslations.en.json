@@ -278,6 +278,8 @@
 
   "InventoryStock.Scan.ProductCodeNotFound": "No product with that code was found in this store.",
 
+  "InventoryStock.Start.CategoryNotFound": "The selected category was not found.",
+
   "Export.ProductCode": "Product Code",
   "Export.ProductName": "Product Name",
   "Export.Description": "Description",

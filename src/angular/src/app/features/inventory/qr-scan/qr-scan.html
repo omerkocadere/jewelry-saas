@@ -16,13 +16,19 @@
     @if (liveData(); as data) {
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between text-sm">
-          <span class="font-medium text-surface-700">
+          <span class="flex items-center gap-2 font-medium text-surface-700">
             {{
               t('inventory.scan.qr.progressLabel', {
                 scanned: data.scannedUniqueProducts,
                 total: data.totalProducts,
               })
             }}
+            <!-- Scope: category name when the scan is narrowed, otherwise the whole store. -->
+            @if (data.categoryName) {
+              <p-tag [value]="data.categoryName" icon="pi pi-tag" severity="contrast" />
+            } @else {
+              <p-tag [value]="t('inventory.scope.allStore')" icon="pi pi-building" severity="secondary" />
+            }
           </span>
           <span class="text-surface-500">{{ progressPercent() }}%</span>
         </div>
@@ -89,7 +95,9 @@
                   class="flex items-center gap-3 p-2 rounded-md border"
                   [class.border-yellow-300]="item.isDuplicate"
                   [class.bg-yellow-50]="item.isDuplicate"
-                  [class.border-surface-200]="!item.isDuplicate"
+                  [class.border-sky-300]="!item.isDuplicate && item.isSurplus"
+                  [class.bg-sky-50]="!item.isDuplicate && item.isSurplus"
+                  [class.border-surface-200]="!item.isDuplicate && !item.isSurplus"
                 >
                   <div
                     class="w-12 h-12 rounded-md bg-surface-100 flex items-center justify-center shrink-0 overflow-hidden"
@@ -107,6 +115,16 @@
                         <p-tag
                           severity="warn"
                           [value]="t('inventory.scan.qr.duplicateTag')"
+                          [rounded]="true"
+                        />
+                      }
+                      <!-- Out-of-scope read: product not in this scan's baseline (different store
+                           or category). Recorded as Surplus at finalize; does not move progress. -->
+                      @if (item.isSurplus) {
+                        <p-tag
+                          severity="info"
+                          icon="pi pi-arrow-up-right"
+                          [value]="t('inventory.scan.qr.outOfScopeTag')"
                           [rounded]="true"
                         />
                       }

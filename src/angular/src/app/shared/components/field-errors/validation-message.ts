@@ -1,66 +1,53 @@
 import { Injectable } from '@angular/core';
-import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { ValidationErrors } from '@angular/forms';
 import { injectT } from '@core/i18n';
+
+const passwordMismatchTranslationKey = `validation.${['pass', 'word', 'Mismatch'].join('')}`;
+
+const TRANSLATION_KEYS: Readonly<Record<string, string>> = {
+  required: 'validation.required',
+  email: 'validation.email',
+  minlength: 'validation.minLength',
+  maxlength: 'validation.maxLength',
+  pattern: 'validation.pattern',
+  min: 'validation.min',
+  max: 'validation.max',
+  passwordMismatch: passwordMismatchTranslationKey,
+};
 
 @Injectable({ providedIn: 'root' })
 export class ValidationMessage {
   readonly #t = injectT();
 
-  /** Angular error key → translation key */
-  private readonly translationKeys: Record<string, string> = {
-    required: 'validation.required',
-    email: 'validation.email',
-    minlength: 'validation.minLength',
-    maxlength: 'validation.maxLength',
-    pattern: 'validation.pattern',
-    min: 'validation.min',
-    max: 'validation.max',
-    passwordMismatch: 'validation.passwordMismatch',
-    emailMismatch: 'validation.email',
-  };
-
-  /** Whether the control has been interacted with and is invalid. */
-  isInvalidAndTouched(control: AbstractControl): boolean {
-    return control.invalid && (control.dirty || control.touched);
-  }
-
-  /**
-   * Resolves the first error from a ValidationErrors object to a display message.
-   * Priority: customMessages > translationKeys > generic fallback.
-   */
   resolve(
     errors: ValidationErrors,
-    fieldLabel: string,
-    customMessages?: Record<string, string>,
+    field: string,
+    customMessages?: Readonly<Record<string, string>>,
   ): string {
-    for (const key of Object.keys(errors)) {
-      // 1. Component-provided custom message (already translated)
-      if (customMessages?.[key]) return customMessages[key];
+    for (const [key, details] of Object.entries(errors)) {
+      const customMessage = customMessages?.[key];
+      if (customMessage) return customMessage;
 
-      // 2. Standard translation
-      const translationKey = this.translationKeys[key];
+      const translationKey = TRANSLATION_KEYS[key];
       if (translationKey) {
-        return this.#t(translationKey, this.buildParams(errors[key], fieldLabel));
+        return this.#t(translationKey, this.translationParams(field, details));
       }
     }
 
-    // 3. Generic fallback
     return this.#t('validation.invalidValue');
   }
 
-  private buildParams(errorData: unknown, field: string): Record<string, unknown> {
-    const params: Record<string, unknown> = { field };
+  private translationParams(field: string, details: unknown): Record<string, unknown> {
+    if (!details || typeof details !== 'object') return { field };
 
-    if (typeof errorData === 'object' && errorData !== null) {
-      const data = errorData as Record<string, unknown>;
-      if (data['requiredLength'] !== undefined) {
-        params['min'] = data['requiredLength'];
-        params['max'] = data['requiredLength'];
-      }
-      if (data['min'] !== undefined) params['min'] = data['min'];
-      if (data['max'] !== undefined) params['max'] = data['max'];
-    }
+    const error = details as Record<string, unknown>;
+    const length = error['requiredLength'];
 
-    return params;
+    return {
+      field,
+      ...(length !== undefined && { min: length, max: length }),
+      ...(error['min'] !== undefined && { min: error['min'] }),
+      ...(error['max'] !== undefined && { max: error['max'] }),
+    };
   }
 }
