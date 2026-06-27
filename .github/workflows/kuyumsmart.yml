@@ -47,7 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: api-publish
-          path: src/backend/publish
+          path: src/publish
+          if-no-files-found: error
 
   deploy:
     runs-on: windows-latest
