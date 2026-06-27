@@ -1,6 +1,16 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('profilePage.title')" [subtitle]="t('profilePage.subtitle')" />
 
+  @if (errorStore.hasErrors()) {
+    <div>
+      @for (error of errorStore.validationErrors(); track error) {
+        <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
+          {{ error }}
+        </p-message>
+      }
+    </div>
+  }
+
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
     <p-card [header]="t('profilePage.personalInfo')" class="h-full">
       <form
@@ -12,7 +22,13 @@
           <!-- First Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input pInputText id="firstName" formControlName="firstName" class="w-full" />
+              <input
+                pInputText
+                id="firstName"
+                formControlName="firstName"
+                maxlength="50"
+                class="w-full"
+              />
               <label for="firstName">{{ t('profilePage.firstName') }}</label>
             </p-floatlabel>
             <app-field-errors for="firstName" [label]="t('profilePage.firstName')" />
@@ -21,7 +37,13 @@
           <!-- Last Name -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input pInputText id="lastName" formControlName="lastName" class="w-full" />
+              <input
+                pInputText
+                id="lastName"
+                formControlName="lastName"
+                maxlength="50"
+                class="w-full"
+              />
               <label for="lastName">{{ t('profilePage.lastName') }}</label>
             </p-floatlabel>
             <app-field-errors for="lastName" [label]="t('profilePage.lastName')" />
@@ -30,7 +52,14 @@
           <!-- Email -->
           <div class="flex flex-col gap-2">
             <p-floatlabel variant="on">
-              <input pInputText id="email" formControlName="email" type="email" class="w-full" />
+              <input
+                pInputText
+                id="email"
+                formControlName="email"
+                type="email"
+                maxlength="50"
+                class="w-full"
+              />
               <label for="email">{{ t('profilePage.email') }}</label>
             </p-floatlabel>
             <app-field-errors for="email" [label]="t('profilePage.email')" />
@@ -124,16 +153,6 @@
             />
           </div>
 
-          <!-- API Validation Errors -->
-          @if (errorStore.hasErrors()) {
-            <div>
-              @for (error of errorStore.validationErrors(); track error) {
-                <p-message severity="error" size="small" variant="simple" styleClass="w-full mb-1">
-                  {{ error }}
-                </p-message>
-              }
-            </div>
-          }
         </div>
 
         <div class="flex justify-end">

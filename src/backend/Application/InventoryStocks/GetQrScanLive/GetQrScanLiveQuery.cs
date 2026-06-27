@@ -26,10 +26,20 @@ internal sealed class GetQrScanLiveQueryHandler(
             .Select(s => new
             {
                 s.StoreName,
+                s.CategoryName,
                 s.CreatedBy,
                 s.Status,
                 TotalProducts = s.ProductSnapshots.Count(ps => ps.Kind == SnapshotKind.Stock),
-                ScannedUniqueProducts = s.Details.Select(d => d.ProductId).Distinct().Count(),
+                // In-scope only: count distinct scanned products that are in the Stock baseline.
+                // Out-of-scope reads (different store/category — no Stock snapshot) are recorded as
+                // Details but excluded here so the progress bar never exceeds TotalProducts.
+                ScannedUniqueProducts = s
+                    .Details.Where(d =>
+                        s.ProductSnapshots.Any(ps => ps.ProductId == d.ProductId && ps.Kind == SnapshotKind.Stock)
+                    )
+                    .Select(d => d.ProductId)
+                    .Distinct()
+                    .Count(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -56,6 +66,10 @@ internal sealed class GetQrScanLiveQueryHandler(
                 ImageKey = d.Product.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImageKey).FirstOrDefault(),
                 d.Created,
                 d.CreatedBy,
+                // Out-of-scope read if the product has no Stock baseline snapshot in this scan.
+                IsSurplus = !d.InventoryStock!.ProductSnapshots.Any(ps =>
+                    ps.ProductId == d.ProductId && ps.Kind == SnapshotKind.Stock
+                ),
             })
             .ToListAsync(cancellationToken);
 
@@ -70,6 +84,7 @@ internal sealed class GetQrScanLiveQueryHandler(
                     r.ProductCode,
                     string.IsNullOrEmpty(r.ImageKey) ? null : cfSigningService.GetSignedImageUrls(r.ImageKey!).Small,
                     IsDuplicate: false,
+                    r.IsSurplus,
                     scannedByUserName,
                     ScannedByUserId: r.CreatedBy,
                     r.Created
@@ -80,6 +95,7 @@ internal sealed class GetQrScanLiveQueryHandler(
         return new QrScanLiveDto
         {
             StoreName = header.StoreName,
+            CategoryName = header.CategoryName,
             CreatedBy = header.CreatedBy,
             Status = header.Status,
             TotalProducts = header.TotalProducts,

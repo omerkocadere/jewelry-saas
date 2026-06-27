@@ -14,7 +14,15 @@ import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-qr-scan-start',
-  imports: [ReactiveFormsModule, PageHeader, FieldErrors, ButtonModule, Card, SelectModule, TextareaModule],
+  imports: [
+    ReactiveFormsModule,
+    PageHeader,
+    FieldErrors,
+    ButtonModule,
+    Card,
+    SelectModule,
+    TextareaModule,
+  ],
   templateUrl: './qr-scan-start.html',
 })
 export class QrScanStart {
@@ -27,6 +35,8 @@ export class QrScanStart {
 
   protected readonly form = this.fb.group({
     storeId: [null as number | null, Validators.required],
+    // Optional scope: null = whole store, a value = only that category is counted.
+    categoryId: [null as number | null],
     notes: [null as string | null, Validators.maxLength(500)],
   });
 
@@ -38,6 +48,7 @@ export class QrScanStart {
 
     const command: StartQrScanCommand = {
       storeId: this.form.value.storeId!,
+      categoryId: this.form.value.categoryId ?? undefined,
       notes: this.form.value.notes ?? undefined,
     };
 

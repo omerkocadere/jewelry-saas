@@ -91,14 +91,14 @@ export function getMenuItems(
   }
 
   // AI Studio — TenantAdmin only (render jobs are tenant-scoped to TenantAdmin)
-  if (session.isTenantAdmin()) {
-    items.push({
-      label: t('nav.aiStudio'),
-      icon: 'pi pi-sparkles',
-      description: t('nav.desc.aiStudio'),
-      routerLink: '/ai-studio',
-    });
-  }
+  // if (session.isTenantAdmin()) {
+  //   items.push({
+  //     label: t('nav.aiStudio'),
+  //     icon: 'pi pi-sparkles',
+  //     description: t('nav.desc.aiStudio'),
+  //     routerLink: '/ai-studio',
+  //   });
+  // }
 
   // Coming-soon features — visible but disabled for all tenant users
   if (session.canManageStore()) {

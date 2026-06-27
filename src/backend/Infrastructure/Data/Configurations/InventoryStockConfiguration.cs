@@ -12,6 +12,11 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
         // StoreName is denormalized at scan time so reports survive store rename/delete.
         builder.Property(s => s.StoreName).HasMaxLength(200).IsRequired();
 
+        // CategoryName is frozen at scan-open (display/audit), same rationale as StoreName.
+        // CategoryId stays a plain nullable int — no FK/navigation by design: the scope is a
+        // historical snapshot, and Category is global (no tenant filter) so no join is needed.
+        builder.Property(s => s.CategoryName).HasMaxLength(200);
+
         builder.Property(s => s.ScanType).IsRequired();
 
         builder.Property(s => s.AutoCanceled).HasDefaultValue(false);

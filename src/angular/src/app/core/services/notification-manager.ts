@@ -17,8 +17,14 @@ export class NotificationManager {
    *  without triggering on read/clear operations that also mutate the notifications signal. */
   readonly sseEvents$ = new Subject<NotificationSseEvent>();
 
+  /** Fires when the SSE stream seeds its server snapshot after connect/reconnect.
+   *  Consumers with server-derived state can revalidate after missed sleep/offline events. */
+  readonly streamResynced$ = new Subject<void>();
+
   private eventSource: EventSource | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  // Wait 5 seconds before the first reconnect attempt if the SSE connection drops.
+  // If reconnect keeps failing, this delay grows (10s, 20s, max 30s) to avoid reconnect spam.
   private reconnectDelay = 5000;
 
   constructor() {
@@ -44,6 +50,7 @@ export class NotificationManager {
         const items: NotificationDto[] = JSON.parse(event.data as string);
         this.notifications.set(items);
         this.reconnectDelay = 5000;
+        this.streamResynced$.next();
       } catch {
         // malformed SSE data — ignore
       }

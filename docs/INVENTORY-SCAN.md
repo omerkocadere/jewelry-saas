@@ -264,9 +264,9 @@ List sortable fields: `created`, `storeName`. Default: `Created desc`. Page size
 | `/inventory`     | [`inventory-scan-list`](../angular/src/app/features/inventory/inventory-scan-list/)     |
 | `/inventory/:id` | [`inventory-scan-report`](../angular/src/app/features/inventory/inventory-scan-report/) |
 
-**List:** `TableState<InventoryStockReportDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
+**List:** `TableState<InventoryStockReportDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, **Scope**, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. The **Scope** column renders the scan's `categoryName` as a tag when set, otherwise the localized "All Store" label (`inventory.scope.allStore`) — so RFID and whole-store QR scans show "All Store" and category-scoped QR scans show the category name. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
 
-**Report:** Seven summary cards (TagsScanned, StockAt, Found, Missing, Surplus, StateChanged, Match%); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. Each card shows the category total and — for closed scans — a purity breakdown section (Gold/Silver groups, per-karat count + gross weight; zero-value purities hidden). Match% card shows per-karat match percentages. Breakdown data comes from a runtime GROUP BY in `GetInventoryScanReportQuery` over `InventoryStockProductSnapshots` — no migration needed; works retroactively for all historical scans. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
+**Report:** The session-info header shows the scan **scope** (category name or "All Store") next to the store. Seven summary cards (TagsScanned, StockAt, Found, Missing, Surplus, StateChanged, Match%); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. Each card shows the category total and — for closed scans — a purity breakdown section (Gold/Silver groups, per-karat count + gross weight; zero-value purities hidden). Match% card shows per-karat match percentages. Breakdown data comes from a runtime GROUP BY in `GetInventoryScanReportQuery` over `InventoryStockProductSnapshots` — no migration needed; works retroactively for all historical scans. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
 
 ### i18n Keys
 
@@ -279,9 +279,15 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular
 
 ### 2.1 Lifecycle
 
-- **Open**: Created by `StartQrScanCommand(storeId)`. One open QR scan per (TenantId,
-  StoreId) — enforced by SQL Server filtered unique index
-  `WHERE [Status] = 1 AND [ScanType] = 2`.
+- **Open**: Created by `StartQrScanCommand(storeId, categoryId?, notes?)`. One open QR scan per
+  (TenantId, StoreId) — enforced by SQL Server filtered unique index
+  `WHERE [Status] = 1 AND [ScanType] = 2`. The optional `categoryId` **narrows the scan scope**:
+  when null the whole store is counted (default), when set only that category's active products
+  enter the opening Stock snapshot (the `INSERT...SELECT` gains
+  `AND (@categoryId IS NULL OR p.CategoryId = @categoryId)`). The chosen category is frozen onto
+  the scan header as `CategoryId` + `CategoryName` (denormalized like `StoreName`, surviving
+  category rename/delete). A missing category id returns `InventoryStock.Start.CategoryNotFound`.
+  **RFID always scans the whole store** — its `CategoryId`/`CategoryName` stay null.
 - **Open**: Other users can join via `JoinQrScanCommand(scanId)` (idempotent).
   Anyone can join.
 - **Open**: Users scan products via `RegisterQrScanItemCommand(scanId, code, codeType)`
@@ -330,7 +336,7 @@ authenticated user" check.
 | Method | Path                                   | Auth                      | Notes                                                                                                                            |
 | ------ | -------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `api/inventorystocks/qr/{id}/events`   | Any authenticated         | **SSE stream** — pushes `initial-state`, `scan-item`, and `status-changed` events; browser `EventSource` auto-reconnects on drop |
-| POST   | `api/inventorystocks/qr/start`         | Any authenticated         | Start new scan → returns new scan `id`                                                                                           |
+| POST   | `api/inventorystocks/qr/start`         | Any authenticated         | Start new scan → returns new scan `id`; body `{ storeId, categoryId?, notes? }` — `categoryId` narrows scope to one category, omit for whole store |
 | POST   | `api/inventorystocks/qr/{id}/join`     | Any authenticated         | Idempotent join; auto-join also happens on first `items` call                                                                    |
 | POST   | `api/inventorystocks/qr/{id}/items`    | Any authenticated         | Register one scanned item; body `{ code, codeType }` where `codeType` is `ShortCode` or `ProductCode`                            |
 | POST   | `api/inventorystocks/qr/{id}/finalize` | TenantAdmin or scan owner | Close + compute all buckets                                                                                                      |
@@ -365,8 +371,17 @@ top of the page:
   (`BarcodeScanner.pause()`) to prevent keystroke interception. User types the physical label's
   `ProductCode`; submits with Enter or "Onayla". Sends `codeType = ProductCode`. Dialog close
   resumes the scanner (`BarcodeScanner.resume()`).
-- Shows progress bar (`ScannedUniqueProducts / TotalProducts`) — `TotalProducts` comes from `QrScanLiveDto.TotalProducts` in the SSE `initial-state` event (`liveData()?.totalProducts`), **not** from `stockAtCount` on the REST DTO (which is always `0` for QR scans). The `progressPercent` computed and the progress label template both fall back to `r.stockAtCount` only for closed/historical scans when no SSE connection is active. Live participants
+- Shows progress bar (`ScannedUniqueProducts / TotalProducts`) with a **scope tag** beside the
+  progress label (`liveData()?.categoryName` or the "All Store" label) — `TotalProducts` comes from `QrScanLiveDto.TotalProducts` in the SSE `initial-state` event (`liveData()?.totalProducts`), **not** from `stockAtCount` on the REST DTO (which is always `0` for QR scans). For a category-scoped scan `TotalProducts` is only that category's active product count. The `progressPercent` computed and the progress label template both fall back to `r.stockAtCount` only for closed/historical scans when no SSE connection is active. Live participants
   panel, and a recent-items feed (prepended from `scan-item` SSE events).
+- **In-scope progress.** `ScannedUniqueProducts` counts only products that are in this scan's Stock
+  baseline (the baseline was built with the scope filter — store + optional category — so it *is* the
+  scope). An **out-of-scope read** — a product from a different store, or a different category in a
+  category-scoped scan — is still recorded server-side (it materialises as **Surplus** at finalize) but
+  carries `isSurplus: true` on its `scan-item` event so it does **not** advance the progress bar. This
+  keeps `ScannedUniqueProducts ≤ TotalProducts` always; without it a category scan inflated past 100%
+  whenever an out-of-category item was read. Out-of-scope items appear in the feed with a distinct
+  "Out of scope" tag (`inventory.scan.qr.outOfScopeTag`) and row styling.
 - "Bitir" button (finalize) and "İptal Et" button visible only to TenantAdmin or
   scan owner.
 - Other participants see only a "Geri Dön" navigation link.
@@ -377,8 +392,8 @@ top of the page:
 
 **Starting a new scan (`/inventory/qr-scan-start`):**
 
-- Store selector → `StartQrScan` command → on success navigate to
-  `/inventory/qr-scan/:newId`.
+- Store selector + optional **category selector** (`lookupData.categories()`, clearable — empty =
+  whole store) → `StartQrScan` command → on success navigate to `/inventory/qr-scan/:newId`.
 - `StoreHasActiveQrScan` error is surfaced as a toast.
 
 ### 2.6 Real-time Mechanism: SSE (Server-Sent Events)
@@ -404,7 +419,7 @@ Each `EventSource` connection subscribes a new `Channel` reader:
 | Event type       | Data shape                             | Trigger                                               |
 | ---------------- | -------------------------------------- | ----------------------------------------------------- |
 | `initial-state`  | Full `QrScanLiveDto` JSON              | On first connect — gives the client the current state |
-| `scan-item`      | `QrScanItemDto` + `isDuplicate: bool`  | After each successful `RegisterQrScanItemCommand`     |
+| `scan-item`      | `QrScanItemDto` (incl. `isDuplicate` + `isSurplus`) | After each successful `RegisterQrScanItemCommand` |
 | `status-changed` | `{ "status": "Closed" \| "Canceled" }` | After finalize, cancel, or auto-cancel timeout        |
 
 **`QrScanLiveDto` fields (initial-state payload):**
@@ -412,10 +427,11 @@ Each `EventSource` connection subscribes a new `Channel` reader:
 | Field                  | Type                      | Description                                                                               |
 | ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `storeName`            | `string`                  | Display name of the scanned store                                                         |
+| `categoryName`         | `string?`                 | Scan scope — category name when the scan is narrowed to one category, `null` = whole store |
 | `createdBy`            | `int?`                    | UserId of the scan creator                                                                |
 | `status`               | `InventoryStockStatus?`   | Current scan status (`Open`, `Closed`, `Canceled`)                                        |
 | `totalProducts`        | `int`                     | Active products in the store at scan-open (Stock-kind snapshot rows). This is the denominator for QR progress — **`StockAtCount` on the REST DTO is always `0` for QR scans.** |
-| `scannedUniqueProducts`| `int`                     | Distinct products scanned so far                                                          |
+| `scannedUniqueProducts`| `int`                     | Distinct **in-scope** products scanned so far — only those present in the Stock baseline. Out-of-scope reads (`isSurplus`) are excluded, so this never exceeds `totalProducts`. |
 | `participants`         | `ParticipantSummaryDto[]` | Each active participant with `scansCount` and `lastScanAt`                                |
 | `recentItems`          | `QrScanItemDto[]`         | Last N scanned items (most recent first)                                                  |
 
@@ -424,9 +440,14 @@ Each `EventSource` connection subscribes a new `Channel` reader:
 On `scan-item`:
 
 - `totalScans++` always
-- `scannedUniqueProducts++` only if `!isDuplicate`
+- `scannedUniqueProducts++` only if `!isDuplicate && !isSurplus` — duplicates are already counted, and
+  out-of-scope (surplus) reads are not part of the counted scope, so neither advances progress.
 
-This eliminates any DB round-trip for counter refresh.
+This eliminates any DB round-trip for counter refresh. Server-side, `RegisterQrScanItemCommand`
+resolves `isDuplicate` and `isSurplus` in a single round-trip (two EXISTS sub-queries keyed on
+`(InventoryStockId, ProductId)` — the Details unique index and the snapshot PK), so the scope feature
+adds **no extra query** to the hot scan path. `GetQrScanLiveQuery` computes the same in-scope count for
+the `initial-state` payload so a reconnect agrees with the live counters.
 
 #### `QrScanCodeType` discriminator
 

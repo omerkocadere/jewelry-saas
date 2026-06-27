@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 24, 2026
+**Last Updated**: June 27, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -218,7 +218,7 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 | `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                  |
 | `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                   |
 | `Payment`                       | BaseAuditableEntity                 | Unified money journal — every tenant cash receipt. `Purpose` (`Subscription` / `CreditPurchase`) discriminates; subscription payments link to a period, AI Studio credit purchases link from `CreditLot.PaymentId` (null period)                |
-| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index                                                                                                      |
+| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index; optional QR scope frozen as `CategoryId` + `CategoryName` (null = whole store; RFID always null)      |
 | `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                               |
 | `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId |
 | `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                  |
@@ -437,7 +437,7 @@ In-process pub/sub bus for QR inventory scan SSE streams, swappable with Redis P
 `BusinessMetricsService` — background service that publishes active tenant count and subscription status gauges every 180 s.
 
 ### QrScanAutoCancelService
-Background sweep (every 5 min) that auto-cancels QR scan sessions idle longer than 1 hour.
+Background sweep (every 10 min) that auto-cancels QR scan sessions idle longer than 1 hour.
 
 ### NotificationService (Singleton)
 In-process per-user SSE channel bus for real-time notification delivery. See [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md) and [SSE-SCALING.md](SSE-SCALING.md).
