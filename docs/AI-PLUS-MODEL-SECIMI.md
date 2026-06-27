@@ -1,385 +1,244 @@
 # AI Studio — Görsel Modeli Seçim Rehberi (Yaşayan Referans)
 
-> **Ne işe yarar:** KuyumSmart AI Studio'nun render hattında hangi fal.ai modelinin kullanılacağına
-> **bağımsız kanıtla** karar vermek ve bu kararı zamanla güncel tutmak.
-> **Son doğrulama:** 2026-06-14 (tüm fiyat/açıklamalar bu tarihte fal.ai sayfalarından canlı çekildi).
-> **Mevcut model:** `fal-ai/flux-2-pro/edit` ([AiStudioOptions.cs:43](../src/backend/Infrastructure/Services/AiStudio/AiStudioOptions.cs)).
+> **Amaç:** KuyumSmart AI Studio'nun render hattında **hangi fal.ai modelini** kullanacağımıza bağımsız kanıtla karar
+> vermek ve bu kararı güncel tutmak.
+> **Kapsam:** Yalnız **image editing** (görsel-girdili düzenleme) modelleri. Saf text-to-image (girdi görsel almayan)
+> modeller kapsam dışı.
+> **Mevcut model:** `fal-ai/flux-2-pro/edit` ([AiStudioOptions.cs:43](../src/backend/Infrastructure/Services/AiStudio/AiStudioOptions.cs)) — **değiştirilmesi öneriliyor** (§6).
+> **Son doğrulama:** 2026-06-27 (fal.ai fiyatları + 3 arena tam tablosu Firecrawl ile canlı çekildi).
+
+İçindekiler: **1** Bağlam & iki katman · **2** Nasıl üretiyoruz (teknik) · **3** Kuyum yaklaşımı & hata haritası ·
+**4** Boyut & referans · **5** Sıralama + karşılaştırma tablosu · **6** Fiyat hesapları · **7** Öneri & A/B planı ·
+**8** Yardımcı araçlar · **9** Ek (sözlük, kaynaklar, bakım).
 
 ---
 
-## Bölüm 0 — Bakım Kuralları (bu doküman nasıl güncellenir)
+## 1. Bağlam & İki Katman
 
-Bu bir **yaşayan rehber**. Her güncellemede aşağıdaki kurallara **uyulması zorunludur**:
+**İş akışı:** Kuyumcu ürün fotoğrafını çeker → KuyumSmart'a yükler → arka planı silinir → model ürünü yeni bir
+sahne/arka planla **reklam görseline** dönüştürür.
 
-**Kaynak hiyerarşisi (sıralamada hangi kaynağa güvenilir):**
-1. **Bağımsız güvenilir arenalar = sıralama otoritesi.** (arena.ai single + multi, Artificial Analysis, Magic Hour
-   konsensüsü — §4.) Kör-oylama *olmak zorunda değil*; bağımsız ve güvenilir olması yeterli. **Sıra her zaman
-   bu arenalardan alınır.**
-2. **fal.ai model sayfası = fiyat / açıklama / yetenek gerçeği.** Fiyat ve açıklamalar buradan alınır.
-3. **Tarafsız platform editoryeli = okunur destekleyici bilgi.** fal.ai learn, Replicate blog gibi **her modeli
-   barındıran tarafsız** platformların yazıları **okunabilir** ve "şu işte iyi" notları için kullanılır (ör. fal:
-   Seedream 4.5 → ürün kompoziti, Kontext → karakter tutarlılığı). Ama **sıralama otoritesi değildir** — sıra vermezler
-   (fal editör rehberinde #1 = fal'ın kendisi). Arena verisini **tamamlar.**
-4. **Tek modelin üreticisinin kendi sayfası (DeepMind/OpenAI tanıtımı) + rastgele API-satıcısı/SEO blogları (apiyi vb.)
-   = ihtiyatlı.** Yasak değil ama tek başına "sıra" ya da "şu mücevherde daha iyi" kanıtı **olamaz**; ancak bağımsız
-   kaynakla **çapraz-doğrulanırsa** renk katar, taçlandırma yapmaz.
-
-**Doğrulama kuralları:**
-- ⚠️ **Her fal.ai linki açılıp 200 döndüğü teyit edilecek.** fal her şeyi `fal-ai/...` altında namespace'ler
-  (OpenAI/xAI modelleri bile) — tahmini URL yazma, aç ve gör. (Geçmişte `openai/gpt-image-1.5/edit` 404'tü;
-  doğrusu `fal-ai/gpt-image-1.5/edit`.)
-- **Her fiyat, canlı fal sayfasından**, KuyumSmart I/O ölçüsünde (§2) ve **adım adım hesapla** yazılacak (§6'da her modelde "Hesap" satırı).
-- **Hiçbir rakam eski dokümandan/hafızadan kopyalanmaz** — "zaten böyle yazıyordu" geçerli değil.
-
-**Ne zaman güncellenir:** yeni model çıkışı · fal fiyat değişimi · arena sıralaması kayması ·
-KuyumSmart kullanım profili değişimi (kanal/çözünürlük).
-
----
-
-## Bölüm 1 — KuyumSmart Bağlamı
-
-**İş akışı:** Kuyumcu ürün fotoğrafını çeker → KuyumSmart'a yükler (belki 1–2 referans açı) →
-arka planı temizlenir → model **magazin kalitesinde reklam görseli** üretir (e-ticaret + Instagram ağırlıklı).
-
-| Serbest (modelin yaratıcılığı sınırlanmaz) | Sabit (korunmak zorunda) |
+| Serbest (model değiştirebilir) | Sabit (korunmalı) |
 |---|---|
-| Sahne, arka plan, yüzey, ışık, yansıma, kompozisyon, stil | Ürünün kimliği: taş düzeni/sayısı/kesimi |
-| Açı/poz (değişebilir — zorunlu değil) | Metal rengi/tonu, genel form/oran |
+| Sahne, arka plan, ışık, yansıma, kompozisyon, stil | Taş düzeni/sayısı/kesimi |
+| Açı/poz (değişebilir) | Metal rengi/tonu, genel form/oran |
 
-Hedef: ürün **tanınır/tutarlı** kalsın (insan gözünün fark etmeyeceği kadar sapma kabul), görsel
-**profesyonel reklam** seviyesinde olsun. Öncelik **kalite**; ucuzluk bonus.
+**İki katman — en önemli karar çerçevesi.** Tek bir model/sıralama ikisine birden uymuyor:
 
----
+| | **Sosyal hacim** | **Dergi/vitrin (premium)** |
+|---|---|---|
+| Kanal | Instagram, Twitter, çoğu üretim | Dergi, baskı, e-ticaret zoom |
+| Adet | Çok yüksek | Düşük (seçili hero ürünler) |
+| Çözünürlük | **≤1080 px yeter** (IG zaten küçültür) | **2K+ şart** |
+| Maliyet | Belirleyici | İkincil |
+| Referans | 1 referans | (opsiyonel) 2–3 referans — §4 |
 
-## Bölüm 2 — Girdi & Çıktı Boyutu Rehberi
-
-**Sözlük:** Piksel = görseli oluşturan minik noktalar ("1080 piksel genişlik" = yatayda 1080 nokta) ·
-**1K≈1024px · 2K≈2048px · 4K≈4096px** · **Megapiksel (MP)** = (en×boy)/1.000.000 (1024²≈1 MP, 2048²≈4 MP) ·
-**Megabyte (MB)** = dosya ağırlığı, **modele etkisi yok** (modeller piksel sayar, byte değil) ·
-**PDP** = e-ticaret ürün detay sayfası · **IG portre** = Instagram dikey gönderi (1080×1350).
-
-### Girdi: **2048 uzun kenar (doğru, değiştirme)**
-Koddan teyitli: [`WebpEncoding.SourceMaxDimension = 2048`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs).
-2048 ≈ 3–4 MP, frontier modellerin işleme tavanına denk, 9 MP girdi limitinin altında ve kuyumun
-**ince detayını (taş/kazıma) korur**. "1024 standarttır" lafı eski/açık-kaynak modeller içindir; 2026
-frontier modelleri yüksek girdiden faydalanır → 2048 sadakat için daha iyidir.
-
-### Çıktı: **tek 2048 (2K) master üret, kanala göre bedava küçült**
-- **Teyitli:** Instagram **maks 1080 px** gösterir, fazlasını kendi 1080'e küçültür (faydasız). E-ticaret zoom ~1600–2048 px'ten faydalanır.
-- **"Küçültme" ücretsizdir ve MODEL değil BACKEND yapar** (ImageSharp + `AiStudioExportFormat`), **0 kredi**.
-- **Kural:** master = **2048 px** → backend IG'ye 1080, e-ticarete 2048 kopya çıkarır. **4K üretme** (baskı gerekirse §8 upscale).
-- **Çıktı boyutu ücreti etkiler** → §5/§6'da her model **1K/2K/4K** ayrı; bazısında 2K=1024 (bedava headroom), bazısında daha pahalı.
-
-> **Hesap varsayımları (§5/§6 buna göre):** girdi **~3 MP** (2048 uzun kenar, tipik en-boy) · çıktı **1K≈1 MP,
-> 2K≈4 MP** (2048²), 4K≈8 MP. **Per-MP modeller (FLUX/Qwen/Luma) girdi MP'sini de sayar** ve fal **toplamı
-> yukarı yuvarlar** — bu yüzden FLUX göründüğünden pahalıdır.
-
-**Mevcut kod notu (gap):** render payload'ı modele boyut **göndermiyor**
-([FalAiImageProvider.cs:71](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs)); çıktıyı 2048'e
-sabitlemek istenirse payload'a `image_size` eklenmeli.
+> **Dürüstlük notu (tüm doküman için geçerli):** Mücevher materyal/kimlik sadakatini ölçen **bağımsız bir benchmark
+> yok.** Arena sıraları *genel* edit kalitesini ölçer. Bu yüzden bu doküman adayları daraltır; **kuyum kazananını
+> kendi ürünlerinle yapacağın A/B seçer.**
 
 ---
 
-## Bölüm 3 — Kaç Referans Görsel? (ideal: 2–3)
+## 2. Nasıl Üretiyoruz (Teknik — Bizim Mantığımız)
 
-| Referans | Sonuç |
+Bu, model seçimini ve kalite/risk dengesini belirleyen **temel gerçek.** Üç olası teknik var; biz hangisindeyiz:
+
+| Teknik | Ürün pikselleri | Sahne yansıması ürüne işler mi? | Kimlik riski |
+|---|---|---|---|
+| **Compositing** (montaj) | %100 kilitli | Hayır → düz/yapay durur | Yok |
+| **Inpainting** (maske) | Çoğunlukla kilitli | Çok az (kenarda) | Düşük |
+| **Reference-guided edit** ← **bizim** | Yeniden render | **Evet** | **Orta** |
+
+**KuyumSmart `reference-guided image-to-image edit` kullanıyor** ([FalAiImageProvider.cs:71-78](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs)):
+arka planı silinmiş ürün **tek referans** olarak modele verilir + sahne prompt'u; model **tüm görseli (ürün dahil)
+yeniden render eder.** Maske yok, katman yapıştırma yok.
+
+```
+payload = { prompt, image_urls: [cleanedProduct], seed, output_format, safety_tolerance }
+```
+
+**Bu, neden yansımanın güzel olduğunu açıklar:** ürün yeniden render edildiği için **sahnenin kırmızı parıltısını
+üstüne alır** (Valentine preset örneği). Compositing yapsaydık ürün donar, o yansımayı alamazdı.
+
+**Aynı madalyonun iki yüzü — kabul edilen denge:** Sana sahne-uyumlu yansımayı veren mekanizma (*ürünü yeniden render
+etme*), **aynı zamanda kimlik kaymasının da (taş sayısı/form) kaynağı.** Yansıma değişebiliyorsa taş düzeni de
+değişebilir. Hedef: ürünü tam kilitlemek **değil** (o güzelliği öldürür), **orta noktayı** tutturmak — yansıma
+sahneye uysun ama taş/form kaymasın.
+
+**Orta noktayı tutturma kaldıraçları:**
+1. **Prompt'a koruma cümlesi** — preset prompt'larına ekle: *"keep the exact stone count, cut, metal tone and shape;
+   only adapt lighting and reflections to the scene."* (Şu an preset'lerde yok.)
+2. **Koruma-gücü parametresi** — payload'da **strength/guidance göndermiyoruz** → modelin **varsayılan edit
+   agresifliğindeyiz.** Modelin böyle bir knob'u varsa en doğrudan kaldıraç budur (fal şemasından kontrol edilmeli).
+3. **Model seçimi** — bazı modeller "relight ederken kimliği daha iyi korur" → §7 A/B tam bunu ölçmeli.
+4. **Multi-angle** — modelin uydurma payını azaltır (§4).
+
+**Kod notu (gap):** payload modele **çıktı boyutu göndermiyor** (`image_size` yok) → çıktıyı 2048'e sabitlemek
+istenirse eklenmeli.
+
+---
+
+## 3. Kuyum-Spesifik Yaklaşım & Hata Haritası
+
+**Sektörün ilkesi: ürün = "ground truth", prompt değil.** Ciddi kuyum AI araçları ürünü "şuna benzer üret" diye
+vermez; **gerçek piksellerini korur, yalnız sahneyi üretir.** Bizim akışımız (kes → yeni sahne) bu yöndedir — risk
+yalnız modele ürünü fazla yeniden çizdirdiğimizde başlar (§2 dengesi).
+
+**Gerçek hata haritası** ([FormaNova](https://formanova.ai/blog/2026-06-13-ai-jewelry-photography-benchmark/), 200+
+kodlanmış kuyumcu düzeltme talebi):
+
+| Hata | Pay | Asıl çözüm | Multi-angle çözer mi? |
+|---|--:|---|---|
+| Ölçek/oran (16" kolyeyi 18" gösterme) | %27 | Gerçek ölçüyü **veri olarak** ver (§9 sözlük) | Hayır |
+| Fidelity (benzer ama farklı ürün) | %21 | Ürünü ground truth tut | Kısmen |
+| Model/kimlik (verilen el/modeli değiştirme) | %16 | Referans modeli koru | Hayır |
+| Yapısal detay (pençe, taş sayısı, baget/yuvarlak) | %12 | — | **Evet** |
+| Materyal (metal plastiğe kayıyor) | %9 | Materyali koruyan model | Hayır |
+
+> **Bizim bağlamımız:** FormaNova verisi ağırlıkla **takıyı insana giydirme** senaryosundan; ölçek (%27) ve
+> model-kimlik (%16) en çok orada kritik. Biz bugün ürünü **sahne önünde** gösteriyoruz (giydirme yok) → bu ikisi
+> bizde **şimdilik daha az kritik.** Fidelity (%21), yapısal detay (%12), materyal (%9) ise her durumda geçerli.
+> İleride giydirme eklenirse ölçek-girdisi özelliği öncelik olur.
+
+---
+
+## 4. Girdi/Çıktı Boyutu & Referans Sayısı
+
+**Girdi: 2048 uzun kenar** (koddan teyitli: [`WebpEncoding.SourceMaxDimension = 2048`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs)).
+≈3–4 MP, frontier modellerin işleme tavanı, kuyumun ince detayını korur. Değiştirme.
+
+**Çıktı: tek 2K (2048) master üret, kanala göre bedava küçült.** IG maks 1080 px gösterir; backend (ImageSharp)
+master'dan IG'ye 1080, e-ticarete 2048 kopya çıkarır — **0 kredi.** 4K üretme; baskı gerekirse upscale (§8).
+
+> **Fiyat varsayımı (§5/§6):** girdi ~3 MP · çıktı 1K≈1 MP, 2K≈4 MP, 4K≈8 MP. **Per-MP modeller (FLUX/Qwen/Luma)
+> girdi MP'sini de sayar** ve fal toplamı yukarı yuvarlar → bu yüzden FLUX göründüğünden pahalı.
+
+**Kaç referans?**
+
+| Referans | Değerlendirme |
 |---|---|
-| **1** (bugünkü pipeline) | Kolay; model görmediği yüzleri "hayal eder" → açı/sahne değişiminde kimlik riski |
-| **2–3** ✅ | **Tatlı nokta.** Kimlik korumayı belirgin güçlendirir, kuyumcu için pratik |
-| 5–10 | Zahmetli + getiri azalan verim → gereksiz |
+| **1** (bugünkü) | Standart, çalışan yöntem. Çıktıda açı değişmezse kimlik riski düşük. |
+| **2–3** | Modeller destekliyor (NB 14, Seedream/Kling 10). Yapısal detayı (hata #12) güçlendirebilir **ama "aynı nesne çok açı" kullanımı kuyum için kanıtlanmamış** + kuyumcu friction'ı (3 açı çekmeli). Kimse bunu ana özellik yapmıyor (yaygın olan tersi: 1 görselden çok açı *üretmek*). |
 
-**Karar:** bugün=1, **hedef=opsiyonel 2–3**. Baseline arena: bugün **single-image**, 2–3'e geçince **multi-image**.
-
----
-
-## Bölüm 4 — Bağımsız Sıralama (kanıt)
-
-**arena.ai — Single-Image Edit** (bugünkü pipeline baseline'ı):
-1. GPT Image 2 · 2. **MAI-Image-2.5** · 3. ChatGPT (high-fidelity) · 4. Grok Imagine · 5. Nano Banana Pro (2K) · 6. Nano Banana 2 · 8. GPT Image 1.5 · 9. Reve
-
-**arena.ai — Multi-Image Edit** (2–3 referans hedefinin baseline'ı):
-1. GPT Image 2 · 2. Nano Banana 2 · 3–4. Nano Banana Pro · 6. GPT Image 1.5 · 7. Reve · 8. Luma uni-1.1 · 9. Seedream 4.5
-
-**Artificial Analysis — Image Editing Arena:** 1. GPT Image 1.5 · 2. GPT Image 2 · 3. Nano Banana Pro · 5. Nano Banana 2
-
-**Magic Hour — konsensüs leaderboard'u** (tam numaralı, 50 model): 1. GPT Image 1.5 · 2. Nano Banana 2 ·
-3. Nano Banana Pro · 5. Grok · 8. Seedream 4.5 · 9. Nano Banana (orig) · 10. FLUX.2 Max · 11. FLUX.2 Pro ·
-13. Seedream 5.0 Lite · 14. FLUX.2 Flex · 15. Seedream 4 · 19. Qwen 2511 · 23. Reve · 31. Kontext Max · 35. Kontext Pro
-
-> **Yakınsama:** Dört bağımsız arena tepede **GPT Image (2 & 1.5)** + **Nano Banana (Pro/2)** + **MAI-Image-2.5**'te
-> birleşiyor. Seedream üst-orta, FLUX ailesi orta, Kontext alt sıralarda. §5 tablosu her modelin **dört arenadaki
-> sırasını** ayrı ayrı gösterir.
-
-**Ek bilgi (sıralama otoritesi değil):** fal'ın editör rehberi sıra vermez (sırasız "Best for…" listesi, #1 girişi
-fal platformunun kendisi). Tek faydalı notu: Kontext Pro'yu "karakter tutarlılığı", FLUX.2 Pro'yu "çok-referanslı
-üretim" için anması — bunlar arena sırasını değiştirmez, sadece niş güçlerdir.
+**Karar:** Bugün **1 referans** (kalsın). Multi-angle = **dergi/hero ürünler için opsiyonel, A/B ile kanıtlanacak
+deneysel iyileştirme.** Çekirdek zorunluluk yapma; önce §2'deki "yansıma↔kimlik" dengesini prompt/parametre ile oturt.
 
 ---
 
-## Bölüm 5 — Özet Karşılaştırma Tablosu (KuyumSmart sıralamasına göre)
+## 5. Bağımsız Sıralama & Karşılaştırma Tablosu
 
-**Bu tablo bağımsız leaderboard sırasıyla DEĞİL, KuyumSmart-uygunluk sıramla dizildi.** Ağırlık:
-**bağımsız kalite sırası + 2K e-ticaret çözünürlük yeteneği + sabit/öngörülebilir fiyat (kredi muhasebesi).**
-**Önemli dürüstlük notu:** mücevher materyal/kimlik sadakatini ölçen **güvenilir bağımsız bir benchmark yoktur** —
-o yüzden satır sırası "kuyumda kanıtlanmış kalite" değil, *credible* göstergelerin (arena tutarlılığı + çözünürlük +
-temiz fiyat) bileşimidir. Nano Banana Pro ile GPT Image 2 fiilen **eş-lider**; Pro'yu öne almamın tek sebebi **dört
-arenada da tutarlı top-3 + düz/token-suz fiyat** (kuyum kalite üstünlüğü değil) — ikisi **A/B** ister. Grok ise
-arenada #5 ama **sadece 1K** ürettiğinden (e-ticaret 2K'yı karşılamaz) çok aşağıda.
+**Kaynaklar (2026-06-27, Firecrawl ile tam tablo):** **A** = arena.ai Single-Image Edit (49 model) · **M** = arena.ai
+Multi-Image Edit (37 model) · **AA** = Artificial Analysis (64 model, single-image). Düşük sayı = daha iyi. "—" = listede yok.
 
-> Fiyatlar $ (fal.ai, 2026-06-14, §2 I/O varsayımıyla). **Sıra kolonları (düşük = iyi):** **A**=arena.ai single ·
-> **M**=arena.ai multi · **AA**=Artificial Analysis (64 model, tarayıcıyla çekildi) · **MH**=Magic Hour. "—" = listede yok.
-> **Not (sortable?):** Markdown tablosu tıklayıp-sıralanamaz (statik render); satırlar **KuyumSmart sıramla** dizili,
-> A/M/AA/MH ayrı kolon olduğundan her ekseni gözle karşılaştırabilirsin. Interaktif sıralama ancak ayrı bir HTML sayfası ister.
+> **Kaynak dengesizliği (önemli):** A ve AA **ikisi de single-image** ölçer (AA metodolojisi: "each prompt is paired
+> with *a reference image*"). M ise **tek** multi-image kaynağı (AA'nın multi tablosu yok). Pratik sonuç: **sosyal/tek-ref
+> seçimleri iki kaynakla sağlam; dergi/çok-ref seçimleri tek göstergeye (M) dayanır** → dergide A/B daha kritik.
+> *(Magic Hour kullanılmadı — kendisi bu arenaların bir ortalaması; ikinci ortalama katmanı bilgi katmaz.)*
 
-| # | Model | 1K | 2K | 4K | Token | Ref | A | M | AA | MH | Sıra gerekçesi (KuyumSmart) |
-|---|---|--:|--:|--:|---|--:|--:|--:|--:|--:|---|
-| 1 | [Nano Banana Pro](https://fal.ai/models/fal-ai/nano-banana-pro/edit) | 0.15 | **0.15** | 0.30 | yok | 14 | 5 | 3 | 3 | 3 | **Dört bağımsız arenanın da top-3'ü** (en tutarlı yerleşim) + **$0.15 düz, token yok** (kredi muhasebesine temiz) + 4K + 14 ref. Mücevherde "en iyi" olduğu **kanıtlı değil** (onu A/B seçer) ama tutarlılık + temiz fiyat → **ilk denenecek hero**. |
-| 2 | [GPT Image 2](https://fal.ai/models/fal-ai/gpt-image-2/edit) **(medium)** | 0.061 | 0.068 | 0.113 | +~.01 | 1+ | ↓ | ↓ | ↓ | — | Ucuz **test/draft** tier'ı (2K-med ≈ $0.078 token dahil). **Arena sıraları high tier'da** → alt satır ↓. Detay sayfası/yazı/infografikte güçlü. |
-| ↳ | GPT Image 2 **(high)** ◆ | 0.219 | **0.234** | 0.413 | +~.01 | 1+ | 1 | 1 | 2 | — | **Arenaların ölçtüğü tier budur.** Tekli **ve** çoklu arenada **#1**, 4K + en güçlü talimat takibi. Ama 2K-high **$0.234 > Nano Banana Pro $0.15** → arena tier'ında GPT **pahalı**. Renk/ton sapması‡ + token → metal sadakatini **A/B'de doğrula**. |
-| 3 | [GPT Image 1.5](https://fal.ai/models/fal-ai/gpt-image-1.5/edit) **(medium)** | 0.034 | 0.05† | — | +~.01 | 1+ | ↓ | ↓ | ↓ | ↓ | Ucuz test tier'ı (1K-med $0.034). **Arena sıraları high tier'da** → alt satır ↓. Maks **1536 px**. |
-| ↳ | GPT Image 1.5 **(high)** ◆ | 0.133 | 0.20† | — | +~.01 | 1+ | 8 | 6 | **1** | **1** | **AA & MH #1 — bu high tier** (Elo 1263). 1536-high $0.20; e-ticaret 2K için upscale + "yeniden üretim" renk-sapması‡ → güçlü/ucuz **A/B adayı**. |
-| 4 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5) | ~.05 | ~.05 | ? | +~.001 | evet | 2 | — | 4 | — | arena single **#2**, ~$0.05 ucuz fotorealizm (Microsoft). Zaaf: maks çözünürlük fal'da belirsiz + çoklu/AA verisi ince → **A/B'de test et**. |
-| 5 | [Nano Banana 2](https://fal.ai/models/fal-ai/nano-banana-2/edit) | 0.08 | 0.12 | 0.16 | yok | 14 | 6 | 2 | 5 | 2 | Çoklu arenada **#2**, **14 referans** + 4K + Flash-hız; Pro'dan ucuz ($0.12/2K). 2–3 referans hedefimize **çok uygun çoklu-ref katmanı**. |
-| 6 | [Seedream 4.5](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit) | **0.04** | **0.04** | — | yok | 10 | 15 | 9 | 18 | 8 | **$0.04 düz** (çözünürlükten bağımsız → 2K bedava) + **10 referans** + orta-üst sıra. Çok-kaynaklı ürün kompoziti güçlü → **en iyi fiyat/kalite + çoklu-ref**. |
-| 7 | [Seedream 5.0 Lite](https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit) | — | **0.035** | 0.035 | yok | 10 | 19 | 13 | 26 | 13 | **$0.035** (en ucuz "kaliteli"), 9 MP'a kadar, hep ≥2K. Sıra orta, tutarlılık Pro'lardan düşük → **yüksek hacim/draft** katmanı. |
-| 8 | [Reve (edit)](https://fal.ai/models/fal-ai/reve/edit) | ~.01 | ~.01 | ? | yok | evet | 9 | 7 | 22 | 23 | **$0.01** (en ucuz) + arena single #9. Kuyum kalitesi kanıtsız, AA/MH'de alt-orta → **toplu draft/varyant** denemesi için. |
-| 9 | [Seedream 4](https://fal.ai/models/fal-ai/bytedance/seedream/v4/edit) | 0.03 | 0.03 | — | yok | çoklu | 20 | 23 | 17 | 15 | **$0.03**, önceki nesil. 4.5 her açıdan üstün ve neredeyse aynı fiyat → sadece **ucuz yedek**. |
-| 10 | [FLUX.2 Pro](https://fal.ai/models/fal-ai/flux-2-pro/edit) *(mevcut)* | 0.09 | 0.135 | — | yok | 9 | 26 | 17 | 23 | 11 | Mevcut model. **Girdi-MP faturalandığı için 2K'da ~$0.135** (göründüğünden pahalı) + arenalarda orta-alt → üstteki sabit-fiyatlılarla **değiştir**. |
-| 11 | [FLUX.2 Max](https://fal.ai/models/fal-ai/flux-2-max/edit) | 0.19 | 0.28 | — | yok | çoklu | 22 | 16 | 11 | 10 | FLUX'un en yüksek fidelity'si ama **2K'da ~$0.28** + arenalarda yalnız orta → **fiyat kaliteyi haklı çıkarmıyor**. |
-| 12 | [Qwen Image Edit 2511](https://fal.ai/models/fal-ai/qwen-image-edit-2511) | 0.03 | 0.12 | 0.24 | yok | çoklu | 21§ | 26 | 32 | 19 | **Yazı/metin düzenlemede** güçlü; ürün kimliği ikincil. Orta-alt sıra → kuyum hero'su için değil, niş. |
-| 13 | [Grok Imagine edit](https://fal.ai/models/xai/grok-imagine-image/edit) | 0.022 | — | — | yok | çoklu | 4 | — | 6 | 5 | Ucuz ($0.022) ve arenada şaşırtıcı iyi; ama **maks 1K** → e-ticaret 2K çıktıyı üretemez, bu yüzden **eler**. |
-| 14 | [Luma Photon (modify)](https://fal.ai/models/fal-ai/luma-photon/modify) | 0.02 | 0.076 | 0.152 | yok | — | 11ᴸ | 8ᴸ | 8ᴸ | — | Yaratıcı/ucuz (Photon $0.019/MP). Kuyum materyal sadakati kanıtsız, per-MP fiyat 2K'da artıyor → niş. |
-| 15 | [FLUX.1 Kontext Pro](https://fal.ai/models/fal-ai/flux-pro/kontext) | 0.04 | 0.04 | — | yok | text+ref | — | 33 | 52 | 35 | Arenalarda **çok düşük** (AA52/MH35) ama "kimlik koruma" ünlü; düşük çözünürlük → sadece **kimlik-kritik nokta-edit yedeği**. |
-| 16 | [Nano Banana (orig)](https://fal.ai/models/fal-ai/nano-banana/edit) | 0.039 | 0.039 | — | yok | çoklu | — | 18 | 21 | 9 | Gemini 2.5 Flash, eski nesil. Pro ve 2 her yönden üstün → **kullanma**. |
+Tablo **bağımsız sırayla değil, KuyumSmart-uygunluğuyla** dizili. Fiyat = **2K çıktı** (master boyutumuz); 1K/4K
+farkları "Not"ta. Tüm fiyatlar 2026-06-27 fal sayfalarından.
 
-`↓` Satırın sırası bir alt **(high)** satırındadır (sıralar high tier'da ölçülür — bkz. ◆).
-`◆` **"Kalite" ≠ çözünürlük; ayrı eksendir.** `quality` parametresi modelin **piksel başına harcadığı işlem/detaydır**;
-çözünürlüğü `size` belirler. **High** = daha keskin kenar + ince doku + temiz yazı + az artefakt, ama ~3–4× pahalı ve yavaş
-(OpenAI'da varsayılan). **Medium** = hız/detay dengesi, "her günlük" tier. Kaynak: [OpenAI dev forumu](https://community.openai.com/t/gpt-image-1-quality-parameter/1246424)
-+ [fal fiyat tablosu](https://fal.ai/models/fal-ai/gpt-image-2/edit). **Bağımsız arenalar high tier'ı sıralar** — doğrulandı:
-[Artificial Analysis](https://artificialanalysis.ai/image/models/gpt-image-2) "GPT Image 2 **(high)**" Elo 1259 (#2),
-"GPT Image 1.5 **(high)**" Elo 1263 (#1). arena.ai (A/M) tier belirtmez → sıra, adı geçen modelin **high** satırına yazıldı;
-medium ucuz draft tier'ıdır, ayrı sıralaması ölçülmedi.
-`†` GPT 1.5 maks ~1536 px → "2K" hücresi 1536 px fiyatıdır; gerçek 2K için upscale.
-`§` arena single'da listeli olan "Qwen Image **2.0 Pro**" (#21); birebir **2511** AA'da **#32**.
-`ᴸ` Luma sıraları arenada listeli **UNI 1 (Max)** içindir (Photon modify ayrı sıralı değil).
-`‡` Renk/ton sapması **GPT'nin sırasını DÜŞÜRMEZ** — kaynağı yalnızca blog seviyesi teknik açıklama
-([apiyi](https://help.apiyi.com/en/gpt-image-2-ai-image-edit-implementation-principle-en.html),
-[10b.ai](https://10b.ai/blog/how-to-use-gpt-image-2-for-image-editing)), güvenilir benchmark değil. Simetrik denetim
-gereği: apiyi'yi Nano Banana Pro'yu yükseltmek için kullanmadığımız gibi, GPT'yi düşürmek için de kullanmıyoruz.
-Mekanizma iddiası (talimatsız edit "kısmi yeniden üretim"dir, çok-turlu edit'te renk birikebilir) **tek-pas** akışımızda
-zaten zayıf → sadece **A/B'de göz at**, peşinen kusur sayma.
+| # | Model | 2K $ | Ref | A | M | AA | Not (KuyumSmart) |
+|---|---|--:|--:|--:|--:|--:|---|
+| 1 | [Nano Banana 2](https://fal.ai/models/fal-ai/nano-banana-2/edit) | 0.12 | 14 | 6 | **2** | 4 | **Dergi varsayılanı.** Pro ile eş kalite (AA tam eşit Elo, multi'de Pro'yu geçiyor) ama ucuz. 4K=$0.16, 1K=$0.08. |
+| 2 | [Nano Banana Pro](https://fal.ai/models/fal-ai/nano-banana-pro/edit) | 0.15 | 14 | 5 | 4 | 5 | Üç arenada top-5, düz fiyat, 4K=$0.30. NB2 ile **eş A/B**; prim ödemeye değmeyebilir. |
+| 3 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5/edit) | ~.05 | evet | **2** | — | **3** | **Sosyal hacim birincisi.** A2+AA3 (NB'lerin ikisini geçiyor), en ucuz top-3. **~1 MP tavanı** → sosyalde sorun değil, **dergi 2K'yı karşılamaz** (teyit edilmeli). |
+| 4 | [GPT Image 2](https://fal.ai/models/fal-ai/gpt-image-2/edit) | 0.078ᵐ | 1+ | **1** | **1** | 2ʰ | Arena single+multi **#1** (medium tier, ~$0.078 token dahil). High tier AA#2, 2K=$0.234. GPT renk-sapması riskini A/B'de gör. |
+| 5 | [GPT Image 1.5](https://fal.ai/models/fal-ai/gpt-image-1.5/edit) | 0.20 | 1+ | 8 | 6 | **1** | AA **#1** (high). Maks **1536 px** → 2K için upscale. Medium 1K=$0.034 çok ucuz. |
+| 6 | [Seedream 4.5](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit) | **0.04** | 10 | 15 | 9 | 19 | **Toplu varyant katmanı.** Üç arenada NB2'nin ~80-90 Elo altında → kalite alternatifi değil; değeri düz $0.04 + 10 ref ile ucuz deneme. |
+| 7 | [Kling Image O1](https://fal.ai/models/fal-ai/kling-image/o1) | **0.028** | 10 | 25 | 15 | 15 | En ucuz çoklu-ref (10). `@Image1/@Image2` söz dizimi → "ürünü bu sahneye koy" için ilginç. Maks 2K. Deneysel A/B. |
+| 8 | [Kling Image 3.0/Omni](https://fal.ai/models/fal-ai/kling-image/o3/image-to-image) | 0.028 | çoklu | — | — | 10/13 | AA top-15, 4K=$0.056. arena.ai'da bu adla yok → spec + A/B doğrulaması gerek. |
+| 9 | [Seedream 5.0 Lite](https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit) | **0.035** | 10 | 19 | 13 | 26 | En ucuz "kaliteli", hep ≥2K (9 MP'a kadar). Hacim/draft. |
+| 10 | [Reve (edit)](https://fal.ai/models/fal-ai/reve/edit) | ~.01 | evet | 9 | 7 | 22 | En ucuz; **fiyat sayfası 404 — doğrulanmadı.** Toplu draft denemesi. |
+| 11 | [Seedream 4](https://fal.ai/models/fal-ai/bytedance/seedream/v4/edit) | 0.03 | çoklu | 20 | 23 | 20 | Önceki nesil; 4.5 her açıdan üstün, neredeyse aynı fiyat → sadece ucuz yedek. |
+| 12 | [FLUX.2 Pro](https://fal.ai/models/fal-ai/flux-2-pro/edit) *(mevcut)* | 0.135 | 9 | 26 | 17 | 24 | **Mevcut model — değiştir.** Girdi-MP faturalandığı için pahalı + arenalarda orta-alt. |
+| 13 | [FLUX.2 Max](https://fal.ai/models/fal-ai/flux-2-max/edit) | 0.28 | çoklu | 22 | 16 | 12 | Çok pahalı + orta sıra → fiyat kaliteyi haklı çıkarmıyor. |
+| 14 | [HunyuanImage 3.0 Instruct](https://fal.ai/models/fal-ai/hunyuan-image/v3/instruct/edit) | 0.36 | evet | 17 | — | 8 | $0.09/MP → 2K'da FLUX.2 Pro'dan bile pahalı. Sırası iyi ama fiyat avantajı yok. |
+| 15 | [Qwen Image Edit 2511](https://fal.ai/models/fal-ai/qwen-image-edit-2511) | 0.12 | çoklu | 29 | 26 | 30 | Yazı/metin düzenlemede güçlü; ürün kimliği ikincil. Niş. |
+| 16 | [Grok Imagine edit](https://fal.ai/models/xai/grok-imagine-image/edit) | — | çoklu | 12 | — | 11 | **Maks 1K** → 2K üretemez, e-ticareti karşılamaz. Eler. |
+| 17 | [Luma Photon modify](https://fal.ai/models/fal-ai/luma-photon/modify) | 0.076 | — | 11 | 8 | 9 | Sıralar Luma UNI 1 içindir (Photon ayrı sıralı değil). Kuyum sadakati kanıtsız. |
+| 18 | [FLUX.1 Kontext Pro](https://fal.ai/models/fal-ai/flux-pro/kontext) | 0.04 | text+ref | 42 | 33 | 52 | Arenalarda çok düşük; "kimlik koruma" ünlü ama düşük çözünürlük → sadece nokta-edit yedeği. |
+| 19 | [Nano Banana (orig)](https://fal.ai/models/fal-ai/nano-banana/edit) | 0.039 | çoklu | 18 | 18 | 23 | Eski nesil; NB Pro/2 her yönden üstün → kullanma. |
+
+ᵐ medium tier (arena bunu ölçüyor). ʰ high tier (AA bunu ölçüyor, 2K=$0.234) — GPT'nin iki tier'ı ayrı ölçülüyor.
+
+**İzlemede (fal'da uygulanabilir endpoint yok):** *chatgpt-image-latest-high-fidelity* (A3/M5 ama ChatGPT tüketici
+modu, API yok) · *MAI-Image-2.5-Flash* (AA6 ama fal'da ayrı endpoint yok).
 
 ---
 
-## Bölüm 6 — Model Profilleri (fiyat hesapları adım adım)
+## 6. Fiyat Hesapları (sadece per-MP / tier-li modeller)
 
-> Her başlık: fal açıklaması (alıntı) · **Hesap** (fiyata nasıl ulaşıldığı) · maks çözünürlük · çoklu-ref · sıra · kuyum notu.
-> **Tam 4-arena sırası §5 tablosundadır** (A·M·AA·MH); aşağıdaki "Sıra" satırları öne çıkanları özetler.
+Düz fiyatlılar (Nano Banana, Seedream, Kling, Kontext) tabloda nettir. Karmaşık olanlar:
 
-### 1) Nano Banana Pro (Gemini 3 Pro Image)
-- **fal:** [`fal-ai/nano-banana-pro/edit`](https://fal.ai/models/fal-ai/nano-banana-pro/edit)
-- **Açıklama:** *"Google's Gemini 3 Pro Image architecture transforms existing visuals at $0.15 per edit, bringing advanced reasoning and multimodal understanding to pixel-level manipulation."*
-- **Hesap:** fal sabit **$0.15/edit**, standart tier 1K ve 2K'yı kapsar → **1K=2K=$0.15**. 4K = 2× = **$0.30**.
-  Girdi/token faturalanmaz. (Ops. web arama +$0.015 — kullanmıyoruz.)
-- **Maks çöz:** 4K · **Çoklu-ref:** 14 · **Sıra:** AA3 · MH3 · A5.
-- **Kuyum notu:** Mücevherde "en iyi" olduğunu söyleyen **güvenilir bağımsız kaynak yok** — API satıcısı blogları
-  (apiyi) sayılmaz, üreticinin kendi sayfası (Google/DeepMind) = pazarlama. **Elimizdeki credible kanıt:** dört
-  bağımsız arenada da **top-3** (genel edit kalitesi) + **düz $0.15, token yok** (kredi muhasebesine temiz) + 4K + 14 ref.
-  Hero için **ilk aday** olması bu **tutarlılık + operasyonel** gerekçeyle; **mücevher kazananını A/B belirler.**
-
-### 2) GPT Image 2
-- **fal:** [`fal-ai/gpt-image-2/edit`](https://fal.ai/models/fal-ai/gpt-image-2/edit)
-- **Açıklama:** *"GPT Image 2, OpenAI's latest image model, is capable of making fine-grained, detailed edits to images."*
-- **Hesap:** fal, çıktıyı **çözünürlük × kalite** tablosuyla görsel-başı faturalar. **Medium:** 1024² $0.061 ·
-  2560×1440 (≈2K) $0.068 · 4K $0.113. **+ Token:** girdi görsel ~$8/1M (2048 görsel ≈ ~1.1K token ≈ **$0.009**) +
-  prompt ~$5/1M (~200 token ≈ $0.001) ≈ **+$0.01/varyasyon**. → 2K-medium toplam ≈ **$0.078**.
-  **High kalite:** 1024² $0.219 · 2K $0.234 · 4K $0.413 (+token).
-- **Medium ↔ High farkı:** `quality` parametresi modelin **piksel başına harcadığı işlem/detaydır** (çözünürlük değil —
-  onu `size` belirler). **High** = daha keskin kenar, ince doku, daha temiz yazı, daha az artefakt + en iyi talimat takibi,
-  ama ~3–4 kat pahalı ve yavaş (OpenAI'da **varsayılan**). **Medium** = hız/detay dengesi, pratik test tier'ı. Kaynak:
-  [OpenAI dev forumu](https://community.openai.com/t/gpt-image-1-quality-parameter/1246424). ⚠️ **Bağımsız arenalar high
-  tier'ı sıralar** ([AA "GPT Image 2 (high)" Elo 1259](https://artificialanalysis.ai/image/models/gpt-image-2)) — yani
-  arenadaki #1-2'yi alan **high**, $0.234/2K'lık pahalı tier'dır; ucuz medium ayrı ölçülür.
-- **Maks çöz:** 4K · **Çoklu-ref:** evet ("one or more") · **Sıra (high tier):** **A1 · M1** · AA2.
-- **Kuyum notu:** Bağımsız **#1 single+multi**. GPT edit'i doğası gereği "yeniden üretim" yaptığından, **metal tonu
-  sadakatini** kendi ürününde **A/B'de** doğrulamak gerek (bu kanıtlı bir kusur değil — §5 ‡ dipnotu: tek-pas + koruma
-  promptuyla yönetilir, otoregresif mimari renk birikmesini azaltır). Token maliyeti de hesaba katılmalı.
-
-### 3) GPT Image 1.5
-- **fal:** [`fal-ai/gpt-image-1.5/edit`](https://fal.ai/models/fal-ai/gpt-image-1.5/edit)
-- **Açıklama:** *"GPT Image 1.5 generates high-fidelity images with strong prompt adherence, preserving composition, lighting, and fine-grained detail."*
-- **Hesap:** çözünürlük × kalite görsel-başı: 1024² low $0.009 / med $0.034 / high $0.133 · 1536 med $0.05 / high $0.20.
-  **Maks ~1536** (native 2K/4K yok) → tabloda "2K" = 1536-med. + token ~$0.01 (GPT2 ile aynı mantık).
-- **Maks çöz:** ~1536 · **Çoklu-ref:** evet · **Sıra:** **MH1 · AA1** · A8.
-- **Kuyum notu:** İki bağımsız listede **#1**; en ucuz GPT tier'ı. Zaaf: çözünürlük 1536'da biter (e-ticaret 2K için
-  upscale) + GPT ailesinin "yeniden üretim" renk-sapması riski (§5 ‡, yönetilebilir). Çok güçlü/ucuz **A/B adayı**.
-
-### 4) MAI-Image-2.5 (Microsoft)
-- **fal:** [`microsoft/mai-image-2.5`](https://fal.ai/models/microsoft/mai-image-2.5)
-- **Açıklama:** *"MAI-Image-2.5 is Microsoft's photorealistic image generation and editing model that turns text prompts or uploaded images into high-quality, design-ready visuals with fine-grained, pixel-level control."*
-- **Hesap:** fal ~**$0.05/görsel** (1024 çıktı token olarak) + text girdi $5/1M (~$0.001) → ≈ **$0.05**. Ayrı `/edit`
-  endpoint yok; aynı endpoint'e görsel yükleyerek edit yapılır.
-- **Maks çöz:** fal sayfasında belirtilmemiş (doğrulanmalı) · **Çoklu-ref:** evet · **Sıra:** **A2 (single)**.
-- **Kuyum notu:** Bağımsız **single #2** + ucuz + fotorealizm. Çözünürlük netliği eksik → test edilmeli. Güçlü değer adayı.
-
-### 5) Nano Banana 2 (Gemini 3.1 Flash Image)
-- **fal:** [`fal-ai/nano-banana-2/edit`](https://fal.ai/models/fal-ai/nano-banana-2/edit)
-- **Açıklama:** *"Google's Gemini 3.1 Flash Image architecture edits and transforms images... combining up to 14 reference images... at Flash-tier speed."*
-- **Hesap:** base **$0.08** (1K). Çözünürlük çarpanı: 2K = 1.5× = **$0.12** · 4K = 2× = **$0.16** · 0.5K = 0.75× = $0.06. Token yok.
-- **Maks çöz:** 4K · **Çoklu-ref:** 14 · **Sıra:** MH2 · M2 · AA5.
-- **Kuyum notu:** Hızlı + güçlü çoklu-referans (2–3 hedefimize uygun), Pro'dan ucuz. İyi denge.
-
-### 6) Seedream 4.5 (ByteDance)
-- **fal:** [`fal-ai/bytedance/seedream/v4.5/edit`](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit)
-- **Açıklama:** *"...Seedream 4.5 integrates image generation and image editing capabilities into a single, unified architecture."*
-- **Hesap:** **$0.04 düz**, çözünürlükten bağımsız → 1K=2K=4MP hepsi **$0.04**. Token yok.
-- **Maks çöz:** 4 MP (1920–4096 px/eksen) · **Çoklu-ref:** 10 · **Sıra:** MH8 · M9.
-- **Kuyum notu:** **En iyi değer-kalite + çoklu-referans (10).** Düz fiyat → 2K bedava. 2–3 referans hedefine ideal değer katmanı.
-
-### 7) Seedream 5.0 Lite (ByteDance)
-- **fal:** [`fal-ai/bytedance/seedream/v5/lite/edit`](https://fal.ai/models/fal-ai/bytedance/seedream/v5/lite/edit)
-- **Açıklama:** *"...fast, intelligent and high quality image editing suitable for creative advertising and real-world usecases."*
-- **Hesap:** **$0.035 düz.** Min 2560×1440 → her zaman ≥2K. Token yok.
-- **Maks çöz:** 3072² (9 MP) · **Çoklu-ref:** 10 · **Sıra:** MH13.
-- **Kuyum notu:** En ucuz "kaliteli" katman, yüksek çözünürlük. Hacim/draft.
-
-### 8) Reve (edit)
-- **fal:** [`fal-ai/reve/edit`](https://fal.ai/models/fal-ai/reve/edit) (doğru slug — `reve/fast/edit` gerçek 404'tür).
-- **Açıklama (fal explore listelemesi):** *"Reve's edit model lets you upload an existing image and [transform it via a text prompt]."*
-- **Hesap:** ~**$0.01/görsel** (web arama + fal listeleme). · **Sıra:** A9 · M7 · AA22 · MH23.
-- **Kuyum notu:** Şaşırtıcı ucuz + makul sıra → ucuz draft/varyant.
-  > ⚠️ fal model sayfası fiyatı **giriş/playground arkasında** gösteriyor; Playwright ile otomatik okunamadı.
-  > Slug ve açıklama fal explore'dan **doğrulandı**; **fiyat satın alma öncesi sayfadan teyit edilmeli.**
-
-### 9) Seedream 4 (ByteDance)
-- **fal:** [`fal-ai/bytedance/seedream/v4/edit`](https://fal.ai/models/fal-ai/bytedance/seedream/v4/edit) · **$0.03 düz** · çoklu-ref · MH15. Önceki nesil, ucuz.
-
-### 10) FLUX.2 Pro *(mevcut model)*
-- **fal:** [`fal-ai/flux-2-pro/edit`](https://fal.ai/models/fal-ai/flux-2-pro/edit)
-- **Açıklama:** *"Production-grade multi-reference editing... up to 9 reference images (9 MP total input)..."*
-- **Hesap:** **$0.03 ilk MP + $0.015/ek MP, girdi+çıktı birlikte, toplam yukarı yuvarlanır.** Girdi ~3 MP:
-  - **1K çıktı:** (1 + 3) = 4 MP → $0.03 + 3×$0.015 = **$0.075** ≈ $0.09 (yuvarlama payı).
-  - **2K çıktı:** (4 + 3) = 7 MP → $0.03 + 6×$0.015 = **$0.12**, 8'e yuvarlanırsa **$0.135**.
-  - (fal'ın *girdisiz* örnekleri: 1024²=$0.03, 1920×1080=$0.045 — bizim girdi-MP'miz üstüne biner.)
-- **Maks çöz:** ~4 MP · **Çoklu-ref:** 9 · **Sıra:** MH11.
-- **Kuyum notu:** Girdi-MP faturalandığı için **göründüğünden pahalı** + orta sıra. Sabit-fiyatlı üst modeller hem
-  kaliteli hem temiz → **değiştirilmesi öneriliyor.**
-
-### 11) FLUX.2 Max
-- **fal:** [`fal-ai/flux-2-max/edit`](https://fal.ai/models/fal-ai/flux-2-max/edit)
-- **Hesap:** **$0.07 ilk MP + $0.03/ek MP** (girdi dahil). Girdi ~3 MP: 1K (4 MP) → $0.07+3×$0.03=**$0.16**≈$0.19;
-  2K (7 MP) → $0.07+6×$0.03=**$0.25**≈$0.28. · **Sıra:** A22 · M16 · AA11 · MH10.
-- **Kuyum notu:** FLUX'un en yüksek fidelity'si ama **çok pahalı** + orta sıra → önerilmez.
-
-### 12) Qwen Image Edit 2511
-- **fal:** [`fal-ai/qwen-image-edit-2511`](https://fal.ai/models/fal-ai/qwen-image-edit-2511)
-- **Hesap:** **$0.03/MP** (sayfada girdi sayımı belirtilmemiş → çıktı-MP varsayıldı): 1K=1×$0.03=**$0.03** · 2K=4×$0.03=**$0.12** · 4K=8×$0.03=**$0.24**. · **Sıra:** MH19.
-- Varyant: [`...multiple-angles`](https://fal.ai/models/fal-ai/qwen-image-edit-2511-multiple-angles) — aynı sahne farklı açılardan (LoRA), niş.
-- **Kuyum notu:** Metin düzenleme güçlü; ürün identity ikincil.
-
-### 13) Grok Imagine edit (xAI)
-- **fal:** [`xai/grok-imagine-image/edit`](https://fal.ai/models/xai/grok-imagine-image/edit)
-- **Açıklama:** *"Edit images precisely with xAI's Grok Imagine model."*
-- **Hesap:** **$0.022 düz** ($0.02 çıktı + $0.002 girdi). **Maks 1K** → 2K/4K yok. · **Sıra:** MH5 · A4.
-- **Kuyum notu:** Ucuz + arenada şaşırtıcı yüksek; ama **sadece 1K** → e-ticaret 2K'yı karşılamaz. Sadece test.
-
-### 14) Luma Photon (modify)
-- **fal:** [`fal-ai/luma-photon/modify`](https://fal.ai/models/fal-ai/luma-photon/modify)
-- **Açıklama:** *"...most creative, personalizable, and intelligent visual models..."*
-- **Hesap:** **$0.019/MP** (çıktı): 1K=**$0.02** · 2K=4×$0.019=**$0.076** · 4K=8×$0.019=**$0.152**.
-- **Sıra:** **A11 · M8 · AA8** — bunlar arenalarda sıralı **Luma UNI 1 (Max)** içindir; **Photon modify** ayrı sıralı değildir. (Photon modify fiyatı [$0.019/MP] WebFetch'te 200 ile teyitli; UNI 1'in ayrı fal fiyatı doğrulanmadı.)
-- **Kuyum notu:** Yaratıcı/ucuz; kuyum sadakati kanıtlanmamış.
-
-### 15) FLUX.1 Kontext Pro
-- **fal:** [`fal-ai/flux-pro/kontext`](https://fal.ai/models/fal-ai/flux-pro/kontext)
-- **Açıklama:** *"...targeted, local edits and complex transformations of entire scenes."* (12B.)
-- **Hesap:** **$0.04 düz/görsel.** · **Sıra:** **MH35** (arenada düşük). fal editör rehberi (sıralama değil) onu yalnızca "en iyi karakter tutarlılığı" diye niş güçle anar.
-- **Kuyum notu:** Arena = genel edit kalitesi düşük; editör notu = kimlik korumada iyi. Düşük çözünürlük → ana üretici değil, kimlik-kritik nokta-edit için yedek.
-
-### 16) Nano Banana (orijinal, Gemini 2.5 Flash)
-- **fal:** [`fal-ai/nano-banana/edit`](https://fal.ai/models/fal-ai/nano-banana/edit) · **$0.039 düz** · MH9. Eski nesil; yeni sürümler daha iyi.
-
-### Uygun olmayanlar
-- **Recraft V4** — fal'da **sadece text-to-image** ([link](https://fal.ai/models/fal-ai/recraft/v4/text-to-image)), edit endpoint yok → referans alamaz.
-- **Saf t2i modeller (FLUX.1 Krea, Imagen…)** — referans almaz.
+- **GPT Image 2** — çözünürlük×kalite tablosu + token. **Medium:** 2K $0.068 + token ~$0.01 ≈ **$0.078.** **High:**
+  2K $0.234. Token = girdi görsel ($8/1M ≈ $0.009) + prompt (~$0.001). Arena medium'u, AA high'ı ölçer.
+- **GPT Image 1.5** — maks ~1536 px (native 2K yok). 1536: med $0.05 / high $0.20. 1024: med $0.034. + token ~$0.01.
+- **FLUX.2 Pro** — $0.03 ilk MP + $0.015/ek MP (girdi+çıktı toplam). Girdi ~3 MP: 2K çıktı (4+3=7 MP) ≈ **$0.135.**
+- **FLUX.2 Max** — $0.07 ilk MP + $0.03/ek MP. 2K (7 MP) ≈ **$0.28.**
+- **Hunyuan 3.0 Instruct** — $0.09/MP. 2K (4 MP) = **$0.36** (girdi MP'si ayrıca binebilir — doğrulanmalı).
+- **Qwen 2511** — $0.03/MP (çıktı). 2K = **$0.12.**
+- **Luma Photon** — $0.019/MP. 2K = **$0.076.**
 
 ---
 
-## Bölüm 7 — Öneri (e-ticaret + Instagram, kalite öncelikli, 2K master)
+## 7. Öneri & A/B Planı
 
-**1) İlk denenecek hero:** **Nano Banana Pro** — 2K **$0.15** (token yok). Gerekçe *credible*: dört arenada da top-3
-(mevcut FLUX.2 Pro hepsinde altında) + düz/token-suz fiyat. Mücevher kalite üstünlüğü **iddia edilmiyor → A/B doğrular.**
+### Sosyal hacim katmanı (single-ref, ucuz, ≤1080 px)
+1. **MAI-Image-2.5** — A2+AA3, en ucuz (~$0.05). ~1 MP tavanı sosyalde önemsiz.
+2. **GPT Image 2 (medium)** — arena single+multi #1, NB2'den ucuz (~$0.078). Çekince: GPT renk-sapması riski (A/B'de gör).
+3. **Nano Banana 2** — biraz pahalı ($0.12) ama düz fiyat + renk-sapması yok + native 2K → "tek modelle iki katman" istersen.
 
-> **"GPT Image 2 hem arenada daha yüksek hem ucuz — neden o değil?"** (haklı soru, dürüst cevap):
-> - **(a) Arenadaki üstünlük ile ucuz fiyat aynı tier değil — elma-armut.** Arenalar GPT'nin **high** tier'ını sıralar
->   (◆ dipnotu, AA'da "GPT Image 2 **(high)**" Elo 1259). "GPT ucuz" rakamı (2K-med ≈ $0.078) ise **medium**'dur. Arenanın
->   ödüllendirdiği high tier'da 2K ≈ **$0.234 > Nano Banana Pro $0.15** → GPT o tier'da **daha pahalı.** Bu *credible* bir
->   argüman (fal + Artificial Analysis verisi).
-> - **(b) Mücevhere özel "şu daha iyi" diyebileceğimiz güvenilir kaynak YOK.** Arenalar *genel* edit kalitesini ölçer,
->   mücevher materyal/kimlik sadakatini değil. Satıcı blogları (apiyi) ve üretici sayfaları (DeepMind) **kanıt sayılmaz**.
->   Yani GPT Image 2 ile Nano Banana Pro arasındaki mücevher farkı **bilinmiyor.**
-> - **Sonuç:** İkisi **eş-lider**, fark *credible kaynakla* belirsiz → **gerçek karar A/B.** Pro'yu ilk denenecek hero
->   yapan tek şey: dört arenada da tutarlı top-3 + düz/token-suz fiyat (yani **kalite değil, tutarlılık + operasyon**).
->   GPT Image 2 (önce ucuz medium ile) tam dengi rakip. Kazananı **senin ürünlerin** seçer.
+### Dergi/vitrin katmanı (2K+, kimlik sadakati, maliyet ikincil)
+- **Eş-lider A/B: Nano Banana 2 ↔ Nano Banana Pro** — AA'da eşit, multi'de NB2 önde; NB2 ucuz → NB2 başla, Pro'yu yan-yana test et.
+- **En yüksek kalite rakibi: GPT Image 2 (high)** — AA #2, 2K $0.234 (dergide maliyet ikincil).
+- **MAI-2.5 dergi için şimdilik değil** — ~1 MP tavanı 2K'yı karşılamaz; fal'da 2K teyit edilirse aday olur.
 
-**2) Zorunlu A/B rakipleri:** **GPT Image 2** (arenada **#1**, detay-sayfası/yazıda üstün; önce medium ile test) ·
-**GPT Image 1.5** (iki listede #1, çok ucuz, ama maks 1536) · **MAI-Image-2.5** (single #2, ~$0.05).
+### Yan roller
+- **Toplu varyant/draft:** Seedream 4.5 ($0.04, 10 ref) → sahneyi ucuza dene, kazananı NB2 ile yeniden üret.
+- **Deneysel hedefli kompozisyon:** Kling Image O1 ($0.028, `@Image` söz dizimi).
+- **Kaçın:** FLUX.2 Pro/Max, Hunyuan (pahalı), Kontext (sıra düşük), Grok/Qwen/Luma (1K / niş).
 
-**3) Değer + çoklu-referans:** **Seedream 4.5** ($0.04 düz, 4 MP, 10 referans) → 2–3 referans hedefine en uygun. Alternatif **Nano Banana 2**.
-
-**4) En ucuz draft/hacim:** **Seedream 5.0 Lite** ($0.035) / **Reve** ($0.01).
-
-**Kaçın:** FLUX.2 Max (pahalı, orta), Kontext (oylama düşük), Grok/Luma/Qwen (kuyum ikincil / 1K), Recraft (t2i).
-
-**İlk adım — kendi ürününle kanıtla:** 8–10 zorlu örnekle (çok taşlı yüzük, baget+yuvarlak kolye, parlak beyaz altın
-bilezik) **Nano Banana Pro vs GPT Image 2 (medium) vs GPT Image 1.5 vs Seedream 4.5** karşılaştır. Bu doküman adayları
-kanıtla daraltır; kazananı **senin ürünlerin** seçer.
+### İlk adım — kendi ürününle kanıtla
+8–10 zorlu örnekle (çok taşlı yüzük, baget+yuvarlak kolye, parlak beyaz altın bilezik) iki A/B:
+- **Sosyal:** MAI-2.5 vs GPT Image 2 (medium) vs Nano Banana 2 — 1 ref, ≤1080 px.
+- **Dergi:** Nano Banana 2 vs Nano Banana Pro vs GPT Image 2 (high) — 2K çıktı.
+- Her testte §2'nin **koruma cümlesini** prompt'a ekle ve yansıma↔kimlik dengesini göz at.
 
 ---
 
-## Bölüm 8 — Yardımcı Araçlar (üretici değil)
+## 8. Yardımcı Araçlar (üretici değil)
 
-**Arka plan silme:** [`fal-ai/birefnet/v2`](https://fal.ai/models/fal-ai/birefnet/v2) (mevcut) ·
-[`sam-3/image`](https://fal.ai/models/fal-ai/sam-3/image) (promptlu segmentasyon).
-
-**Upscale (baskı gerekince 2K → 4K):**
-- [`fal-ai/seedvr/upscale/image`](https://fal.ai/models/fal-ai/seedvr/upscale/image) — **$0.001/MP** (çok ucuz). *"Use SeedVR2 to upscale your images."*
-- [`fal-ai/topaz/upscale/image`](https://fal.ai/models/fal-ai/topaz/upscale/image) — $0.08 (24 MP'a kadar) → $1.36 (512 MP). En yüksek kalite.
-
-> **Strateji:** 2K üret (ucuz, çok model) → yalnızca baskı gerekirse SeedVR2/Topaz ile 4K. Çoğu görsel web/IG → toplam maliyet en düşük.
+- **Arka plan silme:** [`fal-ai/birefnet/v2`](https://fal.ai/models/fal-ai/birefnet/v2) (mevcut) · [`fal-ai/sam-3/image`](https://fal.ai/models/fal-ai/sam-3/image) (promptlu segmentasyon).
+- **Upscale (2K→4K, baskı gerekince):** [`fal-ai/seedvr/upscale/image`](https://fal.ai/models/fal-ai/seedvr/upscale/image) ($0.001/MP, çok ucuz) · [`fal-ai/topaz/upscale/image`](https://fal.ai/models/fal-ai/topaz/upscale/image) (en yüksek kalite).
+- **Strateji:** 2K üret → yalnız baskı gerekirse upscale. Çoğu görsel web/IG → toplam maliyet en düşük.
+- **Uygun olmayanlar:** Recraft V4 + saf t2i (FLUX.1 Krea, Imagen) — referans almaz.
 
 ---
 
-## Bölüm 9 — Kaynaklar
+## 9. Ek
 
-**Bağımsız sıralama:**
-- arena.ai — Single-Image Edit: https://arena.ai/leaderboard/image-edit
-- arena.ai — Multi-Image Edit: https://arena.ai/leaderboard/image-edit/multi-image-edit
-- Artificial Analysis — Image Editing Arena: https://artificialanalysis.ai/image/leaderboard/editing
-- Magic Hour — Image Editing Leaderboard (konsensüs): https://magichour.ai/model-leaderboard/image-editing
+### Kavram Sözlüğü
+- **Fidelity (sadakat):** AI çıktısının **yüklediğin gerçek ürüne ne kadar bağlı kaldığı.** Yüksek = aynı ürün; düşük = "benzer ama farklı" ürün (müşteri farklı ürün gelince iade eder — FormaNova'da %21'lik hata). Bizim koruduğumuz: taş düzeni/sayısı, metal tonu, form.
+- **Inpainting (içe-boyama):** AI'a maske çizip "şu bölgeyi üret, gerisine dokunma" demek. Ürünü maskelemezsin → pikselleri kalır; arka planı maskelersin.
+- **Compositing (montaj):** Kesilmiş ürün PNG'sini ayrı üretilmiş arka planın üstüne **yapıştırma** (katman). Ürün hiç değişmez; ışık uyuşmazsa yapay durabilir.
+- **Reference-guided edit (bizimki):** Ürünü referans + prompt verip modele **tüm görseli yeniden render** ettirme. Ürün de değişir → yansıma alır ama kimlik kayabilir (§2).
+- **Ground truth:** Korunması gereken asıl veri = yüklenen ürün fotoğrafı.
+- **ControlNet:** AI'a "şu kenar/şekil haritasına sadık kal" diye ek kılavuz veren teknik (ileri seviye).
+- **Ölçek girdisi:** Ürünün gerçek dünya ölçüsünü (ör. "yüzük 18 mm") modele **sayı olarak** verme. **Neden gerekli:** arka plan silme yalnız *piksel sınırını* bulur, gerçek mm'yi bilmez (yakın 10mm ile uzak 30mm fotoğrafta aynı görünür).
+- **Multi-angle:** Aynı ürünü birden çok açıdan verme → görmediği yüzü "uydurma"yı azaltır.
+- **MP / 1K-2K-4K:** Megapiksel = (en×boy)/1M. 1K≈1024px (~1 MP), 2K≈2048px (~4 MP), 4K≈4096px (~8 MP).
 
-**Editöryel / teknik açıklama (destekleyici, benchmark değil):**
-- fal — *10 Best Image Editing Tools & Models in 2026*: https://fal.ai/learn/tools/ai-image-editing-tools
-- GPT Image 2 edit mimarisi & renk-sapması (tek-pas vs çok-tur): https://help.apiyi.com/en/gpt-image-2-ai-image-edit-implementation-principle-en.html · https://10b.ai/blog/how-to-use-gpt-image-2-for-image-editing
-- GPT `quality` medium↔high (rendering fidelity, çözünürlük değil) + arena high-tier teyidi: https://community.openai.com/t/gpt-image-1-quality-parameter/1246424 · https://artificialanalysis.ai/image/models/gpt-image-2
+### Kaynaklar
+- **Sıralama:** [arena.ai single](https://arena.ai/leaderboard/image-edit) · [arena.ai multi](https://arena.ai/leaderboard/image-edit/multi-image-edit) · [Artificial Analysis](https://artificialanalysis.ai/image/leaderboard/editing)
+- **Kuyum yaklaşımı/hata haritası:** [FormaNova benchmark](https://formanova.ai/blog/2026-06-13-ai-jewelry-photography-benchmark/) · [Claid](https://claid.ai/blog/article/ai-product-photo-tools)
+- **Destekleyici (benchmark değil):** [fal learn](https://fal.ai/learn/tools/ai-image-editing-tools) · GPT renk-sapması [apiyi](https://help.apiyi.com/en/gpt-image-2-ai-image-edit-implementation-principle-en.html)
 
-**Tarafsız platform editoryeli (okunur, destekleyici — sıralama değil):**
-- fal.ai learn — *AI Image Editing Tools* (sırasız "Best for…"; Seedream 4.5→ürün kompoziti, Kontext→karakter tutarlılığı, Nano Banana Pro→karmaşık çok-öğeli kompozisyon): https://fal.ai/learn/tools/ai-image-editing-tools
-- Replicate blog (tarafsız platform editoryeli): https://replicate.com/blog/
+### Bakım Kuralları (bu doküman nasıl güncellenir)
+- **Sıra otoritesi = bağımsız arenalar** (A/M/AA). fal sayfası = fiyat/spec gerçeği. Üretici/satıcı blogları (DeepMind, apiyi) tek başına kanıt değil.
+- **Her fal linki açılıp 200 teyit edilir** (fal her şeyi `fal-ai/...` altında namespace'ler — tahmini URL yazma).
+- **Her fiyat canlı fal sayfasından, KuyumSmart I/O ölçüsünde** yazılır; eski dokümandan/hafızadan rakam kopyalanmaz.
+- **Ne zaman güncellenir:** yeni model · fal fiyat değişimi · arena sıra kayması · KuyumSmart kullanım profili değişimi.
 
-> **Güven derecesi (yasak değil, ihtiyat) — §0 hiyerarşisinin özeti:**
-> ① bağımsız arenalar = sıra · ② fal sayfası = fiyat/spec · ③ **tarafsız platform yazıları (fal learn, Replicate) =
-> okunur destekleyici** · ④ üreticinin kendi sayfası (DeepMind/OpenAI tanıtımı) + satıcı/SEO blogları (apiyi) = ihtiyatlı,
-> çapraz-doğrulanmadan taçlandırma yok. Hiçbiri **mücevher kör-testi** değil → mücevher-spesifik kazanan = **senin A/B'in.**
-
-**fal.ai model sayfaları:** §5/§6'da her satırda link, 2026-06-14'te açılıp 200 teyitli. **İstisna — Reve:** fal
-model sayfası fiyatı giriş/playground arkasında gösterdiğinden Playwright ile dahi okunamadı; doğru slug
-(`fal-ai/reve/edit`) + açıklama fal explore'dan doğrulandı, **fiyat (~$0.01) satın alma öncesi sayfadan teyit edilmeli.**
-AA sıralaması 64 modelle Playwright ile tam çekildi.
-
----
-
-## Bölüm 10 — İlgili Dokümanlar
-- AI Studio sistem referansı: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md) (§7 Görsel Sağlayıcı)
-- Görsel pipeline / boyutlar: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
+### İlgili Dokümanlar
+- [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md) (§7 Görsel Sağlayıcı) · [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
