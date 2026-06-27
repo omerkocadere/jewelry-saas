@@ -44,7 +44,7 @@ jobs:
         run: dotnet publish Api/Api.csproj -c Release -o "../publish"
 
       - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: api-publish
           path: src/publish
@@ -58,13 +58,13 @@ jobs:
 
     steps:
       - name: Download artifact from build job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: api-publish
           path: publish
 
       - name: Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_615759B166884722A725F7E88E2FCDEC }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_D5A33C6A168E45E68FD5F0DAF9DFF36F }}
