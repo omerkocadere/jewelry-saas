@@ -196,9 +196,11 @@
         }
 
         <!-- Free-text creative direction -->
-        <label class="text-surface-700 mt-4 mb-1 block text-sm font-medium" for="aiStudioDirection">{{
-          t('aiStudio.direction.label')
-        }}</label>
+        <label
+          class="text-surface-700 mt-4 mb-1 block text-sm font-medium"
+          for="aiStudioDirection"
+          >{{ t('aiStudio.direction.label') }}</label
+        >
         <textarea
           pTextarea
           id="aiStudioDirection"
@@ -246,7 +248,7 @@
         icon="pi pi-sparkles"
         styleClass="mt-4 w-full"
         [disabled]="!canGenerate()"
-        [loading]="store.isSubmitting() || store.isPolling()"
+        [loading]="store.busy()"
         (onClick)="generate()"
       />
     </p-card>
@@ -257,15 +259,40 @@
     <p-card>
       <h3 class="text-surface-800 mb-3 font-semibold">{{ t('aiStudio.step.result') }}</h3>
 
-      @if (store.job(); as job) {
-        @if (store.isPolling()) {
-          <div class="py-4">
-            <div class="text-surface-700 mb-2 text-sm font-medium">
+      @if (store.pollLost()) {
+        <!-- Connection lost while polling: the render runs server-side and may have completed — point the
+             user to the library to find it rather than implying it failed or letting them re-submit. -->
+        <p-message severity="warn" styleClass="w-full">{{
+          t('aiStudio.connectionLost')
+        }}</p-message>
+        <div class="mt-3 flex gap-2">
+          <p-button
+            [label]="t('aiStudio.library.link')"
+            icon="pi pi-images"
+            routerLink="/ai-studio/library"
+          />
+          <p-button
+            [label]="t('aiStudio.startOver')"
+            icon="pi pi-refresh"
+            [text]="true"
+            (onClick)="startOver()"
+          />
+        </div>
+      } @else if (store.busy()) {
+        <!-- In progress — shown from the moment the job is queued (job may still be null during the initial
+             poll delay) through every backend step, so the generate button never re-enables mid-render. -->
+        <div class="py-4">
+          <div class="text-surface-700 mb-2 text-sm font-medium">
+            @if (store.job(); as job) {
               {{ t('aiStudio.status.' + job.status) }}
-            </div>
-            <p-progressbar mode="indeterminate" [style]="{ height: '6px' }" />
+            } @else {
+              {{ t('aiStudio.status.Queued') }}
+            }
           </div>
-        } @else if (store.isFailed()) {
+          <p-progressbar mode="indeterminate" [style]="{ height: '6px' }" />
+        </div>
+      } @else if (store.job(); as job) {
+        @if (job.status === 'Failed') {
           <p-message severity="error" styleClass="w-full">
             {{ job.failureReason || t('aiStudio.renderFailed') }}
           </p-message>
@@ -276,7 +303,7 @@
             styleClass="mt-3"
             (onClick)="startOver()"
           />
-        } @else if (store.isCompleted()) {
+        } @else if (job.status === 'Completed') {
           <div class="grid grid-cols-2 gap-3">
             @for (asset of job.assets; track asset.variationNumber) {
               <div class="border-surface-200 overflow-hidden rounded-lg border">

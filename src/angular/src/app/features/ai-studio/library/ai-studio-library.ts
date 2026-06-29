@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   AiStudioClient,
   AiStudioExportFormat,
@@ -67,6 +67,7 @@ const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
 export class AiStudioLibrary {
   private readonly client = inject(AiStudioClient);
   private readonly products = inject(ProductsClient);
+  private readonly router = inject(Router);
   private readonly core = inject(CoreContext);
   protected readonly t = injectT();
 
@@ -76,6 +77,17 @@ export class AiStudioLibrary {
 
   private readonly activeAsset = signal<AiStudioLibraryItemDto | null>(null);
   protected readonly downloadMenu = viewChild.required<Menu>('downloadMenu');
+
+  /** When true, the gallery shows only starred variations (server-side filter). */
+  protected readonly favoritesOnly = signal(false);
+
+  /**
+   * Optimistic star state keyed by asset id. TableState owns an immutable accumulated list with no per-item
+   * patch API, and mutating a DTO in place wouldn't trigger change detection (zoneless). So the star reads
+   * `override ?? asset.isFavorite`: the toggle flips the override instantly (no reload, no scroll jump), and the
+   * override stays consistent with the server value on the next fetch.
+   */
+  private readonly favoriteOverrides = signal(new Map<number, boolean>());
 
   /** Initial page is still loading and nothing has been accumulated yet → show the skeleton grid. */
   protected readonly initialLoading = computed(
@@ -110,7 +122,47 @@ export class AiStudioLibrary {
     // presetId (first arg) is unused here — the library lists every variation, unfiltered.
     this.library
       .withPageSize(PAGE_SIZE)
-      .connectSource((args) => this.client.getLibrary(undefined, ...args));
+      // favoritesOnly is read at fetch time; toggling it calls reload() to re-query from page 1. presetId is
+      // unused here (the library lists every variation); the trailing args are [page, pageSize, orderBy, search].
+      .connectSource((args) => this.client.getLibrary(this.favoritesOnly(), undefined, ...args));
+  }
+
+  /** Effective star state for a tile — the optimistic override wins over the last-fetched server value. */
+  protected isFavorite(asset: AiStudioLibraryItemDto): boolean {
+    return this.favoriteOverrides().get(asset.id) ?? asset.isFavorite;
+  }
+
+  /** "Generate in this style": open the create page reproducing this asset's recipe on a new product upload.
+   * The id rides in the URL (survives refresh); the thumbnail rides in navigation state (best-effort banner). */
+  protected useStyle(asset: AiStudioLibraryItemDto): void {
+    this.router.navigate(['/ai-studio'], {
+      queryParams: { recipeFrom: asset.id },
+      state: { recipeThumb: asset.url },
+    });
+  }
+
+  /** Star/unstar a variation. Optimistic (instant), reverts on error; drops the tile if it leaves the filter. */
+  protected toggleFavorite(asset: AiStudioLibraryItemDto): void {
+    const next = !this.isFavorite(asset);
+    this.setOverride(asset.id, next);
+    this.client.setAssetFavorite(asset.id, next).subscribe({
+      // Unstarring while the favorites-only filter is active removes the item from the result set — reload so
+      // the tile actually drops out (rather than lingering unstarred until the next manual refresh).
+      next: () => {
+        if (this.favoritesOnly() && !next) this.library.reload();
+      },
+      error: () => this.setOverride(asset.id, !next), // revert; the global interceptor shows the error toast
+    });
+  }
+
+  /** Toggle the favorites-only filter and re-query from page 1 (connectSource reads the signal at fetch time). */
+  protected toggleFavoritesFilter(): void {
+    this.favoritesOnly.update((v) => !v);
+    this.library.reload();
+  }
+
+  private setOverride(id: number, value: boolean): void {
+    this.favoriteOverrides.update((m) => new Map(m).set(id, value));
   }
 
   protected readonly downloadItems = computed<MenuItem[]>(() => {
@@ -154,10 +206,31 @@ export class AiStudioLibrary {
     // getProducts has many optional filters; only paging + searchTerm are relevant here.
     this.products
       .getProducts(
-        undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-        undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-        undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-        1, MAX_SUGGESTIONS, undefined, query,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        1,
+        MAX_SUGGESTIONS,
+        undefined,
+        query,
       )
       .subscribe({ next: (result) => this.productSuggestions.set(result.items ?? []) });
   }

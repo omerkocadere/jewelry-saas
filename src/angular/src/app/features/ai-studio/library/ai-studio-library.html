@@ -3,6 +3,14 @@
        identical to product-list and every other feature page. -->
   <app-page-header [title]="t('aiStudio.library.title')" [subtitle]="subtitle()">
     <ng-template #actions>
+      <p-button
+        [icon]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"
+        [label]="t('aiStudio.library.favoritesOnly')"
+        severity="warn"
+        [outlined]="!favoritesOnly()"
+        [attr.aria-pressed]="favoritesOnly()"
+        (onClick)="toggleFavoritesFilter()"
+      />
       <a routerLink="/ai-studio">
         <p-button icon="pi pi-arrow-left" [label]="t('aiStudio.backToCreate')" />
       </a>
@@ -30,10 +38,22 @@
         >
           <i class="pi pi-images text-3xl text-surface-400"></i>
         </div>
-        <p class="max-w-sm text-sm text-surface-500 mb-5">{{ t('aiStudio.library.empty') }}</p>
-        <a routerLink="/ai-studio">
-          <p-button [label]="t('aiStudio.generate')" icon="pi pi-sparkles" />
-        </a>
+        @if (favoritesOnly()) {
+          <p class="max-w-sm text-sm text-surface-500 mb-5">
+            {{ t('aiStudio.library.noFavorites') }}
+          </p>
+          <p-button
+            [label]="t('aiStudio.library.showAll')"
+            icon="pi pi-star"
+            [outlined]="true"
+            (onClick)="toggleFavoritesFilter()"
+          />
+        } @else {
+          <p class="max-w-sm text-sm text-surface-500 mb-5">{{ t('aiStudio.library.empty') }}</p>
+          <a routerLink="/ai-studio">
+            <p-button [label]="t('aiStudio.generate')" icon="pi pi-sparkles" />
+          </a>
+        }
       </div>
     </p-card>
   } @else {
@@ -57,6 +77,27 @@
               class="absolute inset-0"
               imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             />
+
+            <!-- Favorite star overlay (top-right). Sits above the zoom image (sibling, z-10) so a click stars
+                 the tile rather than opening the preview. Always visible so the state is readable at a glance. -->
+            <button
+              type="button"
+              (click)="toggleFavorite(asset)"
+              [attr.aria-pressed]="isFavorite(asset)"
+              [attr.aria-label]="
+                isFavorite(asset)
+                  ? t('aiStudio.library.unfavorite')
+                  : t('aiStudio.library.favorite')
+              "
+              [pTooltip]="
+                isFavorite(asset)
+                  ? t('aiStudio.library.unfavorite')
+                  : t('aiStudio.library.favorite')
+              "
+              class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              <i [class]="isFavorite(asset) ? 'pi pi-star-fill text-yellow-300' : 'pi pi-star'"></i>
+            </button>
           </div>
 
           <!-- Action Row: download (with size menu), link-to-product, delete -->
@@ -69,6 +110,15 @@
               (onClick)="openDownloadMenu($event, asset)"
             />
             <div class="flex items-center gap-1">
+              <p-button
+                icon="pi pi-sparkles"
+                severity="secondary"
+                size="small"
+                [text]="true"
+                [rounded]="true"
+                [pTooltip]="t('aiStudio.library.useStyle')"
+                (onClick)="useStyle(asset)"
+              />
               <p-button
                 icon="pi pi-link"
                 severity="secondary"

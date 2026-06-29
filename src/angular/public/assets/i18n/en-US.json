@@ -96,6 +96,7 @@
   "aiStudio.status.Completed": "Completed",
   "aiStudio.status.Failed": "Failed",
   "aiStudio.renderFailed": "Render failed. Your credits were refunded.",
+  "aiStudio.connectionLost": "Connection lost and we couldn't track the job. The render may have completed on the server — please check your library.",
   "aiStudio.startOver": "Start over",
   "aiStudio.variation": "Variation {{index}}",
   "aiStudio.download": "Download",

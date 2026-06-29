@@ -177,8 +177,10 @@ export class AiStudio {
       this.creditCost() > 0 &&
       this.hasEnoughCredits() &&
       !this.processing() &&
-      !this.store.isSubmitting() &&
-      !this.store.isPolling(),
+      !this.store.busy() &&
+      // While a lost-poll state is shown, force "start over" rather than a re-submit (the prior render may
+      // have succeeded server-side — a blind re-submit would double-charge).
+      !this.store.pollLost(),
   );
 
   constructor() {
@@ -239,7 +241,7 @@ export class AiStudio {
 
     const advanced = this.isAdvanced();
     const direction = this.userDirection().trim();
-    // submit() owns the full lifecycle (isSubmitting flag + polling chain) — no wiring needed here.
+    // submit() owns the full lifecycle (busy flag + polling chain) — no wiring needed here.
     // Advanced-only levers are omitted in one-click so the composer uses its balanced defaults (Auto framing).
     this.store
       .submit({

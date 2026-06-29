@@ -96,6 +96,7 @@
   "aiStudio.status.Completed": "Abgeschlossen",
   "aiStudio.status.Failed": "Fehlgeschlagen",
   "aiStudio.renderFailed": "Rendern fehlgeschlagen. Ihr Guthaben wurde erstattet.",
+  "aiStudio.connectionLost": "Verbindung verloren, der Auftragsstatus konnte nicht verfolgt werden. Das Rendern wurde möglicherweise serverseitig abgeschlossen — bitte überprüfen Sie Ihre Bibliothek.",
   "aiStudio.startOver": "Neu starten",
   "aiStudio.variation": "Variante {{index}}",
   "aiStudio.download": "Herunterladen",

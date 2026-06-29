@@ -1,5 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
-import { AiStudioPresetDto } from '@core/api/api-client';
+import { AiStudioChannel, AiStudioPresetDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { Card } from 'primeng/card';
 import { TabsModule } from 'primeng/tabs';
@@ -8,7 +8,9 @@ import type { PresetGroupView } from '../ai-studio.store';
 /**
  * Presentational, grouped preset selector. Groups are shown as p-tabs; presets as p-card tiles.
  * DisplayName and Description arrive pre-localized from the backend (ILocalizer resolves per Accept-Language).
- * The selected preset id is a two-way `model`. Purely visual — the host owns the data.
+ * The selected preset id is a two-way `model`. When a `selectedChannel` is set, presets designed for that
+ * channel get a "Recommended" badge so the jeweler can spot the best fit at a glance. Purely visual — the host
+ * owns the data.
  */
 @Component({
   selector: 'app-preset-picker',
@@ -18,11 +20,19 @@ import type { PresetGroupView } from '../ai-studio.store';
 export class PresetPicker {
   readonly groups = input.required<PresetGroupView[]>();
   readonly selectedId = model<number | null>(null);
+  /** When set, presets recommending this channel are badged. Null → no recommendation bias. */
+  readonly selectedChannel = input<AiStudioChannel | null>(null);
   protected readonly t = injectT();
   protected readonly activeTab = computed(() => this.groups()[0]?.category ?? null);
 
   protected select(preset: AiStudioPresetDto): void {
     this.selectedId.set(preset.id);
+  }
+
+  /** True when a channel is chosen and this preset lists it among its recommended channels. */
+  protected isRecommended(preset: AiStudioPresetDto): boolean {
+    const channel = this.selectedChannel();
+    return channel != null && preset.recommendedChannels.includes(channel);
   }
 
   protected wrapperClass(preset: AiStudioPresetDto): string {

@@ -1,0 +1,25 @@
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+  @for (channel of channels(); track channel.channel) {
+    <button type="button" (click)="select(channel)" [class]="wrapperClass(channel)">
+      <div class="flex items-center gap-3 p-3">
+        <!-- Proportional aspect preview (normalized to a 32px-tall frame). -->
+        <div class="flex h-8 w-11 shrink-0 items-center justify-center">
+          <div
+            class="bg-surface-300 rounded-sm"
+            [style.height.px]="32"
+            [style.width.px]="previewWidth(channel)"
+          ></div>
+        </div>
+        <div class="min-w-0">
+          <span class="text-surface-900 block truncate text-sm font-medium">{{
+            t('aiStudio.channel.' + channel.channel)
+          }}</span>
+          <span class="text-surface-500 block text-xs">
+            {{ aspectLabel(channel) }} ·
+            {{ t('aiStudio.channelCost', { cost: channel.creditCost }) }}
+          </span>
+        </div>
+      </div>
+    </button>
+  }
+</div>

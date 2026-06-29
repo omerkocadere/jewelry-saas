@@ -128,6 +128,49 @@ Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli.
 
 ## 4. S2 — Render Hattı Çekirdeği
 
+### Uçtan uca akış (submit → render → kredi)
+
+Kullanıcı "Üret"e bastığı andan görselin hazır olmasına kadar üç eşzamanlı katman çalışır: tarayıcı (submit + poll), senkron `createJob` (ön-kontrol + kuyruğa atma) ve arka planda Hangfire render hattı (asıl iş + **kredi tüketimi**).
+
+> **Kredi ne zaman düşer?** Submit anında **DEĞİL.** `createJob` yalnızca bakiye **ön-kontrolü** yapar (yetmezse iş hiç başlamaz, 0 kredi gider). Asıl tüketim (`ConsumeAsync`) arka planda, **arka plan silme'den sonra, render'dan hemen önce** olur. Render herhangi bir adımda patlarsa kredi **iade** edilir (`RefundConsumedAsync`). Export/resize **0 kredi**.
+
+```
+                          KULLANICI "ÜRET"e BASAR
+                                   │
+  TARAYICI (frontend)              ▼
+   generate() → store.submit()
+     ├─ eski poll'ü durdur · job=null · pollLost=false · isSubmitting=true
+     └─ POST /api/ai-studio/jobs (görsel + ayarlar)
+                                   │ HTTP
+                                   ▼
+  BACKEND — createJob (SENKRON, hemen döner)
+     1. Modül açık mı? (AiStudio flag)
+     2. Preset geçerli mi? (recipe-reuse'da kaynaktan türetilir)
+     3. ★ BAKİYE ÖN-KONTROL ★  maliyet = varyasyon × kanal_kredisi
+          bakiye < maliyet → 'InsufficientBalance' (iş başlamaz)
+          ❗ KREDİ DÜŞMEZ — sadece "yeter mi?" diye bakılır
+     4. İşi 'AwaitingSource' kaydet → id al
+     5. Görseli S3'e yükle (doğrula + WebP) · 6. 'Queued' yap
+     7. Hangfire'a kuyruğa at ───────────────┐
+        return jobId ─────────┐               │
+                              │               │
+        ┌─────────────────────┘               └──────────────────┐
+        ▼ (tarayıcı)                                               ▼ (sunucu, ARKA PLAN)
+  startPolling(jobId)                              HANGFIRE — RunAsync → RenderAsync
+   her 2sn (3sn gecikmeyle): getJob(jobId)          0. Plan kur (composer → N prompt)
+   "bitti mi?" → durumu izler                       1. Validating: presigned URL
+     Validating ◄───────────────────────────────── 2. Arka plan sil (RemoveBackground)
+     RemovingBackground ◄──────────────────────────
+     Rendering ◄──────────────────────────────────  3. ★★★ KREDİ DÜŞER ★★★ ConsumeAsync
+     Completed ✅ / Failed ✗ ◄─────────────────────     → StartRendering
+   terminal görünce → bakiye yeniden yüklenir       4. Görselleri üret (fal.ai) + asset kaydet
+   (ekrandaki kredi güncellenir)                    5. Complete ✅
+                                                     ✗ herhangi adımda hata → Fail
+                                                        → kredi İADE (refund) + S3 temizliği
+```
+
+**Poll kopması ≠ render başarısız:** render arka planda tarayıcıdan bağımsız sürer. `getJob` poll'ü kalıcı koparsa (`pollLost`) UI "bağlantı koptu, kütüphaneni kontrol et" durumunu gösterir — render sunucuda yine de bitip kütüphaneye düşebilir; kullanıcı çift-tahsilatlı yeniden gönderime itilmez ([ai-studio.store.ts](../src/angular/src/app/features/ai-studio/ai-studio.store.ts)).
+
 ### Job yaşam döngüsü — `AiStudioJobStatus` ([AiStudioJobStatus.cs](../src/backend/Domain/AiStudio/Studio/AiStudioJobStatus.cs))
 
 İleri-yönlü (forward-only); geçişler `AiStudioJob` üzerindeki korumalı metotlarla yapılır.

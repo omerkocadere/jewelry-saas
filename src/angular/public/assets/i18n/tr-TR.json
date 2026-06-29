@@ -96,6 +96,7 @@
   "aiStudio.status.Completed": "Tamamlandı",
   "aiStudio.status.Failed": "Başarısız",
   "aiStudio.renderFailed": "Üretim başarısız oldu. Krediler iade edildi.",
+  "aiStudio.connectionLost": "Bağlantı koptu ve işin durumu takip edilemedi. Üretim sunucuda tamamlanmış olabilir — lütfen kütüphaneni kontrol et.",
   "aiStudio.startOver": "Yeniden başla",
   "aiStudio.variation": "Varyasyon {{index}}",
   "aiStudio.download": "İndir",
