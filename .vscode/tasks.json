@@ -4,7 +4,7 @@
     {
       "type": "npm",
       "script": "start",
-      "path": "angular/",
+      "path": "src/angular/",
       "label": "npm: start - angular",
       "isBackground": true,
       "problemMatcher": {
@@ -20,7 +20,7 @@
     {
       "type": "npm",
       "script": "test",
-      "path": "angular/",
+      "path": "src/angular/",
       "label": "npm: test - angular",
       "isBackground": true,
       "problemMatcher": {

@@ -62,7 +62,7 @@
   "aiStudio.channelCost": "{{cost}} cr / variation",
   "aiStudio.recommended": "Recommended",
   "aiStudio.shotType.label": "Camera framing",
-  "aiStudio.shotType.Auto": "Auto (varied)",
+  "aiStudio.shotType.Auto": "Auto (system picks)",
   "aiStudio.shotType.Hero": "Hero (3/4 angle)",
   "aiStudio.shotType.FlatLay": "Flat-lay (top-down)",
   "aiStudio.shotType.Macro": "Macro (detail)",

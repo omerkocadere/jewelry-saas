@@ -62,7 +62,7 @@
   "aiStudio.channelCost": "varyasyon başına {{cost}} kredi",
   "aiStudio.recommended": "Önerilen",
   "aiStudio.shotType.label": "Çekim açısı",
-  "aiStudio.shotType.Auto": "Otomatik (çeşitli)",
+  "aiStudio.shotType.Auto": "Otomatik (sistem seçer)",
   "aiStudio.shotType.Hero": "Hero (3/4 açı)",
   "aiStudio.shotType.FlatLay": "Düz çekim (üstten)",
   "aiStudio.shotType.Macro": "Makro (detay)",

@@ -62,7 +62,7 @@
   "aiStudio.channelCost": "{{cost}} Guthaben / Variante",
   "aiStudio.recommended": "Empfohlen",
   "aiStudio.shotType.label": "Bildausschnitt",
-  "aiStudio.shotType.Auto": "Automatisch (variiert)",
+  "aiStudio.shotType.Auto": "Automatisch (System wählt)",
   "aiStudio.shotType.Hero": "Hero (3/4-Winkel)",
   "aiStudio.shotType.FlatLay": "Flatlay (von oben)",
   "aiStudio.shotType.Macro": "Makro (Detail)",

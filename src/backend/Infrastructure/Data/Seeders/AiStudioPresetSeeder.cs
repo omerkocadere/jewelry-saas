@@ -1,20 +1,18 @@
+using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Presets;
 
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 
 /// <summary>
-/// Seeds the default AI Studio render preset catalog — a rich, jewelry-focused set across six use-case
-/// groups (e-commerce, social, luxury editorial, nature, seasonal, macro). Idempotent: only inserts presets
-/// whose <c>Key</c> is not already present, so re-running never duplicates and never overwrites SuperAdmin
-/// edits. SuperAdmin can rename, retune, deactivate, or add presets afterwards.
+/// Seeds the curated AI Studio render preset catalog — 12 hand-tuned, jewelry-grade presets. A preset gives only
+/// the main aesthetic direction (<see cref="PresetStyle"/>); the scene composer produces the actual per-variation
+/// variety (surface tone, light, palette, shot role) and the universal fidelity guardrails (no people, identity
+/// preserved). Macro is a variation role, not a preset; seasonal looks live under the single
+/// "Campaign / Special Day" preset via SeasonalTheme. Idempotent: inserts only presets whose <c>Key</c> is missing,
+/// so re-running never duplicates and never overwrites SuperAdmin edits.
 /// </summary>
 public static partial class AiStudioPresetSeeder
 {
-    // Appended to every preset's negative pack so the model never invents jewelry, text, or people.
-    private const string CommonNegatives =
-        "text, watermark, logo, extra jewelry, duplicated item, hands, fingers, distorted gemstones, "
-        + "warped reflections, broken prongs, plastic look, oversaturation, low resolution, blurry edges";
-
     public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
     {
         var defaults = BuildCatalog();
@@ -36,7 +34,7 @@ public static partial class AiStudioPresetSeeder
                     seed.Description,
                     seed.Group,
                     seed.SortOrder,
-                    seed.Profile
+                    seed.Style
                 )
             );
             added++;
@@ -59,464 +57,210 @@ public static partial class AiStudioPresetSeeder
         string Description,
         PresetGroup Group,
         int SortOrder,
-        PresetRenderProfile Profile
+        PresetStyle Style
     );
 
-    private static PresetRenderProfile Recipe(
-        string sceneIntent,
+    private static PresetStyle MakeStyle(
+        string surface,
         string lighting,
-        CropSafety cropSafety,
-        string negativeAdditions,
-        string basePrompt
-    ) =>
-        new(
-            sceneIntent,
-            lighting,
-            cropSafety,
-            string.IsNullOrWhiteSpace(negativeAdditions) ? CommonNegatives : $"{negativeAdditions}, {CommonNegatives}",
-            basePrompt
-        );
+        string mood,
+        string avoid,
+        params AiStudioChannel[] recommendedChannels
+    ) => new(surface, lighting, mood, avoid, recommendedChannels);
 
     private static PresetSeed[] BuildCatalog() =>
         [
-            // ─── E-commerce: clean, conversion-focused catalog shots ──────────────────────────
+            // ─── Catalog / e-commerce: clean, faithful, conversion-focused ────────────────────
             new(
-                "ecommerce-pure-white",
+                "studio-white",
                 "Pure White Studio",
-                "Crisp seamless white background — the marketplace and webshop standard.",
+                "Crisp seamless white — the marketplace and webshop standard.",
                 PresetGroup.Ecommerce,
                 10,
-                Recipe(
-                    "centered on an infinite seamless pure white background with a faint, true contact shadow",
-                    "bright even high-key softbox lighting, no harsh highlights, neutral white balance",
-                    CropSafety.Balanced,
-                    "colored background, props, busy scene, gradient",
-                    "clean professional e-commerce product photo of a piece of jewelry"
+                MakeStyle(
+                    "an infinite seamless pure white background with a soft, true-to-life contact shadow directly beneath the piece",
+                    "bright even high-key softbox lighting wrapping the piece, neutral accurate white balance, gentle controlled specular, no blown highlights",
+                    "clean faithful e-commerce catalog",
+                    "colored background, gradient, props, harsh cast shadow, color cast",
+                    AiStudioChannel.Ecommerce,
+                    AiStudioChannel.Website
                 )
             ),
             new(
-                "ecommerce-soft-grey-gradient",
-                "Soft Grey Gradient",
-                "Subtle studio grey gradient for a modern, premium catalog feel.",
+                "studio-grey",
+                "Soft Grey Studio",
+                "Smooth premium grey gradient — modern, understated catalog feel.",
                 PresetGroup.Ecommerce,
                 20,
-                Recipe(
-                    "on a smooth light-to-mid grey vertical gradient backdrop with a soft grounding shadow",
-                    "diffused studio light from above, gentle falloff, controlled soft reflections",
-                    CropSafety.Balanced,
-                    "pure white blowout, colored tint, clutter",
-                    "modern minimalist studio product photo of a piece of jewelry"
+                MakeStyle(
+                    "a smooth premium light-to-mid grey seamless gradient backdrop with a subtle grounding shadow",
+                    "soft diffused studio light from above with gentle falloff, controlled soft reflections, accurate metal tone",
+                    "modern minimalist premium catalog",
+                    "pure white blowout, color tint, clutter, busy texture",
+                    AiStudioChannel.Ecommerce,
+                    AiStudioChannel.Website
                 )
             ),
             new(
-                "ecommerce-reflective-acrylic",
-                "Reflective Black Acrylic",
-                "Glossy black acrylic surface with a clean mirror reflection — sleek and premium.",
+                "studio-black-contrast",
+                "Black Contrast",
+                "Matte dark ground, product punches forward — bold yet faithful.",
                 PresetGroup.Ecommerce,
                 30,
-                Recipe(
-                    "resting on a polished glossy black acrylic surface producing a crisp symmetrical mirror reflection",
-                    "soft key light with a subtle rim highlight to define edges against the dark surface",
-                    CropSafety.Balanced,
-                    "smudges, dust, double reflection, colored background",
-                    "premium product photo of jewelry on reflective black acrylic"
+                MakeStyle(
+                    "a deep matte charcoal-black surface and backdrop, the piece clearly separated from the dark ground",
+                    "soft key light with a defined rim/edge light so the product never sinks into the dark background, controlled specular, deliberately low reflection",
+                    "bold dramatic yet faithful catalog",
+                    "glossy mirror reflection, product lost in shadow, muddy dark blur, blown highlights",
+                    AiStudioChannel.Ecommerce,
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.StoryReels
                 )
             ),
+            // ─── Luxury editorial: premium brand imagery ──────────────────────────────────────
             new(
-                "ecommerce-beige-podium",
-                "Neutral Beige Podium",
-                "Warm beige stone podium — understated, editorial-leaning catalog look.",
-                PresetGroup.Ecommerce,
-                40,
-                Recipe(
-                    "displayed on a small warm beige matte stone podium against a tonal beige backdrop",
-                    "soft directional daylight from the left, gentle natural shadow",
-                    CropSafety.Balanced,
-                    "cold tones, harsh shadows, busy props",
-                    "minimalist warm-neutral product photo of jewelry on a podium"
-                )
-            ),
-            new(
-                "ecommerce-floating-shadow",
-                "Floating Soft Shadow",
-                "Product floating on white with a soft drop shadow — airy and contemporary.",
-                PresetGroup.Ecommerce,
-                50,
-                Recipe(
-                    "floating slightly above a pure white surface casting a soft diffuse drop shadow beneath it",
-                    "even high-key lighting with a single soft shadow direction",
-                    CropSafety.Loose,
-                    "harsh shadow, colored background, props",
-                    "clean floating product photo of jewelry with soft shadow on white"
-                )
-            ),
-            // ─── Social media: scroll-stopping content for feeds, stories, ads ────────────────
-            new(
-                "social-coral-pop",
-                "Coral Color Pop",
-                "Vibrant coral backdrop that stops the scroll — bold and youthful.",
-                PresetGroup.SocialMedia,
-                10,
-                Recipe(
-                    "against a saturated solid coral backdrop with a clean matching color shadow",
-                    "punchy soft light, vivid yet balanced color, glossy product highlights",
-                    CropSafety.Loose,
-                    "muted colors, dull background",
-                    "bold colorful social-media product photo of jewelry on a coral background"
-                )
-            ),
-            new(
-                "social-pastel-dream",
-                "Pastel Dream",
-                "Soft pink-and-lilac pastel gradient — dreamy, feminine, shareable.",
-                PresetGroup.SocialMedia,
-                20,
-                Recipe(
-                    "on a soft pastel pink and lilac gradient backdrop with delicate soft shadows",
-                    "soft diffused light, airy bright exposure, gentle pastel tones",
-                    CropSafety.Loose,
-                    "dark mood, high contrast, neon",
-                    "dreamy pastel social-media product photo of jewelry"
-                )
-            ),
-            new(
-                "social-bokeh-night",
-                "Bokeh Night Lights",
-                "Warm defocused city lights behind the piece — glamorous evening vibe.",
-                PresetGroup.SocialMedia,
-                30,
-                Recipe(
-                    "in the foreground with a dark scene of warm golden defocused bokeh city lights behind",
-                    "warm rim and key light on the product, glowing background bokeh, shallow depth of field",
-                    CropSafety.Balanced,
-                    "flat lighting, daytime, cluttered foreground",
-                    "glamorous evening product photo of jewelry with warm bokeh lights"
-                )
-            ),
-            new(
-                "social-lifestyle-flatlay",
-                "Lifestyle Flatlay",
-                "Top-down styled flatlay with tasteful accessories — relatable and aspirational.",
-                PresetGroup.SocialMedia,
-                40,
-                Recipe(
-                    "top-down flatlay on a linen surface styled with a few tasteful neutral accessories and dried florals, the jewelry as the clear hero",
-                    "soft natural window light from one side, gentle realistic shadows",
-                    CropSafety.Balanced,
-                    "competing jewelry, overcrowded props, messy composition",
-                    "styled top-down lifestyle flatlay photo featuring a piece of jewelry as the hero"
-                )
-            ),
-            new(
-                "social-neon-glow",
-                "Neon Glow",
-                "Trendy neon-lit dark scene — modern, edgy, eye-catching.",
-                PresetGroup.SocialMedia,
-                50,
-                Recipe(
-                    "on a dark reflective surface lit by trendy magenta and cyan neon glow",
-                    "colored neon rim lighting with controlled reflections, moody dark base",
-                    CropSafety.Balanced,
-                    "daylight, pastel, washed-out colors",
-                    "trendy neon-lit product photo of jewelry on a dark surface"
-                )
-            ),
-            new(
-                "social-negative-space",
-                "Minimal Negative Space",
-                "Generous empty space for captions and overlays — built for ads and stories.",
-                PresetGroup.SocialMedia,
-                60,
-                Recipe(
-                    "placed to one side of a clean solid soft-tone backdrop leaving generous empty negative space for text",
-                    "soft even lighting, calm minimal mood",
-                    CropSafety.Loose,
-                    "centered composition, busy background, props",
-                    "minimalist advertising product photo of jewelry with copy space"
-                )
-            ),
-            // ─── Luxury editorial: premium magazine-style brand imagery ───────────────────────
-            new(
-                "luxury-marble-gold",
-                "Marble & Gold",
-                "White marble slab with warm gold accents — timeless luxury.",
+                "luxe-black-mirror",
+                "Luxury Black Mirror",
+                "Polished black surface with a clean, controlled reflection — sleek and premium.",
                 PresetGroup.LuxuryEditorial,
                 10,
-                Recipe(
-                    "on a polished white Carrara marble slab with subtle warm gold accent elements nearby",
-                    "soft directional light with warm golden highlights and elegant gentle shadows",
-                    CropSafety.Balanced,
-                    "cheap plastic surface, cold tones, clutter",
-                    "luxury editorial product photo of jewelry on white marble with gold accents"
+                MakeStyle(
+                    "a polished glossy black acrylic surface producing a crisp, controlled single mirror reflection",
+                    "single soft directional spotlight with a clean rim highlight, controlled specular, deep elegant falloff into shadow",
+                    "sleek premium editorial",
+                    "double or warped reflection that confuses the product shape, smudges, dust, blown highlights, product lost in black",
+                    AiStudioChannel.Magazine,
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.StoryReels,
+                    AiStudioChannel.Website
                 )
             ),
             new(
-                "luxury-black-velvet",
-                "Black Velvet Spotlight",
-                "Deep black velvet under a single dramatic spotlight — pure focus on the piece.",
+                "luxe-velvet",
+                "Velvet",
+                "Rich velvet, metal-matched — deep tones for diamonds, warm tones for gold.",
                 PresetGroup.LuxuryEditorial,
                 20,
-                Recipe(
-                    "resting on deep black velvet that absorbs light, isolated in darkness",
-                    "single dramatic spotlight from above, deep falloff into black, brilliant sparkle on gemstones",
-                    CropSafety.Tight,
-                    "bright background, flat even light, visible backdrop seams",
-                    "dramatic luxury product photo of jewelry on black velvet under a spotlight"
+                MakeStyle(
+                    "rich smooth velvet — deep black or navy velvet for diamonds and white metals, warm champagne or burgundy velvet for yellow gold",
+                    "soft directional light grazing the velvet, gentle highlights, brilliant controlled sparkle on any gemstones",
+                    "opulent tactile editorial",
+                    "furry, fuzzy, wrinkled or overpowering fabric, lint, harsh light, product overwhelmed by fabric",
+                    AiStudioChannel.Magazine,
+                    AiStudioChannel.InstagramFeed
                 )
             ),
             new(
-                "luxury-silk-drape",
-                "Champagne Silk Drape",
-                "Flowing champagne silk folds — soft, opulent, tactile.",
+                "luxe-silk",
+                "Champagne Silk",
+                "Flowing champagne/ivory silk — soft, opulent, bridal-friendly.",
                 PresetGroup.LuxuryEditorial,
                 30,
-                Recipe(
-                    "nestled in softly flowing champagne-colored silk fabric folds",
-                    "soft warm light grazing the silk to reveal its sheen, gentle highlights on the product",
-                    CropSafety.Balanced,
-                    "wrinkled cheap fabric, harsh light, cold tones",
-                    "opulent editorial product photo of jewelry on champagne silk"
+                MakeStyle(
+                    "softly flowing champagne, ivory or black silk and satin folds, the sheen catching gentle light, the jewelry the clear hero",
+                    "soft warm light grazing the silk to reveal its sheen, delicate highlights on the product",
+                    "soft opulent bridal-friendly editorial",
+                    "fabric covering the product, heavy wrinkles, cheap shiny polyester look, harsh light",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.StoryReels,
+                    AiStudioChannel.Square
                 )
             ),
             new(
-                "luxury-chiaroscuro",
-                "Chiaroscuro Drama",
-                "Renaissance-style light and shadow — moody, artistic, gallery-worthy.",
+                "luxe-golden-warm",
+                "Golden Hour",
+                "Warm, premium studio glow — controlled, never an outdoor sunset.",
                 PresetGroup.LuxuryEditorial,
                 40,
-                Recipe(
-                    "on a dark stone surface in a moody chiaroscuro setting with rich shadow",
-                    "single soft window-like light source from the side, deep dramatic shadows, painterly contrast",
-                    CropSafety.Balanced,
-                    "flat lighting, bright high-key, modern props",
-                    "fine-art chiaroscuro product photo of jewelry with dramatic light and shadow"
+                MakeStyle(
+                    "a soft warm-toned surface with a gentle premium gradient backdrop and an elegant warm ambient mood",
+                    "controlled warm studio lighting with a soft golden glow — strictly an indoor studio look, not an outdoor sunset, not a window or beach scene; preserve the true metal tone and do not push the color toward orange",
+                    "warm premium editorial",
+                    "outdoor scene, sunset sky, window, beach, orange or sepia color cast on the metal, harsh lens flare",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.StoryReels,
+                    AiStudioChannel.Square
                 )
             ),
+            // ─── Natural luxury: tactile, organic surfaces ────────────────────────────────────
             new(
-                "luxury-crystal-pedestal",
-                "Crystal Pedestal",
-                "Glass-and-crystal pedestal with refined refractions — refined and modern.",
-                PresetGroup.LuxuryEditorial,
-                50,
-                Recipe(
-                    "elevated on a clear crystal glass pedestal with subtle light refractions, against a soft tonal backdrop",
-                    "clean studio light with delicate refracted highlights through the glass",
-                    CropSafety.Balanced,
-                    "smudged glass, distracting background, heavy shadows",
-                    "refined luxury product photo of jewelry on a crystal pedestal"
-                )
-            ),
-            // ─── Nature & organic: warm, tactile storytelling ─────────────────────────────────
-            new(
-                "nature-water-ripple",
-                "Water Ripple Reflection",
-                "Resting on still water with gentle ripples — serene and reflective.",
+                "natural-marble",
+                "Marble",
+                "Low-vein marble — cool and refined, ideal for diamonds and white metals.",
                 PresetGroup.NatureOrganic,
                 10,
-                Recipe(
-                    "on the surface of perfectly still dark water with a few delicate ripples and a soft reflection",
-                    "soft natural light with gentle specular sparkle on the water",
-                    CropSafety.Balanced,
-                    "splashing, murky water, harsh reflections",
-                    "serene natural product photo of jewelry on still water with ripples"
+                MakeStyle(
+                    "a polished white or soft-grey marble slab with subtle low-density natural veining, the product clearly dominant",
+                    "soft diffused daylight from one side, gentle natural shadow, clean cool-neutral balance suited to diamonds and white metals",
+                    "elegant refined natural luxury",
+                    "heavy busy veining that competes with the product, cheap plastic look, warm color cast",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.Website,
+                    AiStudioChannel.Magazine
                 )
             ),
             new(
-                "nature-floral-bed",
-                "Fresh Floral Bed",
-                "Nestled among fresh petals and blooms — fragrant, romantic, organic.",
+                "natural-wood",
+                "Natural Wood",
+                "Warm wood grain — handcrafted mood, best for yellow gold.",
                 PresetGroup.NatureOrganic,
                 20,
-                Recipe(
-                    "nestled gently among fresh soft-toned flower petals and small blooms, the jewelry clearly the hero",
+                MakeStyle(
+                    "a warm natural wood surface with soft organic grain and an understated handcrafted mood, well suited to yellow gold and artisan pieces",
+                    "soft warm daylight, gentle natural shadow, accurate warm metal tone",
+                    "warm artisan natural",
+                    "rustic clutter, knotty distracting grain, cold color cast, busy props",
+                    AiStudioChannel.Square,
+                    AiStudioChannel.InstagramFeed
+                )
+            ),
+            new(
+                "natural-floral",
+                "Floral Romance",
+                "A few fresh petals — soft, romantic, wedding-friendly.",
+                PresetGroup.NatureOrganic,
+                30,
+                MakeStyle(
+                    "a few fresh soft-toned flower petals and small blooms, no more than three, the jewelry clearly the hero and never covered",
                     "soft natural daylight, fresh and airy, gentle natural shadows",
-                    CropSafety.Balanced,
-                    "wilted flowers, overcrowding, competing jewelry",
-                    "fresh natural product photo of jewelry resting on a bed of flower petals"
+                    "fresh romantic wedding-friendly",
+                    "wilted flowers, overcrowded or competing props, flowers covering the product",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.Square
                 )
             ),
+            // ─── Campaign / occasion: one preset, sub-theme handled by the composer ────────────
             new(
-                "nature-slate-stone",
-                "Natural Slate Stone",
-                "Dark textured slate — earthy, masculine, grounded.",
-                PresetGroup.NatureOrganic,
-                30,
-                Recipe(
-                    "placed on a dark textured natural slate stone surface with subtle mineral detail",
-                    "soft directional daylight raking across the stone texture, natural soft shadow",
-                    CropSafety.Balanced,
-                    "smooth plastic surface, bright artificial color",
-                    "earthy natural product photo of jewelry on textured slate stone"
-                )
-            ),
-            new(
-                "nature-sand-shell",
-                "Sand & Seashell",
-                "Fine beach sand with a seashell or two — breezy summer coastal mood.",
-                PresetGroup.NatureOrganic,
-                40,
-                Recipe(
-                    "on fine pale beach sand beside a delicate seashell, soft natural texture",
-                    "warm soft sunlight, gentle coastal highlights, soft shadow in the sand",
-                    CropSafety.Balanced,
-                    "wet messy sand, crowded shells, harsh midday glare",
-                    "breezy coastal product photo of jewelry on beach sand with a seashell"
-                )
-            ),
-            new(
-                "nature-mossy-forest",
-                "Mossy Forest Light",
-                "Green moss under dappled sunlight — fresh, woodland, organic.",
-                PresetGroup.NatureOrganic,
-                50,
-                Recipe(
-                    "resting on soft green forest moss with tiny natural details, woodland setting softly blurred behind",
-                    "dappled warm sunlight filtering through leaves, gentle natural highlights",
-                    CropSafety.Balanced,
-                    "dead foliage, harsh shadows, artificial color",
-                    "fresh woodland product photo of jewelry on green moss in dappled light"
-                )
-            ),
-            // ─── Seasonal & occasion ──────────────────────────────────────────────────────────
-            new(
-                "seasonal-bridal-romance",
-                "Bridal Romance",
-                "Soft white florals and lace — the wedding-season hero look.",
+                "campaign-occasion",
+                "Campaign / Special Day",
+                "Premium gift styling. Pick an occasion (Eid, bridal, New Year, Valentine's, Mother's Day, autumn); defaults to a neutral gift look.",
                 PresetGroup.Seasonal,
                 10,
-                Recipe(
-                    "on delicate white lace beside soft white roses and baby's breath, romantic bridal styling",
-                    "soft bright airy light, dreamy gentle highlights, light pastel mood",
-                    CropSafety.Balanced,
-                    "dark mood, bold colors, cluttered props",
-                    "romantic bridal product photo of jewelry on lace with white florals"
+                MakeStyle(
+                    "a tasteful premium gift setting with subtle understated styling and gentle negative space, the piece presented as a special gift, with no specific holiday or religious motifs unless directed",
+                    "soft premium light, gentle highlights, a refined celebratory mood",
+                    "premium special-day gift",
+                    "cluttered seasonal props, garish decorations, mixed conflicting themes",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.StoryReels,
+                    AiStudioChannel.Square
                 )
             ),
+            // ─── Social: modern colour ────────────────────────────────────────────────────────
             new(
-                "seasonal-valentine-red",
-                "Valentine Romance",
-                "Red roses and warm bokeh hearts — love-season warmth.",
-                PresetGroup.Seasonal,
-                20,
-                Recipe(
-                    "among deep red rose petals with softly defocused warm heart-shaped bokeh behind",
-                    "warm romantic light, soft red glow, gentle highlights on the product",
-                    CropSafety.Balanced,
-                    "cold tones, harsh light, clutter",
-                    "romantic Valentine product photo of jewelry with red roses and warm bokeh"
-                )
-            ),
-            new(
-                "seasonal-ramadan-crescent",
-                "Ramadan Crescent",
-                "Crescent moon, lanterns and deep blue-gold tones — Ramadan and Eid elegance.",
-                PresetGroup.Seasonal,
-                30,
-                Recipe(
-                    "on a deep midnight-blue velvet surface with a softly glowing crescent moon and ornate golden lanterns blurred behind",
-                    "warm golden lantern glow with cool blue ambient, elegant festive sparkle",
-                    CropSafety.Balanced,
-                    "daytime, pastel, casual props",
-                    "elegant Ramadan and Eid product photo of jewelry with crescent moon and golden lanterns"
-                )
-            ),
-            new(
-                "seasonal-new-year-sparkle",
-                "New Year Sparkle",
-                "Gold confetti and champagne sparkle — celebratory year-end glamour.",
-                PresetGroup.Seasonal,
-                40,
-                Recipe(
-                    "on a dark surface with falling gold confetti and softly defocused sparkling fireworks bokeh, a hint of champagne glass",
-                    "warm festive light with glittering gold sparkle and shallow depth of field",
-                    CropSafety.Balanced,
-                    "daylight, muted colors, empty dull background",
-                    "celebratory New Year product photo of jewelry with gold confetti and sparkle"
-                )
-            ),
-            new(
-                "seasonal-autumn-warmth",
-                "Autumn Warmth",
-                "Golden autumn leaves at golden hour — cozy seasonal warmth.",
-                PresetGroup.Seasonal,
-                50,
-                Recipe(
-                    "resting among warm golden and amber autumn leaves on a rustic wood surface",
-                    "warm golden-hour light, long soft shadows, cozy amber tones",
-                    CropSafety.Balanced,
-                    "cold blue tones, green leaves, harsh light",
-                    "cozy autumn product photo of jewelry among golden fall leaves at golden hour"
-                )
-            ),
-            new(
-                "seasonal-festive-evergreen",
-                "Festive Evergreen",
-                "Pine sprigs and warm holiday lights — winter holiday charm.",
-                PresetGroup.Seasonal,
-                60,
-                Recipe(
-                    "beside fresh evergreen pine sprigs with softly glowing warm holiday string lights blurred behind",
-                    "warm cozy light with golden glowing bokeh, festive winter mood",
-                    CropSafety.Balanced,
-                    "summer scene, harsh cold light, clutter",
-                    "warm festive holiday product photo of jewelry with pine and glowing lights"
-                )
-            ),
-            // ─── Macro: tight detail and texture studies ──────────────────────────────────────
-            new(
-                "macro-gemstone",
-                "Gemstone Macro",
-                "Extreme close-up celebrating the stone's facets and fire.",
-                PresetGroup.Macro,
+                "social-pastel",
+                "Pastel & Colour",
+                "Clean pastel seamless backdrop — modern, youthful, scroll-stopping.",
+                PresetGroup.SocialMedia,
                 10,
-                Recipe(
-                    "extreme macro close-up centered on the gemstone, revealing facets, clarity and internal fire, background softly blurred",
-                    "precise key light creating brilliant sparkle and crisp facet definition, controlled reflections",
-                    CropSafety.Tight,
-                    "soft focus on the stone, dust, scratches, full scene",
-                    "extreme macro product photo focusing on a jewelry gemstone's facets and brilliance"
-                )
-            ),
-            new(
-                "macro-hero-closeup",
-                "Hero Close-Up",
-                "Tight crop with shallow depth of field — intimate and premium.",
-                PresetGroup.Macro,
-                20,
-                Recipe(
-                    "tight hero close-up of the piece with a softly blurred neutral background and shallow depth of field",
-                    "soft directional key light with a gentle highlight, refined contrast",
-                    CropSafety.Tight,
-                    "wide scene, busy background, flat lighting",
-                    "intimate hero close-up product photo of a piece of jewelry"
-                )
-            ),
-            new(
-                "macro-texture-engraving",
-                "Texture & Engraving",
-                "Raking light to reveal surface texture, engraving and metalwork detail.",
-                PresetGroup.Macro,
-                30,
-                Recipe(
-                    "close-up emphasizing the metal surface texture, engraving and fine craftsmanship detail",
-                    "low-angle raking light to accentuate texture and engraving relief, subtle metallic highlights",
-                    CropSafety.Tight,
-                    "flat frontal light hiding texture, full scene, blur",
-                    "detailed macro product photo highlighting jewelry texture and engraving"
-                )
-            ),
-            new(
-                "macro-light-refraction",
-                "Light Refraction",
-                "Prismatic light cast through the gemstone — artistic sparkle study.",
-                PresetGroup.Macro,
-                40,
-                Recipe(
-                    "close-up with a beam of light refracting through the gemstone casting subtle prismatic color onto a clean surface",
-                    "focused directional light producing prismatic refraction and rainbow glints, dark controlled surround",
-                    CropSafety.Tight,
-                    "flat lighting, no sparkle, cluttered scene",
-                    "artistic macro product photo of light refracting through a jewelry gemstone"
+                MakeStyle(
+                    "a clean solid pastel seamless backdrop in soft pink, lilac, mint or light blue with a matching soft shadow, modern and youthful",
+                    "soft even light, bright airy exposure, vivid yet balanced color, glossy controlled product highlights",
+                    "modern youthful scroll-stopping",
+                    "dark moody tones, neon, harsh shadows, busy background",
+                    AiStudioChannel.InstagramFeed,
+                    AiStudioChannel.Square,
+                    AiStudioChannel.StoryReels
                 )
             ),
         ];
