@@ -19,18 +19,23 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// </summary>
 public sealed partial class FalAiImageProvider(
     HttpClient httpClient,
-    IOptions<AiStudioOptions> options,
+    IOptionsMonitor<AiStudioOptions> options,
     TimeProvider timeProvider,
     ILogger<FalAiImageProvider> logger
 ) : IAiImageProvider
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly FalAiOptions opts = options.Value.FalAi;
+    // Read live, never cached in a field: IOptionsMonitor.CurrentValue reflects the latest appsettings.json after a
+    // hot-reload, so model ids, poll timings and safety tolerance can be tuned without restarting the app. Each
+    // operation captures a single snapshot at its start (var opts = Opts) for a consistent view across its lifetime
+    // — a config change mid-render won't apply a half-old/half-new value to that in-flight request.
+    private FalAiOptions Opts => options.CurrentValue.FalAi;
 
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
         const string step = "background-removal";
+        var opts = Opts;
 
         var result = await SubmitAndAwaitAsync(
             opts.BackgroundRemovalModelId,
@@ -113,7 +118,7 @@ public sealed partial class FalAiImageProvider(
             image_size = new { width = spec.Width, height = spec.Height },
             seed = spec.Seed,
             output_format = "png", // lossless transport; we re-encode to WebP below
-            safety_tolerance = opts.SafetyTolerance,
+            safety_tolerance = Opts.SafetyTolerance,
         };
 
         var result = await SubmitAndAwaitAsync(spec.ModelId, payload, step, cancellationToken);
@@ -145,6 +150,7 @@ public sealed partial class FalAiImageProvider(
         CancellationToken cancellationToken
     )
     {
+        var opts = Opts;
         string statusUrl;
         string responseUrl;
         try

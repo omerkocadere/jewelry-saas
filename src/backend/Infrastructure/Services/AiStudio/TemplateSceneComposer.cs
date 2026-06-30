@@ -26,9 +26,8 @@ public sealed class TemplateSceneComposer : ISceneComposer
         var isSeasonal = brief.Preset.Group == PresetGroup.Seasonal;
 
         // Loop-invariant across variations (depend only on the brief, never on the per-variation seed/framing):
-        // resolve once. Metal guidance keys off the product's metal tone; the seasonal flavour off the preset
-        // group + theme — both identical for every variation in the set.
-        var metal = JewelryRenderRules.MetalGuidance(brief.ProductMetalTone);
+        // resolve once. The seasonal flavour keys off the preset group + theme — identical for every variation.
+        var metal = JewelryRenderRules.MetalGuidance;
         var seasonal = isSeasonal ? JewelryRenderRules.SeasonalFlavor(brief.SeasonalTheme) : null;
 
         var variations = new List<RenderVariation>(count);

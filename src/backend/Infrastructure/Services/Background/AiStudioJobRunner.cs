@@ -33,12 +33,10 @@ public sealed partial class AiStudioJobRunner(
     IAiStudioCreditService credits,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
-    IOptions<AiStudioOptions> options,
+    IOptionsMonitor<AiStudioOptions> options,
     ILogger<AiStudioJobRunner> logger
 ) : IAiStudioJobRunner
 {
-    private readonly FalAiOptions falOptions = options.Value.FalAi;
-
     public async Task RunAsync(int jobId, CancellationToken cancellationToken)
     {
         // Reload fresh (bypass the tenant filter — no current user on the background thread).
@@ -105,7 +103,9 @@ public sealed partial class AiStudioJobRunner(
         // credit cost, and the per-tier fal model. Single source of truth so the charge, the provider size and the
         // recorded asset metadata all agree. Channel defaults to Square (Social) until the create flow sets it.
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        var modelId = falOptions.ModelForTier(channelDef.Tier);
+        // Live read (IOptionsMonitor.CurrentValue): the per-tier model id is resolved fresh per job, so changing
+        // SocialModelId/PremiumModelId in appsettings.json takes effect on the next render without an app restart.
+        var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
 
         var reproduce = await LoadReproduceRecipeAsync(job, cancellationToken);
 
@@ -118,7 +118,6 @@ public sealed partial class AiStudioJobRunner(
             job.ShotType,
             job.UserDirection,
             job.SeasonalTheme,
-            ProductMetalTone: null, // catalog metal tone wired in a later slice
             Reproduce: reproduce
         );
         var composed = composer.Compose(brief);

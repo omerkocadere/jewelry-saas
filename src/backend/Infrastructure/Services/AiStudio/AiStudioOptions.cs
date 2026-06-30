@@ -83,8 +83,11 @@ public sealed class FalAiOptions
     [Range(10, 600)]
     public int PollTimeoutSeconds { get; init; } = 180;
 
-    /// <summary>Content-safety tolerance forwarded to the provider on every render, "1" (strictest) – "5" (most
-    /// permissive). Default "2". Providers that don't recognise the field simply ignore it.</summary>
-    [Range(1, 5)]
-    public string SafetyTolerance { get; init; } = "2";
+    /// <summary>Content-safety tolerance for Nano Banana 2's moderation pass, "1" (strictest, blocks most) –
+    /// "6" (most permissive); aligned to fal's own default of "4". Jewelry product shots are benign, so the real
+    /// risk here is a legitimate photo being falsely blocked — a permissive value minimises that without any
+    /// downside. Sent verbatim: fal's <c>safety_tolerance</c> is a string enum, not a number. Models that don't
+    /// expose the field (e.g. MAI-Image-2.5, which moderates server-side and non-configurably) simply ignore it.</summary>
+    [Range(1, 6)]
+    public string SafetyTolerance { get; init; } = "4";
 }

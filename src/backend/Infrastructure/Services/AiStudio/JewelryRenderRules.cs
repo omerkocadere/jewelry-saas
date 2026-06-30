@@ -84,40 +84,16 @@ public static class JewelryRenderRules
     public static string Effect(int seed) => Pick(Effects, seed, 5);
 
     /// <summary>
-    /// Metal-aware lighting guidance. We rarely know the product's metal up front, and we don't need to: the
-    /// edit model receives the cleaned product image, so it can see whether the piece is gold or white metal.
-    /// When a catalog metal tone IS known we state it explicitly; otherwise we instruct the model to match the
-    /// lighting to the metal it sees. We never force a fixed temperature from a guess (that would mismatch, e.g.,
-    /// a gold ring rendered under cool light).
+    /// Metal-aware lighting guidance, appended to every prompt. We deliberately do NOT detect the metal from a
+    /// caller-supplied tone string: that means matching free text across every language (altın / gold / Gold / or /
+    /// 金…) — the same unwinnable keyword game we rejected for input filtering, with no canonical vocabulary to match
+    /// against. Instead we instruct the model directly: it receives the cleaned product image, so it can SEE whether
+    /// the piece is gold or white metal and adapt the white balance itself. Language-agnostic, and it never forces a
+    /// wrong temperature from a guess (e.g. a gold ring rendered under cool light).
     /// </summary>
-    public static string MetalGuidance(string? metalTone)
-    {
-        var tone = metalTone?.ToLower(CultureInfo.InvariantCulture) ?? string.Empty;
-
-        var warm =
-            tone.Contains("yellow")
-            || tone.Contains("rose")
-            || tone.Contains("gold")
-            || tone.Contains("altın")
-            || tone.Contains("sarı")
-            || tone.Contains("bronz");
-        var cool =
-            tone.Contains("white")
-            || tone.Contains("silver")
-            || tone.Contains("platin")
-            || tone.Contains("gümüş")
-            || tone.Contains("beyaz")
-            || tone.Contains("çelik")
-            || tone.Contains("diamond")
-            || tone.Contains("pırlanta");
-
-        if (warm)
-            return "use warm lighting (around 3000K) with warm-toned surfaces to flatter the warm metal, keeping its true colour";
-        if (cool)
-            return "use cool, clean lighting (above 5500K) with cool or dark surfaces so the metal and stones sparkle, keeping the true metal colour";
-        // Unknown metal: the model sees the real product — let it match the lighting to the actual metal.
-        return "match the lighting temperature and complementary surface tones to the product's actual metal — warm light for gold, cool clean light for diamonds, silver and white metals — always preserving the product's true metal colour";
-    }
+    public const string MetalGuidance =
+        "match the lighting temperature and complementary surface tones to the product's actual metal — warm light "
+        + "for gold, cool clean light for diamonds, silver and white metals — always preserving the product's true metal colour";
 
     /// <summary>Seasonal sub-theme flavour for the "Campaign / Special Day" preset. Null/GeneralGift → neutral.</summary>
     public static string SeasonalFlavor(SeasonalTheme? theme) =>
