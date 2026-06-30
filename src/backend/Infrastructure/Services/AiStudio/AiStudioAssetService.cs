@@ -52,9 +52,9 @@ public sealed partial class AiStudioAssetService(
             using var image = await Image.LoadAsync(ImageDecoder.DecodeOptions, source, cancellationToken);
             ImageDecoder.NormalizeInPlace(image);
 
-            // Cap at the shared source dimension (2048): fal.ai FLUX.2 outputs up to 4 MP — a 2048px source
+            // Cap at the shared source dimension (2048): the AI edit models output up to ~4 MP — a 2048px source
             // is ~3–4 MP depending on aspect ratio, right at the output ceiling. A larger source would be
-            // re-downscaled by the model anyway (wasted upload/storage); 9 MP total input limit also applies.
+            // re-downscaled by the model anyway (wasted upload/storage); a ~9 MP total input limit also applies.
             // EncodeResizedAsync never upscales, so a smaller source is stored at its own size.
             using var ms = await WebpEncoding.EncodeResizedAsync(
                 image,

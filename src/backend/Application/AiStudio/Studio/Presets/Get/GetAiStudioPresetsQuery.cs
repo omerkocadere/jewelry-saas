@@ -4,17 +4,40 @@ using KuyumSmart.Application.Common.Interfaces.AiStudio;
 namespace KuyumSmart.Application.AiStudio.Studio.Presets.Get;
 
 /// <summary>
-/// Returns the render preset catalog ordered by group then sort order. Global (not tenant-scoped) and
-/// cached per language; the cache is invalidated by preset create/update/activate commands.
+/// Returns the render preset catalog ordered by group then sort order. Global (not tenant-scoped) and cached
+/// per language — the catalog is effectively static (seeded / manually managed), a near-ideal cache candidate.
 /// <paramref name="ActiveOnly"/> (the picker default) hides deactivated presets.
-/// <paramref name="Language"/> is the current request culture (e.g. "tr-TR") used as a cache partition key
-/// so each language gets its own cache entry with pre-resolved display strings.
+/// <paramref name="Language"/> is the current request culture (e.g. "tr-TR"), a cache partition key so each
+/// language gets its own entry with pre-resolved display strings.
 /// </summary>
 public sealed record GetAiStudioPresetsQuery(bool ActiveOnly = false, string Language = "en")
     : IQuery<IReadOnlyList<AiStudioPresetDto>>,
         ICacheableQuery
 {
     public string CacheKey => $"{nameof(GetAiStudioPresetsQuery)}:{ActiveOnly}:{Language}";
+
+    // Each cached DTO carries a CloudFront *signed* ThumbnailUrl valid only until the next UTC midnight
+    // (mirrors CloudFrontSigningService.DailyExpiry). Bind the cache lifetime to that same boundary so an
+    // entry can never outlive its URL and serve an already-expired (403) link — rebuilt on the first request
+    // after midnight. This is the one subtlety of caching a projection that embeds a time-limited signed URL.
+    public TimeSpan? Expiration
+    {
+        get
+        {
+            var utcNow = DateTimeOffset.UtcNow;
+            var nextMidnightUtc = new DateTimeOffset(
+                utcNow.Year,
+                utcNow.Month,
+                utcNow.Day,
+                0,
+                0,
+                0,
+                TimeSpan.Zero
+            ).AddDays(1);
+            return nextMidnightUtc - utcNow;
+        }
+    }
+
     public IReadOnlyCollection<string> Tags => [CacheTags.AiStudioPresets];
 }
 
@@ -29,9 +52,10 @@ internal sealed class GetAiStudioPresetsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Project only picker-facing columns at SQL level — model-side recipe columns (BasePrompt,
-        // NegativePack, SceneIntent, etc.) are internal and excluded. ThumbnailUrl is resolved in-memory
-        // via the asset service after materialization, as it can't translate to SQL.
+        // Project only picker-facing columns at SQL level — the model-side style columns (Surface, Lighting, Mood,
+        // Avoid) stay internal. RecommendedChannels IS projected: the picker highlights presets
+        // suited to the chosen channel. ThumbnailUrl is resolved in-memory via the asset service after
+        // materialization, as it can't translate to SQL.
         var rows = await dbContext
             .AiStudioPresets.AsNoTracking()
             .WhereIf(request.ActiveOnly, p => p.IsActive)
@@ -48,6 +72,7 @@ internal sealed class GetAiStudioPresetsQueryHandler(
                 p.SortOrder,
                 p.IsActive,
                 p.ThumbnailKey,
+                p.RecommendedChannels,
             })
             .ToListAsync(cancellationToken);
 
@@ -66,6 +91,7 @@ internal sealed class GetAiStudioPresetsQueryHandler(
                 SortOrder = p.SortOrder,
                 IsActive = p.IsActive,
                 ThumbnailUrl = string.IsNullOrEmpty(p.ThumbnailKey) ? null : assets.GetAssetUrl(p.ThumbnailKey),
+                RecommendedChannels = p.RecommendedChannels,
             }),
         ];
 

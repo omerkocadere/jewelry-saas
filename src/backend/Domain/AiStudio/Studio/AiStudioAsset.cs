@@ -18,5 +18,46 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// ("Variation 1, 2, …") and embedded in the variation's S3 key and download filename.</summary>
     public int VariationNumber { get; set; }
 
+    // --- Provenance / "which model made this image" metadata (one row per generated variation) ---
+    // With the variety engine each variation has its OWN prompt and seed, so these live on the asset,
+    // not the job. They power audit, "reproduce/iterate", favorites and the recipe-reuse reference.
+
+    /// <summary>The provider model id that rendered this variation (e.g. <c>fal-ai/nano-banana-2/edit</c>).
+    /// Empty for legacy/stub rows. Recorded from the per-tier model resolved at render time.</summary>
+    public string ModelId { get; set; } = string.Empty;
+
+    /// <summary>Random seed used for this exact variation. Internal/technical only — never shown to the
+    /// jeweler; kept so a result can be reproduced within the same model + prompt + input.</summary>
+    public long Seed { get; set; }
+
+    /// <summary>The full positive prompt the variety engine composed for THIS variation (the "recipe").
+    /// Re-used verbatim when this asset is picked as a style reference ("generate in this style").</summary>
+    public string ComposedPrompt { get; set; } = string.Empty;
+
+    /// <summary>The structured scene "mood" the variety engine produced for THIS variation — surface tone, light
+    /// direction, depth of field, colour palette and effect accent — as a small JSON blob (see <c>RenderRecipe</c>).
+    /// Empty until the composer fills it. Structural axes (preset, channel) are NOT duplicated here — they already
+    /// live in their own columns (<see cref="PresetKeySnapshot"/>, <see cref="Channel"/>). Re-applied — not the flat
+    /// prompt — when this asset is chosen as a style reference ("generate in this style"), so the mood transfers
+    /// reliably onto a different product while the new job keeps control of preset, channel, framing and season.</summary>
+    public string RecipeJson { get; set; } = string.Empty;
+
+    /// <summary>Snapshot of the preset Key this variation was rendered with (preset may be renamed/deactivated
+    /// later; the snapshot keeps the library row self-describing).</summary>
+    public string PresetKeySnapshot { get; set; } = string.Empty;
+
+    /// <summary>Channel this variation was produced for (drives its aspect ratio / tier).</summary>
+    public AiStudioChannel Channel { get; set; }
+
+    /// <summary>Quality tier used (implied by <see cref="Channel"/>); recorded for audit/cost analysis.</summary>
+    public AiImageTier Tier { get; set; }
+
+    /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
+    /// the source asset id. Null for normal generations.</summary>
+    public int? SourceRecipeAssetId { get; set; }
+
+    /// <summary>Jeweler-toggled favorite flag; powers the library "favorites only" filter.</summary>
+    public bool IsFavorite { get; set; }
+
     public AiStudioJob? Job { get; set; }
 }

@@ -8,7 +8,7 @@ Bu belge, AI Studio ve ilgili AI kararları için referans doküman olarak okunm
 
 İlgili mevcut sistem belgeleri:
 
-- Depolama ve görsel erişim mimarisi: [CLOUDFRONT-SIGNED-URLS.md](CLOUDFRONT-SIGNED-URLS.md)
+- Depolama ve görsel erişim mimarisi: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
 - Abonelik ve modül kurgusu: [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)
 - Genel ürün bağlamı: [KUYUMSMART-AI-CONTEXT.md](KUYUMSMART-AI-CONTEXT.md)
 

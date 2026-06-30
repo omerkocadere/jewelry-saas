@@ -1,8 +1,11 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AiStudioChannel, AiStudioShotType, SeasonalTheme } from '@core/api/api-client';
+import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
-import { ToastHelper } from '@core/ui';
 import {
   compressImageToWebp,
   IMAGE_MAX_FILE_SIZE,
@@ -15,24 +18,43 @@ import { FileSelectEvent, FileUploadModule } from 'primeng/fileupload';
 import { ImageModule } from 'primeng/image';
 import { Message } from 'primeng/message';
 import { ProgressBar } from 'primeng/progressbar';
+import { Select } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
+import { Textarea } from 'primeng/textarea';
 import { AiStudioStore } from './ai-studio.store';
+import { ChannelPicker } from './channel-picker/channel-picker';
 import { PresetPicker } from './preset-picker/preset-picker';
 
-// Reject oversized originals locally for instant feedback instead of waiting for the server to refuse
-// them: the backend hard-rejects anything past this size, so there's no point uploading it. The original
-// is checked against the ceiling before compression (compression would otherwise mask a too-large input).
+/** The two creation experiences. One-click trades control for speed; advanced exposes every lever. */
+type CreateMode = 'oneClick' | 'advanced';
+
+/** One-click always produces a full, balanced listing set; the composer spreads these across distinct roles. */
+const ONE_CLICK_VARIATIONS = 4;
 const VARIATION_OPTIONS = [1, 2, 3, 4];
+const SHOT_TYPES: AiStudioShotType[] = ['Auto', 'Hero', 'FlatLay', 'Macro', 'Floating'];
+const SEASONAL_THEMES: SeasonalTheme[] = [
+  'GeneralGift',
+  'Religious',
+  'Bridal',
+  'Winter',
+  'Valentines',
+  'MothersDay',
+  'Autumn',
+];
 
 /**
- * AI Studio "create & view" page: upload one product photo, pick a render style (preset), choose how many
- * variations (1–4, 1 credit each), generate, and watch the job progress to its rendered variations.
- * Library management, downloads in multiple formats, and product-linking arrive in a later slice (S4).
+ * AI Studio "create & view" page. Two modes:
+ *  • One-click — upload + pick a channel; the system auto-selects a fitting style and renders a balanced 4-up set.
+ *  • Advanced — full control: style, variation count, camera framing, free-text direction, seasonal occasion.
+ * Both share one create call; the mode only decides which inputs the user fills. Library, exports and
+ * product-linking live in the library page (S4).
  */
 @Component({
   selector: 'app-ai-studio',
   imports: [
     RouterLink,
+    FormsModule,
     DecimalPipe,
     PageHeader,
     ButtonModule,
@@ -41,7 +63,11 @@ const VARIATION_OPTIONS = [1, 2, 3, 4];
     ImageModule,
     Message,
     ProgressBar,
+    Select,
+    SelectButton,
     Skeleton,
+    Textarea,
+    ChannelPicker,
     PresetPicker,
   ],
   providers: [AiStudioStore],
@@ -49,32 +75,118 @@ const VARIATION_OPTIONS = [1, 2, 3, 4];
 })
 export class AiStudio {
   protected readonly store = inject(AiStudioStore);
-  private readonly toast = inject(ToastHelper);
+  private readonly core = inject(CoreContext);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
   protected readonly variationOptions = VARIATION_OPTIONS;
 
+  /**
+   * Recipe-reuse: set when the user arrives from the library's "use this style" action. Carries the source asset
+   * id whose recipe is reproduced on a freshly uploaded product. Bound from the `?recipeFrom=` query param via
+   * withComponentInputBinding, so it survives a page refresh.
+   */
+  readonly recipeFrom = input<string>();
+
+  // ─── User inputs ──────────────────────────────────────────────────────────
+  protected readonly mode = signal<CreateMode>('oneClick');
   protected readonly selectedFile = signal<File | null>(null);
   protected readonly previewUrl = signal<string | null>(null);
+  protected readonly channel = signal<AiStudioChannel | null>(null);
   protected readonly presetId = signal<number | null>(null);
   protected readonly variationCount = signal(1);
+  protected readonly shotType = signal<AiStudioShotType>('Auto');
+  protected readonly userDirection = signal('');
+  protected readonly seasonalTheme = signal<SeasonalTheme>('GeneralGift');
   /** True while the selected file is being compressed to WebP — blocks generate and drives a spinner. */
   protected readonly processing = signal(false);
 
-  protected readonly hasEnoughCredits = computed(() => this.store.totalCredits() >= this.variationCount());
+  // ─── i18n-reactive option lists (recompute on language change) ──────────────
+  protected readonly modeOptions = computed(() => [
+    { label: this.t('aiStudio.mode.oneClick'), value: 'oneClick' },
+    { label: this.t('aiStudio.mode.advanced'), value: 'advanced' },
+  ]);
+  protected readonly shotTypeOptions = computed(() =>
+    SHOT_TYPES.map((value) => ({ label: this.t('aiStudio.shotType.' + value), value })),
+  );
+  protected readonly seasonalOptions = computed(() =>
+    SEASONAL_THEMES.map((value) => ({ label: this.t('aiStudio.seasonal.' + value), value })),
+  );
+
+  // ─── Recipe-reuse derived state ─────────────────────────────────────────────
+  /** Parsed source asset id (a positive integer) or null when not reproducing a style. */
+  protected readonly recipeFromAssetId = computed(() => {
+    const id = Number(this.recipeFrom());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  
+  protected readonly isReproducing = computed(() => this.recipeFromAssetId() != null);
+  /** Best-effort source thumbnail for the banner (passed via navigation state; absent after a hard refresh). */
+  protected readonly recipeThumb = signal<string | null>(null);
+
+  // ─── Derived state ──────────────────────────────────────────────────────────
+  protected readonly isAdvanced = computed(() => this.mode() === 'advanced');
+
+  /** The chosen channel's catalog definition (aspect/tier/cost), or null until a channel is picked. */
+  protected readonly channelDef = computed(
+    () => this.store.channels().find((c) => c.channel === this.channel()) ?? null,
+  );
+
+  /** One-click renders a fixed balanced set; advanced and recipe-reuse honor the user's count. */
+  protected readonly effectiveCount = computed(() =>
+    this.isAdvanced() || this.isReproducing() ? this.variationCount() : ONE_CLICK_VARIATIONS,
+  );
+
+  /** Total credits = variations × the channel's per-variation cost (Premium costs more). 0 until a channel is set. */
+  protected readonly creditCost = computed(() => {
+    const def = this.channelDef();
+    return def ? this.effectiveCount() * def.creditCost : 0;
+  });
+
+  /** One-click auto-style: the first active preset that recommends the chosen channel, else the first preset. */
+  protected readonly autoPreset = computed(() => {
+    const presets = this.store.presets();
+    const channel = this.channel();
+    if (presets.length === 0 || channel == null) return null;
+    return presets.find((p) => p.recommendedChannels.includes(channel)) ?? presets[0];
+  });
+
+  /** Advanced uses the explicitly picked style; one-click uses the auto-selected one. */
+  protected readonly effectivePresetId = computed(() =>
+    this.isAdvanced() ? this.presetId() : (this.autoPreset()?.id ?? null),
+  );
+
+  /** Seasonal occasion only applies to the "Campaign / Special Day" preset (the sole Seasonal-group style). */
+  protected readonly showSeasonal = computed(
+    () =>
+      this.isAdvanced() &&
+      this.store.presets().find((p) => p.id === this.effectivePresetId())?.group === 'Seasonal',
+  );
+
+  protected readonly hasEnoughCredits = computed(
+    () => this.store.totalCredits() >= this.creditCost(),
+  );
 
   protected readonly canGenerate = computed(
     () =>
       this.selectedFile() != null &&
-      this.presetId() != null &&
+      this.channel() != null &&
+      // Recipe-reuse derives the preset from the source asset, so no preset selection is required there.
+      (this.isReproducing() || this.effectivePresetId() != null) &&
+      this.creditCost() > 0 &&
       this.hasEnoughCredits() &&
       !this.processing() &&
-      !this.store.isSubmitting() &&
-      !this.store.isPolling(),
+      !this.store.busy() &&
+      // While a lost-poll state is shown, force "start over" rather than a re-submit (the prior render may
+      // have succeeded server-side — a blind re-submit would double-charge).
+      !this.store.pollLost(),
   );
 
   constructor() {
+    // The source thumbnail rides along in navigation state (best-effort, for the banner). Reading it once at
+    // construction is enough — the component is recreated on each navigation into the create page.
+    this.recipeThumb.set((history.state?.['recipeThumb'] as string | undefined) ?? null);
     this.destroyRef.onDestroy(() => this.revokePreview());
   }
 
@@ -84,11 +196,11 @@ export class AiStudio {
 
     // Validate the original before compression — reject oversized/wrong-format input immediately.
     if (file.size > IMAGE_MAX_FILE_SIZE) {
-      this.toast.error(this.t('aiStudio.fileTooLarge'));
+      this.core.msg.error(this.t('aiStudio.fileTooLarge'));
       return;
     }
     if (!IMAGE_VALID_TYPES.has(file.type)) {
-      this.toast.error(this.t('aiStudio.invalidFormat'));
+      this.core.msg.error(this.t('aiStudio.invalidFormat'));
       return;
     }
 
@@ -110,16 +222,52 @@ export class AiStudio {
 
   protected generate(): void {
     if (!this.canGenerate()) return;
-    // submit() owns the full lifecycle (isSubmitting flag + polling chain) — no wiring needed here.
-    this.store.submit(this.selectedFile()!, this.presetId()!, this.variationCount()).subscribe();
+
+    // Recipe-reuse: reproduce the source asset's style on the new product. The preset is derived server-side
+    // (presetId is ignored) and the advanced levers (framing/direction/seasonal) don't apply.
+    if (this.isReproducing()) {
+      this.store
+        .submit({
+          file: this.selectedFile()!,
+          presetId: 0,
+          channel: this.channel()!,
+          variationCount: this.effectiveCount(),
+          sourceRecipeAssetId: this.recipeFromAssetId()!,
+        })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe();
+      return;
+    }
+
+    const advanced = this.isAdvanced();
+    const direction = this.userDirection().trim();
+    // submit() owns the full lifecycle (busy flag + polling chain) — no wiring needed here.
+    // Advanced-only levers are omitted in one-click so the composer uses its balanced defaults (Auto framing).
+    this.store
+      .submit({
+        file: this.selectedFile()!,
+        presetId: this.effectivePresetId()!,
+        channel: this.channel()!,
+        variationCount: this.effectiveCount(),
+        shotType: advanced ? this.shotType() : undefined,
+        userDirection: advanced && direction.length > 0 ? direction : undefined,
+        seasonalTheme: advanced && this.showSeasonal() ? this.seasonalTheme() : undefined,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
   }
 
-  /** Clears the finished job and the chosen source so the user can render another. */
+  /** Clears the finished job and the chosen source so the user can render another (keeps mode/channel/style). */
   protected startOver(): void {
     this.store.reset();
     this.revokePreview();
     this.selectedFile.set(null);
     this.previewUrl.set(null);
+  }
+
+  /** Exit recipe-reuse: drop the ?recipeFrom query param so the page returns to the normal create flow. */
+  protected clearReproduce(): void {
+    this.router.navigate(['/ai-studio']);
   }
 
   private revokePreview(): void {

@@ -37,7 +37,7 @@ The decode, validate, normalize and encode steps live in one shared place, consu
 | [`ImageDecoder`](../src/backend/Infrastructure/Services/Images/ImageDecoder.cs) | Hardened ImageSharp config (JPEG/PNG/WebP only), `ValidateAsync` (header-only format/size/dimension check), `NormalizeInPlace` (AutoOrient + metadata strip) |
 | [`WebpEncoding`](../src/backend/Infrastructure/Services/Images/WebpEncoding.cs) | Single source of truth for WebP encoding: quality constants (`ThumbnailQuality` 80, `SourceQuality` 90, `ResizedQuality` 85), the `SourceMaxDimension` (2048) cap + `EncodeAsync` / `EncodeResizedAsync` (resize never upscales) |
 | [`ImageErrors`](../src/backend/Infrastructure/Services/Images/ImageErrors.cs) | Shared `Image.*` error vocabulary (generic — not S3-specific) |
-| [`ProductImageService`](../src/backend/Infrastructure/Services/Images/ProductImageService.cs) | The product pipeline above (`IProductImageService`). Writes and deletes only — **never builds display URLs** |
+| [`ProductImageService`](../src/backend/Infrastructure/Services/Products/ProductImageService.cs) | The product pipeline above (`IProductImageService`). Writes and deletes only — **never builds display URLs** |
 
 > **URLs come from one place.** `ProductImageService` does not generate display URLs. Every product image URL is produced by [`ICloudFrontSigningService.GetSignedImageUrls`](../src/backend/Infrastructure/Services/CloudFront/CloudFrontSigningService.cs) in the query handlers (signed CloudFront in production, direct S3 in dev — see §6). A previous unused `GetImageUrls` method on the image service was dead code and has been removed.
 
@@ -100,8 +100,8 @@ All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding
 
 **Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
 
-- Sized for the AI provider — [fal.ai FLUX.2 pro edit](https://fal.ai/models/fal-ai/flux-2-pro/edit) accepts **up to 9 MP of reference input** and renders at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most: safely under the 9 MP cap and at/above the model's output resolution, so no usable detail is lost.
-- **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) would *exceed the 9 MP input limit and be rejected* by the provider, and the model downscales anyway. 2048 guarantees we never push an oversized image through.
+- Sized for the AI provider — the per-tier edit model (default `fal-ai/nano-banana-2/edit`, native ~2K output ≈ 4 MP; see [AI-PLUS-MODEL-SECIMI.md](AI-PLUS-MODEL-SECIMI.md)). A 2048px-longest-side image is ~3–4 MP at most: at/above the model's output resolution, so no usable detail is lost feeding it as the reference.
+- **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) is downscaled by the provider anyway and only wastes upload/bandwidth — and per-MP-billed models (the legacy FLUX path) would even charge for the oversized reference input. 2048 guarantees we never push an oversized image through.
 - 2× AI upscaling (2048 → 4096px) is sufficient for print-quality output.
 - **Both pipelines cap at the same 2048** — `ProductImageService` and `AiStudioAssetService.UploadSourceAsync`. Previously only the product pipeline downscaled; AI Studio stored sources at full resolution (up to the 8000px validation limit), so a direct API upload without the frontend pushed a multi-megapixel original to the provider. Now fixed.
 

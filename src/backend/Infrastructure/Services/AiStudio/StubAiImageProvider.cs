@@ -1,3 +1,4 @@
+using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Webp;
@@ -24,19 +25,20 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
     }
 
     public async Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
-        Stream cleanedSource,
-        int count,
-        RenderSpec spec,
+        IReadOnlyList<Stream> imageInputs,
+        IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     )
     {
-        cleanedSource.Position = 0;
-        using var source = await Image.LoadAsync(cleanedSource, cancellationToken);
+        // Stub tints the first (primary) input once per spec; extra inputs (reference / multi-product) are ignored offline.
+        var primary = imageInputs[0];
+        primary.Position = 0;
+        using var source = await Image.LoadAsync(primary, cancellationToken);
 
-        var outputs = new List<Stream>(count);
-        for (var i = 1; i <= count; i++)
+        var outputs = new List<Stream>(specs.Count);
+        for (var i = 0; i < specs.Count; i++)
         {
-            using var variant = source.Clone(ctx => ctx.Hue(60f * i).Brightness(1f + 0.1f * i));
+            using var variant = source.Clone(ctx => ctx.Hue(60f * (i + 1)).Brightness(1f + 0.1f * (i + 1)));
             var ms = new MemoryStream();
             await variant.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 90 }, cancellationToken);
             ms.Position = 0;

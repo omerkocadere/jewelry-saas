@@ -30,8 +30,8 @@ public static class WebpEncoding
 
     /// <summary>
     /// Longest-side cap (px) for the full-resolution source variant — the single standard for both the
-    /// product and AI Studio pipelines. Sized for the AI provider (fal.ai FLUX.2 pro edit): it accepts up to
-    /// <b>9 MP of reference input</b> and renders at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most —
+    /// product and AI Studio pipelines. Sized for the AI provider's edit models: they accept up to
+    /// <b>~9 MP of reference input</b> and render at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most —
     /// safely under the 9 MP cap and at/above the model's output resolution, so it carries full usable detail.
     /// This is also a hard upper bound on purpose: a larger source (e.g. 4096px ≈ 16+ MP) would <b>exceed the
     /// 9 MP input limit and be rejected</b> by the provider, and the model downscales anyway. Below 2048 starts

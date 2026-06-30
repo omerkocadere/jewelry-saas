@@ -9,7 +9,7 @@ public sealed record CreateAiStudioPresetCommand(
     string Description,
     PresetGroup Group,
     int SortOrder,
-    PresetRenderProfile Profile,
+    PresetStyle Style,
     string? ThumbnailKey = null
 ) : ICommand<int>, ICacheInvalidating
 {
@@ -33,7 +33,7 @@ internal sealed class CreateAiStudioPresetCommandHandler(IApplicationDbContext d
             request.Description,
             request.Group,
             request.SortOrder,
-            request.Profile,
+            request.Style,
             request.ThumbnailKey
         );
 

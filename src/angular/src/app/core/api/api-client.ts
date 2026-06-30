@@ -17,10 +17,19 @@ export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 export interface IAiStudioClient {
     /**
      * Queue an AI Studio render job from an uploaded source image
+     * @param shotType (optional) 
+     * @param userDirection (optional) 
+     * @param seasonalTheme (optional) 
+     * @param sourceRecipeAssetId (optional) 
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, presetId: number, file?: FileParameter | undefined): Observable<number>;
+    createJob(variationCount: number, presetId: number, channel: AiStudioChannel, shotType?: AiStudioShotType | undefined, userDirection?: string | undefined, seasonalTheme?: SeasonalTheme | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined): Observable<number>;
+    /**
+     * List the publishing channels (aspect, tier, credit cost) for the create flow
+     * @return OK
+     */
+    getChannels(): Observable<AiStudioChannelDto[]>;
     /**
      * Get an AI Studio render job's status and variation URLs
      * @return OK
@@ -35,7 +44,7 @@ export interface IAiStudioClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getLibrary(presetId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfAiStudioLibraryItemDto>;
+    getLibrary(favoritesOnly: boolean, presetId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined): Observable<PaginatedListOfAiStudioLibraryItemDto>;
     /**
      * Download a rendered variation, optionally resized (0 credits)
      * @return OK
@@ -46,6 +55,11 @@ export interface IAiStudioClient {
      * @return No Content
      */
     deleteAsset(id: number): Observable<void>;
+    /**
+     * Mark or unmark a rendered variation as a favorite
+     * @return No Content
+     */
+    setAssetFavorite(id: number, isFavorite: boolean): Observable<void>;
     /**
      * Copy a rendered variation into a product's image gallery (0 credits)
      * @return No Content
@@ -68,10 +82,14 @@ export class AiStudioClient implements IAiStudioClient {
 
     /**
      * Queue an AI Studio render job from an uploaded source image
+     * @param shotType (optional) 
+     * @param userDirection (optional) 
+     * @param seasonalTheme (optional) 
+     * @param sourceRecipeAssetId (optional) 
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, presetId: number, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
+    createJob(variationCount: number, presetId: number, channel: AiStudioChannel, shotType?: AiStudioShotType | undefined, userDirection?: string | undefined, seasonalTheme?: SeasonalTheme | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/ai-studio/jobs?";
         if (variationCount === undefined || variationCount === null)
             throw new globalThis.Error("The parameter 'variationCount' must be defined and cannot be null.");
@@ -81,6 +99,26 @@ export class AiStudioClient implements IAiStudioClient {
             throw new globalThis.Error("The parameter 'presetId' must be defined and cannot be null.");
         else
             url_ += "presetId=" + encodeURIComponent("" + presetId) + "&";
+        if (channel === undefined || channel === null)
+            throw new globalThis.Error("The parameter 'channel' must be defined and cannot be null.");
+        else
+            url_ += "channel=" + encodeURIComponent("" + channel) + "&";
+        if (shotType === null)
+            throw new globalThis.Error("The parameter 'shotType' cannot be null.");
+        else if (shotType !== undefined)
+            url_ += "shotType=" + encodeURIComponent("" + shotType) + "&";
+        if (userDirection === null)
+            throw new globalThis.Error("The parameter 'userDirection' cannot be null.");
+        else if (userDirection !== undefined)
+            url_ += "userDirection=" + encodeURIComponent("" + userDirection) + "&";
+        if (seasonalTheme === null)
+            throw new globalThis.Error("The parameter 'seasonalTheme' cannot be null.");
+        else if (seasonalTheme !== undefined)
+            url_ += "seasonalTheme=" + encodeURIComponent("" + seasonalTheme) + "&";
+        if (sourceRecipeAssetId === null)
+            throw new globalThis.Error("The parameter 'sourceRecipeAssetId' cannot be null.");
+        else if (sourceRecipeAssetId !== undefined)
+            url_ += "sourceRecipeAssetId=" + encodeURIComponent("" + sourceRecipeAssetId) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = new FormData();
@@ -145,6 +183,70 @@ export class AiStudioClient implements IAiStudioClient {
             let result409: any = null;
             result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * List the publishing channels (aspect, tier, credit cost) for the create flow
+     * @return OK
+     */
+    getChannels(httpContext?: HttpContext): Observable<AiStudioChannelDto[]> {
+        let url_ = this.baseUrl + "/api/ai-studio/channels";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetChannels(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetChannels(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<AiStudioChannelDto[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<AiStudioChannelDto[]>;
+        }));
+    }
+
+    protected processGetChannels(response: HttpResponseBase): Observable<AiStudioChannelDto[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AiStudioChannelDto[];
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -236,8 +338,12 @@ export class AiStudioClient implements IAiStudioClient {
      * @param searchTerm (optional) 
      * @return OK
      */
-    getLibrary(presetId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfAiStudioLibraryItemDto> {
+    getLibrary(favoritesOnly: boolean, presetId?: number | undefined, pageNumber?: number | undefined, pageSize?: number | undefined, orderBy?: string | undefined, searchTerm?: string | undefined, httpContext?: HttpContext): Observable<PaginatedListOfAiStudioLibraryItemDto> {
         let url_ = this.baseUrl + "/api/ai-studio/library?";
+        if (favoritesOnly === undefined || favoritesOnly === null)
+            throw new globalThis.Error("The parameter 'favoritesOnly' must be defined and cannot be null.");
+        else
+            url_ += "FavoritesOnly=" + encodeURIComponent("" + favoritesOnly) + "&";
         if (presetId === null)
             throw new globalThis.Error("The parameter 'presetId' cannot be null.");
         else if (presetId !== undefined)
@@ -432,6 +538,80 @@ export class AiStudioClient implements IAiStudioClient {
     }
 
     protected processDeleteAsset(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Mark or unmark a rendered variation as a favorite
+     * @return No Content
+     */
+    setAssetFavorite(id: number, isFavorite: boolean, httpContext?: HttpContext): Observable<void> {
+        let url_ = this.baseUrl + "/api/ai-studio/assets/{id}/favorite?";
+        if (id === undefined || id === null)
+            throw new globalThis.Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        if (isFavorite === undefined || isFavorite === null)
+            throw new globalThis.Error("The parameter 'isFavorite' must be defined and cannot be null.");
+        else
+            url_ += "isFavorite=" + encodeURIComponent("" + isFavorite) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("put", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processSetAssetFavorite(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processSetAssetFavorite(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processSetAssetFavorite(response: HttpResponseBase): Observable<void> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -9977,9 +10157,23 @@ export interface AccessTokenResponse {
     [key: string]: any;
 }
 
+export type AiImageTier = "Social" | "Premium";
+
 export interface AiStudioAssetDto {
     variationNumber: number;
     url: string;
+
+    [key: string]: any;
+}
+
+export type AiStudioChannel = "InstagramFeed" | "StoryReels" | "Square" | "Website" | "Ecommerce" | "Magazine";
+
+export interface AiStudioChannelDto {
+    channel: AiStudioChannel;
+    width: number;
+    height: number;
+    tier: AiImageTier;
+    creditCost: number;
 
     [key: string]: any;
 }
@@ -10000,6 +10194,7 @@ export interface AiStudioLibraryItemDto {
     id: number;
     jobId: number;
     variationNumber: number;
+    isFavorite: boolean;
     url: string;
 
     [key: string]: any;
@@ -10014,9 +10209,12 @@ export interface AiStudioPresetDto {
     sortOrder: number;
     isActive: boolean;
     thumbnailUrl?: string | null;
+    recommendedChannels: AiStudioChannel[];
 
     [key: string]: any;
 }
+
+export type AiStudioShotType = "Auto" | "Hero" | "FlatLay" | "Macro" | "Floating";
 
 export type BillingCycle = "Monthly" | "Yearly";
 
@@ -10105,7 +10303,7 @@ export interface CreateAiStudioPresetCommand {
     description: string;
     group: PresetGroup;
     sortOrder: number;
-    profile: PresetRenderProfile;
+    style: PresetStyle;
     thumbnailKey?: string | null;
     invalidationTags: string[] | null;
 
@@ -10244,8 +10442,6 @@ export interface CreditTransactionDto {
 }
 
 export type CreditTransactionType = "Purchase" | "Consumption" | "Refund" | "Expiry" | "PromoGrant" | "ManualAdjustment";
-
-export type CropSafety = "Loose" | "Balanced" | "Tight";
 
 export type CurrencyCode = "XAU_TRY" | "XAU_USD" | "XAU_EUR" | "XAG_TRY" | "XAG_USD" | "XAG_EUR" | "USD_TRY" | "EUR_TRY" | "EUR_USD";
 
@@ -10659,14 +10855,14 @@ export interface PlanInfoDto {
     [key: string]: any;
 }
 
-export type PresetGroup = "Ecommerce" | "SocialMedia" | "LuxuryEditorial" | "NatureOrganic" | "Seasonal" | "Macro";
+export type PresetGroup = "Ecommerce" | "SocialMedia" | "LuxuryEditorial" | "NatureOrganic" | "Seasonal";
 
-export interface PresetRenderProfile {
-    sceneIntent: string;
+export interface PresetStyle {
+    surface: string;
     lighting: string;
-    cropSafety: CropSafety;
-    negativePack: string;
-    basePrompt: string;
+    mood: string;
+    avoid: string;
+    recommendedChannels: AiStudioChannel[];
 
     [key: string]: any;
 }
@@ -10946,6 +11142,8 @@ export interface ReviewTransferRequestBody {
 
 export type ScanCodeType = "Auto" | "ProductCode";
 
+export type SeasonalTheme = "GeneralGift" | "Religious" | "Bridal" | "Winter" | "Valentines" | "MothersDay" | "Autumn";
+
 export interface SetActiveRequest {
     isActive: boolean;
 
@@ -11189,7 +11387,7 @@ export interface UpdateAiStudioPresetCommand {
     description: string;
     group: PresetGroup;
     sortOrder: number;
-    profile: PresetRenderProfile;
+    style: PresetStyle;
     thumbnailKey?: string | null;
     invalidationTags: string[] | null;
 

@@ -18,17 +18,32 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
 
     public AiStudioPreset? Preset { get; set; }
 
-    /// <summary>
-    /// The full positive prompt composed from the preset at render time. Stored for audit/debugging and
-    /// consumed by the real provider (S5); the stub records it but renders deterministically. Null until
-    /// the <see cref="AiStudioJobStatus.Rendering"/> step.
-    /// </summary>
-    public string? ComposedPrompt { get; set; }
-
     public AiStudioJobStatus Status { get; set; } = AiStudioJobStatus.Queued;
 
-    /// <summary>Number of variations requested (1–4). Also the credit cost (1 credit each).</summary>
+    /// <summary>Number of variations requested (1–4).</summary>
     public int VariationCount { get; set; }
+
+    // --- Channel-aware generation inputs (shared across this job's variations) ---
+
+    /// <summary>Where the output will be used. Drives aspect ratio, quality tier, and credit cost per
+    /// variation (<see cref="AiStudioChannels"/>). Defaults to <see cref="AiStudioChannel.Square"/>.</summary>
+    public AiStudioChannel Channel { get; set; } = AiStudioChannel.Square;
+
+    /// <summary>Optional free-text creative direction the jeweler typed (e.g. "snowy backdrop, evening light").
+    /// Folded into every variation's prompt by the scene composer; null when not provided.</summary>
+    public string? UserDirection { get; set; }
+
+    /// <summary>Optional pinned camera framing; <see cref="AiStudioShotType.Auto"/> lets the engine vary it.</summary>
+    public AiStudioShotType ShotType { get; set; } = AiStudioShotType.Auto;
+
+    /// <summary>Sub-theme when this job uses the "Kampanya / Özel Gün" preset; null otherwise. Never
+    /// auto-selected by date — the user picks it (date only affects UI ordering). Null falls back to
+    /// <see cref="Studio.SeasonalTheme.GeneralGift"/> at compose time.</summary>
+    public SeasonalTheme? SeasonalTheme { get; set; }
+
+    /// <summary>When this job re-uses a previous variation's recipe ("generate in the style of that image"),
+    /// the source asset id. Null for normal generations.</summary>
+    public int? SourceRecipeAssetId { get; set; }
 
     /// <summary>
     /// Denormalized display/audit copy of the credits consumed for this job; 0 until the

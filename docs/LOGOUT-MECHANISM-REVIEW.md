@@ -40,12 +40,12 @@ user action / 401 / session takeover
 
 | # | Trigger | Location |
 |---|---|---|
-| 1 | User menu (AppShell) | [app-shell.ts:242](../angular/src/app/core/layout/app-shell.ts#L242) |
-| 2 | Password change (force re-auth with new password) | [user-profile.ts:208](../angular/src/app/features/user-profile/user-profile.ts#L208) |
-| 3 | `exitImpersonation()` error fallback (safety net) | [impersonation.service.ts:66](../angular/src/app/core/auth/impersonation.service.ts#L66) |
-| 4 | 401 response (cookie expired) | [auth.interceptor.ts:48](../angular/src/app/core/auth/auth.interceptor.ts#L48) |
-| 5 | Session takeover (`X-Session-Takeover` header) | [auth.interceptor.ts:44-48](../angular/src/app/core/auth/auth.interceptor.ts#L44-L48) |
-| 6 | Remote LOGOUT broadcast from another tab — local cleanup only, no backend call | [auth.service.ts:145](../angular/src/app/core/auth/auth.service.ts#L145) |
+| 1 | User menu (AppShell) | [app-shell.ts:271](../src/angular/src/app/core/layout/app-shell.ts#L271) |
+| 2 | Password change (force re-auth with new password) | [user-profile.ts:165](../src/angular/src/app/features/user-profile/user-profile.ts#L165) |
+| 3 | `exitImpersonation()` error fallback (safety net) | [impersonation-manager.ts:66](../src/angular/src/app/core/auth/impersonation-manager.ts#L66) |
+| 4 | 401 response (cookie expired) | [auth.interceptor.ts:48](../src/angular/src/app/core/auth/auth.interceptor.ts#L48) |
+| 5 | Session takeover (`X-Session-Takeover` header) | [auth.interceptor.ts:44-48](../src/angular/src/app/core/auth/auth.interceptor.ts#L44-L48) |
+| 6 | Remote LOGOUT broadcast from another tab — local cleanup only, no backend call | [auth-manager.ts:146](../src/angular/src/app/core/auth/auth-manager.ts#L146) |
 
 ---
 
@@ -67,7 +67,7 @@ Every guard maps to a specific bug/UX issue. None is removable.
 
 ## Backend Logout Endpoint
 
-[Users.cs:231-238](../src/backend/Api/Endpoints/Users.cs#L231-L238)
+[Users.cs:241-245](../src/backend/Api/Endpoints/Users.cs#L241-L245)
 
 ```csharp
 anonGroup.MapPost(Logout, "logout");   // AllowAnonymous

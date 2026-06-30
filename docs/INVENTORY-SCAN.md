@@ -92,7 +92,7 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 | EF configurations      | [`InventoryStockConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockConfiguration.cs) · [`InventoryStockDetailConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockDetailConfiguration.cs) · [`InventoryStockProductSnapshotConfiguration`](../src/backend/Infrastructure/Data/Configurations/InventoryStockProductSnapshotConfiguration.cs)           |
 | DTOs                   | [`InventoryStockReportDto`](../src/backend/Application/InventoryStocks/Common/InventoryStockReportDto.cs) · [`PurityBreakdownDto`](../src/backend/Application/InventoryStocks/Common/PurityBreakdownDto.cs) · [`InventoryProductDto`](../src/backend/Application/InventoryStocks/Common/InventoryProductDto.cs) · [`QrScanLiveDto`](../src/backend/Application/InventoryStocks/Common/QrScanLiveDto.cs) · [`ParticipantSummaryDto`](../src/backend/Application/InventoryStocks/Common/ParticipantSummaryDto.cs) |
 | Endpoints              | [`Api/Endpoints/InventoryStocks.cs`](../src/backend/Api/Endpoints/InventoryStocks.cs)                                                                                                                                                                                                                                                                                                                         |
-| Frontend               | [`src/angular/src/app/features/inventory/`](../angular/src/app/features/inventory/)                                                                                                                                                                                                                                                                                                                           |
+| Frontend               | [`src/angular/src/app/features/inventory/`](../src/angular/src/app/features/inventory/)                                                                                                                                                                                                                                                                                                                           |
 
 ### Stored Procedures
 
@@ -261,8 +261,8 @@ List sortable fields: `created`, `storeName`. Default: `Created desc`. Page size
 
 | Route            | Component                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------- |
-| `/inventory`     | [`inventory-scan-list`](../angular/src/app/features/inventory/inventory-scan-list/)     |
-| `/inventory/:id` | [`inventory-scan-report`](../angular/src/app/features/inventory/inventory-scan-report/) |
+| `/inventory`     | [`inventory-scan-list`](../src/angular/src/app/features/inventory/inventory-scan-list/)     |
+| `/inventory/:id` | [`inventory-scan-report`](../src/angular/src/app/features/inventory/inventory-scan-report/) |
 
 **List:** `TableState<InventoryStockReportDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, **Scope**, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. The **Scope** column renders the scan's `categoryName` as a tag when set, otherwise the localized "All Store" label (`inventory.scope.allStore`) — so RFID and whole-store QR scans show "All Store" and category-scoped QR scans show the category name. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
 
@@ -271,7 +271,7 @@ List sortable fields: `created`, `storeName`. Default: `Created desc`. Page size
 ### i18n Keys
 
 Backend: [`src/backend/Api/Resources/Localization/AppTranslations.{tr,en,de}.json`](../src/backend/Api/Resources/Localization/)
-Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../angular/public/assets/i18n/)
+Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../src/angular/public/assets/i18n/)
 
 ---
 

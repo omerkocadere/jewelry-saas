@@ -31,8 +31,12 @@ public static partial class DatabaseSeeder
             // Production migrations should be applied via CI/CD pipeline or manually
             if (environment.IsDevelopment())
             {
-                LogApplyingMigrations(logger);
-                await context.Database.MigrateAsync();
+                var pendingMigrations = (await context.Database.GetPendingMigrationsAsync()).ToList();
+                if (pendingMigrations.Count > 0)
+                {
+                    LogApplyingMigrations(logger, pendingMigrations.Count);
+                    await context.Database.MigrateAsync();
+                }
             }
             else
             {
@@ -73,8 +77,8 @@ public static partial class DatabaseSeeder
         }
     }
 
-    [LoggerMessage(LogLevel.Information, "Development environment detected. Applying pending migrations...")]
-    private static partial void LogApplyingMigrations(ILogger logger);
+    [LoggerMessage(LogLevel.Information, "Development environment detected. Applying {Count} pending migration(s)...")]
+    private static partial void LogApplyingMigrations(ILogger logger, int count);
 
     [LoggerMessage(
         LogLevel.Information,

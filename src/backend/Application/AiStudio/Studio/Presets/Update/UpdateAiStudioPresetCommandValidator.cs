@@ -13,6 +13,6 @@ public sealed class UpdateAiStudioPresetCommandValidator : AbstractValidator<Upd
         RuleFor(x => x.SortOrder).GreaterThanOrEqualTo(0);
         RuleFor(x => x.ThumbnailKey).MaximumLength(512);
 
-        RuleFor(x => x.Profile).NotNull().SetValidator(new PresetRenderProfileValidator());
+        RuleFor(x => x.Style).NotNull().SetValidator(new PresetStyleValidator());
     }
 }

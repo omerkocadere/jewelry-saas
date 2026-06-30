@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Infrastructure.Services.Images;
@@ -8,27 +9,33 @@ using SixLabors.ImageSharp;
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>
-/// Real fal.ai provider behind <see cref="IAiImageProvider"/>: BiRefNet v2 for background removal and
-/// FLUX.2 Pro edit for variations. fal.ai is a queue-based, URL-in/URL-out API; this provider bridges it
-/// to the stream-in/stream-out seam — it base64-encodes inputs as data URIs, submits to the queue, polls
-/// until the request completes, downloads the produced image, and re-encodes it to WebP so the storage
+/// Real fal.ai provider behind <see cref="IAiImageProvider"/>. The concrete background-removal and image-edit
+/// models are NOT hard-coded here — they are resolved from <see cref="AiStudioOptions"/> (the edit model per
+/// quality tier), keeping the pipeline model-agnostic. fal.ai is a queue-based, URL-in/URL-out API; this provider
+/// bridges it to the stream-in/stream-out seam — it base64-encodes inputs as data URIs, submits to the queue,
+/// polls until the request completes, downloads the produced image, and re-encodes it to WebP so the storage
 /// contract (variations stored as <c>image/webp</c>) holds. Selected via <c>AiStudio:Provider=FalAi</c>;
 /// otherwise <see cref="StubAiImageProvider"/> is used.
 /// </summary>
 public sealed partial class FalAiImageProvider(
     HttpClient httpClient,
-    IOptions<AiStudioOptions> options,
+    IOptionsMonitor<AiStudioOptions> options,
     TimeProvider timeProvider,
     ILogger<FalAiImageProvider> logger
 ) : IAiImageProvider
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly FalAiOptions opts = options.Value.FalAi;
+    // Read live, never cached in a field: IOptionsMonitor.CurrentValue reflects the latest appsettings.json after a
+    // hot-reload, so model ids, poll timings and safety tolerance can be tuned without restarting the app. Each
+    // operation captures a single snapshot at its start (var opts = Opts) for a consistent view across its lifetime
+    // — a config change mid-render won't apply a half-old/half-new value to that in-flight request.
+    private FalAiOptions Opts => options.CurrentValue.FalAi;
 
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
         const string step = "background-removal";
+        var opts = Opts;
 
         var result = await SubmitAndAwaitAsync(
             opts.BackgroundRemovalModelId,
@@ -53,59 +60,83 @@ public sealed partial class FalAiImageProvider(
     }
 
     public async Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
-        Stream cleanedSource,
-        int count,
-        RenderSpec spec,
+        IReadOnlyList<Stream> imageInputs,
+        IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     )
     {
         const string step = "render";
-        // Encode the reference image once; every variation reuses the same data URI with a distinct seed.
-        var dataUri = await ToDataUriAsync(cleanedSource, cancellationToken);
 
-        var outputs = new List<Stream>(count);
+        // Encode every input once → one shared image_urls array reused across variations (each with its own prompt/seed).
+        var dataUris = new List<string>(imageInputs.Count);
+        foreach (var input in imageInputs)
+            dataUris.Add(await ToDataUriAsync(input, cancellationToken));
+
+        // Render every variation CONCURRENTLY: each is an independent fal queue round-trip (submit + poll, tens of
+        // seconds) that shares only the read-only dataUris, so a 4-up finishes in roughly one render's wall-time
+        // instead of the sum. Task order == spec order, so results[i] is the output for specs[i].
+        var tasks = specs.Select(spec => RenderOneAsync(spec, dataUris, step, cancellationToken)).ToArray();
+        Result<Stream>[] renders;
         try
         {
-            for (var i = 0; i < count; i++)
-            {
-                var payload = new
-                {
-                    prompt = spec.Prompt,
-                    image_urls = new[] { dataUri },
-                    seed = spec.Seed + i, // preset-distinct, per-variation reproducible
-                    output_format = "png", // lossless transport; we re-encode to WebP below
-                    safety_tolerance = opts.SafetyTolerance,
-                };
-
-                var result = await SubmitAndAwaitAsync(opts.EditModelId, payload, step, cancellationToken);
-                if (result.IsFailure)
-                    return await FailAndDisposeAsync(outputs, result.Error);
-
-                using var doc = result.Value;
-                // FLUX returns { images: [ { url } ], seed }.
-                if (
-                    !doc.RootElement.TryGetProperty("images", out var images)
-                    || images.ValueKind != JsonValueKind.Array
-                    || images.GetArrayLength() == 0
-                    || !images[0].TryGetProperty("url", out var urlProp)
-                    || urlProp.GetString() is not { Length: > 0 } url
-                )
-                    return await FailAndDisposeAsync(outputs, AiStudioErrors.ProviderReturnedNoImage(step));
-
-                var webp = await DownloadAndReencodeAsync(url, opts.EditModelId, quality: 90, step, cancellationToken);
-                if (webp.IsFailure)
-                    return await FailAndDisposeAsync(outputs, webp.Error);
-
-                outputs.Add(webp.Value);
-            }
+            renders = await Task.WhenAll(tasks);
         }
         catch
         {
-            await DisposeAllAsync(outputs);
+            // A task threw (cancellation, or an unexpected fault). WhenAll surfaces one, but sibling tasks may have
+            // already produced a stream — dispose every successfully-produced one before propagating so none leak.
+            foreach (var t in tasks.Where(t => t is { IsCompletedSuccessfully: true, Result.IsSuccess: true }))
+                await t.Result.Value.DisposeAsync();
             throw;
         }
 
-        return Result.Success<IReadOnlyList<Stream>>(outputs);
+        // All-or-nothing: if any variation failed, dispose the ones that succeeded and surface the first failure;
+        // otherwise hand back the streams in spec order.
+        if (renders.Any(r => r.IsFailure))
+        {
+            await DisposeAllAsync(renders.Where(r => r.IsSuccess).Select(r => r.Value).ToList());
+            return Result.Failure<IReadOnlyList<Stream>>(renders.First(r => r.IsFailure).Error);
+        }
+
+        return Result.Success<IReadOnlyList<Stream>>(renders.Select(r => r.Value).ToList());
+    }
+
+    /// <summary>Renders a single variation: submit to the fal queue, await completion, then download + re-encode the
+    /// produced image to WebP. Returns a failure Result (never throws) for any provider-side fault so the concurrent
+    /// fan-out in <see cref="GenerateVariationsAsync"/> can collect per-variation outcomes; only cancellation propagates.</summary>
+    private async Task<Result<Stream>> RenderOneAsync(
+        RenderSpec spec,
+        List<string> dataUris,
+        string step,
+        CancellationToken cancellationToken
+    )
+    {
+        var payload = new
+        {
+            prompt = spec.Prompt,
+            image_urls = dataUris,
+            image_size = new { width = spec.Width, height = spec.Height },
+            seed = spec.Seed,
+            output_format = "png", // lossless transport; we re-encode to WebP below
+            safety_tolerance = Opts.SafetyTolerance,
+        };
+
+        var result = await SubmitAndAwaitAsync(spec.ModelId, payload, step, cancellationToken);
+        if (result.IsFailure)
+            return Result.Failure<Stream>(result.Error);
+
+        using var doc = result.Value;
+        // Edit models return { images: [ { url } ], seed }.
+        if (
+            !doc.RootElement.TryGetProperty("images", out var images)
+            || images.ValueKind != JsonValueKind.Array
+            || images.GetArrayLength() == 0
+            || !images[0].TryGetProperty("url", out var urlProp)
+            || urlProp.GetString() is not { Length: > 0 } url
+        )
+            return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
+
+        return await DownloadAndReencodeAsync(url, spec.ModelId, quality: 90, step, cancellationToken);
     }
 
     /// <summary>
@@ -119,6 +150,7 @@ public sealed partial class FalAiImageProvider(
         CancellationToken cancellationToken
     )
     {
+        var opts = Opts;
         string statusUrl;
         string responseUrl;
         try
@@ -136,7 +168,7 @@ public sealed partial class FalAiImageProvider(
             statusUrl = submitDoc.RootElement.GetProperty("status_url").GetString()!;
             responseUrl = submitDoc.RootElement.GetProperty("response_url").GetString()!;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
         {
             LogRequestError(ex, modelId, step);
             return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRequestFailed(step));
@@ -179,9 +211,10 @@ public sealed partial class FalAiImageProvider(
                     }
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
             {
-                // Transient poll error — log and keep polling until the deadline.
+                // Transient poll error (incl. a per-request HttpClient timeout) — log and keep polling until the
+                // deadline. Genuine caller-cancellation is NOT caught here and propagates out of the loop.
                 LogPollError(ex, modelId, step);
             }
 
@@ -206,18 +239,25 @@ public sealed partial class FalAiImageProvider(
             var ms = await WebpEncoding.EncodeAsync(image, quality, cancellationToken);
             return Result.Success<Stream>(ms);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
         {
             LogRequestError(ex, modelId, step);
             return Result.Failure<Stream>(AiStudioErrors.ProviderRequestFailed(step));
         }
     }
 
-    private static async Task<Result<IReadOnlyList<Stream>>> FailAndDisposeAsync(List<Stream> produced, Error error)
-    {
-        await DisposeAllAsync(produced);
-        return Result.Failure<IReadOnlyList<Stream>>(error);
-    }
+    /// <summary>
+    /// True for any fault that should be converted to a failure <see cref="Result"/> rather than allowed to
+    /// propagate — i.e. everything EXCEPT a cancellation actually requested by the caller's token. This is the
+    /// guard the provider's catch filters use: an <see cref="HttpClient.Timeout"/> surfaces as a
+    /// <see cref="TaskCanceledException"/> (which derives from <see cref="OperationCanceledException"/>) whose
+    /// token is NOT the caller's, so a bare <c>when (ex is not OperationCanceledException)</c> would wrongly let a
+    /// provider-side timeout escape as if the caller had cancelled — faulting the whole all-or-nothing render
+    /// instead of returning ProviderRequestFailed. Checking <see cref="CancellationToken.IsCancellationRequested"/>
+    /// keeps only genuine caller-cancellation propagating.
+    /// </summary>
+    private static bool IsProviderFault(Exception ex, CancellationToken cancellationToken) =>
+        ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 
     private static async Task DisposeAllAsync(List<Stream> streams)
     {
@@ -232,12 +272,15 @@ public sealed partial class FalAiImageProvider(
         // Short-circuit: if the caller already has a MemoryStream (the common case — the WebP output
         // from DownloadAndReencodeAsync is a MemoryStream) encode directly from its buffer, no copy.
         if (source is MemoryStream existing)
-            return $"data:image/webp;base64,{Convert.ToBase64String(existing.GetBuffer(), 0, (int)existing.Length)}";
+            return WebpDataUri(existing.GetBuffer(), (int)existing.Length);
 
         using var ms = new MemoryStream();
         await source.CopyToAsync(ms, cancellationToken);
-        return $"data:image/webp;base64,{Convert.ToBase64String(ms.GetBuffer(), 0, (int)ms.Length)}";
+        return WebpDataUri(ms.GetBuffer(), (int)ms.Length);
     }
+
+    private static string WebpDataUri(byte[] buffer, int length) =>
+        $"data:image/webp;base64,{Convert.ToBase64String(buffer, 0, length)}";
 
     [LoggerMessage(LogLevel.Error, "fal.ai request to {ModelId} for {Step} returned HTTP {StatusCode}.")]
     private partial void LogRequestFailed(string modelId, string step, int statusCode);

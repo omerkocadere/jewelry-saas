@@ -21,7 +21,4 @@ public enum PresetGroup
 
     /// <summary>Occasion- and season-driven scenes: bridal, romance, religious holidays, festive sparkle.</summary>
     Seasonal = 5,
-
-    /// <summary>Tight detail and texture studies: gemstone macros, hero close-ups, surface emphasis.</summary>
-    Macro = 6,
 }

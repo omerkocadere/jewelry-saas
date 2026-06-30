@@ -22,13 +22,6 @@ public interface IAiStudioCreditService
     );
 
     /// <summary>
-    /// Returns <paramref name="amount"/> credits to the tenant (e.g. a failed job). Credits go to the
-    /// soonest-expiring usable lot so they stay first in line (FIFO-consistent); if no usable lot remains,
-    /// a fresh refund lot is minted with its own validity window.
-    /// </summary>
-    Task<Result> RefundAsync(int tenantId, int amount, string reference, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Refunds whatever is still net-consumed for an operation, computed authoritatively from the ledger
     /// (the single source of truth) rather than from a caller-tracked amount. Sums consumption entries under
     /// <paramref name="consumeReference"/> against refund entries already posted under

@@ -8,7 +8,7 @@ public enum AiImageProviderKind
     /// <summary>Deterministic offline placeholder (default).</summary>
     Stub,
 
-    /// <summary>Real fal.ai provider (FLUX.2 Pro edit + BiRefNet v2).</summary>
+    /// <summary>Real fal.ai provider (per-tier edit model — Nano Banana 2 by default — + BiRefNet v2).</summary>
     FalAi,
 }
 
@@ -55,8 +55,22 @@ public sealed class FalAiOptions
     /// <summary>fal.ai API key, sent as the <c>Authorization: Key {ApiKey}</c> header.</summary>
     public string? ApiKey { get; init; }
 
-    /// <summary>Image-edit model used for variations.</summary>
-    public string EditModelId { get; init; } = "fal-ai/flux-2-pro/edit";
+    /// <summary>
+    /// Edit model for the Social tier (≤1080 160px, cost-sensitive). Must be a multi-image-capable model if
+    /// reference / multi-product composition are to work on social-tier channels. Final choice is an A/B
+    /// decision (see docs/AI-PLUS-MODEL-SECIMI.md); the native-2K + multi-image default keeps every feature working.
+    /// </summary>
+    public string SocialModelId { get; init; } = "fal-ai/nano-banana-2/edit";
+
+    /// <summary>Edit model for the Premium tier (2K, highest fidelity). Multi-image capable (reference /
+    /// multi-product). Default: Nano Banana 2 (native 2K, 14 reference images, no color drift).</summary>
+    public string PremiumModelId { get; init; } = "fal-ai/nano-banana-2/edit";
+
+    /// <summary>Resolves the edit model id for a tier — the single resolution point for the provider call and the
+    /// per-asset model-id audit record. Config-driven per tier; there is no hidden global default that can silently
+    /// override the configured value.</summary>
+    public string ModelForTier(Domain.AiStudio.Studio.AiImageTier tier) =>
+        tier == Domain.AiStudio.Studio.AiImageTier.Premium ? PremiumModelId : SocialModelId;
 
     /// <summary>Background-removal model.</summary>
     public string BackgroundRemovalModelId { get; init; } = "fal-ai/birefnet/v2";
@@ -69,7 +83,11 @@ public sealed class FalAiOptions
     [Range(10, 600)]
     public int PollTimeoutSeconds { get; init; } = 180;
 
-    /// <summary>FLUX safety tolerance, "1" (strictest) – "5" (most permissive). Default "2".</summary>
-    [Range(1, 5)]
-    public string SafetyTolerance { get; init; } = "2";
+    /// <summary>Content-safety tolerance for Nano Banana 2's moderation pass, "1" (strictest, blocks most) –
+    /// "6" (most permissive); aligned to fal's own default of "4". Jewelry product shots are benign, so the real
+    /// risk here is a legitimate photo being falsely blocked — a permissive value minimises that without any
+    /// downside. Sent verbatim: fal's <c>safety_tolerance</c> is a string enum, not a number. Models that don't
+    /// expose the field (e.g. MAI-Image-2.5, which moderates server-side and non-configurably) simply ignore it.</summary>
+    [Range(1, 6)]
+    public string SafetyTolerance { get; init; } = "4";
 }

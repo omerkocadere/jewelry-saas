@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: June 27, 2026
+**Last Updated**: June 30, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
@@ -60,7 +60,7 @@
 | SixLabors.ImageSharp | Image resizing, format conversion, metadata stripping — **Community license expires 2027-08-17** (ID: `ctm_01krt8as09p4p1mzt86132m5xn`; renew at https://licensing.sixlabors.com — upgrade to Commercial if annual gross revenue exceeds $1M USD) |
 | Serilog              | Structured logging                                                                                                                                                                                                                                |
 | HybridCache          | L1 (memory) + L2 (distributed) caching                                                                                                                                                                                                            |
-| Hangfire (SqlServer) | Durable background orchestration for the AI Studio render pipeline + recurring credit-lot expiry sweep; SuperAdmin dashboard at `/hangfire`                                                                                                        |
+| Hangfire (SqlServer) | Durable background orchestration for the AI Studio render pipeline + recurring credit-lot expiry sweep; SuperAdmin dashboard at `/hangfire`                                                                                                       |
 
 ### Frontend
 
@@ -111,13 +111,13 @@ BaseEntity<T>                → Id only
 
 ### Core Interfaces
 
-| Interface            | Purpose                                          | Implementers                                                                                                    |
-| -------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `IAuditableEntity`   | Created/Modified tracking                        | All auditable entities                                                                                          |
-| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant                                                                                          |
-| `ITenantEntity`      | Multi-tenant isolation (`int TenantId`)          | Product, Store, TenantCategorySetting, Subscription, Payment, InventoryStock, TransferRequest, Notification     |
-| `IMayBelongToTenant` | Optional tenant binding (`int? TenantId`)        | User (SuperAdmin has null TenantId)                                                                             |
-| `IUser`              | Domain-level user contract (avoids Identity dep) | ApplicationUser                                                                                                 |
+| Interface            | Purpose                                          | Implementers                                                                                                |
+| -------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `IAuditableEntity`   | Created/Modified tracking                        | All auditable entities                                                                                      |
+| `ISoftDeletable`     | Soft delete fields                               | Product, Store, Tenant                                                                                      |
+| `ITenantEntity`      | Multi-tenant isolation (`int TenantId`)          | Product, Store, TenantCategorySetting, Subscription, Payment, InventoryStock, TransferRequest, Notification |
+| `IMayBelongToTenant` | Optional tenant binding (`int? TenantId`)        | User (SuperAdmin has null TenantId)                                                                         |
+| `IUser`              | Domain-level user contract (avoids Identity dep) | ApplicationUser                                                                                             |
 
 ### Result Pattern
 
@@ -211,17 +211,17 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 ### Other Domain Entities
 
-| Entity                          | Base Class                          | Purpose                                                                                                                                                                                                |
-| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                                                                                                                    |
-| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                                                                                                       |
-| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                  |
-| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                   |
-| `Payment`                       | BaseAuditableEntity                 | Unified money journal — every tenant cash receipt. `Purpose` (`Subscription` / `CreditPurchase`) discriminates; subscription payments link to a period, AI Studio credit purchases link from `CreditLot.PaymentId` (null period)                |
-| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index; optional QR scope frozen as `CategoryId` + `CategoryName` (null = whole store; RFID always null)      |
-| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                               |
-| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId |
-| `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                  |
+| Entity                          | Base Class                          | Purpose                                                                                                                                                                                                                          |
+| ------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Store`                         | FullAuditableEntity                 | Jewelry shop/branch within a tenant                                                                                                                                                                                              |
+| `ExchangeRate`                  | BaseEntity                          | Currency exchange rate snapshots                                                                                                                                                                                                 |
+| `Subscription`                  | BaseAuditableEntity                 | Tenant subscription (status computed)                                                                                                                                                                                            |
+| `SubscriptionPeriod`            | BaseAuditableEntity                 | Billing period within a subscription                                                                                                                                                                                             |
+| `Payment`                       | BaseAuditableEntity                 | Unified money journal — every tenant cash receipt. `Purpose` (`Subscription` / `CreditPurchase`) discriminates; subscription payments link to a period, AI Studio credit purchases link from `CreditLot.PaymentId` (null period) |
+| `InventoryStock`                | BaseAuditableEntity + ITenantEntity | Inventory scan session header (RFID or QR); enforces one-open-per-store via filtered unique index; optional QR scope frozen as `CategoryId` + `CategoryName` (null = whole store; RFID always null)                              |
+| `InventoryStockDetail`          | BaseAuditableEntity                 | Scanned product detail row — one per scanned item per session; no direct TenantId (isolation via parent)                                                                                                                         |
+| `InventoryStockProductSnapshot` | BaseEntity                          | Point-in-time product state captured at scan-open (Stock rows) and scan-close (Surplus rows); includes denormalized `ImageKey` to avoid join back to `ProductImages` at query time; no direct TenantId                           |
+| `InventoryStockParticipant`     | (composite PK entity)               | Tracks per-user scan activity `(InventoryStockId, UserId)`; no direct TenantId (isolation via parent)                                                                                                                            |
 
 > For full InventoryStock / QR scan workflow, entities, SSE events, and endpoints see [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
 
@@ -316,20 +316,20 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 
 ### Key Application Interfaces
 
-| Interface                   | Location                                                  | Purpose                                            |
-| --------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
-| `IApplicationDbContext`     | `Common/Interfaces/IApplicationDbContext.cs`              | DbSets, SaveChanges, Transactions                  |
-| `ICurrentUser`              | `Common/Interfaces/Authentication/ICurrentUser.cs`        | UserId, TenantId, IsSuperAdmin, ImpersonatorId     |
-| `IUserManager`              | `Common/Interfaces/Authentication/IUserManager.cs`        | User CRUD, role management, sign-in/impersonation  |
+| Interface                   | Location                                                  | Purpose                                                                                      |
+| --------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `IApplicationDbContext`     | `Common/Interfaces/IApplicationDbContext.cs`              | DbSets, SaveChanges, Transactions                                                            |
+| `ICurrentUser`              | `Common/Interfaces/Authentication/ICurrentUser.cs`        | UserId, TenantId, IsSuperAdmin, ImpersonatorId                                               |
+| `IUserManager`              | `Common/Interfaces/Authentication/IUserManager.cs`        | User CRUD, role management, sign-in/impersonation                                            |
 | `IProductImageService`      | `Common/Interfaces/Services/IProductImageService.cs`      | Upload + delete product images (4 size variants); URLs come from `ICloudFrontSigningService` |
-| `IAiStudioAssetService`     | `Common/Interfaces/AiStudio/IAiStudioAssetService.cs`     | Upload/download/delete + signed-URL build for AI Studio assets |
-| `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids encode/decode for `(tenantId, productId)`    |
-| `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status              |
-| `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping          |
-| `IZplLabelRenderer`         | `Common/Interfaces/Services/IZplLabelRenderer.cs`         | Renders ZPL batches for Zebra RFID printers        |
-| `ICloudFrontSigningService` | `Common/Interfaces/Services/ICloudFrontSigningService.cs` | Generates signed CloudFront URLs for S3 images     |
-| `IQrScanEventBus`           | `Common/Interfaces/Services/IQrScanEventBus.cs`           | In-process pub/sub bus for QR scan SSE streams     |
-| `INotificationService`      | `Common/Interfaces/Services/INotificationService.cs`      | In-process pub/sub bus for per-user notification SSE streams |
+| `IAiStudioAssetService`     | `Common/Interfaces/AiStudio/IAiStudioAssetService.cs`     | Upload/download/delete + signed-URL build for AI Studio assets                               |
+| `IShortCodeService`         | `Common/Interfaces/Services/IShortCodeService.cs`         | Sqids encode/decode for `(tenantId, productId)`                                              |
+| `IExchangeRateService`      | `Common/Interfaces/Services/IExchangeRateService.cs`      | Metal rates, conversion rates, status                                                        |
+| `ICacheService`             | `Common/Interfaces/ICacheService.cs`                      | Get/set/invalidate with tag-based scoping                                                    |
+| `IZplLabelRenderer`         | `Common/Interfaces/Services/IZplLabelRenderer.cs`         | Renders ZPL batches for Zebra RFID printers                                                  |
+| `ICloudFrontSigningService` | `Common/Interfaces/Services/ICloudFrontSigningService.cs` | Generates signed CloudFront URLs for S3 images                                               |
+| `IQrScanEventBus`           | `Common/Interfaces/Services/IQrScanEventBus.cs`           | In-process pub/sub bus for QR scan SSE streams                                               |
+| `INotificationService`      | `Common/Interfaces/Services/INotificationService.cs`      | In-process pub/sub bus for per-user notification SSE streams                                 |
 
 ### Other Application Handlers
 
@@ -386,12 +386,12 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 
 > Full handler details, SSE events, and workflow: [INVENTORY-SCAN.md](INVENTORY-SCAN.md).
 
-| Handler                         | Returns                                  | Notes                                                                                                                                  |
-| ------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GetInventoryStocksQuery`       | `PaginatedList<InventoryStockReportDto>` | Paginated; filters: `StoreId`, `DateOn`, `ScanTypes[]`, `Statuses[]`, `ScannedByUserIds[]`                                             |
+| Handler                         | Returns                                  | Notes                                                                                                                                                                                                                     |
+| ------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetInventoryStocksQuery`       | `PaginatedList<InventoryStockReportDto>` | Paginated; filters: `StoreId`, `DateOn`, `ScanTypes[]`, `Statuses[]`, `ScannedByUserIds[]`                                                                                                                                |
 | `GetInventoryScanReportQuery`   | `InventoryStockReportDto`                | Full report for a single scan session; runs a second runtime GROUP BY over `InventoryStockProductSnapshots` to populate `purityBreakdowns` (per-MetalType/Karat aggregate counts and weights for all 7 report categories) |
-| `GetInventoryScanProductsQuery` | `PaginatedList<InventoryProductDto>`     | Scanned products; filters: `InventoryStockId`, `ProductType`, `CategoryName`, `MetalType`, `StoreId`, `State`                          |
-| `GetQrScanLiveQuery`            | `QrScanLiveDto`                          | Internal snapshot used by SSE handler (`StreamQrScanEvents`) to emit `initial-state` on connect; not exposed as a public REST endpoint |
+| `GetInventoryScanProductsQuery` | `PaginatedList<InventoryProductDto>`     | Scanned products; filters: `InventoryStockId`, `ProductType`, `CategoryName`, `MetalType`, `StoreId`, `State`                                                                                                             |
+| `GetQrScanLiveQuery`            | `QrScanLiveDto`                          | Internal snapshot used by SSE handler (`StreamQrScanEvents`) to emit `initial-state` on connect; not exposed as a public REST endpoint                                                                                    |
 
 **Commands** (all `ITenantScoped`): `StartQrScanCommand`, `JoinQrScanCommand`, `RegisterQrScanItemCommand`, `FinalizeQrScanCommand`, `CancelQrScanCommand`.
 
@@ -410,39 +410,51 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 ## Infrastructure Services
 
 ### ProductImageService (`Infrastructure/Services/Images/`)
+
 Validates images via magic bytes, strips metadata, encodes 4 WebP variants (Q80 thumbnails + Q90 source) and uploads to S3 in parallel. Writes/deletes only — display URLs come from `ICloudFrontSigningService`. Shares the decode/validate/encode core (`ImageDecoder`, `WebpEncoding`, `ImageErrors` in `Services/Images/`) with AI Studio's `AiStudioAssetService`, so both pipelines use one Q90 quality standard with no duplicated logic. See [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md).
 
 ### ShortCodeService (Singleton)
+
 Sqids-based encode/decode for `(tenantId, productId)` pairs — generates URL-safe short codes for QR product links.
 
 ### QRCodeService (Singleton)
+
 QRCoder-based QR PNG generation optimized for small jewelry labels (low error correction for larger, bolder squares).
 
 ### ThermalLabelService
+
 QuestPDF-based PDF label generation in Bone (70×10mm) and Flag (94×14mm) formats with optional sheet sizes. See [ZPL.md](ZPL.md) for ZPL/Zebra RFID printing.
 
 ### ExchangeRateService (Scoped)
+
 Request-scoped metal rate snapshot (gold/silver + currency pairs) with anomaly detection and dual-provider fallback.
 
 ### CacheService (HybridCache)
+
 L1 in-memory (10 min) + L2 distributed (30 min) with tag-based invalidation and automatic tenant-scoped key prefixing. See [CACHE-SYSTEM.md](CACHE-SYSTEM.md).
 
 ### QrScanEventBus (Singleton)
+
 In-process pub/sub bus for QR inventory scan SSE streams, swappable with Redis Pub/Sub. See [SSE-SCALING.md](SSE-SCALING.md).
 
 ### ZPL Label Renderer
+
 `IZplLabelRenderer` — renders ZPL batches for Zebra RFID printers using the tenant's configured template or the embedded ZD621R fallback. See [ZPL.md](ZPL.md).
 
 ### OpenTelemetry / Telemetry
+
 `BusinessMetricsService` — background service that publishes active tenant count and subscription status gauges every 180 s.
 
 ### QrScanAutoCancelService
+
 Background sweep (every 10 min) that auto-cancels QR scan sessions idle longer than 1 hour.
 
 ### NotificationService (Singleton)
+
 In-process per-user SSE channel bus for real-time notification delivery. See [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md) and [SSE-SCALING.md](SSE-SCALING.md).
 
 ### CachedSubscriptionStatusService
+
 Per-tenant computed subscription status cache. Invalidated on VIP flag or subscription data changes.
 
 ### Configuration
@@ -495,7 +507,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | Group                      | Prefix                        | Key Endpoints                                                                                                                     |
 | -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                                                               |
-| **Users**                  | `/api/users`                  | Register, login, profile, update, `GET /search`, `PATCH /language`; admin CRUD; SuperAdmin user list                             |
+| **Users**                  | `/api/users`                  | Register, login, profile, update, `GET /search`, `PATCH /language`; admin CRUD; SuperAdmin user list                              |
 | **Subscriptions**          | `/api/subscriptions`          | Create, record payment, update, change seats, cancel, undo — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | **SubscriptionPlans**      | `/api/SubscriptionPlans`      | List, create, update, set-active (SuperAdmin)                                                                                     |
 | **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                              |
@@ -614,13 +626,13 @@ src/angular/src/app/
 
 ### State Management
 
-| Store               | Scope     | Key Fields                                                                                                                         |
-| ------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `SessionStore`      | Global    | User profile, roles, isImpersonating, isAuthenticated; computed helpers: `isTenantAdmin()`, `isStockOfficer()`, `canManageStore()` |
-| `SubscriptionStore` | Global    | Status, accessLevel (Full/ReadOnly/PaymentOnly), daysRemaining                                                                     |
-| `NavigationStore`   | Global    | Mobile/desktop breakpoint, sidebar/drawer state, compact mode                                                                      |
-| `BusyStore`         | Global    | Loading/spinner state for async operations                                                                                         |
-| `ErrorStore`        | Page      | Error parsing from ProblemDetails                                                                                                  |
+| Store               | Scope     | Key Fields                                                                                                                                                                                                                                                                                 |
+| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SessionStore`      | Global    | User profile, roles, isImpersonating, isAuthenticated; computed helpers: `isTenantAdmin()`, `isStockOfficer()`, `canManageStore()`                                                                                                                                                         |
+| `SubscriptionStore` | Global    | Status, accessLevel (Full/ReadOnly/PaymentOnly), daysRemaining                                                                                                                                                                                                                             |
+| `NavigationStore`   | Global    | Mobile/desktop breakpoint, sidebar/drawer state, compact mode                                                                                                                                                                                                                              |
+| `BusyStore`         | Global    | Loading/spinner state for async operations                                                                                                                                                                                                                                                 |
+| `ErrorStore`        | Page      | Error parsing from ProblemDetails                                                                                                                                                                                                                                                          |
 | `TableState<T>`     | Per-table | Pagination, sorting, filtering (reusable provider); also exposes `linkedSignal` accumulation (`accumulatedItems`/`hasMore`/`loadMore`) for infinite-scroll grids via the `[appInfiniteScroll]` directive — see [TABLE-STATE-USAGE.md](../src/angular/src/app/core/ui/TABLE-STATE-USAGE.md) |
 
 ### API Integration
@@ -837,12 +849,14 @@ AI Studio turns a single product photo into preset-driven premium variations, so
 
 **Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required.
 
-**Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation), `AiStudioPreset` (catalog render style).
+**Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation with per-variation provenance), `AiStudioPreset` (catalog render style).
 
-**API endpoint groups:** `/api/ai-studio` (jobs, library, download, delete, link — TenantAdmin), `/api/ai-studio/credits` (packages CRUD = SuperAdmin, purchase = SuperAdmin, balance/ledger = TenantAdminOrSuperAdmin), `/api/ai-studio/presets` (list = any auth, CRUD = SuperAdmin).
+**Creative layer (render):** a lean preset model (`PresetStyle`: surface/lighting/mood/avoid/`RecommendedChannels`) feeds a single-brain scene composer (`ISceneComposer` → `TemplateSceneComposer`, pure/deterministic, no LLM) backed by the shared `JewelryRenderRules` knowledge base — non-negotiable product-fidelity guardrails (no people, identity preserved) that are the **language-agnostic** safety boundary (not a word filter; the user-direction is only whitespace-normalized), metal-aware lighting, and variety dimensions + framings that make a 4-up set a deliberate range. A **channel** axis (`AiStudioChannel` → aspect ratio, quality `AiImageTier`, credit cost via the `AiStudioChannels` single source of truth) is fully independent of the look. Each `AiStudioAsset` records provenance (`ModelId`/`Seed`/`ComposedPrompt`/`RecipeJson`/`Channel`/`Tier`) that powers favorites and **recipe-reuse** ("generate in the style of this image" — `SceneBrief.Reproduce` pins a saved look onto a new product). Two UX modes: one-click and advanced.
 
-**Orchestration:** Hangfire (SQL-backed) — the create handler enqueues via `IAiStudioJobQueue`; `AiStudioJobRunner` executes the render; `CreditExpirySweeper` runs daily as a recurring job. Dashboard at `/hangfire` (SuperAdmin only).
+**API endpoint groups:** `/api/ai-studio` (jobs, channels, library, download, delete, favorite, link — `CanManageStorePolicy` = TenantAdmin + StockOfficer), `/api/ai-studio/credits` (packages CRUD = SuperAdmin, purchase = SuperAdmin, balance/ledger = TenantAdminOrSuperAdmin), `/api/ai-studio/presets` (list = any auth, CRUD = SuperAdmin).
 
-**Provider:** `IAiImageProvider` seam — `StubAiImageProvider` (default) or `FalAiImageProvider` (FLUX.2 Pro edit + BiRefNet v2), selected by `AiStudio:Provider` config.
+**Orchestration:** Hangfire (SQL-backed) — the create handler enqueues via `IAiStudioJobQueue`; `AiStudioJobRunner` composes the render plan + executes; `CreditExpirySweeper` runs daily as a recurring job. Dashboard at `/hangfire` (SuperAdmin only).
 
-**Frontend:** `features/ai-studio/` (create flow, preset picker, library) + `features/admin/subscription/credit-wallet/` (balance card, ledger, manual purchase).
+**Provider:** `IAiImageProvider` seam — `StubAiImageProvider` (default) or `FalAiImageProvider` (per-tier config-driven edit model, default `fal-ai/nano-banana-2/edit`, + BiRefNet v2 background removal), selected by `AiStudio:Provider` config.
+
+**Frontend:** `features/ai-studio/` (two-mode create flow, channel + preset pickers, library with favorites + "generate in this style") + `features/admin/subscription/credit-wallet/` (balance card, ledger, manual purchase).

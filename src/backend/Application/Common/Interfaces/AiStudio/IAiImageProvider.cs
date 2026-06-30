@@ -1,3 +1,5 @@
+using KuyumSmart.Application.AiStudio.Studio.Rendering;
+
 namespace KuyumSmart.Application.Common.Interfaces.AiStudio;
 
 /// <summary>
@@ -18,13 +20,15 @@ public interface IAiImageProvider
     Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Generates <paramref name="count"/> variations from the cleaned source following <paramref name="spec"/>
-    /// (composed prompt + per-preset seed). Stub: deterministic preset-distinct tint/contrast shifts.
+    /// Generates one output per entry in <paramref name="specs"/> — each spec carries its own composed prompt and
+    /// seed (the scene composer makes every variation distinct); model id and output size are shared across specs.
+    /// <paramref name="imageInputs"/> is sent as the model's <c>image_urls</c> array: a single cleaned product
+    /// today; the same seam carries a style reference / several products to compose later. Each input stream is
+    /// positioned at 0 and owned by the caller. Output streams are returned in spec order.
     /// </summary>
     Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
-        Stream cleanedSource,
-        int count,
-        RenderSpec spec,
+        IReadOnlyList<Stream> imageInputs,
+        IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     );
 }

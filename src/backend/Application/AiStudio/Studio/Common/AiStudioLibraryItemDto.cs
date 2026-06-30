@@ -7,6 +7,9 @@ public sealed record AiStudioLibraryItemDto
     public int JobId { get; init; }
     public int VariationNumber { get; init; }
 
+    /// <summary>Whether the jeweler has starred this variation. Drives the gallery star and the favorites-only filter.</summary>
+    public bool IsFavorite { get; init; }
+
     /// <summary>Signed CDN URL — temporarily holds AssetKey after paging; replaced in-memory via `with` since URL signing is not SQL-translatable.</summary>
     public string Url { get; init; } = string.Empty;
 }

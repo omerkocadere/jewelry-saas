@@ -14,6 +14,9 @@ public sealed record GetAiStudioLibraryQuery
         ITenantScoped
 {
     public int? PresetId { get; init; }
+
+    /// <summary>When true, returns only starred variations. Default false (the full library).</summary>
+    public bool FavoritesOnly { get; init; }
 }
 
 internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
@@ -29,12 +32,14 @@ internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbCon
         var paged = await dbContext
             .AiStudioAssets.AsNoTracking()
             .WhereIf(request.PresetId, a => a.Job!.PresetId == request.PresetId!.Value)
+            .WhereIf(request.FavoritesOnly, a => a.IsFavorite)
             .OrderBy(request.OrderBy ?? "Created desc")
             .Select(a => new AiStudioLibraryItemDto
             {
                 Id = a.Id,
                 JobId = a.JobId,
                 VariationNumber = a.VariationNumber,
+                IsFavorite = a.IsFavorite,
                 Url = a.AssetKey,
             })
             .PageByAsync(request);
