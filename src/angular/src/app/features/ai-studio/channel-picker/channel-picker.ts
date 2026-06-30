@@ -4,8 +4,9 @@ import { injectT } from '@core/i18n';
 
 /**
  * Presentational publishing-channel selector: answers "where will you use this image?" — the single output-shape
- * choice. Each tile shows a proportional aspect preview, the aspect label, the quality tier, and the exact
- * per-variation credit cost (all from the backend channel catalog, so cost never drifts from the charge).
+ * choice. Each tile shows a proportional aspect preview, the aspect label, and the exact per-variation credit
+ * cost (read from the backend channel catalog, so the cost shown never drifts from the charge). The catalog DTO
+ * also carries the quality tier, available for a Social/Premium badge — not surfaced in the tile yet.
  * The selected channel is a two-way `model`; the host owns the data.
  */
 @Component({

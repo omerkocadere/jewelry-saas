@@ -34,6 +34,12 @@ Invoke skills **before** any response, exploration, clarification, or code chang
 
 ## Agent Rules
 
+> [!IMPORTANT]
+> **North-star — the world's #1 jewelry AI image tool.** Every AI Studio decision is judged on the **quality of the generated image**, not just whether the pipeline runs or the code compiles. When output quality and convenience collide, output quality wins — a feature that "works" but yields mediocre images has missed the bar. This is the product goal the rules below serve.
+
+> [!IMPORTANT]
+> **Write it right, not patched.** Every change — feature, fix, or refactor — is authored from scratch: elegant, modern, best-practice, KISS. Never stack a band-aid or workaround onto existing code — fix the **root cause**. Whatever serves the north-star wins: if the old shape is in the way, tear it down and rewrite it clean — a method, a component, or the whole file. Patch accretion rots the code and drags the product below best-in-class; a green pipeline is not the goal, best-in-class code is.
+
 **Before touching anything, use the relevant MCP servers — your training data is stale and frameworks change, even for familiar tech:**
 
 - **Always:** #context7 and #microsoft-docs
@@ -43,6 +49,7 @@ Invoke skills **before** any response, exploration, clarification, or code chang
 - Cover error handling, edge cases, race conditions, and security — but only realistic, high-impact concerns, not theoretical ones.
 - Apply SOLID, KISS, DRY **pragmatically** — when a principle fights simplicity, explain the trade-off.
 - Improve beneficial things you encounter in existing code, even pre-existing — pragmatic, not dogmatic.
+- **Convention is never a justification for a smell** — backend *and* frontend alike. When asked whether something is the right approach, judge it against real best practice for that stack first — backend via `#context7` + `#microsoft-docs` (.NET / clean-architecture), frontend via the `angular-developer` skill + `#primeng` (and `.claude/rules/frontend.md`) — give the honest verdict, then act on it: move, rename, split, or delete files as needed and verify with a build/lint. If an existing convention is itself wrong (a misnamed folder like records/enums under `Interfaces/`, a leaky abstraction, a god-file or god-component, a type/wrapper that wraps nothing, business logic sitting in a controller or a template), fix the convention rather than perpetuate it. Cite an existing convention **only** as a tiebreaker between two equally-correct options — never to defend a smell.
 - Don't blindly agree — some proposals are wrong. For major decisions, weigh pros/cons and suggest alternatives.
 - Never say "this should work" or "you may need to adjust" — verify it (see **Build, Run & Verify**).
 - Keep business logic out of controllers and UI components. Composition over inheritance. Avoid premature abstraction.
