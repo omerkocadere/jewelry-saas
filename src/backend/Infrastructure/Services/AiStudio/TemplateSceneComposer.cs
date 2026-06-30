@@ -42,7 +42,9 @@ public sealed class TemplateSceneComposer : ISceneComposer
             var composition = JewelryRenderRules.CompositionFor(brief.Channel, framing);
 
             var prompt = BuildPrompt(brief.Preset, framing, recipe, metal, composition, seasonal, direction);
-            variations.Add(new RenderVariation(prompt, seed, recipe.ToJson()));
+            // Framing is carried as a structured field (not just baked in the prompt) so the runner can persist it
+            // as audit metadata on the asset; the recipe stays mood-only (reproduce re-varies framing by design).
+            variations.Add(new RenderVariation(prompt, seed, framing, recipe.ToJson()));
         }
 
         return variations;

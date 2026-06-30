@@ -39,6 +39,7 @@ internal sealed class GetAiStudioLibraryQueryHandler(IApplicationDbContext dbCon
                 Id = a.Id,
                 JobId = a.JobId,
                 VariationNumber = a.VariationNumber,
+                Framing = a.Framing,
                 IsFavorite = a.IsFavorite,
                 Url = a.AssetKey,
             })

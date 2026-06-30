@@ -263,6 +263,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Framing")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("bit");
 

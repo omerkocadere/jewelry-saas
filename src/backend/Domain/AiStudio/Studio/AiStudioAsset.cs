@@ -52,6 +52,12 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Quality tier used (implied by <see cref="Channel"/>); recorded for audit/cost analysis.</summary>
     public AiImageTier Tier { get; set; }
 
+    /// <summary>The concrete camera framing this variation was rendered at (Hero / FlatLay / Macro / Floating) —
+    /// recorded for audit/display ("which shot is this image"). <c>null</c> for legacy rows produced before framing
+    /// was captured. Structural metadata only: deliberately NOT part of <see cref="RecipeJson"/>, which stays
+    /// mood-only so reproduction re-varies the framing per the new job rather than pinning it.</summary>
+    public JewelryFraming? Framing { get; set; }
+
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }

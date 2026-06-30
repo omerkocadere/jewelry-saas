@@ -78,6 +78,18 @@
               imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             />
 
+            <!-- Framing badge (top-left): the camera shot this variation was rendered at (Hero / Flat-lay /
+                 Macro / Floating). A scan/audit aid; hidden for legacy rows that predate framing capture.
+                 pointer-events-none so it never blocks the click-to-zoom on the image beneath it. -->
+            @if (asset.framing; as framing) {
+              <span
+                class="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+              >
+                <i [class]="'pi text-[0.7rem] ' + framingIcon(framing)"></i>
+                <span>{{ t('aiStudio.framing.' + framing) }}</span>
+              </span>
+            }
+
             <!-- Favorite star overlay (top-right). Sits above the zoom image (sibling, z-10) so a click stars
                  the tile rather than opening the preview. Always visible so the state is readable at a glance. -->
             <button
