@@ -49,12 +49,15 @@ Bu, model seçimini ve kalite/risk dengesini belirleyen **temel gerçek.** Üç 
 | **Inpainting** (maske) | Çoğunlukla kilitli | Çok az (kenarda) | Düşük |
 | **Reference-guided edit** ← **bizim** | Yeniden render | **Evet** | **Orta** |
 
-**KuyumSmart `reference-guided image-to-image edit` kullanıyor** ([FalAiImageProvider.cs:71-78](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs)):
+**KuyumSmart `reference-guided image-to-image edit` kullanıyor** ([FalAiImageProvider.cs](../src/backend/Infrastructure/Services/AiStudio/FalAiImageProvider.cs) + model-başına istek profilleri [FalEditModels.cs](../src/backend/Infrastructure/Services/AiStudio/FalEditModels.cs)):
 arka planı silinmiş ürün **tek referans** olarak modele verilir + sahne prompt'u; model **tüm görseli (ürün dahil)
 yeniden render eder.** Maske yok, katman yapıştırma yok.
 
+İstek gövdesi **model-başına** kurulur (her fal modelinin şeması farklı; provider model-agnostik):
+
 ```
-payload = { prompt, image_urls: [cleanedProduct], seed, output_format, safety_tolerance }
+Nano Banana 2 → { prompt, image_urls:[cleanedProduct], num_images, aspect_ratio, resolution, seed, output_format, safety_tolerance }
+MAI-Image-2.5 → { prompt, image_urls:[cleanedProduct], num_images, aspect_ratio, output_format }
 ```
 
 **Bu, neden yansımanın güzel olduğunu açıklar:** ürün yeniden render edildiği için **sahnenin kırmızı parıltısını
@@ -73,8 +76,19 @@ sahneye uysun ama taş/form kaymasın.
 3. **Model seçimi** — bazı modeller "relight ederken kimliği daha iyi korur" → §7 A/B tam bunu ölçmeli.
 4. **Multi-angle** — modelin uydurma payını azaltır (§4).
 
-**Kod notu (gap):** payload modele **çıktı boyutu göndermiyor** (`image_size` yok) → çıktıyı 2048'e sabitlemek
-istenirse eklenmeli.
+**Kod notu — çıktı boyutu (çözüldü):** Çıktı boyutu artık **model-başına** kontrol ediliyor — Nano `resolution`
+(Premium→`2K`, Social→`1K`), MAI ise `aspect_ratio` verip kendi çözünürlüğünü seçer. Eskiden gönderilen
+`image_size {w,h}` **iki modelde de yoktu** (fal sessizce yok sayıyordu → render'lar modelin varsayılanı
+**1K/"auto"**'da çalışıyordu); `FalEditModels.cs` ile düzeltildi. **Açık knob:** social tier `1K`'da — kalite için
+`2K`'ya çekmek bir ürün/maliyet kararı (fal `2K`'yı daha pahalı faturalar), tek satırlık değişiklik.
+
+**Kod notu — girdi formatı (çözüldü):** fal'a giden **girdi** görseli (`image_urls`) artık **PNG** data-URI;
+eskiden WebP'ydi. **MAI-Image-2.5 WebP girdiyi reddediyor** — yanıltıcı şekilde HTTP `422 value_error` / `prompt`
+("Could not process the request… different prompt") döndürüyor; gerçek sebep prompt **değil**, görsel formatı.
+Canlı fal testiyle teyitli: aynı prompt + http-JPEG / JPEG-data-URI / PNG-data-URI ✅, yalnız **WebP-data-URI ❌**.
+Nano WebP'yi kabul ettiğinden tuhaflık gizliydi. PNG, tüm edit modellerinin kabul ettiği ortak format + arka-plan
+silme **alpha**'sını korur (JPEG koruyamaz). Varyasyon **çıktıları** depolama için WebP kalır — değişen yalnız fal'a
+giden girdi. `FalAiImageProvider.EncodePngAsync` / `PngDataUri`.
 
 ---
 
@@ -142,7 +156,7 @@ farkları "Not"ta. Tüm fiyatlar 2026-06-27 fal sayfalarından.
 |---|---|--:|--:|--:|--:|--:|---|
 | 1 | [Nano Banana 2](https://fal.ai/models/fal-ai/nano-banana-2/edit) | 0.12 | 14 | 6 | **2** | 4 | **Dergi varsayılanı.** Pro ile eş kalite (AA tam eşit Elo, multi'de Pro'yu geçiyor) ama ucuz. 4K=$0.16, 1K=$0.08. |
 | 2 | [Nano Banana Pro](https://fal.ai/models/fal-ai/nano-banana-pro/edit) | 0.15 | 14 | 5 | 4 | 5 | Üç arenada top-5, düz fiyat, 4K=$0.30. NB2 ile **eş A/B**; prim ödemeye değmeyebilir. |
-| 3 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5/edit) | ~.05 | evet | **2** | — | **3** | **Sosyal hacim birincisi.** A2+AA3 (NB'lerin ikisini geçiyor), en ucuz top-3. **~1 MP tavanı** → sosyalde sorun değil, **dergi 2K'yı karşılamaz** (teyit edilmeli). |
+| 3 | [MAI-Image-2.5](https://fal.ai/models/microsoft/mai-image-2.5/edit) | ~.05 | evet | **2** | — | **3** | A2+AA3, en ucuz top-3. **AMA edit'te iki sert kısıt (canlı fal testiyle kanıtlı):** ① `aspect_ratio`'yu **yok sayıyor** — çıktı her zaman **girdinin şeklini** taklit eder (kare girdi→kare, 1600×900 girdi+`1:1`→1360×768), yani Story 9:16 / Feed 4:5 / Website 16:9 kanallarını **yeniden çerçeveleyemez**, sadece kare kaynak↔Square kanalı uyar. ② **WebP girdiyi reddeder** (PNG/JPEG ✅) — §2 girdi-format notu. Bu ikisi yüzünden **çok-aspect kanal sistemimize uygun değil**; Nano her ikisini de doğru yapar. |
 | 4 | [GPT Image 2](https://fal.ai/models/fal-ai/gpt-image-2/edit) | 0.078ᵐ | 1+ | **1** | **1** | 2ʰ | Arena single+multi **#1** (medium tier, ~$0.078 token dahil). High tier AA#2, 2K=$0.234. GPT renk-sapması riskini A/B'de gör. |
 | 5 | [GPT Image 1.5](https://fal.ai/models/fal-ai/gpt-image-1.5/edit) | 0.20 | 1+ | 8 | 6 | **1** | AA **#1** (high). Maks **1536 px** → 2K için upscale. Medium 1K=$0.034 çok ucuz. |
 | 6 | [Seedream 4.5](https://fal.ai/models/fal-ai/bytedance/seedream/v4.5/edit) | **0.04** | 10 | 15 | 9 | 19 | **Toplu varyant katmanı.** Üç arenada NB2'nin ~80-90 Elo altında → kalite alternatifi değil; değeri düz $0.04 + 10 ref ile ucuz deneme. |
@@ -185,7 +199,8 @@ Düz fiyatlılar (Nano Banana, Seedream, Kling, Kontext) tabloda nettir. Karmaş
 ## 7. Öneri & A/B Planı
 
 ### Sosyal hacim katmanı (single-ref, ucuz, ≤1080 px)
-1. **MAI-Image-2.5** — A2+AA3, en ucuz (~$0.05). ~1 MP tavanı sosyalde önemsiz.
+1. **Nano Banana 2** — sosyalde de varsayılan: `aspect_ratio`'yu doğru uyguluyor (kanalın 9:16/4:5/16:9 şeklini üretir) ve her girdi formatını kabul ediyor. Sosyal hacmin çoğu kanalı yeniden-çerçeveleme istediği için pratik birinci bu.
+1. **MAI-Image-2.5 — sadece Square (1:1) kanalı için aday.** En ucuz ama edit'te `aspect_ratio`'yu yok sayıp girdinin şeklini taklit ediyor (canlı testle kanıtlı, §5) → reframe gereken kanallara uygun değil. Yalnız kare kaynak + Square kanalında devreye alınabilir.
 2. **GPT Image 2 (medium)** — arena single+multi #1, NB2'den ucuz (~$0.078). Çekince: GPT renk-sapması riski (A/B'de gör).
 3. **Nano Banana 2** — biraz pahalı ($0.12) ama düz fiyat + renk-sapması yok + native 2K → "tek modelle iki katman" istersen.
 

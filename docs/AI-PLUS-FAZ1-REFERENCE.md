@@ -35,7 +35,7 @@ Domain/AiStudio/
 ├── Credits/          → CreditPackage, CreditLot, CreditTransaction + enum'lar + CreditErrors
 └── Studio/
     ├── AiStudioJob, AiStudioJobStatus, AiStudioAsset, AiStudioExportFormat, AiStudioErrors
-    ├── AiStudioChannel(+AiStudioChannels tablosu), AiImageTier, AiStudioShotType, SeasonalTheme  ← yaratıcı katman
+    ├── AiStudioChannel(+AiStudioChannels tablosu), AiImageTier, AiStudioShotType, JewelryFraming, SeasonalTheme  ← yaratıcı katman
     └── Presets/      → AiStudioPreset, PresetStyle, PresetGroup, PresetErrors
 
 Application/
@@ -48,7 +48,7 @@ Application/
 Infrastructure/
 ├── Services/AiStudio/        → CreditWalletService, AiStudioAssetService,
 │                               TemplateSceneComposer + JewelryRenderRules (composer beyni + paylaşılan kuyum bilgisi),
-│                               StubAiImageProvider, FalAiImageProvider, AiStudioOptions
+│                               StubAiImageProvider, FalAiImageProvider (+ FalEditModels: model-başına istek profilleri), AiStudioOptions
 ├── Services/Images/          → ImageDecoder, WebpEncoding, ImageErrors (product ile paylaşılan görsel çekirdeği)
 ├── Services/Background/      → AiStudioJobRunner + AiStudioJobQueue (Hangfire), CreditExpirySweeper
 ├── Data/Configurations/      → CreditPackage/Lot/Transaction + AiStudioJob/Asset/Preset configs
@@ -269,7 +269,7 @@ Global katalog (tenant'a bağlı **değil**), SuperAdmin/seed yönetimli; soft-d
 
 ### 5.2 Kanal modeli — `AiStudioChannel` / `AiStudioChannels` ([dosya](../src/backend/Domain/AiStudio/Studio/AiStudioChannel.cs))
 
-Kanal = "görseli **nerede** kullanacaksın" → oran + kalite **tier** (`AiImageTier` Social/Premium) + kredi. Görünümle (preset) **bağımsız eksen**. `AiStudioChannels` static tablosu **tek doğruluk kaynağıdır**: kredi ön-kontrol, tahsilat ve provider `image_size` aynı sayıyı okur.
+Kanal = "görseli **nerede** kullanacaksın" → oran + kalite **tier** (`AiImageTier` Social/Premium) + kredi. Görünümle (preset) **bağımsız eksen**. `AiStudioChannels` static tablosu **tek doğruluk kaynağıdır**: kredi ön-kontrol, tahsilat ve provider isteği (oran→`aspect_ratio`, tier→`resolution`) aynı tabloyu okur. (fal edit modellerinin **piksel boyut alanı yoktur** — W×H yalnızca orana ve tier'a çevrilir; §7.)
 
 | Kanal         | Master (W×H) | Oran | Tier    | Kredi/var. |
 | ------------- | ------------ | ---- | ------- | ---------- |
@@ -284,7 +284,7 @@ Tier → model: `AiStudioOptions.FalAi.ModelForTier(tier)` (Social/PremiumModelI
 
 ### 5.3 Composer (beyin) — `ISceneComposer` ([seam](../src/backend/Application/Common/Interfaces/AiStudio/ISceneComposer.cs))
 
-`Compose(SceneBrief) → IReadOnlyList<RenderVariation>` (N × `RenderVariation{Prompt, Seed, RecipeJson}`). Framing (`JewelryFraming`) ayrı alan değil — prompt'un açılış cümlesine gömülü; `RecipeJson`'da **saklanmaz** (reproduce framing'i yeni job'a göre yeniden çeşitlendirir, pinlemez).
+`Compose(SceneBrief) → IReadOnlyList<RenderVariation>` (N × `RenderVariation{Prompt, Seed, Framing, RecipeJson}`). Framing (`JewelryFraming`) hem prompt'un açılış cümlesine gömülü **hem de** yapısal alan olarak taşınır → runner onu asset'e **audit kolonu** (`AiStudioAsset.Framing`; görüntüleme/denetim için, library DTO'da da yüzeyler) olarak yazar. Ama reproduce **`RecipeJson`'ına konmaz** — recipe mood-only kalır; reproduce framing'i yeni job'a göre yeniden çeşitlendirir, pinlemez.
 
 - **`TemplateSceneComposer`** (varsayılan, **LLM'siz, saf/deterministik**): aynı brief → aynı plan. Per-varyasyon seed = preset key'in kararlı FNV-1a hash'i + varyasyon index'i → reproducible + reviewable. **Asıl kazanım burada** ([dosya](../src/backend/Infrastructure/Services/AiStudio/TemplateSceneComposer.cs)).
 - **`LlmSceneComposer`** (opsiyonel, gelecek dilim): aynı seam, brief'i LLM ile açar; aynı guardrail'leri kullanır (bypass edemez).
@@ -371,7 +371,16 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 | Impl                  | Ne zaman                               | Davranış                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `StubAiImageProvider` | **Default** (`AiStudio:Provider=Stub`) | Deterministik placeholder. `RemoveBackgroundAsync` presigned URL'den indirir, `GenerateVariationsAsync` spec başına deterministik hue/brightness/contrast kayması uygular.                                                                                                                                                                                                                                                                       |
-| `FalAiImageProvider`  | `AiStudio:Provider=FalAi` + key        | Gerçek fal.ai queue API: **tier başına config'le sürülen edit modeli** (varsayılan `fal-ai/nano-banana-2/edit`; `ModelForTier`) + BiRefNet v2 (arka plan). `RemoveBackgroundAsync` presigned URL'i direk `image_url` field'ına koyar — sunucu byte'a dokunmaz. Variations için temiz stream base64 data URI olarak `image_urls`'e gönderilir (S3'te saklanmadığı için URL yolu yok); her spec kendi prompt/seed/`image_size`'ıyla submit edilir. |
+| `FalAiImageProvider`  | `AiStudio:Provider=FalAi` + key        | Gerçek fal.ai queue API: **tier başına config'le sürülen edit modeli** (varsayılan `fal-ai/nano-banana-2/edit`; `ModelForTier`) + BiRefNet v2 (arka plan). `RemoveBackgroundAsync` presigned URL'i direk `image_url` field'ına koyar — sunucu byte'a dokunmaz. Variations için temiz stream base64 data URI olarak `image_urls`'e gönderilir (S3'te saklanmadığı için URL yolu yok); her spec'in istek gövdesi **model-başına profil** ile şekillenir (aşağı). |
+
+**Model-başına istek profilleri** — `FalEditModels.cs` ([dosya](../src/backend/Infrastructure/Services/AiStudio/FalEditModels.cs)). fal modelleri queue protokolünü ve `{ images: [{ url }] }` yanıt şeklini paylaşır ama **istek şemaları farklıdır**, dolayısıyla tek bir sabit payload hepsine uymaz. Provider model-agnostiktir; gövdeyi `IFalEditModel` seam'i kurar (`FalEditModelResolver` config'teki model id'sine göre profili seçer — yenisi = tek profil eklemek):
+
+| Profil | `image_urls` | Oran | Boyut | Determinizm/Moderasyon |
+| ------ | ------------ | ---- | ----- | ---------------------- |
+| **`NanoBananaEditModel`** (`nano-banana*`) | ✓ | `aspect_ratio` (kanal oranı → en yakın enum) | `resolution`: Premium→`2K`, Social→`1K` | `seed` + `safety_tolerance` (live config) |
+| **`MaiImageEditModel`** (`mai-image*`) | ✓ | `aspect_ratio` (4:5 yok → en yakın `3:4`) | yok (model kendi seçer) | yok — sunucu-tarafı, ayarlanamaz moderasyon |
+
+> **Kritik düzeltme:** Eskiden tüm modellere tek payload'da `image_size {w,h}` gönderiliyordu — **fal'da iki modelde de böyle bir alan yok**; fal sessizce yok sayıyordu, yani render'lar kanal oranı yerine modelin **varsayılanında (1K, "auto")** çalışıyordu. Artık Nano `resolution`/`aspect_ratio`, MAI yalnız `aspect_ratio` alır; MAI'ye geçersiz alan göndermek de (422 "could not process") ortadan kalkar.
 
 **DI seçimi** ([DependencyInjection.cs:46-71](../src/backend/Infrastructure/DependencyInjection.cs)): `AiStudio:Provider=FalAi` ise key zorunlu (yoksa startup'ta exception); `AddHttpClient` ile typed client (120 sn timeout, `Authorization: Key {apiKey}`). Submit POST **bilerek retry edilmez** (bir network blip ikinci, faturalanan render yaratmasın). Aksi halde `StubAiImageProvider`.
 
@@ -413,6 +422,7 @@ Endpoint'ler `/api/ai-studio` altında ([AiStudio.cs](../src/backend/Api/Endpoin
 | `20260628043843_AddAiStudioRenderMetadata`     | Yaratıcı katman metadata: `AiStudioJobs` → `Channel`/`ShotType`/`SeasonalTheme?`/`UserDirection`/`SourceRecipeAssetId?`; `AiStudioAssets` → `ModelId`/`Seed`/`ComposedPrompt`/`RecipeJson`/`PresetKeySnapshot`/`Channel`/`Tier`/`SourceRecipeAssetId?`/`IsFavorite`.                                                                                                                                                                  |
 | `20260628082548_RebuildAiStudioCreativeLayer`  | Preset şeması yeniden: `BasePrompt` + job `ComposedPrompt` drop; `SceneIntent→Surface`, `NegativePack→Avoid`, `CropSafety→MetalAffinity` (int pun) rename; `Mood` + `RecommendedChannels` (JSON) ekle. **Pre-prod reset:** AI Studio prod'da hiç çalışmadığı için asset→job→preset satırları silinir (FK-safe; eski 32-preset + dev render'lar atılır, 12-preset seeder temiz başlar). **Kredi cüzdanı/defter tabloları dokunulmaz.** |
 | `20260628160432_RemoveMetalAffinityFromPreset` | `AiStudioPresets.MetalAffinity` kolonu kaldırıldı. Gerekçe: ürünün gerçek metalini bilmeden preset bazlı sıcak/soğuk ışık tahmini yanlıştı; composer `MetalGuidance` artık modelin **gördüğü** ürün metaline göre ışığı uyarlar (preset affinity yok).                                                                                                                                                                                |
+| `20260630173552_AddAiStudioAssetFraming`       | `AiStudioAssets` → `Framing` (nullable int enum) kolonu. Her varyasyonun somut kadrajını (`JewelryFraming`: Hero/FlatLay/Macro/Floating) görüntüleme/denetim için saklar; eski satırlar `NULL`. Reproduce `RecipeJson`'ı mood-only kalır (framing pinlenmez).                                                                                                                                                                          |
 
 > **Kanal modeli (`AiStudioChannels`) bir tablo değildir** — kod-içi static bir reçete tablosudur (oran/tier/kredi). Migration gerektirmez; job/asset'te yalnızca `Channel` enum'u (int) saklanır.
 
@@ -442,7 +452,7 @@ Orijinal Faz 1'in üstüne, render/yaratıcı katmanı sıfırdan yeniden tasarl
 
 | Dilim                                              | İçerik                                                                                                                                                                                                            | Durum |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Metadata + kanal + provider                        | `AiStudioChannel`/tablosu, per-asset provenance (`RecipeJson` dahil), `SeasonalTheme`, per-tier model config, provider N-görsel + `image_size`                                                                    | ✅    |
+| Metadata + kanal + provider                        | `AiStudioChannel`/tablosu, per-asset provenance (`RecipeJson` dahil), `SeasonalTheme`, per-tier model config, provider N-görsel + model-başına istek profilleri (`FalEditModels`: Nano `resolution`/`aspect_ratio`, MAI yalnız `aspect_ratio`)                                                                    | ✅    |
 | Yalın preset + composer                            | Yeni `PresetStyle` şeması, 12 küratörlü preset, `ISceneComposer`/`TemplateSceneComposer` + paylaşılan `JewelryRenderRules` (kuyum zekası + çeşitlilik + roller + guardrails + sanitize); `PromptComposer` silindi | ✅    |
 | İki UX modu + create                               | Tek-tık + ileri mod, kanal/seasonal girişi, kanal-tier kredi, channel-picker                                                                                                                                      | ✅    |
 | Favori                                             | `IsFavorite` + endpoint + `favoritesOnly` filtre + optimistic overlay                                                                                                                                             | ✅    |

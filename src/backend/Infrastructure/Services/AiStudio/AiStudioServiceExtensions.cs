@@ -24,6 +24,14 @@ internal static class AiStudioServiceExtensions
             // ValidateOnStart in OptionsServiceExtensions — fails fast at app startup, not here.
             var apiKey = configuration[$"{AiStudioOptions.SectionName}:FalAi:ApiKey"];
 
+            // Per-model request profiles: each fal edit model has its own request schema (Nano Banana's
+            // resolution/seed/safety_tolerance vs MAI-Image's minimal aspect_ratio-only body), so a single
+            // payload cannot serve them all. The resolver picks the right profile per configured model id.
+            // Stateless → singletons; only wired on the FalAi path (the Stub provider needs none of this).
+            services.AddSingleton<IFalEditModel, NanoBananaEditModel>();
+            services.AddSingleton<IFalEditModel, MaiImageEditModel>();
+            services.AddSingleton<FalEditModelResolver>();
+
             // Plain typed client — no resilience handler by design. The submit POST is one-shot:
             // a network blip must not create a second, billed render. The poll loop handles its own
             // transient errors within its configured timeout window.

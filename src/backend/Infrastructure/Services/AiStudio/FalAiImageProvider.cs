@@ -20,6 +20,7 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 public sealed partial class FalAiImageProvider(
     HttpClient httpClient,
     IOptionsMonitor<AiStudioOptions> options,
+    FalEditModelResolver editModels,
     TimeProvider timeProvider,
     ILogger<FalAiImageProvider> logger
 ) : IAiImageProvider
@@ -55,8 +56,18 @@ public sealed partial class FalAiImageProvider(
         )
             return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
 
-        // Q95: high fidelity; lossy WebP preserves the alpha channel produced by background removal.
-        return await DownloadAndReencodeAsync(url, opts.BackgroundRemovalModelId, quality: 95, step, cancellationToken);
+        // PNG, not WebP: this cleaned cutout's only consumer is the edit model (as an image_urls input), and PNG is
+        // the one input format EVERY fal edit model accepts while preserving the alpha channel from background
+        // removal. MAI-Image-2.5 rejects a WebP input with a misleading 422 "could not process… prompt" (the failure
+        // is the image, mis-reported on the prompt field); Nano Banana tolerates WebP, so the shared fal-input format
+        // must be the strict superset — PNG. Lossless also avoids a needless lossy hop before the render.
+        return await DownloadAndReencodeAsync(
+            url,
+            opts.BackgroundRemovalModelId,
+            step,
+            EncodePngAsync,
+            cancellationToken
+        );
     }
 
     public async Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
@@ -67,6 +78,19 @@ public sealed partial class FalAiImageProvider(
     {
         const string step = "render";
 
+        if (specs.Count == 0)
+            return Result.Success<IReadOnlyList<Stream>>([]);
+
+        // The model id is resolved once by the runner and identical across specs, so pick the per-model request
+        // profile up front: an unsupported / misconfigured model id fails fast here — before any base64 encode or
+        // fal round-trip — with a clear log, instead of shaping a wrong body and getting a remote 422.
+        var editModel = editModels.Resolve(specs[0].ModelId);
+        if (editModel is null)
+        {
+            LogUnsupportedModel(specs[0].ModelId, step);
+            return Result.Failure<IReadOnlyList<Stream>>(AiStudioErrors.ProviderRequestFailed(step));
+        }
+
         // Encode every input once → one shared image_urls array reused across variations (each with its own prompt/seed).
         var dataUris = new List<string>(imageInputs.Count);
         foreach (var input in imageInputs)
@@ -75,7 +99,7 @@ public sealed partial class FalAiImageProvider(
         // Render every variation CONCURRENTLY: each is an independent fal queue round-trip (submit + poll, tens of
         // seconds) that shares only the read-only dataUris, so a 4-up finishes in roughly one render's wall-time
         // instead of the sum. Task order == spec order, so results[i] is the output for specs[i].
-        var tasks = specs.Select(spec => RenderOneAsync(spec, dataUris, step, cancellationToken)).ToArray();
+        var tasks = specs.Select(spec => RenderOneAsync(spec, editModel, dataUris, step, cancellationToken)).ToArray();
         Result<Stream>[] renders;
         try
         {
@@ -106,20 +130,15 @@ public sealed partial class FalAiImageProvider(
     /// fan-out in <see cref="GenerateVariationsAsync"/> can collect per-variation outcomes; only cancellation propagates.</summary>
     private async Task<Result<Stream>> RenderOneAsync(
         RenderSpec spec,
+        IFalEditModel editModel,
         List<string> dataUris,
         string step,
         CancellationToken cancellationToken
     )
     {
-        var payload = new
-        {
-            prompt = spec.Prompt,
-            image_urls = dataUris,
-            image_size = new { width = spec.Width, height = spec.Height },
-            seed = spec.Seed,
-            output_format = "png", // lossless transport; we re-encode to WebP below
-            safety_tolerance = Opts.SafetyTolerance,
-        };
+        // The model-specific request body — shaped by the resolved profile (Nano Banana, MAI-Image, …) so each
+        // model gets only the fields its schema accepts. The provider stays model-agnostic from here on.
+        var payload = editModel.BuildRequestBody(spec, dataUris);
 
         var result = await SubmitAndAwaitAsync(spec.ModelId, payload, step, cancellationToken);
         if (result.IsFailure)
@@ -136,7 +155,14 @@ public sealed partial class FalAiImageProvider(
         )
             return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
 
-        return await DownloadAndReencodeAsync(url, spec.ModelId, quality: 90, step, cancellationToken);
+        // Variations are STORED, so they re-encode to WebP (our storage format) at Q90.
+        return await DownloadAndReencodeAsync(
+            url,
+            spec.ModelId,
+            step,
+            (img, ct) => WebpEncoding.EncodeAsync(img, 90, ct),
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -159,7 +185,12 @@ public sealed partial class FalAiImageProvider(
             using var submit = await httpClient.PostAsync($"{opts.BaseUrl}/{modelId}", body, cancellationToken);
             if (!submit.IsSuccessStatusCode)
             {
-                LogRequestFailed(modelId, step, (int)submit.StatusCode);
+                LogRequestFailed(
+                    modelId,
+                    step,
+                    (int)submit.StatusCode,
+                    await ReadErrorBodyAsync(submit, cancellationToken)
+                );
                 return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRequestFailed(step));
             }
 
@@ -201,7 +232,12 @@ public sealed partial class FalAiImageProvider(
                         using var resp = await httpClient.GetAsync(responseUrl, cancellationToken);
                         if (!resp.IsSuccessStatusCode)
                         {
-                            LogRequestFailed(modelId, step, (int)resp.StatusCode);
+                            LogRequestFailed(
+                                modelId,
+                                step,
+                                (int)resp.StatusCode,
+                                await ReadErrorBodyAsync(resp, cancellationToken)
+                            );
                             return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRequestFailed(step));
                         }
                         await using var respStream = await resp.Content.ReadAsStreamAsync(cancellationToken);
@@ -222,11 +258,17 @@ public sealed partial class FalAiImageProvider(
         }
     }
 
+    /// <summary>
+    /// Downloads a fal result image and re-encodes it via <paramref name="encode"/>. Download + decode are shared;
+    /// only the target format differs by purpose — the cleaned product becomes a PNG fal-input
+    /// (<see cref="EncodePngAsync"/>), a stored variation becomes WebP (<see cref="WebpEncoding"/>) — so the format
+    /// is chosen by the caller rather than hard-coded here. Returns a failure Result (never throws) on any fault.
+    /// </summary>
     private async Task<Result<Stream>> DownloadAndReencodeAsync(
         string url,
         string modelId,
-        int quality,
         string step,
+        Func<Image, CancellationToken, Task<MemoryStream>> encode,
         CancellationToken cancellationToken
     )
     {
@@ -236,7 +278,7 @@ public sealed partial class FalAiImageProvider(
             // into a MemoryStream first, which would allocate 2–5 MB per image for nothing.
             await using var network = await httpClient.GetStreamAsync(url, cancellationToken);
             using var image = await Image.LoadAsync(ImageDecoder.DecodeOptions, network, cancellationToken);
-            var ms = await WebpEncoding.EncodeAsync(image, quality, cancellationToken);
+            var ms = await encode(image, cancellationToken);
             return Result.Success<Stream>(ms);
         }
         catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
@@ -244,6 +286,17 @@ public sealed partial class FalAiImageProvider(
             LogRequestError(ex, modelId, step);
             return Result.Failure<Stream>(AiStudioErrors.ProviderRequestFailed(step));
         }
+    }
+
+    /// <summary>Lossless PNG encode for the cleaned product handed to fal as an <c>image_urls</c> input — preserves
+    /// the background-removal alpha channel and is the one format every edit model accepts. Returns a seekable
+    /// <see cref="MemoryStream"/> positioned at 0; the caller owns it.</summary>
+    private static async Task<MemoryStream> EncodePngAsync(Image image, CancellationToken cancellationToken)
+    {
+        var ms = new MemoryStream();
+        await image.SaveAsPngAsync(ms, cancellationToken);
+        ms.Position = 0;
+        return ms;
     }
 
     /// <summary>
@@ -259,6 +312,27 @@ public sealed partial class FalAiImageProvider(
     private static bool IsProviderFault(Exception ex, CancellationToken cancellationToken) =>
         ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
 
+    /// <summary>
+    /// Best-effort read of the provider's error body so a failed request logs WHY (e.g. fal's "Could not process
+    /// the request..." model/moderation message), not just the status code. Truncated, and swallows its own faults
+    /// so a body-read problem can never mask the original failure.
+    /// </summary>
+    private static async Task<string> ReadErrorBodyAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            return body.Length > 600 ? body[..600] : body;
+        }
+        catch (Exception)
+        {
+            return "<unavailable>";
+        }
+    }
+
     private static async Task DisposeAllAsync(List<Stream> streams)
     {
         foreach (var s in streams)
@@ -269,21 +343,29 @@ public sealed partial class FalAiImageProvider(
     {
         source.Position = 0;
 
-        // Short-circuit: if the caller already has a MemoryStream (the common case — the WebP output
-        // from DownloadAndReencodeAsync is a MemoryStream) encode directly from its buffer, no copy.
+        // Short-circuit: the cleaned input arrives as a PNG MemoryStream (RemoveBackgroundAsync → EncodePngAsync),
+        // so base64 straight from its buffer — no copy. The fallback handles any non-MemoryStream the seam may pass.
         if (source is MemoryStream existing)
-            return WebpDataUri(existing.GetBuffer(), (int)existing.Length);
+            return PngDataUri(existing.GetBuffer(), (int)existing.Length);
 
         using var ms = new MemoryStream();
         await source.CopyToAsync(ms, cancellationToken);
-        return WebpDataUri(ms.GetBuffer(), (int)ms.Length);
+        return PngDataUri(ms.GetBuffer(), (int)ms.Length);
     }
 
-    private static string WebpDataUri(byte[] buffer, int length) =>
-        $"data:image/webp;base64,{Convert.ToBase64String(buffer, 0, length)}";
+    /// <summary>fal <c>image_urls</c> entries are PNG data URIs (see <see cref="RemoveBackgroundAsync"/>): PNG is the
+    /// universally-accepted edit-model input format and preserves the background-removal alpha channel.</summary>
+    private static string PngDataUri(byte[] buffer, int length) =>
+        $"data:image/png;base64,{Convert.ToBase64String(buffer, 0, length)}";
 
-    [LoggerMessage(LogLevel.Error, "fal.ai request to {ModelId} for {Step} returned HTTP {StatusCode}.")]
-    private partial void LogRequestFailed(string modelId, string step, int statusCode);
+    [LoggerMessage(
+        LogLevel.Error,
+        "fal.ai model id '{ModelId}' for {Step} has no request profile — unsupported or misconfigured AiStudio:FalAi model id."
+    )]
+    private partial void LogUnsupportedModel(string modelId, string step);
+
+    [LoggerMessage(LogLevel.Error, "fal.ai request to {ModelId} for {Step} returned HTTP {StatusCode}: {Body}")]
+    private partial void LogRequestFailed(string modelId, string step, int statusCode, string body);
 
     [LoggerMessage(LogLevel.Error, "fal.ai request to {ModelId} for {Step} threw.")]
     private partial void LogRequestError(Exception exception, string modelId, string step);

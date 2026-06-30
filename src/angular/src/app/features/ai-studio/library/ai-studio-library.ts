@@ -5,6 +5,7 @@ import {
   AiStudioClient,
   AiStudioExportFormat,
   AiStudioLibraryItemDto,
+  JewelryFraming,
   ProductsClient,
   ProductSummaryDto,
 } from '@core/api/api-client';
@@ -130,6 +131,21 @@ export class AiStudioLibrary {
   /** Effective star state for a tile — the optimistic override wins over the last-fetched server value. */
   protected isFavorite(asset: AiStudioLibraryItemDto): boolean {
     return this.favoriteOverrides().get(asset.id) ?? asset.isFavorite;
+  }
+
+  /**
+   * PrimeIcon per camera framing, for the gallery tile's framing badge — lets the jeweler scan shot types at a
+   * glance. Keyed by the full {@link JewelryFraming} union so adding a framing is a compile error until mapped.
+   */
+  private static readonly FRAMING_ICONS: Record<JewelryFraming, string> = {
+    Hero: 'pi-image',
+    FlatLay: 'pi-th-large',
+    Macro: 'pi-search-plus',
+    Floating: 'pi-clone',
+  };
+
+  protected framingIcon(framing: JewelryFraming): string {
+    return AiStudioLibrary.FRAMING_ICONS[framing];
   }
 
   /** "Generate in this style": open the create page reproducing this asset's recipe on a new product upload.

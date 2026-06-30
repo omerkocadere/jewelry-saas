@@ -4,8 +4,10 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// Where the jeweler will publish the generated image. This is the ONLY surface-level choice the user makes
 /// about output shape — it is deliberately framed as "where will you use this?" rather than a technical
 /// aspect-ratio/quality question. A channel deterministically resolves to an aspect ratio, a quality
-/// <see cref="AiImageTier"/> (which model + credit cost), and the master output dimensions sent to the
-/// provider as <c>image_size</c>. Presets (how the image looks) are a fully independent axis.
+/// <see cref="AiImageTier"/> (which model + credit cost), and master output dimensions. fal edit models
+/// expose no exact pixel size, so the provider maps those dimensions' RATIO to the model's
+/// <c>aspect_ratio</c> and the tier to its <c>resolution</c> bucket. Presets (how the image looks) are a
+/// fully independent axis.
 /// </summary>
 public enum AiStudioChannel
 {
@@ -30,12 +32,14 @@ public enum AiStudioChannel
 
 /// <summary>
 /// Immutable per-channel recipe: target master dimensions, quality tier, and credit cost per variation.
-/// Width/height are the master we ask the model to produce; size-only exports (different px of the SAME
-/// aspect) are free downstream resizes — only a different aspect requires a fresh generation.
+/// Width/height express the target shape — the provider maps their RATIO to the model's <c>aspect_ratio</c>
+/// (fal edit models have no exact pixel-size knob; the tier drives the <c>resolution</c> bucket). Size-only
+/// exports (different px of the SAME aspect) are free downstream resizes — only a different aspect requires a
+/// fresh generation.
 /// </summary>
 /// <param name="Channel">The channel this definition describes.</param>
-/// <param name="Width">Master output width in pixels (sent to the provider as part of <c>image_size</c>).</param>
-/// <param name="Height">Master output height in pixels.</param>
+/// <param name="Width">Master output width in px; the provider maps width:height RATIO to the model's <c>aspect_ratio</c>.</param>
+/// <param name="Height">Master output height in px; see <see cref="Width"/>.</param>
 /// <param name="Tier">Quality/cost tier implied by this channel.</param>
 /// <param name="CreditCost">Credits consumed per variation on this channel (premium &gt; social).</param>
 public sealed record AiStudioChannelDefinition(
@@ -48,8 +52,8 @@ public sealed record AiStudioChannelDefinition(
 
 /// <summary>
 /// Canonical channel → (aspect/size, tier, credit cost) table. Single source of truth so the credit
-/// pre-check, the wallet charge, and the provider <c>image_size</c> all read the same numbers.
-/// Credit costs (Social=1, Premium=2) are a starting business decision; revisit alongside real fal pricing.
+/// pre-check, the wallet charge, and the provider's <c>aspect_ratio</c>/<c>resolution</c> mapping all read the
+/// same numbers. Credit costs (Social=1, Premium=2) are a starting business decision; revisit alongside real fal pricing.
 /// </summary>
 public static class AiStudioChannels
 {

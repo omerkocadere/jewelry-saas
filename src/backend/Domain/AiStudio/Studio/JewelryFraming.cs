@@ -1,6 +1,4 @@
-using KuyumSmart.Domain.AiStudio.Studio;
-
-namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
+namespace KuyumSmart.Domain.AiStudio.Studio;
 
 /// <summary>
 /// One concrete jewelry camera framing — the angle a single rendered variation is shot at. These are exactly the
@@ -9,8 +7,9 @@ namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 /// can have. Modelling it as its own four-value type makes the illegal state — a variation that is "Auto" —
 /// unrepresentable, so the prompt builders can never silently fall back to a generic shot. The per-framing prompt
 /// text and the per-channel Auto priority live in the composer's render rules (JewelryRenderRules:
-/// FramingOpener / CompositionFor / FramingOrderFor). The chosen framing is baked into the variation's prompt;
-/// it is NOT stored in the recipe, because reproduction re-varies framing per the new job rather than pinning it.
+/// FramingOpener / CompositionFor / FramingOrderFor). The chosen framing is baked into the variation's prompt and
+/// recorded as audit metadata on the asset (<c>AiStudioAsset.Framing</c>); it is NOT stored in the reproduce
+/// recipe, because reproduction re-varies framing per the new job rather than pinning it.
 /// </summary>
 // Member order mirrors AiStudioShotType (Hero, FlatLay, Macro, Floating) so the 1:1 mapping in
 // TemplateSceneComposer.ResolveFraming is a plain same-name match with no translation table.

@@ -56,7 +56,7 @@ public sealed class FalAiOptions
     public string? ApiKey { get; init; }
 
     /// <summary>
-    /// Edit model for the Social tier (≤1080 160px, cost-sensitive). Must be a multi-image-capable model if
+    /// Edit model for the Social tier (≤1080 px, cost-sensitive). Must be a multi-image-capable model if
     /// reference / multi-product composition are to work on social-tier channels. Final choice is an A/B
     /// decision (see docs/AI-PLUS-MODEL-SECIMI.md); the native-2K + multi-image default keeps every feature working.
     /// </summary>
@@ -86,8 +86,9 @@ public sealed class FalAiOptions
     /// <summary>Content-safety tolerance for Nano Banana 2's moderation pass, "1" (strictest, blocks most) –
     /// "6" (most permissive); aligned to fal's own default of "4". Jewelry product shots are benign, so the real
     /// risk here is a legitimate photo being falsely blocked — a permissive value minimises that without any
-    /// downside. Sent verbatim: fal's <c>safety_tolerance</c> is a string enum, not a number. Models that don't
-    /// expose the field (e.g. MAI-Image-2.5, which moderates server-side and non-configurably) simply ignore it.</summary>
+    /// downside. Sent verbatim: fal's <c>safety_tolerance</c> is a string enum, not a number. Only the Nano Banana
+    /// request profile includes this field; models without it (e.g. MAI-Image-2.5, which moderates server-side and
+    /// non-configurably) never receive it — see <see cref="NanoBananaEditModel"/> / <see cref="MaiImageEditModel"/>.</summary>
     [Range(1, 6)]
     public string SafetyTolerance { get; init; } = "4";
 }

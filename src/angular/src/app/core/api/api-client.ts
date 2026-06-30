@@ -166,9 +166,7 @@ export class AiStudioClient implements IAiStudioClient {
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
+            return throwException("Bad Request", status, _responseText, _headers);
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -10194,6 +10192,7 @@ export interface AiStudioLibraryItemDto {
     id: number;
     jobId: number;
     variationNumber: number;
+    framing?: JewelryFraming | null;
     isFavorite: boolean;
     url: string;
 
@@ -10647,6 +10646,8 @@ export interface InventoryStockReportDto {
 }
 
 export type InventoryStockStatus = "Open" | "Closed" | "Canceled";
+
+export type JewelryFraming = "Hero" | "FlatLay" | "Macro" | "Floating";
 
 export type Karat = "8K" | "10K" | "14K" | "18K" | "22K" | "24K" | "800" | "835" | "925" | "999";
 

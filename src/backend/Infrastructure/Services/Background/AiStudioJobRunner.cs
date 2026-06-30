@@ -99,9 +99,9 @@ public sealed partial class AiStudioJobRunner(
             throw new InvalidOperationException($"[preset] {error.Code}: {error.DeveloperMessage}");
         }
 
-        // Resolve the channel recipe ONCE (shared by every variation): output size (image_size), quality tier,
-        // credit cost, and the per-tier fal model. Single source of truth so the charge, the provider size and the
-        // recorded asset metadata all agree. Channel defaults to Square (Social) until the create flow sets it.
+        // Resolve the channel recipe ONCE (shared by every variation): output shape/size, quality tier,
+        // credit cost, and the per-tier fal model. Single source of truth so the charge, the provider request and
+        // the recorded asset metadata all agree. Channel defaults to Square (Social) until the create flow sets it.
         var channelDef = AiStudioChannels.Definition(job.Channel);
         // Live read (IOptionsMonitor.CurrentValue): the per-tier model id is resolved fresh per job, so changing
         // SocialModelId/PremiumModelId in appsettings.json takes effect on the next render without an app restart.
@@ -123,7 +123,14 @@ public sealed partial class AiStudioJobRunner(
         var composed = composer.Compose(brief);
 
         var specs = composed
-            .Select(v => new RenderSpec(v.Prompt, v.Seed, modelId, channelDef.Width, channelDef.Height))
+            .Select(v => new RenderSpec(
+                v.Prompt,
+                v.Seed,
+                modelId,
+                channelDef.Width,
+                channelDef.Height,
+                channelDef.Tier
+            ))
             .ToList();
 
         // 1. Validating — get a presigned URL for the stored source. Guard against a keyless job
@@ -275,6 +282,7 @@ public sealed partial class AiStudioJobRunner(
                         PresetKeySnapshot = stamp.PresetKey,
                         Channel = job.Channel,
                         Tier = stamp.Tier,
+                        Framing = v.Framing,
                         // SourceRecipeAssetId (reference slice) / IsFavorite (favorite slice): defaults.
                     }
                 );
