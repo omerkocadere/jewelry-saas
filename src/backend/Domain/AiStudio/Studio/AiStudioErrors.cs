@@ -33,6 +33,15 @@ public static class AiStudioErrors
         "The job has no stored source image; creation was interrupted before the upload completed."
     );
 
+    // The preset is validated and delete-restricted at job creation, so a missing one at render time means it
+    // was force-removed out of band; the render fails cleanly (and refunds) rather than rendering a default scene.
+    public static Error PresetMissing(int id) =>
+        Error.Failure(
+            "AiStudio.Render.PresetMissing",
+            "AI Studio preset with ID {0} was not found at render time.",
+            id
+        );
+
     // Surfaced when the background runner re-receives a job that was already mid-flight (e.g. the worker
     // crashed or shut down between steps). The forward-only lifecycle makes partial state unsafe to resume,
     // so the job is failed cleanly and any charged credits refunded; the tenant simply re-creates it.

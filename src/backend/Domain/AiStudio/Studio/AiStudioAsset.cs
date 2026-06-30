@@ -34,11 +34,12 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// Re-used verbatim when this asset is picked as a style reference ("generate in this style").</summary>
     public string ComposedPrompt { get; set; } = string.Empty;
 
-    /// <summary>The structured "recipe" the variety engine produced for THIS variation (preset, surface,
-    /// lighting, camera, composition, negativeSpace, colorPalette, backgroundColor, effect, variationRole) as
-    /// a small JSON blob. Empty until the composer (Dilim 2) fills it. Re-applied — not the flat prompt — when
-    /// this asset is chosen as a style reference ("generate in this style"), so the style transfers reliably to
-    /// a different product.</summary>
+    /// <summary>The structured scene "mood" the variety engine produced for THIS variation — surface tone, light
+    /// direction, depth of field, colour palette and effect accent — as a small JSON blob (see <c>RenderRecipe</c>).
+    /// Empty until the composer fills it. Structural axes (preset, channel) are NOT duplicated here — they already
+    /// live in their own columns (<see cref="PresetKeySnapshot"/>, <see cref="Channel"/>). Re-applied — not the flat
+    /// prompt — when this asset is chosen as a style reference ("generate in this style"), so the mood transfers
+    /// reliably onto a different product while the new job keeps control of preset, channel, framing and season.</summary>
     public string RecipeJson { get; set; } = string.Empty;
 
     /// <summary>Snapshot of the preset Key this variation was rendered with (preset may be renamed/deactivated

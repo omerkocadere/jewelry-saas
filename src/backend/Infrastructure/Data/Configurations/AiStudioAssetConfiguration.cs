@@ -9,6 +9,17 @@ public class AiStudioAssetConfiguration : IEntityTypeConfiguration<AiStudioAsset
     {
         builder.Property(a => a.AssetKey).HasMaxLength(512).IsRequired();
 
+        // Provenance metadata column lengths. ComposedPrompt mirrors the job's old 2000 cap; ModelId holds a
+        // fal model id; PresetKeySnapshot holds a preset Key. SourceRecipeAssetId is a deliberate plain scalar
+        // (no navigation/FK) — a self-referential FK would add a cascade path for no behavioral gain here.
+        builder.Property(a => a.ModelId).HasMaxLength(128);
+        builder.Property(a => a.ComposedPrompt).HasMaxLength(2000);
+        builder.Property(a => a.PresetKeySnapshot).HasMaxLength(100);
+
+        // RecipeJson is a small JSON blob (no fixed cap) → leave it nvarchar(max) by convention; the composer
+        // (Dilim 2) bounds the content. Channel/Tier/SourceRecipeAssetId/Seed/IsFavorite map by EF convention
+        // (enum→int, int?→nullable int, bool→bit) — no explicit configuration needed.
+
         // No HasIndex(JobId): EF Core auto-indexes the FK column by convention.
 
         // The library list (GetAiStudioLibraryQuery) is the primary user-facing query: paged, newest-first

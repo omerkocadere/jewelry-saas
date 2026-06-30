@@ -9,7 +9,10 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
     {
         builder.Property(j => j.SourceImageKey).HasMaxLength(512).IsRequired();
         builder.Property(j => j.FailureReason).HasMaxLength(1024);
-        builder.Property(j => j.ComposedPrompt).HasMaxLength(2000);
+        // Per-variation prompts now live on each AiStudioAsset (the composer makes every variation distinct);
+        // the job no longer carries a single ComposedPrompt.
+        // Optional free-text creative direction the jeweler can type in the advanced flow.
+        builder.Property(j => j.UserDirection).HasMaxLength(500);
 
         // No index on Status: jobs are dispatched to the background runner by Id through the durable Hangfire
         // queue (CreateAiStudioJobCommand enqueues job.Id; the runner reloads by Id), and the runner's own

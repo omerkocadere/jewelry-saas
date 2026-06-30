@@ -14,10 +14,14 @@ public sealed class AiStudioPresetConfiguration : IEntityTypeConfiguration<AiStu
         builder.Property(p => p.Description).HasMaxLength(500).IsRequired();
         builder.Property(p => p.ThumbnailKey).HasMaxLength(512);
 
-        builder.Property(p => p.SceneIntent).HasMaxLength(1000).IsRequired();
+        // Lean style direction (composer expands it).
+        builder.Property(p => p.Surface).HasMaxLength(1000).IsRequired();
         builder.Property(p => p.Lighting).HasMaxLength(1000).IsRequired();
-        builder.Property(p => p.NegativePack).HasMaxLength(1000).IsRequired();
-        builder.Property(p => p.BasePrompt).HasMaxLength(2000).IsRequired();
+        builder.Property(p => p.Mood).HasMaxLength(500).IsRequired();
+        builder.Property(p => p.Avoid).HasMaxLength(1000).IsRequired();
+
+        // RecommendedChannels is a small set of enums → EF primitive collection, stored as a JSON column by
+        // convention (.NET 8+). No HasMaxLength needed; the composer/gallery read it back as a list.
 
         // Picker queries the catalog ordered by group then sort order.
         builder.HasIndex(p => new { p.Group, p.SortOrder });

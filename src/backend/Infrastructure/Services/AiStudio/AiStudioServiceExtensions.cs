@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 internal static class AiStudioServiceExtensions
 {
-    // AI Studio: credit wallet, expiry sweep, image provider (Stub or fal.ai), storage, prompt composer,
+    // AI Studio: credit wallet, expiry sweep, image provider (Stub or fal.ai), storage, scene composer,
     // and render job orchestration. Provider is config-selectable; Stub is the safe default.
     internal static IServiceCollection AddAiStudioInfrastructure(
         this IServiceCollection services,
@@ -37,6 +37,10 @@ internal static class AiStudioServiceExtensions
         {
             services.AddHttpClient<IAiImageProvider, StubAiImageProvider>();
         }
+
+        // Scene composer (the render "brain"): stateless + pure → singleton. TemplateSceneComposer is the
+        // deterministic default; an LLM-backed composer can replace it behind ISceneComposer later.
+        services.AddSingleton<ISceneComposer, TemplateSceneComposer>();
 
         services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();
         services.AddScoped<IAiStudioJobQueue, AiStudioJobQueue>();
