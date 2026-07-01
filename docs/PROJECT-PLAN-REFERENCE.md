@@ -2,7 +2,7 @@
 
 **Last Updated**: June 30, 2026
 
-> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
+> High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [FIXED-PRICE-PRICING-MODE.md](FIXED-PRICE-PRICING-MODE.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [LOGOUT-MECHANISM-REVIEW.md](LOGOUT-MECHANISM-REVIEW.md), [NSWAG-CONFIG-AUDIT.md](NSWAG-CONFIG-AUDIT.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
 ---
 
@@ -27,7 +27,7 @@
 17. [Caching Strategy](#caching-strategy)
 18. [Build & Run](#build--run)
 19. [Future Considerations](#future-considerations)
-20. [AI Studio (AI+ Faz 1)](#ai-studio-ai-faz-1)
+20. [AI Studio](#ai-studio)
 
 ---
 
@@ -826,7 +826,7 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 
 - **Bulk Import/Export**: CSV/Excel product import with validation
 - **Product History Timeline**: Audit log showing all state transitions
-- **AI-Enhanced Images**: ✅ Delivered as **AI Studio** (AI+ Faz 1) — see [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md)
+- **AI-Enhanced Images**: ✅ Delivered as **AI Studio** — see [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md)
 - **Social Media Publishing**: Facebook, Instagram, X integration for product marketing
 
 ### Platform
@@ -841,11 +841,11 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 
 ---
 
-## AI Studio (AI+ Faz 1)
+## AI Studio
 
 AI Studio turns a single product photo into preset-driven premium variations, sold via a prepaid credit wallet. It is a self-contained subsystem with its own full reference.
 
-> **Full reference (entities, lifecycle, credit math, presets, library/export, fal.ai provider, Hangfire orchestration, config): [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).**
+> **Full reference (entities, lifecycle, credit math, presets, library/export, fal.ai provider, Hangfire orchestration, config): [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).**
 
 **Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required.
 

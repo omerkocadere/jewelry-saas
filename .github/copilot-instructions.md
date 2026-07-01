@@ -335,7 +335,7 @@ Deep-dive docs in `docs/` — prefer linking over duplicating.
 | Doc                                                                            | Covers                                                                                                            |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)                 | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
-| [AI-PLUS-FAZ1-REFERENCE.md](../docs/AI-PLUS-FAZ1-REFERENCE.md)                 | AI Studio (AI+ Faz 1) canonical reference: credit wallet, render pipeline, presets, library/export, fal.ai provider, done-vs-remaining, known gaps |
+| [AI-STUDIO-SYSTEM.md](../docs/AI-STUDIO-SYSTEM.md)                             | AI Studio canonical reference: credit wallet, render pipeline, presets/channels/composer, library/export, fal.ai provider, out-of-scope decisions |
 | [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                                     | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
 | [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                                        |
 | [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                                           |

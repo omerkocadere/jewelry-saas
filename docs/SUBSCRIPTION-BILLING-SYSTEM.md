@@ -182,7 +182,7 @@ public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 ```
 
-> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md).
+> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).
 
 ### Status Computation
 

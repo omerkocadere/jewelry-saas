@@ -256,4 +256,4 @@ Düz fiyatlılar (Nano Banana, Seedream, Kling, Kontext) tabloda nettir. Karmaş
 - **Ne zaman güncellenir:** yeni model · fal fiyat değişimi · arena sıra kayması · KuyumSmart kullanım profili değişimi.
 
 ### İlgili Dokümanlar
-- [AI-PLUS-FAZ1-REFERENCE.md](AI-PLUS-FAZ1-REFERENCE.md) (§7 Görsel Sağlayıcı) · [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
+- [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) (§7 Görsel Sağlayıcı) · [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)

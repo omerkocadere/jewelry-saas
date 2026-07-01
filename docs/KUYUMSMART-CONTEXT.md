@@ -1,4 +1,4 @@
-# KuyumSmart — AI İçerik Bağlam Dosyası
+# KuyumSmart — Bağlam Dosyası
 
 > Tek kaynak referans. Web sitesi, sosyal medya, görsel ve video içeriği üretecek her AI sisteminin bu dosyayı referans alması gerekir.
 

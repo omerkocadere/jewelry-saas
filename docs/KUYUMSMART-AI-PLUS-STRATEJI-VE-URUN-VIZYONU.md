@@ -10,7 +10,7 @@ Bu belge, AI Studio ve ilgili AI kararları için referans doküman olarak okunm
 
 - Depolama ve görsel erişim mimarisi: [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md)
 - Abonelik ve modül kurgusu: [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)
-- Genel ürün bağlamı: [KUYUMSMART-AI-CONTEXT.md](KUYUMSMART-AI-CONTEXT.md)
+- Genel ürün bağlamı: [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md)
 
 ---
 
