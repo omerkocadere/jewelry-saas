@@ -95,13 +95,6 @@ public class Products : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict)
             .DisableAntiforgery();
 
-        canManageStore
-            .MapDelete(DeleteProduct, "{id:int}")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        canManageStore.MapPost(RestoreProduct, "trash/{id:int}/restore").Produces(StatusCodes.Status204NoContent);
-
         // Stream (not byte[]) → binary OpenAPI schema → NSwag generates Observable<FileResponse>.
         canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ApplicationPdf);
 
@@ -110,24 +103,28 @@ public class Products : IEndpointGroup
             .Produces<string>(StatusCodes.Status200OK, ApplicationZpl)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // ── TenantAdmin only ──────────────────────────────────────────────────────
-        var tenantAdmin = groupBuilder
-            .MapGroup(string.Empty)
-            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
-
-        tenantAdmin
-            .MapPost(BulkSoftDeleteProducts, "bulk/soft-delete")
-            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
-
         canManageStore
             .MapPost(BulkMoveProductsToStore, "bulk/move-to-store")
             .Produces<BulkMoveResultDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // ── TenantAdmin or SuperAdmin ─────────────────────────────────────────────
+        // ── TenantAdmin or SuperAdmin (entire trash lifecycle: trash, restore, permanent delete) ──
         var tenantAdminOrSuperAdmin = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
+
+        tenantAdminOrSuperAdmin
+            .MapDelete(DeleteProduct, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        tenantAdminOrSuperAdmin
+            .MapPost(RestoreProduct, "trash/{id:int}/restore")
+            .Produces(StatusCodes.Status204NoContent);
+
+        tenantAdminOrSuperAdmin
+            .MapPost(BulkSoftDeleteProducts, "bulk/soft-delete")
+            .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
 
         tenantAdminOrSuperAdmin
             .MapDelete(PermanentDeleteProduct, "trash/{id:int}")

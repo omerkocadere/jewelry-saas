@@ -24,8 +24,7 @@ public sealed record RestoreProductCommand(int Id) : ICommand, ITenantScoped;
 internal sealed class RestoreProductCommandHandler(
     IApplicationDbContext context,
     ICacheService cacheService,
-    TimeProvider timeProvider,
-    ICurrentUser currentUser
+    TimeProvider timeProvider
 ) : ICommandHandler<RestoreProductCommand>
 {
     public async Task<Result> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
@@ -40,10 +39,6 @@ internal sealed class RestoreProductCommandHandler(
         {
             return Result.Failure(ProductErrors.RestoreNotInTrash(request.Id));
         }
-
-        // StockOfficer may only restore products belonging to their assigned store.
-        if (currentUser.IsStockOfficer && product.StoreId != currentUser.StoreId)
-            return Result.Failure(ProductErrors.StoreForbidden);
 
         // Check 30-day retention period using TrashedAt (not DeletedAt)
         // TrashedAt = when moved to trash, DeletedAt = when permanently deleted

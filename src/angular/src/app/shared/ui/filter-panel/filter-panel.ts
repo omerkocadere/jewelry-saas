@@ -1,6 +1,8 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
+import { NavigationStore } from '@core/state';
 import { FileDownloadHelper, TableState, ToastHelper } from '@core/ui';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +13,7 @@ import { Observable } from 'rxjs';
 
 @Component({
   selector: 'app-filter-panel',
-  imports: [BadgeModule, PanelModule, ButtonModule, CardModule, TooltipModule],
+  imports: [BadgeModule, PanelModule, ButtonModule, CardModule, TooltipModule, DecimalPipe],
   templateUrl: './filter-panel.html',
 })
 export class FilterPanel {
@@ -21,6 +23,8 @@ export class FilterPanel {
 
   protected readonly tableState = inject(TableState);
   protected readonly t = injectT();
+  /** Reused viewport signal (`max-width: 1023px`) — collapses action labels to icon-only on mobile. */
+  protected readonly isMobile = inject(NavigationStore).isMobile;
   protected readonly collapsed = signal(true);
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
   protected readonly exporting = signal(false);

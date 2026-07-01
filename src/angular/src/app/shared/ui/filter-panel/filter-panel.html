@@ -6,15 +6,22 @@
     (collapsedChange)="collapsed.set($event!)"
     [pt]="{
       root: { class: 'border-0 shadow-none rounded-none' },
-      header: { class: 'cursor-pointer' },
+      header: { class: 'cursor-pointer flex-wrap gap-y-2' },
     }"
   >
     <ng-template #header>
-      <span class="flex items-center gap-2 flex-1 min-w-0">
+      <span class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
         <i class="pi pi-filter text-surface-500"></i>
         <span class="font-semibold">{{ t('common.filters') }}</span>
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
+        }
+        <!-- Filtered result total. Kept visible during reloads (the resource retains its prior value
+             while loading) to avoid both the initial zero flash and a flicker on every table interaction. -->
+        @if (tableState.status() === 'success' || tableState.totalCount() > 0) {
+          <span class="text-surface-500 whitespace-nowrap">
+            {{ tableState.totalCount() | number }} {{ t('common.records') }}
+          </span>
         }
         @if (tableState.shortCriteriaWarning()) {
           <span class="flex items-center gap-1 text-sm font-medium text-amber-700 ml-2">
@@ -28,24 +35,28 @@
       @if (exportFn()) {
         <p-button
           icon="pi pi-download"
-          [label]="t('common.exportExcel')"
+          [label]="isMobile() ? undefined : t('common.exportExcel')"
           severity="secondary"
           [text]="true"
           size="small"
           [loading]="exporting()"
           [ariaLabel]="t('common.exportExcel')"
+          [pTooltip]="isMobile() ? t('common.exportExcel') : undefined"
+          tooltipPosition="bottom"
           (onClick)="onExportClick($event)"
         />
       }
 
       <p-button
         icon="pi pi-filter-slash"
-        [label]="t('common.clearFilters')"
+        [label]="isMobile() ? undefined : t('common.clearFilters')"
         [severity]="hasActiveFilters() ? 'danger' : 'secondary'"
         [text]="!hasActiveFilters()"
         [outlined]="hasActiveFilters()"
         size="small"
         [ariaLabel]="t('common.clearFilters')"
+        [pTooltip]="isMobile() ? t('common.clearFilters') : undefined"
+        tooltipPosition="bottom"
         (onClick)="onClearClick($event)"
       />
 
