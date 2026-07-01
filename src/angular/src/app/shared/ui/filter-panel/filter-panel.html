@@ -16,9 +16,10 @@
         @if (tableState.activeFilterCount(); as count) {
           <p-badge [value]="count" />
         }
-        <!-- Filtered result total. Kept visible during reloads (the resource retains its prior value
-             while loading) to avoid both the initial zero flash and a flicker on every table interaction. -->
-        @if (tableState.status() === 'success' || tableState.totalCount() > 0) {
+        <!-- Filtered result total. Gating on hasValue keeps it steady during reloads and hidden before
+             the first load — including when the result is legitimately empty, where a status-based gate
+             would briefly hide the zero-count label on every table interaction. -->
+        @if (tableState.hasValue()) {
           <span class="text-surface-500 whitespace-nowrap">
             {{ tableState.totalCount() | number }} {{ t('common.records') }}
           </span>
