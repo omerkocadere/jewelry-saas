@@ -201,6 +201,15 @@ export class TableState<TDto> {
     if (this.resource.isLoading()) return 'loading';
     return this.resource.value() ? 'success' : 'idle';
   });
+  /**
+   * True once at least one page has loaded and its value is still held — including during reloads,
+   * since the resource retains its previous value while `status()` is momentarily `'loading'`.
+   * Distinguishes "loaded (even to an empty result)" from "never loaded", which `status()` alone
+   * cannot: both the first load and a reload report `'loading'`. Consumers that want to show
+   * result metadata (e.g. a total-count label) without flickering on every table interaction should
+   * gate on this rather than on `status() === 'success'`.
+   */
+  readonly hasValue = computed(() => this.resource.hasValue());
 
   /**
    * Accumulated items across sequential `loadMore()` calls — for infinite-scroll grids.

@@ -834,7 +834,7 @@
                   </span>
                   <span
                     class="inline-flex"
-                    [pTooltip]="!canEditProduct(product) ? t('products.cannotEditOtherStore') : ''"
+                    [pTooltip]="!sessionStore.isAnyAdmin() ? t('products.deleteAdminOnly') : ''"
                     tooltipPosition="top"
                   >
                     <p-button
@@ -843,7 +843,7 @@
                       [raised]="true"
                       size="small"
                       severity="danger"
-                      [disabled]="!canEditProduct(product)"
+                      [disabled]="!sessionStore.isAnyAdmin()"
                       (onClick)="confirmDelete(product); $event.stopPropagation()"
                     />
                   </span>
@@ -1028,16 +1028,14 @@
                   <span
                     class="inline-flex"
                     [pTooltip]="
-                      !canEditProduct(product)
-                        ? t('products.cannotEditOtherStore')
-                        : t('common.delete')
+                      !sessionStore.isAnyAdmin() ? t('products.deleteAdminOnly') : t('common.delete')
                     "
                     tooltipPosition="top"
                   >
                     <button
                       class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                      [disabled]="!canEditProduct(product)"
-                      (click)="canEditProduct(product) && confirmDelete(product)"
+                      [disabled]="!sessionStore.isAnyAdmin()"
+                      (click)="sessionStore.isAnyAdmin() && confirmDelete(product)"
                     >
                       <i class="pi pi-trash text-sm"></i>
                     </button>

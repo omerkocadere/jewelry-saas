@@ -12,7 +12,7 @@ import {
   PresetGroup,
   SeasonalTheme,
 } from '@core/api/api-client';
-import { map, retry, Subscription, switchMap, takeWhile, tap, timer } from 'rxjs';
+import { exhaustMap, map, retry, Subscription, takeWhile, tap, timer } from 'rxjs';
 
 /** Everything the create flow needs to queue a render. Channel/shot/direction/theme drive the scene composer. */
 export interface SubmitRenderInput {
@@ -144,7 +144,12 @@ export class AiStudioStore {
     this.pollSub = timer(POLL_INITIAL_DELAY_MS, POLL_INTERVAL_MS)
       .pipe(
         // Retry a transient poll failure a couple of times so one failed GET can't freeze the flow.
-        switchMap(() => this.jobs.getJob(jobId).pipe(retry({ count: 2, delay: POLL_INTERVAL_MS }))),
+        // `exhaustMap` (not `switchMap`): a retrying poll needs ~2×POLL_INTERVAL_MS to exhaust its
+        // retries and error, which is longer than the timer's tick. `switchMap` would cancel the
+        // in-flight retry every tick, so a persistent outage would never propagate an error and the
+        // `pollLost` state would never surface. `exhaustMap` ignores ticks while a poll is in flight,
+        // letting each poll run to completion (success) or terminal failure (→ pollLost).
+        exhaustMap(() => this.jobs.getJob(jobId).pipe(retry({ count: 2, delay: POLL_INTERVAL_MS }))),
         // Emit up to and including the first terminal status, then complete.
         takeWhile((job) => !TERMINAL.has(job.status), true),
       )
