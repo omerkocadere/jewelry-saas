@@ -331,7 +331,6 @@
   "products.state.sold": "Sold",
   "products.state.unknown": "Unknown",
   "products.cannotEditOtherStore": "This product belongs to another store",
-  "products.deleteAdminOnly": "Only administrators can delete products.",
   "products.title": "Products",
   "subscription.status.active": "Active",
   "subscription.status.inactive": "Inactive",

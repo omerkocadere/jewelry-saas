@@ -832,21 +832,16 @@
                       (onClick)="openEditDialog(product.id); $event.stopPropagation()"
                     />
                   </span>
-                  <span
-                    class="inline-flex"
-                    [pTooltip]="!sessionStore.isAnyAdmin() ? t('products.deleteAdminOnly') : ''"
-                    tooltipPosition="top"
-                  >
+                  @if (sessionStore.isAnyAdmin()) {
                     <p-button
                       icon="pi pi-trash"
                       [text]="true"
                       [raised]="true"
                       size="small"
                       severity="danger"
-                      [disabled]="!sessionStore.isAnyAdmin()"
                       (onClick)="confirmDelete(product); $event.stopPropagation()"
                     />
-                  </span>
+                  }
                 </div>
               }
             </td>
@@ -1025,21 +1020,16 @@
                       <i class="pi pi-pencil text-sm"></i>
                     </button>
                   </span>
-                  <span
-                    class="inline-flex"
-                    [pTooltip]="
-                      !sessionStore.isAnyAdmin() ? t('products.deleteAdminOnly') : t('common.delete')
-                    "
-                    tooltipPosition="top"
-                  >
-                    <button
-                      class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                      [disabled]="!sessionStore.isAnyAdmin()"
-                      (click)="sessionStore.isAnyAdmin() && confirmDelete(product)"
-                    >
-                      <i class="pi pi-trash text-sm"></i>
-                    </button>
-                  </span>
+                  @if (sessionStore.isAnyAdmin()) {
+                    <span class="inline-flex" [pTooltip]="t('common.delete')" tooltipPosition="top">
+                      <button
+                        class="w-8 h-8 flex items-center justify-center rounded-full shadow-sm bg-surface-0 hover:bg-red-50 focus:bg-red-50 focus:ring-2 focus:ring-primary-500 text-red-600 transition-colors border border-surface-200"
+                        (click)="confirmDelete(product)"
+                      >
+                        <i class="pi pi-trash text-sm"></i>
+                      </button>
+                    </span>
+                  }
                 </div>
               }
             </div>

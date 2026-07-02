@@ -331,7 +331,6 @@
   "products.state.sold": "Satıldı",
   "products.state.unknown": "Bilinmeyen",
   "products.cannotEditOtherStore": "Bu ürün başka bir mağazaya ait",
-  "products.deleteAdminOnly": "Ürünleri yalnızca yöneticiler silebilir.",
   "products.title": "Ürünler",
   "subscription.status.active": "Aktif",
   "subscription.status.inactive": "Pasif",
