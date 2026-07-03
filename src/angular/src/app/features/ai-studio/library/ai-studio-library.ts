@@ -38,6 +38,7 @@ import {
   tap,
 } from 'rxjs';
 import { pollJobUntilTerminal$ } from '../job-polling';
+import { productDisplayLabel } from '../product-label';
 
 const PAGE_SIZE = 24;
 const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
@@ -132,7 +133,11 @@ export class AiStudioLibrary {
   protected readonly imageMaxCount = IMAGE_MAX_COUNT;
 
   /** Skeleton placeholder count while the first page loads. */
-  protected readonly skeletons = Array.from({ length: 8 });
+  protected readonly skeletons = Array.from({ length: 10 });
+
+  /** Icon-button placeholder count in the skeleton's action row — matches the tile's usual button count
+   * (edit, upscale, style, link, delete) so the row shape lines up with real cards. */
+  protected readonly actionIconSkeletons = Array.from({ length: 5 });
 
   constructor() {
     // getLibrary's trailing params are the standard [page, pageSize, orderBy, searchTerm] tuple;
@@ -328,10 +333,7 @@ export class AiStudioLibrary {
     });
   }
 
-  /** Display label for a selected product (code, optionally with name). */
-  protected productLabel(product: ProductSearchDto): string {
-    return product.productName ? `${product.code} — ${product.productName}` : product.code;
-  }
+  protected readonly productLabel = productDisplayLabel;
 
   protected isProductAtImageLimit(product: ProductSearchDto): boolean {
     return product.imageCount >= IMAGE_MAX_COUNT;

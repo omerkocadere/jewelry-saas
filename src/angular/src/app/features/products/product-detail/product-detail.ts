@@ -26,6 +26,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
 import { SkeletonModule } from 'primeng/skeleton';
+import { TooltipModule } from 'primeng/tooltip';
 import { EMPTY, filter } from 'rxjs';
 
 /**
@@ -61,6 +62,7 @@ interface DetailItem {
     NgOptimizedImage,
     ButtonModule,
     DrawerModule,
+    TooltipModule,
   ],
 })
 export class ProductDetail {
@@ -340,6 +342,14 @@ export class ProductDetail {
 
     this.editProductId.set(productId);
     this.createOrEditDialogVisible.set(true);
+  }
+
+  /** AI Studio product path: open the create page with this product's gallery as the source picker. */
+  openAiStudio(): void {
+    const productId = this.product()?.id;
+    if (!productId) return;
+
+    this.router.navigate(['/ai-studio'], { queryParams: { productId } });
   }
 
   onProductSaved(): void {

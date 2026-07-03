@@ -1,54 +1,71 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AiStudioChannel, AiStudioShotType, SeasonalTheme } from '@core/api/api-client';
+import {
+  AiStudioAssetDto,
+  AiStudioChannel,
+  AiStudioClient,
+  ApiException,
+  CompositionRole,
+  JewelryType,
+  LightMode,
+  ProductImageDto,
+  ProductsClient,
+  VariationMode,
+} from '@core/api/api-client';
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
-import {
-  compressImageToWebp,
-  IMAGE_MAX_FILE_SIZE,
-  IMAGE_VALID_TYPES,
-} from '@core/utils/image-compression';
+import { compressImageToWebp, IMAGE_MAX_COUNT, validateImageFile } from '@core/utils/image-compression';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { ButtonModule } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { FileSelectEvent, FileUploadModule } from 'primeng/fileupload';
-import { ImageModule } from 'primeng/image';
+import { Dialog } from 'primeng/dialog';
+import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { ProgressBar } from 'primeng/progressbar';
-import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { Textarea } from 'primeng/textarea';
-import { AiStudioStore } from './ai-studio.store';
+import { TooltipModule } from 'primeng/tooltip';
+import { finalize } from 'rxjs';
+import { AiStudioGuide } from './ai-studio-guide/ai-studio-guide';
+import { AiStudioStore, SubmitRenderInput } from './ai-studio.store';
 import { ChannelPicker } from './channel-picker/channel-picker';
-import { PresetPicker } from './preset-picker/preset-picker';
+import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
+import { ModeBanner } from './mode-banner/mode-banner';
+import { productDisplayLabel } from './product-label';
+import { ScenePicker } from './scene-picker/scene-picker';
 
-/** The two creation experiences. One-click trades control for speed; advanced exposes every lever. */
-type CreateMode = 'oneClick' | 'advanced';
-
-/** One-click always produces a full, balanced listing set; the composer spreads these across distinct roles. */
-const ONE_CLICK_VARIATIONS = 4;
+/** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
+const DEFAULT_VARIATIONS = 1;
 const VARIATION_OPTIONS = [1, 2, 3, 4];
-const SHOT_TYPES: AiStudioShotType[] = ['Auto', 'Hero', 'FlatLay', 'Macro', 'Floating'];
-const SEASONAL_THEMES: SeasonalTheme[] = [
-  'GeneralGift',
-  'Religious',
-  'Bridal',
-  'Winter',
-  'Valentines',
-  'MothersDay',
-  'Autumn',
-];
+const JEWELRY_TYPES: JewelryType[] = ['Unknown', 'Ring', 'Necklace', 'Earring', 'Bracelet', 'Set'];
+const ROLES: CompositionRole[] = ['Main', 'Detail', 'Scale', 'Styled'];
+const VARIATION_MODES: VariationMode[] = ['Explore', 'Consistent'];
+
+/** Parses a query-param-carried id (`?editFrom=`, `?productId=`, `?recipeFrom=`) into a positive integer,
+ * or null when absent/invalid — the shared shape behind every "which entity does this URL point at" mode flag. */
+function parsePositiveId(raw: string | undefined): number | null {
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 /**
- * AI Studio "create & view" page. Two modes:
- *  • One-click — upload + pick a channel; the system auto-selects a fitting style and renders a balanced 4-up set.
- *  • Advanced — full control: style, variation count, camera framing, free-text direction, seasonal occasion.
- * Both share one create call; the mode only decides which inputs the user fills. Library, exports and
- * product-linking live in the library page (S4).
+ * AI Studio "create & view" page — gallery-first layout. Three zones: a top strip for the input & output
+ * shape (source photo + type chips · format · count + set mode), the scene gallery as the center stage
+ * (swaps to role-badged result cards while a job runs), and a sticky bottom action bar (frame-type chips ·
+ * free text · cost + generate). Composes three optional modes on the base flow: product ("üründen üret"),
+ * iterate-edit ("Düzenle"), and recipe-reuse. Library, exports and product-linking search live in the library page.
  */
 @Component({
   selector: 'app-ai-studio',
@@ -58,130 +75,33 @@ const SEASONAL_THEMES: SeasonalTheme[] = [
     DecimalPipe,
     PageHeader,
     ButtonModule,
-    Card,
-    FileUploadModule,
-    ImageModule,
+    Dialog,
+    InputText,
     Message,
-    ProgressBar,
-    Select,
     SelectButton,
     Skeleton,
     Textarea,
+    TooltipModule,
+    AiStudioGuide,
     ChannelPicker,
-    PresetPicker,
+    ImageTilePicker,
+    ModeBanner,
+    ScenePicker,
   ],
   providers: [AiStudioStore],
   templateUrl: './ai-studio.html',
 })
 export class AiStudio {
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Dependencies ───────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
   protected readonly store = inject(AiStudioStore);
   private readonly core = inject(CoreContext);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly aiClient = inject(AiStudioClient);
+  private readonly productsClient = inject(ProductsClient);
   protected readonly t = injectT();
-
-  protected readonly variationOptions = VARIATION_OPTIONS;
-
-  /**
-   * Recipe-reuse: set when the user arrives from the library's "use this style" action. Carries the source asset
-   * id whose recipe is reproduced on a freshly uploaded product. Bound from the `?recipeFrom=` query param via
-   * withComponentInputBinding, so it survives a page refresh.
-   */
-  readonly recipeFrom = input<string>();
-
-  // ─── User inputs ──────────────────────────────────────────────────────────
-  protected readonly mode = signal<CreateMode>('oneClick');
-  protected readonly selectedFile = signal<File | null>(null);
-  protected readonly previewUrl = signal<string | null>(null);
-  protected readonly channel = signal<AiStudioChannel | null>(null);
-  protected readonly presetId = signal<number | null>(null);
-  protected readonly variationCount = signal(1);
-  protected readonly shotType = signal<AiStudioShotType>('Auto');
-  protected readonly userDirection = signal('');
-  protected readonly seasonalTheme = signal<SeasonalTheme>('GeneralGift');
-  /** True while the selected file is being compressed to WebP — blocks generate and drives a spinner. */
-  protected readonly processing = signal(false);
-
-  // ─── i18n-reactive option lists (recompute on language change) ──────────────
-  protected readonly modeOptions = computed(() => [
-    { label: this.t('aiStudio.mode.oneClick'), value: 'oneClick' },
-    { label: this.t('aiStudio.mode.advanced'), value: 'advanced' },
-  ]);
-  protected readonly shotTypeOptions = computed(() =>
-    SHOT_TYPES.map((value) => ({ label: this.t('aiStudio.shotType.' + value), value })),
-  );
-  protected readonly seasonalOptions = computed(() =>
-    SEASONAL_THEMES.map((value) => ({ label: this.t('aiStudio.seasonal.' + value), value })),
-  );
-
-  // ─── Recipe-reuse derived state ─────────────────────────────────────────────
-  /** Parsed source asset id (a positive integer) or null when not reproducing a style. */
-  protected readonly recipeFromAssetId = computed(() => {
-    const id = Number(this.recipeFrom());
-    return Number.isInteger(id) && id > 0 ? id : null;
-  });
-  
-  protected readonly isReproducing = computed(() => this.recipeFromAssetId() != null);
-  /** Best-effort source thumbnail for the banner (passed via navigation state; absent after a hard refresh). */
-  protected readonly recipeThumb = signal<string | null>(null);
-
-  // ─── Derived state ──────────────────────────────────────────────────────────
-  protected readonly isAdvanced = computed(() => this.mode() === 'advanced');
-
-  /** The chosen channel's catalog definition (aspect/tier/cost), or null until a channel is picked. */
-  protected readonly channelDef = computed(
-    () => this.store.channels().find((c) => c.channel === this.channel()) ?? null,
-  );
-
-  /** One-click renders a fixed balanced set; advanced and recipe-reuse honor the user's count. */
-  protected readonly effectiveCount = computed(() =>
-    this.isAdvanced() || this.isReproducing() ? this.variationCount() : ONE_CLICK_VARIATIONS,
-  );
-
-  /** Total credits = variations × the channel's per-variation cost (Premium costs more). 0 until a channel is set. */
-  protected readonly creditCost = computed(() => {
-    const def = this.channelDef();
-    return def ? this.effectiveCount() * def.creditCost : 0;
-  });
-
-  /** One-click auto-style: the first active preset that recommends the chosen channel, else the first preset. */
-  protected readonly autoPreset = computed(() => {
-    const presets = this.store.presets();
-    const channel = this.channel();
-    if (presets.length === 0 || channel == null) return null;
-    return presets.find((p) => p.recommendedChannels.includes(channel)) ?? presets[0];
-  });
-
-  /** Advanced uses the explicitly picked style; one-click uses the auto-selected one. */
-  protected readonly effectivePresetId = computed(() =>
-    this.isAdvanced() ? this.presetId() : (this.autoPreset()?.id ?? null),
-  );
-
-  /** Seasonal occasion only applies to the "Campaign / Special Day" preset (the sole Seasonal-group style). */
-  protected readonly showSeasonal = computed(
-    () =>
-      this.isAdvanced() &&
-      this.store.presets().find((p) => p.id === this.effectivePresetId())?.group === 'Seasonal',
-  );
-
-  protected readonly hasEnoughCredits = computed(
-    () => this.store.totalCredits() >= this.creditCost(),
-  );
-
-  protected readonly canGenerate = computed(
-    () =>
-      this.selectedFile() != null &&
-      this.channel() != null &&
-      // Recipe-reuse derives the preset from the source asset, so no preset selection is required there.
-      (this.isReproducing() || this.effectivePresetId() != null) &&
-      this.creditCost() > 0 &&
-      this.hasEnoughCredits() &&
-      !this.processing() &&
-      !this.store.busy() &&
-      // While a lost-poll state is shown, force "start over" rather than a re-submit (the prior render may
-      // have succeeded server-side — a blind re-submit would double-charge).
-      !this.store.pollLost(),
-  );
 
   constructor() {
     // The source thumbnail rides along in navigation state (best-effort, for the banner). Reading it once at
@@ -190,16 +110,323 @@ export class AiStudio {
     this.destroyRef.onDestroy(() => this.revokePreview());
   }
 
-  protected async onFileSelect(event: FileSelectEvent): Promise<void> {
-    const file = event.currentFiles?.[0];
-    if (!file) return;
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Route-bound mode inputs ────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /**
+   * Recipe-reuse: set when the user arrives from the library's "use this style" action. Carries the source asset
+   * id whose recipe is reproduced on a freshly uploaded product. Bound from the `?recipeFrom=` query param via
+   * withComponentInputBinding, so it survives a page refresh.
+   */
+  readonly recipeFrom = input<string>();
 
+  /**
+   * Product path ("üründen üret"): set when the user arrives from a product's AI Studio action. Bound from
+   * the `?productId=` query param (survives refresh). In product mode the source is picked from the product's
+   * gallery (copied server-side — no re-upload), the jewelry type auto-fills from the category, and each
+   * finished variation gets a one-click "add to product" action.
+   */
+  readonly productId = input<string>();
+
+  /**
+   * Iterate-edit ("Düzenle"): set when the user picks a finished variation to change. Bound from the
+   * `?editFrom=` query param (survives refresh — the asset summary is re-resolved server-side from the id).
+   * In edit mode the whole left panel collapses to ONE instruction box: channel, type and cost are inherited
+   * from the source asset. Composes with product mode (`?productId=` stays, so the edited result keeps its
+   * one-click "add to product" action).
+   */
+  readonly editFrom = input<string>();
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Shared submit gate ─────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /** Shared by every "can submit a new job" gate: no job in flight, and no lost-poll state forcing a
+   * "start over" (the prior render may have succeeded server-side — a blind re-submit would double-charge). */
+  private readonly canSubmitBase = computed(() => !this.store.busy() && !this.store.pollLost());
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Recipe-reuse mode ──────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly recipeFromAssetId = computed(() => parsePositiveId(this.recipeFrom()));
+  protected readonly isReproducing = computed(() => this.recipeFromAssetId() != null);
+  /** Best-effort source thumbnail for the banner (passed via navigation state; absent after a hard refresh). */
+  protected readonly recipeThumb = signal<string | null>(null);
+
+  /** Exit recipe-reuse: drop the ?recipeFrom query param so the page returns to the normal create flow. */
+  protected clearReproduce(): void {
+    this.router.navigate(['/ai-studio']);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Product mode ("üründen üret") ──────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly productContextId = computed(() => parsePositiveId(this.productId()));
+  protected readonly isProductMode = computed(() => this.productContextId() != null);
+
+  /** The target product — its gallery feeds the source picker and receives the one-click links. */
+  private readonly productResource = rxResource({
+    params: () => this.productContextId() ?? undefined,
+    stream: ({ params }) => this.productsClient.getProductById(params),
+  });
+
+  protected readonly product = computed(() =>
+    this.productResource.hasValue() ? this.productResource.value() : null,
+  );
+  protected readonly productLoading = computed(() => this.productResource.isLoading());
+  protected readonly productError = computed(() => this.productResource.error() != null);
+
+  /** Banner label: "CODE — name" (name optional). */
+  protected readonly productLabel = computed(() => {
+    const p = this.product();
+    return p ? productDisplayLabel(p) : '';
+  });
+
+  /** Stable array reference for the replace dialog's picker — avoids handing it a fresh `[]` literal on
+   * every change-detection check while the product hasn't resolved yet. */
+  protected readonly productImages = computed(() => this.product()?.images ?? []);
+
+  /** Product mode: the picked gallery image that becomes the render source. */
+  protected readonly sourceImageId = signal<number | null>(null);
+
+  protected readonly selectedProductImage = computed(
+    () => this.product()?.images.find((img) => img.id === this.sourceImageId()) ?? null,
+  );
+
+  /** Gallery capacity, surfaced for the replace-dialog copy. */
+  protected readonly imageMaxCount = IMAGE_MAX_COUNT;
+
+  // ── One-click link / replace ("değiştir") state ──
+  /** Asset currently being linked (blocks double submits); null when idle. */
+  protected readonly linkingAssetId = signal<number | null>(null);
+  /** Assets already copied into the product's gallery this session — their button turns into a check. */
+  protected readonly linkedAssetIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly replaceDialogVisible = signal(false);
+  /** The rendered variation waiting for a replace target while the dialog is open. */
+  private readonly replaceSourceAsset = signal<AiStudioAssetDto | null>(null);
+  /** The gallery image picked as the replace target (confirmed via the dialog footer). */
+  protected readonly replaceTargetImageId = signal<number | null>(null);
+  protected readonly replacing = signal(false);
+
+  // ── Actions ──
+  /** Exit product mode: drop the ?productId query param so the page returns to the upload flow. */
+  protected exitProductMode(): void {
+    this.router.navigate(['/ai-studio']);
+  }
+
+  /**
+   * One-click "add to product": copies the rendered variation into the target product's gallery (0 credits).
+   * A full gallery opens the replace picker instead — the system NEVER auto-deletes; the user always picks
+   * which photo gives up its slot.
+   */
+  protected linkToProduct(asset: AiStudioAssetDto): void {
+    const productId = this.productContextId();
+    if (productId == null || this.linkingAssetId() != null) return;
+
+    if ((this.product()?.images.length ?? 0) >= IMAGE_MAX_COUNT) {
+      this.openReplaceDialog(asset);
+      return;
+    }
+
+    this.linkingAssetId.set(asset.id);
+    this.aiClient
+      .linkAssetToProduct(asset.id, productId)
+      .pipe(finalize(() => this.linkingAssetId.set(null)))
+      .subscribe({
+        next: (images) => this.onLinked(asset.id, this.t('aiStudio.product.linked'), images),
+        error: (err: unknown) => {
+          // The local count was stale (an image landed from another tab) — the backend 409 is authoritative:
+          // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
+          if (
+            err instanceof ApiException &&
+            (err.result?.errors?.[0]?.code as string | undefined) ===
+              'AiStudio.Link.ProductImageLimitReached'
+          ) {
+            this.productResource.reload();
+            this.openReplaceDialog(asset);
+          }
+        },
+      });
+  }
+
+  private openReplaceDialog(asset: AiStudioAssetDto): void {
+    this.replaceSourceAsset.set(asset);
+    this.replaceTargetImageId.set(null);
+    this.replaceDialogVisible.set(true);
+  }
+
+  /** Shared success path for both link flows: mark the variation linked, toast, and patch the product's
+   * local image list from the endpoint's own response — no round-trip through the full `getProductById`
+   * (price calc, exchange rates, category localization) just to learn the gallery changed. */
+  private onLinked(assetId: number, message: string, images: ProductImageDto[]): void {
+    this.linkedAssetIds.update((ids) => new Set(ids).add(assetId));
+    this.core.msg.success(message);
+    this.productResource.update((current) => (current ? { ...current, images } : current));
+  }
+
+  /** Toggle-select the gallery image that will give up its slot. */
+  protected pickReplaceTarget(imageId: number | null): void {
+    if (imageId == null) return;
+    this.replaceTargetImageId.update((current) => (current === imageId ? null : imageId));
+  }
+
+  /** Confirmed replace: the new variation takes the chosen image's slot (same order); the old one is removed. */
+  protected confirmReplace(): void {
+    const asset = this.replaceSourceAsset();
+    const productId = this.productContextId();
+    const targetImageId = this.replaceTargetImageId();
+    if (!asset || productId == null || targetImageId == null || this.replacing()) return;
+
+    this.replacing.set(true);
+    this.aiClient
+      .linkAssetToProduct(asset.id, productId, targetImageId)
+      .pipe(finalize(() => this.replacing.set(false)))
+      .subscribe({
+        next: (images) => {
+          this.replaceDialogVisible.set(false);
+          this.onLinked(asset.id, this.t('aiStudio.product.replaceSuccess'), images);
+        },
+      });
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Iterate-edit ("Düzenle") mode ──────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly editFromAssetId = computed(() => parsePositiveId(this.editFrom()));
+  protected readonly isEditing = computed(() => this.editFromAssetId() != null);
+
+  /** The asset being edited — authoritative thumbnail + channel (⇒ aspect + edit cost), refresh-proof. */
+  private readonly editAssetResource = rxResource({
+    params: () => this.editFromAssetId() ?? undefined,
+    stream: ({ params }) => this.aiClient.getAsset(params),
+  });
+
+  protected readonly editAsset = computed(() =>
+    this.editAssetResource.hasValue() ? this.editAssetResource.value() : null,
+  );
+  protected readonly editAssetLoading = computed(() => this.editAssetResource.isLoading());
+  protected readonly editAssetError = computed(() => this.editAssetResource.error() != null);
+
+  /** The ONE instructed change. `linkedSignal`: switching to another source asset (chained edits) clears it. */
+  protected readonly editInstruction = linkedSignal<string>(() => {
+    this.editFromAssetId();
+    return '';
+  });
+
+  /** The source asset's channel definition — the edit inherits its aspect, tier and per-variation cost. */
+  private readonly editChannelDef = computed(() => {
+    const asset = this.editAsset();
+    return asset ? (this.store.channels().find((c) => c.channel === asset.channel) ?? null) : null;
+  });
+
+  /** An edit always costs exactly one variation on the inherited channel; 0 until the asset resolves. */
+  protected readonly editCost = computed(() => this.editChannelDef()?.creditCost ?? 0);
+
+  protected readonly canEdit = computed(
+    () =>
+      this.editAsset() != null &&
+      this.editInstruction().trim().length > 0 &&
+      this.editCost() > 0 &&
+      this.store.totalCredits() >= this.editCost() &&
+      this.canSubmitBase(),
+  );
+
+  // ── Actions ──
+  /** Queues the single-variation edit job. Cost/channel/type are inherited server-side from the source asset. */
+  protected submitEditJob(): void {
+    const assetId = this.editFromAssetId();
+    if (assetId == null || !this.canEdit()) return;
+
+    this.store
+      .submitEdit(assetId, this.editInstruction().trim())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
+  }
+
+  /**
+   * Chain an edit from a rendered result: the NEW image becomes the edit source (one instruction per hop —
+   * the anti-drift contract; instructions never accumulate). Keeps `?productId=` so product-mode actions
+   * survive, and clears the finished job so the canvas restarts clean for the new source.
+   */
+  protected editResult(asset: AiStudioAssetDto): void {
+    this.store.reset();
+    const productId = this.productContextId();
+    this.router.navigate(['/ai-studio'], {
+      queryParams: { editFrom: asset.id, ...(productId == null ? {} : { productId }) },
+    });
+  }
+
+  /** Exit edit mode: drop ?editFrom (keeping ?productId, if any) so the page returns to the create flow. */
+  protected exitEditMode(): void {
+    const productId = this.productContextId();
+    this.router.navigate(['/ai-studio'], {
+      queryParams: productId == null ? {} : { productId },
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── User inputs — base create flow ─────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly selectedFile = signal<File | null>(null);
+  protected readonly previewUrl = signal<string | null>(null);
+  protected readonly channel = signal<AiStudioChannel | null>(null);
+  protected readonly sceneId = signal<number | null>(null);
+  protected readonly variationCount = signal(DEFAULT_VARIATIONS);
+  /** Optional product-type hint; 'Unknown' composes type-neutral (auto-detection lands in later phases). */
+  protected readonly jewelryType = signal<JewelryType>('Unknown');
+  /** Pinned composition role; null = the composer spreads the channel-ranked roles across the set. */
+  protected readonly pinnedRole = signal<CompositionRole | null>(null);
+  /** Explore varies the concrete scene per variation; Consistent holds one look for catalog series. */
+  protected readonly variationMode = signal<VariationMode>('Explore');
+  protected readonly userDirection = signal('');
+  /** True while the selected file is being compressed to WebP — blocks generate and drives a spinner. */
+  protected readonly processing = signal(false);
+
+  /** Chip change → pinned role; the 'Auto' sentinel means "let the composer spread the roles" (null). */
+  protected setRole(value: CompositionRole | 'Auto'): void {
+    this.pinnedRole.set(value === 'Auto' ? null : value);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Source dropzone (click, drag & drop) + hidden native input ─────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly dragOver = signal(false);
+  private readonly sourceInput = viewChild.required<ElementRef<HTMLInputElement>>('sourceInput');
+
+  protected openFilePicker(): void {
+    this.sourceInput().nativeElement.click();
+  }
+
+  protected onInputChange(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = ''; // allow re-picking the same file
+    if (file) void this.handleFile(file);
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault(); // required — without it the browser navigates to the dropped file
+    this.dragOver.set(true);
+  }
+
+  protected onDragLeave(): void {
+    this.dragOver.set(false);
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) void this.handleFile(file);
+  }
+
+  private async handleFile(file: File): Promise<void> {
     // Validate the original before compression — reject oversized/wrong-format input immediately.
-    if (file.size > IMAGE_MAX_FILE_SIZE) {
+    const error = validateImageFile(file);
+    if (error === 'tooLarge') {
       this.core.msg.error(this.t('aiStudio.fileTooLarge'));
       return;
     }
-    if (!IMAGE_VALID_TYPES.has(file.type)) {
+    if (error === 'invalidFormat') {
       this.core.msg.error(this.t('aiStudio.invalidFormat'));
       return;
     }
@@ -215,49 +442,173 @@ export class AiStudio {
       this.processing.set(false);
     }
 
+    // Picking a new source photo starts a fresh take: drop any finished result still on the canvas, so a
+    // leftover render from the previous photo can't read as "it generated the wrong product". Guarded on
+    // !busy so re-picking during an in-flight render never tears down the live poll.
+    if (this.store.job() && !this.store.busy()) {
+      this.store.reset();
+    }
+
     this.revokePreview();
     this.selectedFile.set(compressed);
     this.previewUrl.set(URL.createObjectURL(compressed));
   }
 
-  protected generate(): void {
-    if (!this.canGenerate()) return;
-
-    // Recipe-reuse: reproduce the source asset's style on the new product. The preset is derived server-side
-    // (presetId is ignored) and the advanced levers (framing/direction/seasonal) don't apply.
-    if (this.isReproducing()) {
-      this.store
-        .submit({
-          file: this.selectedFile()!,
-          presetId: 0,
-          channel: this.channel()!,
-          variationCount: this.effectiveCount(),
-          sourceRecipeAssetId: this.recipeFromAssetId()!,
-        })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe();
-      return;
-    }
-
-    const advanced = this.isAdvanced();
-    const direction = this.userDirection().trim();
-    // submit() owns the full lifecycle (busy flag + polling chain) — no wiring needed here.
-    // Advanced-only levers are omitted in one-click so the composer uses its balanced defaults (Auto framing).
-    this.store
-      .submit({
-        file: this.selectedFile()!,
-        presetId: this.effectivePresetId()!,
-        channel: this.channel()!,
-        variationCount: this.effectiveCount(),
-        shotType: advanced ? this.shotType() : undefined,
-        userDirection: advanced && direction.length > 0 ? direction : undefined,
-        seasonalTheme: advanced && this.showSeasonal() ? this.seasonalTheme() : undefined,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+  private revokePreview(): void {
+    const url = this.previewUrl();
+    if (url) URL.revokeObjectURL(url);
   }
 
-  /** Clears the finished job and the chosen source so the user can render another (keeps mode/channel/style). */
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Scene × light-mode axis ────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /** The selected tile's full catalog entry (compatible light modes live here). */
+  protected readonly selectedScene = computed(
+    () => this.store.scenes().find((s) => s.id === this.sceneId()) ?? null,
+  );
+
+  /** The light mood, defaulting to the selected tile's FIRST compatible mode (its natural default — e.g.
+   * Levitation leads with Hard Shadow). `linkedSignal`: re-derives on tile change, still user-overridable. */
+  protected readonly lightMode = linkedSignal<LightMode>(
+    () => this.selectedScene()?.compatibleLightModes[0] ?? 'SoftStudio',
+  );
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Option lists (SelectButton adapters; i18n-reactive ones recompute on language change) ───
+  // ══════════════════════════════════════════════════════════════════════
+  /** Segmented 1–4 picker options — numerals need no i18n, so a plain constant (not a computed) suffices. */
+  protected readonly variationCountOptions = VARIATION_OPTIONS.map((n) => ({
+    label: `${n}`,
+    value: n,
+  }));
+
+  protected readonly jewelryTypeOptions = computed(() =>
+    JEWELRY_TYPES.map((value) => ({ label: this.t('aiStudio.jewelryType.' + value), value })),
+  );
+
+  /** Frame-type chips. SelectButton can't select a null value, so "Mix" rides an 'Auto' sentinel that
+   * {@link setRole} maps back to null (= the backend's unpinned "spread the roles" default). */
+  protected readonly roleOptions = computed(() => [
+    { label: this.t('aiStudio.role.Auto'), value: 'Auto' as const },
+    ...ROLES.map((value) => ({ label: this.t('aiStudio.role.' + value), value })),
+  ]);
+
+  protected readonly variationModeOptions = computed(() =>
+    VARIATION_MODES.map((value) => ({ label: this.t('aiStudio.variationMode.' + value), value })),
+  );
+
+  /** Only the modes the selected tile supports are offered — mirroring the backend's create-time rule. */
+  protected readonly lightModeOptions = computed(
+    () =>
+      this.selectedScene()?.compatibleLightModes.map((value) => ({
+        label: this.t('aiStudio.lightMode.' + value),
+        value,
+      })) ?? [],
+  );
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Derived state (shared across modes) ────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /** The chosen channel's catalog definition (aspect/tier/cost), or null until a channel is picked. */
+  protected readonly channelDef = computed(
+    () => this.store.channels().find((c) => c.channel === this.channel()) ?? null,
+  );
+
+  /** CSS aspect-ratio of the chosen channel — result cards and their rendering skeletons share it, so the
+   * canvas keeps the exact same geometry before and after the images arrive (no layout jump). In edit mode
+   * the aspect comes from the SOURCE asset's channel (the edit inherits it; there is no channel picker). */
+  protected readonly channelAspect = computed(() => {
+    const def = this.isEditing() ? this.editChannelDef() : this.channelDef();
+    return def ? `${def.width} / ${def.height}` : '1 / 1';
+  });
+
+  /** Skeleton-card count while a job is in flight: the finished job's own count once known, else the count
+   * the store just dispatched, else the picker's current value before the first submit. */
+  protected readonly pendingSlots = computed(() => {
+    const count =
+      this.store.job()?.variationCount ?? this.store.lastSubmittedCount() ?? this.variationCount();
+    return Array.from({ length: count }, (_, i) => i);
+  });
+
+  /** Total credits = variations × the channel's per-variation cost (Premium costs more). 0 until a channel is set. */
+  protected readonly creditCost = computed(() => {
+    const def = this.channelDef();
+    return def ? this.variationCount() * def.creditCost : 0;
+  });
+
+  protected readonly hasEnoughCredits = computed(
+    () => this.store.totalCredits() >= this.creditCost(),
+  );
+
+  /** A render source is chosen: an uploaded file, or (product mode) a picked gallery image. */
+  private readonly hasSource = computed(() =>
+    this.isProductMode() ? this.sourceImageId() != null : this.selectedFile() != null,
+  );
+
+  protected readonly canGenerate = computed(
+    () =>
+      this.hasSource() &&
+      this.channel() != null &&
+      // Recipe-reuse derives the scene from the source asset, so no tile selection is required there.
+      (this.isReproducing() || this.sceneId() != null) &&
+      this.creditCost() > 0 &&
+      this.hasEnoughCredits() &&
+      !this.processing() &&
+      this.canSubmitBase(),
+  );
+
+  /** Result/skeleton grid sized to the set: 1 frame gets a centred single card, 2 a wide pair, 3-4 the
+   * full row on desktop — so a lone edited/upscaled frame never sits tiny in a quarter of the stage. */
+  protected resultGridClass(count: number): string {
+    if (count <= 1) return 'mx-auto grid w-full max-w-md grid-cols-1 gap-4';
+    if (count === 2) return 'mx-auto grid w-full max-w-3xl grid-cols-2 gap-4';
+    return 'grid grid-cols-2 gap-4 xl:grid-cols-4';
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Generate flow ──────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected generate(): void {
+    if (!this.canGenerate()) return;
+    this.submit(this.variationCount());
+  }
+
+  private submit(count: number): void {
+    // The source rides along on every path: an uploaded file, or (product mode) a gallery image copied
+    // server-side.
+    const source = this.isProductMode()
+      ? { sourceProductImageId: this.sourceImageId()! }
+      : { file: this.selectedFile()! };
+
+    // Recipe-reuse: reproduce the source asset's style on the new product — the scene is derived server-side
+    // and the creative levers (light/type/direction) come from the pinned recipe, so this branch omits them
+    // (SceneSelection makes the two shapes mutually exclusive at the type level, not just by convention).
+    // Otherwise, defaults are omitted so the backend/composer defaults stay the single source of truth (in
+    // product mode an omitted type is auto-filled from the product's category server-side).
+    const payload: SubmitRenderInput = this.isReproducing()
+      ? {
+          ...source,
+          channel: this.channel()!,
+          variationCount: count,
+          sourceRecipeAssetId: this.recipeFromAssetId()!,
+        }
+      : {
+          ...source,
+          sceneFamilyId: this.sceneId()!,
+          channel: this.channel()!,
+          variationCount: count,
+          lightMode: this.lightMode(),
+          jewelryType: this.jewelryType() === 'Unknown' ? undefined : this.jewelryType(),
+          pinnedRole: this.pinnedRole() ?? undefined,
+          mode: this.variationMode(),
+          userDirection: this.userDirection().trim() || undefined,
+        };
+
+    // store.submit() owns the full lifecycle (busy flag + polling chain + lastSubmittedCount/isUpscaleJob).
+    this.store.submit(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  /** Clears the finished job and the chosen source so the user can render another (keeps channel/scene). */
   protected startOver(): void {
     this.store.reset();
     this.revokePreview();
@@ -265,13 +616,40 @@ export class AiStudio {
     this.previewUrl.set(null);
   }
 
-  /** Exit recipe-reuse: drop the ?recipeFrom query param so the page returns to the normal create flow. */
-  protected clearReproduce(): void {
-    this.router.navigate(['/ai-studio']);
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Partial success (some variations failed; their credits were auto-refunded) ───
+  // ══════════════════════════════════════════════════════════════════════
+  /** Non-null when the finished job delivered fewer variations than requested. Surfaces as a warn banner
+   * that also names the manual follow-up (count = 1 + pinned image type). A one-click "retry the missing"
+   * was removed: a fresh job restarts the channel's role order at index 0, so in Auto mode it regenerates
+   * the FIRST role again instead of the missing one — the manual path is the only correct one today. */
+  protected readonly partial = computed(() => {
+    const job = this.store.job();
+    if (job?.status !== 'Completed' || job.assets.length >= job.variationCount) return null;
+    return { produced: job.assets.length, total: job.variationCount };
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Upscale (Print/4K) — mode-agnostic, triggered from any finished asset ───
+  // ══════════════════════════════════════════════════════════════════════
+  /**
+   * Print/4K from a rendered result: the SAME image pixel-upscaled to a print-grade master (never a
+   * regeneration — the approved image is preserved exactly). One click charges a flat credit, so it goes
+   * through the confirm dialog; on accept the canvas restarts with a single skeleton and polls like any job.
+   */
+  protected upscaleResult(asset: AiStudioAssetDto): void {
+    this.core.confirm.confirmAction(() => this.store.submitUpscale(asset.id), {
+      header: this.t('aiStudio.upscale.confirmTitle'),
+      message: this.t('aiStudio.upscale.confirmMessage'),
+      severity: 'info',
+      acceptLabel: this.t('aiStudio.upscale.action'),
+      acceptIcon: 'pi pi-expand',
+      successMessage: this.t('aiStudio.upscale.queued'),
+    });
   }
 
-  private revokePreview(): void {
-    const url = this.previewUrl();
-    if (url) URL.revokeObjectURL(url);
-  }
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Help drawer ────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly guideVisible = signal(false);
 }

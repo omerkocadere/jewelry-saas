@@ -39,5 +39,11 @@ export const platformRoutes: Routes = [
       import('./subscription-plans/subscription-plans').then((m) => m.SubscriptionPlans),
     title: 'subscriptionPlans',
   },
+  {
+    path: 'ai-studio-scenes',
+    loadComponent: () =>
+      import('./ai-studio-scenes/ai-studio-scenes').then((m) => m.AiStudioScenes),
+    title: 'aiStudioScenes',
+  },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 ];

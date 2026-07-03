@@ -1,0 +1,89 @@
+<!-- Category tabs: filter chips over ONE flat catalog (never nested groups — playbook §5.5).
+     Base classes are static (always applied); [class] only carries the active/inactive variant. -->
+<div class="flex flex-wrap items-center gap-2">
+  <button
+    type="button"
+    class="cursor-pointer rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+    [class]="
+      activeCategory() === null
+        ? 'bg-primary-600 text-white'
+        : 'bg-surface-100 text-surface-600 hover:bg-surface-200'
+    "
+    (click)="activeCategory.set(null)"
+  >
+    {{ t('aiStudio.sceneCategory.All') }}
+  </button>
+  @for (category of categories(); track category) {
+    <button
+      type="button"
+      class="cursor-pointer rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      [class]="
+        activeCategory() === category
+          ? 'bg-primary-600 text-white'
+          : 'bg-surface-100 text-surface-600 hover:bg-surface-200'
+      "
+      (click)="activeCategory.set(category)"
+    >
+      {{ t('aiStudio.sceneCategory.' + category) }}
+    </button>
+  }
+</div>
+
+<!-- The gallery: the cover photo stays completely clean (no scrim, no overlay text — full, unobstructed
+     preview of the look). Name + description live below it in one generously-spaced panel, so the card reads
+     as a single considered unit (photo + caption) rather than a photo with a note taped underneath. Always
+     visible — never a hover tooltip, which is unreachable on touch/tablet. -->
+<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+  @for (scene of visibleScenes(); track scene.id) {
+    <button
+      type="button"
+      class="group w-full cursor-pointer overflow-hidden rounded-xl bg-surface-0 p-0 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+      [class]="
+        selectedId() === scene.id
+          ? 'ring-2 ring-primary-500 shadow-md'
+          : 'ring-1 ring-surface-200 hover:ring-primary-300 hover:shadow-md'
+      "
+      (click)="select(scene)"
+    >
+      <div class="bg-surface-100 relative aspect-4/3 w-full overflow-hidden">
+        @if (scene.thumbnailUrl) {
+          <img
+            [src]="scene.thumbnailUrl"
+            [alt]="scene.displayName"
+            loading="lazy"
+            class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          />
+        } @else {
+          <!-- Covers are generated with the system itself and uploaded via the SuperAdmin catalog screen;
+               until then a quiet placeholder keeps the gallery rhythm. -->
+          <div class="text-surface-300 flex h-full w-full items-center justify-center">
+            <i class="pi pi-image text-3xl"></i>
+          </div>
+        }
+
+        @if (selectedId() === scene.id) {
+          <span
+            class="bg-primary-500 absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-white shadow"
+          >
+            <i class="pi pi-check text-xs"></i>
+          </span>
+        } @else if (isRecommended(scene)) {
+          <span
+            class="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm"
+          >
+            <i class="pi pi-star-fill text-[0.6rem] text-yellow-300"></i>
+            {{ t('aiStudio.recommended') }}
+          </span>
+        }
+      </div>
+
+      <!-- Caption: name + description as one deliberate block below the (untouched) photo. -->
+      <div class="px-3 py-2.5">
+        <span class="text-surface-900 block truncate text-sm font-semibold">{{
+          scene.displayName
+        }}</span>
+        <p class="text-surface-500 line-clamp-2 min-h-8 text-sm">{{ scene.description }}</p>
+      </div>
+    </button>
+  }
+</div>

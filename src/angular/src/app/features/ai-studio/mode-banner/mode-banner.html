@@ -1,0 +1,30 @@
+<div class="border-primary-200 bg-primary-50 mt-5 flex items-center gap-3 rounded-xl border p-3">
+  @if (thumbUrl()) {
+    <img
+      [src]="thumbUrl()"
+      alt=""
+      class="border-surface-200 h-14 w-14 shrink-0 rounded-lg border object-cover"
+    />
+  } @else {
+    <div
+      class="bg-primary-100 text-primary-600 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg"
+    >
+      <i class="pi {{ fallbackIcon() }} text-xl"></i>
+    </div>
+  }
+  <div class="min-w-0 flex-1">
+    <p class="text-surface-900 font-semibold">{{ title() }}</p>
+    @if (loading()) {
+      <p-skeleton height="1.25rem" width="12rem" />
+    } @else {
+      <p class="text-surface-600 truncate text-sm">{{ subtitle() }}</p>
+    }
+  </div>
+  <p-button
+    [label]="exitLabel()"
+    icon="pi pi-times"
+    severity="secondary"
+    [text]="true"
+    (onClick)="exit.emit()"
+  />
+</div>
