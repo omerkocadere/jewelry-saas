@@ -335,11 +335,12 @@ Deep-dive docs in `docs/` — prefer linking over duplicating.
 | Doc                                                                            | Covers                                                                                                            |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [PROJECT-PLAN-REFERENCE.md](../docs/PROJECT-PLAN-REFERENCE.md)                 | Full system reference: entities, endpoints, pricing, image management, label generation, lifecycle, public access |
-| [AI-STUDIO-SYSTEM.md](../docs/AI-STUDIO-SYSTEM.md)                             | AI Studio canonical reference: credit wallet, render pipeline, presets/channels/composer, library/export, fal.ai provider, out-of-scope decisions |
+| [AI-STUDIO-SYSTEM.md](../docs/AI-STUDIO-SYSTEM.md)                             | AI Studio canonical reference: credit wallet, render pipeline, scene catalog/channels/composer, library/export, fal.ai provider, out-of-scope decisions, commercial model rationale & AI+ vision |
 | [CACHE-SYSTEM.md](../docs/CACHE-SYSTEM.md)                                     | Cache architecture, tag registry, invalidation patterns, known gaps                                               |
 | [DESIGN-SYSTEM.md](../docs/DESIGN-SYSTEM.md)                                   | UI tokens, component patterns, error/empty state standards                                                        |
 | [SUBSCRIPTION-BILLING-SYSTEM.md](../docs/SUBSCRIPTION-BILLING-SYSTEM.md)       | Plans, access levels, billing lifecycle                                                                           |
-| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow                               |
+| [COOKIE-AUTH-MIGRATION.md](../docs/COOKIE-AUTH-MIGRATION.md)                   | Cookie auth architecture, SameSite behavior, CSRF rationale, identity endpoint flow, logout mechanism             |
+| [CROSS-TAB-AUTH-SYNC.md](../docs/CROSS-TAB-AUTH-SYNC.md)                       | Cross-tab auth state sync via `BroadcastChannel` (login/logout/impersonation propagation)                         |
 | [INVENTORY-SCAN.md](../docs/INVENTORY-SCAN.md)                                 | RFID + QR inventory scan workflows, API endpoints, snapshot logic, StateChanged handling                          |
 | [IMPERSONATION.md](../docs/IMPERSONATION.md)                                   | SuperAdmin impersonation flow and session semantics                                                               |
 | [CONCURRENT-SESSION-LIMIT.md](../docs/CONCURRENT-SESSION-LIMIT.md)             | Single active session per user (last-login-wins)                                                                  |
@@ -349,6 +350,11 @@ Deep-dive docs in `docs/` — prefer linking over duplicating.
 | [ZPL.md](../docs/ZPL.md)                                                       | Zebra ZD621R RFID label printing: ZPL templates, hardware integration                                             |
 | [SSE-SCALING.md](../docs/SSE-SCALING.md)                                       | SSE real-time push architecture, multi-instance scaling strategies (sticky sessions vs Redis Pub/Sub)             |
 | [TRANSFER-REQUESTS.md](../docs/TRANSFER-REQUESTS.md)                           | Inter-store transfer workflow: entities, approval flow, SSE notifications, auth model, DTOs, cache strategy       |
+| [AI-JEWELRY-IMAGE-PLAYBOOK.md](../docs/AI-JEWELRY-IMAGE-PLAYBOOK.md)           | Reference/standard for AI jewelry image generation — evidence base, vendor prompt recipe, creative standard, model table |
+| [PRICING-MODES.md](../docs/PRICING-MODES.md)                                   | GramBased & FixedCost pricing modes, karat-to-fineness constants, mode-transition rules, confidential field access |
+| [NSWAG-CLIENT.md](../docs/NSWAG-CLIENT.md)                                     | NSwag TypeScript client generation: tag → client mapping, config reference, date/nullable handling                |
+| [PWA-SETUP.md](../docs/PWA-SETUP.md)                                           | Manifest-only PWA setup, icon set, why no Service Worker                                                          |
+| [KUYUMSMART-CONTEXT.md](../docs/KUYUMSMART-CONTEXT.md)                         | Product/marketing context for content generation: what KuyumSmart is, audience, brand tone, feature→benefit map   |
 
 ---
 

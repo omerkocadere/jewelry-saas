@@ -78,17 +78,26 @@
               imageClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
             />
 
-            <!-- Framing badge (top-left): the camera shot this variation was rendered at (Hero / Flat-lay /
-                 Macro / Floating). A scan/audit aid; hidden for legacy rows that predate framing capture.
-                 pointer-events-none so it never blocks the click-to-zoom on the image beneath it. -->
-            @if (asset.framing; as framing) {
-              <span
-                class="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
-              >
-                <i [class]="'pi text-[0.7rem] ' + framingIcon(framing)"></i>
-                <span>{{ t('aiStudio.framing.' + framing) }}</span>
-              </span>
-            }
+            <!-- Badges (top-left): the role (what job this variation does in the set — hidden for legacy
+                 rows that predate role capture) and the "4K" mark for Print/4K masters.
+                 pointer-events-none so they never block the click-to-zoom on the image beneath them. -->
+            <div class="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1">
+              @if (asset.role; as role) {
+                <span
+                  class="flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm"
+                >
+                  <i [class]="'pi text-sm  ' + roleIcon(role)"></i>
+                  <span>{{ t('aiStudio.role.' + role) }}</span>
+                </span>
+              }
+              @if (asset.isUpscale) {
+                <span
+                  class="rounded-full bg-black/40 px-2 py-1 text-xs font-semibold text-white backdrop-blur-sm"
+                >
+                  4K
+                </span>
+              }
+            </div>
 
             <!-- Favorite star overlay (top-right). Sits above the zoom image (sibling, z-10) so a click stars
                  the tile rather than opening the preview. Always visible so the state is readable at a glance. -->
@@ -106,7 +115,7 @@
                   ? t('aiStudio.library.unfavorite')
                   : t('aiStudio.library.favorite')
               "
-              class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              class="absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
               <i [class]="isFavorite(asset) ? 'pi pi-star-fill text-yellow-300' : 'pi pi-star'"></i>
             </button>
@@ -122,6 +131,30 @@
               (onClick)="openDownloadMenu($event, asset)"
             />
             <div class="flex items-center gap-1">
+              <p-button
+                icon="pi pi-pencil"
+                severity="secondary"
+                size="small"
+                [text]="true"
+                [rounded]="true"
+                [pTooltip]="t('aiStudio.library.edit')"
+                (onClick)="editImage(asset)"
+              />
+              @if (!asset.isUpscale) {
+                <!-- Print/4K: pixel-upscale this exact image to a print master (flat 1 credit; the confirm
+                     dialog explains). Hidden on tiles that already ARE 4K masters. -->
+                <p-button
+                  icon="pi pi-expand"
+                  severity="secondary"
+                  size="small"
+                  [text]="true"
+                  [rounded]="true"
+                  [loading]="upscalingAssetId() === asset.id"
+                  [disabled]="upscalingAssetId() !== null"
+                  [pTooltip]="t('aiStudio.upscale.tooltip')"
+                  (onClick)="upscaleImage(asset)"
+                />
+              }
               <p-button
                 icon="pi pi-sparkles"
                 severity="secondary"
@@ -210,7 +243,7 @@
         alt=""
         class="border-surface-200 h-16 w-16 rounded border object-cover"
       />
-      <p class="text-surface-600 text-sm">{{ t('aiStudio.library.linkHint') }}</p>
+      <p class="text-surface-600">{{ t('aiStudio.library.linkHint') }}</p>
     </div>
   }
 
@@ -224,6 +257,7 @@
     [suggestions]="productSuggestions()"
     (completeMethod)="searchProducts($event)"
     [optionLabel]="productLabel"
+    [optionDisabled]="$any(isProductAtImageLimit)"
     [forceSelection]="true"
     [dropdown]="false"
     [minQueryLength]="2"
@@ -232,11 +266,24 @@
     [placeholder]="t('aiStudio.library.productSearchPlaceholder')"
   >
     <ng-template let-product #item>
-      <div class="flex flex-col">
-        <span class="text-sm font-medium">{{ product.code }}</span>
-        @if (product.productName) {
-          <span class="text-surface-500 text-xs">{{ product.productName }}</span>
-        }
+      <!-- PrimeNG puts pointer-events: none on the whole <li> when optionDisabled is true (so the row can't be
+           selected), which also blocks hover on every child — including this tooltip. pointer-events-auto opts
+           this div back in so the "why is this disabled" tooltip still fires; the row itself stays unselectable
+           since PrimeNG's selection guard checks optionDisabled programmatically, not via CSS. -->
+      <div
+        class="flex items-center justify-between gap-2 w-full pointer-events-auto"
+        [pTooltip]="
+          isProductAtImageLimit(product)
+            ? t('aiStudio.library.imageLimitReachedTooltip', { count: imageMaxCount })
+            : ''
+        "
+        tooltipPosition="left"
+      >
+        <span class="truncate max-w-sm">{{ productLabel(product) }}</span>
+        <p-tag
+          [value]="product.imageCount + '/' + imageMaxCount"
+          [severity]="isProductAtImageLimit(product) ? 'danger' : 'secondary'"
+        />
       </div>
     </ng-template>
   </p-autocomplete>

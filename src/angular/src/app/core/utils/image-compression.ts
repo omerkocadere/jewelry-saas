@@ -4,6 +4,8 @@ import imageCompression from 'browser-image-compression';
 export const IMAGE_MAX_FILE_SIZE = 5 * 1024 * 1024;
 /** MIME types accepted by the backend upload endpoint. */
 export const IMAGE_VALID_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** Product gallery capacity — mirrors the backend's `ImageOptions.MaxImageCount` (which stays authoritative). */
+export const IMAGE_MAX_COUNT = 5;
 
 /** Tuning knobs for {@link compressImageToWebp}. */
 export interface CompressOptions {
