@@ -20,15 +20,25 @@ public interface IAiImageProvider
     Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Generates one output per entry in <paramref name="specs"/> — each spec carries its own composed prompt and
-    /// seed (the scene composer makes every variation distinct); model id and output size are shared across specs.
-    /// <paramref name="imageInputs"/> is sent as the model's <c>image_urls</c> array: a single cleaned product
-    /// today; the same seam carries a style reference / several products to compose later. Each input stream is
-    /// positioned at 0 and owned by the caller. Output streams are returned in spec order.
+    /// Renders one output per entry in <paramref name="specs"/> and returns PER-VARIATION outcomes in spec order —
+    /// partial success is the caller's to handle: deliver the winners, refund only the losers. Each spec carries
+    /// its own composed prompt and seed (the scene composer makes every variation distinct); model id and output
+    /// size are shared across specs. <paramref name="imageInputs"/> is sent as the model's <c>image_urls</c> array:
+    /// a single cleaned product today; the same seam carries a style reference / several products to compose later.
+    /// Each input stream is positioned at 0 and owned by the caller; each successful outcome's stream is owned by
+    /// the caller too. Provider faults come back as failed entries — only caller-cancellation escapes as an exception.
     /// </summary>
-    Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
+    Task<IReadOnlyList<Result<Stream>>> GenerateVariationsAsync(
         IReadOnlyList<Stream> imageInputs,
         IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Pixel-upscales a finished render to the configured print-grade long edge (Print/4K, playbook §6) and
+    /// returns the WebP master. A pure pixel operation — the image content is preserved exactly, which is the
+    /// whole contract ("beğenirse upscale", never regenerate). <paramref name="image"/> is the stored WebP
+    /// variation, seekable and positioned at 0; the returned stream is positioned at 0 and owned by the caller.
+    /// </summary>
+    Task<Result<Stream>> UpscaleAsync(Stream image, CancellationToken cancellationToken);
 }

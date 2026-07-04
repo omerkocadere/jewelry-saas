@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
-using KuyumSmart.Domain.AiStudio.Studio.Presets;
+using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
@@ -54,7 +54,7 @@ public interface IApplicationDbContext
     // AI Studio render pipeline entities
     DbSet<AiStudioJob> AiStudioJobs { get; }
     DbSet<AiStudioAsset> AiStudioAssets { get; }
-    DbSet<AiStudioPreset> AiStudioPresets { get; }
+    DbSet<SceneFamily> SceneFamilies { get; }
 
     /// <summary>
     /// Access to Identity Users (returns IUser to avoid tight coupling to Infrastructure).

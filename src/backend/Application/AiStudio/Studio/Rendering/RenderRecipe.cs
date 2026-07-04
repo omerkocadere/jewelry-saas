@@ -1,37 +1,36 @@
 using System.Text.Json;
+using KuyumSmart.Application.Common;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 
 /// <summary>
-/// The scene "mood" behind one rendered variation — the five dimensions that genuinely define its look. The
-/// composer serializes it into <c>AiStudioAsset.RecipeJson</c>; the recipe-reuse path ("generate in the style of
-/// this image") parses it back and pins these exact dimensions onto a brand-new product. Structural axes (preset,
-/// channel, framing, seasonal theme) are deliberately NOT stored: reproduction takes those from the new job so the
-/// user keeps control of aspect ratio, shot type and preset while only the mood transfers. Being one shared type
-/// for both serialize and parse keeps the stored shape and the reader in lockstep — a renamed field can't silently
-/// break reproduction.
+/// The full stored "look" of one rendered variation (playbook §5.6, Nightjar Recipe pattern). The composer
+/// serializes it into <c>AiStudioAsset.RecipeJson</c>; recipe-reuse ("generate in the style of this image")
+/// parses it back and pins these dimensions onto a brand-new product. Channel and role are deliberately NOT
+/// stored: reproduction takes those from the new job, so the user keeps aspect/role control; preset and channel
+/// already live in the asset's own columns.
 /// </summary>
-/// <param name="SurfaceTone">Sampled surface tone — pinned on reproduction.</param>
-/// <param name="Lighting">Sampled light direction — pinned on reproduction.</param>
-/// <param name="DepthOfField">Sampled depth of field — pinned on reproduction.</param>
-/// <param name="Palette">Sampled colour palette — pinned on reproduction.</param>
-/// <param name="Effect">Sampled effect accent — pinned on reproduction.</param>
+/// <param name="Scene">The scene/preset key this look came from — self-describing provenance.</param>
+/// <param name="Placement">How the product sits in the scene (type-aware presentation sentence) — pinned on reproduce.</param>
+/// <param name="Lighting">The scene's light description — pinned on reproduce.</param>
+/// <param name="Palette">Concrete colour palette — pinned on reproduce.</param>
+/// <param name="Props">Concrete styling/prop draw — pinned on reproduce.</param>
+/// <param name="UserDirection">The jeweler's free-text direction folded into the look; pinned on reproduce
+/// unless the new job supplies its own. Null when none was given.</param>
 public sealed record RenderRecipe(
-    string SurfaceTone,
+    string Scene,
+    string Placement,
     string Lighting,
-    string DepthOfField,
     string Palette,
-    string Effect
+    string Props,
+    string? UserDirection
 )
 {
-    // Web defaults = camelCase, matching the keys the asset rows already store.
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
-    public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+    public string ToJson() => JsonSerializer.Serialize(this, JsonDefaults.Web);
 
     /// <summary>
     /// Parses a stored <c>RecipeJson</c>. Returns null on null/blank/malformed/incomplete input so the reproduce
-    /// path can safely fall back to fresh sampling rather than failing the whole render.
+    /// path falls back to fresh sampling rather than failing the render or pinning empty dimensions.
     /// </summary>
     public static RenderRecipe? FromJson(string? json)
     {
@@ -39,12 +38,8 @@ public sealed record RenderRecipe(
             return null;
         try
         {
-            // A structurally-valid but incomplete object ("{}" or a legacy/older-schema row missing keys)
-            // deserializes to a NON-null record with null dimensions. Treat that as malformed too: returning it
-            // would pin empty mood dimensions onto the prompt (degrading the reproduced image) and re-persist the
-            // nulls on the new asset. Only a fully-populated recipe reproduces a look.
-            var recipe = JsonSerializer.Deserialize<RenderRecipe>(json, JsonOptions);
-            return IsComplete(recipe) ? recipe : null;
+            var recipe = JsonSerializer.Deserialize<RenderRecipe>(json, JsonDefaults.Web);
+            return recipe is not null && IsComplete(recipe) ? recipe : null;
         }
         catch (JsonException)
         {
@@ -52,12 +47,11 @@ public sealed record RenderRecipe(
         }
     }
 
-    /// <summary>True only when every mood dimension is present — the contract the reproduce path relies on.</summary>
-    private static bool IsComplete(RenderRecipe? recipe) =>
-        recipe is not null
-        && !string.IsNullOrWhiteSpace(recipe.SurfaceTone)
-        && !string.IsNullOrWhiteSpace(recipe.Lighting)
-        && !string.IsNullOrWhiteSpace(recipe.DepthOfField)
-        && !string.IsNullOrWhiteSpace(recipe.Palette)
-        && !string.IsNullOrWhiteSpace(recipe.Effect);
+    /// <summary>Every look-defining dimension must be present; <see cref="Props"/> may legitimately be empty
+    /// (prop-free scenes).</summary>
+    private static bool IsComplete(RenderRecipe r) =>
+        !string.IsNullOrWhiteSpace(r.Scene)
+        && !string.IsNullOrWhiteSpace(r.Placement)
+        && !string.IsNullOrWhiteSpace(r.Lighting)
+        && !string.IsNullOrWhiteSpace(r.Palette);
 }
