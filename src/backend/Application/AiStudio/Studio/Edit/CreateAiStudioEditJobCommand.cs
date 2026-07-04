@@ -1,6 +1,4 @@
-using KuyumSmart.Application.AiStudio.Studio.Common;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
-using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -23,8 +21,10 @@ public sealed record CreateAiStudioEditJobCommand(int SourceAssetId, string Inst
         ITenantScoped,
         IRequiresModule
 {
-    public TenantModules RequiredModule => TenantModules.AiStudio;
-    public Error ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
+    // Explicit implementation: ModuleGateBehaviour metadata, not request data — kept off the record's own
+    // public surface (and so off the JSON wire format/OpenAPI schema) the same way ICacheInvalidating does.
+    TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
+    Error IRequiresModule.ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
 }
 
 internal sealed class CreateAiStudioEditJobCommandHandler(
@@ -63,9 +63,9 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
         // Cost = one variation on the inherited channel (Social=1, Premium=2) — the same table the runner
         // charges from, so the pre-check can never disagree with the charge.
         var creditCost = AiStudioChannels.CreditCost(source.Channel);
-        var balance = await credits.GetBalanceAsync(tenantId, cancellationToken);
-        if (balance.TotalCredits < creditCost)
-            return Result.Failure<int>(CreditErrors.InsufficientBalance(creditCost, balance.TotalCredits));
+        var balanceCheck = await credits.EnsureSufficientBalanceAsync(tenantId, creditCost, cancellationToken);
+        if (balanceCheck.IsFailure)
+            return Result.Failure<int>(balanceCheck.Error);
 
         // Born Queued directly — the source image already exists in storage (it IS the asset being edited),
         // so the AwaitingSource guard phase of the upload path does not apply.

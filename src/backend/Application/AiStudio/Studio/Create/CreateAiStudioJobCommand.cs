@@ -1,6 +1,5 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
-using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
@@ -29,8 +28,10 @@ public sealed record CreateAiStudioJobCommand(
     AiStudioChannel Channel
 ) : ICommand<int>, ITenantScoped, IRequiresModule
 {
-    public TenantModules RequiredModule => TenantModules.AiStudio;
-    public Error ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
+    // Explicit implementation: ModuleGateBehaviour metadata, not request data — kept off the record's own
+    // public surface (and so off the JSON wire format/OpenAPI schema) the same way ICacheInvalidating does.
+    TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
+    Error IRequiresModule.ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
 
     // Named so CreateAiStudioJobFromProductRequest.ToCommand() (Api layer) can fall back to the exact same
     // values instead of duplicating the literals — the defaults live in exactly one place.
@@ -105,9 +106,9 @@ internal sealed class CreateAiStudioJobCommandHandler(
         // single AiStudioChannels source of truth. Checking here fails fast so we never store a source the tenant
         // can't pay to render (and a Premium job isn't under-checked against a Social cost).
         var creditCost = request.VariationCount * AiStudioChannels.CreditCost(request.Channel);
-        var balance = await credits.GetBalanceAsync(tenantId, cancellationToken);
-        if (balance.TotalCredits < creditCost)
-            return Result.Failure<int>(CreditErrors.InsufficientBalance(creditCost, balance.TotalCredits));
+        var balanceCheck = await credits.EnsureSufficientBalanceAsync(tenantId, creditCost, cancellationToken);
+        if (balanceCheck.IsFailure)
+            return Result.Failure<int>(balanceCheck.Error);
 
         // Acquire the source bytes: the buffered upload stream, or a server-side copy of the product image's
         // stored full-quality source (no client re-upload). Downloaded before the job row exists, so a storage
@@ -191,8 +192,8 @@ internal sealed class CreateAiStudioJobCommandHandler(
         await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
-    /// <summary>The product image's stored key plus its category name (for jewelry-type auto-fill).</summary>
-    private sealed record ProductSource(string ImageKey, string CategoryName);
+    /// <summary>The product image's stored key plus its category code (for jewelry-type auto-fill).</summary>
+    private sealed record ProductSource(string ImageKey, string CategoryCode);
 
     /// <summary>
     /// Resolves a product-path source. Queried through the tenant + soft-delete filtered Products set
@@ -210,7 +211,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
             .Select(p => new
             {
                 p.StoreId,
-                CategoryName = p.Category!.Name,
+                CategoryCode = p.Category!.Code,
                 p.Images.First(i => i.Id == productImageId).ImageKey,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -221,14 +222,14 @@ internal sealed class CreateAiStudioJobCommandHandler(
         if (currentUser.IsStockOfficer && source.StoreId != currentUser.StoreId)
             return Result.Failure<ProductSource>(ProductErrors.StoreForbidden);
 
-        return new ProductSource(source.ImageKey, source.CategoryName);
+        return new ProductSource(source.ImageKey, source.CategoryCode);
     }
 
     /// <summary>An explicit user hint always wins; an Unknown hint on the product path is auto-filled from the
-    /// category name (free, never guesses — unmatched names stay Unknown → type-neutral composition).</summary>
+    /// category code (free, never guesses — an unrecognized code stays Unknown → type-neutral composition).</summary>
     private static JewelryType ResolveJewelryType(CreateAiStudioJobCommand request, ProductSource? productSource) =>
         request.JewelryType == JewelryType.Unknown && productSource is not null
-            ? JewelryTypeResolver.FromCategoryName(productSource.CategoryName)
+            ? JewelryTypeResolver.FromCategoryCode(productSource.CategoryCode)
             : request.JewelryType;
 
     /// <summary>

@@ -9,9 +9,9 @@ public sealed record AiStudioLibraryItemDto
     public int JobId { get; init; }
     public int VariationNumber { get; init; }
 
-    /// <summary>The composition role this variation was rendered as (Main / Detail / Scale / Styled); <c>null</c>
-    /// for legacy rows produced before roles were captured. Lets the gallery badge each image with its purpose.</summary>
-    public CompositionRole? Role { get; init; }
+    /// <summary>The composition role this variation was rendered as (Main / Detail / Scale / Styled). Lets the
+    /// gallery badge each image with its purpose.</summary>
+    public CompositionRole Role { get; init; }
 
     /// <summary>Whether the jeweler has starred this variation. Drives the gallery star and the favorites-only filter.</summary>
     public bool IsFavorite { get; init; }

@@ -477,13 +477,11 @@
                     class="w-full object-cover"
                     [style.aspect-ratio]="channelAspect()"
                   />
-                  @if (asset.role; as role) {
-                    <span
-                      class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
-                    >
-                      {{ t('aiStudio.role.' + role) }}
-                    </span>
-                  }
+                  <span
+                    class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
+                  >
+                    {{ t('aiStudio.role.' + asset.role) }}
+                  </span>
                   @if (linkedAssetIds().has(asset.id)) {
                     <span
                       class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
