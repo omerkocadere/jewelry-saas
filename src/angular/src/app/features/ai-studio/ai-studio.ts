@@ -49,7 +49,9 @@ import { ScenePicker } from './scene-picker/scene-picker';
 /** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
 const DEFAULT_VARIATIONS = 1;
 const VARIATION_OPTIONS = [1, 2, 3, 4];
-const JEWELRY_TYPES: JewelryType[] = ['Unknown', 'Ring', 'Necklace', 'Earring', 'Bracelet', 'Set'];
+/** Real jewelry types only — "Otomatik" is not a type but the UNSET state (null jewelryType), so it is
+ * never a chip; the composer stays type-neutral when nothing is picked. */
+const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet', 'Set'];
 const ROLES: CompositionRole[] = ['Main', 'Detail', 'Scale', 'Styled'];
 const VARIATION_MODES: VariationMode[] = ['Explore', 'Consistent'];
 
@@ -114,9 +116,11 @@ export class AiStudio {
   // ─── Route-bound mode inputs ────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
   /**
-   * Recipe-reuse: set when the user arrives from the library's "use this style" action. Carries the source asset
-   * id whose recipe is reproduced on a freshly uploaded product. Bound from the `?recipeFrom=` query param via
-   * withComponentInputBinding, so it survives a page refresh.
+   * Recipe-reuse: set when the user arrives from the library's "use this style" action. Carries the source
+   * asset id whose recipe is reproduced on the chosen render source — normally a freshly uploaded photo, or
+   * (if product mode `?productId=` is also active) a picked product-gallery image; the backend accepts the
+   * recipe with either source. No in-app action sets both params today, but the composition is well-defined.
+   * Bound from the `?recipeFrom=` query param via withComponentInputBinding, so it survives a page refresh.
    */
   readonly recipeFrom = input<string>();
 
@@ -371,8 +375,8 @@ export class AiStudio {
   protected readonly channel = signal<AiStudioChannel | null>(null);
   protected readonly sceneId = signal<number | null>(null);
   protected readonly variationCount = signal(DEFAULT_VARIATIONS);
-  /** Optional product-type hint; 'Unknown' composes type-neutral (auto-detection lands in later phases). */
-  protected readonly jewelryType = signal<JewelryType>('Unknown');
+  /** Optional product-type hint; null ("Otomatik") composes type-neutral (auto-detection lands in later phases). */
+  protected readonly jewelryType = signal<JewelryType | null>(null);
   /** Pinned composition role; null = the composer spreads the channel-ranked roles across the set. */
   protected readonly pinnedRole = signal<CompositionRole | null>(null);
   /** Explore varies the concrete scene per variation; Consistent holds one look for catalog series. */
@@ -598,7 +602,7 @@ export class AiStudio {
           channel: this.channel()!,
           variationCount: count,
           lightMode: this.lightMode(),
-          jewelryType: this.jewelryType() === 'Unknown' ? undefined : this.jewelryType(),
+          jewelryType: this.jewelryType() ?? undefined,
           pinnedRole: this.pinnedRole() ?? undefined,
           mode: this.variationMode(),
           userDirection: this.userDirection().trim() || undefined,

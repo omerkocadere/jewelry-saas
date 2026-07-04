@@ -97,9 +97,7 @@ export class ProductImageUpload {
       this.toast.error(errors.join('\n'), this.t('productImages.invalidFiles'));
     }
 
-    const current = this.images();
-    const allowedCount = IMAGE_MAX_COUNT - current.length;
-
+    const allowedCount = IMAGE_MAX_COUNT - this.images().length;
     if (allowedCount <= 0) {
       this.toast.error(
         this.t('productImages.maxAlready', { max: IMAGE_MAX_COUNT }),
@@ -128,7 +126,9 @@ export class ProductImageUpload {
       this.previewUrls.set(file, URL.createObjectURL(file));
     }
 
-    this.images.set([...current, ...compressedFiles]);
+    // update() (not set()) reads the list at write time, so images removed — or cleared by a dialog
+    // reset — while the compression was awaiting are never re-introduced from a stale pre-await snapshot.
+    this.images.update((latest) => [...latest, ...compressedFiles]);
     upload.files = this.getSelectedFiles();
     this.emitChange();
   }

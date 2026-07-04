@@ -50,6 +50,7 @@
   "aiStudio.channelCost": "{{cost}} Guthaben / Bild",
   "aiStudio.recommended": "Empfohlen",
   "aiStudio.jewelryType.label": "Produkttyp",
+  "aiStudio.jewelryType.autoHint": "Optional den Produkttyp angeben — das kann das Ergebnis verbessern.",
   "aiStudio.jewelryType.Unknown": "Automatisch",
   "aiStudio.jewelryType.Ring": "Ring",
   "aiStudio.jewelryType.Necklace": "Halskette",

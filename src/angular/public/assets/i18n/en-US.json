@@ -50,6 +50,7 @@
   "aiStudio.channelCost": "{{cost}} cr / image",
   "aiStudio.recommended": "Recommended",
   "aiStudio.jewelryType.label": "Product type",
+  "aiStudio.jewelryType.autoHint": "Optionally set the product type — it can sharpen the result.",
   "aiStudio.jewelryType.Unknown": "Auto",
   "aiStudio.jewelryType.Ring": "Ring",
   "aiStudio.jewelryType.Necklace": "Necklace",

@@ -50,6 +50,7 @@
   "aiStudio.channelCost": "{{cost}} kredi / görsel",
   "aiStudio.recommended": "Önerilen",
   "aiStudio.jewelryType.label": "Ürün tipi",
+  "aiStudio.jewelryType.autoHint": "İstersen ürün tipini belirt; sonucu iyileştirebilir.",
   "aiStudio.jewelryType.Unknown": "Otomatik",
   "aiStudio.jewelryType.Ring": "Yüzük",
   "aiStudio.jewelryType.Necklace": "Kolye",
