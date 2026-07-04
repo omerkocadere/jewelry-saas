@@ -23,6 +23,14 @@ public interface IAiStudioAssetService
     );
 
     /// <summary>
+    /// Validates, normalizes and re-encodes a scene tile thumbnail as WebP (longest side capped at the
+    /// thumbnail dimension) and stores it under a fresh <em>versioned</em> key — a replacement never reuses
+    /// the old URL, so CDN caches can never serve a stale image. Returns the new S3 key; the caller owns
+    /// pointing the tile at it and disposing of the previous object.
+    /// </summary>
+    Task<Result<string>> UploadSceneThumbnailAsync(string sceneKey, Stream source, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Downloads a stored asset, optionally resized so its longest side fits within
     /// <paramref name="maxSize"/> px (aspect ratio preserved, re-encoded WebP). A null <paramref name="maxSize"/>
     /// returns the stored bytes untouched. Returns a seekable, caller-owned stream positioned at 0.

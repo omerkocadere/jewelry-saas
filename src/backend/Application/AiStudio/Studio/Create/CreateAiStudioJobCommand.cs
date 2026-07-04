@@ -31,7 +31,6 @@ public sealed record CreateAiStudioJobCommand(
     // Explicit implementation: ModuleGateBehaviour metadata, not request data — kept off the record's own
     // public surface (and so off the JSON wire format/OpenAPI schema) the same way ICacheInvalidating does.
     TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
-    Error IRequiresModule.ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
 
     // Named so CreateAiStudioJobFromProductRequest.ToCommand() (Api layer) can fall back to the exact same
     // values instead of duplicating the literals — the defaults live in exactly one place.

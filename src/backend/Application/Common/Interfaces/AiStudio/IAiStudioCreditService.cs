@@ -22,20 +22,32 @@ public interface IAiStudioCreditService
     );
 
     /// <summary>
-    /// Refunds whatever is still net-consumed for an operation, computed authoritatively from the ledger
-    /// (the single source of truth) rather than from a caller-tracked amount. Sums consumption entries under
-    /// <paramref name="consumeReference"/> against refund entries already posted under
-    /// <paramref name="refundReference"/>; refunds only the outstanding remainder (posted under
-    /// <paramref name="refundReference"/>), or no-ops when nothing remains. Idempotent — safe to call more than
-    /// once for the same operation, so a failure handler that runs twice never double-refunds.
+    /// Refunds an operation's outstanding net consumption, computed authoritatively from the ledger (the single
+    /// source of truth) rather than from a caller-tracked amount. Sums consumption entries under
+    /// <paramref name="consumeReference"/> against refund entries already posted under <paramref name="refundReference"/>.
+    /// Omit <paramref name="amount"/> to refund the full outstanding remainder (a failure-handler netting
+    /// refund); pass it to cap the refund (per-variation partial refunds on a partially-failed render) — either
+    /// way the refund never exceeds what's actually outstanding, so the two call shapes compose against the same
+    /// ledger rather than stacking. No-ops when nothing remains. Idempotent — safe to call more than once for the
+    /// same operation, so a failure handler that runs twice never double-refunds.
     /// </summary>
     Task<Result> RefundConsumedAsync(
         int tenantId,
         string consumeReference,
         string refundReference,
+        int? amount = null,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>Returns the tenant's total usable balance and nearest upcoming expiry.</summary>
     Task<CreditBalanceDto> GetBalanceAsync(int tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fail-fast pre-check at job creation: does the tenant currently have at least <paramref name="amount"/>
+    /// usable credits? Does NOT charge — a pass here can still lose a race to another job started in between,
+    /// which is fine, since the actual charge at render time (<see cref="ConsumeAsync"/>) is the authoritative
+    /// gate and re-checks the balance itself. This only lets job creation reject an obviously unaffordable
+    /// request before any upload/storage work runs.
+    /// </summary>
+    Task<Result> EnsureSufficientBalanceAsync(int tenantId, int amount, CancellationToken cancellationToken = default);
 }

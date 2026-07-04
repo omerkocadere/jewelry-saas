@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common.Behaviours;
@@ -35,9 +36,26 @@ public sealed class ModuleGateBehaviour<TRequest, TResponse>(
         var status = await subscriptionStatus.GetStatusAsync(tenantId, cancellationToken);
         if (!(status.Plan?.EnabledModules ?? TenantModules.None).HasFlag(moduleRequest.RequiredModule))
         {
-            return (TResponse)TResponse.CreateFailure(moduleRequest.ModuleNotEnabledError);
+            return (TResponse)TResponse.CreateFailure(ModuleNotEnabledError(moduleRequest.RequiredModule));
         }
 
         return await next(cancellationToken);
     }
+
+    /// <summary>
+    /// The registered "not enabled" error for a gated module — a fixed 1:1 lookup, not a fact each
+    /// <see cref="IRequiresModule"/> command re-declares (every command gating the same module must fail with
+    /// the same error, so this is the one place that pairing lives). Add an entry here when a new module starts
+    /// gating commands.
+    /// </summary>
+    private static Error ModuleNotEnabledError(TenantModules module) =>
+        module switch
+        {
+            TenantModules.AiStudio => AiStudioErrors.ModuleNotEnabled,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(module),
+                module,
+                $"No registered ModuleNotEnabledError for {module} — add one to {nameof(ModuleGateBehaviour<,>)}.{nameof(ModuleNotEnabledError)}."
+            ),
+        };
 }

@@ -21,7 +21,6 @@ public sealed record CreateAiStudioUpscaleJobCommand(int SourceAssetId) : IComma
     // Explicit implementation: ModuleGateBehaviour metadata, not request data — kept off the record's own
     // public surface (and so off the JSON wire format/OpenAPI schema) the same way ICacheInvalidating does.
     TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
-    Error IRequiresModule.ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
 }
 
 internal sealed class CreateAiStudioUpscaleJobCommandHandler(

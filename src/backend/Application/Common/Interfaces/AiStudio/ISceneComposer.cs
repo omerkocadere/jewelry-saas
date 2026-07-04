@@ -12,4 +12,11 @@ namespace KuyumSmart.Application.Common.Interfaces.AiStudio;
 public interface ISceneComposer
 {
     IReadOnlyList<RenderVariation> Compose(SceneBrief brief);
+
+    /// <summary>
+    /// Composes the single prompt of an iterate-edit job ("Düzenle"): apply ONE instructed change to a finished
+    /// render, keep everything else — scene, composition and above all the product — exactly the same. Role and
+    /// recipe pass through from the source asset (the look is unchanged by design).
+    /// </summary>
+    RenderVariation ComposeEdit(EditBrief brief);
 }
