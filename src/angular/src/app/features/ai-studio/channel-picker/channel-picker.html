@@ -3,21 +3,30 @@
     <button
       type="button"
       (click)="select(channel)"
-      class="focus-visible:ring-primary-400 w-full cursor-pointer rounded-xl bg-transparent p-3 text-left transition-all focus:outline-none focus-visible:ring-2"
+      class="focus-visible:ring-primary-400 flex w-full cursor-pointer flex-col gap-2 rounded-xl bg-transparent p-3 text-left transition-all focus:outline-none focus-visible:ring-2"
       [class]="
         selected() === channel.channel
           ? 'ring-2 ring-primary-500 bg-primary-50'
           : 'ring-1 ring-surface-200 hover:ring-primary-300'
       "
     >
-      <!-- The channel name already telegraphs the shape/use (Instagram Feed, Story/Reels), and the aspect
-           label ("16:9") states it exactly — so the tile leans on legible text across the full width rather
-           than a small decorative aspect box that only cramped the label at these widths. -->
-      <span class="text-surface-900 block truncate text-sm font-semibold">{{
+      <!-- Title on its own top row (full width, so long channel names get room instead of being truncated by
+           the glyph); the proportional shape glyph and the "aspect - cost" meta sit on the row beneath it. -->
+      <span class="text-surface-900 block w-full truncate text-sm font-semibold">{{
         t('aiStudio.channel.' + channel.channel)
       }}</span>
-      <span class="text-surface-500 mt-1 block text-sm">
-        {{ aspectLabel(channel) }} · {{ t('aiStudio.channelCost', { cost: channel.creditCost }) }}
+      <span class="flex items-center gap-2">
+        <span class="flex size-8 shrink-0 items-center justify-center">
+          <span
+            class="rounded-[3px] border-2"
+            [class]="selected() === channel.channel ? 'border-primary-500' : 'border-surface-300'"
+            [style.width.px]="glyphDims(channel).w"
+            [style.height.px]="glyphDims(channel).h"
+          ></span>
+        </span>
+        <span class="text-surface-500 text-sm">
+          {{ aspectLabel(channel) }} - {{ t('aiStudio.channelCost', { cost: channel.creditCost }) }}
+        </span>
       </span>
     </button>
   }

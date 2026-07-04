@@ -27,11 +27,11 @@ import {
 } from '@core/api/api-client';
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
+import { NavigationStore } from '@core/state';
 import { compressImageToWebp, IMAGE_MAX_COUNT, validateImageFile } from '@core/utils/image-compression';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
-import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -78,7 +78,6 @@ function parsePositiveId(raw: string | undefined): number | null {
     PageHeader,
     ButtonModule,
     Dialog,
-    InputText,
     Message,
     SelectButton,
     Skeleton,
@@ -103,7 +102,23 @@ export class AiStudio {
   private readonly destroyRef = inject(DestroyRef);
   private readonly aiClient = inject(AiStudioClient);
   private readonly productsClient = inject(ProductsClient);
+  private readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Left rail sizing (sticky, self-scrolling column) ───────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /**
+   * The rail is a sticky column that scrolls its own body while "Üret" stays pinned at its foot. Its sticky
+   * top offset and max height track the shared compact-mode toggle so they always match the real content
+   * position: with the topbar shown the column starts below it (5rem); hidden (the default), near the top
+   * (1rem). Exposed as CSS custom properties consumed by `lg:top-[var(--rail-top)]` / `lg:max-h-[var(--rail-maxh)]`
+   * — so the sizing applies only at the desktop breakpoint and mobile keeps its natural single-column flow.
+   */
+  protected readonly railTop = computed(() => (this.nav.topbarHidden() ? '1rem' : '5rem'));
+  protected readonly railMaxHeight = computed(() =>
+    this.nav.topbarHidden() ? 'calc(100dvh - 2rem)' : 'calc(100dvh - 6rem)',
+  );
 
   constructor() {
     // The source thumbnail rides along in navigation state (best-effort, for the banner). Reading it once at
@@ -385,11 +400,6 @@ export class AiStudio {
   /** True while the selected file is being compressed to WebP — blocks generate and drives a spinner. */
   protected readonly processing = signal(false);
 
-  /** Chip change → pinned role; the 'Auto' sentinel means "let the composer spread the roles" (null). */
-  protected setRole(value: CompositionRole | 'Auto'): void {
-    this.pinnedRole.set(value === 'Auto' ? null : value);
-  }
-
   // ══════════════════════════════════════════════════════════════════════
   // ─── Source dropzone (click, drag & drop) + hidden native input ─────────
   // ══════════════════════════════════════════════════════════════════════
@@ -490,12 +500,11 @@ export class AiStudio {
     JEWELRY_TYPES.map((value) => ({ label: this.t('aiStudio.jewelryType.' + value), value })),
   );
 
-  /** Frame-type chips. SelectButton can't select a null value, so "Mix" rides an 'Auto' sentinel that
-   * {@link setRole} maps back to null (= the backend's unpinned "spread the roles" default). */
-  protected readonly roleOptions = computed(() => [
-    { label: this.t('aiStudio.role.Auto'), value: 'Auto' as const },
-    ...ROLES.map((value) => ({ label: this.t('aiStudio.role.' + value), value })),
-  ]);
+  /** Image-type chips — real composition roles only. Leaving them unset (allowEmpty ⇒ null pinnedRole) is the
+   * "Otomatik Algıla" state: the composer spreads the channel-ranked roles across the set. No fake "Auto" chip. */
+  protected readonly roleOptions = computed(() =>
+    ROLES.map((value) => ({ label: this.t('aiStudio.role.' + value), value })),
+  );
 
   protected readonly variationModeOptions = computed(() =>
     VARIATION_MODES.map((value) => ({ label: this.t('aiStudio.variationMode.' + value), value })),

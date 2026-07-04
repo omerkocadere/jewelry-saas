@@ -2,11 +2,14 @@ import { Component, input, model } from '@angular/core';
 import { AiStudioChannel, AiStudioChannelDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 
+/** Longest edge (px) of the proportional frame glyph on each tile. */
+const GLYPH_MAX = 28;
+
 /**
  * Presentational publishing-channel selector: answers "where will you use this image?" — the single output-shape
- * choice. Each tile shows the channel name, its aspect label, and the exact per-image credit cost (read from the
- * backend channel catalog, so the cost shown never drifts from the charge). The catalog DTO also carries the
- * quality tier, available for a Social/Premium badge — not surfaced in the tile yet.
+ * choice. Each tile shows a proportional frame glyph (the true output shape), the channel name, its aspect label,
+ * and the exact per-image credit cost (read from the backend channel catalog, so the cost shown never drifts from
+ * the charge). The catalog DTO also carries the quality tier, available for a Social/Premium badge — not surfaced yet.
  * The selected channel is a two-way `model`; the host owns the data.
  */
 @Component({
@@ -26,6 +29,18 @@ export class ChannelPicker {
   protected aspectLabel(channel: AiStudioChannelDto): string {
     const divisor = this.gcd(channel.width, channel.height);
     return `${channel.width / divisor}:${channel.height / divisor}`;
+  }
+
+  /**
+   * Pixel dimensions for the little proportional frame glyph — the true output shape at a glance (a wide box
+   * for 16:9, a tall one for 4:5, a square for 1:1). The longer side is capped at {@link GLYPH_MAX}px and the
+   * shorter side scaled to keep the exact aspect, so every glyph fits the same fixed slot without distortion.
+   */
+  protected glyphDims(channel: AiStudioChannelDto): { w: number; h: number } {
+    const { width, height } = channel;
+    return width >= height
+      ? { w: GLYPH_MAX, h: Math.round((GLYPH_MAX * height) / width) }
+      : { w: Math.round((GLYPH_MAX * width) / height), h: GLYPH_MAX };
   }
 
   private gcd(a: number, b: number): number {
