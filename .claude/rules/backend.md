@@ -58,9 +58,10 @@ Pick the factory matching the HTTP semantic: `Error.Validation`/`Error.Problem` 
 1. **Logging** → request/response
 2. **Validation** → FluentValidation, returns ValidationError
 3. **TenantValidation** → blocks non-SuperAdmin without TenantId before cache/handler
-4. **Performance** → warns if >500ms
-5. **Caching** → `ICacheableQuery`; skips SuperAdmin (no TenantId to prefix the key)
-6. **CacheInvalidation** → tag-based invalidation after command success
+4. **ModuleGate** → `IRequiresModule`; blocks if the tenant's plan lacks the required `TenantModules` flag (reads the cached `ISubscriptionStatusService`, never a raw DB hit)
+5. **Performance** → warns if >500ms
+6. **Caching** → `ICacheableQuery`; skips SuperAdmin (no TenantId to prefix the key)
+7. **CacheInvalidation** → tag-based invalidation after command success
 
 ### CQRS
 
@@ -81,6 +82,16 @@ public class CreateTenantCommandHandler(IApplicationDbContext db) : ICommandHand
 
 ```csharp
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating { ... }
+```
+
+**`IRequiresModule`** — same shape, for commands/queries gated behind a subscription module (`TenantModules` flag). Implement `RequiredModule` and `ModuleNotEnabledError` (from the feature's own `{Entity}Errors.cs`); `ModuleGateBehaviour` checks it automatically before the handler runs.
+
+```csharp
+public sealed record CreateAiStudioJobCommand(...) : ICommand<int>, ITenantScoped, IRequiresModule
+{
+    public TenantModules RequiredModule => TenantModules.AiStudio;
+    public Error ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
+}
 ```
 
 **Validators** can inject services (FluentValidation DI). Use `localizer["Code"]` for `WithName`/`WithMessage`, `localizer.Format("Key", args)` for parameterized messages.

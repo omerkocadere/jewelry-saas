@@ -1,17 +1,19 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   AiStudioClient,
   AiStudioExportFormat,
   AiStudioLibraryItemDto,
-  JewelryFraming,
+  CompositionRole,
   ProductsClient,
-  ProductSummaryDto,
+  ProductSearchDto,
 } from '@core/api/api-client';
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { IMAGE_MAX_COUNT } from '@core/utils/image-compression';
 import { PageHeader } from '@shared/ui';
 import { MenuItem } from 'primeng/api';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
@@ -22,11 +24,23 @@ import { ImageModule } from 'primeng/image';
 import { Menu } from 'primeng/menu';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import { finalize, tap } from 'rxjs';
+import {
+  catchError,
+  debounceTime,
+  EMPTY,
+  finalize,
+  groupBy,
+  mergeMap,
+  Subject,
+  switchMap,
+  tap,
+} from 'rxjs';
+import { pollJobUntilTerminal$ } from '../job-polling';
+import { productDisplayLabel } from '../product-label';
 
 const PAGE_SIZE = 24;
-const MAX_SUGGESTIONS = 10;
 const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
   'Original',
   'Web2048',
@@ -60,6 +74,7 @@ const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
     Skeleton,
     Dialog,
     AutoComplete,
+    Tag,
     Tooltip,
   ],
   providers: [TableState],
@@ -70,6 +85,7 @@ export class AiStudioLibrary {
   private readonly products = inject(ProductsClient);
   private readonly router = inject(Router);
   private readonly core = inject(CoreContext);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
   // Infinite-scroll paging is driven by the shared TableState: it accumulates pages, tracks the
@@ -104,28 +120,58 @@ export class AiStudioLibrary {
     const base = this.t('aiStudio.subtitle');
     const total = this.library.totalCount();
     return total > 0
-      ? `${base} · ${this.t('aiStudio.library.totalGenerated', { count: total })}`
+      ? `${base}  ${this.t('aiStudio.library.totalGenerated', { count: total })}`
       : base;
   });
 
   // ── Link-to-product dialog state ──────────────────────────────────────────
   protected readonly linkDialogVisible = signal(false);
   protected readonly linkTarget = signal<AiStudioLibraryItemDto | null>(null);
-  protected readonly productSuggestions = signal<ProductSummaryDto[]>([]);
-  protected readonly selectedProduct = signal<ProductSummaryDto | null>(null);
+  protected readonly productSuggestions = signal<ProductSearchDto[]>([]);
+  protected readonly selectedProduct = signal<ProductSearchDto | null>(null);
   protected readonly linking = signal(false);
+  protected readonly imageMaxCount = IMAGE_MAX_COUNT;
 
   /** Skeleton placeholder count while the first page loads. */
-  protected readonly skeletons = Array.from({ length: 8 });
+  protected readonly skeletons = Array.from({ length: 10 });
+
+  /** Icon-button placeholder count in the skeleton's action row — matches the tile's usual button count
+   * (edit, upscale, style, link, delete) so the row shape lines up with real cards. */
+  protected readonly actionIconSkeletons = Array.from({ length: 5 });
 
   constructor() {
     // getLibrary's trailing params are the standard [page, pageSize, orderBy, searchTerm] tuple;
-    // presetId (first arg) is unused here — the library lists every variation, unfiltered.
+    // sceneFamilyId (second arg) is unused here — the library lists every variation, unfiltered.
     this.library
       .withPageSize(PAGE_SIZE)
-      // favoritesOnly is read at fetch time; toggling it calls reload() to re-query from page 1. presetId is
-      // unused here (the library lists every variation); the trailing args are [page, pageSize, orderBy, search].
+      // favoritesOnly is read at fetch time; toggling it calls reload() to re-query from page 1. sceneFamilyId
+      // is unused here (the library lists every variation); the trailing args are [page, pageSize, orderBy, search].
       .connectSource((args) => this.client.getLibrary(this.favoritesOnly(), undefined, ...args));
+
+    this.favoriteToggle$
+      .pipe(
+        groupBy((intent) => intent.id),
+        mergeMap((group$) =>
+          group$.pipe(
+            debounceTime(AiStudioLibrary.FAVORITE_DEBOUNCE_MS),
+            switchMap(({ id, next }) =>
+              this.client.setAssetFavorite(id, next).pipe(
+                tap(() => {
+                  // Unstarring while the favorites-only filter is active removes the item from the result
+                  // set — reload so the tile actually drops out (rather than lingering unstarred).
+                  if (this.favoritesOnly() && !next) this.library.reload();
+                }),
+                catchError(() => {
+                  this.setOverride(id, !next); // revert; the global interceptor shows the error toast
+                  return EMPTY;
+                }),
+              ),
+            ),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   /** Effective star state for a tile — the optimistic override wins over the last-fetched server value. */
@@ -134,18 +180,19 @@ export class AiStudioLibrary {
   }
 
   /**
-   * PrimeIcon per camera framing, for the gallery tile's framing badge — lets the jeweler scan shot types at a
-   * glance. Keyed by the full {@link JewelryFraming} union so adding a framing is a compile error until mapped.
+   * PrimeIcon per composition role, for the gallery tile's role badge — lets the jeweler scan each image's
+   * purpose at a glance. Keyed by the full {@link CompositionRole} union so adding a role is a compile error
+   * until mapped.
    */
-  private static readonly FRAMING_ICONS: Record<JewelryFraming, string> = {
-    Hero: 'pi-image',
-    FlatLay: 'pi-th-large',
-    Macro: 'pi-search-plus',
-    Floating: 'pi-clone',
+  private static readonly ROLE_ICONS: Record<CompositionRole, string> = {
+    Main: 'pi-image',
+    Detail: 'pi-search-plus',
+    Scale: 'pi-arrows-alt',
+    Styled: 'pi-sparkles',
   };
 
-  protected framingIcon(framing: JewelryFraming): string {
-    return AiStudioLibrary.FRAMING_ICONS[framing];
+  protected roleIcon(role: CompositionRole): string {
+    return AiStudioLibrary.ROLE_ICONS[role];
   }
 
   /** "Generate in this style": open the create page reproducing this asset's recipe on a new product upload.
@@ -157,18 +204,80 @@ export class AiStudioLibrary {
     });
   }
 
-  /** Star/unstar a variation. Optimistic (instant), reverts on error; drops the tile if it leaves the filter. */
+  /** Iterate-edit ("Düzenle"): open the create page in edit mode — one instructed change on this variation,
+   * for one variation's credits. Only the id rides along; the page re-resolves the asset server-side. */
+  protected editImage(asset: AiStudioLibraryItemDto): void {
+    this.router.navigate(['/ai-studio'], { queryParams: { editFrom: asset.id } });
+  }
+
+  // ── Print/4K ("4K Baskı") ──────────────────────────────────────────────────
+  /** Asset whose 4K job is in flight (drives the per-tile spinner and blocks a parallel second job). */
+  protected readonly upscalingAssetId = signal<number | null>(null);
+
+  /**
+   * Print/4K in place: pixel-upscales this exact variation to a print-grade master — never a regeneration,
+   * so the approved image is preserved. Charges a flat credit, hence the confirm dialog. The job runs
+   * server-side like any render; the tile shows a spinner until it settles, then the gallery reloads and
+   * the new 4K master appears at the top.
+   */
+  protected upscaleImage(asset: AiStudioLibraryItemDto): void {
+    if (asset.isUpscale || this.upscalingAssetId() != null) return;
+
+    this.core.confirm.confirmAction(
+      () =>
+        this.client.createUpscaleJob({ sourceAssetId: asset.id }).pipe(
+          tap((jobId) => {
+            this.upscalingAssetId.set(asset.id);
+            this.trackUpscale(jobId);
+          }),
+        ),
+      {
+        header: this.t('aiStudio.upscale.confirmTitle'),
+        message: this.t('aiStudio.upscale.confirmMessage'),
+        severity: 'info',
+        acceptLabel: this.t('aiStudio.upscale.action'),
+        acceptIcon: 'pi pi-expand',
+        successMessage: this.t('aiStudio.upscale.queued'),
+      },
+    );
+  }
+
+  /** Polls the 4K job until terminal (shared poller — same cadence/retry contract as the create page's
+   * store), then reloads the gallery so the master appears. On a lost poll the job keeps running
+   * server-side — say so instead of claiming a failure. */
+  private trackUpscale(jobId: number): void {
+    pollJobUntilTerminal$(this.client, jobId)
+      .pipe(
+        finalize(() => this.upscalingAssetId.set(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (job) => {
+          if (job.status === 'Completed') {
+            this.core.msg.success(this.t('aiStudio.upscale.done'));
+            this.library.reload();
+          } else if (job.status === 'Failed') {
+            this.core.msg.error(this.t('aiStudio.upscale.failed'));
+          }
+        },
+        error: () => this.core.msg.warn(this.t('aiStudio.upscale.pollLost')),
+      });
+  }
+
+  private static readonly FAVORITE_DEBOUNCE_MS = 400;
+
+  /** Toggle intents feed here; grouped per-asset so a burst of clicks on ONE star debounces independently of
+   * every other tile (plain debounceTime on a shared stream would let asset B's click reset asset A's timer
+   * and swallow it). switchMap inside each group cancels a still-in-flight request if another debounced
+   * toggle for the same asset lands before it resolves. */
+  private readonly favoriteToggle$ = new Subject<{ id: number; next: boolean }>();
+
+  /** Star/unstar a variation. Optimistic (instant, every click); the network call is debounced per-asset via
+   * {@link favoriteToggle$} so rapid re-clicks collapse into one request reflecting the final state. */
   protected toggleFavorite(asset: AiStudioLibraryItemDto): void {
     const next = !this.isFavorite(asset);
     this.setOverride(asset.id, next);
-    this.client.setAssetFavorite(asset.id, next).subscribe({
-      // Unstarring while the favorites-only filter is active removes the item from the result set — reload so
-      // the tile actually drops out (rather than lingering unstarred until the next manual refresh).
-      next: () => {
-        if (this.favoritesOnly() && !next) this.library.reload();
-      },
-      error: () => this.setOverride(asset.id, !next), // revert; the global interceptor shows the error toast
-    });
+    this.favoriteToggle$.next({ id: asset.id, next });
   }
 
   /** Toggle the favorites-only filter and re-query from page 1 (connectSource reads the signal at fetch time). */
@@ -219,41 +328,15 @@ export class AiStudioLibrary {
       this.productSuggestions.set([]);
       return;
     }
-    // getProducts has many optional filters; only paging + searchTerm are relevant here.
-    this.products
-      .getProducts(
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        1,
-        MAX_SUGGESTIONS,
-        undefined,
-        query,
-      )
-      .subscribe({ next: (result) => this.productSuggestions.set(result.items ?? []) });
+    this.products.searchProducts(query).subscribe({
+      next: (results) => this.productSuggestions.set(results),
+    });
   }
 
-  /** Display label for a selected product (code, optionally with name). */
-  protected productLabel(product: ProductSummaryDto): string {
-    return product.productName ? `${product.code} — ${product.productName}` : product.code;
+  protected readonly productLabel = productDisplayLabel;
+
+  protected isProductAtImageLimit(product: ProductSearchDto): boolean {
+    return product.imageCount >= IMAGE_MAX_COUNT;
   }
 
   protected confirmLink(): void {

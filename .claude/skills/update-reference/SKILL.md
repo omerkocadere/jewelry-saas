@@ -9,7 +9,7 @@ This skill keeps `docs/PROJECT-PLAN-REFERENCE.md` accurate after new features ar
 
 ## Files to Maintain
 
-All documentation lives in `src/docs/`. Two types of files need updating:
+All documentation lives in `docs/`. Two types of files need updating:
 
 ### 1. `PROJECT-PLAN-REFERENCE.md` (always)
 
@@ -21,26 +21,30 @@ Each specialist doc owns a specific subsystem in depth. Update the relevant one(
 
 | File                                | Update when...                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------- |
+| `AI-STUDIO-SYSTEM.md`               | AI Studio credit wallet, render pipeline, scene catalog, composer, library/export changed |
+| `AI-JEWELRY-IMAGE-PLAYBOOK.md`      | AI image generation standard: model selection, prompt recipe, creative rules changed |
 | `CACHE-SYSTEM.md`                   | New cacheable query or `CacheTags` constant added                         |
 | `SUBSCRIPTION-BILLING-SYSTEM.md`    | Subscription plans, limits, billing logic, or `TenantModules` changed     |
-| `RFID-INVENTORY-SCAN.md`            | `InventoryStock` / RFID scan workflow changed                             |
+| `INVENTORY-SCAN.md`                 | `InventoryStock` / RFID or QR scan workflow changed                       |
 | `DESIGN-SYSTEM.md`                  | New shared UI pattern, token, component layout rule added                 |
 | `I18N-GUIDE.md`                     | i18n setup, language detection, or `injectT()` behavior changed           |
-| `FIXED-PRICE-PRICING-MODE.md`       | `FixedCost` pricing mode, `PricingMode` enum, or karat constants changed  |
-| `CLOUDFRONT-SIGNED-URLS.md`         | CloudFront signed URL architecture or key rotation changed                |
-| `COOKIE-AUTH-MIGRATION.md`          | Cookie auth, SameSite, CSRF policy, or identity endpoint flow changed     |
+| `PRICING-MODES.md`                  | `GramBased`/`FixedCost` pricing, `PricingMode` enum, or karat constants changed |
+| `IMAGE-MANAGEMENT.md`               | Image pipeline, size variants, S3 keys, or CloudFront signed URLs changed |
+| `COOKIE-AUTH-MIGRATION.md`          | Cookie auth, SameSite, CSRF policy, identity endpoint, or logout flow changed |
 | `IMPERSONATION.md`                  | SuperAdmin impersonation flow changed                                     |
 | `CONCURRENT-SESSION-LIMIT.md`       | Session version logic or last-login-wins behavior changed                 |
-| `LOGOUT-MECHANISM-REVIEW.md`        | Logout flow, guards, or backend endpoint changed                          |
-| `NSWAG-CONFIG-AUDIT.md`             | NSwag config, generated client structure, or tag → client mapping changed |
+| `NSWAG-CLIENT.md`                   | NSwag config, generated client structure, or tag → client mapping changed |
 | `EF-GLOBAL-QUERY-FILTER-WARNING.md` | EF query filter edge cases or soft-delete filter logic changed            |
 | `PWA-SETUP.md`                      | PWA manifest, icons, or service worker policy changed                     |
 | `CROSS-TAB-AUTH-SYNC.md`            | Cross-tab auth sync (`BroadcastChannel`) changed                          |
+| `SSE-SCALING.md`                    | SSE push architecture or scaling strategy changed                         |
+| `TRANSFER-REQUESTS.md`              | Inter-store transfer workflow changed                                     |
 | `ZPL.md`                            | ZPL label generation added or changed                                     |
+| `KUYUMSMART-CONTEXT.md`             | Product positioning, brand tone, or customer-facing feature set changed   |
 
 **Rule:** `PROJECT-PLAN-REFERENCE.md` always gets updated. Specialist docs only when their area is directly touched. If something is genuinely new and doesn't fit any existing specialist doc, document it fully in `PROJECT-PLAN-REFERENCE.md` instead.
 
-Always work from the repository root at `src/`.
+Always work from the repository root.
 
 ## Step 1 — Understand What Changed
 

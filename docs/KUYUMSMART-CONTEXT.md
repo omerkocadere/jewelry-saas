@@ -72,14 +72,16 @@ Her ürün fotoğrafı yüklenirken sistem otomatik olarak konum ve kişisel ver
 Kuyumcunun telefonla çektiği tek ürün fotoğrafından, kanal ve tarza göre hazır profesyonel görseller üretir.
 
 **Nasıl çalışır:**  
-Fotoğraf yüklenir, arka plan AI tarafından otomatik temizlenir. Kuyumcu preset ve yayın kanalını seçer; sistem 1–4 farklı sahne varyasyonu üretir.
+Fotoğraf yüklenir (ya da envanterdeki üründen tek tıkla seçilir), arka plan AI tarafından otomatik temizlenir. Kuyumcu sahne galerisinden bir sahne ve yayın kanalını seçer; sistem 1–4 farklı sahne varyasyonu üretir. Ürün kimliği (metal rengi, taş dizilimi, form) birebir korunur.
 
-**Presetler — 12 küratörlü estetik yön, 5 grup:**
-- *Ecommerce:* Pure White Studio, Soft Grey Studio, Black Contrast
-- *Luxury Editorial:* Luxury Black Mirror, Velvet, Champagne Silk, Golden Hour
-- *Nature & Organic:* Marble, Natural Wood, Floral Romance
-- *Seasonal:* Campaign / Special Day (alt temalar: Genel Hediye, Dini Bayram, Düğün/Nişan, Kış, Sevgililer Günü, Anneler Günü, Sonbahar)
-- *Social Media:* Pastel & Colour
+**Sahne galerisi — 26 küratörlü sahne, 5 raf:**
+- *Stüdyo:* beyaz stüdyo, gradyan, siyah kontrast, cesur renk bloğu, pastel
+- *Premium:* mermer, podyum, kadife, ipek/saten, traverten, ayna yansıması
+- *Doğal:* ahşap, mat taş, kum, yeşillik, taze çiçek, kuru botanik, su
+- *Bağlam:* hediye kutusu, seramik tabak, vitrin camı, levitasyon
+- *Sezonluk:* Sevgililer Günü, Yılbaşı/Kış, Anneler Günü, Düğün/Gelin — Türk kuyum satış takvimine özel, rakiplerde yok
+
+Sahnenin üzerine **ışık ruhu** seçilir (Yumuşak Stüdyo / Sert Gölge / Sıcak Altın Işık) ve istenirse serbest metinle yönlendirilir ("arkaya palmiye ekle" gibi).
 
 **Yayın Kanalları — 6 format:**
 - Instagram Feed (4:5), Story & Reels (9:16), Kare (1:1), Web Sitesi (16:9)
@@ -88,7 +90,8 @@ Fotoğraf yüklenir, arka plan AI tarafından otomatik temizlenir. Kuyumcu prese
 **Diğer özellikler:**
 - Her üretimde 6 export boyutu — ek ücret yok (Orijinal, Web 2048, Web 1024, Social 1080, Preview 512, Thumbnail 256)
 - Kütüphane: üretilen görseller saklanır, favorilenir, ürün galerisine bağlanır, indirilebilir
-- "Bu tarzda üret": kütüphanedeki beğenilen görselin sahne tarzını yeni bir ürüne uygula
+- "Bu tarzda üret": kütüphanedeki beğenilen görselin sahne tarifini (serbest metin dahil) yeni bir ürüne uygula
+- Beğenilen görseli tek talimatla düzelt ("kurdeleyi kaldır") ve 4K baskı boyutuna büyüt
 - Prepaid kredi sistemi: kredi abonelikten bağımsız ayrı satılır; 1 kredi = 1 standart varyasyon, 2 kredi = 1 yüksek çözünürlük varyasyonu
 
 ### Kullanıcı ve Personel Yönetimi
@@ -199,7 +202,7 @@ Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik
 3 ay sonra yönetici bir marj farkını araştırır. Sistem; o ürünü hangi personelin, hangi şubeden, hangi tarihte, hangi para birimiyle sattığını gösterir. Personel çoktan ayrılmış, altın fiyatı değişmiş — kayıt yine de bozulmamış.
 
 **AI Studio ile içerik üretimi:**  
-Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürünün fotoğrafını yükler, "Champagne Silk" presetini ve Instagram Feed kanalını seçer. Sistem arka planı temizler, 4 farklı sahne varyasyonu üretir. Beğenilen görseli ürün galerisine bağlar; aynı tarzı yeni gelen ürüne "bu tarzda üret" ile birkaç saniyede uygular.
+Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün listesinden kolyeyi seçer, galeriden "Hediye Kutusu" sahnesini ve Instagram Feed kanalını seçer. Sistem arka planı temizler, 4 farklı sahne varyasyonu üretir. Beğenilen görseli tek tıkla ürün galerisine bağlar; aynı tarzı yeni gelen ürüne "bu tarzda üret" ile birkaç saniyede uygular.
 
 ---
 
@@ -227,4 +230,4 @@ Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürünün 
 ---
 
 _Bu dosya KuyumSmart'ın canlı içerik bağlam belgesidir. Yeni özellikler ve pazar değişiklikleriyle güncel tutulmalıdır._  
-_Son güncelleme: Haziran 2026_
+_Son güncelleme: Temmuz 2026_

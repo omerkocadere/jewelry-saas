@@ -201,6 +201,27 @@ routeGroup.MapPost("/login", async (...
 
 **Design decision**: Local state clears first for responsive UX. Backend call is fire-and-forget. If the backend is unreachable, the cookie expires naturally after 7 days of inactivity.
 
+### Who Calls `logout()`?
+
+All six call sites are legitimate — `authService.logout()` is the single entry point:
+
+| #   | Trigger                                                                    | Location                              |
+| --- | -------------------------------------------------------------------------- | ------------------------------------- |
+| 1   | User menu (AppShell)                                                        | `core/layout/app-shell.ts`            |
+| 2   | Password change (force re-auth with new password)                           | `features/user-profile/user-profile.ts` |
+| 3   | `exitImpersonation()` error fallback (safety net)                           | `core/auth/impersonation-manager.ts`  |
+| 4   | 401 response (cookie expired)                                               | `core/auth/auth.interceptor.ts`       |
+| 5   | Session takeover (`X-Session-Takeover` header)                              | `core/auth/auth.interceptor.ts`       |
+| 6   | Remote LOGOUT broadcast from another tab — local cleanup only, no backend call | `core/auth/auth-manager.ts`        |
+
+### Backend Endpoint Design
+
+`POST /api/Users/logout` is 3 lines (`SignInManager.SignOutAsync()` → `Ok`) with deliberate choices:
+
+- **`AllowAnonymous`** — a user with an expired/invalid cookie must still be able to POST logout and get 200 back; otherwise the interceptor would 401 on logout itself, looping. `SignOutAsync()` on an anonymous request is a no-op beyond cookie deletion — harmless.
+- **Logout does not increment `SessionVersion`** — it only clears the current device's cookie; other devices are unaffected. See [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md).
+- Admin "force logout" is covered implicitly via SecurityStamp rotation (password reset invalidates all sessions within the 5-minute revalidation window).
+
 ---
 
 ## App Initialization (Session Restore)
@@ -667,6 +688,14 @@ Current sliding expiration has no absolute timeout — a user who is active ever
 
 Bearer scheme is already registered by `MapIdentityApi`. A mobile client can call `/api/Users/identity/login` without `?useCookies=true` and receive a Bearer token. No backend changes required.
 
+### Logout — Known Non-Critical Gaps
+
+From the April 2026 logout mechanism review (verdict: prod-ready, keep as-is):
+
+1. **No self-service "sign out everywhere"** — changing password achieves the same effect indirectly (SecurityStamp rotation). Would be implemented by bumping `SessionVersion`.
+2. **No admin "force logout this user" button** — `POST /api/users/{id}/reset-password` implicitly covers this by rotating SecurityStamp.
+3. **No login/logout audit log** — future work for SOC2/GDPR compliance (`LoginAudit` table).
+
 ---
 
-**Last Updated**: Nisan 2026 | **.NET 10** · **Angular 21** · **Cookie-Based Auth**
+**Last Updated**: Temmuz 2026 | **.NET 10** · **Angular 22** · **Cookie-Based Auth**

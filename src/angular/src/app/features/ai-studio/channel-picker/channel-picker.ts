@@ -2,11 +2,14 @@ import { Component, input, model } from '@angular/core';
 import { AiStudioChannel, AiStudioChannelDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 
+/** Longest edge (px) of the proportional frame glyph on each tile. */
+const GLYPH_MAX = 28;
+
 /**
  * Presentational publishing-channel selector: answers "where will you use this image?" — the single output-shape
- * choice. Each tile shows a proportional aspect preview, the aspect label, and the exact per-variation credit
- * cost (read from the backend channel catalog, so the cost shown never drifts from the charge). The catalog DTO
- * also carries the quality tier, available for a Social/Premium badge — not surfaced in the tile yet.
+ * choice. Each tile shows a proportional frame glyph (the true output shape), the channel name, its aspect label,
+ * and the exact per-image credit cost (read from the backend channel catalog, so the cost shown never drifts from
+ * the charge). The catalog DTO also carries the quality tier, available for a Social/Premium badge — not surfaced yet.
  * The selected channel is a two-way `model`; the host owns the data.
  */
 @Component({
@@ -28,18 +31,16 @@ export class ChannelPicker {
     return `${channel.width / divisor}:${channel.height / divisor}`;
   }
 
-  /** Width (px) of the proportional preview box, normalized to a 32px-tall frame and clamped for layout. */
-  protected previewWidth(channel: AiStudioChannelDto): number {
-    const width = Math.round(32 * (channel.width / channel.height));
-    return Math.min(44, Math.max(12, width));
-  }
-
-  protected wrapperClass(channel: AiStudioChannelDto): string {
-    const base =
-      'w-full bg-transparent p-0 text-left rounded-xl cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400';
-    return this.selected() === channel.channel
-      ? `${base} ring-2 ring-primary-500 bg-primary-50`
-      : `${base} ring-1 ring-surface-200 hover:ring-primary-300`;
+  /**
+   * Pixel dimensions for the little proportional frame glyph — the true output shape at a glance (a wide box
+   * for 16:9, a tall one for 4:5, a square for 1:1). The longer side is capped at {@link GLYPH_MAX}px and the
+   * shorter side scaled to keep the exact aspect, so every glyph fits the same fixed slot without distortion.
+   */
+  protected glyphDims(channel: AiStudioChannelDto): { w: number; h: number } {
+    const { width, height } = channel;
+    return width >= height
+      ? { w: GLYPH_MAX, h: Math.round((GLYPH_MAX * height) / width) }
+      : { w: Math.round((GLYPH_MAX * width) / height), h: GLYPH_MAX };
   }
 
   private gcd(a: number, b: number): number {

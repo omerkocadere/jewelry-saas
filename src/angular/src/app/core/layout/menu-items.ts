@@ -203,6 +203,12 @@ export function getMenuItems(
           description: t('nav.desc.subscriptionPlans'),
           routerLink: '/platform/subscription-plans',
         },
+        {
+          label: t('nav.aiStudioScenes'),
+          icon: 'pi pi-sparkles',
+          description: t('nav.desc.aiStudioScenes'),
+          routerLink: '/platform/ai-studio-scenes',
+        },
       ],
     });
   }

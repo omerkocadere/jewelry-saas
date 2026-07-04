@@ -14,18 +14,12 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import {
   compressImageToWebp,
-  IMAGE_MAX_FILE_SIZE,
-  IMAGE_VALID_TYPES,
+  IMAGE_MAX_COUNT,
+  validateImageFile,
 } from '@core/utils/image-compression';
 import { FileSelectEvent, FileUpload, FileUploadModule } from 'primeng/fileupload';
 import { MessageModule } from 'primeng/message';
 import { ProductImageCard } from './product-image-card/product-image-card';
-
-const VALIDATION = {
-  MAX_FILE_SIZE: IMAGE_MAX_FILE_SIZE,
-  VALID_TYPES: IMAGE_VALID_TYPES,
-  MAX_COUNT: 5,
-} as const;
 
 export interface ImageChangeEvent {
   selectedFiles: File[];
@@ -52,7 +46,7 @@ export class ProductImageUpload {
   // True while browser-image-compression is running; blocks adding more files and drives a spinner in the template.
   readonly compressing = signal(false);
   readonly canAddMoreImages = computed(
-    () => this.images().length < VALIDATION.MAX_COUNT && !this.loading() && !this.compressing(),
+    () => this.images().length < IMAGE_MAX_COUNT && !this.loading() && !this.compressing(),
   );
 
   constructor() {
@@ -89,27 +83,24 @@ export class ProductImageUpload {
     const errors: string[] = [];
     // Validate BEFORE compression — reject clearly oversized or wrong-format originals immediately.
     const validFiles = newFiles.filter((file) => {
-      if (file.size > VALIDATION.MAX_FILE_SIZE) {
-        errors.push(this.t('productImages.fileTooLarge', { name: file.name }));
-        return false;
-      }
-      if (!VALIDATION.VALID_TYPES.has(file.type)) {
-        errors.push(this.t('productImages.invalidFormat', { name: file.name }));
-        return false;
-      }
-      return true;
+      const error = validateImageFile(file);
+      if (error)
+        errors.push(
+          this.t(`productImages.${error === 'tooLarge' ? 'fileTooLarge' : 'invalidFormat'}`, {
+            name: file.name,
+          }),
+        );
+      return !error;
     });
 
     if (errors.length > 0) {
       this.toast.error(errors.join('\n'), this.t('productImages.invalidFiles'));
     }
 
-    const current = this.images();
-    const allowedCount = VALIDATION.MAX_COUNT - current.length;
-
+    const allowedCount = IMAGE_MAX_COUNT - this.images().length;
     if (allowedCount <= 0) {
       this.toast.error(
-        this.t('productImages.maxAlready', { max: VALIDATION.MAX_COUNT }),
+        this.t('productImages.maxAlready', { max: IMAGE_MAX_COUNT }),
         this.t('productImages.fileLimit'),
       );
       upload.clear();
@@ -119,7 +110,7 @@ export class ProductImageUpload {
     const filesToAdd = validFiles.slice(0, allowedCount);
     if (validFiles.length > allowedCount) {
       this.toast.warn(
-        this.t('productImages.maxCountExceeded', { max: VALIDATION.MAX_COUNT }),
+        this.t('productImages.maxCountExceeded', { max: IMAGE_MAX_COUNT }),
         this.t('productImages.fileLimit'),
       );
     }
@@ -135,7 +126,9 @@ export class ProductImageUpload {
       this.previewUrls.set(file, URL.createObjectURL(file));
     }
 
-    this.images.set([...current, ...compressedFiles]);
+    // update() (not set()) reads the list at write time, so images removed — or cleared by a dialog
+    // reset — while the compression was awaiting are never re-introduced from a stale pre-await snapshot.
+    this.images.update((latest) => [...latest, ...compressedFiles]);
     upload.files = this.getSelectedFiles();
     this.emitChange();
   }

@@ -100,7 +100,7 @@ All variants preserve aspect ratio (`ResizeMode.Max` — no cropping, no padding
 
 **Why 2048px source (`WebpEncoding.SourceMaxDimension`):**
 
-- Sized for the AI provider — the per-tier edit model (default `fal-ai/nano-banana-2/edit`, native ~2K output ≈ 4 MP; see [AI-PLUS-MODEL-SECIMI.md](AI-PLUS-MODEL-SECIMI.md)). A 2048px-longest-side image is ~3–4 MP at most: at/above the model's output resolution, so no usable detail is lost feeding it as the reference.
+- Sized for the AI provider — the per-tier edit model (default `fal-ai/nano-banana-2/edit`, native ~2K output ≈ 4 MP; see [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md)). A 2048px-longest-side image is ~3–4 MP at most: at/above the model's output resolution, so no usable detail is lost feeding it as the reference.
 - **Hard upper bound on purpose:** a larger source (e.g. 4096px ≈ 16 MP) is downscaled by the provider anyway and only wastes upload/bandwidth — and per-MP-billed models (the legacy FLUX path) would even charge for the oversized reference input. 2048 guarantees we never push an oversized image through.
 - 2× AI upscaling (2048 → 4096px) is sufficient for print-quality output.
 - **Both pipelines cap at the same 2048** — `ProductImageService` and `AiStudioAssetService.UploadSourceAsync`. Previously only the product pipeline downscaled; AI Studio stored sources at full resolution (up to the 8000px validation limit), so a direct API upload without the frontend pushed a multi-megapixel original to the provider. Now fixed.

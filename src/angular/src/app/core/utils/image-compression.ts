@@ -4,6 +4,18 @@ import imageCompression from 'browser-image-compression';
 export const IMAGE_MAX_FILE_SIZE = 5 * 1024 * 1024;
 /** MIME types accepted by the backend upload endpoint. */
 export const IMAGE_VALID_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** Product gallery capacity — mirrors the backend's `ImageOptions.MaxImageCount` (which stays authoritative). */
+export const IMAGE_MAX_COUNT = 5;
+
+export type ImageValidationError = 'tooLarge' | 'invalidFormat';
+
+/** Checks a file against the backend upload endpoint's own limits before spending time compressing it.
+ * Returns `null` when valid. Callers own their own error messaging (batch vs. single-file flows word it differently). */
+export function validateImageFile(file: File): ImageValidationError | null {
+  if (file.size > IMAGE_MAX_FILE_SIZE) return 'tooLarge';
+  if (!IMAGE_VALID_TYPES.has(file.type)) return 'invalidFormat';
+  return null;
+}
 
 /** Tuning knobs for {@link compressImageToWebp}. */
 export interface CompressOptions {

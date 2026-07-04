@@ -1,0 +1,116 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('aiStudioScenes.title')" [subtitle]="t('aiStudioScenes.subtitle')" />
+
+  <!-- Loading skeleton -->
+  @if (scenesResource.isLoading() && !scenesResource.value()) {
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track $index) {
+        <p-skeleton height="16rem" borderRadius="0.75rem" />
+      }
+    </div>
+  }
+
+  <!-- Error state -->
+  @if (scenesResource.error()) {
+    <p-message severity="error" icon="pi pi-exclamation-triangle" styleClass="w-full">
+      {{ t('aiStudioScenes.loadError') }}
+    </p-message>
+  }
+
+  @if (scenesResource.value(); as scenes) {
+    @if (scenes.length === 0) {
+      <div class="flex flex-col items-center justify-center gap-3 py-12">
+        <i class="pi pi-inbox text-surface-300 text-5xl"></i>
+        <p class="text-surface-500 text-sm font-medium">{{ t('aiStudioScenes.empty') }}</p>
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        @for (scene of scenes; track scene.id) {
+          @let hasThumbnail = !!scene.thumbnailUrl;
+          <div
+            class="bg-surface-0 ring-surface-200 flex flex-col gap-3 rounded-xl p-4 ring-1"
+            [class.opacity-60]="!scene.isActive"
+          >
+            <!-- Thumbnail -->
+            @if (hasThumbnail) {
+              <img
+                [src]="scene.thumbnailUrl"
+                [alt]="scene.displayName"
+                class="h-40 w-full rounded-lg object-cover"
+              />
+            } @else {
+              <div
+                class="bg-surface-100 text-surface-300 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg"
+              >
+                <i class="pi pi-image text-3xl"></i>
+                <span class="text-surface-400 text-xs">{{ t('aiStudioScenes.noThumbnail') }}</span>
+              </div>
+            }
+
+            <!-- Identity -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-surface-900 block truncate font-semibold">{{
+                  scene.displayName
+                }}</span>
+                <span class="text-surface-400 block truncate font-mono text-xs">{{
+                  scene.key
+                }}</span>
+              </div>
+              <p-tag [value]="'#' + scene.sortOrder" severity="secondary" />
+            </div>
+            <p class="text-surface-500 line-clamp-2 min-h-10 text-sm leading-snug">
+              {{ scene.description }}
+            </p>
+
+            <!-- Actions -->
+            <div
+              class="border-surface-100 mt-auto flex items-center justify-between gap-2 border-t pt-3"
+            >
+              <div class="flex items-center gap-1">
+                <p-fileupload
+                  #sceneUpload
+                  mode="basic"
+                  name="thumbnail"
+                  accept="image/*"
+                  [auto]="true"
+                  [customUpload]="true"
+                  [chooseIcon]="hasThumbnail ? 'pi pi-refresh' : 'pi pi-upload'"
+                  [chooseLabel]="t(hasThumbnail ? 'aiStudioScenes.replace' : 'aiStudioScenes.upload')"
+                  [chooseButtonProps]="{ size: 'small', text: true, loading: busyId() === scene.id }"
+                  [disabled]="busy()"
+                  (uploadHandler)="onFileUpload($event, scene, sceneUpload)"
+                />
+                @if (hasThumbnail) {
+                  <p-button
+                    icon="pi pi-trash"
+                    size="small"
+                    severity="danger"
+                    [text]="true"
+                    [disabled]="busy()"
+                    [pTooltip]="t('aiStudioScenes.removeThumbnail')"
+                    tooltipPosition="top"
+                    (onClick)="removeThumbnail(scene)"
+                  />
+                }
+              </div>
+              <p-toggleswitch
+                [ngModel]="scene.isActive"
+                [disabled]="busy()"
+                [pTooltip]="
+                  t(
+                    scene.isActive
+                      ? 'aiStudioScenes.activeTooltip'
+                      : 'aiStudioScenes.inactiveTooltip'
+                  )
+                "
+                tooltipPosition="top"
+                (ngModelChange)="toggleActive(scene, $event)"
+              />
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

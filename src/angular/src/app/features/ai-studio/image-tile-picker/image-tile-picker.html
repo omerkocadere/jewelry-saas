@@ -1,0 +1,35 @@
+<div [class]="columns() === 3 ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-5 gap-2'">
+  @for (img of images(); track img.id) {
+    <button
+      type="button"
+      class="focus-visible:ring-primary-400 relative cursor-pointer overflow-hidden rounded-lg transition-all focus:outline-none focus-visible:ring-2"
+      [class]="
+        selectedId() === img.id
+          ? 'ring-2 ring-primary-500'
+          : 'ring-1 ring-surface-200 hover:ring-primary-300'
+      "
+      [disabled]="disabled()"
+      (click)="select(img)"
+    >
+      <img
+        [src]="img.smallUrl ?? img.largeUrl"
+        [alt]="img.originalFileName"
+        class="aspect-square w-full object-cover"
+      />
+      @if (showPrimaryBadge() && img.displayOrder === 1) {
+        <span
+          class="bg-surface-900/70 absolute top-1 left-1 rounded px-1.5 py-0.5 text-sm font-medium text-white"
+        >
+          {{ t('aiStudio.product.primaryBadge') }}
+        </span>
+      }
+      @if (selectedId() === img.id) {
+        <span
+          class="bg-primary-500 absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full text-white"
+        >
+          <i class="pi pi-check text-sm"></i>
+        </span>
+      }
+    </button>
+  }
+</div>

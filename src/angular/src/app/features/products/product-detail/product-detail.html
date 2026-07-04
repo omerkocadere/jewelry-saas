@@ -108,6 +108,21 @@
       (onClick)="theme.toggle()"
     />
     @if (showAdminFeatures()) {
+      @if (images().length > 0) {
+        <!-- AI Studio product path: render from an existing gallery photo, one-click link back. -->
+        <p-button
+          icon="pi pi-sparkles"
+          variant="text"
+          size="large"
+          [rounded]="true"
+          styleClass="text-surface-500 dark:text-white/40 hover:text-surface-900 dark:hover:text-white/80"
+          [dt]="headerBtnDt"
+          [ariaLabel]="t('productDetail.aiStudio')"
+          [pTooltip]="t('productDetail.aiStudio')"
+          tooltipPosition="bottom"
+          (onClick)="openAiStudio()"
+        />
+      }
       <p-button
         icon="pi pi-pen-to-square"
         variant="text"
