@@ -9,6 +9,11 @@ public sealed class CreateAiStudioJobCommandValidator : AbstractValidator<Create
         // Exactly one source: the uploaded stream (upload path) or a product gallery image (product path).
         RuleFor(x => x.Source).NotNull().When(x => x.SourceProductImageId is null);
         RuleFor(x => x.SourceProductImageId).GreaterThan(0).When(x => x.SourceProductImageId.HasValue);
+        // The other half of "exactly one": reject the ambiguous both-set case. Without this the handler
+        // silently prefers the product image and discards the uploaded stream, breaking the contract above.
+        // (SourceRecipeAssetId + Source together is legitimate — reproduce a recipe on a fresh upload — so it
+        // is intentionally not covered here.)
+        RuleFor(x => x.Source).Null().When(x => x.SourceProductImageId.HasValue);
 
         // A normal render must pick a scene tile; recipe-reuse derives the scene from the source asset, so
         // SceneFamilyId is not required (and is ignored) in that mode.
