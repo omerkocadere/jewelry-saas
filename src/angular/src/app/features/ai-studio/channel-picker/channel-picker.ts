@@ -3,7 +3,7 @@ import { AiStudioChannel, AiStudioChannelDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 
 /** Longest edge (px) of the proportional frame glyph on each tile. */
-const GLYPH_MAX = 28;
+const GLYPH_MAX = 22;
 
 /**
  * Presentational publishing-channel selector: answers "where will you use this image?" — the single output-shape

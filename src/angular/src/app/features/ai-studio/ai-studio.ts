@@ -106,17 +106,16 @@ export class AiStudio {
   protected readonly t = injectT();
 
   // ══════════════════════════════════════════════════════════════════════
-  // ─── Left rail sizing (sticky, self-scrolling column) ───────────────────
+  // ─── "App view" height (page never scrolls; each pane scrolls internally) ───
   // ══════════════════════════════════════════════════════════════════════
   /**
-   * The rail is a sticky column that scrolls its own body while "Üret" stays pinned at its foot. Its sticky
-   * top offset and max height track the shared compact-mode toggle so they always match the real content
-   * position: with the topbar shown the column starts below it (5rem); hidden (the default), near the top
-   * (1rem). Exposed as CSS custom properties consumed by `lg:top-[var(--rail-top)]` / `lg:max-h-[var(--rail-maxh)]`
-   * — so the sizing applies only at the desktop breakpoint and mobile keeps its natural single-column flow.
+   * Height of the AI Studio app-view: it fills the space below the topbar so the PAGE itself never scrolls —
+   * the settings rail and the result stage each scroll inside themselves instead. Tracks the shared compact-mode
+   * toggle: topbar hidden (the default) ⇒ subtract only the 2rem page padding; shown ⇒ 6rem (incl. the 4rem bar).
+   * Exposed as the `--page-h` custom property, consumed by `lg:h-(--page-h)` so it applies only at the desktop
+   * breakpoint — on mobile the layout falls back to natural single-column page flow.
    */
-  protected readonly railTop = computed(() => (this.nav.topbarHidden() ? '1rem' : '5rem'));
-  protected readonly railMaxHeight = computed(() =>
+  protected readonly pageHeight = computed(() =>
     this.nav.topbarHidden() ? 'calc(100dvh - 2rem)' : 'calc(100dvh - 6rem)',
   );
 
