@@ -1,625 +1,632 @@
-<app-page-header [title]="t('aiStudio.title')" [subtitle]="t('aiStudio.subtitle')">
-  <ng-template #actions>
-    <p-button
-      icon="pi pi-question-circle"
-      severity="secondary"
-      [text]="true"
-      [rounded]="true"
-      [pTooltip]="t('aiStudio.guide.open')"
-      (onClick)="guideVisible.set(true)"
-    />
-    <p-button
-      [label]="t('aiStudio.library.link')"
-      icon="pi pi-images"
-      severity="secondary"
-      [outlined]="true"
-      routerLink="/ai-studio/library"
-    />
+<!-- App view: fills the space below the topbar so the PAGE itself never scrolls — the settings rail and the
+     result stage each scroll inside themselves. Mobile (below lg): natural single-column page flow. -->
+<div class="lg:flex lg:h-(--page-h) lg:flex-col lg:overflow-hidden" [style.--page-h]="pageHeight()">
+  <app-page-header [title]="t('aiStudio.title')" [subtitle]="t('aiStudio.subtitle')">
+    <ng-template #actions>
+      <p-button
+        icon="pi pi-question-circle"
+        severity="secondary"
+        [text]="true"
+        [rounded]="true"
+        [pTooltip]="t('aiStudio.guide.open')"
+        (onClick)="guideVisible.set(true)"
+      />
+      <p-button
+        [label]="t('aiStudio.library.link')"
+        icon="pi pi-images"
+        severity="secondary"
+        [outlined]="true"
+        routerLink="/ai-studio/library"
+      />
 
-    <!-- Credit balance -->
-    <div class="bg-surface-50 border-surface-200 rounded-lg border px-4 py-2 text-right">
-      <div class="text-surface-500 text-sm">{{ t('aiStudioCredits.balance') }}</div>
-      @if (store.balanceLoading()) {
-        <p-skeleton height="1.5rem" width="4rem" />
-      } @else {
-        <div class="text-primary-600 text-xl font-bold">
-          {{ store.totalCredits() | number }}
-          <span class="text-surface-500 text-sm font-normal">{{
-            t('aiStudioCredits.credits')
-          }}</span>
-        </div>
-      }
-    </div>
-  </ng-template>
-</app-page-header>
-
-<!-- Mode banners (reproduce · product · edit) span both panes — they describe the whole flow. -->
-@if (isReproducing()) {
-  <app-mode-banner
-    [thumbUrl]="recipeThumb()"
-    fallbackIcon="pi-sparkles"
-    [title]="t('aiStudio.reproduce.title')"
-    [subtitle]="t('aiStudio.reproduce.hint')"
-    [exitLabel]="t('aiStudio.reproduce.clear')"
-    (exit)="clearReproduce()"
-  />
-}
-@if (isProductMode()) {
-  <app-mode-banner
-    [thumbUrl]="product()?.images?.[0]?.smallUrl"
-    fallbackIcon="pi-tag"
-    [title]="t('aiStudio.product.banner')"
-    [subtitle]="productLabel()"
-    [loading]="productLoading()"
-    [exitLabel]="t('aiStudio.product.exit')"
-    (exit)="exitProductMode()"
-  />
-}
-@if (isEditing()) {
-  <app-mode-banner
-    [thumbUrl]="editAsset()?.url"
-    fallbackIcon="pi-pencil"
-    [title]="t('aiStudio.edit.title')"
-    [subtitle]="t('aiStudio.edit.hint')"
-    [exitLabel]="t('aiStudio.edit.exit')"
-    (exit)="exitEditMode()"
-  />
-}
-
-<!-- ═══════════ Two-pane: settings rail (left) · result stage (right) ═══════════
-     The generated image is the hero — it lives at the top of the right column, in view without
-     scrolling past a tall input strip. Every input sits in the left rail with "Üret" as its last row;
-     the whole page scrolls as one (no sticky, no internal scroll). The scene gallery IS the pre-render
-     state of the stage. -->
-<div class="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-  <!-- ─────────────────────── LEFT RAIL — inputs + Üret ─────────────────────── -->
-  <aside>
-    @if (isEditing()) {
-      <!-- Iterate-edit: the rail collapses to ONE instruction (channel/type/cost inherit from the source
-           asset, which is previewed big in the stage). -->
-      <div class="bg-surface-0 ring-surface-200 divide-surface-100 flex flex-col divide-y rounded-2xl ring-1">
-        <section class="p-4">
-          <label
-            for="aiStudioEditInstruction"
-            class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
-            >{{ t('aiStudio.edit.instructionLabel') }}</label
-          >
-          <textarea
-            pTextarea
-            id="aiStudioEditInstruction"
-            rows="3"
-            maxlength="500"
-            [ngModel]="editInstruction()"
-            (ngModelChange)="editInstruction.set($event)"
-            [placeholder]="t('aiStudio.edit.instructionPlaceholder')"
-            class="w-full"
-          ></textarea>
-          <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.edit.instructionHint') }}</p>
-        </section>
-        <section class="p-4">
-          @if (!store.balanceLoading() && editCost() > 0 && store.totalCredits() < editCost()) {
-            <p-message severity="warn" styleClass="mb-3 w-full">{{
-              t('aiStudio.insufficientCredits')
-            }}</p-message>
-          }
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-surface-700 text-sm font-medium">
-              {{ t('aiStudio.costPreview', { cost: editCost() }) }}
-            </span>
-            <p-button
-              [label]="t('aiStudio.edit.action')"
-              icon="pi pi-pencil"
-              size="large"
-              [disabled]="!canEdit()"
-              [loading]="store.busy()"
-              (onClick)="submitEditJob()"
-            />
-          </div>
-        </section>
+      <!-- Credit balance -->
+      <div class="bg-surface-50 border-surface-200 rounded-lg border px-4 py-2 text-right">
+        <div class="text-surface-500 text-sm">{{ t('aiStudioCredits.balance') }}</div>
+        @if (store.balanceLoading()) {
+          <p-skeleton height="1.5rem" width="4rem" />
+        } @else {
+          <!-- Number only — the "Remaining Credits" label above already names the unit. -->
+          <div class="text-primary-600 text-xl font-bold">{{ store.totalCredits() | number }}</div>
+        }
       </div>
-    } @else {
-      <!-- Plain card — the whole page scrolls as one; every input plus the cost+Üret foot stack top to bottom. -->
-      <div class="bg-surface-0 ring-surface-200 divide-surface-100 flex flex-col divide-y rounded-2xl ring-1">
-        <!-- Source: product mode picks from the product gallery; upload mode is a drag & drop zone. -->
-        <section class="p-4">
-          <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
-            t('aiStudio.step.upload')
-          }}</span>
-          @if (isProductMode()) {
-            @if (productLoading()) {
-              <p-skeleton height="6rem" />
-            } @else if (productError()) {
-              <p-message severity="error" styleClass="w-full">{{
-                t('aiStudio.product.loadError')
+    </ng-template>
+  </app-page-header>
+
+  <!-- Mode banners (reproduce · product · edit) span both panes — they describe the whole flow. -->
+  @if (isReproducing()) {
+    <app-mode-banner
+      [thumbUrl]="recipeThumb()"
+      fallbackIcon="pi-sparkles"
+      [title]="t('aiStudio.reproduce.title')"
+      [subtitle]="t('aiStudio.reproduce.hint')"
+      [exitLabel]="t('aiStudio.reproduce.clear')"
+      (exit)="clearReproduce()"
+    />
+  }
+  @if (isProductMode()) {
+    <app-mode-banner
+      [thumbUrl]="product()?.images?.[0]?.smallUrl"
+      fallbackIcon="pi-tag"
+      [title]="t('aiStudio.product.banner')"
+      [subtitle]="productLabel()"
+      [loading]="productLoading()"
+      [exitLabel]="t('aiStudio.product.exit')"
+      (exit)="exitProductMode()"
+    />
+  }
+  @if (isEditing()) {
+    <app-mode-banner
+      [thumbUrl]="editAsset()?.url"
+      fallbackIcon="pi-pencil"
+      [title]="t('aiStudio.edit.title')"
+      [subtitle]="t('aiStudio.edit.hint')"
+      [exitLabel]="t('aiStudio.edit.exit')"
+      (exit)="exitEditMode()"
+    />
+  }
+
+  <!-- ═══════════ Two-pane: settings rail (left) · result stage (right) ═══════════
+       Both panes fill the app-view row and scroll INSIDE themselves — the page itself never scrolls (desktop).
+       The left rail's settings body scrolls with "Üret" fixed at its foot (always visible); the right stage
+       (scene gallery / result) scrolls independently. The scene gallery IS the pre-render state of the stage. -->
+  <div
+    class="mt-5 grid grid-cols-1 gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-1"
+  >
+    <!-- ─────────────────────── LEFT RAIL — inputs + Üret ─────────────────────── -->
+    <!-- Self-scrolling column that fills the grid row: its settings body scrolls, "Üret" stays fixed at the foot. -->
+    <aside class="lg:min-h-0">
+      @if (isEditing()) {
+        <!-- Iterate-edit: the rail collapses to ONE instruction (channel/type/cost inherit from the source
+             asset, which is previewed big in the stage). -->
+        <div class="bg-surface-0 ring-surface-200 divide-surface-100 flex flex-col divide-y rounded-2xl ring-1">
+          <section class="p-4">
+            <label
+              for="aiStudioEditInstruction"
+              class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
+              >{{ t('aiStudio.edit.instructionLabel') }}</label
+            >
+            <textarea
+              pTextarea
+              id="aiStudioEditInstruction"
+              rows="3"
+              maxlength="500"
+              [ngModel]="editInstruction()"
+              (ngModelChange)="editInstruction.set($event)"
+              [placeholder]="t('aiStudio.edit.instructionPlaceholder')"
+              class="w-full"
+            ></textarea>
+            <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.edit.instructionHint') }}</p>
+          </section>
+          <section class="p-4">
+            @if (!store.balanceLoading() && editCost() > 0 && store.totalCredits() < editCost()) {
+              <p-message severity="warn" styleClass="mb-3 w-full">{{
+                t('aiStudio.insufficientCredits')
               }}</p-message>
-            } @else if (product(); as p) {
-              @if (p.images.length === 0) {
-                <p-message severity="warn" styleClass="w-full">{{
-                  t('aiStudio.product.noImages')
+            }
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-surface-700 text-sm font-medium">
+                {{ t('aiStudio.costPreview', { cost: editCost() }) }}
+              </span>
+              <p-button
+                [label]="t('aiStudio.edit.action')"
+                icon="pi pi-pencil"
+                size="large"
+                [disabled]="!canEdit()"
+                [loading]="store.busy()"
+                (onClick)="submitEditJob()"
+              />
+            </div>
+          </section>
+        </div>
+      } @else {
+        <!-- Card fills the column (h-full): the settings body scrolls inside it, the cost+Üret foot stays put. -->
+        <div
+          class="bg-surface-0 ring-surface-200 flex flex-col rounded-2xl ring-1 lg:h-full lg:overflow-hidden"
+        >
+          <!-- Settings body — scrolls on its own; everything except the pinned foot. -->
+          <div class="divide-surface-100 divide-y lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <!-- Source: product mode picks from the product gallery; upload mode is a drag & drop zone. -->
+            <section class="p-4">
+              <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
+                t('aiStudio.step.upload')
+              }}</span>
+              @if (isProductMode()) {
+                @if (productLoading()) {
+                  <p-skeleton height="6rem" />
+                } @else if (productError()) {
+                  <p-message severity="error" styleClass="w-full">{{
+                    t('aiStudio.product.loadError')
+                  }}</p-message>
+                } @else if (product(); as p) {
+                  @if (p.images.length === 0) {
+                    <p-message severity="warn" styleClass="w-full">{{
+                      t('aiStudio.product.noImages')
+                    }}</p-message>
+                  } @else {
+                    <p class="text-surface-500 mb-2 text-sm">{{ t('aiStudio.product.pickSource') }}</p>
+                    <app-image-tile-picker [images]="p.images" [(selectedId)]="sourceImageId" />
+                    @if (selectedProductImage(); as sel) {
+                      <img
+                        [src]="sel.largeUrl ?? sel.smallUrl"
+                        [alt]="sel.originalFileName"
+                        class="border-surface-200 mt-3 max-h-40 w-full rounded-xl border object-contain"
+                      />
+                    }
+                    <p class="text-surface-400 mt-2 text-sm">{{ t('aiStudio.product.typeAutoHint') }}</p>
+                  }
+                }
+              } @else {
+                <input
+                  #sourceInput
+                  id="aiStudioSourceInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="hidden"
+                  [attr.aria-label]="t('aiStudio.chooseImage')"
+                  (change)="onInputChange($event)"
+                />
+                <!-- Fixed height so the zone is the same size empty vs. filled — picking a photo never shifts
+                     the type chips below it. -->
+                <button
+                  type="button"
+                  class="focus-visible:ring-primary-400 relative flex h-36 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition-colors focus:outline-none focus-visible:ring-2"
+                  [class]="
+                    dragOver()
+                      ? 'border-primary-400 bg-primary-50'
+                      : 'border-surface-200 bg-surface-50 hover:border-primary-300'
+                  "
+                  [disabled]="processing()"
+                  (click)="openFilePicker()"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave()"
+                  (drop)="onDrop($event)"
+                >
+                  @if (previewUrl(); as url) {
+                    <div class="relative h-full w-full">
+                      <img
+                        [src]="url"
+                        [alt]="t('aiStudio.sourcePreview')"
+                        class="h-full w-full rounded-[10px] object-contain"
+                      />
+                      <!-- Icon-only "change" affordance: the whole zone is already clickable to re-pick, so this
+                           is a hint, not a control — the label lives in its tooltip to keep the preview clean. -->
+                      <span
+                        class="bg-surface-900/70 absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-white"
+                        [pTooltip]="t('aiStudio.changeImage')"
+                        tooltipPosition="left"
+                      >
+                        <i class="pi pi-refresh text-sm"></i>
+                      </span>
+                    </div>
+                  } @else {
+                    <div class="flex flex-col items-center gap-2 text-center">
+                      <i class="pi pi-cloud-upload text-surface-300 text-3xl"></i>
+                      <span class="text-surface-600 text-sm font-medium">{{ t('aiStudio.dropzone') }}</span>
+                      <span class="text-surface-400 text-sm">{{ t('aiStudio.uploadHint') }}</span>
+                    </div>
+                  }
+
+                  <!-- Compression runs in-place as an overlay on the fixed-height zone, so nothing below it
+                       shifts while it works (the old below-zone spinner pushed the type chips down — a flicker). -->
+                  @if (processing()) {
+                    <div
+                      class="bg-surface-0/75 absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl backdrop-blur-sm"
+                    >
+                      <i class="pi pi-spin pi-spinner text-primary-500 text-2xl"></i>
+                      <span class="text-surface-600 text-sm font-medium">{{
+                        t('aiStudio.processingImage')
+                      }}</span>
+                    </div>
+                  }
+                </button>
+
+                @if (!isReproducing()) {
+                  <!-- Product type is OPTIONAL: the chips are real jewelry types only — "Otomatik" is the
+                       unset state (composer stays type-neutral), never a chip pretending to be a type. The header
+                       reads "field — current value" (Photoroom-style); the value shows "Otomatik" until a chip is set. -->
+                  <div class="mt-4">
+                    <div class="mb-2 flex items-baseline justify-between gap-2">
+                      <span id="aiStudioJewelryTypeLabel" class="text-surface-700 text-sm font-medium">{{
+                        t('aiStudio.jewelryType.label')
+                      }}</span>
+                      <span class="text-surface-400 text-sm">{{
+                        jewelryType()
+                          ? t('aiStudio.jewelryType.' + jewelryType())
+                          : t('aiStudio.jewelryType.Unknown')
+                      }}</span>
+                    </div>
+                    <p-selectbutton
+                      ariaLabelledBy="aiStudioJewelryTypeLabel"
+                      [options]="jewelryTypeOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      size="small"
+                      [ngModel]="jewelryType()"
+                      (ngModelChange)="jewelryType.set($event)"
+                      [allowEmpty]="true"
+                      [pt]="{ root: 'flex-wrap' }"
+                    />
+                    <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.jewelryType.autoHint') }}</p>
+                  </div>
+                }
+              }
+            </section>
+
+            <!-- Format: where the image will be used — the single output-shape choice. -->
+            <section class="p-4">
+              <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
+                t('aiStudio.step.channel')
+              }}</span>
+              @if (store.channelsLoading()) {
+                <p-skeleton height="6rem" />
+              } @else if (store.channelsError()) {
+                <p-message severity="error" styleClass="w-full">{{
+                  t('aiStudio.channelsLoadError')
                 }}</p-message>
               } @else {
-                <p class="text-surface-500 mb-2 text-sm">{{ t('aiStudio.product.pickSource') }}</p>
-                <app-image-tile-picker [images]="p.images" [(selectedId)]="sourceImageId" />
-                @if (selectedProductImage(); as sel) {
-                  <img
-                    [src]="sel.largeUrl ?? sel.smallUrl"
-                    [alt]="sel.originalFileName"
-                    class="border-surface-200 mt-3 max-h-40 w-full rounded-xl border object-contain"
-                  />
-                }
-                <p class="text-surface-400 mt-2 text-sm">{{ t('aiStudio.product.typeAutoHint') }}</p>
+                <app-channel-picker [channels]="store.channels()" [(selected)]="channel" />
               }
-            }
-          } @else {
-            <input
-              #sourceInput
-              id="aiStudioSourceInput"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              class="hidden"
-              [attr.aria-label]="t('aiStudio.chooseImage')"
-              (change)="onInputChange($event)"
-            />
-            <!-- Fixed height so the zone is the same size empty vs. filled — picking a photo never shifts
-                 the type chips below it. -->
-            <button
-              type="button"
-              class="focus-visible:ring-primary-400 relative flex h-36 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition-colors focus:outline-none focus-visible:ring-2"
-              [class]="
-                dragOver()
-                  ? 'border-primary-400 bg-primary-50'
-                  : 'border-surface-200 bg-surface-50 hover:border-primary-300'
-              "
-              [disabled]="processing()"
-              (click)="openFilePicker()"
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave()"
-              (drop)="onDrop($event)"
-            >
-              @if (previewUrl(); as url) {
-                <div class="relative h-full w-full">
-                  <img
-                    [src]="url"
-                    [alt]="t('aiStudio.sourcePreview')"
-                    class="h-full w-full rounded-[10px] object-contain"
-                  />
-                  <!-- Icon-only "change" affordance: the whole zone is already clickable to re-pick, so this
-                       is a hint, not a control — the label lives in its tooltip to keep the preview clean. -->
-                  <span
-                    class="bg-surface-900/70 absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-white"
-                    [pTooltip]="t('aiStudio.changeImage')"
-                    tooltipPosition="left"
-                  >
-                    <i class="pi pi-refresh text-sm"></i>
-                  </span>
-                </div>
-              } @else {
-                <div class="flex flex-col items-center gap-2 text-center">
-                  <i class="pi pi-cloud-upload text-surface-300 text-3xl"></i>
-                  <span class="text-surface-600 text-sm font-medium">{{ t('aiStudio.dropzone') }}</span>
-                  <span class="text-surface-400 text-sm">{{ t('aiStudio.uploadHint') }}</span>
-                </div>
-              }
+            </section>
 
-              <!-- Compression runs in-place as an overlay on the fixed-height zone, so nothing below it
-                   shifts while it works (the old below-zone spinner pushed the type chips down — a flicker). -->
-              @if (processing()) {
-                <div
-                  class="bg-surface-0/75 absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl backdrop-blur-sm"
+            <!-- Count + set mode: how many frames, and whether they explore or match. -->
+            <section class="p-4">
+              <span
+                id="aiStudioVariationCountLabel"
+                class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
+                >{{ t('aiStudio.step.variations') }}</span
+              >
+              <p-selectbutton
+                ariaLabelledBy="aiStudioVariationCountLabel"
+                [options]="variationCountOptions"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="variationCount()"
+                (ngModelChange)="variationCount.set($event)"
+                [allowEmpty]="false"
+                size="small"
+              />
+              @if (!isReproducing()) {
+                <span
+                  id="aiStudioVariationModeLabel"
+                  class="text-surface-700 mt-4 mb-1 block text-sm font-medium"
+                  >{{ t('aiStudio.variationMode.label') }}</span
                 >
-                  <i class="pi pi-spin pi-spinner text-primary-500 text-2xl"></i>
-                  <span class="text-surface-600 text-sm font-medium">{{
-                    t('aiStudio.processingImage')
-                  }}</span>
-                </div>
-              }
-            </button>
-
-            @if (!isReproducing()) {
-              <!-- Product type is OPTIONAL: the chips are real jewelry types only — "Otomatik" is the
-                   unset state (composer stays type-neutral), never a chip pretending to be a type. The header
-                   reads "field — current value" (Photoroom-style); the value shows "Otomatik" until a chip is set. -->
-              <div class="mt-4">
-                <div class="mb-2 flex items-baseline justify-between gap-2">
-                  <span id="aiStudioJewelryTypeLabel" class="text-surface-700 text-sm font-medium">{{
-                    t('aiStudio.jewelryType.label')
-                  }}</span>
-                  <span class="text-surface-400 text-sm">{{
-                    jewelryType()
-                      ? t('aiStudio.jewelryType.' + jewelryType())
-                      : t('aiStudio.jewelryType.Unknown')
-                  }}</span>
-                </div>
                 <p-selectbutton
-                  ariaLabelledBy="aiStudioJewelryTypeLabel"
-                  [options]="jewelryTypeOptions()"
+                  ariaLabelledBy="aiStudioVariationModeLabel"
+                  [options]="variationModeOptions()"
                   optionLabel="label"
                   optionValue="value"
                   size="small"
-                  [ngModel]="jewelryType()"
-                  (ngModelChange)="jewelryType.set($event)"
+                  [ngModel]="variationMode()"
+                  (ngModelChange)="variationMode.set($event)"
+                  [allowEmpty]="false"
+                  [pt]="{ root: 'flex-wrap' }"
+                />
+                <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.variationMode.hint') }}</p>
+              }
+            </section>
+
+            <!-- Image type + free text (recipe-reuse pins these, so it hides them). -->
+            @if (!isReproducing()) {
+              <section class="p-4">
+                <!-- Image type mirrors product type: real composition roles only, optional (allowEmpty). The header
+                     carries the current value on the right — "Otomatik Algıla" until a chip is picked, which is the
+                     composer's "spread the channel-ranked roles across the set" default (a null pinnedRole). -->
+                <div class="mb-2 flex items-baseline justify-between gap-2">
+                  <span
+                    id="aiStudioRoleLabel"
+                    class="text-surface-400 block text-sm font-semibold tracking-wider uppercase"
+                    >{{ t('aiStudio.role.label') }}</span
+                  >
+                  <span class="text-surface-400 text-sm">{{
+                    pinnedRole() ? t('aiStudio.role.' + pinnedRole()) : t('aiStudio.role.Auto')
+                  }}</span>
+                </div>
+                <p-selectbutton
+                  ariaLabelledBy="aiStudioRoleLabel"
+                  [options]="roleOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  size="small"
+                  [ngModel]="pinnedRole()"
+                  (ngModelChange)="pinnedRole.set($event)"
                   [allowEmpty]="true"
                   [pt]="{ root: 'flex-wrap' }"
                 />
-                <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.jewelryType.autoHint') }}</p>
-              </div>
+                <p class="text-surface-400 mt-1 mb-4 text-sm">
+                  {{ t('aiStudio.roleHint.' + (pinnedRole() ?? 'Auto')) }}
+                </p>
+
+                <label class="text-surface-700 mb-1 block text-sm font-medium" for="aiStudioDirection">{{
+                  t('aiStudio.direction.label')
+                }}</label>
+                <textarea
+                  pTextarea
+                  id="aiStudioDirection"
+                  rows="2"
+                  maxlength="500"
+                  [ngModel]="userDirection()"
+                  (ngModelChange)="userDirection.set($event)"
+                  [placeholder]="t('aiStudio.direction.placeholder')"
+                  class="w-full"
+                ></textarea>
+                <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.direction.hint') }}</p>
+              </section>
             }
-          }
-        </section>
-
-        <!-- Format: where the image will be used — the single output-shape choice. -->
-        <section class="p-4">
-          <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
-            t('aiStudio.step.channel')
-          }}</span>
-          @if (store.channelsLoading()) {
-            <p-skeleton height="6rem" />
-          } @else if (store.channelsError()) {
-            <p-message severity="error" styleClass="w-full">{{
-              t('aiStudio.channelsLoadError')
-            }}</p-message>
-          } @else {
-            <app-channel-picker [channels]="store.channels()" [(selected)]="channel" />
-          }
-        </section>
-
-        <!-- Count + set mode: how many frames, and whether they explore or match. -->
-        <section class="p-4">
-          <span
-            id="aiStudioVariationCountLabel"
-            class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
-            >{{ t('aiStudio.step.variations') }}</span
-          >
-          <p-selectbutton
-            ariaLabelledBy="aiStudioVariationCountLabel"
-            [options]="variationCountOptions"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="variationCount()"
-            (ngModelChange)="variationCount.set($event)"
-            [allowEmpty]="false"
-            size="small"
-          />
-          @if (!isReproducing()) {
-            <span
-              id="aiStudioVariationModeLabel"
-              class="text-surface-700 mt-4 mb-1 block text-sm font-medium"
-              >{{ t('aiStudio.variationMode.label') }}</span
-            >
-            <p-selectbutton
-              ariaLabelledBy="aiStudioVariationModeLabel"
-              [options]="variationModeOptions()"
-              optionLabel="label"
-              optionValue="value"
-              size="small"
-              [ngModel]="variationMode()"
-              (ngModelChange)="variationMode.set($event)"
-              [allowEmpty]="false"
-              [pt]="{ root: 'flex-wrap' }"
-            />
-            <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.variationMode.hint') }}</p>
-          }
-        </section>
-
-        <!-- Image type + free text (recipe-reuse pins these, so it hides them). -->
-        @if (!isReproducing()) {
-          <section class="p-4">
-            <!-- Image type mirrors product type: real composition roles only, optional (allowEmpty). The header
-                 carries the current value on the right — "Otomatik Algıla" until a chip is picked, which is the
-                 composer's "spread the channel-ranked roles across the set" default (a null pinnedRole). -->
-            <div class="mb-2 flex items-baseline justify-between gap-2">
-              <span
-                id="aiStudioRoleLabel"
-                class="text-surface-400 block text-sm font-semibold tracking-wider uppercase"
-                >{{ t('aiStudio.role.label') }}</span
-              >
-              <span class="text-surface-400 text-sm">{{
-                pinnedRole() ? t('aiStudio.role.' + pinnedRole()) : t('aiStudio.role.Auto')
-              }}</span>
-            </div>
-            <p-selectbutton
-              ariaLabelledBy="aiStudioRoleLabel"
-              [options]="roleOptions()"
-              optionLabel="label"
-              optionValue="value"
-              size="small"
-              [ngModel]="pinnedRole()"
-              (ngModelChange)="pinnedRole.set($event)"
-              [allowEmpty]="true"
-              [pt]="{ root: 'flex-wrap' }"
-            />
-            <p class="text-surface-400 mt-1 mb-4 text-sm">
-              {{ t('aiStudio.roleHint.' + (pinnedRole() ?? 'Auto')) }}
-            </p>
-
-            <label class="text-surface-700 mb-1 block text-sm font-medium" for="aiStudioDirection">{{
-              t('aiStudio.direction.label')
-            }}</label>
-            <textarea
-              pTextarea
-              id="aiStudioDirection"
-              rows="2"
-              maxlength="500"
-              [ngModel]="userDirection()"
-              (ngModelChange)="userDirection.set($event)"
-              [placeholder]="t('aiStudio.direction.placeholder')"
-              class="w-full"
-            ></textarea>
-            <p class="text-surface-400 mt-1 text-sm">{{ t('aiStudio.direction.hint') }}</p>
-          </section>
-        }
-
-        <!-- Cost + generate — the card's last row. -->
-        <section class="p-4">
-          @if (!store.balanceLoading() && channelDef() && !hasEnoughCredits()) {
-            <p-message severity="warn" styleClass="mb-3 w-full">{{
-              t('aiStudio.insufficientCredits')
-            }}</p-message>
-          }
-          <div class="flex items-center justify-between gap-3">
-            @if (channelDef()) {
-              <span class="text-surface-700 text-sm font-medium">
-                {{ t('aiStudio.costPreview', { cost: creditCost() }) }}
-              </span>
-            } @else {
-              <span class="text-surface-500 text-sm">{{ t('aiStudio.selectChannelFirst') }}</span>
-            }
-            <p-button
-              [label]="t('aiStudio.generate')"
-              icon="pi pi-sparkles"
-              size="large"
-              [disabled]="!canGenerate()"
-              [loading]="store.busy()"
-              (onClick)="generate()"
-            />
           </div>
-        </section>
-      </div>
-    }
-  </aside>
 
-  <!-- ─────────────────────── RIGHT STAGE — always-visible result / scene ─────────────────────── -->
-  <section class="min-w-0">
-    @if (store.pollLost()) {
-      <div class="bg-surface-0 ring-surface-200 rounded-2xl p-5 ring-1">
-        <!-- Connection lost while polling: the render runs server-side and may have completed — point the
-             user to the library rather than implying failure or letting them re-submit. -->
-        <p-message severity="warn" styleClass="w-full">{{ t('aiStudio.connectionLost') }}</p-message>
-        <div class="mt-3 flex gap-2">
-          <p-button
-            [label]="t('aiStudio.library.link')"
-            icon="pi pi-images"
-            routerLink="/ai-studio/library"
-          />
-          <p-button
-            [label]="t('aiStudio.startOver')"
-            icon="pi pi-refresh"
-            [text]="true"
-            (onClick)="startOver()"
-          />
-        </div>
-      </div>
-    } @else if (store.busy()) {
-      <!-- Rendering: the ghosts of the incoming variations on the lit vitrine ground (zero layout jump). -->
-      <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
-        <div class="mb-4 flex items-center justify-between gap-3">
-          <h3 class="font-semibold text-white/90">{{ t('aiStudio.step.result') }}</h3>
-          <span
-            class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white/90"
-          >
-            <i class="pi pi-spin pi-spinner text-sm"></i>
-            @if (store.job(); as job) {
-              {{ t('aiStudio.status.' + job.status) }}
-            } @else {
-              {{ t('aiStudio.status.Queued') }}
+          <!-- Cost + generate — always visible; it sits outside the scroll body so it never scrolls away. -->
+          <section class="border-surface-100 border-t p-4">
+            @if (!store.balanceLoading() && channelDef() && !hasEnoughCredits()) {
+              <p-message severity="warn" styleClass="mb-3 w-full">{{
+                t('aiStudio.insufficientCredits')
+              }}</p-message>
             }
-          </span>
-        </div>
-        <div [class]="resultGridClass(pendingSlots().length)">
-          @for (slot of pendingSlots(); track slot) {
-            <div
-              class="flex animate-pulse items-center justify-center rounded-xl bg-white/5"
-              [style.aspect-ratio]="channelAspect()"
-            >
-              <i class="pi pi-sparkles text-2xl text-white/25"></i>
+            <div class="flex items-center justify-between gap-3">
+              @if (channelDef()) {
+                <span class="text-surface-700 text-sm font-medium">
+                  {{ t('aiStudio.costPreview', { cost: creditCost() }) }}
+                </span>
+              } @else {
+                <span class="text-surface-500 text-sm">{{ t('aiStudio.selectChannelFirst') }}</span>
+              }
+              <p-button
+                [label]="t('aiStudio.generate')"
+                icon="pi pi-sparkles"
+                size="large"
+                [disabled]="!canGenerate()"
+                [loading]="store.busy()"
+                (onClick)="generate()"
+              />
             </div>
-          }
+          </section>
         </div>
-      </div>
-    } @else if (store.job(); as job) {
-      @if (job.status === 'Failed') {
+      }
+    </aside>
+
+    <!-- ─────────────────────── RIGHT STAGE — scrolls on its own (scene gallery / result) ─────────────────────── -->
+    <section class="min-w-0 lg:min-h-0 lg:overflow-y-auto">
+      @if (store.pollLost()) {
         <div class="bg-surface-0 ring-surface-200 rounded-2xl p-5 ring-1">
-          <h3 class="text-surface-800 mb-4 font-semibold">{{ t('aiStudio.step.result') }}</h3>
-          <p-message severity="error" styleClass="w-full">
-            {{ job.failureReason || t('aiStudio.renderFailed') }}
-          </p-message>
-          <p-button
-            [label]="t('aiStudio.startOver')"
-            icon="pi pi-refresh"
-            [text]="true"
-            styleClass="mt-3"
-            (onClick)="startOver()"
-          />
-        </div>
-      } @else if (job.status === 'Completed') {
-        <!-- Completed: the finished variations on the lit vitrine ground — the product is the hero. -->
-        <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
-          <div class="mb-4 flex items-center justify-between gap-3">
-            <h3 class="font-semibold text-white/90">{{ t('aiStudio.step.result') }}</h3>
+          <!-- Connection lost while polling: the render runs server-side and may have completed — point the
+               user to the library rather than implying failure or letting them re-submit. -->
+          <p-message severity="warn" styleClass="w-full">{{ t('aiStudio.connectionLost') }}</p-message>
+          <div class="mt-3 flex gap-2">
+            <p-button
+              [label]="t('aiStudio.library.link')"
+              icon="pi pi-images"
+              routerLink="/ai-studio/library"
+            />
             <p-button
               [label]="t('aiStudio.startOver')"
               icon="pi pi-refresh"
               [text]="true"
-              severity="secondary"
               (onClick)="startOver()"
             />
           </div>
-          @if (partial(); as p) {
-            <!-- Partial success: some variations failed and were auto-refunded (pay-per-delivered). -->
-            <p-message severity="warn" styleClass="mb-3 w-full">
-              {{ t('aiStudio.partialSuccess', { produced: p.produced, total: p.total }) }}
-            </p-message>
-          }
-          <div [class]="resultGridClass(job.assets.length)">
-            @for (asset of job.assets; track asset.variationNumber) {
+        </div>
+      } @else if (store.busy()) {
+        <!-- Rendering: the ghosts of the incoming variations on the lit vitrine ground (zero layout jump). -->
+        <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="font-semibold text-white/90">{{ t('aiStudio.step.result') }}</h3>
+            <span
+              class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white/90"
+            >
+              <i class="pi pi-spin pi-spinner text-sm"></i>
+              @if (store.job(); as job) {
+                {{ t('aiStudio.status.' + job.status) }}
+              } @else {
+                {{ t('aiStudio.status.Queued') }}
+              }
+            </span>
+          </div>
+          <div [class]="resultGridClass(pendingSlots().length)">
+            @for (slot of pendingSlots(); track slot) {
               <div
-                class="group relative overflow-hidden rounded-xl ring-1 ring-white/10 transition-shadow hover:shadow-lg"
+                class="flex animate-pulse items-center justify-center rounded-xl bg-white/5"
+                [style.aspect-ratio]="channelAspect()"
               >
-                <img
-                  [src]="asset.url"
-                  [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
-                  class="w-full object-cover"
-                  [style.aspect-ratio]="channelAspect()"
-                />
-                @if (asset.role; as role) {
-                  <span
-                    class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
-                  >
-                    {{ t('aiStudio.role.' + role) }}
-                  </span>
-                }
-                @if (linkedAssetIds().has(asset.id)) {
-                  <span
-                    class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
-                  >
-                    <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
-                  </span>
-                }
-                <div
-                  class="absolute right-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-                >
-                  @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
-                    <button
-                      type="button"
-                      class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                      [disabled]="linkingAssetId() !== null"
-                      (click)="linkToProduct(asset)"
-                    >
-                      @if (linkingAssetId() === asset.id) {
-                        <i class="pi pi-spin pi-spinner text-sm"></i>
-                      } @else {
-                        <i class="pi pi-link text-sm"></i>
-                      }
-                      {{ t('aiStudio.product.addToProduct') }}
-                    </button>
-                  }
-                  <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
-                  <button
-                    type="button"
-                    class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                    (click)="editResult(asset)"
-                  >
-                    <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
-                  </button>
-                  @if (!store.isUpscaleJob()) {
-                    <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
-                    <button
-                      type="button"
-                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                      (click)="upscaleResult(asset)"
-                    >
-                      <i class="pi pi-expand text-sm"></i> 4K
-                    </button>
-                  }
-                  <a
-                    [href]="asset.url"
-                    target="_blank"
-                    rel="noopener"
-                    class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                  >
-                    <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
-                  </a>
-                </div>
+                <i class="pi pi-sparkles text-2xl text-white/25"></i>
               </div>
             }
           </div>
         </div>
-      }
-    } @else if (isEditing()) {
-      <!-- Iterate-edit: the source variation being changed, shown big on the vitrine ground. -->
-      <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
-        <span class="mb-3 block text-sm font-semibold tracking-wider text-white/50 uppercase">{{
-          t('aiStudio.edit.source')
-        }}</span>
-        @if (editAssetLoading()) {
-          <div class="flex h-80 animate-pulse items-center justify-center rounded-xl bg-white/5">
-            <i class="pi pi-spin pi-spinner text-2xl text-white/25"></i>
+      } @else if (store.job(); as job) {
+        @if (job.status === 'Failed') {
+          <div class="bg-surface-0 ring-surface-200 rounded-2xl p-5 ring-1">
+            <h3 class="text-surface-800 mb-4 font-semibold">{{ t('aiStudio.step.result') }}</h3>
+            <p-message severity="error" styleClass="w-full">
+              {{ job.failureReason || t('aiStudio.renderFailed') }}
+            </p-message>
+            <p-button
+              [label]="t('aiStudio.startOver')"
+              icon="pi pi-refresh"
+              [text]="true"
+              styleClass="mt-3"
+              (onClick)="startOver()"
+            />
           </div>
-        } @else if (editAssetError()) {
-          <p-message severity="error" styleClass="w-full">{{ t('aiStudio.edit.loadError') }}</p-message>
-        } @else if (editAsset(); as asset) {
-          <img
-            [src]="asset.url"
-            [alt]="t('aiStudio.edit.title')"
-            class="mx-auto max-h-128 w-full rounded-xl object-contain"
-          />
-        }
-      </div>
-    } @else if (isReproducing()) {
-      <!-- Recipe-reuse: the style is pinned, so there is no scene to pick — an inviting empty stage. -->
-      <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
-        <div
-          class="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-white/15 py-20 text-center text-white/50"
-        >
-          <i class="pi pi-sparkles text-5xl text-white/30"></i>
-          <p class="max-w-sm text-sm">{{ t('aiStudio.reproduce.invite') }}</p>
-        </div>
-      </div>
-    } @else {
-      <!-- The scene gallery — the pre-render state of the stage (the theme gallery IS the screen). -->
-      <div class="bg-surface-0 ring-surface-200 rounded-2xl p-5 ring-1">
-        <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
-          t('aiStudio.step.scene')
-        }}</span>
-        @if (store.scenesLoading()) {
-          <p-skeleton height="20rem" />
-        } @else if (store.scenesError()) {
-          <p-message severity="error" styleClass="w-full">{{
-            t('aiStudio.scenesLoadError')
-          }}</p-message>
-        } @else {
-          <app-scene-picker
-            [scenes]="store.scenes()"
-            [(selectedId)]="sceneId"
-            [selectedChannel]="channel()"
-          />
-        }
-
-        <!-- Light mood: a modifier on the selected tile; only its compatible modes are offered. -->
-        @if (selectedScene(); as scene) {
-          <div
-            class="border-surface-100 mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t pt-4"
-          >
-            <p class="text-surface-600 min-w-0 flex-1 basis-64 text-sm">
-              <span class="text-surface-900 font-semibold">{{ scene.displayName }}</span>
-              — {{ scene.description }}
-            </p>
-            <div>
-              <span
-                id="aiStudioLightModeLabel"
-                class="text-surface-700 mb-1 block text-sm font-medium"
-                >{{ t('aiStudio.lightMode.label') }}</span
-              >
-              <p-selectbutton
-                ariaLabelledBy="aiStudioLightModeLabel"
-                [options]="lightModeOptions()"
-                optionLabel="label"
-                optionValue="value"
-                size="small"
-                [ngModel]="lightMode()"
-                (ngModelChange)="lightMode.set($event)"
-                [allowEmpty]="false"
-                [pt]="{ root: 'flex-wrap' }"
+        } @else if (job.status === 'Completed') {
+          <!-- Completed: the finished variations on the lit vitrine ground — the product is the hero. -->
+          <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
+            <div class="mb-4 flex items-center justify-between gap-3">
+              <h3 class="font-semibold text-white/90">{{ t('aiStudio.step.result') }}</h3>
+              <p-button
+                [label]="t('aiStudio.startOver')"
+                icon="pi pi-refresh"
+                [text]="true"
+                severity="secondary"
+                (onClick)="startOver()"
               />
-              <p class="text-surface-400 mt-1 text-sm">
-                {{ t('aiStudio.lightModeDesc.' + lightMode()) }}
-              </p>
+            </div>
+            @if (partial(); as p) {
+              <!-- Partial success: some variations failed and were auto-refunded (pay-per-delivered). -->
+              <p-message severity="warn" styleClass="mb-3 w-full">
+                {{ t('aiStudio.partialSuccess', { produced: p.produced, total: p.total }) }}
+              </p-message>
+            }
+            <div [class]="resultGridClass(job.assets.length)">
+              @for (asset of job.assets; track asset.variationNumber) {
+                <div
+                  class="group relative overflow-hidden rounded-xl ring-1 ring-white/10 transition-shadow hover:shadow-lg"
+                >
+                  <img
+                    [src]="asset.url"
+                    [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
+                    class="w-full object-cover"
+                    [style.aspect-ratio]="channelAspect()"
+                  />
+                  @if (asset.role; as role) {
+                    <span
+                      class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
+                    >
+                      {{ t('aiStudio.role.' + role) }}
+                    </span>
+                  }
+                  @if (linkedAssetIds().has(asset.id)) {
+                    <span
+                      class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
+                    >
+                      <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
+                    </span>
+                  }
+                  <div
+                    class="absolute right-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+                  >
+                    @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
+                      <button
+                        type="button"
+                        class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                        [disabled]="linkingAssetId() !== null"
+                        (click)="linkToProduct(asset)"
+                      >
+                        @if (linkingAssetId() === asset.id) {
+                          <i class="pi pi-spin pi-spinner text-sm"></i>
+                        } @else {
+                          <i class="pi pi-link text-sm"></i>
+                        }
+                        {{ t('aiStudio.product.addToProduct') }}
+                      </button>
+                    }
+                    <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
+                    <button
+                      type="button"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                      (click)="editResult(asset)"
+                    >
+                      <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
+                    </button>
+                    @if (!store.isUpscaleJob()) {
+                      <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
+                      <button
+                        type="button"
+                        class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                        (click)="upscaleResult(asset)"
+                      >
+                        <i class="pi pi-expand text-sm"></i> 4K
+                      </button>
+                    }
+                    <a
+                      [href]="asset.url"
+                      target="_blank"
+                      rel="noopener"
+                      class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                    >
+                      <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
+                    </a>
+                  </div>
+                </div>
+              }
             </div>
           </div>
         }
-      </div>
-    }
-  </section>
+      } @else if (isEditing()) {
+        <!-- Iterate-edit: the source variation being changed, shown big on the vitrine ground. -->
+        <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
+          <span class="mb-3 block text-sm font-semibold tracking-wider text-white/50 uppercase">{{
+            t('aiStudio.edit.source')
+          }}</span>
+          @if (editAssetLoading()) {
+            <div class="flex h-80 animate-pulse items-center justify-center rounded-xl bg-white/5">
+              <i class="pi pi-spin pi-spinner text-2xl text-white/25"></i>
+            </div>
+          } @else if (editAssetError()) {
+            <p-message severity="error" styleClass="w-full">{{ t('aiStudio.edit.loadError') }}</p-message>
+          } @else if (editAsset(); as asset) {
+            <img
+              [src]="asset.url"
+              [alt]="t('aiStudio.edit.title')"
+              class="mx-auto max-h-128 w-full rounded-xl object-contain"
+            />
+          }
+        </div>
+      } @else if (isReproducing()) {
+        <!-- Recipe-reuse: the style is pinned, so there is no scene to pick — an inviting empty stage. -->
+        <div class="rounded-2xl bg-linear-to-b from-[#1b2431] to-[#10151d] p-5 ring-1 ring-black/20">
+          <div
+            class="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-white/15 py-20 text-center text-white/50"
+          >
+            <i class="pi pi-sparkles text-5xl text-white/30"></i>
+            <p class="max-w-sm text-sm">{{ t('aiStudio.reproduce.invite') }}</p>
+          </div>
+        </div>
+      } @else {
+        <!-- The scene gallery — the pre-render state of the stage (the theme gallery IS the screen). -->
+        <div class="bg-surface-0 ring-surface-200 rounded-2xl p-5 ring-1">
+          <span class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase">{{
+            t('aiStudio.step.scene')
+          }}</span>
+          @if (store.scenesLoading()) {
+            <p-skeleton height="20rem" />
+          } @else if (store.scenesError()) {
+            <p-message severity="error" styleClass="w-full">{{
+              t('aiStudio.scenesLoadError')
+            }}</p-message>
+          } @else {
+            <app-scene-picker
+              [scenes]="store.scenes()"
+              [(selectedId)]="sceneId"
+              [selectedChannel]="channel()"
+            />
+          }
+
+          <!-- Light mood: a modifier on the selected tile; only its compatible modes are offered. -->
+          @if (selectedScene(); as scene) {
+            <div
+              class="border-surface-100 mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t pt-4"
+            >
+              <p class="text-surface-600 min-w-0 flex-1 basis-64 text-sm">
+                <span class="text-surface-900 font-semibold">{{ scene.displayName }}</span>
+                — {{ scene.description }}
+              </p>
+              <div>
+                <span
+                  id="aiStudioLightModeLabel"
+                  class="text-surface-700 mb-1 block text-sm font-medium"
+                  >{{ t('aiStudio.lightMode.label') }}</span
+                >
+                <p-selectbutton
+                  ariaLabelledBy="aiStudioLightModeLabel"
+                  [options]="lightModeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  size="small"
+                  [ngModel]="lightMode()"
+                  (ngModelChange)="lightMode.set($event)"
+                  [allowEmpty]="false"
+                  [pt]="{ root: 'flex-wrap' }"
+                />
+                <p class="text-surface-400 mt-1 text-sm">
+                  {{ t('aiStudio.lightModeDesc.' + lightMode()) }}
+                </p>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
 </div>
 
 <!-- "?" help drawer: how it works, source-photo tips, frame types, set modes, credits. -->

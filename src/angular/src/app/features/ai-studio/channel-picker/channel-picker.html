@@ -1,9 +1,9 @@
-<div class="grid grid-cols-2 gap-2.5">
+<div class="grid grid-cols-2 gap-2">
   @for (channel of channels(); track channel.channel) {
     <button
       type="button"
       (click)="select(channel)"
-      class="focus-visible:ring-primary-400 flex w-full cursor-pointer flex-col gap-2 rounded-xl bg-transparent p-3 text-left transition-all focus:outline-none focus-visible:ring-2"
+      class="focus-visible:ring-primary-400 flex w-full cursor-pointer flex-col gap-1.5 rounded-xl bg-transparent p-2.5 text-left transition-all focus:outline-none focus-visible:ring-2"
       [class]="
         selected() === channel.channel
           ? 'ring-2 ring-primary-500 bg-primary-50'
@@ -15,11 +15,12 @@
       <span class="text-surface-900 block w-full truncate text-sm font-semibold">{{
         t('aiStudio.channel.' + channel.channel)
       }}</span>
-      <span class="flex items-center gap-2">
-        <span class="flex size-8 shrink-0 items-center justify-center">
+      <span class="flex items-center gap-1.5">
+        <!-- Solid proportional frame glyph — filled (not outlined) so the output shape reads at a glance. -->
+        <span class="flex size-7 shrink-0 items-center justify-center">
           <span
-            class="rounded-[3px] border-2"
-            [class]="selected() === channel.channel ? 'border-primary-500' : 'border-surface-300'"
+            class="rounded-[2px]"
+            [class]="selected() === channel.channel ? 'bg-primary-500' : 'bg-surface-300'"
             [style.width.px]="glyphDims(channel).w"
             [style.height.px]="glyphDims(channel).h"
           ></span>
