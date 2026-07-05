@@ -123,6 +123,8 @@ internal sealed class CreateAiStudioJobCommandHandler(
         }
         finally
         {
+            // Dispose only the copy we downloaded ourselves (product path); on the upload path the endpoint owns
+            // and disposes the stream, so touching it here would double-dispose someone else's resource.
             if (productSource is not null)
                 await sourceStream.DisposeAsync();
         }

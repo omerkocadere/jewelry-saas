@@ -26,15 +26,18 @@ public sealed class AiStudio : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // StockOfficer is additionally confined to its own store inside LinkAssetToProduct; jobs/library are
-        // tenant-scoped so the rest of the group needs no store check.
+        // Most of the group is only tenant-scoped (jobs/library act on the caller's own tenant). The two
+        // operations that reach into a specific store — LinkAssetToProduct and the product-path create
+        // (jobs/from-product, which copies an existing product image) — additionally confine a StockOfficer to
+        // their own store inside their handlers; that's the only per-store gate the group needs.
         var group = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
 
         group
             .MapPost(CreateJob, "jobs")
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status404NotFound) // scene (or recipe-reuse source asset) not found
             .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status404NotFound) // scene (or recipe-reuse source asset) not found
+            .ProducesProblem(StatusCodes.Status409Conflict) // scene deactivated since the picker loaded
             .DisableAntiforgery(); // [FromForm]/IFormFile endpoints require this — see backend.md
 
         // Product path ("üründen üret"): same render, source is an existing product gallery image copied
@@ -42,8 +45,9 @@ public sealed class AiStudio : IEndpointGroup
         group
             .MapPost(CreateJobFromProduct, "jobs/from-product")
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status404NotFound) // product image not found
-            .ProducesProblem(StatusCodes.Status402PaymentRequired); // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status404NotFound) // product image (or recipe-reuse source asset) not found
+            .ProducesProblem(StatusCodes.Status409Conflict); // scene deactivated since the picker loaded
 
         // Iterate-edit ("Düzenle"): one finished asset + one instruction → a single edited variation, costing
         // one variation's credits on the asset's own (inherited) channel.

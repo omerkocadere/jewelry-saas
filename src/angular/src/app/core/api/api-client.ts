@@ -119,39 +119,39 @@ export class AiStudioClient implements IAiStudioClient {
         if (variationCount === undefined || variationCount === null)
             throw new globalThis.Error("The parameter 'variationCount' must be defined and cannot be null.");
         else
-            url_ += "variationCount=" + encodeURIComponent("" + variationCount) + "&";
+            url_ += "VariationCount=" + encodeURIComponent("" + variationCount) + "&";
         if (sceneFamilyId === undefined || sceneFamilyId === null)
             throw new globalThis.Error("The parameter 'sceneFamilyId' must be defined and cannot be null.");
         else
-            url_ += "sceneFamilyId=" + encodeURIComponent("" + sceneFamilyId) + "&";
+            url_ += "SceneFamilyId=" + encodeURIComponent("" + sceneFamilyId) + "&";
         if (channel === undefined || channel === null)
             throw new globalThis.Error("The parameter 'channel' must be defined and cannot be null.");
         else
-            url_ += "channel=" + encodeURIComponent("" + channel) + "&";
+            url_ += "Channel=" + encodeURIComponent("" + channel) + "&";
         if (lightMode === null)
             throw new globalThis.Error("The parameter 'lightMode' cannot be null.");
         else if (lightMode !== undefined)
-            url_ += "lightMode=" + encodeURIComponent("" + lightMode) + "&";
+            url_ += "LightMode=" + encodeURIComponent("" + lightMode) + "&";
         if (jewelryType === null)
             throw new globalThis.Error("The parameter 'jewelryType' cannot be null.");
         else if (jewelryType !== undefined)
-            url_ += "jewelryType=" + encodeURIComponent("" + jewelryType) + "&";
+            url_ += "JewelryType=" + encodeURIComponent("" + jewelryType) + "&";
         if (pinnedRole === null)
             throw new globalThis.Error("The parameter 'pinnedRole' cannot be null.");
         else if (pinnedRole !== undefined)
-            url_ += "pinnedRole=" + encodeURIComponent("" + pinnedRole) + "&";
+            url_ += "PinnedRole=" + encodeURIComponent("" + pinnedRole) + "&";
         if (mode === null)
             throw new globalThis.Error("The parameter 'mode' cannot be null.");
         else if (mode !== undefined)
-            url_ += "mode=" + encodeURIComponent("" + mode) + "&";
+            url_ += "Mode=" + encodeURIComponent("" + mode) + "&";
         if (userDirection === null)
             throw new globalThis.Error("The parameter 'userDirection' cannot be null.");
         else if (userDirection !== undefined)
-            url_ += "userDirection=" + encodeURIComponent("" + userDirection) + "&";
+            url_ += "UserDirection=" + encodeURIComponent("" + userDirection) + "&";
         if (sourceRecipeAssetId === null)
             throw new globalThis.Error("The parameter 'sourceRecipeAssetId' cannot be null.");
         else if (sourceRecipeAssetId !== undefined)
-            url_ += "sourceRecipeAssetId=" + encodeURIComponent("" + sourceRecipeAssetId) + "&";
+            url_ += "SourceRecipeAssetId=" + encodeURIComponent("" + sourceRecipeAssetId) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = new FormData();
@@ -205,15 +205,21 @@ export class AiStudioClient implements IAiStudioClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Unauthorized", status, _responseText, _headers);
             }));
+        } else if (status === 402) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result402: any = null;
+            result402 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Payment Required", status, _responseText, _headers, result402);
+            }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
             }));
-        } else if (status === 409) {
+        } else if (status === 404) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result409: any = null;
-            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Conflict", status, _responseText, _headers, result409);
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -279,6 +285,12 @@ export class AiStudioClient implements IAiStudioClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Unauthorized", status, _responseText, _headers);
             }));
+        } else if (status === 402) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result402: any = null;
+            result402 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Payment Required", status, _responseText, _headers, result402);
+            }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
@@ -288,12 +300,6 @@ export class AiStudioClient implements IAiStudioClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
-            }));
-        } else if (status === 409) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result409: any = null;
-            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -359,6 +365,12 @@ export class AiStudioClient implements IAiStudioClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Unauthorized", status, _responseText, _headers);
             }));
+        } else if (status === 402) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result402: any = null;
+            result402 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Payment Required", status, _responseText, _headers, result402);
+            }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Forbidden", status, _responseText, _headers);
@@ -368,12 +380,6 @@ export class AiStudioClient implements IAiStudioClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
-            }));
-        } else if (status === 409) {
-            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result409: any = null;
-            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -438,6 +444,12 @@ export class AiStudioClient implements IAiStudioClient {
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 402) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result402: any = null;
+            result402 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Payment Required", status, _responseText, _headers, result402);
             }));
         } else if (status === 403) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1668,9 +1680,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
+            return throwException("Bad Request", status, _responseText, _headers);
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -1825,9 +1835,7 @@ export class AiStudioScenesClient implements IAiStudioScenesClient {
             }));
         } else if (status === 400) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
-            let result400: any = null;
-            result400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
-            return throwException("Bad Request", status, _responseText, _headers, result400);
+            return throwException("Bad Request", status, _responseText, _headers);
             }));
         } else if (status === 401) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -10754,7 +10762,7 @@ export interface AiStudioAssetDto {
     id: number;
     variationNumber: number;
     channel: AiStudioChannel;
-    role?: CompositionRole | null;
+    role: CompositionRole;
     url: string;
 
     [key: string]: any;
@@ -10789,7 +10797,7 @@ export interface AiStudioLibraryItemDto {
     id: number;
     jobId: number;
     variationNumber: number;
-    role?: CompositionRole | null;
+    role: CompositionRole;
     isFavorite: boolean;
     isUpscale: boolean;
     url: string;
@@ -10951,7 +10959,6 @@ export interface CreateSceneFamilyCommand {
     category: SceneCategory;
     sortOrder: number;
     content: SceneContent;
-    invalidationTags: string[] | null;
 
     [key: string]: any;
 }
@@ -12060,7 +12067,6 @@ export interface UpdateSceneFamilyCommand {
     category: SceneCategory;
     sortOrder: number;
     content: SceneContent;
-    invalidationTags: string[] | null;
 
     [key: string]: any;
 }
