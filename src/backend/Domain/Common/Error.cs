@@ -77,4 +77,9 @@ public record Error(string Code, string DeveloperMessage, ErrorType Type)
 
     public static Error ServiceUnavailable(string code, string developerMessage, params ReadOnlySpan<object> args) =>
         Create(code, developerMessage, ErrorType.ServiceUnavailable, args);
+
+    /// <summary>For quota/balance shortfalls where the caller must pay or top up before retrying (e.g. an
+    /// insufficient credit balance) — distinct from <see cref="Conflict"/>, which is for state conflicts.</summary>
+    public static Error PaymentRequired(string code, string developerMessage, params ReadOnlySpan<object> args) =>
+        Create(code, developerMessage, ErrorType.PaymentRequired, args);
 }

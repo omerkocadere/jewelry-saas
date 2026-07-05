@@ -6,8 +6,8 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// aspect-ratio/quality question. A channel deterministically resolves to an aspect ratio, a quality
 /// <see cref="AiImageTier"/> (which model + credit cost), and master output dimensions. fal edit models
 /// expose no exact pixel size, so the provider maps those dimensions' RATIO to the model's
-/// <c>aspect_ratio</c> and the tier to its <c>resolution</c> bucket. Presets (how the image looks) are a
-/// fully independent axis.
+/// <c>aspect_ratio</c> and the tier to its <c>resolution</c> bucket. Scene tiles and light modes (how the
+/// image looks) are fully independent axes.
 /// </summary>
 public enum AiStudioChannel
 {
@@ -80,6 +80,13 @@ public static class AiStudioChannels
         Definitions.TryGetValue(channel, out var def)
             ? def
             : throw new ArgumentOutOfRangeException(nameof(channel), channel, "Unknown AI Studio channel.");
+
+    /// <summary>
+    /// Flat credit cost of a Print/4K upscale job, independent of the source's channel: the work (one pixel
+    /// upscale of one image) is the same whether the source was social or premium. Lives here beside the
+    /// channel cost table so the create pre-check and the runner charge read the same number.
+    /// </summary>
+    public const int UpscaleCreditCost = 1;
 
     /// <summary>Credit cost for one variation on this channel.</summary>
     public static int CreditCost(AiStudioChannel channel) => Definition(channel).CreditCost;

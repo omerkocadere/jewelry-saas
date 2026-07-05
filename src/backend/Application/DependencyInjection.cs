@@ -24,6 +24,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(LoggingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(TenantValidationBehaviour<,>));
+            cfg.AddOpenBehavior(typeof(ModuleGateBehaviour<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));

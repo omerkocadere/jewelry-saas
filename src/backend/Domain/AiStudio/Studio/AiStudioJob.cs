@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.AiStudio.Studio.Presets;
+using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 
 namespace KuyumSmart.Domain.AiStudio.Studio;
 
@@ -13,10 +13,10 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>S3 object key of the validated, normalized source image.</summary>
     public string SourceImageKey { get; set; } = string.Empty;
 
-    /// <summary>The render style this job is rendered against (required). Validated at job creation.</summary>
-    public int PresetId { get; set; }
+    /// <summary>The scene tile this job renders against (required). Validated at job creation.</summary>
+    public int SceneFamilyId { get; set; }
 
-    public AiStudioPreset? Preset { get; set; }
+    public SceneFamily? SceneFamily { get; set; }
 
     public AiStudioJobStatus Status { get; set; } = AiStudioJobStatus.Queued;
 
@@ -33,17 +33,42 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// Folded into every variation's prompt by the scene composer; null when not provided.</summary>
     public string? UserDirection { get; set; }
 
-    /// <summary>Optional pinned camera framing; <see cref="AiStudioShotType.Auto"/> lets the engine vary it.</summary>
-    public AiStudioShotType ShotType { get; set; } = AiStudioShotType.Auto;
+    /// <summary>The jewelry product family, driving type-aware presentation and identity locks (playbook §5.2).
+    /// <see cref="Studio.JewelryType.Unknown"/> (default) composes with type-neutral safe wording. Set from an
+    /// optional user hint today; the product path (Category map) and VLM classification fill it in later phases.</summary>
+    public JewelryType JewelryType { get; set; } = JewelryType.Unknown;
 
-    /// <summary>Sub-theme when this job uses the "Kampanya / Özel Gün" preset; null otherwise. Never
-    /// auto-selected by date — the user picks it (date only affects UI ordering). Null falls back to
-    /// <see cref="Studio.SeasonalTheme.GeneralGift"/> at compose time.</summary>
-    public SeasonalTheme? SeasonalTheme { get; set; }
+    /// <summary>Optional pinned composition role; null (default) lets the composer spread the channel-ranked
+    /// roles across the set (playbook §5.3).</summary>
+    public CompositionRole? PinnedRole { get; set; }
+
+    /// <summary>Explore (default) draws a different concrete scene per variation; Consistent holds one drawn
+    /// scene across the set and varies only the role (playbook §5.6).</summary>
+    public VariationMode Mode { get; set; } = VariationMode.Explore;
+
+    /// <summary>The light-mood axis, independent of the scene tile (playbook §5.5 axis 2). Must be one of the
+    /// scene's <see cref="Scenes.SceneFamily.CompatibleLightModes"/> — enforced at job creation.</summary>
+    public LightMode LightMode { get; set; } = LightMode.SoftStudio;
 
     /// <summary>When this job re-uses a previous variation's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }
+
+    // --- Asset-sourced kinds (Edit "Düzenle" / Upscale "Print/4K") ---
+
+    /// <summary>What kind of work this job performs; see <see cref="AiStudioJobKind"/>. Defaults to Render.</summary>
+    public AiStudioJobKind Kind { get; set; } = AiStudioJobKind.Render;
+
+    /// <summary>Edit/Upscale jobs: the library asset being edited or upscaled. Its stored image IS this job's
+    /// source (<see cref="SourceImageKey"/> points straight at the asset's key — no copy), and its
+    /// channel/type/recipe are inherited. Plain reference (no FK), like <see cref="SourceRecipeAssetId"/> —
+    /// deleting the asset later must not touch job history. Null for Render jobs.</summary>
+    public int? SourceAssetId { get; set; }
+
+    /// <summary>Edit jobs: the jeweler's single free-text instruction ("remove the flower"). Exactly ONE
+    /// instruction per job — the anti-drift contract; a follow-up change is a new edit job from the result.
+    /// Null for Render jobs.</summary>
+    public string? EditInstruction { get; set; }
 
     /// <summary>
     /// Denormalized display/audit copy of the credits consumed for this job; 0 until the

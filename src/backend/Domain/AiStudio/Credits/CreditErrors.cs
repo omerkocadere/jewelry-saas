@@ -8,7 +8,7 @@ public static class CreditErrors
 {
     // ─── Consumption ──────────────────────────────────────────────────────────
     public static Error InsufficientBalance(int requested, int available) =>
-        Error.Conflict(
+        Error.PaymentRequired(
             "Credit.Consume.InsufficientBalance",
             "Insufficient credit balance. Requested {0}, available {1}.",
             requested,

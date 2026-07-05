@@ -361,7 +361,7 @@ Every authenticated tenant response includes:
 - **Cache key**: `subscription:status:{tenantId}`
 - **TTL**: `min(24 h, time-until-midnight-UTC)` — guarantees date-boundary transitions are detected even without an event
 - **Stampede protection**: HybridCache coalesces concurrent fetches for the same key
-- **Invalidation**: pure key-based via `cache.RemoveAsync("subscription:status:{tenantId}")`. Triggered by `InvalidateSubscriptionCacheHandler` when `SubscriptionStatusChangedEvent` is published from any state-mutating command (create, payment, update, cancel, undo, change-seat-count). **No cache tags are used for the status entry.** The separate `SubscriptionPlans` list cache uses the `CacheTags.SubscriptionPlans` tag and is invalidated on plan create/update/set-active.
+- **Invalidation**: pure key-based via `cache.RemoveAsync("subscription:status:{tenantId}")`. Triggered by `InvalidateSubscriptionCacheHandler` when `SubscriptionStatusChangedEvent` is published from any state-mutating command (create, payment, update, cancel, undo, change-seat-count). `UpdateSubscriptionPlanCommand` (editing a plan's own `EnabledModules`/price/limit) fans this out to every tenant currently bound to that plan — it looks up all affected `TenantId`s and calls `NotifyChangedAsync` for each, so a plan edit takes effect immediately instead of waiting for the midnight TTL fallback. **No cache tags are used for the status entry.** The separate `SubscriptionPlans` list cache uses the `CacheTags.SubscriptionPlans` tag and is invalidated on plan create/update/set-active.
 
 ```text
 RecordPaymentCommandHandler.SaveChangesAsync()

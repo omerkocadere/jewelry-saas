@@ -10,4 +10,5 @@ public enum ErrorType
     Unauthorized = 5,
     Forbidden = 6,
     ServiceUnavailable = 7,
+    PaymentRequired = 8,
 }

@@ -13,8 +13,10 @@ public sealed record UpdateSubscriptionPlanCommand(
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.SubscriptionPlans];
 }
 
-public sealed class UpdateSubscriptionPlanCommandHandler(IApplicationDbContext dbContext)
-    : ICommandHandler<UpdateSubscriptionPlanCommand>
+public sealed class UpdateSubscriptionPlanCommandHandler(
+    IApplicationDbContext dbContext,
+    ISubscriptionStatusChangeNotifier statusChangeNotifier
+) : ICommandHandler<UpdateSubscriptionPlanCommand>
 {
     public async Task<Result> Handle(UpdateSubscriptionPlanCommand request, CancellationToken cancellationToken)
     {
@@ -37,6 +39,21 @@ public sealed class UpdateSubscriptionPlanCommandHandler(IApplicationDbContext d
         plan.Update(trimmed, request.EnabledModules, request.PricePerSeat, request.DefaultProductLimit);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        // The plan definition itself changed (modules/price/limit) — every tenant currently bound to it has a
+        // cached SubscriptionStatusDto (up to 24h TTL) that now reflects the OLD plan. Editing a subscription's
+        // own record already re-notifies its one tenant (see UpdateSubscriptionCommand); a plan edit fans out to
+        // ALL tenants on it, or module/price changes wouldn't take effect until the cache's midnight TTL fallback.
+        var affectedTenantIds = await dbContext
+            .Subscriptions.Where(s => s.PlanId == plan.Id)
+            .Select(s => s.TenantId)
+            .ToListAsync(cancellationToken);
+
+        // Fan out concurrently: each notification only invalidates that tenant's cached subscription status
+        // (best-effort, never throws, touches no DbContext), so there is no shared state or ordering constraint
+        // forcing them to run one after another — WhenAll collapses N cache round-trips into one wall-clock wait.
+        await Task.WhenAll(affectedTenantIds.Select(statusChangeNotifier.NotifyChangedAsync));
+
         return Result.Success();
     }
 }

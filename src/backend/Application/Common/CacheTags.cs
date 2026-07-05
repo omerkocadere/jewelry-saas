@@ -47,9 +47,6 @@ public static class CacheTags
     /// <summary>AI Studio scene tile catalog cache (global — seed + SuperAdmin-managed).</summary>
     public const string AiStudioScenes = "ai-studio-scenes";
 
-    /// <summary>Inventory stock (RFID/QR scan) caches — tenant-scoped.</summary>
-    public const string InventoryStocks = "inventory-stocks";
-
     /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped pipeline).</summary>
     public const string SubscriptionStatus = "subscription-status";
 

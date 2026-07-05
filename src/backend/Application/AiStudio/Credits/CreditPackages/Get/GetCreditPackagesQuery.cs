@@ -10,8 +10,8 @@ public sealed record GetCreditPackagesQuery(bool ActiveOnly = false)
     : IQuery<IReadOnlyList<CreditPackageDto>>,
         ICacheableQuery
 {
-    public string CacheKey => $"{nameof(GetCreditPackagesQuery)}:{ActiveOnly}";
-    public IReadOnlyCollection<string> Tags => [CacheTags.CreditPackages];
+    string ICacheableQuery.CacheKey => $"{nameof(GetCreditPackagesQuery)}:{ActiveOnly}";
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.CreditPackages];
 }
 
 internal sealed class GetCreditPackagesQueryHandler(IApplicationDbContext dbContext)

@@ -14,13 +14,13 @@ public sealed record GetSceneFamiliesQuery(bool ActiveOnly = false, string Langu
     : IQuery<IReadOnlyList<SceneFamilyDto>>,
         ICacheableQuery
 {
-    public string CacheKey => $"{nameof(GetSceneFamiliesQuery)}:{ActiveOnly}:{Language}";
+    string ICacheableQuery.CacheKey => $"{nameof(GetSceneFamiliesQuery)}:{ActiveOnly}:{Language}";
 
     // Each cached DTO carries a CloudFront *signed* ThumbnailUrl valid only until the next UTC midnight
     // (mirrors CloudFrontSigningService.DailyExpiry). Bind the cache lifetime to that same boundary so an
     // entry can never outlive its URL and serve an already-expired (403) link — rebuilt on the first request
     // after midnight. This is the one subtlety of caching a projection that embeds a time-limited signed URL.
-    public TimeSpan? Expiration
+    TimeSpan? ICacheableQuery.Expiration
     {
         get
         {
@@ -38,7 +38,7 @@ public sealed record GetSceneFamiliesQuery(bool ActiveOnly = false, string Langu
         }
     }
 
-    public IReadOnlyCollection<string> Tags => [CacheTags.AiStudioScenes];
+    IReadOnlyCollection<string>? ICacheableQuery.Tags => [CacheTags.AiStudioScenes];
 }
 
 internal sealed class GetSceneFamiliesQueryHandler(

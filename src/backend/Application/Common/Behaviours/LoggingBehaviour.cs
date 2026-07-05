@@ -57,7 +57,7 @@ public sealed partial class LoggingBehaviour<TRequest, TResponse>(
                 );
                 break;
             default:
-                // Problem, NotFound, Conflict, Unauthorized — expected domain outcomes
+                // Problem, NotFound, Conflict, Unauthorized, PaymentRequired — expected domain outcomes
                 LogCompletedRequestWithInformation(
                     logger,
                     requestName,

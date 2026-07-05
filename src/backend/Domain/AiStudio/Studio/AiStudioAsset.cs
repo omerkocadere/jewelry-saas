@@ -34,17 +34,17 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// Re-used verbatim when this asset is picked as a style reference ("generate in this style").</summary>
     public string ComposedPrompt { get; set; } = string.Empty;
 
-    /// <summary>The structured scene "mood" the variety engine produced for THIS variation — surface tone, light
-    /// direction, depth of field, colour palette and effect accent — as a small JSON blob (see <c>RenderRecipe</c>).
-    /// Empty until the composer fills it. Structural axes (preset, channel) are NOT duplicated here — they already
-    /// live in their own columns (<see cref="PresetKeySnapshot"/>, <see cref="Channel"/>). Re-applied — not the flat
-    /// prompt — when this asset is chosen as a style reference ("generate in this style"), so the mood transfers
-    /// reliably onto a different product while the new job keeps control of preset, channel, framing and season.</summary>
+    /// <summary>The structured recipe the composer produced for THIS variation — scene key, placement, lighting,
+    /// palette, props and the jeweler's free-text direction — as a small JSON blob (see <c>RenderRecipe</c>).
+    /// Empty until the composer fills it. Channel and role are NOT duplicated here — they live in their own
+    /// columns. Re-applied — not the flat prompt — when this asset is chosen as a style reference ("generate in
+    /// this style"), so the full look (including the user direction) transfers onto a different product while
+    /// the new job keeps channel/role control.</summary>
     public string RecipeJson { get; set; } = string.Empty;
 
-    /// <summary>Snapshot of the preset Key this variation was rendered with (preset may be renamed/deactivated
+    /// <summary>Snapshot of the scene Key this variation was rendered with (the tile may be renamed/deactivated
     /// later; the snapshot keeps the library row self-describing).</summary>
-    public string PresetKeySnapshot { get; set; } = string.Empty;
+    public string SceneKeySnapshot { get; set; } = string.Empty;
 
     /// <summary>Channel this variation was produced for (drives its aspect ratio / tier).</summary>
     public AiStudioChannel Channel { get; set; }
@@ -52,11 +52,10 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Quality tier used (implied by <see cref="Channel"/>); recorded for audit/cost analysis.</summary>
     public AiImageTier Tier { get; set; }
 
-    /// <summary>The concrete camera framing this variation was rendered at (Hero / FlatLay / Macro / Floating) —
-    /// recorded for audit/display ("which shot is this image"). <c>null</c> for legacy rows produced before framing
-    /// was captured. Structural metadata only: deliberately NOT part of <see cref="RecipeJson"/>, which stays
-    /// mood-only so reproduction re-varies the framing per the new job rather than pinning it.</summary>
-    public JewelryFraming? Framing { get; set; }
+    /// <summary>The composition role this variation was rendered as (Main / Detail / Scale / Styled) — recorded
+    /// for audit/display ("what job does this image do"). Structural metadata only: deliberately NOT part of
+    /// <see cref="RecipeJson"/> — reproduction re-varies the role per the new job rather than pinning it.</summary>
+    public CompositionRole Role { get; set; }
 
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>

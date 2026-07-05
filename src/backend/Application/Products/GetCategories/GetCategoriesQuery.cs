@@ -18,8 +18,12 @@ internal sealed class GetCategoriesQueryHandler(IApplicationDbContext context, I
 {
     public async Task<Result<List<CategoryDto>>> Handle(GetCategoriesQuery request, CancellationToken cancellationToken)
     {
+        // ThenBy(Code) is a stable tiebreaker: DisplayOrder is not unique (defaults to 0), so ordering by it
+        // alone would return categories with equal DisplayOrder in a database-nondeterministic order that can
+        // reshuffle between requests. Code is unique, so it pins a deterministic order within each display group.
         var categories = await context
-            .Categories.OrderBy(s => s.Name)
+            .Categories.OrderBy(s => s.DisplayOrder)
+            .ThenBy(s => s.Code)
             .ProjectToListAsync<CategoryDto>(cancellationToken);
 
         // Localize Name and Description using Accept-Language-aware resource lookup.

@@ -32,14 +32,23 @@ public sealed class AiStudioCredits : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // ===== Store-management roles (TenantAdmin + StockOfficer) or SuperAdmin =====
+        // Balance must be readable by everyone who can render: the whole /api/ai-studio group runs under
+        // CanManageStorePolicy, and the create page shows the wallet next to the cost preview — a narrower
+        // policy here would 403 a StockOfficer and break the page. The handler pins non-SuperAdmins to their
+        // own tenant, so the wider role set can never read a foreign wallet.
+        var storeManagers = groupBuilder
+            .MapGroup(string.Empty)
+            .RequireAuthorization(SecurityExtensions.CanManageStoreOrSuperAdminPolicy);
+
+        storeManagers.MapGet(GetBalance, "balance/{tenantId:int}").Produces<CreditBalanceDto>(StatusCodes.Status200OK);
+
         // ===== TenantAdmin or SuperAdmin =====
         var tenantOrAdmin = groupBuilder
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.TenantAdminOrSuperAdminPolicy);
 
-        // Wallet views — tenant's own balance, or any tenant for SuperAdmin
-        tenantOrAdmin.MapGet(GetBalance, "balance/{tenantId:int}").Produces<CreditBalanceDto>(StatusCodes.Status200OK);
-
+        // Transaction history is an admin/billing concern — the create flow never needs it.
         tenantOrAdmin
             .MapGet(GetLedger, "ledger")
             .Produces<PaginatedList<CreditTransactionDto>>(StatusCodes.Status200OK);

@@ -14,14 +14,13 @@ namespace KuyumSmart.Application.InventoryStocks.RegisterQrScanItem;
 /// Participant must exist (created at session-join time) — counters are updated atomically.
 /// Publishes a real-time SSE event on success.
 /// </summary>
+/// <remarks>No <c>ICacheInvalidating</c>: scan reads are live (uncached) and pushed over SSE, so registering
+/// an item has no cached read to invalidate — the SSE event updates open sessions in real time.</remarks>
 public sealed record RegisterQrScanItemCommand(
     [property: JsonIgnore] int InventoryStockId = 0,
     string Code = "",
     QrScanCodeType CodeType = default
-) : ICommand, ITenantScoped, ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
-}
+) : ICommand, ITenantScoped;
 
 internal sealed class RegisterQrScanItemCommandHandler(
     IApplicationDbContext dbContext,
