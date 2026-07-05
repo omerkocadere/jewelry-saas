@@ -4,10 +4,14 @@ using KuyumSmart.Application.AiStudio.Studio.Common;
 using KuyumSmart.Application.AiStudio.Studio.Create;
 using KuyumSmart.Application.AiStudio.Studio.Delete;
 using KuyumSmart.Application.AiStudio.Studio.Download;
+using KuyumSmart.Application.AiStudio.Studio.Edit;
 using KuyumSmart.Application.AiStudio.Studio.Favorite;
+using KuyumSmart.Application.AiStudio.Studio.GetAsset;
 using KuyumSmart.Application.AiStudio.Studio.GetJob;
 using KuyumSmart.Application.AiStudio.Studio.Library;
 using KuyumSmart.Application.AiStudio.Studio.Link;
+using KuyumSmart.Application.AiStudio.Studio.Upscale;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -22,21 +26,46 @@ public sealed class AiStudio : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // Store-management roles (TenantAdmin + StockOfficer) share the whole group. StockOfficer is
-        // additionally confined to its own store inside LinkAssetToProduct — the only operation with a
-        // store dimension; jobs/library are tenant-scoped, so the remaining endpoints need no store check.
+        // Most of the group is only tenant-scoped (jobs/library act on the caller's own tenant). The two
+        // operations that reach into a specific store — LinkAssetToProduct and the product-path create
+        // (jobs/from-product, which copies an existing product image) — additionally confine a StockOfficer to
+        // their own store inside their handlers; that's the only per-store gate the group needs.
         var group = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
 
         group
             .MapPost(CreateJob, "jobs")
             .Produces<int>(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict) // insufficient credit balance
-            // [FromForm] endpoints get antiforgery metadata by default in .NET 8+. We rely on
-            // SameSite=Lax + CORS for CSRF protection (see COOKIE-AUTH-MIGRATION.md).
-            .DisableAntiforgery();
+            .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status404NotFound) // scene (or recipe-reuse source asset) not found
+            .ProducesProblem(StatusCodes.Status409Conflict) // scene deactivated since the picker loaded
+            .DisableAntiforgery(); // [FromForm]/IFormFile endpoints require this — see backend.md
 
-        // Static channel catalog (aspect/tier/credit cost) for the create-flow picker. Read-only, but still scoped to
-        // the group's store-management roles (TenantAdmin + StockOfficer) — AI Studio is not exposed to StoreStaff.
+        // Product path ("üründen üret"): same render, source is an existing product gallery image copied
+        // server-side — a plain JSON call, no multipart re-upload.
+        group
+            .MapPost(CreateJobFromProduct, "jobs/from-product")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status404NotFound) // product image (or recipe-reuse source asset) not found
+            .ProducesProblem(StatusCodes.Status409Conflict); // scene deactivated since the picker loaded
+
+        // Iterate-edit ("Düzenle"): one finished asset + one instruction → a single edited variation, costing
+        // one variation's credits on the asset's own (inherited) channel.
+        group
+            .MapPost(CreateEditJob, "jobs/edit")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound) // source asset not found
+            .ProducesProblem(StatusCodes.Status402PaymentRequired); // insufficient credit balance
+
+        // Print/4K ("4K Baskı"): one finished asset → the same image pixel-upscaled to a print-grade master.
+        // Flat 1-credit cost; never a regeneration.
+        group
+            .MapPost(CreateUpscaleJob, "jobs/upscale")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound) // source asset not found
+            .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credits
+            .ProducesProblem(StatusCodes.Status409Conflict); // already a 4K master
+
         group.MapGet(GetChannels, "channels").Produces<IReadOnlyList<AiStudioChannelDto>>(StatusCodes.Status200OK);
 
         group
@@ -47,13 +76,17 @@ public sealed class AiStudio : IEndpointGroup
         // ===== Library (S4): browse / export / delete rendered variations =====
         group.MapGet(GetLibrary, "library").Produces<PaginatedList<AiStudioLibraryItemDto>>(StatusCodes.Status200OK);
 
+        // Single-asset summary (signed URL + channel): lets the iterate-edit page survive a hard refresh via
+        // ?editFrom=id.
+        group
+            .MapGet(GetAsset, "assets/{id:int}")
+            .Produces<AiStudioAssetDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group
             .MapGet(DownloadAsset, "assets/{id:int}/download")
-            // TResponse=Stream makes .NET 10 emit an OpenAPI `type: string, format: binary` response schema, which
-            // NSwag turns into an Observable<FileResponse> (real Blob). A plain .Produces(contentType:) emits no
-            // schema, so NSwag generates Observable<void> and discards the bytes. Mirror of the IFormFile→binary
-            // handling on the upload side (OpenApiExtensions.MapFormFileToBinary). Schema-only: the handler still
-            // returns Results.File over the same Stream.
+            // TResponse=Stream makes NSwag generate Observable<FileResponse> (real Blob) instead of discarding
+            // the bytes — mirror of the IFormFile→binary handling on the upload side.
             .Produces<Stream>(StatusCodes.Status200OK, contentType: "image/webp")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -69,7 +102,7 @@ public sealed class AiStudio : IEndpointGroup
 
         group
             .MapPost(LinkAssetToProduct, "assets/{id:int}/link")
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<IReadOnlyList<ProductImageDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound) // asset or product not found
             .ProducesProblem(StatusCodes.Status409Conflict); // product image limit reached
     }
@@ -77,44 +110,88 @@ public sealed class AiStudio : IEndpointGroup
     [EndpointSummary("Queue an AI Studio render job from an uploaded source image")]
     private static async Task<IResult> CreateJob(
         IFormFile file,
-        int variationCount,
-        int presetId,
-        AiStudioChannel channel,
+        [AsParameters] CreateAiStudioJobRequest request,
         IMediator mediator,
-        CancellationToken cancellationToken,
-        // Advanced-flow extras: optional, defaulted so the one-click flow can omit them entirely. Bound from the
-        // query string. (Defaulted params must follow the non-defaulted service params above.)
-        AiStudioShotType shotType = AiStudioShotType.Auto,
-        string? userDirection = null,
-        SeasonalTheme? seasonalTheme = null,
-        // Recipe-reuse: reproduce this library asset's style on the uploaded product. When set, presetId is
-        // ignored (the preset is derived from the source asset) — callers may pass 0.
-        int? sourceRecipeAssetId = null
+        CancellationToken cancellationToken
     )
     {
-        // `file` binds from the multipart body; all scalars (variationCount/presetId/channel + advanced extras)
-        // bind from the query string. IFormFile is kept as the lone body parameter (not a [FromForm] record) so
-        // NSwag emits a proper FileParameter type rather than a complex form model in the generated OpenAPI schema.
-        // Hand the handler IFormFile's own buffered stream directly — do NOT copy it into a MemoryStream.
-        // Model binding already buffers the upload (in memory under 64 KB, else spooled to a temp file on
-        // disk), so OpenReadStream is seekable, which is all the validation/decode path needs. Copying it
-        // into a MemoryStream would force the entire file onto the managed heap (Large Object Heap for any
-        // real image), adding GC pressure and a documented DoS risk for no benefit: the handler consumes the
-        // stream inline (uploads to S3 before returning) — the background processor only ever gets a job id,
-        // never this stream — so there is no request-lifetime decoupling to justify the copy.
+        // IFormFile stays a standalone parameter, not a Command property — NSwag can't generate a working
+        // multipart client for a file nested inside a bound record (same limitation as CreateProductCommand.Images).
+        // Model binding already buffers the upload, so OpenReadStream is seekable without an extra copy.
         using var source = file.OpenReadStream();
 
-        // Strip any path components from the client-supplied filename to prevent path traversal attacks.
-        var safeFileName = Path.GetFileName(file.FileName);
-        var command = new CreateAiStudioJobCommand(source, safeFileName, variationCount, presetId, channel)
-        {
-            ShotType = shotType,
-            UserDirection = userDirection,
-            SeasonalTheme = seasonalTheme,
-            SourceRecipeAssetId = sourceRecipeAssetId,
-        };
+        var command = new CreateAiStudioJobCommand(
+            Source: source,
+            VariationCount: request.VariationCount,
+            SceneFamilyId: request.SceneFamilyId,
+            Channel: request.Channel,
+            LightMode: request.LightMode,
+            JewelryType: request.JewelryType,
+            PinnedRole: request.PinnedRole,
+            Mode: request.Mode,
+            UserDirection: request.UserDirection,
+            SourceRecipeAssetId: request.SourceRecipeAssetId
+        );
         var result = await mediator.Send(command, cancellationToken);
-        return result.Match(id => Results.Created($"/api/ai-studio/jobs/{id}", id), CustomResults.Problem);
+        return result.Match(CreatedJob, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Queue an AI Studio render job from an existing product image (no re-upload)")]
+    private static async Task<IResult> CreateJobFromProduct(
+        CreateAiStudioJobFromProductRequest request,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        // Kept as its own type rather than binding CreateAiStudioJobCommand directly: Command.Source is a
+        // Stream, which has no JSON representation and would leak a bogus empty interface into the wire contract.
+        var command = new CreateAiStudioJobCommand(
+            Source: null,
+            VariationCount: request.VariationCount,
+            SceneFamilyId: request.SceneFamilyId,
+            Channel: request.Channel,
+            LightMode: request.LightMode,
+            JewelryType: request.JewelryType,
+            PinnedRole: request.PinnedRole,
+            Mode: request.Mode,
+            UserDirection: request.UserDirection,
+            SourceRecipeAssetId: request.SourceRecipeAssetId,
+            SourceProductImageId: request.ProductImageId
+        );
+        var result = await mediator.Send(command, cancellationToken);
+        return result.Match(CreatedJob, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Queue an iterate-edit job: one instructed change on a finished variation")]
+    private static async Task<IResult> CreateEditJob(
+        CreateAiStudioEditJobCommand command,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(command, cancellationToken);
+        return result.Match(CreatedJob, CustomResults.Problem);
+    }
+
+    [EndpointSummary("Queue a Print/4K upscale job: the same image pixel-upscaled to a print-grade master")]
+    private static async Task<IResult> CreateUpscaleJob(
+        CreateAiStudioUpscaleJobCommand command,
+        IMediator mediator,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await mediator.Send(command, cancellationToken);
+        return result.Match(CreatedJob, CustomResults.Problem);
+    }
+
+    /// <summary>Shared 201 response — Render/product-path/Edit/Upscale all poll the same "jobs/{id}" resource.</summary>
+    private static IResult CreatedJob(int id) => Results.Created($"/api/ai-studio/jobs/{id}", id);
+
+    [EndpointSummary("Get one library asset's display summary (signed URL + channel)")]
+    private static async Task<IResult> GetAsset(int id, IMediator mediator, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetAiStudioAssetQuery(id), cancellationToken);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     [EndpointSummary("Get an AI Studio render job's status and variation URLs")]
@@ -151,8 +228,6 @@ public sealed class AiStudio : IEndpointGroup
     )
     {
         var result = await mediator.Send(new DownloadAiStudioAssetQuery(id, format), cancellationToken);
-        // Stream the file straight from the (seekable) source stream. Results.File takes ownership and disposes
-        // it after writing; enableRangeProcessing lets clients resume/seek since the stream supports it.
         return result.Match(
             file => Results.File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: true),
             CustomResults.Problem
@@ -183,10 +258,57 @@ public sealed class AiStudio : IEndpointGroup
         int id,
         int productId,
         IMediator mediator,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        // Optional "replace" placement: the new image takes over this gallery slot instead of appending.
+        int? replaceProductImageId = null
     )
     {
-        var result = await mediator.Send(new LinkAiStudioAssetToProductCommand(id, productId), cancellationToken);
-        return result.Match(Results.NoContent, CustomResults.Problem);
+        var result = await mediator.Send(
+            new LinkAiStudioAssetToProductCommand(id, productId, replaceProductImageId),
+            cancellationToken
+        );
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 }
+
+/// <summary>
+/// Query-string parameters for <see cref="AiStudio.CreateJob"/>, bound via <c>[AsParameters]</c> (same flattening
+/// <see cref="GetAiStudioLibraryQuery"/> uses). Separate from <see cref="CreateAiStudioJobCommand"/> because the
+/// file must stay a standalone <c>IFormFile</c> endpoint parameter — see that endpoint's comment.
+/// </summary>
+public sealed record CreateAiStudioJobRequest(
+    int VariationCount,
+    int SceneFamilyId,
+    AiStudioChannel Channel,
+    // Optional creative levers are nullable and ride straight through to the command — an omitted one stays
+    // null and the handler resolves the single canonical default (CreateAiStudioJobCommand.Default*). This
+    // mirrors CreateAiStudioJobFromProductRequest exactly, so both create endpoints share one shape and the
+    // defaults live in exactly one place (the handler) rather than being duplicated per request.
+    LightMode? LightMode = null,
+    JewelryType? JewelryType = null,
+    CompositionRole? PinnedRole = null,
+    VariationMode? Mode = null,
+    string? UserDirection = null,
+    // Recipe-reuse: reproduces this asset's style; SceneFamilyId is ignored when set (callers may pass 0).
+    int? SourceRecipeAssetId = null
+);
+
+/// <summary>
+/// JSON body of the product-path create endpoint ("üründen üret") — same creative levers as the upload endpoint.
+/// Kept separate from <see cref="CreateAiStudioJobCommand"/>: <c>Command.Source</c> is a <c>Stream</c>, which has
+/// no JSON representation, and a non-nullable enum property is always emitted as required in a JSON schema
+/// regardless of its C# default — neither works for a JSON body, so the levers here stay nullable and ride
+/// straight through to the command (see <see cref="AiStudio.CreateJobFromProduct"/>).
+/// </summary>
+public sealed record CreateAiStudioJobFromProductRequest(
+    int ProductImageId,
+    int VariationCount,
+    int SceneFamilyId,
+    AiStudioChannel Channel,
+    LightMode? LightMode = null,
+    JewelryType? JewelryType = null,
+    CompositionRole? PinnedRole = null,
+    VariationMode? Mode = null,
+    string? UserDirection = null,
+    int? SourceRecipeAssetId = null
+);

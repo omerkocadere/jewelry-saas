@@ -51,7 +51,7 @@ public class InventoryStockProductSnapshot
     /// when the product was moved into (or activated in) the scanned store <em>after</em>
     /// <c>RFID_GetProductSnapshot</c> ran but <em>before</em> <c>RFID_InsInventoryStock</c> closed
     /// the session. The scan window is typically short, so the probability is low and the impact
-    /// is accepted as a known trade-off. See <c>docs/RFID-INVENTORY-SCAN.md</c>.
+    /// is accepted as a known trade-off. See <c>docs/INVENTORY-SCAN.md</c>.
     /// </para>
     /// </summary>
     public ProductState State { get; set; }

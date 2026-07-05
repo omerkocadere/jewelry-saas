@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.AiStudio.Studio.Scenes.UploadThumbnail;
 /// </summary>
 public sealed record UploadSceneFamilyThumbnailCommand(int Id, Stream Content) : ICommand<string>, ICacheInvalidating
 {
-    public IReadOnlyCollection<string> InvalidationTags => [CacheTags.AiStudioScenes];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioScenes];
 }
 
 internal sealed class UploadSceneFamilyThumbnailCommandHandler(

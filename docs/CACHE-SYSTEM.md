@@ -31,31 +31,41 @@ For any request that implements `ITenantScoped`, both behaviours auto-prefix the
 
 All tags live in `Application/Common/CacheTags.cs`.
 
-| Tag constant             | Value                        | Scope                                                                                  |
+Order below mirrors `CacheTags.cs`. **12 tags.**
+
+| Tag constant             | Value                        | Scope / notes                                                                          |
 | ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------- |
 | `All`                    | `"all"`                      | Global — every cached entry receives this; use to clear the entire cache               |
-| `Categories`             | `"categories"`               | Global, language-aware key                                                             |
-| `Dashboard`              | `"dashboard"`                | Global, SuperAdmin only, 5-min TTL (TTL-bounded staleness, no write-side invalidation) |
-| `InventoryStocks`        | `"inventory-stocks"`         | Tenant-scoped — inventory scan list, scan report, active QR scans                      |
-| `LabelDefaults`          | `"label-defaults"`           | Tenant-scoped                                                                          |
+| `Categories`             | `"categories"`               | Global, language-aware key; **reader-only** (TTL, no write-side invalidation)          |
 | `Stores`                 | `"stores"`                   | Tenant-scoped                                                                          |
 | `TenantCategorySettings` | `"tenant-category-settings"` | Tenant-scoped                                                                          |
 | `TenantReport`           | `"tenant-report"`            | Tenant-scoped                                                                          |
-| `Tenants`                | `"tenants"`                  | Global, SuperAdmin autocomplete                                                        |
+| `Tenants`                | `"tenants"`                  | Global, SuperAdmin autocomplete (**manual** cache — see below)                          |
+| `Dashboard`              | `"dashboard"`                | Global, SuperAdmin only, 5-min TTL; **reader-only** (no write-side invalidation)        |
+| `TenantSettings`         | `"tenant-settings"`          | Tenant-scoped — currency, label defaults, allow-public-products                        |
+| `SubscriptionPlans`      | `"subscription-plans"`       | Global — subscription plan catalog                                                     |
+| `CreditPackages`         | `"credit-packages"`          | Global, SuperAdmin-managed; **reader-only** (no mutation command yet — TTL only)        |
+| `AiStudioScenes`         | `"ai-studio-scenes"`         | Global — AI Studio scene tile catalog (seed + SuperAdmin CRUD)                          |
+| `SubscriptionStatus`     | `"subscription-status"`      | Per-tenant key, **manual** cache outside the pipeline — see below                       |
 
 ---
 
 ## Cached Queries
 
-| Query                            | Tag(s)                   | Scope  | TTL       | Notes                                                        |
-| -------------------------------- | ------------------------ | ------ | --------- | ------------------------------------------------------------ |
-| `GetTenantReportQuery`           | `TenantReport`           | Tenant | 30 min    | Key varies by optional `StoreId` param                       |
-| `GetDashboardStatisticsQuery`    | `Dashboard`              | Global | **5 min** | SuperAdmin only; TTL-only freshness, no command invalidation |
-| `GetStoresQuery`                 | `Stores`                 | Tenant | 30 min    |                                                              |
-| `GetCategoriesQuery`             | `Categories`             | Global | 30 min    | Key includes 2-letter UI language code                       |
-| `GetTenantCategorySettingsQuery` | `TenantCategorySettings` | Tenant | 30 min    |                                                              |
-| `GetTenantLabelDefaultsQuery`    | `LabelDefaults`          | Tenant | 30 min    |                                                              |
-| `SearchTenantsQuery`             | `Tenants`                | Global | 30 min    | Manual pattern — see below                                   |
+**9 pipeline (`ICacheableQuery`) queries + 2 manual caches** (`SearchTenantsQuery`, and `CachedSubscriptionStatusService` — a service, not a query; see Manual patterns below).
+
+| Query                          | Tag(s)                   | Scope  | TTL            | Notes                                                        |
+| ------------------------------ | ------------------------ | ------ | -------------- | ------------------------------------------------------------ |
+| `GetTenantReportQuery`         | `TenantReport`           | Tenant | 30 min         | Key varies by optional `StoreId` param                       |
+| `GetStoresQuery`               | `Stores`                 | Tenant | 30 min         |                                                              |
+| `GetTenantSettingsQuery`       | `TenantSettings`         | Tenant | 30 min         | Currency + label defaults + allow-public flag                |
+| `GetTenantCategorySettings`    | `TenantCategorySettings` | Tenant | 30 min         |                                                              |
+| `GetCategoriesQuery`           | `Categories`             | Global | 30 min         | Key includes 2-letter UI language; reader-only               |
+| `GetDashboardStatisticsQuery`  | `Dashboard`              | Global | **5 min**      | SuperAdmin only; TTL-only, no command invalidation           |
+| `GetAllSubscriptionPlansQuery` | `SubscriptionPlans`      | Global | **1 h**        | Key = `active`/`all`                                         |
+| `GetCreditPackagesQuery`       | `CreditPackages`         | Global | 30 min         | Key includes `ActiveOnly`; reader-only (no mutation cmd yet) |
+| `GetSceneFamiliesQuery`        | `AiStudioScenes`         | Global | **≤ midnight** | Key = `ActiveOnly:Language`; TTL bound to signed-URL expiry  |
+| `SearchTenantsQuery`           | `Tenants`                | Global | 30 min         | **Manual** pattern — see below                               |
 
 ---
 
@@ -65,20 +75,27 @@ When writing a new command, pick the tags for all queries whose cached data woul
 
 ### Entity → tag mapping
 
-| Entity mutated                                                                                                               | Tags to invalidate       |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Product (state, metadata, purity)                                                                                            | `TenantReport`           |
-| Store (create, rename, delete)                                                                                               | `Stores`, `TenantReport` |
-| Category _(no mutation commands currently)_                                                                                  | `Categories`             |
-| Tenant (metadata)                                                                                                            | `Tenants`                |
-| Tenant label defaults                                                                                                        | `LabelDefaults`          |
-| Tenant category settings                                                                                                     | `TenantCategorySettings` |
-| InventoryStock (QR scan lifecycle: Start/Join/RegisterItem/Finalize/Cancel; also `QrScanAutoCancelService` background sweep) | `InventoryStocks`        |
-| TransferRequest (approve, reject)                                                                                             | `TenantReport`           |
+| Entity / action mutated                                                                         | Tags to invalidate       |
+| ----------------------------------------------------------------------------------------------- | ------------------------ |
+| Product (create, update, delete, mark sold/available, bulk move/delete)                         | `TenantReport`           |
+| Store (create, rename, delete)                                                                  | `Stores`, `TenantReport` |
+| Category _(no mutation commands currently)_                                                     | `Categories`             |
+| Tenant metadata (update, delete)                                                                | `Tenants`                |
+| Tenant settings (currency, label defaults, allow-public products)                               | `TenantSettings`         |
+| Tenant category settings (update, remove)                                                       | `TenantCategorySettings` |
+| Subscription plan (create, update, set-active)                                                  | `SubscriptionPlans`      |
+| AI Studio scene tile (create, update, set-active, upload/remove thumbnail)                      | `AiStudioScenes`         |
+| AI Studio asset → product link (`LinkAiStudioAssetToProduct`)                                    | `TenantReport`           |
+| InventoryStock scan **close** (`FinalizeQrScan`) — Found/Missing/Surplus counts feed the report | `TenantReport`           |
+| TransferRequest (approve/reject, cancel)                                                         | `TenantReport`           |
 
 **Why `TenantReport` on store mutations?** The report caches `StoreDistribution` (names, product counts) and a `TotalStores` count — both are stale after any store write.
 
 **Why `Dashboard` is not in the table:** Dashboard uses a 5-min TTL as its freshness bound. Coupling every product/store/tenant mutation to a SuperAdmin-only global tag would add noise across all tenant pipelines. Staleness is by design.
+
+**Reader-only tags:** `Categories`, `Dashboard`, and `CreditPackages` are cached but have **no** write-side invalidation — their data is seed/config or a periodic snapshot, so TTL expiry is the only refresh. If a mutation command is ever added for any of them (e.g. a credit-package admin screen), it must invalidate the matching tag, or edits stay stale until the TTL lapses.
+
+**Why the other QR scan commands invalidate nothing:** `StartQrScan`, `JoinQrScan`, `RegisterQrScanItem`, and `CancelQrScan` mutate a _live_ scan session, which nothing caches — scan reads (`GetQrScanLiveQuery` et al.) go straight to the DB and push updates over SSE. Only closing a scan (`FinalizeQrScan`) produces report-affecting counts, so it alone invalidates `TenantReport`. (There is intentionally no `InventoryStocks` cache tag: a live, real-time-updated session is a poor caching candidate.)
 
 ### Standard pattern (`ICacheInvalidating`)
 
@@ -110,6 +127,10 @@ This query does not implement `ICacheableQuery`. Instead it injects `ICacheServi
 
 > **Trap:** Any future `CreateTenantCommand` **must** implement `ICacheInvalidating` with `[CacheTags.Tenants]`. Without it, new tenants will be invisible in autocomplete until the cache expires.
 
+### Manual pattern (`SubscriptionStatus`)
+
+Subscription status is cached by `CachedSubscriptionStatusService` (Infrastructure), **not** through the MediatR pipeline — it is a plain `ISubscriptionStatusService`, called directly by `ModuleGateBehaviour` and `SubscriptionStatusMiddleware`, never via `mediator.Send` (so it can never be an `ICacheableQuery`). It uses `HybridCache` with a per-tenant key `subscription:status:{tenantId}` and a **dynamic TTL bound to the next UTC midnight** (capped at 24 h), because status transitions (Active → Overdue → Suspended) happen at date boundaries and must be picked up without an event. Invalidation is event-driven via `InvalidateCacheAsync(tenantId)` on payment/plan changes; a plan edit (`UpdateSubscriptionPlanCommand`) fans the notification out to every tenant bound to that plan. The `SubscriptionStatus` (+ `All`) tags are attached so a SuperAdmin bulk clear also drops it.
+
 ---
 
 ## Adding a New Cacheable Query
@@ -138,4 +159,4 @@ This query does not implement `ICacheableQuery`. Instead it injects `ICacheServi
 
 ---
 
-_Last updated: April 2026_
+_Last updated: July 2026_

@@ -111,6 +111,12 @@
   "Category.BLZ.Name": "Bracelet",
   "Category.KPE.Name": "Earring",
   "Category.SET.Name": "Set",
+  "Category.ZNC.Name": "Chain",
+  "Category.KLP.Name": "Cuff Bracelet",
+  "Category.ALY.Name": "Wedding Ring",
+  "Category.PRL.Name": "Diamond",
+  "Category.BLK.Name": "Wristband",
+  "Category.KLU.Name": "Pendant",
 
   "PropertyName.Id": "ID",
   "PropertyName.TenantId": "Tenant ID",

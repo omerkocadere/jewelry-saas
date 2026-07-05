@@ -8,10 +8,9 @@ namespace KuyumSmart.Application.InventoryStocks.JoinQrScan;
 /// Adds the current user as a participant in an open QR-scan session.
 /// Idempotent — re-joining is a no-op (returns success).
 /// </summary>
-public sealed record JoinQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped, ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
-}
+/// <remarks>No <c>ICacheInvalidating</c>: joining a live scan session changes no cached read (scan reads are
+/// uncached, live).</remarks>
+public sealed record JoinQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped;
 
 internal sealed class JoinQrScanCommandHandler(
     IApplicationDbContext dbContext,

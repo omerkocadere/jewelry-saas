@@ -13,7 +13,7 @@ public sealed record CreateSceneFamilyCommand(
     SceneContent Content
 ) : ICommand<int>, ICacheInvalidating
 {
-    public IReadOnlyCollection<string> InvalidationTags => [CacheTags.AiStudioScenes];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioScenes];
 }
 
 internal sealed class CreateSceneFamilyCommandHandler(IApplicationDbContext dbContext)

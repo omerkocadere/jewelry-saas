@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 3, 2026
+**Last Updated**: July 4, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -125,7 +125,7 @@ All business operations return `Result` or `Result<T>`. No exceptions for busine
 
 ### Core Entities
 
-**Error types**: `Failure`, `Validation`, `Problem`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`
+**Error types**: `Failure`, `Validation`, `Problem`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `ServiceUnavailable`, `PaymentRequired` (402 — quota/balance shortfalls like insufficient AI Studio credits; distinct from `Conflict`, which is for resource-state conflicts)
 
 Errors are defined as `static readonly` in `{Entity}Errors.cs`. `DeveloperMessage` is always in English (used as fallback by `ILocalizer`). User-facing localized messages live in `AppTranslations.{tr|en|de}.json` keyed by `Error.Code`.
 
@@ -247,21 +247,24 @@ Navigation: `Users`, `Stores`, `Subscription` (1:1), `Settings` (1:1 → `Tenant
 
 ### MediatR Pipeline Behaviors (Ordered)
 
-1. **UnhandledExceptionBehaviour** — Catches/logs unhandled exceptions, rethrows
-2. **LoggingBehaviour** — Logs request processing start/completion
-3. **ValidationBehaviour** — FluentValidation; returns `ValidationError` on failure
-4. **TenantValidationBehaviour** — Ensures `ITenantScoped` requests have valid TenantId
+1. **LoggingBehaviour** — Logs request processing start/completion
+2. **ValidationBehaviour** — FluentValidation; returns `ValidationError` on failure
+3. **TenantValidationBehaviour** — Ensures `ITenantScoped` requests have valid TenantId
+4. **ModuleGateBehaviour** — Blocks `IRequiresModule` requests if the tenant's plan lacks the required `TenantModules` flag (reads the cached subscription status, no extra DB hit)
 5. **PerformanceBehaviour** — Logs warning if request exceeds 500ms
 6. **CachingBehaviour** — Stampede-safe query caching with tenant isolation
 7. **CacheInvalidationBehaviour** — Invalidates cache tags after successful commands
 
+Unhandled exceptions are caught by `GlobalExceptionHandler` (`Api/Common/`, ASP.NET Core `IExceptionHandler`), not a MediatR pipeline behavior.
+
 ### Cross-Cutting Interfaces
 
-| Interface            | Purpose                                                         |
-| -------------------- | --------------------------------------------------------------- |
-| `ICacheableQuery`    | Marks queries for caching (provides CacheKey, Tags, Expiration) |
-| `ICacheInvalidating` | Marks commands that invalidate cache tags                       |
-| `ITenantScoped`      | Auto-validates tenant context in pipeline                       |
+| Interface            | Purpose                                                                 |
+| -------------------- | ------------------------------------------------------------------------ |
+| `ICacheableQuery`    | Marks queries for caching (provides CacheKey, Tags, Expiration)         |
+| `ICacheInvalidating` | Marks commands that invalidate cache tags                               |
+| `ITenantScoped`      | Auto-validates tenant context in pipeline                                |
+| `IRequiresModule`    | Gates a command/query behind a `TenantModules` flag (`ModuleGateBehaviour`) |
 
 ### Multi-Step Atomic Writes
 
@@ -286,6 +289,7 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 | `ScanProductQuery`        | `ProductDto`                       |
 | `GetDeletedProductsQuery` | `PaginatedList<DeletedProductDto>` |
 | `GetCategoriesQuery`      | `List<CategoryDto>`                |
+| `SearchProductsQuery`     | `List<ProductSearchDto>` (capped at 10, uncached — autocomplete for the AI Studio "link to product" picker) |
 
 #### Commands
 
@@ -313,6 +317,7 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 | `ProductSummaryDto` | List view (extends ProductBaseDto)   |
 | `DeletedProductDto` | Trash view                           |
 | `ProductImageDto`   | Image entry                          |
+| `ProductSearchDto`  | Autocomplete result (Id/Code/ProductName/ImageCount) |
 
 ### Key Application Interfaces
 
@@ -495,6 +500,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | POST   | `/trash/bulk-delete`  | TenantAdmin or SuperAdmin | `BulkDeleteResultDto`              |
 | POST   | `/trash/empty`        | TenantAdmin or SuperAdmin | `BulkDeleteResultDto`              |
 | GET    | `/categories`         | Required                  | `List<CategoryDto>`                |
+| GET    | `/search`             | Required                  | `List<ProductSearchDto>`           |
 | POST   | `/labels`             | TenantAdmin               | `byte[]` (PDF)                     |
 | POST   | `/labels/zpl`         | TenantAdmin               | `string` (ZPL)                     |
 | POST   | `/bulk/soft-delete`   | TenantAdmin               | `BulkDeleteResultDto`              |
@@ -848,7 +854,7 @@ AI Studio turns a single product photo into scene-tile-driven premium variations
 
 > **Full reference (entities, lifecycle, credit math, scene catalog, library/export, fal.ai provider, Hangfire orchestration, config): [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md).**
 
-**Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required.
+**Access model (two axes):** the `TenantModules.AiStudio` plan flag gates visibility/access — enforced automatically on every job-creation command via the `IRequiresModule` marker + `ModuleGateBehaviour` pipeline behavior (see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md)); a prepaid **credit balance** (1 credit = 1 variation) gates generation. Both are required. Failure responses are distinct: module not enabled → 403 `Forbidden`; insufficient credit → 402 `PaymentRequired`; a state conflict like re-upscaling an existing 4K master → 409 `Conflict`.
 
 **Domain (new entities, all under `Domain/AiStudio/`):** `CreditPackage` (catalog), `CreditLot` (`ITenantEntity`, balance source, rowversion, FIFO by expiry), `CreditTransaction` (`ITenantEntity`, immutable ledger), `AiStudioJob` (`ITenantEntity`, forward-only lifecycle), `AiStudioAsset` (`ITenantEntity`, rendered variation with per-variation provenance), `SceneFamily` (scene tile catalog: concrete scene sentence + per-scene prop/palette pools + compatible `LightMode`s + `SceneCategory` gallery shelf — a browse-only axis driving the picker's category tabs, never read by the composer).
 

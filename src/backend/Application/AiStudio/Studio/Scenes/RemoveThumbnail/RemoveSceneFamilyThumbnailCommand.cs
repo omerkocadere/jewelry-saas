@@ -7,11 +7,13 @@ namespace KuyumSmart.Application.AiStudio.Studio.Scenes.RemoveThumbnail;
 /// Idempotent — removing an already-bare tile succeeds. The grid falls back to its placeholder. SuperAdmin-only.</summary>
 public sealed record RemoveSceneFamilyThumbnailCommand(int Id) : ICommand, ICacheInvalidating
 {
-    public IReadOnlyCollection<string> InvalidationTags => [CacheTags.AiStudioScenes];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioScenes];
 }
 
-internal sealed class RemoveSceneFamilyThumbnailCommandHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
-    : ICommandHandler<RemoveSceneFamilyThumbnailCommand>
+internal sealed class RemoveSceneFamilyThumbnailCommandHandler(
+    IApplicationDbContext dbContext,
+    IAiStudioAssetService assets
+) : ICommandHandler<RemoveSceneFamilyThumbnailCommand>
 {
     public async Task<Result> Handle(RemoveSceneFamilyThumbnailCommand request, CancellationToken cancellationToken)
     {

@@ -103,7 +103,7 @@ BEGIN
     --    snapshot but whose tag is still physically present will be counted as Found
     --    even though it is digitally in another store at scan-close time.
     --    Scan sessions are typically seconds-to-minutes, so this window is small
-    --    and the impact is accepted as a known trade-off. See RFID-INVENTORY-SCAN.md.
+    --    and the impact is accepted as a known trade-off. See INVENTORY-SCAN.md.
     INSERT INTO dbo.InventoryStockProductSnapshots
         (InventoryStockId, ProductId, StoreId, StoreName, Kind,
          Code, CustomBarcode, ShortCode,

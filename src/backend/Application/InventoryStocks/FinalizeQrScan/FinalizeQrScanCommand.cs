@@ -10,8 +10,8 @@ namespace KuyumSmart.Application.InventoryStocks.FinalizeQrScan;
 /// </summary>
 public sealed record FinalizeQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.InventoryStocks, CacheTags.TenantReport];
+    // Closing a scan produces Found/Missing/Surplus counts that feed the tenant report — refresh that cache.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
 }
 
 internal sealed class FinalizeQrScanCommandHandler(

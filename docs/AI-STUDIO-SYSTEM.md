@@ -170,7 +170,7 @@ Kullanıcı "Üret"e bastığı andan görselin hazır olmasına kadar üç eşz
      1. Modül açık mı? (AiStudio flag)
      2. Sahne geçerli mi + ışık modu uyumlu mu? (recipe-reuse'da kaynaktan türetilir)
      3. ★ BAKİYE ÖN-KONTROL ★  maliyet = varyasyon × kanal_kredisi
-          bakiye < maliyet → 'InsufficientBalance' (iş başlamaz)
+          bakiye < maliyet → 'InsufficientBalance' (402, iş başlamaz)
           ❗ KREDİ DÜŞMEZ — sadece "yeter mi?" diye bakılır
      4. İşi 'AwaitingSource' kaydet → id al
      5. Görseli S3'e yükle (doğrula + WebP) · 6. 'Queued' yap
@@ -220,7 +220,7 @@ AwaitingSource(6) ──MarkQueued──▶ Queued(0) ──StartValidating─�
 2. **Sahne çözümleme (iki dal):**
    - **Normal job** — `SceneFamilyId` var mı + `IsActive` mi + istenen `LightMode` sahnenin `CompatibleLightModes`'unda mı (yoksa 404 / 409 / 400 `LightModeIncompatible`).
    - **Recipe-reuse** (`SourceRecipeAssetId` set) — sahne id, kaynak asset'in job'ındaki **canlı `SceneFamilyId` FK'sından** tek indeksli join ile okunur (`a.Job!.SceneFamilyId`; tenant-filter: kuyumcu yalnızca kendi render'ını tekrar üretebilir). `SceneKeySnapshot` **provenance** içindir, lookup için değil; FK delete-restricted olduğundan güvenlidir. `IsActive` ve ışık uyumu bilinçli kontrol edilmez (kullanıcı mevcut bir görünümü yeniden kullanıyor — recipe ışık cümlesini zaten pinler); `SceneFamilyId` yok sayılır (0 geçilebilir).
-3. **Bakiye ön-kontrolü** — maliyet = `VariationCount × AiStudioChannels.CreditCost(Channel)` (Social=1, Premium=2 — tek doğruluk kaynağı `AiStudioChannels`; render'da çekilen formülün aynısı). `balance.TotalCredits < cost` ise `InsufficientBalance` (fail-fast; gerçek tüketim render başında). Premium job'un Social maliyetiyle eksik-kontrol edilmesini de engeller.
+3. **Bakiye ön-kontrolü** — maliyet = `VariationCount × AiStudioChannels.CreditCost(Channel)` (Social=1, Premium=2 — tek doğruluk kaynağı `AiStudioChannels`; render'da çekilen formülün aynısı). `balance.TotalCredits < cost` ise `InsufficientBalance` (402, fail-fast; gerçek tüketim render başında). Premium job'un Social maliyetiyle eksik-kontrol edilmesini de engeller.
 4. Job'u **`AwaitingSource`** olarak ekle (Channel/LightMode/JewelryType/PinnedRole/Mode/UserDirection[blank→null]/SourceRecipeAssetId dahil) → SaveChanges (id'yi al; kaynak key'i job id'sini gömer).
 5. `UploadSourceAsync` (validate + normalize + WebP). Başarısızsa job'u sil (orphan yok).
 6. `SourceImageKey`'i yaz + `MarkQueued()` → tek SaveChanges. İş artık işlenebilir.

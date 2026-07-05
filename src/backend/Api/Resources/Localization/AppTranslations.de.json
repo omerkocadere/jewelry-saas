@@ -111,6 +111,12 @@
   "Category.BLZ.Name": "Armband",
   "Category.KPE.Name": "Ohrring",
   "Category.SET.Name": "Set",
+  "Category.ZNC.Name": "Kette",
+  "Category.KLP.Name": "Manschettenarmband",
+  "Category.ALY.Name": "Trauring",
+  "Category.PRL.Name": "Diamant",
+  "Category.BLK.Name": "Armkette",
+  "Category.KLU.Name": "Anhänger",
 
   "PropertyName.Id": "ID",
   "PropertyName.TenantId": "Mandanten-ID",

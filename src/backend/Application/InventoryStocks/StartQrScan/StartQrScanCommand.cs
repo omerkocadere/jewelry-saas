@@ -12,13 +12,12 @@ namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 /// counts only that category's active products. (RFID always counts the whole store.)
 /// </para>
 /// </summary>
+/// <remarks>No <c>ICacheInvalidating</c>: an open scan session is live data that nothing caches
+/// (GetQrScanLive et al. read straight through) — no cached read to invalidate. Only FinalizeQrScan
+/// refreshes a cache (the tenant report).</remarks>
 public sealed record StartQrScanCommand(int StoreId, int? CategoryId = null, string? Notes = null)
     : ICommand<int>,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
-}
+        ITenantScoped;
 
 internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
     : ICommandHandler<StartQrScanCommand, int>

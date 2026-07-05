@@ -111,6 +111,12 @@
   "Category.BLZ.Name": "Bilezik",
   "Category.KPE.Name": "Küpe",
   "Category.SET.Name": "Set",
+  "Category.ZNC.Name": "Zincir",
+  "Category.KLP.Name": "Kelepçe",
+  "Category.ALY.Name": "Alyans",
+  "Category.PRL.Name": "Pırlanta",
+  "Category.BLK.Name": "Bileklik",
+  "Category.KLU.Name": "Kolye Ucu",
 
   "PropertyName.Id": "ID",
   "PropertyName.TenantId": "Kiracı ID",

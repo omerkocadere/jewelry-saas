@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.AiStudio.Studio.Scenes.SetActive;
 /// but existing jobs keep their reference. SuperAdmin-only.</summary>
 public sealed record SetSceneFamilyActiveCommand(int Id, bool IsActive) : ICommand, ICacheInvalidating
 {
-    public IReadOnlyCollection<string> InvalidationTags => [CacheTags.AiStudioScenes];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.AiStudioScenes];
 }
 
 internal sealed class SetSceneFamilyActiveCommandHandler(IApplicationDbContext dbContext)

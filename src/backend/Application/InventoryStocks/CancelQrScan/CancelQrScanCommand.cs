@@ -8,10 +8,10 @@ namespace KuyumSmart.Application.InventoryStocks.CancelQrScan;
 /// Cancels an open QR-scan session without computing Found/Missing/Surplus.
 /// Snapshots and details remain for audit. Authorisation: TenantAdmin OR session owner.
 /// </summary>
-public sealed record CancelQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped, ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.InventoryStocks];
-}
+/// <remarks>No <c>ICacheInvalidating</c>: a cancelled scan produces no Found/Missing/Surplus results, so it
+/// feeds no cached report — and live scan reads are uncached. Nothing to invalidate (contrast FinalizeQrScan
+/// → TenantReport).</remarks>
+public sealed record CancelQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped;
 
 internal sealed class CancelQrScanCommandHandler(
     IApplicationDbContext dbContext,

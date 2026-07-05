@@ -89,12 +89,17 @@ public static class ProductEnrichment
     /// Images arrive pre-sorted by <c>DisplayOrder</c> (ascending) from Mapster projection.
     /// URLs are signed with a daily-snap expiry.
     /// </remarks>
-    public static void EnrichDetailImages(ProductDto dto, ICloudFrontSigningService cfSigningService)
-    {
-        if (dto.Images is not { Count: > 0 })
-            return;
+    public static void EnrichDetailImages(ProductDto dto, ICloudFrontSigningService cfSigningService) =>
+        SignDetailImages(dto.Images, cfSigningService);
 
-        foreach (var img in dto.Images)
+    /// <summary>
+    /// Signs Small + Large CloudFront URLs on a bare image list — the shared step behind
+    /// <see cref="EnrichDetailImages"/> and write handlers that return a product's gallery directly
+    /// (e.g. AI Studio's link/replace) without re-querying the whole product just to sign its images.
+    /// </summary>
+    public static void SignDetailImages(IEnumerable<ProductImageDto> images, ICloudFrontSigningService cfSigningService)
+    {
+        foreach (var img in images)
         {
             var urls = cfSigningService.GetSignedImageUrls(img.ImageKey);
             img.SmallUrl = urls.Small;

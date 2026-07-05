@@ -17,7 +17,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.9")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -263,9 +263,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<int?>("Framing")
-                        .HasColumnType("int");
-
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("bit");
 
@@ -283,14 +280,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
-                    b.Property<string>("PresetKeySnapshot")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<string>("RecipeJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SceneKeySnapshot")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<long>("Seed")
                         .HasColumnType("bigint");
@@ -339,9 +339,19 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("CreditsCharged")
                         .HasColumnType("int");
 
+                    b.Property<string>("EditInstruction")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("FailureReason")
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
+
+                    b.Property<int>("JewelryType")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("datetimeoffset");
@@ -349,13 +359,19 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<int>("PresetId")
+                    b.Property<int>("LightMode")
                         .HasColumnType("int");
 
-                    b.Property<int?>("SeasonalTheme")
+                    b.Property<int>("Mode")
                         .HasColumnType("int");
 
-                    b.Property<int>("ShotType")
+                    b.Property<int?>("PinnedRole")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SceneFamilyId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SourceAssetId")
                         .HasColumnType("int");
 
                     b.Property<string>("SourceImageKey")
@@ -381,14 +397,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PresetId");
+                    b.HasIndex("SceneFamilyId");
 
                     b.HasIndex("TenantId");
 
                     b.ToTable("AiStudioJobs");
                 });
 
-            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Presets.AiStudioPreset", b =>
+            modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.Scenes.SceneFamily", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -400,6 +416,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.PrimitiveCollection<string>("CompatibleLightModes")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -417,9 +440,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<int>("Group")
-                        .HasColumnType("int");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -434,27 +454,25 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
 
-                    b.Property<string>("Lighting")
+                    b.PrimitiveCollection<string>("PalettePool")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Mood")
+                    b.PrimitiveCollection<string>("PropPool")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.PrimitiveCollection<string>("RecommendedChannels")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Surface")
+                    b.Property<string>("SceneSentence")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
 
                     b.Property<string>("ThumbnailKey")
                         .HasMaxLength(512)
@@ -465,9 +483,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("Key")
                         .IsUnique();
 
-                    b.HasIndex("Group", "SortOrder");
-
-                    b.ToTable("AiStudioPresets");
+                    b.ToTable("SceneFamilies");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.ExchangeRates.ExchangeRate", b =>
@@ -2003,13 +2019,13 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Studio.AiStudioJob", b =>
                 {
-                    b.HasOne("KuyumSmart.Domain.AiStudio.Studio.Presets.AiStudioPreset", "Preset")
+                    b.HasOne("KuyumSmart.Domain.AiStudio.Studio.Scenes.SceneFamily", "SceneFamily")
                         .WithMany()
-                        .HasForeignKey("PresetId")
+                        .HasForeignKey("SceneFamilyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Preset");
+                    b.Navigation("SceneFamily");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.InventoryStocks.InventoryStock", b =>

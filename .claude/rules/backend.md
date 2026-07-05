@@ -47,7 +47,9 @@ public static readonly Error CreateStoreNotFound = Error.NotFound("Product.Creat
 public static Error NotFound(int id) => Error.NotFound("Product.Get.NotFound", "Product with ID {0} was not found.", id);
 ```
 
-Pick the factory matching the HTTP semantic: `Error.Validation`/`Error.Problem` → 400, `Error.NotFound` → 404, `Error.Conflict` → 409, `Error.Unauthorized` → 401, `Error.Forbidden` → 403, `Error.Failure` → 500, `Error.ServiceUnavailable` → 503.
+Pick the factory matching the HTTP semantic: `Error.Validation`/`Error.Problem` → 400, `Error.NotFound` → 404, `Error.Conflict` → 409, `Error.Unauthorized` → 401, `Error.Forbidden` → 403, `Error.PaymentRequired` → 402, `Error.Failure` → 500, `Error.ServiceUnavailable` → 503.
+
+**`Error.Conflict` vs `Error.PaymentRequired`** — both are 4xx "the request is fine but can't proceed right now," but for different reasons. `Conflict` (409) is for state conflicts: the target resource already exists, was already processed, or its current state is incompatible with the request (e.g. `AiStudioErrors.AlreadyUpscaled` — a 4K master can't be upscaled again). `PaymentRequired` (402) is for quota/balance shortfalls where the caller must pay or top up before retrying (e.g. `CreditErrors.InsufficientBalance`) — do not reuse `Conflict` for this just because both return 4xx.
 
 ---
 
@@ -84,13 +86,12 @@ public class CreateTenantCommandHandler(IApplicationDbContext db) : ICommandHand
 public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICacheInvalidating { ... }
 ```
 
-**`IRequiresModule`** — same shape, for commands/queries gated behind a subscription module (`TenantModules` flag). Implement `RequiredModule` and `ModuleNotEnabledError` (from the feature's own `{Entity}Errors.cs`); `ModuleGateBehaviour` checks it automatically before the handler runs.
+**`IRequiresModule`** — same shape, for commands/queries gated behind a subscription module (`TenantModules` flag). Implement only `RequiredModule`; `ModuleGateBehaviour` checks it automatically before the handler runs and resolves the "not enabled" error itself from a fixed 1:1 map keyed on the module (add the module→error pair in `ModuleGateBehaviour.ModuleNotEnabledError` — commands never declare it). Prefer an explicit interface implementation so the gate metadata stays off the JSON/OpenAPI surface (same as `ICacheInvalidating`).
 
 ```csharp
 public sealed record CreateAiStudioJobCommand(...) : ICommand<int>, ITenantScoped, IRequiresModule
 {
-    public TenantModules RequiredModule => TenantModules.AiStudio;
-    public Error ModuleNotEnabledError => AiStudioErrors.ModuleNotEnabled;
+    TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
 }
 ```
 
