@@ -17,10 +17,11 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
 {
     // Every real provider call (fal.ai) takes several seconds — a stub that answers instantly makes the
     // polling UI (spinners, skeletons, the "queued → rendering" status ladder) look broken in dev/staging.
-    // Floor each call at this latency so local testing matches production timing. Kept short (a job pays
-    // this floor TWICE — background removal, then render — so 5s here was ~10s per job) since local/staging
-    // testing is an iteration loop, not a fidelity target; only "at least one visible poll tick" matters.
-    private static readonly TimeSpan MinimumLatency = TimeSpan.FromSeconds(2);
+    // Floor each call at this latency so at least one poll tick is visible. Kept minimal (a job pays this
+    // floor TWICE — background removal, then render — so ~1s per job total) because local/staging is an
+    // iteration loop, not a fidelity target; the frontend's first poll (~1.5s) is what the user actually
+    // waits on, so anything above that just wastes the developer's time.
+    private static readonly TimeSpan MinimumLatency = TimeSpan.FromMilliseconds(500);
 
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {

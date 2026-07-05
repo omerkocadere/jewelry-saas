@@ -561,13 +561,14 @@ export class AiStudio {
       this.canSubmitBase(),
   );
 
-  /** Result/skeleton grid sized to the set: single column on narrow screens, two from lg up, four at the widest
-   * (2xl). Staying one-per-row on small screens keeps each photo wide enough for its hover actions. Each slot
-   * then hugs its own photo, so the column width is only an upper bound, never a fixed frame. */
+  /** Result/skeleton grid sized to the set: single column on narrow screens, two columns from xl up — never
+   * more, so each photo stays wide enough for its hover actions (a four-across row starves them). Staying
+   * one-per-row on smaller screens does the same. Each slot then hugs its own photo, so the column width is
+   * only an upper bound, never a fixed frame. */
   protected resultGridClass(count: number): string {
     if (count <= 1) return 'mx-auto grid w-full max-w-xl grid-cols-1 gap-4';
     if (count === 2) return 'mx-auto grid w-full max-w-3xl grid-cols-1 gap-4 xl:grid-cols-2';
-    return 'grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-4';
+    return 'grid grid-cols-1 gap-4 xl:grid-cols-2';
   }
 
   /** The channel the in-flight job renders to — an edit/upscale inherits its source asset's channel, a fresh
@@ -576,12 +577,17 @@ export class AiStudio {
     () => this.editAsset()?.channel ?? this.channel(),
   );
 
-  /** A channel's output shape as a CSS `aspect-ratio` value (e.g. `"1080 / 1920"`), from the catalog's real
-   * pixel dimensions. Only the placeholder box needs it — an empty div has no shape of its own so it must be
-   * told; the finished `<img>` already carries the ratio in its pixels. `null` falls back to square. */
-  protected channelAspect(channel: AiStudioChannel | null): string {
+  /** A transparent placeholder image in the channel's exact pixel shape (e.g. 1080×1920), as a data-URI SVG.
+   * The loading skeleton renders it with the SAME sizing as the real photo (`max-height` cap + `max-width` +
+   * `width:auto`), so the ghost fits within the height cap AND its column exactly like the photo will. A bare
+   * `aspect-ratio` div with a fixed height instead turns portrait in a narrow column — wrong for a square or
+   * landscape channel. `null` (channel not yet resolved) falls back to a 1×1 square. */
+  protected channelSpacer(channel: AiStudioChannel | null): string {
     const def = this.store.channels().find((c) => c.channel === channel);
-    return def ? `${def.width} / ${def.height}` : '1 / 1';
+    const w = def?.width ?? 1;
+    const h = def?.height ?? 1;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'/>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
 
   /** Result images that have actually finished downloading in the browser. The job turns `Completed` (and

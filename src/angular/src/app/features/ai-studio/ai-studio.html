@@ -435,11 +435,19 @@
           <div [class]="resultGridClass(pendingSlots().length)">
             @for (slot of pendingSlots(); track slot) {
               <div
-                class="bg-surface-300 mx-auto flex w-auto max-w-full animate-pulse items-center justify-center rounded-xl"
-                style="height: clamp(400px, 65dvh, 740px)"
-                [style.aspect-ratio]="channelAspect(pendingChannel())"
+                class="bg-surface-300 relative mx-auto w-fit max-w-full animate-pulse overflow-hidden rounded-xl"
               >
-                <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                <!-- Transparent spacer in the channel's exact shape, sized like the real photo — keeps the ghost
+                     the same shape as what lands (never portrait for a square/landscape channel). -->
+                <img
+                  [src]="channelSpacer(pendingChannel())"
+                  alt=""
+                  class="block w-auto max-w-full"
+                  style="max-height: clamp(400px, 65dvh, 740px)"
+                />
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                </div>
               </div>
             }
           </div>
@@ -464,11 +472,14 @@
           <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
             <div class="mb-4 flex items-center justify-between gap-3">
               <h3 class="text-surface-800 font-semibold">{{ t('aiStudio.step.result') }}</h3>
+              <!-- Small so the button is no taller than the heading — the header then matches the busy state's
+                   (shorter status pill) row height, so nothing shifts when results replace the skeleton. -->
               <p-button
                 [label]="t('aiStudio.startOver')"
                 icon="pi pi-refresh"
                 [text]="true"
                 severity="secondary"
+                size="small"
                 (onClick)="startOver()"
               />
             </div>
@@ -486,11 +497,17 @@
                          channel's exact shape with a pulse (the photo loads inside the hidden wrapper below and
                          flips this off on (load)), so the slot never blinks to a blank gap. -->
                     <div
-                      class="bg-surface-300 mx-auto flex w-auto max-w-full animate-pulse items-center justify-center rounded-xl"
-                      style="height: clamp(400px, 65dvh, 740px)"
-                      [style.aspect-ratio]="channelAspect(asset.channel)"
+                      class="bg-surface-300 relative mx-auto w-fit max-w-full animate-pulse overflow-hidden rounded-xl"
                     >
-                      <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                      <img
+                        [src]="channelSpacer(asset.channel)"
+                        alt=""
+                        class="block w-auto max-w-full"
+                        style="max-height: clamp(400px, 65dvh, 740px)"
+                      />
+                      <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                      </div>
                     </div>
                   }
                   <!-- The finished photo, hugged edge-to-edge (see imageBoxStyle). Kept mounted but hidden while
