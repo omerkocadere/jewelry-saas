@@ -24,8 +24,9 @@ public interface IFalEditModel
     /// version bump like <c>.../nano-banana-2/edit</c> → <c>.../nano-banana-3/edit</c> still resolves).</summary>
     bool CanHandle(string modelId);
 
-    /// <summary>Builds the model-specific edit request body. <paramref name="imageUrls"/> is the shared,
-    /// data-URI-encoded input set (one cleaned product today; reference / multi-product later);
+    /// <summary>Builds the model-specific edit request body. <paramref name="imageUrls"/> is the shared input
+    /// set — presigned URLs for stored objects, base64 data URIs for in-memory bytes; fal accepts both in
+    /// <c>image_urls</c> (one cleaned product today; reference / multi-product later).
     /// <paramref name="spec"/> carries the per-variation prompt + seed and the resolved output aspect/tier.</summary>
     object BuildRequestBody(RenderSpec spec, IReadOnlyList<string> imageUrls);
 }
@@ -48,11 +49,14 @@ internal static class FalAspectRatio
 
 /// <summary>
 /// Nano Banana 2 (<c>fal-ai/nano-banana-2/edit</c>) — the default edit model: native multi-resolution
-/// (1K/2K/4K, no upscaling), up to 14 reference images, deterministic via <c>seed</c>, and a server-side
-/// moderation pass tuned by <c>safety_tolerance</c>. Output size is the coarse <c>resolution</c> bucket (the
-/// model has no exact width/height knob): Premium-tier channels render at 2K, social-tier at 1K — matching the
-/// channel table's documented intent (Premium = "2K master", Social = "≤1080 px"). <c>safety_tolerance</c> is
-/// read live from options so it stays hot-reloadable.
+/// (1K/2K/4K, no upscaling), up to 14 reference images, and a server-side moderation pass tuned by
+/// <c>safety_tolerance</c>. <c>seed</c> IS in fal's input schema (verified against the live API page,
+/// 2026-07-02) so we send it — but the underlying Gemini image family documents NO determinism guarantee
+/// (autoregressive; Google's own forum reproduces different outputs for identical fixed-seed requests), so seed
+/// is provenance/best-effort only: look-consistency comes from the stored RecipeV2, never from the seed
+/// (AI-JEWELRY-IMAGE-PLAYBOOK.md §4.5). Output size is the coarse <c>resolution</c> bucket (the model has no
+/// exact width/height knob): Premium-tier channels render at 2K, social-tier at 1K — matching the channel
+/// table's documented intent. <c>safety_tolerance</c> is read live from options so it stays hot-reloadable.
 /// </summary>
 public sealed class NanoBananaEditModel(IOptionsMonitor<AiStudioOptions> options) : IFalEditModel
 {

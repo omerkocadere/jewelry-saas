@@ -37,6 +37,10 @@ public sealed partial class AiStudioJobRunner(
     ILogger<AiStudioJobRunner> logger
 ) : IAiStudioJobRunner
 {
+    // ============================================================
+    // Entry point
+    // ============================================================
+
     public async Task RunAsync(int jobId, CancellationToken cancellationToken)
     {
         // Reload fresh (bypass the tenant filter — no current user on the background thread).
@@ -69,7 +73,18 @@ public sealed partial class AiStudioJobRunner(
 
         try
         {
-            await RenderAsync(job, cancellationToken);
+            switch (job.Kind)
+            {
+                case AiStudioJobKind.Edit:
+                    await RenderEditAsync(job, cancellationToken);
+                    break;
+                case AiStudioJobKind.Upscale:
+                    await RenderUpscaleAsync(job, cancellationToken);
+                    break;
+                default:
+                    await RenderAsync(job, cancellationToken);
+                    break;
+            }
             LogJobCompleted(job.Id, job.TenantId, job.VariationCount);
         }
         catch (OperationCanceledException)
@@ -86,38 +101,44 @@ public sealed partial class AiStudioJobRunner(
         }
     }
 
+    // ============================================================
+    // Render pipelines
+    // ============================================================
+
     private async Task RenderAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
-        // 0. Resolve the render spec from the job's preset. The preset is validated at job creation and
-        //    is delete-restricted, so it must still exist; treat a missing one as a hard render failure.
-        var preset = await dbContext
-            .AiStudioPresets.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == job.PresetId, cancellationToken);
-        if (preset is null)
+        // 0. Resolve the render spec from the job's scene tile. Validated at job creation and delete-restricted,
+        //    so a missing scene here is a hard render failure.
+        var scene = await dbContext
+            .SceneFamilies.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == job.SceneFamilyId, cancellationToken);
+        if (scene is null)
         {
-            var error = AiStudioErrors.PresetMissing(job.PresetId);
-            throw new InvalidOperationException($"[preset] {error.Code}: {error.DeveloperMessage}");
+            var error = AiStudioErrors.SceneMissing(job.SceneFamilyId);
+            throw new InvalidOperationException($"[scene] {error.Code}: {error.DeveloperMessage}");
         }
 
-        // Resolve the channel recipe ONCE (shared by every variation): output shape/size, quality tier,
-        // credit cost, and the per-tier fal model. Single source of truth so the charge, the provider request and
-        // the recorded asset metadata all agree. Channel defaults to Square (Social) until the create flow sets it.
+        // Channel recipe (shared by every variation): output shape/size, quality tier, credit cost, per-tier fal
+        // model — one source of truth so the charge, the provider request and the recorded asset agree.
         var channelDef = AiStudioChannels.Definition(job.Channel);
-        // Live read (IOptionsMonitor.CurrentValue): the per-tier model id is resolved fresh per job, so changing
-        // SocialModelId/PremiumModelId in appsettings.json takes effect on the next render without an app restart.
+        // Live read (IOptionsMonitor.CurrentValue): a model-id change in appsettings takes effect next render,
+        // no restart needed.
         var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
 
         var reproduce = await LoadReproduceRecipeAsync(job, cancellationToken);
 
-        // Compose N genuinely-different variation prompts (jewelry intelligence + variety + guardrails). Each
-        // RenderVariation carries its own prompt/seed/recipe; model + output size are shared via the spec.
+        // Compose N genuinely-different variation prompts. JobId seeds the recipe draws (playbook §5.6) — two
+        // jobs on the same tile draw different combinations.
         var brief = new SceneBrief(
-            new PresetBrief(preset.Key, preset.Group, preset.Surface, preset.Lighting, preset.Mood, preset.Avoid),
+            job.Id,
+            new SceneFamilyBrief(scene.Key, scene.SceneSentence, scene.PropPool, scene.PalettePool, scene.Avoid),
+            job.LightMode,
             job.Channel,
             job.VariationCount,
-            job.ShotType,
+            job.JewelryType,
+            job.PinnedRole,
+            job.Mode,
             job.UserDirection,
-            job.SeasonalTheme,
             Reproduce: reproduce
         );
         var composed = composer.Compose(brief);
@@ -133,9 +154,8 @@ public sealed partial class AiStudioJobRunner(
             ))
             .ToList();
 
-        // 1. Validating — get a presigned URL for the stored source. Guard against a keyless job
-        //    (defensive: a bug in the create flow could enqueue a job without a SourceImageKey).
-        //    No credits are charged yet, so there is nothing to refund.
+        // 1. Validating — presign the stored source (defensive keyless-job guard). No credits charged yet, so
+        //    nothing to refund on failure here.
         EnsureSuccess(job.StartValidating());
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -155,42 +175,183 @@ public sealed partial class AiStudioJobRunner(
         EnsureSuccess(cleaned); // DeveloperMessage already names the step; no redundant prefix needed.
         await using var cleanedSource = cleaned.Value;
 
-        // 3. Charge credits (1 per variation) now that the costly steps are about to run. Consume first,
-        //    then record the charge on the job so a refund is possible if rendering fails afterwards.
-        // Charge credits = variationCount × per-channel cost (Social=1, Premium=2). With the default Square
-        // channel this equals VariationCount, so behavior is unchanged until channel selection lands (Dilim 3).
-        var totalCredits = job.VariationCount * channelDef.CreditCost;
-        var consume = await credits.ConsumeAsync(job.TenantId, totalCredits, ConsumeRef(job.Id), cancellationToken);
-        EnsureSuccess(consume, "credit-charge");
+        // 3. Charge credits (variationCount × per-channel cost), then enter Rendering.
+        await ChargeAndStartRenderingAsync(job, job.VariationCount * channelDef.CreditCost, cancellationToken);
 
-        // The wallet runs on its own isolated DbContext (see CreditWalletService), so charging credits no longer
-        // touches our change tracker — `job` stays attached and is the single reference used through to Complete.
-        EnsureSuccess(job.StartRendering(totalCredits));
-        await dbContext.SaveChangesAsync(cancellationToken);
+        // 4. Render the variations concurrently — PARTIAL SUCCESS: winners are delivered, only losers are
+        //    refunded, so one bad variation doesn't throw away three good images fal already billed us for.
+        //    The job fails whole only when every variation failed (classic path, full refund via ledger netting).
+        //    The cutout only exists in memory (BiRefNet just produced it), so it travels as in-memory PNG bytes.
+        var renders = await provider.GenerateVariationsAsync(
+            [new ProviderImageInput.InMemory(cleanedSource, "image/png")],
+            specs,
+            cancellationToken
+        );
+        ThrowIfAllFailed(renders, $"all {renders.Count} variation(s) failed");
 
-        // 4. Render the variations (one per spec, concurrently) and persist each as a library asset. Single cleaned
-        // product today; the input list seam carries a style reference / multiple products later with no provider change.
-        var variations = await provider.GenerateVariationsAsync([cleanedSource], specs, cancellationToken);
-        EnsureSuccess(variations); // DeveloperMessage already names the step; no redundant prefix needed.
         await PersistVariationsAsync(
             job,
-            variations.Value,
+            renders,
             composed,
-            new VariationStamp(modelId, preset.Key, channelDef.Tier),
+            new VariationStamp(modelId, scene.Key, channelDef.Tier),
+            cancellationToken
+        );
+
+        // Refund the failed variations BEFORE the completing SaveChanges: if the process dies right after this
+        // refund, the job stays non-terminal, so the re-entrancy guard fails it and FailJobAsync's ledger-netting
+        // refund returns exactly the remainder — the two refund paths compose, never stack. A refund
+        // Result-failure is logged for manual reconciliation but doesn't fail the job: the delivered assets are
+        // real and already paid for.
+        var failedCount = renders.Count(r => r.IsFailure);
+        if (failedCount > 0)
+        {
+            var refundAmount = failedCount * channelDef.CreditCost;
+            var refund = await credits.RefundConsumedAsync(
+                job.TenantId,
+                ConsumeRef(job.Id),
+                RefundRef(job.Id),
+                refundAmount,
+                cancellationToken
+            );
+            if (refund.IsFailure)
+                LogPartialRefundFailed(job.Id, job.TenantId, refundAmount);
+
+            // The business metric for "how often does partial failure happen" — channel + distinct error codes
+            // ride along so it can be sliced without joining per-variation provider logs.
+            var failedCodes = string.Join(", ", renders.Where(r => r.IsFailure).Select(r => r.Error.Code).Distinct());
+            LogPartialSuccess(
+                job.Id,
+                job.TenantId,
+                renders.Count - failedCount,
+                renders.Count,
+                job.Channel.ToString(),
+                failedCodes
+            );
+        }
+
+        // 5. Completed.
+        await CompleteJobAsync(job, cancellationToken);
+    }
+
+    /// <summary>
+    /// Iterate-edit pipeline ("Düzenle", playbook §5.7): one instructed change applied to a finished render.
+    /// Shorter than the render path by design — no scene tile, no reproduce recipe, and no background removal
+    /// (the input is already a finished image; extracting the product would destroy the scene the edit must
+    /// keep). Source bytes come from the edited asset's stored object directly; the prompt comes from
+    /// <see cref="ISceneComposer.ComposeEdit"/>; cost is one variation on the inherited channel. Charge,
+    /// partial-refund machinery, persist and complete reuse the render path's building blocks unchanged.
+    /// </summary>
+    private async Task RenderEditAsync(AiStudioJob job, CancellationToken cancellationToken)
+    {
+        // Channel recipe + per-tier model, same as the render path (Channel was inherited from the source asset
+        // at creation, so the edit keeps its aspect/tier/cost).
+        var channelDef = AiStudioChannels.Definition(job.Channel);
+        var modelId = options.CurrentValue.FalAi.ModelForTier(channelDef.Tier);
+
+        // Source asset's audit fields pass through onto the edited variation: same role, same recipe (the look
+        // is unchanged), same scene snapshot.
+        var source = await LoadSourceAssetAsync(job, "edit-source", cancellationToken);
+
+        // Compose the edit prompt BEFORE any charge — a compose fault must never cost credits.
+        var instruction =
+            JewelryRenderRules.NormalizeDirection(job.EditInstruction)
+            ?? throw new InvalidOperationException(
+                "[edit-compose] Edit job has no instruction; creation should have validated it."
+            );
+        var composed = composer.ComposeEdit(
+            new EditBrief(job.Id, job.JewelryType, instruction, source.Role, source.RecipeJson)
+        );
+        var specs = new[]
+        {
+            new RenderSpec(
+                composed.Prompt,
+                composed.Seed,
+                modelId,
+                channelDef.Width,
+                channelDef.Height,
+                channelDef.Tier
+            ),
+        };
+
+        // 1+2. Validating (presign the edited asset) + skip background removal. 3. Charge one variation, enter
+        //      Rendering.
+        var sourceUrl = await BeginDerivedPipelineAsync(job, "edit-source", cancellationToken);
+        await ChargeAndStartRenderingAsync(job, channelDef.CreditCost, cancellationToken);
+
+        // 4. Render the single edited variation. One spec ⇒ partial success degenerates to all-or-nothing: a
+        //    failure throws and FailJobAsync refunds the full charge. The stored WebP travels by URL (Nano
+        //    Banana accepts WebP input; RemoveBackgroundAsync's PNG-superset rule is about the cutout path only).
+        var renders = await provider.GenerateVariationsAsync(
+            [new ProviderImageInput.Url(sourceUrl)],
+            specs,
+            cancellationToken
+        );
+        ThrowIfAllFailed(renders, "the edit variation failed");
+
+        await PersistVariationsAsync(
+            job,
+            renders,
+            [composed],
+            new VariationStamp(modelId, source.SceneKeySnapshot, channelDef.Tier),
             cancellationToken
         );
 
         // 5. Completed.
-        EnsureSuccess(job.Complete(timeProvider.GetUtcNow()));
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await CompleteJobAsync(job, cancellationToken);
     }
 
     /// <summary>
-    /// Recipe-reuse ("generate in the style of this image"): when the job reproduces a previous render, load that
-    /// asset's recipe so the composer can pin its scene dimensions onto the new product. Bypasses the tenant filter
-    /// (the runner has no tenant context) but re-scopes by <c>TenantId</c> as defence-in-depth, so a stale or forged
-    /// <c>SourceRecipeAssetId</c> can never read another tenant's recipe. A null/garbage recipe degrades gracefully
-    /// to a normal, freshly-sampled render.
+    /// Print/4K pipeline ("4K Baskı", playbook §6): one finished library asset pixel-upscaled to a print-grade
+    /// master. The shortest pipeline — no scene, no composer prompt, no background removal: the content must
+    /// come out exactly as it went in, only bigger ("beğenirse upscale", never regenerate). Source bytes come
+    /// from the source asset's stored object directly; cost is the flat <see cref="AiStudioChannels.UpscaleCreditCost"/>.
+    /// Charge, refund-on-failure, persist and complete reuse the render path's building blocks unchanged.
+    /// </summary>
+    private async Task RenderUpscaleAsync(AiStudioJob job, CancellationToken cancellationToken)
+    {
+        // Channel recipe only for the audit stamps (tier) — the upscaler itself is shape-agnostic.
+        var channelDef = AiStudioChannels.Definition(job.Channel);
+        var modelId = options.CurrentValue.FalAi.UpscaleModelId;
+
+        // Source asset's audit fields pass through onto the 4K master: same role, same recipe (the look is
+        // identical by definition), same scene snapshot.
+        var source = await LoadSourceAssetAsync(job, "upscale-source", cancellationToken);
+
+        // Provenance for the persisted master. No prompt and Seed = 0 — a pixel upscale composes nothing and no
+        // seed is sent to the upscaler; 0 honestly marks a non-generative row rather than fabricating one.
+        var composed = new RenderVariation(string.Empty, 0, source.Role, source.RecipeJson);
+
+        // 1+2. Validating (presign the source; the provider only probes its header, fal downloads the full
+        //      bytes) + skip background removal. 3. Charge the flat upscale cost, enter Rendering.
+        var sourceUrl = await BeginDerivedPipelineAsync(job, "upscale-source", cancellationToken);
+        await ChargeAndStartRenderingAsync(job, AiStudioChannels.UpscaleCreditCost, cancellationToken);
+
+        // 4. Upscale — a single provider round-trip; a failure throws and FailJobAsync refunds the charge.
+        var upscaled = await provider.UpscaleAsync(sourceUrl, cancellationToken);
+        EnsureSuccess(upscaled); // DeveloperMessage already names the step; no redundant prefix needed.
+
+        await PersistVariationsAsync(
+            job,
+            [upscaled],
+            [composed],
+            new VariationStamp(modelId, source.SceneKeySnapshot, channelDef.Tier),
+            cancellationToken
+        );
+
+        // 5. Completed.
+        await CompleteJobAsync(job, cancellationToken);
+    }
+
+    // ============================================================
+    // Pipeline helpers
+    // ============================================================
+
+    /// <summary>
+    /// Recipe-reuse ("generate in the style of this image"): when the job reproduces a previous render, load
+    /// that asset's recipe so the composer pins its scene dimensions onto the new product. Bypasses the tenant
+    /// filter (no tenant context on the background thread) but re-scopes by <c>TenantId</c> as defence-in-depth,
+    /// so a stale/forged <c>SourceRecipeAssetId</c> can never read another tenant's recipe. Missing/garbage
+    /// recipe degrades gracefully to a normal, freshly-sampled render.
     /// </summary>
     private async Task<RenderRecipe?> LoadReproduceRecipeAsync(AiStudioJob job, CancellationToken cancellationToken)
     {
@@ -205,25 +366,116 @@ public sealed partial class AiStudioJobRunner(
             .SingleOrDefaultAsync(cancellationToken);
 
         var recipe = RenderRecipe.FromJson(sourceRecipeJson);
-        // A reproduce job was explicitly requested (SourceRecipeAssetId set) but its recipe is gone or unreadable
-        // (asset deleted between create and render, or null/garbage RecipeJson). We degrade to a fresh sample so the
-        // render still succeeds, but log it: the tenant paid expecting the source's look, so a silent generic render
-        // is a quality miss worth surfacing (north-star).
+        // Reproduce was explicitly requested but the recipe is gone or unreadable (asset deleted between create
+        // and render, or garbage RecipeJson). Degrade to a fresh sample so the render still succeeds, but log it
+        // — the tenant paid expecting the source's look, so a silent generic render is a quality miss (north-star).
         if (recipe is null)
             LogReproduceRecipeUnavailable(job.Id, job.TenantId, sourceAssetId);
         return recipe;
     }
 
+    /// <summary>The source asset's audit fields a derived pipeline (edit, upscale) passes through onto its
+    /// result: role, recipe, scene snapshot. Same tenant re-scoping as <see cref="LoadReproduceRecipeAsync"/>.
+    /// Throws when the asset vanished between create and render — no credits charged yet, so nothing to refund.</summary>
+    private async Task<SourceAssetAudit> LoadSourceAssetAsync(
+        AiStudioJob job,
+        string step,
+        CancellationToken cancellationToken
+    )
+    {
+        var source = await dbContext
+            .AiStudioAssets.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.Id == job.SourceAssetId && a.TenantId == job.TenantId)
+            .Select(a => new SourceAssetAudit(a.Role, a.RecipeJson, a.SceneKeySnapshot))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (source is null)
+        {
+            var error = AiStudioErrors.AssetNotFound(job.SourceAssetId ?? 0);
+            throw new InvalidOperationException($"[{step}] {error.Code}: {error.DeveloperMessage}");
+        }
+
+        return source;
+    }
+
+    /// <summary>Audit pass-through from a derived job's source asset onto its result (see <see cref="LoadSourceAssetAsync"/>).</summary>
+    private sealed record SourceAssetAudit(CompositionRole Role, string RecipeJson, string SceneKeySnapshot);
+
+    /// <summary>Derived pipelines' (edit, upscale) shared prologue — steps 1+2: Validating presigns the source
+    /// asset's stored object (fal fetches it directly), then background removal is skipped as an in-memory
+    /// pass-through (state machine stays forward-only, but no BiRefNet call and no misleading "removing
+    /// background" status reaches the client). No credits charged yet, so a fault needs no compensation. Returns
+    /// the presigned source URL.</summary>
+    private async Task<string> BeginDerivedPipelineAsync(
+        AiStudioJob job,
+        string step,
+        CancellationToken cancellationToken
+    )
+    {
+        EnsureSuccess(job.StartValidating());
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (string.IsNullOrEmpty(job.SourceImageKey))
+            throw new InvalidOperationException(
+                $"[{step}] {AiStudioErrors.SourceImageMissing.Code}: {AiStudioErrors.SourceImageMissing.DeveloperMessage}"
+            );
+        var sourceUrl = assets.GetExternalDownloadUrl(job.SourceImageKey);
+
+        EnsureSuccess(job.StartBackgroundRemoval());
+        return sourceUrl;
+    }
+
+    /// <summary>Step 3 of every pipeline, the credit-ordering contract in ONE place: consume first, then record
+    /// the charge on the job (<c>StartRendering</c>) so a refund is possible if rendering later fails (via
+    /// <see cref="FailJobAsync"/>). The wallet runs on its own isolated DbContext, so charging never touches our
+    /// change tracker — <paramref name="job"/> stays attached through to Complete.</summary>
+    private async Task ChargeAndStartRenderingAsync(
+        AiStudioJob job,
+        int totalCredits,
+        CancellationToken cancellationToken
+    )
+    {
+        var consume = await credits.ConsumeAsync(job.TenantId, totalCredits, ConsumeRef(job.Id), cancellationToken);
+        EnsureSuccess(consume, "credit-charge");
+
+        EnsureSuccess(job.StartRendering(totalCredits));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The partial-success failure policy in ONE place: the job fails only when EVERY variation
+    /// failed — a single survivor is enough to deliver. The first error wins the message; sibling failures are
+    /// the same class of fault in practice.</summary>
+    private static void ThrowIfAllFailed(IReadOnlyList<Result<Stream>> renders, string what)
+    {
+        if (!renders.All(r => r.IsFailure))
+            return;
+
+        var first = renders[0].Error;
+        throw new InvalidOperationException($"[render] {what} — {first.Code}: {first.DeveloperMessage}");
+    }
+
+    /// <summary>The terminal step every pipeline shares: transition to Completed and persist.</summary>
+    private async Task CompleteJobAsync(AiStudioJob job, CancellationToken cancellationToken)
+    {
+        EnsureSuccess(job.Complete(timeProvider.GetUtcNow()));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    // ============================================================
+    // Persistence
+    // ============================================================
+
     /// <summary>
-    /// Persists the produced variations: uploads them to S3 <b>concurrently</b> (independent PUTs of small WebP
-    /// buffers), then records each library-asset row <b>sequentially</b> (EF's <c>ChangeTracker</c> is not
-    /// thread-safe), pairing output <c>i</c> with composed plan entry <c>i</c> for provenance. The runner owns every
-    /// produced stream, so a single finally disposes them all exactly once — on success and on any failure alike
-    /// (they are small in-memory WebP buffers, so holding the set until this returns is negligible).
+    /// Persists the SUCCESSFUL variations: uploads to S3 CONCURRENTLY (independent PUTs of small WebP buffers),
+    /// then records each library-asset row SEQUENTIALLY (EF's ChangeTracker isn't thread-safe), pairing outcome
+    /// <c>i</c> with composed plan entry <c>i</c> for provenance. A failed variation keeps its slot: survivors
+    /// keep their original ordinal (index + 1), so S3 keys, DB rows and filenames stay aligned with the composed
+    /// plan even when earlier slots failed. The runner owns every produced stream, so a single finally disposes
+    /// them all exactly once, success or failure alike.
     /// </summary>
     private async Task PersistVariationsAsync(
         AiStudioJob job,
-        IReadOnlyList<Stream> produced,
+        IReadOnlyList<Result<Stream>> renders,
         IReadOnlyList<RenderVariation> composed,
         VariationStamp stamp,
         CancellationToken cancellationToken
@@ -231,40 +483,38 @@ public sealed partial class AiStudioJobRunner(
     {
         try
         {
-            // Contract guard: the provider returns exactly one output per spec, in order (IAiImageProvider), and
-            // composed is 1:1 with the specs — so composed[i] is always in range. Assert it (throwing inside the try
-            // so the finally still disposes) to turn any future provider drift into a clean, refunded failure rather
-            // than an IndexOutOfRange after credits are already charged.
-            if (produced.Count != composed.Count)
+            // Contract guard: the provider returns exactly one outcome per spec, in order, and composed is 1:1
+            // with the specs — thrown inside the try so the finally still disposes, turning any future provider
+            // drift into a clean, refunded failure rather than an IndexOutOfRange after credits are charged.
+            if (renders.Count != composed.Count)
                 throw new InvalidOperationException(
-                    $"[render] provider returned {produced.Count} image(s) for {composed.Count} spec(s)."
+                    $"[render] provider returned {renders.Count} outcome(s) for {composed.Count} spec(s)."
                 );
 
-            // Phase 1 — upload every variation to S3 CONCURRENTLY: each is an independent PUT, so N uploads finish in
-            // roughly one upload's wall-time instead of the sum. Task order == index, so assetKeys[i] is the key for
-            // produced[i]. Variations are numbered 1..N for the user; index + 1 is that ordinal, read verbatim by
-            // every downstream consumer (S3 key, DB row, filename, frontend). A failed upload throws here (after
-            // Task.WhenAll lets the siblings finish) → the job fails and FailJobAsync cleans up any uploaded objects.
-            var assetKeys = await Task.WhenAll(
+            // Phase 1 — upload successful variations to S3 concurrently: N uploads finish in roughly one
+            // upload's wall-time instead of the sum. Variations are numbered 1..N for the user (index + 1),
+            // read verbatim by every downstream consumer (S3 key, DB row, filename, frontend). A failed upload
+            // throws here (after WhenAll lets siblings finish) → the job fails and FailJobAsync cleans up.
+            var uploaded = await Task.WhenAll(
                 Enumerable
-                    .Range(0, produced.Count)
+                    .Range(0, renders.Count)
+                    .Where(i => renders[i].IsSuccess)
                     .Select(async i =>
                     {
                         var upload = await assets.UploadVariationAsync(
                             job.TenantId,
                             job.Id,
                             i + 1,
-                            produced[i],
+                            renders[i].Value,
                             cancellationToken
                         );
                         EnsureSuccess(upload, $"upload-variation[{i + 1}]");
-                        return upload.Value;
+                        return (Index: i, AssetKey: upload.Value);
                     })
             );
 
-            // Phase 2 — record the library rows SEQUENTIALLY: EF Core's ChangeTracker is not thread-safe, and these
-            // are instant in-memory Adds (the single SaveChanges happens later, after this method returns).
-            for (var i = 0; i < assetKeys.Length; i++)
+            // Phase 2 — record the library rows sequentially: instant in-memory Adds (SaveChanges happens later).
+            foreach (var (i, assetKey) in uploaded)
             {
                 var v = composed[i];
                 dbContext.AiStudioAssets.Add(
@@ -272,17 +522,17 @@ public sealed partial class AiStudioJobRunner(
                     {
                         TenantId = job.TenantId,
                         JobId = job.Id,
-                        AssetKey = assetKeys[i],
+                        AssetKey = assetKey,
                         VariationNumber = i + 1,
                         // "Which model made this image" provenance + the recipe powering "generate in this style".
                         ModelId = stamp.ModelId,
                         Seed = v.Seed,
                         ComposedPrompt = v.Prompt.Truncate(2000),
                         RecipeJson = v.RecipeJson,
-                        PresetKeySnapshot = stamp.PresetKey,
+                        SceneKeySnapshot = stamp.SceneKey,
                         Channel = job.Channel,
                         Tier = stamp.Tier,
-                        Framing = v.Framing,
+                        Role = v.Role,
                         // SourceRecipeAssetId (reference slice) / IsFavorite (favorite slice): defaults.
                     }
                 );
@@ -290,24 +540,29 @@ public sealed partial class AiStudioJobRunner(
         }
         finally
         {
-            foreach (var webp in produced)
-                await webp.DisposeAsync();
+            foreach (var render in renders)
+                if (render.IsSuccess)
+                    await render.Value.DisposeAsync();
         }
     }
 
     /// <summary>Per-job facts stamped identically onto every persisted variation asset.</summary>
-    private readonly record struct VariationStamp(string ModelId, string PresetKey, AiImageTier Tier);
+    private readonly record struct VariationStamp(string ModelId, string SceneKey, AiImageTier Tier);
+
+    // ============================================================
+    // Failure handling
+    // ============================================================
 
     /// <summary>
     /// Marks the job failed and refunds any credits already charged. Uses a fresh scope/DbContext so a
     /// half-applied tracked state from the failed render attempt can't corrupt the failure write.
     /// </summary>
     /// <remarks>
-    /// Runs entirely on <see cref="CancellationToken.None"/>, NOT the render token: this is compensation that must
-    /// complete even while the host is shutting down. If the refund and the Failed write observed the (by then
-    /// cancelled) render token they would abort, stranding the tenant's already-consumed credits with the job stuck
-    /// non-terminal — the very case the re-entrancy guard would then keep re-failing on every shutdown-coincident
-    /// pickup.
+    /// Runs entirely on <see cref="CancellationToken.None"/>, NOT the render token: this is compensation that
+    /// must complete even while the host is shutting down. If the refund and the Failed write observed the
+    /// (by then cancelled) render token they would abort, stranding the tenant's already-consumed credits with
+    /// the job stuck non-terminal — the case the re-entrancy guard would then keep re-failing on every
+    /// shutdown-coincident pickup.
     /// </remarks>
     private async Task FailJobAsync(int jobId, string reason)
     {
@@ -331,7 +586,7 @@ public sealed partial class AiStudioJobRunner(
                 fresh.TenantId,
                 ConsumeRef(fresh.Id),
                 RefundRef(fresh.Id),
-                CancellationToken.None
+                cancellationToken: CancellationToken.None
             );
             if (refund.IsFailure)
                 LogRefundFailed(fresh.Id, fresh.TenantId, fresh.CreditsCharged);
@@ -342,15 +597,14 @@ public sealed partial class AiStudioJobRunner(
                 await freshDb.SaveChangesAsync(CancellationToken.None);
             else
                 // The guard above guarantees a non-terminal status, so Fail() should always succeed here. If the
-                // state machine ever changes and it doesn't, surface it: credits are already refunded, so silently
-                // skipping the save would strand the job as a non-terminal zombie that never reaches the tenant.
+                // state machine ever changes and it doesn't: credits are already refunded, so silently skipping
+                // the save would strand the job as a non-terminal zombie that never reaches the tenant.
                 LogFailTransitionRejected(fresh.Id, fresh.Status.ToString());
 
             // Best-effort: remove any objects the failed attempt wrote (source + partial variation uploads).
             // Their DB rows were never committed, so nothing else will ever reference or clean them.
-            // DeleteJobAssetsAsync swallows its own storage faults internally, so if S3 cleanup fails it never
-            // reaches the outer catch — preventing a cleanup-only failure from logging as LogFailHandlingFailed
-            // and falsely implying the whole FailJobAsync (refund + DB write) broke.
+            // DeleteJobAssetsAsync swallows its own storage faults, so a cleanup-only failure never reaches the
+            // outer catch — it would otherwise falsely log as the refund/DB write having broken.
             await assets.DeleteJobAssetsAsync(fresh.TenantId, fresh.Id, fresh.VariationCount, CancellationToken.None);
         }
         catch (Exception ex)
@@ -368,11 +622,19 @@ public sealed partial class AiStudioJobRunner(
         }
     }
 
-    // Ledger correlation references. Kept in one place so the consume entry and its matching refund entry
-    // always agree — RefundConsumedAsync nets one against the other.
+    // ============================================================
+    // Ledger references
+    // ============================================================
+
+    // Kept in one place so the consume entry and its matching refund entry always agree —
+    // RefundConsumedAsync nets one against the other.
     private static string ConsumeRef(int jobId) => $"ai-studio-job:{jobId}";
 
     private static string RefundRef(int jobId) => $"ai-studio-job-refund:{jobId}";
+
+    // ============================================================
+    // Logging
+    // ============================================================
 
     [LoggerMessage(LogLevel.Warning, "AiStudioJobRunner: job {JobId} not found; nothing to render.")]
     private partial void LogJobMissing(int jobId);
@@ -412,4 +674,23 @@ public sealed partial class AiStudioJobRunner(
         "AiStudioJobRunner: job {JobId} (tenant {TenantId}) requested reproduce of asset {SourceAssetId} but its recipe was unavailable; rendering a fresh (non-reproduced) scene."
     )]
     private partial void LogReproduceRecipeUnavailable(int jobId, int tenantId, int sourceAssetId);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "AiStudioJobRunner: job {JobId} (tenant {TenantId}) completed PARTIALLY — {Succeeded}/{Total} variation(s) delivered on {Channel}; failed with [{FailedCodes}]; the failed ones were refunded per-variation."
+    )]
+    private partial void LogPartialSuccess(
+        int jobId,
+        int tenantId,
+        int succeeded,
+        int total,
+        string channel,
+        string failedCodes
+    );
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "AiStudioJobRunner: per-variation refund of {Credits} credit(s) for partially-failed job {JobId} (tenant {TenantId}) failed; manual reconciliation needed."
+    )]
+    private partial void LogPartialRefundFailed(int jobId, int tenantId, int credits);
 }

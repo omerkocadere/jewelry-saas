@@ -2,17 +2,16 @@ using System.Text;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
-using KuyumSmart.Domain.AiStudio.Studio.Presets;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>
-/// Default <see cref="ISceneComposer"/>: builds N genuinely-different jewelry-grade variation prompts from a
-/// preset by sampling variety dimensions within the preset's family (<see cref="JewelryRenderRules"/>), assigning
-/// a balanced spread of <see cref="JewelryFraming"/>s, layering metal-aware jewelry intelligence, and appending the
-/// fidelity guardrails (which a sanitized user direction cannot override). Pure + deterministic: the per-variation
-/// seed is a stable hash of the preset key offset by the variation index, so the same brief always yields the same
-/// plan (reproducible + reviewable). No LLM, no I/O.
+/// Default <see cref="ISceneComposer"/>: builds N vendor-aligned variation prompts from a scene tile
+/// (AI-JEWELRY-IMAGE-PLAYBOOK.md §5.4 — verb+scene, identity lock EARLY, type-aware placement, light+role
+/// composition, short "do not" repeat LAST). Variety is CONCRETE: each Explore variation draws a different
+/// palette/props/placement from the tile's own pools, seeded per job (<c>StableSeed(sceneKey:jobId)</c>) so two
+/// jobs on the same tile diverge. Light mood is a separate axis (<see cref="LightMode"/>, expanded via
+/// <see cref="JewelryRenderRules.LightClause"/>). Pure + deterministic: same brief → same plan. No LLM, no I/O.
 /// </summary>
 public sealed class TemplateSceneComposer : ISceneComposer
 {
@@ -22,105 +21,132 @@ public sealed class TemplateSceneComposer : ISceneComposer
 
         var count = Math.Clamp(brief.VariationCount, 1, 4);
         var direction = JewelryRenderRules.NormalizeDirection(brief.UserDirection);
-        var baseSeed = JewelryRenderRules.StableSeed(brief.Preset.Key);
-        var isSeasonal = brief.Preset.Group == PresetGroup.Seasonal;
-
-        // Loop-invariant across variations (depend only on the brief, never on the per-variation seed/framing):
-        // resolve once. The seasonal flavour keys off the preset group + theme — identical for every variation.
-        var metal = JewelryRenderRules.MetalGuidance;
-        var seasonal = isSeasonal ? JewelryRenderRules.SeasonalFlavor(brief.SeasonalTheme) : null;
+        // Job-based seed (playbook §5.6): same tile, different job → different draws.
+        var jobSeed = JewelryRenderRules.StableSeed($"{brief.Scene.Key}:{brief.JobId}");
+        var roleOrder = JewelryRenderRules.RoleOrderFor(brief.Channel);
 
         var variations = new List<RenderVariation>(count);
         for (var i = 0; i < count; i++)
         {
-            // Mask to stay non-negative: baseSeed is in [0, int.MaxValue], so baseSeed + i could overflow to a
-            // negative value for a preset whose hash sits at the very top of the range — and a negative seed would
-            // be persisted on the asset and forwarded to the provider. The mask is a no-op for every normal seed.
-            var seed = (baseSeed + i) & int.MaxValue;
-            var framing = ResolveFraming(i, brief.ShotType, brief.Channel);
-            var recipe = SampleRecipe(brief.Reproduce, seed);
-            var composition = JewelryRenderRules.CompositionFor(brief.Channel, framing);
+            // Mask keeps the persisted/provider-bound seed non-negative even for a hash at the top of the range.
+            var seed = (jobSeed + i) & int.MaxValue;
+            var role = brief.PinnedRole ?? roleOrder[i % roleOrder.Length];
+            var recipe = ResolveRecipe(brief, jobSeed, i, direction);
+            var prompt = BuildPrompt(brief, recipe, role);
 
-            var prompt = BuildPrompt(brief.Preset, framing, recipe, metal, composition, seasonal, direction);
-            // Framing is carried as a structured field (not just baked in the prompt) so the runner can persist it
-            // as audit metadata on the asset; the recipe stays mood-only (reproduce re-varies framing by design).
-            variations.Add(new RenderVariation(prompt, seed, framing, recipe.ToJson()));
+            // Role rides as structured metadata (not just in the prompt) for asset audit; excluded from the
+            // recipe since reproduce re-varies roles.
+            variations.Add(new RenderVariation(prompt, seed, role, recipe.ToJson()));
         }
 
         return variations;
     }
 
     /// <summary>
-    /// The scene "mood" for one variation, as a <see cref="RenderRecipe"/> (the same five dimensions we store and
-    /// later reproduce). Reproduce ("in the style of this image") returns the source recipe verbatim so the new
-    /// product takes the same look; a normal render samples a fresh deterministic value per dimension from the seed.
-    /// The framing is resolved separately and still varies per variation, so even a reproduced set offers useful angles.
+    /// Iterate-edit prompt (playbook §5.7): exactly ONE instructed change to a finished render. Same vendor
+    /// shape (verb first, scope guard, identity lock, short closing repeat) but no scene/placement/light
+    /// composition — those already exist in the input and preserving them IS the job. Role and recipe pass
+    /// through verbatim (composition/look must not change).
     /// </summary>
-    private static RenderRecipe SampleRecipe(RenderRecipe? reproduce, int seed) =>
-        reproduce
-        ?? new RenderRecipe(
-            JewelryRenderRules.SurfaceTone(seed),
-            JewelryRenderRules.LightDirection(seed),
-            JewelryRenderRules.Depth(seed),
-            JewelryRenderRules.Palette(seed),
-            JewelryRenderRules.Effect(seed)
-        );
-
-    /// <summary>Maps the jeweler's shot-type choice to this variation's framing. A pinned shot type maps 1:1 to the
-    /// same framing on every variation (same-name match); <see cref="AiStudioShotType.Auto"/> instead cycles the
-    /// channel-ranked spread (<see cref="JewelryRenderRules.FramingOrderFor"/>) so the most valuable framing for the
-    /// channel leads and a multi-variation set is a deliberate range, not near-duplicates.</summary>
-    private static JewelryFraming ResolveFraming(int index, AiStudioShotType shot, AiStudioChannel channel) =>
-        shot switch
-        {
-            AiStudioShotType.Hero => JewelryFraming.Hero,
-            AiStudioShotType.FlatLay => JewelryFraming.FlatLay,
-            AiStudioShotType.Macro => JewelryFraming.Macro,
-            AiStudioShotType.Floating => JewelryFraming.Floating,
-            // Auto (and any future non-pinned value): no fixed framing → cycle the channel-ranked order.
-            _ => AutoFraming(index, channel),
-        };
-
-    /// <summary>Cycles the channel-ranked framing order for an Auto shot. Indexes modulo the order's actual length
-    /// (not a hardcoded 4), so a future channel order of a different size can never read out of bounds.</summary>
-    private static JewelryFraming AutoFraming(int index, AiStudioChannel channel)
+    public RenderVariation ComposeEdit(EditBrief brief)
     {
-        var order = JewelryRenderRules.FramingOrderFor(channel);
-        return order[index % order.Length];
+        ArgumentNullException.ThrowIfNull(brief);
+
+        // The typed noun rides in via IdentityLock/EndGuard; the verb sentence stays product-agnostic on purpose
+        // (the instruction may target a prop or the background, not the piece).
+        var prompt =
+            $"Using the provided image, make exactly one change: {brief.Instruction}. "
+            + "Keep everything else in the image exactly the same — the scene, background, composition, "
+            + "camera angle, colours and lighting. "
+            + $"{JewelryRenderRules.IdentityLock(brief.JewelryType)} "
+            + $"{JewelryRenderRules.EndGuard(brief.JewelryType)}";
+
+        var seed = JewelryRenderRules.StableSeed($"edit:{brief.JobId}");
+        return new RenderVariation(prompt, seed, brief.Role, brief.RecipeJson);
     }
 
-    private static string BuildPrompt(
-        PresetBrief preset,
-        JewelryFraming framing,
-        RenderRecipe recipe,
-        string metal,
-        string composition,
-        string? seasonal,
-        string? direction
-    )
+    /// <summary>
+    /// Resolves one variation's concrete scene decisions. Three paths:
+    /// <list type="bullet">
+    /// <item><b>Reproduce</b> ("in this style"): pins the source recipe verbatim; a direction typed on the new
+    /// job overrides the stored one.</item>
+    /// <item><b>Consistent</b>: draws once (index 0), holds it across the set — only roles vary.</item>
+    /// <item><b>Explore</b> (default): a distinct draw per variation.</item>
+    /// </list>
+    /// The light clause comes from the job's <see cref="LightMode"/> and is stored verbatim, so reproduce pins
+    /// the exact light regardless of a later job's default.
+    /// </summary>
+    private static RenderRecipe ResolveRecipe(SceneBrief brief, int jobSeed, int index, string? direction)
     {
+        var placements = JewelryRenderRules.PlacementsFor(brief.JewelryType);
+
+        if (brief.Reproduce is { } source)
+            return source with { UserDirection = direction ?? source.UserDirection };
+
+        var drawIndex = brief.Mode == VariationMode.Consistent ? 0 : index;
+        return new RenderRecipe(
+            Scene: brief.Scene.Key,
+            Placement: JewelryRenderRules.PickVaried(placements, jobSeed, salt: 11, drawIndex),
+            Lighting: JewelryRenderRules.LightClause(brief.LightMode),
+            Palette: JewelryRenderRules.PickVaried(brief.Scene.PalettePool, jobSeed, salt: 12, drawIndex),
+            Props: JewelryRenderRules.PickVaried(brief.Scene.PropPool, jobSeed, salt: 13, drawIndex),
+            UserDirection: direction
+        );
+    }
+
+    /// <summary>
+    /// Builds the vendor-aligned prompt (playbook §5.4, 5-6 sentences):
+    /// <c>verb+scene → identity lock (EARLY) → placement+scale → light+role → [user] → short repeat</c>.
+    /// Every sentence reads from the resolved recipe, so a reproduced prompt is the pinned look verbatim.
+    /// </summary>
+    private static string BuildPrompt(SceneBrief brief, RenderRecipe recipe, CompositionRole role)
+    {
+        var type = brief.JewelryType;
+        var noun = JewelryRenderRules.TypeNoun(type);
+
         var sb = new StringBuilder();
-        sb.Append(JewelryRenderRules.FramingOpener(framing)).Append('.');
-        sb.Append(" Surface: ").Append(preset.Surface).Append(" with ").Append(recipe.SurfaceTone).Append('.');
-        sb.Append(" Lighting: ")
-            .Append(preset.Lighting)
+
+        // 1. Verb + concrete scene (Google: lead with a verb, describe don't list). Scene sentence carries
+        //    materials/mood; the drawn palette/props complete it.
+        sb.Append("Replace the entire background and scene behind the ")
+            .Append(noun)
+            .Append(" with ")
+            .Append(brief.Scene.SceneSentence)
             .Append(", ")
-            .Append(recipe.Lighting)
+            .Append(recipe.Palette)
             .Append(", ")
-            .Append(recipe.DepthOfField)
+            .Append(recipe.Props)
             .Append('.');
-        sb.Append(" Style: ").Append(preset.Mood).Append(", ").Append(recipe.Palette).Append('.');
-        // Capitalize the metal-guidance sentence.
-        sb.Append(' ').Append(char.ToUpperInvariant(metal[0])).Append(metal.AsSpan(1)).Append('.');
-        sb.Append(" Composition: ").Append(composition).Append('.');
-        sb.Append(" Effect: ").Append(recipe.Effect).Append('.');
-        if (seasonal is not null)
-            sb.Append(" Occasion: ").Append(seasonal).Append('.');
-        // User direction comes BEFORE the guardrails so the guardrails always have the final word.
-        if (direction is not null)
-            sb.Append(" Creative direction: ").Append(direction).Append('.');
-        sb.Append(' ').Append(JewelryRenderRules.Guardrails);
-        sb.Append("\n\nAvoid: ").Append(preset.Avoid).Append('.');
+
+        // 2. Identity lock — EARLY, the most important sentence (Google canonical pattern + type-specific tail).
+        sb.Append(' ').Append(JewelryRenderRules.IdentityLock(type));
+
+        // 3. Placement + scale reality: contact shadow (4/22) + true real-world size (FormaNova: scale = 27%).
+        sb.Append(" Place ")
+            .Append(JewelryRenderRules.Pronoun(type))
+            .Append(' ')
+            .Append(recipe.Placement)
+            .Append(", resting naturally with a soft contact shadow, at ")
+            .Append(JewelryRenderRules.Possessive(type))
+            .Append(" true real-world size.");
+
+        // 4. Light mood (recipe-pinned clause) + the role's purpose-built composition (vertical channels keep
+        //    top space clean).
+        sb.Append(" Light the scene with ")
+            .Append(recipe.Lighting)
+            .Append(" — composed as ")
+            .Append(JewelryRenderRules.RoleComposition(role));
+        if (brief.Channel == AiStudioChannel.StoryReels)
+            sb.Append(", arranged vertically with clean negative space at the top");
+        sb.Append('.');
+
+        // 5. The jeweler's direction — before the end guard, so the guard always has the final word.
+        if (recipe.UserDirection is not null)
+            sb.Append(" Creative direction from the jeweler: ").Append(recipe.UserDirection).Append('.');
+
+        // 6. Short closing repeat (OpenAI: repeat the preserve list; kept to one sentence).
+        sb.Append(' ').Append(JewelryRenderRules.EndGuard(type, brief.Scene.Avoid));
+
         return sb.ToString();
     }
 }

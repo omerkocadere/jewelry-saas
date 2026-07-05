@@ -89,21 +89,6 @@ internal sealed class CreateAiStudioJobCommandHandler(
         if (balanceCheck.IsFailure)
             return Result.Failure<int>(balanceCheck.Error);
 
-        // The buffered upload stream, or a server-side copy of the product image's stored source. Only the
-        // product-path copy is ours to dispose — the endpoint owns and disposes the upload stream.
-        Stream sourceStream;
-        if (productSource is not null)
-        {
-            var download = await productImages.DownloadSourceAsync(productSource.ImageKey, cancellationToken);
-            if (download.IsFailure)
-                return Result.Failure<int>(download.Error);
-            sourceStream = download.Value;
-        }
-        else
-        {
-            sourceStream = request.Source!; // validator guarantees Source when no product image id
-        }
-
         // Persist first (AwaitingSource, not yet processable) to get the job id the source S3 key embeds.
         var job = NewJob(request, tenantId, scene.Value, ResolveJewelryType(request, productSource), lightMode, mode);
 
@@ -113,20 +98,25 @@ internal sealed class CreateAiStudioJobCommandHandler(
             dbContext.AiStudioJobs.Add(job);
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            upload = await assets.UploadSourceAsync(tenantId, job.Id, sourceStream, cancellationToken);
+            // Product path: the stored product source already went through the shared validate→normalize→encode
+            // ingest (same 2048/Q90 standard) when it was uploaded to the product, so it becomes the job source
+            // via a SERVER-SIDE storage copy — no download through the app, no pixel decode, and no second lossy
+            // re-encode eating a quality generation. The upload path runs the full ingest on the untrusted
+            // client bytes (the validator guarantees Source when no product image id is given).
+            upload = productSource is not null
+                ? await assets.CopySourceAsync(
+                    tenantId,
+                    job.Id,
+                    productImages.SourceObjectKey(productSource.ImageKey),
+                    cancellationToken
+                )
+                : await assets.UploadSourceAsync(tenantId, job.Id, request.Source!, cancellationToken);
         }
         catch
         {
             // Source couldn't be stored — drop the stub so it can't linger as an inert AwaitingSource orphan.
             await DropStubJobAsync(job);
             throw;
-        }
-        finally
-        {
-            // Dispose only the copy we downloaded ourselves (product path); on the upload path the endpoint owns
-            // and disposes the stream, so touching it here would double-dispose someone else's resource.
-            if (productSource is not null)
-                await sourceStream.DisposeAsync();
         }
 
         if (upload.IsFailure)

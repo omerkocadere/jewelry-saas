@@ -1,19 +1,21 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Infrastructure.Configuration;
+using KuyumSmart.Infrastructure.Services.Common;
 using KuyumSmart.Infrastructure.Services.Images;
 using SixLabors.ImageSharp;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
 
 /// <summary>
-/// S3-backed asset service for AI Studio. Sources are validated + normalized + re-encoded WebP on the way
-/// in; variations are stored as-is (already WebP from the provider). Asset URLs are CloudFront signed URLs
-/// (via <see cref="ICloudFrontSigningService"/>) when a distribution is configured — the production
-/// distribution is private (OAC) and rejects unsigned requests — otherwise direct virtual-hosted-style S3.
-/// Source encode quality matches the product pipeline (<see cref="WebpEncoding.SourceQuality"/>, Q90) so the
-/// whole codebase has one image-quality standard. Keys: <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and
-/// <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c>.
+/// S3-backed asset service for AI Studio. Sources and scene-tile thumbnails are validated + normalized +
+/// re-encoded WebP on the way in; variations are stored as-is (already WebP from the provider). Asset URLs
+/// are CloudFront signed URLs (via <see cref="ICloudFrontSigningService"/>) when a distribution is configured
+/// — the production distribution is private (OAC) and rejects unsigned requests — otherwise direct
+/// virtual-hosted-style S3. Source encode quality matches the product pipeline
+/// (<see cref="WebpEncoding.SourceQuality"/>, Q90) so the whole codebase has one image-quality standard.
+/// Keys: <c>{prefix}/{tenantId}/{jobId}/source.webp</c> and <c>{prefix}/{tenantId}/{jobId}/{index}.webp</c>
+/// for job assets, <c>{prefix}/scenes/{sceneKey}/{guidv7}.webp</c> for scene-tile thumbnails.
 /// </summary>
 public sealed partial class AiStudioAssetService(
     IObjectStorage storage,
@@ -23,6 +25,10 @@ public sealed partial class AiStudioAssetService(
     ILogger<AiStudioAssetService> logger
 ) : IAiStudioAssetService
 {
+    // ============================================================
+    // Fields & constants
+    // ============================================================
+
     private readonly AwsOptions aws = awsOptions.Value;
     private readonly ImageOptions imageOptions = imageOptions.Value;
 
@@ -32,45 +38,61 @@ public sealed partial class AiStudioAssetService(
     private const string SourceFileName = "source.webp";
     private const string WebpContentType = "image/webp";
 
+    /// <summary>Scene tile thumbnail longest-side cap: grid tiles render small — 768px stays crisp on retina
+    /// grids at a tiny payload, far below the 2048px source standard.</summary>
+    private const int ThumbnailMaxDimension = 768;
+
+    // ============================================================
+    // Key/path helpers
+    // ============================================================
+
     private static string VariationFileName(int variationNumber) => $"{variationNumber}.webp";
 
     private string JobPrefix(int tenantId, int jobId) => $"{aws.S3.AiStudioKeyPrefix}/{tenantId}/{jobId}";
 
-    public async Task<Result<string>> UploadSourceAsync(
+    // ============================================================
+    // Upload
+    // ============================================================
+
+    // Cap at the shared source dimension (2048): the AI edit models output up to ~4 MP — a 2048px source
+    // is ~3–4 MP depending on aspect ratio, right at the output ceiling. A larger source would be
+    // re-downscaled by the model anyway (wasted upload/storage); a ~9 MP total input limit also applies.
+    // EncodeResizedAsync never upscales, so a smaller source is stored at its own size.
+    public Task<Result<string>> UploadSourceAsync(
         int tenantId,
         int jobId,
         Stream source,
         CancellationToken cancellationToken
+    ) =>
+        EncodeAndStoreAsync(
+            $"{JobPrefix(tenantId, jobId)}/{SourceFileName}",
+            source,
+            WebpEncoding.SourceMaxDimension,
+            WebpEncoding.SourceQuality,
+            cancellationToken
+        );
+
+    public async Task<Result<string>> CopySourceAsync(
+        int tenantId,
+        int jobId,
+        string fromObjectKey,
+        CancellationToken cancellationToken
     )
     {
+        // Server-side S3 copy — no bytes travel through the app server, no pixel decode, and crucially no
+        // second lossy re-encode: the copied object already went through the full validate→normalize→encode
+        // ingest at the shared 2048/Q90 standard when it entered the platform (product pipeline), so
+        // re-running EncodeAndStoreAsync on it would only burn CPU and cost a quality generation.
+        var key = $"{JobPrefix(tenantId, jobId)}/{SourceFileName}";
         try
         {
-            var validationError = await ImageDecoder.ValidateAsync(source, imageOptions);
-            if (validationError is not null)
-                return Result.Failure<string>(validationError);
-
-            using var image = await Image.LoadAsync(ImageDecoder.DecodeOptions, source, cancellationToken);
-            ImageDecoder.NormalizeInPlace(image);
-
-            // Cap at the shared source dimension (2048): the AI edit models output up to ~4 MP — a 2048px source
-            // is ~3–4 MP depending on aspect ratio, right at the output ceiling. A larger source would be
-            // re-downscaled by the model anyway (wasted upload/storage); a ~9 MP total input limit also applies.
-            // EncodeResizedAsync never upscales, so a smaller source is stored at its own size.
-            using var ms = await WebpEncoding.EncodeResizedAsync(
-                image,
-                WebpEncoding.SourceMaxDimension,
-                WebpEncoding.SourceQuality,
-                cancellationToken
-            );
-
-            var key = $"{JobPrefix(tenantId, jobId)}/{SourceFileName}";
-            var put = await PutAsync(key, ms, cancellationToken);
-            return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
+            await storage.CopyAsync(fromObjectKey, key, cancellationToken);
+            return Result.Success(key);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
-            LogStorageFailed(ex, "source", jobId);
-            return Result.Failure<string>(ImageErrors.ProcessingFailed);
+            LogStorageFailed(ex, $"copy:{fromObjectKey}->{key}");
+            return Result.Failure<string>(AiStudioErrors.StorageFailed($"copy:{key}"));
         }
     }
 
@@ -87,18 +109,92 @@ public sealed partial class AiStudioAssetService(
         return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
     }
 
+    public Task<Result<string>> UploadSceneThumbnailAsync(
+        string sceneKey,
+        Stream source,
+        CancellationToken cancellationToken
+    ) =>
+        // Versioned key (time-ordered v7 GUID): every upload lands on a fresh URL, so CloudFront can cache
+        // thumbnails aggressively and still never serve a stale image after a replacement. The "scenes"
+        // segment cannot collide with job keys — those are "{prefix}/{tenantId}/…" with a numeric tenant id.
+        EncodeAndStoreAsync(
+            $"{aws.S3.AiStudioKeyPrefix}/scenes/{sceneKey}/{Guid.CreateVersion7():N}.webp",
+            source,
+            ThumbnailMaxDimension,
+            WebpEncoding.ThumbnailQuality,
+            cancellationToken
+        );
+
+    /// <summary>
+    /// Shared validate→decode→normalize→encode→store pipeline behind every source-image upload
+    /// (<see cref="UploadSourceAsync"/>, <see cref="UploadSceneThumbnailAsync"/>) — only the target key and
+    /// encode dimension/quality differ per caller.
+    /// </summary>
+    private async Task<Result<string>> EncodeAndStoreAsync(
+        string key,
+        Stream source,
+        int maxDimension,
+        int quality,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            // Shared ingest prelude (validate → decode → normalize) — one sequence with the product pipeline,
+            // so the two ingestion paths can never drift in what they accept.
+            var load = await ImageDecoder.LoadNormalizedAsync(source, imageOptions, cancellationToken);
+            if (load.IsFailure)
+                return Result.Failure<string>(load.Error);
+            using var image = load.Value;
+
+            using var ms = await WebpEncoding.EncodeResizedAsync(image, maxDimension, quality, cancellationToken);
+
+            var put = await PutAsync(key, ms, cancellationToken);
+            return put.IsSuccess ? Result.Success(key) : Result.Failure<string>(put.Error);
+        }
+        // Never swallow cancellation as a domain fault: the job runner re-queues on OperationCanceledException
+        // but fails+refunds on a Result error, so masking a host shutdown as "processing failed" would wrongly
+        // kill (and refund) an in-flight job instead of retrying it. Let cancellation propagate to that handler.
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogStorageFailed(ex, $"encode:{key}");
+            return Result.Failure<string>(ImageErrors.ProcessingFailed);
+        }
+    }
+
+    private async Task<Result> PutAsync(string key, Stream body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // PutAsync rewinds the body internally — the variation path feeds an external provider stream
+            // whose position is not guaranteed (source/resize streams are already at 0, so it's a no-op there).
+            await storage.PutAsync(key, body, WebpContentType, cancellationToken);
+            return Result.Success();
+        }
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogStorageFailed(ex, $"upload:{key}");
+            return Result.Failure(AiStudioErrors.StorageFailed($"upload:{key}"));
+        }
+    }
+
+    // ============================================================
+    // Download
+    // ============================================================
+
     private async Task<Result<Stream>> DownloadAsync(string key, CancellationToken cancellationToken)
     {
         // This is the Result boundary for storage faults: catch the SDK exception, log it (full technical
         // detail, server-side) and surface a clean domain error that never leaks bucket names / ARNs.
+        // Genuine caller-cancellation is excluded (IsStorageFault) so it propagates for the runner to re-queue.
         try
         {
             var stream = await storage.GetAsync(key, cancellationToken);
             return Result.Success(stream);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
-            LogStorageFailed(ex, $"download:{key}", 0);
+            LogStorageFailed(ex, $"download:{key}");
             return Result.Failure<Stream>(AiStudioErrors.StorageFailed($"download:{key}"));
         }
     }
@@ -124,17 +220,21 @@ public sealed partial class AiStudioAssetService(
             var ms = await WebpEncoding.EncodeResizedAsync(
                 image,
                 maxSize.Value,
-                WebpEncoding.ResizedQuality,
+                WebpEncoding.SourceQuality,
                 cancellationToken
             );
             return Result.Success<Stream>(ms);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
-            LogStorageFailed(ex, $"resize:{key}", 0);
+            LogStorageFailed(ex, $"resize:{key}");
             return Result.Failure<Stream>(AiStudioErrors.StorageFailed($"resize:{key}"));
         }
     }
+
+    // ============================================================
+    // Delete
+    // ============================================================
 
     public async Task<Result> DeleteAsync(string key, CancellationToken cancellationToken)
     {
@@ -144,9 +244,9 @@ public sealed partial class AiStudioAssetService(
             await storage.DeleteAsync(key, cancellationToken);
             return Result.Success();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
-            LogStorageFailed(ex, $"delete:{key}", 0);
+            LogStorageFailed(ex, $"delete:{key}");
             return Result.Failure(AiStudioErrors.StorageFailed($"delete:{key}"));
         }
     }
@@ -179,9 +279,13 @@ public sealed partial class AiStudioAssetService(
             // Best-effort: a failed cleanup must never propagate and block the job's failure write. The objects
             // become orphaned storage (cost only, no integrity risk); the StorageDeletionsFailed metric (emitted
             // in S3ObjectStorage.DeleteManyAsync) surfaces them.
-            LogStorageFailed(ex, $"job-cleanup:{prefix}", jobId);
+            LogStorageFailed(ex, $"job-cleanup:{prefix}");
         }
     }
+
+    // ============================================================
+    // URL generation
+    // ============================================================
 
     public string GetAssetUrl(string assetKey) =>
         // Signed CloudFront URL when a distribution is configured (the production distribution is private
@@ -193,24 +297,12 @@ public sealed partial class AiStudioAssetService(
         // The signed URL is single-use from the caller's perspective; TTL is ample for a render job.
         storage.GetPresignedGetUrl(key, ExternalDownloadTtl);
 
-    private async Task<Result> PutAsync(string key, Stream body, CancellationToken cancellationToken)
-    {
-        try
-        {
-            // PutAsync rewinds the body internally — the variation path feeds an external provider stream
-            // whose position is not guaranteed (source/resize streams are already at 0, so it's a no-op there).
-            await storage.PutAsync(key, body, WebpContentType, cancellationToken);
-            return Result.Success();
-        }
-        catch (Exception ex)
-        {
-            LogStorageFailed(ex, key, 0);
-            return Result.Failure(AiStudioErrors.StorageFailed($"upload:{key}"));
-        }
-    }
+    // ============================================================
+    // Logging
+    // ============================================================
 
-    [LoggerMessage(LogLevel.Error, "AI Studio asset operation failed for {What} (job {JobId})")]
-    private partial void LogStorageFailed(Exception exception, string what, int jobId);
+    [LoggerMessage(LogLevel.Error, "AI Studio asset operation failed for {What}")]
+    private partial void LogStorageFailed(Exception exception, string what);
 
     [LoggerMessage(
         LogLevel.Warning,

@@ -42,6 +42,16 @@ public interface IObjectStorage
     /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing key/bucket) — see the failure-model remarks on this interface.</exception>
     Task<Stream> GetAsync(string key, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Copies the object at <paramref name="sourceKey"/> to <paramref name="destinationKey"/> entirely
+    /// server-side (S3 CopyObject) — no bytes travel through the application. Content type and metadata are
+    /// preserved. Use whenever an already-stored object must appear under a second key (e.g. a product photo
+    /// becoming an AI Studio job source): a copy is byte-exact, so unlike a download→re-encode→upload round
+    /// trip it costs no transfer, no CPU, and no lossy quality generation.
+    /// </summary>
+    /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing source key/bucket) — see the failure-model remarks on this interface.</exception>
+    Task CopyAsync(string sourceKey, string destinationKey, CancellationToken cancellationToken);
+
     /// <summary>Deletes a single object. Idempotent — deleting a missing key succeeds.</summary>
     /// <exception cref="System.Exception">Thrown on a hard storage fault (network, auth, missing bucket) — see the failure-model remarks on this interface. Callers that must react to failure catch and translate it (the Result boundary), e.g. <c>AiStudioAssetService.DeleteAsync</c>.</exception>
     Task DeleteAsync(string key, CancellationToken cancellationToken);

@@ -17,10 +17,18 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
 {
     private readonly string _bucket = awsOptions.Value.S3.BucketName;
 
+    // ============================================================
+    // Fields & constants
+    // ============================================================
+
     /// <summary>
     /// AWS DeleteObjects hard limit: 1000 objects per request. <see cref="DeleteManyAsync"/> chunks to this.
     /// </summary>
     private const int MaxObjectsPerDeleteRequest = 1000;
+
+    // ============================================================
+    // Write & delete
+    // ============================================================
 
     /// <inheritdoc />
     public async Task PutAsync(string key, Stream body, string contentType, CancellationToken cancellationToken)
@@ -41,18 +49,19 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
     }
 
     /// <inheritdoc />
-    public async Task<Stream> GetAsync(string key, CancellationToken cancellationToken)
-    {
-        using var response = await s3Client.GetObjectAsync(_bucket, key, cancellationToken);
-        // Pre-size with ContentLength so the MemoryStream doesn't double-allocate through 256→512→…→N.
-        // S3 always provides a valid ContentLength for stored objects; clamp to int range (stored assets are
-        // never near 2 GB, but casting without a check trips CA1806 on some analyzers).
-        var capacity = response.ContentLength is > 0 and <= int.MaxValue ? (int)response.ContentLength : 0;
-        var ms = new MemoryStream(capacity);
-        await response.ResponseStream.CopyToAsync(ms, cancellationToken);
-        ms.Position = 0;
-        return ms;
-    }
+    public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken cancellationToken) =>
+        // Server-side copy: S3 duplicates the object inside the bucket (content type + metadata preserved);
+        // nothing is downloaded or uploaded through this process.
+        await s3Client.CopyObjectAsync(
+            new CopyObjectRequest
+            {
+                SourceBucket = _bucket,
+                SourceKey = sourceKey,
+                DestinationBucket = _bucket,
+                DestinationKey = destinationKey,
+            },
+            cancellationToken
+        );
 
     /// <inheritdoc />
     public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>
@@ -102,6 +111,28 @@ public sealed class S3ObjectStorage(IAmazonS3 s3Client, IOptions<AwsOptions> aws
 
         return new ObjectBatchDeleteResult { Deleted = deleted, Failed = failed };
     }
+
+    // ============================================================
+    // Read
+    // ============================================================
+
+    /// <inheritdoc />
+    public async Task<Stream> GetAsync(string key, CancellationToken cancellationToken)
+    {
+        using var response = await s3Client.GetObjectAsync(_bucket, key, cancellationToken);
+        // Pre-size with ContentLength so the MemoryStream doesn't double-allocate through 256→512→…→N.
+        // S3 always provides a valid ContentLength for stored objects; clamp to int range (stored assets are
+        // never near 2 GB, but casting without a check trips CA1806 on some analyzers).
+        var capacity = response.ContentLength is > 0 and <= int.MaxValue ? (int)response.ContentLength : 0;
+        var ms = new MemoryStream(capacity);
+        await response.ResponseStream.CopyToAsync(ms, cancellationToken);
+        ms.Position = 0;
+        return ms;
+    }
+
+    // ============================================================
+    // URL generation
+    // ============================================================
 
     /// <inheritdoc />
     public string GetPresignedGetUrl(string key, TimeSpan ttl) =>

@@ -58,12 +58,11 @@ public interface IProductImageService
     Task DeleteProductImagesAsync(List<string> imageKeys, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Downloads the stored full-quality source variant of a product image into a seekable, caller-owned
-    /// stream positioned at 0. Used by flows that re-process an existing product photo server-side (e.g. an
-    /// AI Studio render started from the product gallery) — the client never re-uploads bytes the platform
-    /// already holds.
+    /// The exact object key of a product image's stored full-quality source variant — the suffix scheme
+    /// stays this service's knowledge. Used by flows that reuse an existing product photo server-side (e.g.
+    /// an AI Studio render started from the product gallery copies this object storage-side instead of the
+    /// client re-uploading bytes the platform already holds).
     /// </summary>
     /// <param name="imageKey">S3 key prefix without size suffix (as stored on <c>ProductImage.ImageKey</c>).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    Task<Result<Stream>> DownloadSourceAsync(string imageKey, CancellationToken cancellationToken = default);
+    string SourceObjectKey(string imageKey);
 }

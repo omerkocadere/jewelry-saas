@@ -20,6 +20,10 @@ namespace KuyumSmart.Infrastructure.Services.Images;
 /// </remarks>
 public static class ImageDecoder
 {
+    // ============================================================
+    // Configuration
+    // ============================================================
+
     /// <summary>JPEG/PNG/WebP only. One shared, thread-safe allocation across all requests.</summary>
     public static readonly SixLabors.ImageSharp.Configuration RestrictedConfig = new(
         new JpegConfigurationModule(),
@@ -35,12 +39,44 @@ public static class ImageDecoder
         SkipMetadata = true,
     };
 
+    // ============================================================
+    // Public ingest pipeline
+    // ============================================================
+
+    /// <summary>
+    /// The shared ingest prelude every upload path runs, in the ONE correct order: header-only validation
+    /// (<see cref="ValidateAsync"/>), full pixel decode with the hardened <see cref="DecodeOptions"/>, then
+    /// <see cref="NormalizeInPlace"/> (EXIF rotation must be baked before the profile is stripped). Keeping the
+    /// sequence here means the product and AI Studio ingestion paths can never drift in what they accept or how
+    /// they normalize. Returns the decoded, normalized image (caller owns and disposes it) or the validation
+    /// <see cref="Error"/>. Decode exceptions propagate unchanged, so each caller keeps its own boundary
+    /// (e.g. <c>UnknownImageFormatException</c> mapping).
+    /// </summary>
+    public static async Task<Result<Image>> LoadNormalizedAsync(
+        Stream source,
+        ImageOptions options,
+        CancellationToken cancellationToken
+    )
+    {
+        var validationError = await ValidateAsync(source, options);
+        if (validationError is not null)
+            return Result.Failure<Image>(validationError);
+
+        var image = await Image.LoadAsync(DecodeOptions, source, cancellationToken);
+        NormalizeInPlace(image);
+        return Result.Success(image);
+    }
+
+    // ============================================================
+    // Validation (header-only, no pixel decode)
+    // ============================================================
+
     /// <summary>
     /// Validates format and dimensions against <paramref name="options"/> without decoding pixel data
-    /// (header/identify only). Returns a specific <see cref="Error"/> on failure, or <c>null</c> on
-    /// success. Requires a seekable stream and leaves it positioned at 0.
+    /// (header/identify only). Returns a specific <see cref="Error"/> on failure, or <c>null</c> on success.
+    /// Requires a seekable stream and leaves it positioned at 0.
     /// </summary>
-    public static async Task<Error?> ValidateAsync(Stream stream, ImageOptions options)
+    private static async Task<Error?> ValidateAsync(Stream stream, ImageOptions options)
     {
         if (!stream.CanSeek)
             return ImageErrors.NonSeekableStream;
@@ -69,12 +105,16 @@ public static class ImageDecoder
         return null;
     }
 
+    // ============================================================
+    // Normalization (post-decode)
+    // ============================================================
+
     /// <summary>
-    /// Bakes EXIF orientation into the pixel data (mobile cameras encode rotation in metadata), then
-    /// strips all embedded metadata profiles (privacy: GPS/camera/author/IPTC — also shrinks output).
-    /// Call before stripping metadata so rotation is preserved.
+    /// Bakes EXIF orientation into the pixel data (mobile cameras encode rotation in metadata) BEFORE stripping
+    /// all embedded metadata profiles (privacy: GPS/camera/author/IPTC — also shrinks output). Order matters:
+    /// stripping first would lose the rotation the bake step needs.
     /// </summary>
-    public static void NormalizeInPlace(Image image)
+    private static void NormalizeInPlace(Image image)
     {
         image.Mutate(x => x.AutoOrient());
         image.Metadata.ExifProfile = null;

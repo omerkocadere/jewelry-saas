@@ -13,6 +13,19 @@ public interface IAiStudioAssetService
     /// </summary>
     Task<Result<string>> UploadSourceAsync(int tenantId, int jobId, Stream source, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Makes an ALREADY-STORED object the job's source via a server-side storage copy — no download, no
+    /// pixel decode, no second lossy re-encode. For trusted platform-ingested objects only (e.g. a product
+    /// photo's stored source, which already passed the shared validate→normalize→encode standard); untrusted
+    /// client bytes go through <see cref="UploadSourceAsync"/>. Returns the job source's S3 key.
+    /// </summary>
+    Task<Result<string>> CopySourceAsync(
+        int tenantId,
+        int jobId,
+        string fromObjectKey,
+        CancellationToken cancellationToken
+    );
+
     /// <summary>Stores one variation WebP at the job's variation key (1-based number). Returns its S3 key.</summary>
     Task<Result<string>> UploadVariationAsync(
         int tenantId,

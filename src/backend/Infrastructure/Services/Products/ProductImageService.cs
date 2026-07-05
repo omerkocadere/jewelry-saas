@@ -27,6 +27,10 @@ public partial class ProductImageService(
     private readonly AwsOptions awsOptions = awsOptions.Value;
     private readonly ImageOptions imageOptions = imageOptions.Value;
 
+    // ============================================================
+    // Fields & constants
+    // ============================================================
+
     // Display-variant longest-side targets (pixels), sized per frontend surface for the common device
     // (see docs/IMAGE-MANAGEMENT.md §8): Small = table/gallery thumbnails, Medium = grid cards + table
     // zoom-preview, Large = detail main image. The source cap is the shared WebpEncoding.SourceMaxDimension.
@@ -51,6 +55,10 @@ public partial class ProductImageService(
         (ImageVariantSuffixes.Source, WebpEncoding.SourceMaxDimension, WebpEncoding.SourceQuality),
     ];
 
+    // ============================================================
+    // Public API
+    // ============================================================
+
     /// <inheritdoc />
     public async Task<Result<string>> UploadProductImageAsync(
         int tenantId,
@@ -62,25 +70,20 @@ public partial class ProductImageService(
     {
         try
         {
-            // 1. Validate format, size and dimensions (header-only; no pixel decode). Leaves stream at 0.
-            var validationError = await ImageDecoder.ValidateAsync(imageStream, imageOptions);
-            if (validationError is not null)
-                return Result.Failure<string>(validationError);
+            // 1. Shared ingest prelude (validate → full decode → EXIF-bake + metadata strip) — one sequence
+            //    with the AI Studio ingestion path, so the two can never drift in what they accept.
+            var load = await ImageDecoder.LoadNormalizedAsync(imageStream, imageOptions, cancellationToken);
+            if (load.IsFailure)
+                return Result.Failure<string>(load.Error);
+            using var image = load.Value;
 
-            // 2. Generate unique image ID.
+            // 2. Build the object-storage key prefix around a fresh image ID. productId is kept in the path so
+            //    the bucket can be browsed per product; each variant's full key is this prefix + its
+            //    ImageVariantSuffixes suffix.
             var imageId = Guid.NewGuid().ToString("N");
-
-            // 3. Full decode — format, resolution and frame count already validated above.
-            using var image = await Image.LoadAsync(ImageDecoder.DecodeOptions, imageStream, cancellationToken);
-
-            // 4. Apply EXIF orientation to pixel data, then strip all embedded metadata. Order matters.
-            ImageDecoder.NormalizeInPlace(image);
-
-            // 5. Build the object-storage key prefix. productId is kept in the path so the bucket can be browsed
-            //    per product; each variant's full key is this prefix + its ImageVariantSuffixes suffix.
             var keyPrefix = $"{awsOptions.S3.ImageKeyPrefix}/{tenantId}/{productId}/{imageId}";
 
-            // 6. Encode every variant up front, one at a time. EncodeResizedAsync clones the source per call, so
+            // 3. Encode every variant up front, one at a time. EncodeResizedAsync clones the source per call, so
             //    encoding sequentially keeps at most one extra full-size clone alive (vs. up to N if run in
             //    parallel) — a deliberate memory-over-latency trade. The source matches the frontend Q90
             //    pre-compression, so re-encoding a browser-compressed WebP is near-lossless.
@@ -92,7 +95,7 @@ public partial class ProductImageService(
                         await WebpEncoding.EncodeResizedAsync(image, maxSize, quality, cancellationToken)
                     );
 
-                // 7. Upload every encoded variant in parallel once all encoding has finished.
+                // 4. Upload every encoded variant in parallel once all encoding has finished.
                 var uploadTasks = new Task<Result>[Variants.Length];
                 for (var i = 0; i < Variants.Length; i++)
                     uploadTasks[i] = PutVariantAsync(
@@ -103,7 +106,7 @@ public partial class ProductImageService(
 
                 var results = await Task.WhenAll(uploadTasks);
 
-                // 8. On any upload failure, roll back the whole image.
+                // 5. On any upload failure, roll back the whole image.
                 var failures = results.Where(r => r.IsFailure).ToList();
                 if (failures.Count != 0)
                 {
@@ -131,7 +134,7 @@ public partial class ProductImageService(
                 new KeyValuePair<string, object?>(KuyumSmartTelemetry.Tags.TenantId, tenantId)
             );
 
-            // 9. Return key prefix (without size suffix).
+            // 6. Return key prefix (without size suffix).
             return Result.Success(keyPrefix);
         }
         catch (UnknownImageFormatException)
@@ -177,6 +180,13 @@ public partial class ProductImageService(
         }
     }
 
+    /// <inheritdoc />
+    public string SourceObjectKey(string imageKey) => imageKey + ImageVariantSuffixes.Source;
+
+    // ============================================================
+    // Helpers
+    // ============================================================
+
     /// <summary>Expands an image key prefix into the exact object keys of its stored variants.</summary>
     private static IEnumerable<string> VariantKeys(string imageKey) =>
         ImageVariantSuffixes.All.Select(suffix => imageKey + suffix);
@@ -195,6 +205,10 @@ public partial class ProductImageService(
             return Result.Failure(ImageErrors.UploadFailed);
         }
     }
+
+    // ============================================================
+    // Logging
+    // ============================================================
 
     [LoggerMessage(
         LogLevel.Warning,
