@@ -158,9 +158,6 @@
                       class="border-surface-200 mt-3 max-h-40 w-full rounded-xl border object-contain"
                     />
                   }
-                  <p class="text-surface-400 mt-2 text-sm">
-                    {{ t('aiStudio.product.typeAutoHint') }}
-                  </p>
                 }
               }
             } @else {
@@ -438,8 +435,9 @@
           <div [class]="resultGridClass(pendingSlots().length)">
             @for (slot of pendingSlots(); track slot) {
               <div
-                class="flex max-h-[70dvh] animate-pulse items-center justify-center rounded-xl bg-surface-300"
-                [style.aspect-ratio]="channelAspect()"
+                class="bg-surface-300 mx-auto flex w-auto max-w-full animate-pulse items-center justify-center rounded-xl"
+                style="height: clamp(400px, 65dvh, 740px)"
+                [style.aspect-ratio]="channelAspect(pendingChannel())"
               >
                 <i class="pi pi-sparkles text-2xl text-surface-500"></i>
               </div>
@@ -482,28 +480,33 @@
             }
             <div [class]="resultGridClass(job.assets.length)">
               @for (asset of job.assets; track asset.variationNumber) {
-                <div
-                  class="group relative overflow-hidden rounded-xl transition-shadow hover:shadow-lg"
-                >
-                  <img
-                    [src]="asset.url"
-                    [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
-                    class="mx-auto max-h-[70dvh] w-full object-contain"
-                    [style.aspect-ratio]="channelAspect()"
-                    (load)="onAssetImageLoad(asset.id)"
-                    (error)="onAssetImageLoad(asset.id)"
-                  />
+                <div>
                   @if (!loadedAssetIds().has(asset.id)) {
-                    <!-- The job turns Completed (and the skeleton canvas above unmounts) a moment before the
-                         browser has actually fetched these bytes — keep the same pulse on top of THIS card
-                         until its own image fires (load), so it never swaps for a blank gap. -->
+                    <!-- The job flips to Completed a beat before the browser paints these bytes. Hold the
+                         channel's exact shape with a pulse (the photo loads inside the hidden wrapper below and
+                         flips this off on (load)), so the slot never blinks to a blank gap. -->
                     <div
-                      class="bg-surface-300 absolute inset-0 flex max-h-[70dvh] animate-pulse items-center justify-center rounded-xl"
-                      [style.aspect-ratio]="channelAspect()"
+                      class="bg-surface-300 mx-auto flex w-auto max-w-full animate-pulse items-center justify-center rounded-xl"
+                      style="height: clamp(400px, 65dvh, 740px)"
+                      [style.aspect-ratio]="channelAspect(asset.channel)"
                     >
                       <i class="pi pi-sparkles text-2xl text-surface-500"></i>
                     </div>
-                  } @else {
+                  }
+                  <!-- The finished photo, hugged edge-to-edge (see imageBoxStyle). Kept mounted but hidden while
+                       its bytes load (display:none still fetches + fires (load)), so revealing it is instant. -->
+                  <div
+                    class="group relative mx-auto w-fit max-w-full overflow-hidden rounded-xl transition-shadow hover:shadow-lg"
+                    [class.hidden]="!loadedAssetIds().has(asset.id)"
+                  >
+                    <img
+                      [src]="asset.url"
+                      [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
+                      class="block w-auto max-w-full"
+                      style="max-height: clamp(400px, 65dvh, 740px)"
+                      (load)="onAssetImageLoad(asset.id)"
+                      (error)="onAssetImageLoad(asset.id)"
+                    />
                     <span
                       class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
                     >
@@ -561,7 +564,7 @@
                         <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
                       </a>
                     </div>
-                  }
+                  </div>
                 </div>
               }
             </div>

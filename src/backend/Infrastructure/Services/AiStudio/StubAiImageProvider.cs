@@ -17,8 +17,10 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
 {
     // Every real provider call (fal.ai) takes several seconds — a stub that answers instantly makes the
     // polling UI (spinners, skeletons, the "queued → rendering" status ladder) look broken in dev/staging.
-    // Floor each call at this latency so local testing matches production timing.
-    private static readonly TimeSpan MinimumLatency = TimeSpan.FromSeconds(5);
+    // Floor each call at this latency so local testing matches production timing. Kept short (a job pays
+    // this floor TWICE — background removal, then render — so 5s here was ~10s per job) since local/staging
+    // testing is an iteration loop, not a fidelity target; only "at least one visible poll tick" matters.
+    private static readonly TimeSpan MinimumLatency = TimeSpan.FromSeconds(2);
 
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
@@ -48,7 +50,18 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
         var outputs = new List<Result<Stream>>(specs.Count);
         for (var i = 0; i < specs.Count; i++)
         {
-            using var variant = source.Clone(ctx => ctx.Hue(60f * (i + 1)).Brightness(1f + 0.1f * (i + 1)));
+            var spec = specs[i];
+            // The real fal edit models are TOLD the channel's aspect ratio and generate directly in that shape
+            // (RenderSpec.Width/Height doc) — a landscape upload rendered for a vertical channel (e.g. Reels)
+            // genuinely comes back portrait. The stub has no generative model to do that, so it fakes the same
+            // outcome with a center-crop to the exact target size: without it, local/staging testing shows the
+            // SOURCE's shape regardless of the picked channel, which is misleading (and doesn't exercise the
+            // frontend's channel-aspect display at all).
+            using var variant = source.Clone(ctx =>
+                ctx.Hue(60f * (i + 1))
+                    .Brightness(1f + 0.1f * (i + 1))
+                    .Resize(new ResizeOptions { Mode = ResizeMode.Crop, Size = new Size(spec.Width, spec.Height) })
+            );
             // Same quality contract as the real provider: stored variations use the SourceQuality (Q90) baseline.
             var ms = await WebpEncoding.EncodeAsync(variant, WebpEncoding.SourceQuality, cancellationToken);
             outputs.Add(Result.Success<Stream>(ms));

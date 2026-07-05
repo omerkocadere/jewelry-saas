@@ -526,14 +526,6 @@ export class AiStudio {
     () => this.store.channels().find((c) => c.channel === this.channel()) ?? null,
   );
 
-  /** CSS aspect-ratio of the chosen channel — result cards and their rendering skeletons share it, so the
-   * canvas keeps the exact same geometry before and after the images arrive (no layout jump). In edit mode
-   * the aspect comes from the SOURCE asset's channel (the edit inherits it; there is no channel picker). */
-  protected readonly channelAspect = computed(() => {
-    const def = this.isEditing() ? this.editChannelDef() : this.channelDef();
-    return def ? `${def.width} / ${def.height}` : '1 / 1';
-  });
-
   /** Skeleton-card count while a job is in flight: the finished job's own count once known, else the count
    * the store just dispatched, else the picker's current value before the first submit. */
   protected readonly pendingSlots = computed(() => {
@@ -569,12 +561,27 @@ export class AiStudio {
       this.canSubmitBase(),
   );
 
-  /** Result/skeleton grid sized to the set: 1 frame gets a centred single card, 2 a wide pair, 3-4 the
-   * full row on desktop — so a lone edited/upscaled frame never sits tiny in a quarter of the stage. */
+  /** Result/skeleton grid sized to the set: single column on narrow screens, two from lg up, four at the widest
+   * (2xl). Staying one-per-row on small screens keeps each photo wide enough for its hover actions. Each slot
+   * then hugs its own photo, so the column width is only an upper bound, never a fixed frame. */
   protected resultGridClass(count: number): string {
-    if (count <= 1) return 'mx-auto grid w-full max-w-md grid-cols-1 gap-4';
-    if (count === 2) return 'mx-auto grid w-full max-w-3xl grid-cols-2 gap-4';
-    return 'grid grid-cols-2 gap-4 xl:grid-cols-4';
+    if (count <= 1) return 'mx-auto grid w-full max-w-xl grid-cols-1 gap-4';
+    if (count === 2) return 'mx-auto grid w-full max-w-3xl grid-cols-1 gap-4 xl:grid-cols-2';
+    return 'grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-4';
+  }
+
+  /** The channel the in-flight job renders to — an edit/upscale inherits its source asset's channel, a fresh
+   * render uses the picked one. Lets the skeleton reserve the right shape so the photo drops in without a jump. */
+  protected readonly pendingChannel = computed<AiStudioChannel | null>(
+    () => this.editAsset()?.channel ?? this.channel(),
+  );
+
+  /** A channel's output shape as a CSS `aspect-ratio` value (e.g. `"1080 / 1920"`), from the catalog's real
+   * pixel dimensions. Only the placeholder box needs it — an empty div has no shape of its own so it must be
+   * told; the finished `<img>` already carries the ratio in its pixels. `null` falls back to square. */
+  protected channelAspect(channel: AiStudioChannel | null): string {
+    const def = this.store.channels().find((c) => c.channel === channel);
+    return def ? `${def.width} / ${def.height}` : '1 / 1';
   }
 
   /** Result images that have actually finished downloading in the browser. The job turns `Completed` (and
