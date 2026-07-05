@@ -20,10 +20,6 @@ internal static class AiStudioServiceExtensions
         var providerKind = configuration.GetValue<AiImageProviderKind>($"{AiStudioOptions.SectionName}:Provider");
         if (providerKind == AiImageProviderKind.FalAi)
         {
-            // ApiKey presence is enforced by AiStudioOptions.Validate (IValidatableObject), wired via
-            // ValidateOnStart in OptionsServiceExtensions — fails fast at app startup, not here.
-            var apiKey = configuration[$"{AiStudioOptions.SectionName}:FalAi:ApiKey"];
-
             // Per-model request profiles: each fal edit model has its own request schema (Nano Banana's
             // resolution/seed/safety_tolerance vs MAI-Image's minimal aspect_ratio-only body), so a single
             // payload cannot serve them all. The resolver picks the right profile per configured model id.
@@ -32,14 +28,18 @@ internal static class AiStudioServiceExtensions
             services.AddSingleton<IFalEditModel, MaiImageEditModel>();
             services.AddSingleton<FalEditModelResolver>();
 
-            // Plain typed client — no resilience handler by design. The submit POST is one-shot:
-            // a network blip must not create a second, billed render. The poll loop handles its own
-            // transient errors within its configured timeout window.
+            // Plain typed client — no resilience handler by design: a THROWN submit POST is ambiguous
+            // (it may have entered the queue) and a blind auto-retry could create a second, billed render.
+            // The provider owns its retries instead — one re-submit only on a definitive rejection, where
+            // nothing was queued or billed (see FalAiImageProvider.SubmitAndAwaitAsync). The poll loop
+            // handles its own transient errors within its configured timeout window. The API key is deliberately NOT a
+            // default header: the provider attaches it per queue request only (see FalAiImageProvider),
+            // because the same client also fetches presigned S3 URLs — which reject an extra Authorization
+            // header — and the key must never leak to non-fal hosts. ApiKey presence is enforced by
+            // AiStudioOptions.Validate (ValidateOnStart) — fails fast at app startup.
             services.AddHttpClient<IAiImageProvider, FalAiImageProvider>(client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(120);
-                client.DefaultRequestHeaders.Add("Authorization", $"Key {apiKey}");
-            });
+                client.Timeout = TimeSpan.FromSeconds(120)
+            );
         }
         else
         {

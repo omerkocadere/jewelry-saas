@@ -1,7 +1,8 @@
+using System.Diagnostics;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
+using KuyumSmart.Infrastructure.Services.Images;
 using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 
 namespace KuyumSmart.Infrastructure.Services.AiStudio;
@@ -14,37 +15,88 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// </summary>
 public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvider
 {
+    // Every real provider call (fal.ai) takes several seconds — a stub that answers instantly makes the
+    // polling UI (spinners, skeletons, the "queued → rendering" status ladder) look broken in dev/staging.
+    // Floor each call at this latency so local testing matches production timing.
+    private static readonly TimeSpan MinimumLatency = TimeSpan.FromSeconds(5);
+
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
+        var stopwatch = Stopwatch.StartNew();
+
         // Dummy: download and return as-is — no actual background removal.
         var ms = new MemoryStream();
         await using var network = await httpClient.GetStreamAsync(imageUrl, cancellationToken);
         await network.CopyToAsync(ms, cancellationToken);
         ms.Position = 0;
+
+        await DelayToMinimumLatencyAsync(stopwatch, cancellationToken);
         return Result.Success<Stream>(ms);
     }
 
-    public async Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
-        IReadOnlyList<Stream> imageInputs,
+    public async Task<IReadOnlyList<Result<Stream>>> GenerateVariationsAsync(
+        IReadOnlyList<ProviderImageInput> imageInputs,
         IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     )
     {
-        // Stub tints the first (primary) input once per spec; extra inputs (reference / multi-product) are ignored offline.
-        var primary = imageInputs[0];
-        primary.Position = 0;
-        using var source = await Image.LoadAsync(primary, cancellationToken);
+        var stopwatch = Stopwatch.StartNew();
 
-        var outputs = new List<Stream>(specs.Count);
+        // Stub tints the first (primary) input once per spec; extra inputs (reference / multi-product) are ignored offline.
+        using var source = await LoadInputAsync(imageInputs[0], cancellationToken);
+
+        var outputs = new List<Result<Stream>>(specs.Count);
         for (var i = 0; i < specs.Count; i++)
         {
             using var variant = source.Clone(ctx => ctx.Hue(60f * (i + 1)).Brightness(1f + 0.1f * (i + 1)));
-            var ms = new MemoryStream();
-            await variant.SaveAsWebpAsync(ms, new WebpEncoder { Quality = 90 }, cancellationToken);
-            ms.Position = 0;
-            outputs.Add(ms);
+            // Same quality contract as the real provider: stored variations use the SourceQuality (Q90) baseline.
+            var ms = await WebpEncoding.EncodeAsync(variant, WebpEncoding.SourceQuality, cancellationToken);
+            outputs.Add(Result.Success<Stream>(ms));
         }
 
-        return Result.Success<IReadOnlyList<Stream>>(outputs);
+        await DelayToMinimumLatencyAsync(stopwatch, cancellationToken);
+        return outputs;
+    }
+
+    public async Task<Result<Stream>> UpscaleAsync(string imageUrl, CancellationToken cancellationToken)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        // Dummy Print/4K: download the source (playing fal's role — the runner hands over a presigned URL)
+        // and do a plain ×2 bicubic resize, so the dev flow visibly produces a larger master without any
+        // provider round-trip. Content is preserved exactly — same contract as the real upscaler.
+        using var source = await LoadInputAsync(new ProviderImageInput.Url(imageUrl), cancellationToken);
+        using var upscaled = source.Clone(ctx => ctx.Resize(source.Width * 2, source.Height * 2));
+
+        // Same quality contract as the real upscaler: the print master stores at PrintQuality (Q95).
+        var ms = await WebpEncoding.EncodeAsync(upscaled, WebpEncoding.PrintQuality, cancellationToken);
+
+        await DelayToMinimumLatencyAsync(stopwatch, cancellationToken);
+        return Result.Success<Stream>(ms);
+    }
+
+    /// <summary>Materializes a provider input offline: URL inputs are downloaded (the callers send stored
+    /// objects by presigned URL and the stub plays fal's role in fetching them); in-memory inputs load
+    /// directly from their stream (which stays owned by the caller).</summary>
+    private async Task<Image> LoadInputAsync(ProviderImageInput input, CancellationToken cancellationToken)
+    {
+        if (input is ProviderImageInput.InMemory(var stream, _))
+        {
+            stream.Position = 0;
+            return await Image.LoadAsync(stream, cancellationToken);
+        }
+
+        var url = ((ProviderImageInput.Url)input).Value;
+        await using var network = await httpClient.GetStreamAsync(url, cancellationToken);
+        return await Image.LoadAsync(network, cancellationToken);
+    }
+
+    /// <summary>Tops up the elapsed time to <see cref="MinimumLatency"/> — a no-op once real work already
+    /// exceeds the floor, so the delay never stacks on top of genuinely slow local processing.</summary>
+    private static async Task DelayToMinimumLatencyAsync(Stopwatch stopwatch, CancellationToken cancellationToken)
+    {
+        var remaining = MinimumLatency - stopwatch.Elapsed;
+        if (remaining > TimeSpan.Zero)
+            await Task.Delay(remaining, cancellationToken);
     }
 }

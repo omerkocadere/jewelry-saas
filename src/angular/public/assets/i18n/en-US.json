@@ -116,6 +116,8 @@
   "aiStudio.edit.instructionHint": "One change at a time gives the best result; start the next one from the new image.",
   "aiStudio.edit.action": "Edit",
   "aiStudio.edit.loadError": "The image could not be loaded. Refresh the page and try again.",
+  "aiStudio.edit.panelLabel": "Edit instruction panel",
+  "aiStudio.settingsPanelLabel": "Generation settings panel",
   "aiStudio.upscale.tooltip": "Upscale to 4K print quality (1 credit)",
   "aiStudio.upscale.confirmTitle": "Print 4K",
   "aiStudio.upscale.confirmMessage": "This image will be pixel-upscaled to 4K print quality — preserved exactly, never regenerated. Cost: 1 credit.",

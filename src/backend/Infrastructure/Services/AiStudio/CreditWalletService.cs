@@ -28,7 +28,15 @@ public sealed partial class CreditWalletService(
     ILogger<CreditWalletService> logger
 ) : IAiStudioCreditService
 {
+    // ============================================================
+    // Fields & constants
+    // ============================================================
+
     private const int MaxConcurrencyRetries = 3;
+
+    // ============================================================
+    // Consume & refund
+    // ============================================================
 
     public async Task<Result> ConsumeAsync(
         int tenantId,
@@ -44,7 +52,7 @@ public sealed partial class CreditWalletService(
             amount,
             async (db, ct) =>
             {
-                var lots = await ActiveLots(db, tenantId).Where(l => l.RemainingCredits > 0).ToListAsync(ct);
+                var lots = await UsableLots(db, tenantId).ToListAsync(ct);
 
                 var available = lots.Sum(l => l.RemainingCredits);
                 if (available < amount)
@@ -76,36 +84,74 @@ public sealed partial class CreditWalletService(
         int tenantId,
         string consumeReference,
         string refundReference,
+        int? amount = null,
         CancellationToken cancellationToken = default
     )
     {
-        // The ledger is authoritative: sum every movement tied to this operation. Consumption entries are
-        // negative, refund entries positive, so the signed total is the net still owed back to the tenant.
-        // Querying both references (not a caller-supplied amount) keeps this correct even when a denormalized
-        // "charged" field never persisted, and idempotent — a second call sees its own refund and nets to 0.
-        var net = await WithContextAsync(
-            (db, ct) =>
-                db
+        if (amount is { } requestedAmount)
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requestedAmount);
+
+        // ONE retry scope for the ledger read AND the refund write: the outstanding net is recomputed on every
+        // concurrency retry, so a stale cap can never be applied — and a refund costs one context, not two.
+        // The amount passed to WithRetryAsync is a log label only (0 = "net the full remainder").
+        return await WithRetryAsync(
+            tenantId,
+            amount ?? 0,
+            async (db, ct) =>
+            {
+                // The operation's net still owed back to the tenant, computed from the ledger — the single
+                // authoritative source. Consumption entries are negative, refund entries positive, so the signed
+                // total over both references is the net; querying the ledger (not a caller-supplied amount) keeps
+                // refunds correct even when a denormalized "charged" field never persisted, and idempotent — a
+                // repeat call sees its own refund and nets to 0. A capped call (per-variation partial refund)
+                // never refunds more than that net; omitting amount nets the full remainder (a failure-handler
+                // refund). Both post under refundReference, the same reference either shape reads — so a later
+                // call always sees what an earlier one already refunded and only nets the remainder.
+                var net = await db
                     .CreditTransactions.IgnoreQueryFilters()
                     .Where(t =>
                         t.TenantId == tenantId && (t.Reference == consumeReference || t.Reference == refundReference)
                     )
-                    .SumAsync(t => t.Amount, ct),
+                    .SumAsync(t => t.Amount, ct);
+                var outstanding = Math.Max(-net, 0);
+                var toRefund = Math.Min(amount ?? outstanding, outstanding);
+                if (toRefund == 0)
+                    return Result.Success();
+
+                // Credits land on the soonest-expiring usable lot so they stay first in line (FIFO-consistent);
+                // if none remain, a fresh refund lot is minted carrying the amount. Depleted/Expired lots are
+                // never resurrected.
+                var lot = await ActiveLots(db, tenantId).FirstOrDefaultAsync(ct);
+                if (lot is null)
+                {
+                    lot = CreditLot.CreateRefundLot(tenantId, toRefund, timeProvider.GetUtcNow());
+                    db.CreditLots.Add(lot);
+                }
+                else
+                {
+                    lot.Refund(toRefund);
+                }
+
+                // FK resolves from the tracked lot navigation, so one SaveChanges persists both — no transaction needed.
+                db.CreditTransactions.Add(
+                    CreditTransaction.Create(tenantId, lot, CreditTransactionType.Refund, toRefund, refundReference)
+                );
+                await db.SaveChangesAsync(ct);
+                return Result.Success();
+            },
             cancellationToken
         );
-
-        var outstanding = Math.Max(-net, 0);
-        return outstanding == 0
-            ? Result.Success()
-            : await RefundAsync(tenantId, outstanding, refundReference, cancellationToken);
     }
+
+    // ============================================================
+    // Balance queries
+    // ============================================================
 
     public async Task<CreditBalanceDto> GetBalanceAsync(int tenantId, CancellationToken cancellationToken = default)
     {
         var lots = await WithContextAsync(
             (db, ct) =>
-                ActiveLots(db, tenantId)
-                    .Where(l => l.RemainingCredits > 0)
+                UsableLots(db, tenantId)
                     .Select(l => new CreditLotSummaryDto(l.RemainingCredits, l.ExpiresAt))
                     .ToListAsync(ct),
             cancellationToken
@@ -114,38 +160,25 @@ public sealed partial class CreditWalletService(
         return new CreditBalanceDto(lots.Sum(l => l.RemainingCredits), lots);
     }
 
-    /// <summary>
-    /// Returns <paramref name="amount"/> credits to the tenant. Credits land on the soonest-expiring usable lot so
-    /// they stay first in line (FIFO-consistent); if none remain, a fresh refund lot is minted carrying the amount.
-    /// Private primitive behind <see cref="RefundConsumedAsync"/>, which guarantees a positive amount.
-    /// </summary>
-    private Task<Result> RefundAsync(int tenantId, int amount, string reference, CancellationToken cancellationToken) =>
-        WithRetryAsync(
-            tenantId,
-            amount,
-            async (db, ct) =>
-            {
-                var lot = await ActiveLots(db, tenantId).FirstOrDefaultAsync(ct);
-                if (lot is null)
-                {
-                    // No usable lot remains — mint one already carrying the refunded amount.
-                    lot = CreditLot.CreateRefundLot(tenantId, amount, timeProvider.GetUtcNow());
-                    db.CreditLots.Add(lot);
-                }
-                else
-                {
-                    lot.Refund(amount);
-                }
-
-                // FK resolves from the tracked lot navigation, so one SaveChanges persists both — no transaction needed.
-                db.CreditTransactions.Add(
-                    CreditTransaction.Create(tenantId, lot, CreditTransactionType.Refund, amount, reference)
-                );
-                await db.SaveChangesAsync(ct);
-                return Result.Success();
-            },
+    public async Task<Result> EnsureSufficientBalanceAsync(
+        int tenantId,
+        int amount,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // A single SQL SUM — this fail-fast check only needs the total, not GetBalanceAsync's per-lot
+        // CreditLotSummaryDto projection (that shape exists for the balance display, not this comparison).
+        var total = await WithContextAsync(
+            (db, ct) => UsableLots(db, tenantId).SumAsync(l => l.RemainingCredits, ct),
             cancellationToken
         );
+
+        return total >= amount ? Result.Success() : Result.Failure(CreditErrors.InsufficientBalance(amount, total));
+    }
+
+    // ============================================================
+    // Concurrency & context plumbing
+    // ============================================================
 
     /// <summary>
     /// Runs <paramref name="attempt"/> against the wallet's own isolated context, retrying up to
@@ -196,10 +229,12 @@ public sealed partial class CreditWalletService(
         return await work(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), cancellationToken);
     }
 
+    // ============================================================
+    // Lot queries
+    // ============================================================
+
     /// <summary>
     /// Tenant-scoped, expiry-ordered lots that are <see cref="CreditLotStatus.Active"/> and not yet expired.
-    /// A lot flips to <see cref="CreditLotStatus.Depleted"/> the instant it drains to zero, so every Active lot here
-    /// already has <c>RemainingCredits &gt; 0</c>; consume/balance still add that predicate explicitly for clarity.
     /// Refund takes the soonest-expiring lot from this set to top up (restoring the original FIFO expiry), or mints a
     /// fresh refund lot when none is active — it does not resurrect Depleted/Expired lots.
     /// </summary>
@@ -212,6 +247,20 @@ public sealed partial class CreditWalletService(
             .OrderBy(l => l.ExpiresAt)
             .ThenBy(l => l.Id);
     }
+
+    /// <summary>
+    /// The spendable slice of <see cref="ActiveLots"/> — the ONE definition of "credits that count toward the
+    /// balance", shared by consume, balance and the fail-fast check. A lot flips to
+    /// <see cref="CreditLotStatus.Depleted"/> the instant it drains to zero, so every Active lot already has
+    /// <c>RemainingCredits &gt; 0</c> — the predicate is belt-and-braces against that invariant ever loosening,
+    /// spelled once here instead of at every query site.
+    /// </summary>
+    private IQueryable<CreditLot> UsableLots(ApplicationDbContext db, int tenantId) =>
+        ActiveLots(db, tenantId).Where(l => l.RemainingCredits > 0);
+
+    // ============================================================
+    // Logging
+    // ============================================================
 
     [LoggerMessage(
         LogLevel.Warning,

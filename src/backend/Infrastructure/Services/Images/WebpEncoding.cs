@@ -10,35 +10,42 @@ namespace KuyumSmart.Infrastructure.Services.Images;
 /// settings consistent and avoids the lossy-encoder boilerplate being duplicated per service.
 /// </summary>
 /// <remarks>
-/// Lossy WebP is used everywhere on purpose: the lossless encoder makes a large unmanaged allocation
-/// that can OOM at <see cref="ImageOptions.MaxResolution"/>. Lossy Q80–Q95 is visually indistinguishable
-/// for product/jewelry photography at far smaller sizes.
+/// Lossy WebP everywhere on purpose: the lossless encoder makes a large unmanaged allocation that can OOM
+/// at <see cref="ImageOptions.MaxResolution"/>. The per-use-case quality ladder below (Q80→Q95) rises with
+/// the output's permanence: display thumbnails stay light, masters and print keep full fidelity.
 /// </remarks>
 public static class WebpEncoding
 {
-    /// <summary>Thumbnails (small/medium/large). 25–35% smaller than JPEG at equivalent visual quality.</summary>
+    // ============================================================
+    // Quality levels
+    // ============================================================
+
+    /// <summary>Small display tiles — product Small/Medium/Large variants and AI Studio scene thumbnails.
+    /// Shown small; Q80 is the WebP sweet spot (higher just bloats bytes for a gain no one sees at tile size).</summary>
     public const int ThumbnailQuality = 80;
 
-    /// <summary>
-    /// Full-resolution source. The single standard for both product and AI Studio sources — matches the
-    /// frontend pre-compression quality, so re-encoding a browser-compressed WebP is near lossless.
-    /// </summary>
+    /// <summary>Full-resolution masters (product + AI Studio source, fed to AI/zoom) and one-off export
+    /// downloads — the Q90 baseline. Exports aren't stored or hot, so quality wins over a few bytes.</summary>
     public const int SourceQuality = 90;
 
-    /// <summary>On-demand resized downloads/exports — slightly lower since these are derived, transient outputs.</summary>
-    public const int ResizedQuality = 85;
+    /// <summary>Print/4K upscale masters only: at ~4K/300 DPI, Q90 banding shows on smooth metal, and this
+    /// variant's whole job is maximum fidelity — so the extra bytes are worth it.</summary>
+    public const int PrintQuality = 95;
+
+    // ============================================================
+    // Sizing
+    // ============================================================
 
     /// <summary>
-    /// Longest-side cap (px) for the full-resolution source variant — the single standard for both the
-    /// product and AI Studio pipelines. Sized for the AI provider's edit models: they accept up to
-    /// <b>~9 MP of reference input</b> and render at 1–4 MP. A 2048px-longest-side image is ~3–4 MP at most —
-    /// safely under the 9 MP cap and at/above the model's output resolution, so it carries full usable detail.
-    /// This is also a hard upper bound on purpose: a larger source (e.g. 4096px ≈ 16+ MP) would <b>exceed the
-    /// 9 MP input limit and be rejected</b> by the provider, and the model downscales anyway. Below 2048 starts
-    /// to starve AI editing and 2× print-upscaling. EncodeResizedAsync never upscales, so smaller sources keep
-    /// their own size.
+    /// Longest-side cap (px) for the full-resolution source — one standard for product + AI Studio. Sized for
+    /// the provider's edit models: ~2048px ≈ 3–4 MP stays under their ~9 MP input limit yet at/above their
+    /// 1–4 MP output, so it keeps full usable detail without being rejected. EncodeResizedAsync never upscales.
     /// </summary>
     public const int SourceMaxDimension = 2048;
+
+    // ============================================================
+    // Encoding
+    // ============================================================
 
     /// <summary>
     /// Encodes <paramref name="source"/> as lossy WebP without resizing. Returns a seekable

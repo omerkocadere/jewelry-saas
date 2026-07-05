@@ -1,8 +1,10 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Infrastructure.Services.Common;
 using KuyumSmart.Infrastructure.Services.Images;
 using SixLabors.ImageSharp;
 
@@ -11,11 +13,15 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// <summary>
 /// Real fal.ai provider behind <see cref="IAiImageProvider"/>. The concrete background-removal and image-edit
 /// models are NOT hard-coded here — they are resolved from <see cref="AiStudioOptions"/> (the edit model per
-/// quality tier), keeping the pipeline model-agnostic. fal.ai is a queue-based, URL-in/URL-out API; this provider
-/// bridges it to the stream-in/stream-out seam — it base64-encodes inputs as data URIs, submits to the queue,
-/// polls until the request completes, downloads the produced image, and re-encodes it to WebP so the storage
-/// contract (variations stored as <c>image/webp</c>) holds. Selected via <c>AiStudio:Provider=FalAi</c>;
-/// otherwise <see cref="StubAiImageProvider"/> is used.
+/// quality tier), keeping the pipeline model-agnostic. fal.ai is a queue-based, URL-in/URL-out API: URL inputs
+/// (stored objects) pass straight through — fal downloads them itself — and only in-memory inputs (the cleaned
+/// cutout) are inlined as base64 data URIs (a model that rejects WebP gets its URL inputs PNG-normalised first —
+/// see <see cref="IFalEditModel.AcceptsWebpInput"/>); the provider submits to the queue, polls until the request
+/// completes, downloads the produced image, and re-encodes it to WebP so the storage contract (variations
+/// stored as <c>image/webp</c>) holds. The API key rides on QUEUE requests only (per-request header, never a
+/// client default): presigned S3 URLs reject requests carrying an extra <c>Authorization</c> header, and the
+/// key must not leak to non-fal hosts. Selected via <c>AiStudio:Provider=FalAi</c>; otherwise
+/// <see cref="StubAiImageProvider"/> is used.
 /// </summary>
 public sealed partial class FalAiImageProvider(
     HttpClient httpClient,
@@ -25,7 +31,20 @@ public sealed partial class FalAiImageProvider(
     ILogger<FalAiImageProvider> logger
 ) : IAiImageProvider
 {
+    // ============================================================
+    // Fields & constants
+    // ============================================================
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Submit attempts per fal call: the initial POST plus ONE silent retry, taken only when fal answered
+    /// with an error status (a definitive rejection — never queued, nothing billed, so re-submitting is
+    /// double-billing-safe). A thrown POST is ambiguous and gets no retry (§12 guard).</summary>
+    private const int MaxSubmitAttempts = 2;
+
+    /// <summary>First bytes fetched to identify a remote image's dimensions. Every format we store (our own
+    /// WebP encodes) carries its size in the first chunk headers, so 64 KB is generous headroom.</summary>
+    private const int HeaderProbeBytes = 64 * 1024;
 
     // Read live, never cached in a field: IOptionsMonitor.CurrentValue reflects the latest appsettings.json after a
     // hot-reload, so model ids, poll timings and safety tolerance can be tuned without restarting the app. Each
@@ -33,10 +52,20 @@ public sealed partial class FalAiImageProvider(
     // — a config change mid-render won't apply a half-old/half-new value to that in-flight request.
     private FalAiOptions Opts => options.CurrentValue.FalAi;
 
+    // ============================================================
+    // Public API
+    // ============================================================
+
     public async Task<Result<Stream>> RemoveBackgroundAsync(string imageUrl, CancellationToken cancellationToken)
     {
         const string step = "background-removal";
         var opts = Opts;
+
+        // A/B-1 (direct-edit vs cutout, playbook §2): with SkipBackgroundRemoval the BiRefNet call is skipped and
+        // the "cleaned" product is simply the source downloaded and PNG-normalised — the rest of the pipeline is
+        // untouched, so flipping the flag runs the exact same job both ways for a fair comparison.
+        if (opts.SkipBackgroundRemoval)
+            return await DownloadAndReencodeAsync(imageUrl, "(direct-edit)", step, EncodePngAsync, cancellationToken);
 
         var result = await SubmitAndAwaitAsync(
             opts.BackgroundRemovalModelId,
@@ -49,11 +78,7 @@ public sealed partial class FalAiImageProvider(
 
         using var doc = result.Value;
         // BiRefNet returns a single { image: { url } }.
-        if (
-            !doc.RootElement.TryGetProperty("image", out var image)
-            || !image.TryGetProperty("url", out var urlProp)
-            || urlProp.GetString() is not { Length: > 0 } url
-        )
+        if (SingleImageUrl(doc) is not { } url)
             return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
 
         // PNG, not WebP: this cleaned cutout's only consumer is the edit model (as an image_urls input), and PNG is
@@ -70,8 +95,8 @@ public sealed partial class FalAiImageProvider(
         );
     }
 
-    public async Task<Result<IReadOnlyList<Stream>>> GenerateVariationsAsync(
-        IReadOnlyList<Stream> imageInputs,
+    public async Task<IReadOnlyList<Result<Stream>>> GenerateVariationsAsync(
+        IReadOnlyList<ProviderImageInput> imageInputs,
         IReadOnlyList<RenderSpec> specs,
         CancellationToken cancellationToken
     )
@@ -79,7 +104,7 @@ public sealed partial class FalAiImageProvider(
         const string step = "render";
 
         if (specs.Count == 0)
-            return Result.Success<IReadOnlyList<Stream>>([]);
+            return [];
 
         // The model id is resolved once by the runner and identical across specs, so pick the per-model request
         // profile up front: an unsupported / misconfigured model id fails fast here — before any base64 encode or
@@ -88,22 +113,56 @@ public sealed partial class FalAiImageProvider(
         if (editModel is null)
         {
             LogUnsupportedModel(specs[0].ModelId, step);
-            return Result.Failure<IReadOnlyList<Stream>>(AiStudioErrors.ProviderRequestFailed(step));
+            var error = AiStudioErrors.ProviderRequestFailed(step);
+            return [.. specs.Select(_ => Result.Failure<Stream>(error))];
         }
 
-        // Encode every input once → one shared image_urls array reused across variations (each with its own prompt/seed).
-        var dataUris = new List<string>(imageInputs.Count);
+        // Resolve every input once → one shared image_urls array reused across variations (each with its own
+        // prompt/seed). URL inputs (stored objects — an edit's source asset) pass through untouched: fal
+        // downloads them itself, so the bytes never travel through this server. Only in-memory inputs (the
+        // cleaned cutout, which exists nowhere but here) are inlined as base64 data URIs.
+        var imageRefs = new List<string>(imageInputs.Count);
         foreach (var input in imageInputs)
-            dataUris.Add(await ToDataUriAsync(input, cancellationToken));
+        {
+            switch (input)
+            {
+                case ProviderImageInput.Url(var url) when editModel.AcceptsWebpInput:
+                    imageRefs.Add(url);
+                    break;
+
+                case ProviderImageInput.Url(var url):
+                    // Stored objects are always WebP (storage contract), and this model rejects WebP inputs —
+                    // so the URL fast path would 422. Pay the one-time download here and hand the model a
+                    // lossless PNG data URI instead. Revisit the always-WebP assumption if the storage
+                    // contract ever admits another format.
+                    var normalized = await DownloadAndReencodeAsync(
+                        url,
+                        specs[0].ModelId,
+                        step,
+                        EncodePngAsync,
+                        cancellationToken
+                    );
+                    if (normalized.IsFailure)
+                        return [.. specs.Select(_ => Result.Failure<Stream>(normalized.Error))];
+                    await using (var png = normalized.Value)
+                        imageRefs.Add(await ToDataUriAsync(png, "image/png", cancellationToken));
+                    break;
+
+                case ProviderImageInput.InMemory(var stream, var mimeType):
+                    imageRefs.Add(await ToDataUriAsync(stream, mimeType, cancellationToken));
+                    break;
+            }
+        }
 
         // Render every variation CONCURRENTLY: each is an independent fal queue round-trip (submit + poll, tens of
-        // seconds) that shares only the read-only dataUris, so a 4-up finishes in roughly one render's wall-time
-        // instead of the sum. Task order == spec order, so results[i] is the output for specs[i].
-        var tasks = specs.Select(spec => RenderOneAsync(spec, editModel, dataUris, step, cancellationToken)).ToArray();
-        Result<Stream>[] renders;
+        // seconds) that shares only the read-only imageRefs, so a 4-up finishes in roughly one render's wall-time
+        // instead of the sum. Task order == spec order, so results[i] is the outcome for specs[i]. PARTIAL
+        // SUCCESS: per-variation Results go back as-is — the runner delivers the winners and refunds only the
+        // losers; one failure no longer collapses the whole set fal already billed the successes of.
+        var tasks = specs.Select(spec => RenderOneAsync(spec, editModel, imageRefs, step, cancellationToken)).ToArray();
         try
         {
-            renders = await Task.WhenAll(tasks);
+            return await Task.WhenAll(tasks);
         }
         catch
         {
@@ -113,32 +172,24 @@ public sealed partial class FalAiImageProvider(
                 await t.Result.Value.DisposeAsync();
             throw;
         }
-
-        // All-or-nothing: if any variation failed, dispose the ones that succeeded and surface the first failure;
-        // otherwise hand back the streams in spec order.
-        if (renders.Any(r => r.IsFailure))
-        {
-            await DisposeAllAsync(renders.Where(r => r.IsSuccess).Select(r => r.Value).ToList());
-            return Result.Failure<IReadOnlyList<Stream>>(renders.First(r => r.IsFailure).Error);
-        }
-
-        return Result.Success<IReadOnlyList<Stream>>(renders.Select(r => r.Value).ToList());
     }
 
-    /// <summary>Renders a single variation: submit to the fal queue, await completion, then download + re-encode the
-    /// produced image to WebP. Returns a failure Result (never throws) for any provider-side fault so the concurrent
-    /// fan-out in <see cref="GenerateVariationsAsync"/> can collect per-variation outcomes; only cancellation propagates.</summary>
+    /// <summary>Renders a single variation: submit to the fal queue (one silent retry on a definitive rejection —
+    /// see <see cref="SubmitAndAwaitAsync"/>), await completion, then download + re-encode the produced image to
+    /// WebP (our storage format). Returns a failure Result (never throws) for any provider-side fault so the
+    /// concurrent fan-out in <see cref="GenerateVariationsAsync"/> can collect per-variation outcomes; only
+    /// cancellation propagates.</summary>
     private async Task<Result<Stream>> RenderOneAsync(
         RenderSpec spec,
         IFalEditModel editModel,
-        List<string> dataUris,
+        List<string> imageRefs,
         string step,
         CancellationToken cancellationToken
     )
     {
         // The model-specific request body — shaped by the resolved profile (Nano Banana, MAI-Image, …) so each
         // model gets only the fields its schema accepts. The provider stays model-agnostic from here on.
-        var payload = editModel.BuildRequestBody(spec, dataUris);
+        var payload = editModel.BuildRequestBody(spec, imageRefs);
 
         var result = await SubmitAndAwaitAsync(spec.ModelId, payload, step, cancellationToken);
         if (result.IsFailure)
@@ -155,15 +206,73 @@ public sealed partial class FalAiImageProvider(
         )
             return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
 
-        // Variations are STORED, so they re-encode to WebP (our storage format) at Q90.
+        // Variations are STORED, so they re-encode to our WebP storage format at the SourceQuality (Q90) baseline.
         return await DownloadAndReencodeAsync(
             url,
             spec.ModelId,
             step,
-            (img, ct) => WebpEncoding.EncodeAsync(img, 90, ct),
+            (img, ct) => WebpEncoding.EncodeAsync(img, WebpEncoding.SourceQuality, ct),
             cancellationToken
         );
     }
+
+    public async Task<Result<Stream>> UpscaleAsync(string imageUrl, CancellationToken cancellationToken)
+    {
+        const string step = "upscale";
+        var opts = Opts;
+
+        // Compute the model's upscale_factor from the ACTUAL source dimensions, so a 1080 social render and a
+        // 2560 premium render both land near the configured print target instead of sharing a blind fixed
+        // factor. Only the image HEADER travels through this server (a ranged GET, ~KBs) — fal downloads the
+        // full multi-MB master itself from the same URL.
+        double factor;
+        try
+        {
+            var info = await IdentifyRemoteAsync(imageUrl, cancellationToken);
+            // ×1–×4: below ×1 would ask the upscaler to downscale (only reachable with an oversized source —
+            // the AlreadyUpscaled create guard blocks the normal path), and beyond ×4 the model invents more
+            // detail than jewelry identity can afford.
+            factor = Math.Clamp((double)opts.UpscaleTargetLongEdge / Math.Max(info.Width, info.Height), 1d, 4d);
+        }
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogRequestError(ex, opts.UpscaleModelId, step);
+            return Result.Failure<Stream>(AiStudioErrors.ProviderRequestFailed(step));
+        }
+
+        var payload = new
+        {
+            // The stored WebP variation goes up as-is, by URL — the same presigned pattern as BiRefNet; a
+            // pixel upscaler needs no PNG normalisation pass.
+            image_url = imageUrl,
+            upscale_mode = "factor",
+            upscale_factor = Math.Round(factor, 2),
+            output_format = "png", // lossless transport; re-encoded to the print-grade WebP below
+        };
+
+        var result = await SubmitAndAwaitAsync(opts.UpscaleModelId, payload, step, cancellationToken);
+        if (result.IsFailure)
+            return Result.Failure<Stream>(result.Error);
+
+        using var doc = result.Value;
+        // SeedVR2 returns a single { image: { url } } — the same shape as BiRefNet, not the edit models' array.
+        if (SingleImageUrl(doc) is not { } url)
+            return Result.Failure<Stream>(AiStudioErrors.ProviderReturnedNoImage(step));
+
+        // Stored like any variation, but at PrintQuality (Q95): the print master is the one variant whose
+        // entire reason to exist is maximum fidelity — Q90's artifacts show on smooth metal at print sizes.
+        return await DownloadAndReencodeAsync(
+            url,
+            opts.UpscaleModelId,
+            step,
+            (img, ct) => WebpEncoding.EncodeAsync(img, WebpEncoding.PrintQuality, ct),
+            cancellationToken
+        );
+    }
+
+    // ============================================================
+    // fal queue transport
+    // ============================================================
 
     /// <summary>
     /// Submits a request to the fal queue and polls until it completes, then fetches the result body.
@@ -181,25 +290,44 @@ public sealed partial class FalAiImageProvider(
         string responseUrl;
         try
         {
-            using var body = JsonContent.Create(payload, payload.GetType(), options: JsonOptions);
-            using var submit = await httpClient.PostAsync($"{opts.BaseUrl}/{modelId}", body, cancellationToken);
-            if (!submit.IsSuccessStatusCode)
+            // Submit with ONE silent retry on a DEFINITIVE rejection: fal answered the POST with an error status,
+            // so the request never entered the queue and nothing was billed — re-submitting cannot double-bill.
+            // A POST that THREW instead is ambiguous (the request may have reached the queue with the response
+            // lost) and is never retried, exactly like a poll timeout (§12 double-billing guard).
+            var attempt = 1;
+            while (true)
             {
+                using var request = QueueRequest(
+                    HttpMethod.Post,
+                    $"{opts.BaseUrl}/{modelId}",
+                    JsonContent.Create(payload, payload.GetType(), options: JsonOptions)
+                );
+                using var submit = await httpClient.SendAsync(request, cancellationToken);
+                if (submit.IsSuccessStatusCode)
+                {
+                    await using var submitStream = await submit.Content.ReadAsStreamAsync(cancellationToken);
+                    using var submitDoc = await JsonDocument.ParseAsync(
+                        submitStream,
+                        cancellationToken: cancellationToken
+                    );
+                    statusUrl = submitDoc.RootElement.GetProperty("status_url").GetString()!;
+                    responseUrl = submitDoc.RootElement.GetProperty("response_url").GetString()!;
+                    break;
+                }
+
                 LogRequestFailed(
                     modelId,
                     step,
                     (int)submit.StatusCode,
                     await ReadErrorBodyAsync(submit, cancellationToken)
                 );
-                return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRequestFailed(step));
+                if (attempt == MaxSubmitAttempts)
+                    return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRejected(step));
+                LogSubmitRejectedRetrying(modelId, step, attempt);
+                attempt++;
             }
-
-            await using var submitStream = await submit.Content.ReadAsStreamAsync(cancellationToken);
-            using var submitDoc = await JsonDocument.ParseAsync(submitStream, cancellationToken: cancellationToken);
-            statusUrl = submitDoc.RootElement.GetProperty("status_url").GetString()!;
-            responseUrl = submitDoc.RootElement.GetProperty("response_url").GetString()!;
         }
-        catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
             LogRequestError(ex, modelId, step);
             return Result.Failure<JsonDocument>(AiStudioErrors.ProviderRequestFailed(step));
@@ -218,7 +346,8 @@ public sealed partial class FalAiImageProvider(
 
             try
             {
-                using var status = await httpClient.GetAsync(statusUrl, cancellationToken);
+                using var statusRequest = QueueRequest(HttpMethod.Get, statusUrl);
+                using var status = await httpClient.SendAsync(statusRequest, cancellationToken);
                 if (status.IsSuccessStatusCode)
                 {
                     await using var statusStream = await status.Content.ReadAsStreamAsync(cancellationToken);
@@ -229,7 +358,8 @@ public sealed partial class FalAiImageProvider(
                     var state = statusDoc.RootElement.TryGetProperty("status", out var s) ? s.GetString() : null;
                     if (state == "COMPLETED")
                     {
-                        using var resp = await httpClient.GetAsync(responseUrl, cancellationToken);
+                        using var responseRequest = QueueRequest(HttpMethod.Get, responseUrl);
+                        using var resp = await httpClient.SendAsync(responseRequest, cancellationToken);
                         if (!resp.IsSuccessStatusCode)
                         {
                             LogRequestFailed(
@@ -247,7 +377,7 @@ public sealed partial class FalAiImageProvider(
                     }
                 }
             }
-            catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
+            catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
             {
                 // Transient poll error (incl. a per-request HttpClient timeout) — log and keep polling until the
                 // deadline. Genuine caller-cancellation is NOT caught here and propagates out of the loop.
@@ -257,6 +387,21 @@ public sealed partial class FalAiImageProvider(
             await Task.Delay(interval, timeProvider, cancellationToken);
         }
     }
+
+    /// <summary>An HTTP request to the fal QUEUE API (submit/status/response), carrying the API key. Auth
+    /// lives per-request — never as a client default header — so the key cannot leak onto non-fal hosts, and
+    /// because presigned S3 URLs (the upscale header probe, the A/B direct-download path) REJECT any request
+    /// carrying an extra <c>Authorization</c> header alongside their query-string signature.</summary>
+    private HttpRequestMessage QueueRequest(HttpMethod method, string url, HttpContent? content = null) =>
+        new(method, url)
+        {
+            Content = content,
+            Headers = { Authorization = new AuthenticationHeaderValue("Key", Opts.ApiKey) },
+        };
+
+    // ============================================================
+    // Image download & encoding
+    // ============================================================
 
     /// <summary>
     /// Downloads a fal result image and re-encodes it via <paramref name="encode"/>. Download + decode are shared;
@@ -281,7 +426,7 @@ public sealed partial class FalAiImageProvider(
             var ms = await encode(image, cancellationToken);
             return Result.Success<Stream>(ms);
         }
-        catch (Exception ex) when (IsProviderFault(ex, cancellationToken))
+        catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))
         {
             LogRequestError(ex, modelId, step);
             return Result.Failure<Stream>(AiStudioErrors.ProviderRequestFailed(step));
@@ -299,18 +444,63 @@ public sealed partial class FalAiImageProvider(
         return ms;
     }
 
-    /// <summary>
-    /// True for any fault that should be converted to a failure <see cref="Result"/> rather than allowed to
-    /// propagate — i.e. everything EXCEPT a cancellation actually requested by the caller's token. This is the
-    /// guard the provider's catch filters use: an <see cref="HttpClient.Timeout"/> surfaces as a
-    /// <see cref="TaskCanceledException"/> (which derives from <see cref="OperationCanceledException"/>) whose
-    /// token is NOT the caller's, so a bare <c>when (ex is not OperationCanceledException)</c> would wrongly let a
-    /// provider-side timeout escape as if the caller had cancelled — faulting the whole all-or-nothing render
-    /// instead of returning ProviderRequestFailed. Checking <see cref="CancellationToken.IsCancellationRequested"/>
-    /// keeps only genuine caller-cancellation propagating.
-    /// </summary>
-    private static bool IsProviderFault(Exception ex, CancellationToken cancellationToken) =>
-        ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested;
+    /// <summary>Reads a remote image's dimensions from its header alone: a ranged, unauthenticated GET for the
+    /// first <see cref="HeaderProbeBytes"/> (presigned URLs reject an Authorization header), identified without
+    /// a full decode. If the server ignored the Range header, <c>ResponseHeadersRead</c> + Identify's
+    /// header-only read still stop after the first bytes — the full body is never buffered.</summary>
+    private async Task<ImageInfo> IdentifyRemoteAsync(string imageUrl, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, imageUrl);
+        request.Headers.Range = new RangeHeaderValue(0, HeaderProbeBytes - 1);
+        using var response = await httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken
+        );
+        response.EnsureSuccessStatusCode();
+        await using var probe = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await Image.IdentifyAsync(ImageDecoder.DecodeOptions, probe, cancellationToken);
+    }
+
+    private static async Task<string> ToDataUriAsync(
+        Stream source,
+        string mimeType,
+        CancellationToken cancellationToken
+    )
+    {
+        source.Position = 0;
+
+        // Short-circuit: in-memory sources (the cleaned PNG cutout) base64 straight from the buffer — no copy.
+        // The fallback handles any non-MemoryStream the seam may pass.
+        if (source is MemoryStream existing)
+            return DataUri(mimeType, existing.GetBuffer(), (int)existing.Length);
+
+        using var ms = new MemoryStream();
+        await source.CopyToAsync(ms, cancellationToken);
+        return DataUri(mimeType, ms.GetBuffer(), (int)ms.Length);
+    }
+
+    /// <summary>fal data-URI inputs: the declared mime must match the actual bytes — PNG for the cleaned
+    /// cutout (alpha preserved, the one format every edit model accepts — see
+    /// <see cref="RemoveBackgroundAsync"/>). Stored objects normally travel by URL; the one exception is a
+    /// model that rejects WebP inputs, whose URL inputs arrive here PNG-normalised (see
+    /// <see cref="IFalEditModel.AcceptsWebpInput"/>).</summary>
+    private static string DataUri(string mimeType, byte[] buffer, int length) =>
+        $"data:{mimeType};base64,{Convert.ToBase64String(buffer, 0, length)}";
+
+    // ============================================================
+    // Response parsing
+    // ============================================================
+
+    /// <summary>Parses the single-image response shape <c>{ image: { url } }</c> shared by BiRefNet
+    /// (background removal) and SeedVR2 (upscale) — the edit models return an <c>images</c> ARRAY instead
+    /// (see <see cref="RenderOneAsync"/>). Null when the shape (or a non-empty url) is missing.</summary>
+    private static string? SingleImageUrl(JsonDocument doc) =>
+        doc.RootElement.TryGetProperty("image", out var image)
+        && image.TryGetProperty("url", out var urlProp)
+        && urlProp.GetString() is { Length: > 0 } url
+            ? url
+            : null;
 
     /// <summary>
     /// Best-effort read of the provider's error body so a failed request logs WHY (e.g. fal's "Could not process
@@ -333,30 +523,9 @@ public sealed partial class FalAiImageProvider(
         }
     }
 
-    private static async Task DisposeAllAsync(List<Stream> streams)
-    {
-        foreach (var s in streams)
-            await s.DisposeAsync();
-    }
-
-    private static async Task<string> ToDataUriAsync(Stream source, CancellationToken cancellationToken)
-    {
-        source.Position = 0;
-
-        // Short-circuit: the cleaned input arrives as a PNG MemoryStream (RemoveBackgroundAsync → EncodePngAsync),
-        // so base64 straight from its buffer — no copy. The fallback handles any non-MemoryStream the seam may pass.
-        if (source is MemoryStream existing)
-            return PngDataUri(existing.GetBuffer(), (int)existing.Length);
-
-        using var ms = new MemoryStream();
-        await source.CopyToAsync(ms, cancellationToken);
-        return PngDataUri(ms.GetBuffer(), (int)ms.Length);
-    }
-
-    /// <summary>fal <c>image_urls</c> entries are PNG data URIs (see <see cref="RemoveBackgroundAsync"/>): PNG is the
-    /// universally-accepted edit-model input format and preserves the background-removal alpha channel.</summary>
-    private static string PngDataUri(byte[] buffer, int length) =>
-        $"data:image/png;base64,{Convert.ToBase64String(buffer, 0, length)}";
+    // ============================================================
+    // Logging
+    // ============================================================
 
     [LoggerMessage(
         LogLevel.Error,
@@ -375,4 +544,10 @@ public sealed partial class FalAiImageProvider(
 
     [LoggerMessage(LogLevel.Error, "fal.ai request to {ModelId} for {Step} timed out.")]
     private partial void LogTimedOut(string modelId, string step);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "fal.ai submit to {ModelId} for {Step} was rejected (attempt {Attempt}); retrying once — a rejected submit never entered the queue, so nothing was billed."
+    )]
+    private partial void LogSubmitRejectedRetrying(string modelId, string step, int attempt);
 }
