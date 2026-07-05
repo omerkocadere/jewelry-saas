@@ -490,64 +490,78 @@
                     [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
                     class="mx-auto max-h-[70dvh] w-full object-contain"
                     [style.aspect-ratio]="channelAspect()"
+                    (load)="onAssetImageLoad(asset.id)"
+                    (error)="onAssetImageLoad(asset.id)"
                   />
-                  <span
-                    class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
-                  >
-                    {{ t('aiStudio.role.' + asset.role) }}
-                  </span>
-                  @if (linkedAssetIds().has(asset.id)) {
+                  @if (!loadedAssetIds().has(asset.id)) {
+                    <!-- The job turns Completed (and the skeleton canvas above unmounts) a moment before the
+                         browser has actually fetched these bytes — keep the same pulse on top of THIS card
+                         until its own image fires (load), so it never swaps for a blank gap. -->
+                    <div
+                      class="bg-surface-300 absolute inset-0 flex max-h-[70dvh] animate-pulse items-center justify-center rounded-xl"
+                      [style.aspect-ratio]="channelAspect()"
+                    >
+                      <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                    </div>
+                  } @else {
                     <span
-                      class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
+                      class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
                     >
-                      <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
+                      {{ t('aiStudio.role.' + asset.role) }}
                     </span>
-                  }
-                  <div
-                    class="absolute right-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-                  >
-                    @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
-                      <button
-                        type="button"
-                        class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                        [disabled]="linkingAssetId() !== null"
-                        (click)="linkToProduct(asset)"
+                    @if (linkedAssetIds().has(asset.id)) {
+                      <span
+                        class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
                       >
-                        @if (linkingAssetId() === asset.id) {
-                          <i class="pi pi-spin pi-spinner text-sm"></i>
-                        } @else {
-                          <i class="pi pi-link text-sm"></i>
-                        }
-                        {{ t('aiStudio.product.addToProduct') }}
-                      </button>
+                        <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
+                      </span>
                     }
-                    <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
-                    <button
-                      type="button"
-                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                      (click)="editResult(asset)"
+                    <div
+                      class="absolute right-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
                     >
-                      <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
-                    </button>
-                    @if (!store.isUpscaleJob()) {
-                      <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
+                      @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
+                        <button
+                          type="button"
+                          class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                          [disabled]="linkingAssetId() !== null"
+                          (click)="linkToProduct(asset)"
+                        >
+                          @if (linkingAssetId() === asset.id) {
+                            <i class="pi pi-spin pi-spinner text-sm"></i>
+                          } @else {
+                            <i class="pi pi-link text-sm"></i>
+                          }
+                          {{ t('aiStudio.product.addToProduct') }}
+                        </button>
+                      }
+                      <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
                       <button
                         type="button"
                         class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                        (click)="upscaleResult(asset)"
+                        (click)="editResult(asset)"
                       >
-                        <i class="pi pi-expand text-sm"></i> 4K
+                        <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
                       </button>
-                    }
-                    <a
-                      [href]="asset.url"
-                      target="_blank"
-                      rel="noopener"
-                      class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                    >
-                      <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
-                    </a>
-                  </div>
+                      @if (!store.isUpscaleJob()) {
+                        <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
+                        <button
+                          type="button"
+                          class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                          (click)="upscaleResult(asset)"
+                        >
+                          <i class="pi pi-expand text-sm"></i> 4K
+                        </button>
+                      }
+                      <a
+                        [href]="asset.url"
+                        target="_blank"
+                        rel="noopener"
+                        class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                      >
+                        <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
+                      </a>
+                    </div>
+                  }
                 </div>
               }
             </div>

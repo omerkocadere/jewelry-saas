@@ -577,6 +577,18 @@ export class AiStudio {
     return 'grid grid-cols-2 gap-4 xl:grid-cols-4';
   }
 
+  /** Result images that have actually finished downloading in the browser. The job turns `Completed` (and
+   * `store.busy()` drops) as soon as the poll response arrives — a moment before the browser has fetched the
+   * `asset.url` bytes behind it. Gating each card's pulse placeholder on THIS instead of on `store.busy()`
+   * keeps it up until the real photo is actually paintable, so the skeleton and the photo never swap with a
+   * blank gap in between. Asset ids are unique per render, so nothing needs resetting between jobs. */
+  protected readonly loadedAssetIds = signal<ReadonlySet<number>>(new Set());
+
+  /** Wired to both `(load)` and `(error)` — a broken image should stop pulsing forever, not hide the failure. */
+  protected onAssetImageLoad(assetId: number): void {
+    this.loadedAssetIds.update((ids) => new Set(ids).add(assetId));
+  }
+
   // ══════════════════════════════════════════════════════════════════════
   // ─── Generate flow ──────────────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
