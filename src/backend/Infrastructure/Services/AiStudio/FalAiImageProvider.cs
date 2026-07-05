@@ -15,7 +15,8 @@ namespace KuyumSmart.Infrastructure.Services.AiStudio;
 /// models are NOT hard-coded here — they are resolved from <see cref="AiStudioOptions"/> (the edit model per
 /// quality tier), keeping the pipeline model-agnostic. fal.ai is a queue-based, URL-in/URL-out API: URL inputs
 /// (stored objects) pass straight through — fal downloads them itself — and only in-memory inputs (the cleaned
-/// cutout) are inlined as base64 data URIs; the provider submits to the queue, polls until the request
+/// cutout) are inlined as base64 data URIs (a model that rejects WebP gets its URL inputs PNG-normalised first —
+/// see <see cref="IFalEditModel.AcceptsWebpInput"/>); the provider submits to the queue, polls until the request
 /// completes, downloads the produced image, and re-encodes it to WebP so the storage contract (variations
 /// stored as <c>image/webp</c>) holds. The API key rides on QUEUE requests only (per-request header, never a
 /// client default): presigned S3 URLs reject requests carrying an extra <c>Authorization</c> header, and the
@@ -123,10 +124,34 @@ public sealed partial class FalAiImageProvider(
         var imageRefs = new List<string>(imageInputs.Count);
         foreach (var input in imageInputs)
         {
-            if (input is ProviderImageInput.Url(var url))
-                imageRefs.Add(url);
-            else if (input is ProviderImageInput.InMemory(var stream, var mimeType))
-                imageRefs.Add(await ToDataUriAsync(stream, mimeType, cancellationToken));
+            switch (input)
+            {
+                case ProviderImageInput.Url(var url) when editModel.AcceptsWebpInput:
+                    imageRefs.Add(url);
+                    break;
+
+                case ProviderImageInput.Url(var url):
+                    // Stored objects are always WebP (storage contract), and this model rejects WebP inputs —
+                    // so the URL fast path would 422. Pay the one-time download here and hand the model a
+                    // lossless PNG data URI instead. Revisit the always-WebP assumption if the storage
+                    // contract ever admits another format.
+                    var normalized = await DownloadAndReencodeAsync(
+                        url,
+                        specs[0].ModelId,
+                        step,
+                        EncodePngAsync,
+                        cancellationToken
+                    );
+                    if (normalized.IsFailure)
+                        return [.. specs.Select(_ => Result.Failure<Stream>(normalized.Error))];
+                    await using (var png = normalized.Value)
+                        imageRefs.Add(await ToDataUriAsync(png, "image/png", cancellationToken));
+                    break;
+
+                case ProviderImageInput.InMemory(var stream, var mimeType):
+                    imageRefs.Add(await ToDataUriAsync(stream, mimeType, cancellationToken));
+                    break;
+            }
         }
 
         // Render every variation CONCURRENTLY: each is an independent fal queue round-trip (submit + poll, tens of
@@ -457,7 +482,9 @@ public sealed partial class FalAiImageProvider(
 
     /// <summary>fal data-URI inputs: the declared mime must match the actual bytes — PNG for the cleaned
     /// cutout (alpha preserved, the one format every edit model accepts — see
-    /// <see cref="RemoveBackgroundAsync"/>). Stored objects never come through here; they travel by URL.</summary>
+    /// <see cref="RemoveBackgroundAsync"/>). Stored objects normally travel by URL; the one exception is a
+    /// model that rejects WebP inputs, whose URL inputs arrive here PNG-normalised (see
+    /// <see cref="IFalEditModel.AcceptsWebpInput"/>).</summary>
     private static string DataUri(string mimeType, byte[] buffer, int length) =>
         $"data:{mimeType};base64,{Convert.ToBase64String(buffer, 0, length)}";
 

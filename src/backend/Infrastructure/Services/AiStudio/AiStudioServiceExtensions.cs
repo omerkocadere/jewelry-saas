@@ -28,9 +28,11 @@ internal static class AiStudioServiceExtensions
             services.AddSingleton<IFalEditModel, MaiImageEditModel>();
             services.AddSingleton<FalEditModelResolver>();
 
-            // Plain typed client — no resilience handler by design. The submit POST is one-shot:
-            // a network blip must not create a second, billed render. The poll loop handles its own
-            // transient errors within its configured timeout window. The API key is deliberately NOT a
+            // Plain typed client — no resilience handler by design: a THROWN submit POST is ambiguous
+            // (it may have entered the queue) and a blind auto-retry could create a second, billed render.
+            // The provider owns its retries instead — one re-submit only on a definitive rejection, where
+            // nothing was queued or billed (see FalAiImageProvider.SubmitAndAwaitAsync). The poll loop
+            // handles its own transient errors within its configured timeout window. The API key is deliberately NOT a
             // default header: the provider attaches it per queue request only (see FalAiImageProvider),
             // because the same client also fetches presigned S3 URLs — which reject an extra Authorization
             // header — and the key must never leak to non-fal hosts. ApiKey presence is enforced by

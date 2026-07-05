@@ -116,6 +116,8 @@
   "aiStudio.edit.instructionHint": "En iyi sonuç için her seferinde tek değişiklik iste; bir sonrakini sonucun üzerinden başlat.",
   "aiStudio.edit.action": "Düzenle",
   "aiStudio.edit.loadError": "Görsel yüklenemedi. Sayfayı yenileyip tekrar dene.",
+  "aiStudio.edit.panelLabel": "Düzenleme talimatı paneli",
+  "aiStudio.settingsPanelLabel": "Üretim ayarları paneli",
   "aiStudio.upscale.tooltip": "4K baskı kalitesine büyüt (1 kredi)",
   "aiStudio.upscale.confirmTitle": "4K Baskı",
   "aiStudio.upscale.confirmMessage": "Bu görsel piksel piksel 4K baskı kalitesine büyütülecek — birebir korunur, yeniden üretilmez. Ücret: 1 kredi.",

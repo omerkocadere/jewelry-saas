@@ -186,7 +186,7 @@ public sealed partial class AiStudioAssetService(
     {
         // This is the Result boundary for storage faults: catch the SDK exception, log it (full technical
         // detail, server-side) and surface a clean domain error that never leaks bucket names / ARNs.
-        // Genuine caller-cancellation is excluded (IsStorageFault) so it propagates for the runner to re-queue.
+        // Genuine caller-cancellation is excluded (ResultBoundary.IsFault) so it propagates for the runner to re-queue.
         try
         {
             var stream = await storage.GetAsync(key, cancellationToken);

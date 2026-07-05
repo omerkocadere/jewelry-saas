@@ -24,6 +24,11 @@ public interface IFalEditModel
     /// version bump like <c>.../nano-banana-2/edit</c> → <c>.../nano-banana-3/edit</c> still resolves).</summary>
     bool CanHandle(string modelId);
 
+    /// <summary>Whether the model accepts WebP in <c>image_urls</c>. Stored objects are always WebP (the storage
+    /// contract), so when false the provider re-encodes URL inputs to lossless PNG data URIs instead of passing
+    /// the presigned URL through — otherwise the edit path would hand the model an input it rejects.</summary>
+    bool AcceptsWebpInput { get; }
+
     /// <summary>Builds the model-specific edit request body. <paramref name="imageUrls"/> is the shared input
     /// set — presigned URLs for stored objects, base64 data URIs for in-memory bytes; fal accepts both in
     /// <c>image_urls</c> (one cleaned product today; reference / multi-product later).
@@ -77,6 +82,8 @@ public sealed class NanoBananaEditModel(IOptionsMonitor<AiStudioOptions> options
 
     public bool CanHandle(string modelId) => modelId.Contains("nano-banana", StringComparison.OrdinalIgnoreCase);
 
+    public bool AcceptsWebpInput => true;
+
     public object BuildRequestBody(RenderSpec spec, IReadOnlyList<string> imageUrls) =>
         new
         {
@@ -112,6 +119,10 @@ public sealed class MaiImageEditModel : IFalEditModel
     ];
 
     public bool CanHandle(string modelId) => modelId.Contains("mai-image", StringComparison.OrdinalIgnoreCase);
+
+    // A WebP input trips the same misleading 422 as the unsupported knobs — the failure is the image,
+    // mis-reported on the prompt field (see FalAiImageProvider.RemoveBackgroundAsync's PNG-superset note).
+    public bool AcceptsWebpInput => false;
 
     public object BuildRequestBody(RenderSpec spec, IReadOnlyList<string> imageUrls) =>
         new

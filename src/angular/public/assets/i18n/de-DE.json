@@ -116,6 +116,8 @@
   "aiStudio.edit.instructionHint": "Eine Änderung pro Schritt liefert das beste Ergebnis; starte die nächste vom neuen Bild aus.",
   "aiStudio.edit.action": "Bearbeiten",
   "aiStudio.edit.loadError": "Das Bild konnte nicht geladen werden. Aktualisiere die Seite und versuche es erneut.",
+  "aiStudio.edit.panelLabel": "Bearbeitungsanweisungs-Panel",
+  "aiStudio.settingsPanelLabel": "Panel für Generierungseinstellungen",
   "aiStudio.upscale.tooltip": "Auf 4K-Druckqualität hochskalieren (1 Guthaben)",
   "aiStudio.upscale.confirmTitle": "4K-Druck",
   "aiStudio.upscale.confirmMessage": "Dieses Bild wird pixelgenau auf 4K-Druckqualität hochskaliert — exakt erhalten, nie neu generiert. Kosten: 1 Guthaben.",

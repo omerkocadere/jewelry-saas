@@ -279,8 +279,9 @@ public sealed partial class AiStudioJobRunner(
         await ChargeAndStartRenderingAsync(job, channelDef.CreditCost, cancellationToken);
 
         // 4. Render the single edited variation. One spec ⇒ partial success degenerates to all-or-nothing: a
-        //    failure throws and FailJobAsync refunds the full charge. The stored WebP travels by URL (Nano
-        //    Banana accepts WebP input; RemoveBackgroundAsync's PNG-superset rule is about the cutout path only).
+        //    failure throws and FailJobAsync refunds the full charge. The stored WebP travels by URL; a model
+        //    that rejects WebP input (MAI-Image) gets it PNG-normalised by the provider, so the runner stays
+        //    model-agnostic (see IFalEditModel.AcceptsWebpInput).
         var renders = await provider.GenerateVariationsAsync(
             [new ProviderImageInput.Url(sourceUrl)],
             specs,
