@@ -78,7 +78,6 @@
   "AiStudio.Job.InvalidStateTransition": "Der Auftrag befindet sich nicht in einem gültigen Zustand für diesen Vorgang.",
   "AiStudio.Create.SceneNotFound": "AI Studio-Szene mit der ID {0} wurde nicht gefunden.",
   "AiStudio.Create.SceneInactive": "Die ausgewählte AI Studio-Szene ist nicht mehr verfügbar.",
-  "AiStudio.Create.LightModeIncompatible": "Der gewählte Lichtmodus ist für diese Szene nicht verfügbar.",
   "AiStudio.Asset.NotFound": "AI Studio-Asset mit der ID {0} wurde nicht gefunden.",
   "AiStudio.Link.ProductImageLimitReached": "Das Produkt hat bereits die maximale Anzahl von {0} Bildern.",
   "AiStudio.Link.ReplaceTargetNotFound": "Das zu ersetzende Galeriebild wurde bei diesem Produkt nicht gefunden. Bitte aktualisieren und erneut auswählen.",

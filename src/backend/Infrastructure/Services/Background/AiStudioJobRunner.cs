@@ -131,8 +131,14 @@ public sealed partial class AiStudioJobRunner(
         // jobs on the same tile draw different combinations.
         var brief = new SceneBrief(
             job.Id,
-            new SceneFamilyBrief(scene.Key, scene.SceneSentence, scene.PropPool, scene.PalettePool, scene.Avoid),
-            job.LightMode,
+            new SceneFamilyBrief(
+                scene.Key,
+                scene.SceneSentence,
+                scene.PropPool,
+                scene.PalettePool,
+                scene.Avoid,
+                scene.CompatibleLightModes
+            ),
             job.Channel,
             job.VariationCount,
             job.JewelryType,

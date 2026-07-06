@@ -16,9 +16,15 @@ public enum CompositionRole
     /// <summary>Macro close-up on stones/engraving/metalwork (100mm macro look, edge-to-edge sharp product).</summary>
     Detail = 1,
 
-    /// <summary>A slightly pulled-back frame that reads the piece at a believable real-world size in its scene.</summary>
-    Scale = 2,
+    // 2 was Scale ("pulled-back real-world size") — retired 2026-07 (catalog v2): it duplicated Main, and the
+    // size guarantee already rides in every prompt as a sentence. The value is never reused so persisted ints
+    // can't shift meaning; the SceneCatalogV2 migration remapped stored 2s to Main.
 
     /// <summary>Editorial frame — the scene styled around the product, generous negative space, ≤3 props.</summary>
     Styled = 3,
+
+    /// <summary>True top-down flat-lay (evidence report §2: a distinct composition TYPE — dedicated guides,
+    /// 5/16 real frames). Always dimensional — raised textured surface + controlled shadows — never a lifeless
+    /// flat spread (Hogan: flat-dead composition cheapens luxury).</summary>
+    TopDown = 4,
 }

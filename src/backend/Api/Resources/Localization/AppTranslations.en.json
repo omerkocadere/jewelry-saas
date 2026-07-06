@@ -78,7 +78,6 @@
   "AiStudio.Job.InvalidStateTransition": "The job is not in a valid state for this operation.",
   "AiStudio.Create.SceneNotFound": "AI Studio scene with ID {0} was not found.",
   "AiStudio.Create.SceneInactive": "The selected AI Studio scene is no longer available.",
-  "AiStudio.Create.LightModeIncompatible": "The selected light mode is not available for this scene.",
   "AiStudio.Asset.NotFound": "AI Studio asset with ID {0} was not found.",
   "AiStudio.Link.ProductImageLimitReached": "The product already has the maximum of {0} images.",
   "AiStudio.Link.ReplaceTargetNotFound": "The gallery image to replace was not found on this product. Please refresh and pick again.",

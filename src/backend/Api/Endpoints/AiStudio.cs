@@ -125,7 +125,6 @@ public sealed class AiStudio : IEndpointGroup
             VariationCount: request.VariationCount,
             SceneFamilyId: request.SceneFamilyId,
             Channel: request.Channel,
-            LightMode: request.LightMode,
             JewelryType: request.JewelryType,
             PinnedRole: request.PinnedRole,
             Mode: request.Mode,
@@ -150,7 +149,6 @@ public sealed class AiStudio : IEndpointGroup
             VariationCount: request.VariationCount,
             SceneFamilyId: request.SceneFamilyId,
             Channel: request.Channel,
-            LightMode: request.LightMode,
             JewelryType: request.JewelryType,
             PinnedRole: request.PinnedRole,
             Mode: request.Mode,
@@ -284,7 +282,6 @@ public sealed record CreateAiStudioJobRequest(
     // null and the handler resolves the single canonical default (CreateAiStudioJobCommand.Default*). This
     // mirrors CreateAiStudioJobFromProductRequest exactly, so both create endpoints share one shape and the
     // defaults live in exactly one place (the handler) rather than being duplicated per request.
-    LightMode? LightMode = null,
     JewelryType? JewelryType = null,
     CompositionRole? PinnedRole = null,
     VariationMode? Mode = null,
@@ -305,7 +302,6 @@ public sealed record CreateAiStudioJobFromProductRequest(
     int VariationCount,
     int SceneFamilyId,
     AiStudioChannel Channel,
-    LightMode? LightMode = null,
     JewelryType? JewelryType = null,
     CompositionRole? PinnedRole = null,
     VariationMode? Mode = null,

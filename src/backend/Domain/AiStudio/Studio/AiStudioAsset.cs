@@ -3,9 +3,11 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// <summary>
 /// One generated variation belonging to an <see cref="AiStudioJob"/>. Each asset is a stored WebP in S3
 /// and a tenant-scoped library item. Assets can be exported in several sizes or linked into a product's
-/// image gallery (see the AI Studio library endpoints).
+/// image gallery (see the AI Studio library endpoints). Soft-deletable (<see cref="FullAuditableEntity{T}"/>):
+/// these are PAID images — a delete must be recoverable, and usage analytics must keep counting deleted rows
+/// (a hard delete would erase exactly the "disliked" evidence and bias every like-rate upward).
 /// </summary>
-public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
+public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 

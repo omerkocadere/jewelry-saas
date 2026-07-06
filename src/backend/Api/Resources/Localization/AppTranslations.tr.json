@@ -78,7 +78,6 @@
   "AiStudio.Job.InvalidStateTransition": "İş bu işlem için geçerli bir durumda değil.",
   "AiStudio.Create.SceneNotFound": "{0} kimliğine sahip AI Studio sahnesi bulunamadı.",
   "AiStudio.Create.SceneInactive": "Seçilen AI Studio sahnesi artık kullanılamıyor.",
-  "AiStudio.Create.LightModeIncompatible": "Seçilen ışık modu bu sahne için kullanılamaz.",
   "AiStudio.Asset.NotFound": "{0} kimliğine sahip AI Studio varlığı bulunamadı.",
   "AiStudio.Link.ProductImageLimitReached": "Ürün zaten en fazla {0} görsele sahip.",
   "AiStudio.Link.ReplaceTargetNotFound": "Değiştirilecek galeri görseli bu üründe bulunamadı. Lütfen sayfayı yenileyip tekrar seçin.",
