@@ -20,7 +20,6 @@ import {
   ApiException,
   CompositionRole,
   JewelryType,
-  LightMode,
   ProductImageDto,
   ProductsClient,
   VariationMode,
@@ -28,10 +27,16 @@ import {
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
-import { compressImageToWebp, IMAGE_MAX_COUNT, validateImageFile } from '@core/utils/image-compression';
+import {
+  compressImageToWebp,
+  IMAGE_MAX_COUNT,
+  validateImageFile,
+} from '@core/utils/image-compression';
+import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
+import { ImageModule } from 'primeng/image';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -52,8 +57,17 @@ const VARIATION_OPTIONS = [1, 2, 3, 4];
 /** Real jewelry types only — "Otomatik" is not a type but the UNSET state (null jewelryType), so it is
  * never a chip; the composer stays type-neutral when nothing is picked. */
 const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet', 'Set'];
-const ROLES: CompositionRole[] = ['Main', 'Detail', 'Scale', 'Styled'];
+const ROLES: CompositionRole[] = ['Main', 'Detail', 'TopDown', 'Styled'];
 const VARIATION_MODES: VariationMode[] = ['Explore', 'Consistent'];
+
+/** Builds a transparent SVG placeholder data-URI in the given pixel shape. */
+function channelSpacerUri(width: number, height: number): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'/>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** 1×1 fallback spacer, used before the channel catalog resolves (or for an unknown channel). */
+const SQUARE_SPACER = channelSpacerUri(1, 1);
 
 /** Parses a query-param-carried id (`?editFrom=`, `?productId=`, `?recipeFrom=`) into a positive integer,
  * or null when absent/invalid — the shared shape behind every "which entity does this URL point at" mode flag. */
@@ -78,6 +92,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     PageHeader,
     ButtonModule,
     Dialog,
+    ImageModule,
     Message,
     SelectButton,
     Skeleton,
@@ -87,6 +102,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     ChannelPicker,
     ImageTilePicker,
     ModeBanner,
+    ProductDetail,
     ScenePicker,
   ],
   providers: [AiStudioStore],
@@ -225,7 +241,18 @@ export class AiStudio {
   protected readonly replaceTargetImageId = signal<number | null>(null);
   protected readonly replacing = signal(false);
 
+  /** Shows the linked product's detail as a drawer, without leaving the AI Studio session. It also gates the
+   *  drawer's `@defer (when …)` in the template — first open code-loads + mounts `<app-product-detail>`, and
+   *  `@defer` keeps it mounted thereafter (so the close animation plays and reopening is instant). */
+  protected readonly productDrawerVisible = signal(false);
+
   // ── Actions ──
+  /** Refresh this page's own product copy (banner label + source gallery) after the user edits the product
+   *  from inside the drawer, so it doesn't lag behind the change they just made. */
+  protected reloadProductContext(): void {
+    this.productResource.reload();
+  }
+
   /** Exit product mode: drop the ?productId query param so the page returns to the upload flow. */
   protected exitProductMode(): void {
     this.router.navigate(['/ai-studio']);
@@ -309,24 +336,50 @@ export class AiStudio {
   // ══════════════════════════════════════════════════════════════════════
   // ─── Iterate-edit ("Düzenle") mode ──────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
-  protected readonly editFromAssetId = computed(() => parsePositiveId(this.editFrom()));
-  protected readonly isEditing = computed(() => this.editFromAssetId() != null);
+  private readonly editFromAssetId = computed(() => parsePositiveId(this.editFrom()));
+  /**
+   * The edit-source id — the synchronous truth behind edit mode. `linkedSignal` seeded from the route param
+   * ({@link editFromAssetId}): it recomputes to the route value whenever the route genuinely changes (refresh,
+   * back button), but our own transitions {@link editResult}/{@link exitEditMode} `.set()` it in the SAME tick
+   * as the store change. `editFrom` (a route input) updates a tick AFTER router.navigate resolves, so keying
+   * edit mode off it directly lags on BOTH transitions — entering, the store is already reset while the route
+   * is still null (flashes the scene picker); exiting, the results are already restored while the route is
+   * still set (leaves the edit banner over them → a transient scrollbar). Owning the value locally closes both
+   * gaps; the route stays in sync only as a side effect (for refresh-survival).
+   */
+  protected readonly editAssetId = linkedSignal<number | null>(() => this.editFromAssetId());
+  protected readonly isEditing = computed(() => this.editAssetId() != null);
 
-  /** The asset being edited — authoritative thumbnail + channel (⇒ aspect + edit cost), refresh-proof. */
+  /** The asset we already hold when entering edit mode from a result — shows its image instantly (from cache,
+   *  same URL) so the stage never waits on the {@link editAssetResource} `getAsset` round-trip, which only
+   *  exists to re-resolve the asset after a hard refresh (where no seed survives). */
+  private readonly editSeedAsset = signal<AiStudioAssetDto | null>(null);
+
+  /** Re-resolves the asset ONLY when we don't already hold it — i.e. after a hard refresh, where `?editFrom=`
+   *  survives but the in-hand seed is gone. Skipping it for in-app edits avoids a pointless round trip AND keeps
+   *  the image cached: getAsset hands back a freshly-signed CloudFront URL (new Signature/Expires each call), and
+   *  swapping that into the <img> would re-download a photo the browser already has under the grid's URL. */
   private readonly editAssetResource = rxResource({
-    params: () => this.editFromAssetId() ?? undefined,
+    params: () => (this.editSeedAsset() ? undefined : (this.editAssetId() ?? undefined)),
     stream: ({ params }) => this.aiClient.getAsset(params),
   });
 
-  protected readonly editAsset = computed(() =>
-    this.editAssetResource.hasValue() ? this.editAssetResource.value() : null,
+  /** Prefer the in-hand seed (its URL is already cached); the resource only backs the refresh path. */
+  protected readonly editAsset = computed(
+    () =>
+      this.editSeedAsset() ??
+      (this.editAssetResource.hasValue() ? this.editAssetResource.value() : null),
   );
-  protected readonly editAssetLoading = computed(() => this.editAssetResource.isLoading());
+  /** Only a real spinner state: loading with nothing to show yet. With a seed the image is already up, so the
+   *  background `getAsset` refetch stays invisible. */
+  protected readonly editAssetLoading = computed(
+    () => this.editAssetResource.isLoading() && this.editAsset() == null,
+  );
   protected readonly editAssetError = computed(() => this.editAssetResource.error() != null);
 
   /** The ONE instructed change. `linkedSignal`: switching to another source asset (chained edits) clears it. */
   protected readonly editInstruction = linkedSignal<string>(() => {
-    this.editFromAssetId();
+    this.editAssetId();
     return '';
   });
 
@@ -351,7 +404,7 @@ export class AiStudio {
   // ── Actions ──
   /** Queues the single-variation edit job. Cost/channel/type are inherited server-side from the source asset. */
   protected submitEditJob(): void {
-    const assetId = this.editFromAssetId();
+    const assetId = this.editAssetId();
     if (assetId == null || !this.canEdit()) return;
 
     this.store
@@ -366,15 +419,31 @@ export class AiStudio {
    * survive, and clears the finished job so the canvas restarts clean for the new source.
    */
   protected editResult(asset: AiStudioAssetDto): void {
-    this.store.reset();
+    // Flip edit mode on synchronously and seed the asset we already hold — the image shows instantly (cached,
+    // same URL) with no scene-picker flash and no getAsset wait; the route param below only backs a refresh.
+    this.editSeedAsset.set(asset);
+    this.editAssetId.set(asset.id);
+    // Park the finished job (not a full reset() — entering edit spends nothing, so the balance must not reload)
+    // so the edit-source view owns the canvas; exitEditMode restores it if no new edit is submitted.
+    this.store.suspendJob();
     const productId = this.productContextId();
     this.router.navigate(['/ai-studio'], {
       queryParams: { editFrom: asset.id, ...(productId == null ? {} : { productId }) },
     });
   }
 
-  /** Exit edit mode: drop ?editFrom (keeping ?productId, if any) so the page returns to the create flow. */
+  /** Exit edit mode: drop ?editFrom (keeping ?productId, if any) so the page returns to the create flow.
+   *  If no edit was ever submitted in this session, restores the job that was showing beforehand instead
+   *  of leaving the canvas blank. */
   protected exitEditMode(): void {
+    // Restore the job parked on entry (unless a submitted edit already replaced it) so the canvas returns to
+    // the results the user was looking at instead of going blank.
+    this.store.resumeJob();
+    this.editSeedAsset.set(null);
+    // Flip edit mode off synchronously so the banner leaves in the SAME tick the results are restored — the
+    // route param (which lags a tick behind the navigate below) can no longer keep the banner over the results
+    // for a frame, which is what produced the transient scrollbar on exit.
+    this.editAssetId.set(null);
     const productId = this.productContextId();
     this.router.navigate(['/ai-studio'], {
       queryParams: productId == null ? {} : { productId },
@@ -475,15 +544,9 @@ export class AiStudio {
   // ══════════════════════════════════════════════════════════════════════
   // ─── Scene × light-mode axis ────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
-  /** The selected tile's full catalog entry (compatible light modes live here). */
+  /** The selected tile's full catalog entry (name/description for the info line under the grid). */
   protected readonly selectedScene = computed(
     () => this.store.scenes().find((s) => s.id === this.sceneId()) ?? null,
-  );
-
-  /** The light mood, defaulting to the selected tile's FIRST compatible mode (its natural default — e.g.
-   * Levitation leads with Hard Shadow). `linkedSignal`: re-derives on tile change, still user-overridable. */
-  protected readonly lightMode = linkedSignal<LightMode>(
-    () => this.selectedScene()?.compatibleLightModes[0] ?? 'SoftStudio',
   );
 
   // ══════════════════════════════════════════════════════════════════════
@@ -507,15 +570,6 @@ export class AiStudio {
 
   protected readonly variationModeOptions = computed(() =>
     VARIATION_MODES.map((value) => ({ label: this.t('aiStudio.variationMode.' + value), value })),
-  );
-
-  /** Only the modes the selected tile supports are offered — mirroring the backend's create-time rule. */
-  protected readonly lightModeOptions = computed(
-    () =>
-      this.selectedScene()?.compatibleLightModes.map((value) => ({
-        label: this.t('aiStudio.lightMode.' + value),
-        value,
-      })) ?? [],
   );
 
   // ══════════════════════════════════════════════════════════════════════
@@ -577,29 +631,24 @@ export class AiStudio {
     () => this.editAsset()?.channel ?? this.channel(),
   );
 
+  /** Per-channel spacer data-URIs, rebuilt only when the channel catalog changes. The SVG is deterministic
+   * per channel and never changes, so it is encoded once here rather than on every change-detection pass for
+   * every result card (this template re-runs CD often — hover, linking, etc.). */
+  private readonly channelSpacers = computed(() => {
+    const map = new Map<AiStudioChannel, string>();
+    for (const def of this.store.channels())
+      map.set(def.channel, channelSpacerUri(def.width, def.height));
+    return map;
+  });
+
   /** A transparent placeholder image in the channel's exact pixel shape (e.g. 1080×1920), as a data-URI SVG.
    * The loading skeleton renders it with the SAME sizing as the real photo (`max-height` cap + `max-width` +
    * `width:auto`), so the ghost fits within the height cap AND its column exactly like the photo will. A bare
    * `aspect-ratio` div with a fixed height instead turns portrait in a narrow column — wrong for a square or
-   * landscape channel. `null` (channel not yet resolved) falls back to a 1×1 square. */
+   * landscape channel. Reads the prebuilt {@link channelSpacers} map (O(1)); a null/unknown channel falls back
+   * to a 1×1 square. */
   protected channelSpacer(channel: AiStudioChannel | null): string {
-    const def = this.store.channels().find((c) => c.channel === channel);
-    const w = def?.width ?? 1;
-    const h = def?.height ?? 1;
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'/>`;
-    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  }
-
-  /** Result images that have actually finished downloading in the browser. The job turns `Completed` (and
-   * `store.busy()` drops) as soon as the poll response arrives — a moment before the browser has fetched the
-   * `asset.url` bytes behind it. Gating each card's pulse placeholder on THIS instead of on `store.busy()`
-   * keeps it up until the real photo is actually paintable, so the skeleton and the photo never swap with a
-   * blank gap in between. Asset ids are unique per render, so nothing needs resetting between jobs. */
-  protected readonly loadedAssetIds = signal<ReadonlySet<number>>(new Set());
-
-  /** Wired to both `(load)` and `(error)` — a broken image should stop pulsing forever, not hide the failure. */
-  protected onAssetImageLoad(assetId: number): void {
-    this.loadedAssetIds.update((ids) => new Set(ids).add(assetId));
+    return (channel != null && this.channelSpacers().get(channel)) || SQUARE_SPACER;
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -634,7 +683,6 @@ export class AiStudio {
           sceneFamilyId: this.sceneId()!,
           channel: this.channel()!,
           variationCount: count,
-          lightMode: this.lightMode(),
           jewelryType: this.jewelryType() ?? undefined,
           pinnedRole: this.pinnedRole() ?? undefined,
           mode: this.variationMode(),

@@ -187,7 +187,7 @@ export class AiStudioLibrary {
   private static readonly ROLE_ICONS: Record<CompositionRole, string> = {
     Main: 'pi-image',
     Detail: 'pi-search-plus',
-    Scale: 'pi-arrows-alt',
+    TopDown: 'pi-th-large',
     Styled: 'pi-sparkles',
   };
 

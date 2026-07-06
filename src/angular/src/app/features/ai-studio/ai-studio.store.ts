@@ -8,7 +8,6 @@ import {
   AiStudioScenesClient,
   CompositionRole,
   JewelryType,
-  LightMode,
   VariationMode,
 } from '@core/api/api-client';
 import { map, Observable, Subscription, tap } from 'rxjs';
@@ -30,8 +29,6 @@ export type SceneSelection =
   | {
       sceneFamilyId: number;
       sourceRecipeAssetId?: never;
-      /** The light-mood axis, independent of the scene tile. Omitted → SoftStudio (the consensus default). */
-      lightMode?: LightMode;
       /** Optional product-type hint (ring/necklace/…): activates type-aware presentation + identity locks.
        * Omitted (Unknown) composes type-neutral; auto-detection fills this in later phases. */
       jewelryType?: JewelryType;
@@ -45,7 +42,6 @@ export type SceneSelection =
       /** Recipe-reuse ("generate in this style"): the source library asset. The backend derives the scene
        * from it and reproduces its look — the scene tile + creative levers above don't apply. */
       sourceRecipeAssetId: number;
-      lightMode?: never;
       jewelryType?: never;
       pinnedRole?: never;
       mode?: never;
@@ -81,7 +77,9 @@ export class AiStudioStore {
   // hasValue() guards everywhere below: reading value() of an errored resource THROWS (ResourceValueError),
   // and these computeds are evaluated during template render — one failed request would take the whole page
   // down with it (seen live: a 403 on the balance call froze every control on the create page).
-  readonly scenes = computed(() => (this.scenesResource.hasValue() ? this.scenesResource.value() : []));
+  readonly scenes = computed(() =>
+    this.scenesResource.hasValue() ? this.scenesResource.value() : [],
+  );
   readonly scenesLoading = computed(() => this.scenesResource.isLoading());
   readonly scenesError = computed(() => this.scenesResource.error() != null);
 
@@ -92,7 +90,9 @@ export class AiStudioStore {
     stream: () => this.jobs.getChannels(),
   });
 
-  readonly channels = computed(() => (this.channelsResource.hasValue() ? this.channelsResource.value() : []));
+  readonly channels = computed(() =>
+    this.channelsResource.hasValue() ? this.channelsResource.value() : [],
+  );
   readonly channelsLoading = computed(() => this.channelsResource.isLoading());
   readonly channelsError = computed(() => this.channelsResource.error() != null);
 
@@ -102,6 +102,12 @@ export class AiStudioStore {
   });
 
   readonly balanceLoading = computed(() => this.balanceResource.isLoading());
+  // Skeleton ONLY on the very first load: loading with no value yet. A post-job reload keeps the prior value
+  // (the resource holds it while refetching), so the balance never flashes back to a skeleton and then to a
+  // number on every completed render.
+  readonly balanceFirstLoad = computed(
+    () => this.balanceResource.isLoading() && !this.balanceResource.hasValue(),
+  );
   // Skip the intermediate `balance` computed — only totalCredits is consumed externally. On a failed load the
   // balance reads as 0: generate stays disabled and the global error interceptor has already toasted the cause.
   readonly totalCredits = computed(() =>
@@ -124,6 +130,9 @@ export class AiStudioStore {
   /** True while the in-flight/finished job is a Print/4K upscale — its single result IS the 4K master, so
    *  the result card hides its own "4K" action (a second pass would charge a credit for zero gain). */
   readonly isUpscaleJob = signal(false);
+  /** The finished job parked while the user is in iterate-edit mode. {@link suspendJob} stashes it so the
+   *  edit-source view can own the canvas; {@link resumeJob} restores it on exit. */
+  private readonly parkedJob = signal<AiStudioJobDto | null>(null);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.pollSub?.unsubscribe());
@@ -136,8 +145,8 @@ export class AiStudioStore {
    * image through the JSON `from-product` endpoint (the backend copies the stored photo, no re-upload).
    */
   submit(input: SubmitRenderInput) {
-    // lightMode/jewelryType/mode ride through as-is (undefined when omitted) on both paths — the backend's
-    // own defaults (SoftStudio/Unknown/Explore) apply server-side, so there is exactly one place they live.
+    // jewelryType/mode ride through as-is (undefined when omitted) on both paths — the backend's own
+    // defaults (Unknown/Explore) apply server-side, so there is exactly one place they live.
     // sceneFamilyId is a required wire field on both endpoints, but the backend ignores it once
     // sourceRecipeAssetId is set — the `?? 0` here is that documented no-op, not a real value.
     const create$ =
@@ -146,7 +155,6 @@ export class AiStudioStore {
             input.variationCount,
             input.sceneFamilyId ?? 0,
             input.channel,
-            input.lightMode,
             input.jewelryType,
             input.pinnedRole,
             input.mode,
@@ -159,7 +167,6 @@ export class AiStudioStore {
             variationCount: input.variationCount,
             sceneFamilyId: input.sceneFamilyId ?? 0,
             channel: input.channel,
-            lightMode: input.lightMode,
             jewelryType: input.jewelryType,
             pinnedRole: input.pinnedRole,
             mode: input.mode,
@@ -235,5 +242,20 @@ export class AiStudioStore {
     this.lastSubmittedCount.set(null);
     this.isUpscaleJob.set(false);
     this.balanceResource.reload();
+  }
+
+  /** Enter iterate-edit: park the current job so the edit-source view takes the canvas. Unlike {@link reset}
+   *  this is a pure UI swap — nothing was spent — so it does NOT reload the balance or touch the poll/busy
+   *  flags (edit is only reachable from a finished result, so there is no live poll to tear down). */
+  suspendJob(): void {
+    this.parkedJob.set(this.job());
+    this.job.set(null);
+  }
+
+  /** Leave iterate-edit: restore the parked job — unless a submitted edit already took its place (job set),
+   *  in which case the new result stays. Either way the park slot is cleared. */
+  resumeJob(): void {
+    if (this.job() == null) this.job.set(this.parkedJob());
+    this.parkedJob.set(null);
   }
 }

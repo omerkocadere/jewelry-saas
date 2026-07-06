@@ -23,7 +23,7 @@ export class AiStudioGuide {
   protected readonly roles = [
     { icon: 'pi-star', key: 'Main' },
     { icon: 'pi-search-plus', key: 'Detail' },
-    { icon: 'pi-arrows-alt', key: 'Scale' },
+    { icon: 'pi-th-large', key: 'TopDown' },
     { icon: 'pi-sparkles', key: 'Styled' },
   ] as const;
 

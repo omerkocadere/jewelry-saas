@@ -1,24 +1,38 @@
 <div class="border-primary-200 bg-primary-50 mt-5 flex items-center gap-3 rounded-xl border p-3">
-  @if (thumbUrl()) {
-    <img
-      [src]="thumbUrl()"
-      alt=""
-      class="border-surface-200 h-14 w-14 shrink-0 rounded-lg border object-cover"
-    />
-  } @else {
-    <div
-      class="bg-primary-100 text-primary-600 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg"
-    >
-      <i class="pi {{ fallbackIcon() }} text-xl"></i>
-    </div>
-  }
-  <div class="min-w-0 flex-1">
-    <p class="text-surface-900 font-semibold">{{ title() }}</p>
-    @if (loading()) {
-      <p-skeleton height="1.25rem" width="12rem" />
+  <!-- The block (thumbnail + title + subtitle) is the clickable affordance — product mode opens the detail
+       drawer. It hugs its content (me-auto eats the free space as a margin, NOT clickable area, and pushes the
+       exit button right) so only the thumbnail+text is clickable, never the empty stretch or the whole banner. -->
+  <div
+    class="me-auto flex min-w-0 items-center gap-3"
+    [class.cursor-pointer]="clickable()"
+    [class.hover:opacity-80]="clickable()"
+    [attr.role]="clickable() ? 'button' : null"
+    [attr.tabindex]="clickable() ? 0 : null"
+    (click)="clickable() && activate.emit()"
+    (keydown.enter)="clickable() && activate.emit()"
+    (keydown.space)="clickable() && activate.emit(); $event.preventDefault()"
+  >
+    @if (thumbUrl()) {
+      <img
+        [src]="thumbUrl()"
+        alt=""
+        class="border-surface-200 h-14 w-14 shrink-0 rounded-lg border object-cover"
+      />
     } @else {
-      <p class="text-surface-600 truncate text-sm">{{ subtitle() }}</p>
+      <div
+        class="bg-primary-100 text-primary-600 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg"
+      >
+        <i class="pi {{ fallbackIcon() }} text-xl"></i>
+      </div>
     }
+    <div class="min-w-0 flex-1">
+      <p class="text-surface-900 font-semibold">{{ title() }}</p>
+      @if (loading()) {
+        <p-skeleton height="1.25rem" width="12rem" />
+      } @else {
+        <p class="text-surface-600 truncate text-sm">{{ subtitle() }}</p>
+      }
+    </div>
   </div>
   <p-button
     [label]="exitLabel()"

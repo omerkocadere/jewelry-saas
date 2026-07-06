@@ -17,7 +17,6 @@ export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL');
 export interface IAiStudioClient {
     /**
      * Queue an AI Studio render job from an uploaded source image
-     * @param lightMode (optional) 
      * @param jewelryType (optional) 
      * @param pinnedRole (optional) 
      * @param mode (optional) 
@@ -26,7 +25,7 @@ export interface IAiStudioClient {
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, lightMode?: LightMode | undefined, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined): Observable<number>;
+    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined): Observable<number>;
     /**
      * Queue an AI Studio render job from an existing product image (no re-upload)
      * @return Created
@@ -105,7 +104,6 @@ export class AiStudioClient implements IAiStudioClient {
 
     /**
      * Queue an AI Studio render job from an uploaded source image
-     * @param lightMode (optional) 
      * @param jewelryType (optional) 
      * @param pinnedRole (optional) 
      * @param mode (optional) 
@@ -114,7 +112,7 @@ export class AiStudioClient implements IAiStudioClient {
      * @param file (optional) 
      * @return Created
      */
-    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, lightMode?: LightMode | undefined, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
+    createJob(variationCount: number, sceneFamilyId: number, channel: AiStudioChannel, jewelryType?: JewelryType | undefined, pinnedRole?: CompositionRole | undefined, mode?: VariationMode | undefined, userDirection?: string | undefined, sourceRecipeAssetId?: number | undefined, file?: FileParameter | undefined, httpContext?: HttpContext): Observable<number> {
         let url_ = this.baseUrl + "/api/ai-studio/jobs?";
         if (variationCount === undefined || variationCount === null)
             throw new globalThis.Error("The parameter 'variationCount' must be defined and cannot be null.");
@@ -128,10 +126,6 @@ export class AiStudioClient implements IAiStudioClient {
             throw new globalThis.Error("The parameter 'channel' must be defined and cannot be null.");
         else
             url_ += "Channel=" + encodeURIComponent("" + channel) + "&";
-        if (lightMode === null)
-            throw new globalThis.Error("The parameter 'lightMode' cannot be null.");
-        else if (lightMode !== undefined)
-            url_ += "LightMode=" + encodeURIComponent("" + lightMode) + "&";
         if (jewelryType === null)
             throw new globalThis.Error("The parameter 'jewelryType' cannot be null.");
         else if (jewelryType !== undefined)
@@ -221,6 +215,12 @@ export class AiStudioClient implements IAiStudioClient {
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
             }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
@@ -300,6 +300,12 @@ export class AiStudioClient implements IAiStudioClient {
             let result404: any = null;
             result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Not Found", status, _responseText, _headers, result404);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result409: any = null;
+            result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Conflict", status, _responseText, _headers, result409);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -10886,7 +10892,7 @@ export interface ChangeSeatCountCommand {
     [key: string]: any;
 }
 
-export type CompositionRole = "Main" | "Detail" | "Scale" | "Styled";
+export type CompositionRole = "Main" | "Detail" | "Styled" | "TopDown";
 
 export interface CreateAiStudioEditJobCommand {
     sourceAssetId: number;
@@ -10900,7 +10906,6 @@ export interface CreateAiStudioJobFromProductRequest {
     variationCount: number;
     sceneFamilyId: number;
     channel: AiStudioChannel;
-    lightMode?: LightMode | null;
     jewelryType?: JewelryType | null;
     pinnedRole?: CompositionRole | null;
     mode?: VariationMode | null;
@@ -11783,7 +11788,6 @@ export interface SceneFamilyDto {
     category: SceneCategory;
     thumbnailUrl?: string | null;
     recommendedChannels: AiStudioChannel[];
-    compatibleLightModes: LightMode[];
 
     [key: string]: any;
 }
