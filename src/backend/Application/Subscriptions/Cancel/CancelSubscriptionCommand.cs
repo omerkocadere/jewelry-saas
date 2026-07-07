@@ -27,7 +27,7 @@ public sealed record CancelSubscriptionCommand(int TenantId, string? Reason = nu
 
 public sealed class CancelSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier
+    SubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<CancelSubscriptionCommand>
 {
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken cancellationToken)

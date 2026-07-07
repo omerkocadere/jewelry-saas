@@ -24,6 +24,7 @@ import {
   ProductsClient,
   VariationMode,
 } from '@core/api/api-client';
+import { JEWELRY_TYPES } from '@core/constants';
 import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
@@ -54,9 +55,6 @@ import { ScenePicker } from './scene-picker/scene-picker';
 /** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
 const DEFAULT_VARIATIONS = 1;
 const VARIATION_OPTIONS = [1, 2, 3, 4];
-/** Real jewelry types only — "Otomatik" is not a type but the UNSET state (null jewelryType), so it is
- * never a chip; the composer stays type-neutral when nothing is picked. */
-const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet', 'Set'];
 const ROLES: CompositionRole[] = ['Main', 'Detail', 'TopDown', 'Styled'];
 const VARIATION_MODES: VariationMode[] = ['Explore', 'Consistent'];
 

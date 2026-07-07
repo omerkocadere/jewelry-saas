@@ -1,9 +1,8 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Products;
-using Mapster;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Link;
 
@@ -34,7 +33,8 @@ internal sealed class LinkAiStudioAssetToProductCommandHandler(
     IAiStudioAssetService assets,
     IProductImageService productImages,
     IOptions<ImageOptions> imageOptions,
-    ICloudFrontSigningService cfSigningService
+    ICloudFrontSigningService cfSigningService,
+    AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<LinkAiStudioAssetToProductCommand, IReadOnlyList<ProductImageDto>>
 {
     public async Task<Result<IReadOnlyList<ProductImageDto>>> Handle(
@@ -134,6 +134,9 @@ internal sealed class LinkAiStudioAssetToProductCommandHandler(
             await productImages.DeleteProductImagesAsync([upload.Value], CancellationToken.None);
             throw;
         }
+
+        // Post-commit analytics: linking into a product gallery is the strongest "this image works" vote.
+        await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.LinkedToProduct);
 
         // The swap is committed — only now is the replaced image's storage reclaimed (pointer-swap-before-
         // delete). Best-effort with CancellationToken.None: a failed delete leaves a cost-only orphan,

@@ -59,6 +59,11 @@ public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
     /// <see cref="RecipeJson"/> — reproduction re-varies the role per the new job rather than pinning it.</summary>
     public CompositionRole Role { get; set; }
 
+    /// <summary>Snapshot of the owning job's jewelry type at render time — copied here for the same reason as
+    /// <see cref="SceneKeySnapshot"/>/<see cref="Channel"/>/<see cref="Tier"/>/<see cref="Role"/>: analytics and
+    /// audit consumers read the asset's own row instead of joining back to <c>AiStudioJob</c>.</summary>
+    public JewelryType JewelryType { get; set; }
+
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }

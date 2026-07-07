@@ -2,10 +2,13 @@ using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common.Services;
 
+/// <summary>
+/// Publishes the post-commit best-effort notification that subscription-derived read state changed.
+/// </summary>
 public sealed partial class SubscriptionStatusChangeNotifier(
     IPublisher publisher,
     ILogger<SubscriptionStatusChangeNotifier> logger
-) : ISubscriptionStatusChangeNotifier
+)
 {
     public async Task NotifyChangedAsync(int tenantId)
     {

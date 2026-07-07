@@ -209,6 +209,12 @@ export function getMenuItems(
           description: t('nav.desc.aiStudioScenes'),
           routerLink: '/platform/ai-studio-scenes',
         },
+        {
+          label: t('nav.aiStudioStats'),
+          icon: 'pi pi-chart-bar',
+          description: t('nav.desc.aiStudioStats'),
+          routerLink: '/platform/ai-studio-stats',
+        },
       ],
     });
   }

@@ -84,6 +84,49 @@
       />
     </form>
   </p-card>
+
+  <!-- Gift credits (no payment): promo lot + PromoGrant ledger entry — the ledger below shows it live -->
+  <p-card [header]="t('aiStudioCredits.giftTitle')" class="mb-4">
+    <form [formGroup]="giftForm" class="flex flex-col gap-4 md:flex-row md:items-start">
+      <p-floatlabel variant="on" class="md:w-40">
+        <input
+          id="giftCredits"
+          pInputText
+          type="number"
+          min="1"
+          formControlName="credits"
+          class="w-full"
+        />
+        <label for="giftCredits">{{ t('aiStudioCredits.giftCredits') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on" class="md:w-40">
+        <input
+          id="giftValidityDays"
+          pInputText
+          type="number"
+          min="1"
+          formControlName="validityDays"
+          class="w-full"
+        />
+        <label for="giftValidityDays">{{ t('aiStudioCredits.giftValidityDays') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on" class="md:flex-1">
+        <textarea id="giftNote" pTextarea formControlName="note" rows="1" class="w-full"></textarea>
+        <label for="giftNote">{{ t('aiStudioCredits.giftNote') }}</label>
+      </p-floatlabel>
+
+      <p-button
+        [label]="t('aiStudioCredits.giftAction')"
+        icon="pi pi-gift"
+        severity="help"
+        (onClick)="recordGift()"
+        [loading]="isGifting()"
+        [disabled]="giftForm.invalid"
+      />
+    </form>
+  </p-card>
 }
 
 <!-- Ledger -->
@@ -141,7 +184,7 @@
         {{ tx.amount > 0 ? '+' : '' }}{{ tx.amount | number }}
       </td>
       @if (sessionStore.isSuperAdmin()) {
-        <td>{{ tx.reference || '-' }}</td>
+        <td>{{ tx.reference || (tx.lotId ? '#' + tx.lotId : '-') }}</td>
         <td>{{ tx.description || '-' }}</td>
       }
     </tr>

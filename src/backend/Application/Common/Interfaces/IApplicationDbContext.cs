@@ -1,5 +1,6 @@
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
@@ -54,6 +55,7 @@ public interface IApplicationDbContext
     // AI Studio render pipeline entities
     DbSet<AiStudioJob> AiStudioJobs { get; }
     DbSet<AiStudioAsset> AiStudioAssets { get; }
+    DbSet<AiStudioAssetEvent> AiStudioAssetEvents { get; }
     DbSet<SceneFamily> SceneFamilies { get; }
 
     /// <summary>

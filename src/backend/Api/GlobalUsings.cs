@@ -7,6 +7,7 @@ global using KuyumSmart.Application.Common.Interfaces.Services;
 global using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 global using KuyumSmart.Application.Common.Logging;
 global using KuyumSmart.Application.Common.Models;
+global using KuyumSmart.Application.Common.Services;
 global using KuyumSmart.Domain.Common;
 global using KuyumSmart.Infrastructure;
 global using MediatR;

@@ -13,7 +13,7 @@ public sealed record UndoCancellationCommand(int TenantId) : ICommand;
 
 public sealed class UndoCancellationCommandHandler(
     IApplicationDbContext dbContext,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier
+    SubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<UndoCancellationCommand>
 {
     public async Task<Result> Handle(UndoCancellationCommand request, CancellationToken cancellationToken)

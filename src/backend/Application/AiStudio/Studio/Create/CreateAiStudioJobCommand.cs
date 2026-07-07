@@ -1,6 +1,7 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -49,7 +50,8 @@ internal sealed class CreateAiStudioJobCommandHandler(
     IAiStudioCreditService credits,
     IAiStudioJobQueue jobQueue,
     IProductImageService productImages,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<CreateAiStudioJobCommand, int>
 {
     // Defaults applied when the client omits an optional creative lever (the one-click flow). Named for
@@ -126,6 +128,19 @@ internal sealed class CreateAiStudioJobCommandHandler(
 
         // Enqueue only after commit, so the (possibly remote) worker always finds a persisted, Queued row.
         jobQueue.Enqueue(job.Id);
+
+        // Post-commit analytics: being picked as a style source ("generate in this style") is a like-signal
+        // for the SOURCE asset. Loaded fresh (rare path) with its job for the event's identity snapshot.
+        if (request.SourceRecipeAssetId is int styleSourceId)
+        {
+            var styleSource = await dbContext
+                .AiStudioAssets.AsNoTracking()
+                .Include(a => a.Job)
+                .FirstOrDefaultAsync(a => a.Id == styleSourceId, cancellationToken);
+            if (styleSource is not null)
+                await eventNotifier.NotifyAsync(styleSource, AiStudioAssetEventType.ReproduceSourced);
+        }
+
         return job.Id;
     }
 

@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -8,6 +8,7 @@ import {
   CreditPackageDto,
   CreditTransactionDto,
   CreditTransactionType,
+  GrantAiStudioCreditsCommand,
   PaymentMethod,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
@@ -21,7 +22,7 @@ import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { EMPTY, finalize, of } from 'rxjs';
+import { EMPTY, finalize, Observable, of } from 'rxjs';
 import { CreditWalletStore } from './credit-wallet.store';
 
 /**
@@ -109,6 +110,16 @@ export class CreditWallet {
     notes: [undefined as string | undefined],
   });
 
+  /** Gift form ("üyelere özel hediye"): free promo credits, no Payment row — defaults mirror the
+   * welcome-gift config (150 credits / 30 days) so a manual gift feels like the same product gesture. */
+  readonly giftForm = this.fb.group({
+    credits: [150, [Validators.required, Validators.min(1), Validators.max(10000)]],
+    validityDays: [30, [Validators.required, Validators.min(1), Validators.max(730)]],
+    note: [undefined as string | undefined, Validators.maxLength(200)],
+  });
+
+  protected readonly isGifting = signal(false);
+
   constructor() {
     // Signal tracked directly in params() — no effect(), no FormGroup, no patchValue().
     // Pattern mirrors subscription-view's rxResource({ params: () => [this.tenantId()] }).
@@ -157,17 +168,44 @@ export class CreditWallet {
       notes: value.notes ?? null,
     };
 
-    this.isSubmitting.set(true);
-    this.client
-      .createPurchase(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.toast.success(this.t('aiStudioCredits.purchaseSuccess'));
-          this.purchaseForm.reset();
-          this.creditWallet.reload();
-          this.ledgerTable.reload();
-        },
-      });
+    this.submit(this.isSubmitting, this.client.createPurchase(command), 'aiStudioCredits.purchaseSuccess', () =>
+      this.purchaseForm.reset(),
+    );
+  }
+
+  recordGift(): void {
+    this.giftForm.markAllAsTouched();
+    const tenantId = this.creditWallet.tenantId();
+    const value = this.giftForm.getRawValue();
+    if (this.giftForm.invalid || tenantId == null) return;
+
+    const command: GrantAiStudioCreditsCommand = {
+      tenantId,
+      credits: value.credits,
+      validityDays: value.validityDays,
+      note: value.note ?? null,
+    };
+
+    this.submit(this.isGifting, this.client.createGrant(command), 'aiStudioCredits.giftSuccess', () =>
+      this.giftForm.reset(),
+    );
+  }
+
+  /** Shared submit tail for both forms above: loading signal, toast, form reset, wallet + ledger reload. */
+  private submit(
+    loading: WritableSignal<boolean>,
+    call$: Observable<unknown>,
+    successKey: string,
+    resetForm: () => void,
+  ): void {
+    loading.set(true);
+    call$.pipe(finalize(() => loading.set(false))).subscribe({
+      next: () => {
+        this.toast.success(this.t(successKey));
+        resetForm();
+        this.creditWallet.reload();
+        this.ledgerTable.reload();
+      },
+    });
   }
 }

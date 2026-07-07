@@ -69,32 +69,22 @@ internal sealed class CreateCreditPurchaseCommandHandler(IApplicationDbContext d
                 };
 
                 dbContext.Payments.Add(payment);
-                await dbContext.SaveChangesAsync(ct); // assigns payment.Id for the lot link
+                await dbContext.SaveChangesAsync(ct); // assigns payment.Id — the lot snapshot links to it
 
                 // Explicit TenantId: this purchase is recorded by SuperAdmin on behalf of a tenant, so the
                 // TenantEntityInterceptor (which derives TenantId from the current user) must not apply.
-                var lot = CreditLot.Create(
+                var (lot, transaction) = CreditGrant.Create(
                     request.TenantId,
                     package.Credits,
                     now,
-                    now.AddDays(package.ValidityDays),
+                    package.ValidityDays,
                     CreditSource.Purchase,
-                    new CreditLotSnapshot(package.Name, package.EffectivePricePerCredit, payment.Id)
+                    new CreditLotSnapshot(package.Name, package.EffectivePricePerCredit, payment.Id),
+                    description: request.Notes
                 );
 
                 dbContext.CreditLots.Add(lot);
-                await dbContext.SaveChangesAsync(ct); // assigns lot.Id — the reference string below needs it
-
-                dbContext.CreditTransactions.Add(
-                    CreditTransaction.Create(
-                        request.TenantId,
-                        lot,
-                        CreditTransactionType.Purchase,
-                        package.Credits,
-                        reference: $"purchase:{lot.Id}",
-                        description: request.Notes
-                    )
-                );
+                dbContext.CreditTransactions.Add(transaction);
                 await dbContext.SaveChangesAsync(ct);
 
                 return Result.Success(lot.Id);

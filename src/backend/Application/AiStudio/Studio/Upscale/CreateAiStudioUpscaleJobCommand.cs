@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Upscale;
@@ -27,7 +28,8 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
     IApplicationDbContext dbContext,
     IAiStudioCreditService credits,
     IAiStudioJobQueue jobQueue,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<CreateAiStudioUpscaleJobCommand, int>
 {
     public async Task<Result<int>> Handle(CreateAiStudioUpscaleJobCommand request, CancellationToken cancellationToken)
@@ -38,27 +40,26 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
         // handler has NO storage side effects at all (the job's source IS the existing asset image), so
         // nothing ever needs compensation before the single save below.
 
-        // The tenant filter scopes the lookup; everything the upscale inherits is read in one indexed query:
-        // the image key (becomes the job source), channel (audit/tier stamp), the source job's scene + jewelry
-        // type (valid SceneFamilyId FK — the scene is delete-restricted), and the source job's kind (guard).
-        var source = await dbContext
+        // Select projects the join's SceneFamilyId/JewelryType/Kind directly — one round-trip, no full Job fetch.
+        var loaded = await dbContext
             .AiStudioAssets.AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new
             {
-                a.AssetKey,
-                a.Channel,
-                a.Job!.SceneFamilyId,
-                a.Job.JewelryType,
-                a.Job.Kind,
+                Asset = a,
+                JobSceneFamilyId = a.Job!.SceneFamilyId,
+                JobJewelryType = a.Job.JewelryType,
+                JobKind = a.Job.Kind,
             })
-            .SingleOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (source is null)
+        if (loaded is null)
             return Result.Failure<int>(AiStudioErrors.AssetNotFound(request.SourceAssetId));
 
+        var source = loaded.Asset;
+
         // An already-upscaled master is at the print target; a second pass charges a credit for zero gain.
-        if (source.Kind == AiStudioJobKind.Upscale)
+        if (loaded.JobKind == AiStudioJobKind.Upscale)
             return Result.Failure<int>(AiStudioErrors.AlreadyUpscaled);
 
         // Flat cost — the same constant the runner charges from, so the pre-check can never disagree.
@@ -77,9 +78,9 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
             // The asset's stored image is the upscale input — referenced in place, never copied. If the asset
             // is deleted while this job waits, the render fails cleanly and refunds (rare, acceptable).
             SourceImageKey = source.AssetKey,
-            SceneFamilyId = source.SceneFamilyId,
+            SceneFamilyId = loaded.JobSceneFamilyId,
             Channel = source.Channel,
-            JewelryType = source.JewelryType,
+            JewelryType = loaded.JobJewelryType,
             VariationCount = 1,
         };
 
@@ -88,6 +89,9 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
 
         // Enqueue only after the commit, so the (possibly remote) Hangfire worker always finds a persisted row.
         jobQueue.Enqueue(job.Id);
+
+        // Post-commit analytics: paying a credit to print this image is a vote backed by money.
+        await eventNotifier.NotifyAsync(source, AiStudioAssetEventType.Upscaled);
         return job.Id;
     }
 }

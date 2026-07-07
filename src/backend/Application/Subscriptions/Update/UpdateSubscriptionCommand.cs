@@ -22,7 +22,7 @@ public sealed record UpdateSubscriptionCommand(
 public sealed class UpdateSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
     ISubscriptionLimitService limitService,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier
+    SubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<UpdateSubscriptionCommand>
 {
     public async Task<Result> Handle(UpdateSubscriptionCommand request, CancellationToken cancellationToken)

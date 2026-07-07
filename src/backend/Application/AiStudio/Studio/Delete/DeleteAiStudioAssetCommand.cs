@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Delete;
 
@@ -13,8 +14,10 @@ namespace KuyumSmart.Application.AiStudio.Studio.Delete;
 /// </summary>
 public sealed record DeleteAiStudioAssetCommand(int AssetId) : ICommand, ITenantScoped;
 
-internal sealed class DeleteAiStudioAssetCommandHandler(IApplicationDbContext dbContext)
-    : ICommandHandler<DeleteAiStudioAssetCommand>
+internal sealed class DeleteAiStudioAssetCommandHandler(
+    IApplicationDbContext dbContext,
+    AiStudioAssetEventNotifier eventNotifier
+) : ICommandHandler<DeleteAiStudioAssetCommand>
 {
     public async Task<Result> Handle(DeleteAiStudioAssetCommand request, CancellationToken cancellationToken)
     {
@@ -26,6 +29,9 @@ internal sealed class DeleteAiStudioAssetCommandHandler(IApplicationDbContext db
         // but its row, provenance and S3 object survive for restore and analytics.
         dbContext.AiStudioAssets.Remove(asset);
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        // Post-commit analytics: the delete IS the negative vote — the whole reason this stayed soft.
+        await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Deleted);
 
         return Result.Success();
     }

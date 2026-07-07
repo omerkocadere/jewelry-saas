@@ -69,6 +69,7 @@
   "Credit.Purchase.PackageNotFound": "Kreditpaket mit der ID {0} wurde nicht gefunden.",
   "Credit.Purchase.PackageInactive": "Das Kreditpaket ist inaktiv und kann nicht gekauft werden.",
   "Credit.Purchase.DuplicateReference": "Ein Kreditkauf mit dieser Transaktionsreferenz existiert bereits. Die gleiche Belegnummer kann nicht erneut verwendet werden.",
+  "Credit.Grant.TenantNotFound": "Mandant mit der ID {0} wurde nicht gefunden.",
   "Credit.Package.NotFound": "Kreditpaket mit der ID {0} wurde nicht gefunden.",
   "Credit.Package.DuplicateName": "Ein Kreditpaket mit dem Namen '{0}' existiert bereits.",
   "Credit.Auth.TenantRequired": "Für den Zugriff auf eine Guthaben-Brieftasche ist ein Mandantenkontext erforderlich.",

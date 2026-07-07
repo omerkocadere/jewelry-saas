@@ -69,6 +69,7 @@
   "Credit.Purchase.PackageNotFound": "Credit package with ID {0} was not found.",
   "Credit.Purchase.PackageInactive": "Credit package is inactive and cannot be purchased.",
   "Credit.Purchase.DuplicateReference": "A credit purchase with this transaction reference already exists. The same receipt number cannot be used again.",
+  "Credit.Grant.TenantNotFound": "Tenant with ID {0} was not found.",
   "Credit.Package.NotFound": "Credit package with ID {0} was not found.",
   "Credit.Package.DuplicateName": "A credit package named '{0}' already exists.",
   "Credit.Auth.TenantRequired": "A tenant context is required to access a credit wallet.",

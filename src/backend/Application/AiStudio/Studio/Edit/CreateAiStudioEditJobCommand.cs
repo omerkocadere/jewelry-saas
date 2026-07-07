@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Edit;
@@ -30,7 +31,8 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
     IApplicationDbContext dbContext,
     IAiStudioCreditService credits,
     IAiStudioJobQueue jobQueue,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<CreateAiStudioEditJobCommand, int>
 {
     public async Task<Result<int>> Handle(CreateAiStudioEditJobCommand request, CancellationToken cancellationToken)
@@ -41,23 +43,22 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
         // handler has NO storage side effects at all (the job's source IS the existing asset image), so
         // nothing ever needs compensation before the single save below.
 
-        // The tenant filter scopes the lookup; everything the edit inherits is read in one indexed query:
-        // the image key (becomes the job source), channel (cost/aspect/tier), and the source job's scene +
-        // jewelry type (identity lock + a valid SceneFamilyId FK — the scene is delete-restricted).
-        var source = await dbContext
+        // Select projects the join's SceneFamilyId/JewelryType directly — one round-trip, no full Job fetch.
+        var loaded = await dbContext
             .AiStudioAssets.AsNoTracking()
             .Where(a => a.Id == request.SourceAssetId)
             .Select(a => new
             {
-                a.AssetKey,
-                a.Channel,
-                a.Job!.SceneFamilyId,
-                a.Job.JewelryType,
+                Asset = a,
+                JobSceneFamilyId = a.Job!.SceneFamilyId,
+                JobJewelryType = a.Job.JewelryType,
             })
-            .SingleOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (source is null)
+        if (loaded is null)
             return Result.Failure<int>(AiStudioErrors.AssetNotFound(request.SourceAssetId));
+
+        var source = loaded.Asset;
 
         // Cost = one variation on the inherited channel (Social=1, Premium=2) — the same table the runner
         // charges from, so the pre-check can never disagree with the charge.
@@ -80,9 +81,9 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
             // The asset's stored image is the edit input — referenced in place, never copied. If the asset is
             // deleted while this job waits, the render fails cleanly and refunds (rare, acceptable).
             SourceImageKey = source.AssetKey,
-            SceneFamilyId = source.SceneFamilyId,
+            SceneFamilyId = loaded.JobSceneFamilyId,
             Channel = source.Channel,
-            JewelryType = source.JewelryType,
+            JewelryType = loaded.JobJewelryType,
             VariationCount = 1,
         };
 
@@ -91,6 +92,9 @@ internal sealed class CreateAiStudioEditJobCommandHandler(
 
         // Enqueue only after the commit, so the (possibly remote) Hangfire worker always finds a persisted row.
         jobQueue.Enqueue(job.Id);
+
+        // Post-commit analytics: "liked, but change one thing" — a weak-positive engagement signal.
+        await eventNotifier.NotifyAsync(source, AiStudioAssetEventType.EditSourced);
         return job.Id;
     }
 }

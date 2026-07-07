@@ -45,5 +45,10 @@ export const platformRoutes: Routes = [
       import('./ai-studio-scenes/ai-studio-scenes').then((m) => m.AiStudioScenes),
     title: 'aiStudioScenes',
   },
+  {
+    path: 'ai-studio-stats',
+    loadComponent: () => import('./ai-studio-stats/ai-studio-stats').then((m) => m.AiStudioStats),
+    title: 'aiStudioStats',
+  },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 ];

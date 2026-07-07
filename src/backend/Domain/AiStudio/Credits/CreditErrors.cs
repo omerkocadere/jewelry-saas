@@ -34,6 +34,10 @@ public static class CreditErrors
         "A payment with this transaction reference already exists."
     );
 
+    // ─── Grant (gift credits) ─────────────────────────────────────────────────
+    public static Error TenantNotFound(int id) =>
+        Error.NotFound("Credit.Grant.TenantNotFound", "Tenant with ID {0} was not found.", id);
+
     // ─── Authorization ────────────────────────────────────────────────────────
 
     public static readonly Error AccessDenied = Error.Forbidden(

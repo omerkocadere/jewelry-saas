@@ -1112,6 +1112,11 @@ export interface IAiStudioCreditsClient {
      */
     createPurchase(body: CreateCreditPurchaseCommand): Observable<number>;
     /**
+     * Gift AI Studio credits to a tenant (no payment)
+     * @return Created
+     */
+    createGrant(body: GrantAiStudioCreditsCommand): Observable<number>;
+    /**
      * Get a tenant's credit balance
      * @return OK
      */
@@ -1280,6 +1285,80 @@ export class AiStudioCreditsClient implements IAiStudioCreditsClient {
             let result409: any = null;
             result409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
             return throwException("Conflict", status, _responseText, _headers, result409);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+
+    /**
+     * Gift AI Studio credits to a tenant (no payment)
+     * @return Created
+     */
+    createGrant(body: GrantAiStudioCreditsCommand, httpContext?: HttpContext): Observable<number> {
+        let url_ = this.baseUrl + "/api/ai-studio/credits/grants";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_ : any = {
+            body: content_,
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("post", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processCreateGrant(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processCreateGrant(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<number>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<number>;
+        }));
+    }
+
+    protected processCreateGrant(response: HttpResponseBase): Observable<number> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 201) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result201: any = null;
+            result201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as number;
+            return _observableOf(result201);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result404: any = null;
+            result404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ProblemDetails;
+            return throwException("Not Found", status, _responseText, _headers, result404);
             }));
         } else if (status !== 200 && status !== 204) {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
@@ -9681,6 +9760,114 @@ export class UsersClient implements IUsersClient {
     }
 }
 
+export interface IAiStudioStatsClient {
+    /**
+     * Get AI Studio like-rate statistics per card dimension
+     * @param jewelryType (optional) 
+     * @param from (optional) 
+     * @param to (optional) 
+     * @return OK
+     */
+    getAiStudioLikeStats(dimension: StatsDimension, jewelryType?: JewelryType | undefined, from?: string | undefined, to?: string | undefined): Observable<AiStudioLikeStatRow[]>;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class AiStudioStatsClient implements IAiStudioStatsClient {
+    private http: HttpClient;
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(@Inject(HttpClient) http: HttpClient, @Optional() @Inject(API_BASE_URL) baseUrl?: string) {
+        this.http = http;
+        this.baseUrl = baseUrl ?? "http://localhost:5122/";
+    }
+
+    /**
+     * Get AI Studio like-rate statistics per card dimension
+     * @param jewelryType (optional) 
+     * @param from (optional) 
+     * @param to (optional) 
+     * @return OK
+     */
+    getAiStudioLikeStats(dimension: StatsDimension, jewelryType?: JewelryType | undefined, from?: string | undefined, to?: string | undefined, httpContext?: HttpContext): Observable<AiStudioLikeStatRow[]> {
+        let url_ = this.baseUrl + "/api/AiStudioStats?";
+        if (dimension === undefined || dimension === null)
+            throw new globalThis.Error("The parameter 'dimension' must be defined and cannot be null.");
+        else
+            url_ += "dimension=" + encodeURIComponent("" + dimension) + "&";
+        if (jewelryType === null)
+            throw new globalThis.Error("The parameter 'jewelryType' cannot be null.");
+        else if (jewelryType !== undefined)
+            url_ += "jewelryType=" + encodeURIComponent("" + jewelryType) + "&";
+        if (from === null)
+            throw new globalThis.Error("The parameter 'from' cannot be null.");
+        else if (from !== undefined)
+            url_ += "from=" + encodeURIComponent("" + from) + "&";
+        if (to === null)
+            throw new globalThis.Error("The parameter 'to' cannot be null.");
+        else if (to !== undefined)
+            url_ += "to=" + encodeURIComponent("" + to) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            context: httpContext,
+            headers: new HttpHeaders({
+                "Accept": "application/json"
+            })
+        };
+
+        return this.http.request("get", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processGetAiStudioLikeStats(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processGetAiStudioLikeStats(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<AiStudioLikeStatRow[]>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<AiStudioLikeStatRow[]>;
+        }));
+    }
+
+    protected processGetAiStudioLikeStats(response: HttpResponseBase): Observable<AiStudioLikeStatRow[]> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 200) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as AiStudioLikeStatRow[];
+            return _observableOf(result200);
+            }));
+        } else if (status === 400) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Bad Request", status, _responseText, _headers);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
+}
+
 export interface ICacheManagementClient {
     /**
      * List registered cache tags
@@ -10811,6 +10998,17 @@ export interface AiStudioLibraryItemDto {
     [key: string]: any;
 }
 
+export interface AiStudioLikeStatRow {
+    value: string;
+    produced: number;
+    likedAssets: number;
+    likeRatePercent: number;
+    deleted: number;
+    hasEnoughData: boolean;
+
+    [key: string]: any;
+}
+
 export type BillingCycle = "Monthly" | "Yearly";
 
 export interface BulkDeleteProductsCommand {
@@ -11180,6 +11378,15 @@ export interface GenerateProductLabelsPdfCommand {
 export interface GenerateProductLabelsZplCommand {
     productIds: number[];
     printCount: number;
+
+    [key: string]: any;
+}
+
+export interface GrantAiStudioCreditsCommand {
+    tenantId: number;
+    credits: number;
+    validityDays: number;
+    note?: string | null;
 
     [key: string]: any;
 }
@@ -11812,6 +12019,8 @@ export interface StartQrScanCommand {
 
     [key: string]: any;
 }
+
+export type StatsDimension = "Scene" | "Placement" | "Role" | "Palette" | "Lighting" | "Props" | "Channel" | "JewelryType";
 
 export interface StoreDistributionDto {
     storeId: number;

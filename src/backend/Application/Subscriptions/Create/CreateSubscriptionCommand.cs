@@ -17,7 +17,7 @@ public sealed record CreateSubscriptionCommand(
 public sealed class CreateSubscriptionCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> options,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier,
+    SubscriptionStatusChangeNotifier statusChangeNotifier,
     TimeProvider timeProvider
 ) : ICommandHandler<CreateSubscriptionCommand, int>
 {

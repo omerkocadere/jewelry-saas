@@ -2,6 +2,7 @@ using KuyumSmart.Application.AiStudio.Credits.Common;
 using KuyumSmart.Application.AiStudio.Credits.CreditPackages.Get;
 using KuyumSmart.Application.AiStudio.Credits.GetBalance;
 using KuyumSmart.Application.AiStudio.Credits.GetLedger;
+using KuyumSmart.Application.AiStudio.Credits.Grant;
 using KuyumSmart.Application.AiStudio.Credits.Purchase;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -31,6 +32,12 @@ public sealed class AiStudioCredits : IEndpointGroup
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Gift credits (no money) — the "give a gift" action next to purchase on the same screen
+        superAdmin
+            .MapPost(CreateGrant, "grants")
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         // ===== Store-management roles (TenantAdmin + StockOfficer) or SuperAdmin =====
         // Balance must be readable by everyone who can render: the whole /api/ai-studio group runs under
@@ -63,6 +70,16 @@ public sealed class AiStudioCredits : IEndpointGroup
 
     [EndpointSummary("Record a manual credit purchase for a tenant")]
     private static async Task<IResult> CreatePurchase(CreateCreditPurchaseCommand command, IMediator mediator)
+    {
+        var result = await mediator.Send(command);
+        return result.Match(
+            lotId => Results.Created($"/api/ai-studio/credits/balance/{command.TenantId}", lotId),
+            CustomResults.Problem
+        );
+    }
+
+    [EndpointSummary("Gift AI Studio credits to a tenant (no payment)")]
+    private static async Task<IResult> CreateGrant(GrantAiStudioCreditsCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(

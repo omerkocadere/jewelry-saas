@@ -15,7 +15,7 @@ public sealed record UpdateSubscriptionPlanCommand(
 
 public sealed class UpdateSubscriptionPlanCommandHandler(
     IApplicationDbContext dbContext,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier
+    SubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<UpdateSubscriptionPlanCommand>
 {
     public async Task<Result> Handle(UpdateSubscriptionPlanCommand request, CancellationToken cancellationToken)

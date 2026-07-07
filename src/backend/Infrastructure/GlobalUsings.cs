@@ -8,6 +8,7 @@ global using KuyumSmart.Application.Common.Interfaces.Storage;
 global using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 global using KuyumSmart.Application.Common.Logging;
 global using KuyumSmart.Application.Common.Options;
+global using KuyumSmart.Application.Common.Services;
 global using KuyumSmart.Domain.Common;
 global using Microsoft.AspNetCore.Identity;
 global using Microsoft.EntityFrameworkCore;
