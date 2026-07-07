@@ -14,42 +14,27 @@ internal sealed class RecordAiStudioAssetEvent(IApplicationDbContext dbContext, 
     : INotificationHandler<AiStudioAssetEventOccurred>,
         INotificationHandler<AiStudioAssetEventsOccurred>
 {
-    public async Task Handle(AiStudioAssetEventOccurred notification, CancellationToken cancellationToken)
+    public Task Handle(AiStudioAssetEventOccurred notification, CancellationToken cancellationToken)
     {
-        dbContext.AiStudioAssetEvents.Add(
-            await BuildEventAsync(notification.Asset, notification.Type, cancellationToken)
-        );
-        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.AiStudioAssetEvents.Add(BuildEvent(notification.Asset, notification.Type));
+        return dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task Handle(AiStudioAssetEventsOccurred notification, CancellationToken cancellationToken)
+    public Task Handle(AiStudioAssetEventsOccurred notification, CancellationToken cancellationToken)
     {
         // Same fact, N assets (a render job's variations, all Produced together) — one round-trip instead of
         // N publish+insert+SaveChanges cycles.
         foreach (var asset in notification.Assets)
-            dbContext.AiStudioAssetEvents.Add(await BuildEventAsync(asset, notification.Type, cancellationToken));
+            dbContext.AiStudioAssetEvents.Add(BuildEvent(asset, notification.Type));
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        return dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<AiStudioAssetEvent> BuildEventAsync(
-        AiStudioAsset asset,
-        AiStudioAssetEventType eventType,
-        CancellationToken cancellationToken
-    )
+    private AiStudioAssetEvent BuildEvent(AiStudioAsset asset, AiStudioAssetEventType eventType)
     {
         // Recipe-less rows (legacy/stub) degrade to empty dimensions rather than being dropped — the
         // scene/role/channel columns still carry them in the aggregates.
         var recipe = RenderRecipe.FromJson(asset.RecipeJson);
-
-        // The jewelry type lives on the job, not the asset. Resolved here (loaded navigation first, tiny
-        // indexed lookup otherwise) so publish sites stay one line and never plumb the type through.
-        var jewelryType =
-            asset.Job?.JewelryType
-            ?? await dbContext
-                .AiStudioJobs.Where(j => j.Id == asset.JobId)
-                .Select(j => j.JewelryType)
-                .FirstOrDefaultAsync(cancellationToken);
 
         return new AiStudioAssetEvent
         {
@@ -61,7 +46,7 @@ internal sealed class RecordAiStudioAssetEvent(IApplicationDbContext dbContext, 
             SceneKey = asset.SceneKeySnapshot,
             Role = asset.Role,
             Channel = asset.Channel,
-            JewelryType = jewelryType,
+            JewelryType = asset.JewelryType,
             Placement = recipe?.Placement ?? string.Empty,
             Palette = recipe?.Palette ?? string.Empty,
             Props = recipe?.Props ?? string.Empty,
