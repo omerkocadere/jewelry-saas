@@ -123,13 +123,17 @@ export class AiStudioStore {
   /** Polling gave up (network/server). The render still runs server-side and may land in the library, so the
    *  UI shows a "connection lost, check the library" state — not a misleading failure or a re-submittable blank. */
   readonly pollLost = signal(false);
-  /** Variation count of the job just dispatched — drives how many skeleton cards the canvas shows while
-   *  `job` is still null. Set once by {@link dispatch}, alongside `busy`/`pollLost`, so every submit path
-   *  (render, edit, upscale) and {@link reset} share one owner instead of each caller hand-syncing a copy. */
-  readonly lastSubmittedCount = signal<number | null>(null);
-  /** True while the in-flight/finished job is a Print/4K upscale — its single result IS the 4K master, so
-   *  the result card hides its own "4K" action (a second pass would charge a credit for zero gain). */
-  readonly isUpscaleJob = signal(false);
+  /** Facts about the job just dispatched — count/channel size the skeleton, isUpscale hides the result card's
+   *  own "4K" action. One record so {@link dispatch} sets them atomically and {@link reset} clears them
+   *  atomically; the three fields below are just named views onto it for callers. */
+  private readonly lastSubmitted = signal<{
+    count: number;
+    isUpscale: boolean;
+    channel: AiStudioChannel;
+  } | null>(null);
+  readonly lastSubmittedCount = computed(() => this.lastSubmitted()?.count ?? null);
+  readonly isUpscaleJob = computed(() => this.lastSubmitted()?.isUpscale ?? false);
+  readonly lastSubmittedChannel = computed(() => this.lastSubmitted()?.channel ?? null);
   /** The finished job parked while the user is in iterate-edit mode. {@link suspendJob} stashes it so the
    *  edit-source view can own the canvas; {@link resumeJob} restores it on exit. */
   private readonly parkedJob = signal<AiStudioJobDto | null>(null);
@@ -144,7 +148,7 @@ export class AiStudioStore {
    * The source picks the endpoint: a file goes through the multipart upload endpoint, a product gallery
    * image through the JSON `from-product` endpoint (the backend copies the stored photo, no re-upload).
    */
-  submit(input: SubmitRenderInput) {
+  submitRender(input: SubmitRenderInput) {
     // jewelryType/mode ride through as-is (undefined when omitted) on both paths — the backend's own
     // defaults (Unknown/Explore) apply server-side, so there is exactly one place they live.
     // sceneFamilyId is a required wire field on both endpoints, but the backend ignores it once
@@ -174,49 +178,64 @@ export class AiStudioStore {
             sourceRecipeAssetId: input.sourceRecipeAssetId,
           });
 
-    return this.dispatch(create$, input.variationCount, false);
+    return this.dispatch(create$, input.variationCount, false, input.channel);
   }
 
   /**
    * Queues an iterate-edit job ("Düzenle"): one finished library asset + ONE instruction → a single edited
-   * variation. Channel/type/cost are inherited from the source asset server-side, so this needs nothing else.
-   * Same lifecycle contract as {@link submit}: subscribe only for errors; polling runs until terminal.
+   * variation. Channel/type/cost are inherited from the source asset server-side, so this needs nothing else
+   * — `channel` is passed only so the skeleton canvas can reserve its shape; the caller reads it off the same
+   * source asset. Same lifecycle contract as {@link submitRender}: subscribe only for errors; polling runs until terminal.
    */
-  submitEdit(sourceAssetId: number, instruction: string) {
-    return this.dispatch(this.jobs.createEditJob({ sourceAssetId, instruction }), 1, false);
+  submitEdit(sourceAssetId: number, instruction: string, channel: AiStudioChannel) {
+    return this.dispatch(this.jobs.createEditJob({ sourceAssetId, instruction }), 1, false, channel);
   }
 
   /**
    * Queues a Print/4K upscale job ("4K Baskı"): the SAME image pixel-upscaled to a print-grade master —
    * never a regeneration, so the approved image is preserved exactly. Flat 1-credit cost, resolved
-   * server-side. Same lifecycle contract as {@link submit}.
+   * server-side. `channel` is the source asset's, for the skeleton canvas. Same lifecycle contract as {@link submitRender}.
    */
-  submitUpscale(sourceAssetId: number) {
-    return this.dispatch(this.jobs.createUpscaleJob({ sourceAssetId }), 1, true);
+  submitUpscale(sourceAssetId: number, channel: AiStudioChannel) {
+    return this.dispatch(this.jobs.createUpscaleJob({ sourceAssetId }), 1, true, channel);
   }
 
-  /** Shared submit lifecycle: reset the canvas, flag busy, then create → poll. The returned observable
-   *  completes once the create HTTP call finishes — subscribe only to handle errors; polling runs
-   *  independently until terminal. `count`/`isUpscale` describe the job just dispatched, for the skeleton
-   *  canvas and the 4K-action visibility — the single owner every submit path and {@link reset} share. */
-  private dispatch(create$: Observable<number>, count: number, isUpscale: boolean) {
+  /** Shared submit lifecycle: reset the canvas, flag busy, stamp {@link lastSubmitted}, then create → poll.
+   *  The returned observable completes once the create HTTP call finishes — subscribe only to handle errors;
+   *  polling runs independently until terminal. */
+  private dispatch(
+    create$: Observable<number>,
+    count: number,
+    isUpscale: boolean,
+    channel: AiStudioChannel,
+  ) {
     this.pollSub?.unsubscribe();
+    // Stashed so a create failure (network blip, transient 5xx) can restore whatever finished result was
+    // showing — e.g. an upscale request that fails shouldn't wipe the already-rendered source it was upscaling.
+    const previousJob = this.job();
     this.job.set(null);
     this.pollLost.set(false);
     this.busy.set(true);
-    this.lastSubmittedCount.set(count);
-    this.isUpscaleJob.set(isUpscale);
+    this.lastSubmitted.set({ count, isUpscale, channel });
 
     return create$.pipe(
-      // Success → poll until terminal (busy stays true); create failure → clear busy so the user can retry.
-      tap({ next: (jobId) => this.startPolling(jobId), error: () => this.busy.set(false) }),
+      // Success → poll until terminal (busy stays true); create failure → restore the prior result and clear
+      // busy so the user can retry.
+      tap({
+        next: (jobId) => this.startPolling(jobId),
+        error: () => {
+          this.busy.set(false);
+          this.job.set(previousJob);
+        },
+      }),
       map(() => undefined),
     );
   }
 
-  /** Polls the job on a delayed schedule until terminal; clears busy and refreshes the balance when it settles. */
+  /** Polls the job on a delayed schedule until terminal; clears busy and refreshes the balance when it settles.
+   *  No unsubscribe-the-prior-sub guard needed here — {@link dispatch}, this method's only caller, already
+   *  tore down any earlier poll before reaching this line. */
   private startPolling(jobId: number): void {
-    this.pollSub?.unsubscribe();
     this.pollSub = pollJobUntilTerminal$(this.jobs, jobId).subscribe({
       next: (job) => this.job.set(job),
       // Persistent failure: the render likely succeeded server-side, so flag pollLost (UI points to library)
@@ -233,14 +252,15 @@ export class AiStudioStore {
     });
   }
 
-  /** Clears the current job and reloads the balance (a completed job consumed credits). */
+  /** Clears the current job (including any parked-for-edit job — Start Over abandons that too, it must not
+   *  resurface later via {@link resumeJob}) and reloads the balance (a completed job consumed credits). */
   reset(): void {
     this.pollSub?.unsubscribe();
     this.job.set(null);
     this.pollLost.set(false);
     this.busy.set(false);
-    this.lastSubmittedCount.set(null);
-    this.isUpscaleJob.set(false);
+    this.lastSubmitted.set(null);
+    this.parkedJob.set(null);
     this.balanceResource.reload();
   }
 

@@ -557,9 +557,8 @@ public sealed partial class AiStudioJobRunner(
         }
         finally
         {
-            foreach (var render in renders)
-                if (render.IsSuccess)
-                    await render.Value.DisposeAsync();
+            foreach (var render in renders.Where(r => r.IsSuccess))
+                await render.Value.DisposeAsync();
         }
     }
 

@@ -33,7 +33,8 @@ export class CreditWalletStore {
       params.tenantId == null ? of(null) : this.client.getBalance(params.tenantId),
   });
 
-  readonly balance = computed(() => this.balanceResource.value() ?? null);
+  // hasValue() guard: reading value() of an errored resource THROWS (ResourceValueError).
+  readonly balance = computed(() => (this.balanceResource.hasValue() ? this.balanceResource.value() : null));
   readonly balanceLoading = computed(() => this.balanceResource.isLoading());
 
   reload(): void {

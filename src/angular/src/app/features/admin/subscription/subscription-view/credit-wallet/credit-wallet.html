@@ -170,11 +170,8 @@
     <tr>
       <td>{{ tx.created | date: 'short' }}</td>
       <td class="text-center">
-        <p-tag
-          [value]="typeMeta(tx.type).label"
-          [severity]="typeMeta(tx.type).severity"
-          [rounded]="true"
-        />
+        @let meta = typeMeta(tx.type);
+        <p-tag [value]="meta.label" [severity]="meta.severity" [rounded]="true" />
       </td>
       <td
         class="text-right font-medium"

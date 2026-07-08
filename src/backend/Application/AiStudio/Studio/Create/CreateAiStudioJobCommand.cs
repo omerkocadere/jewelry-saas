@@ -130,12 +130,12 @@ internal sealed class CreateAiStudioJobCommandHandler(
         jobQueue.Enqueue(job.Id);
 
         // Post-commit analytics: being picked as a style source ("generate in this style") is a like-signal
-        // for the SOURCE asset. Loaded fresh (rare path) with its job for the event's identity snapshot.
+        // for the SOURCE asset. Loaded fresh (rare path) — no Job include needed, the event reads only the
+        // asset's own denormalized columns (JewelryType/SceneKeySnapshot/Role/Channel/RecipeJson).
         if (request.SourceRecipeAssetId is int styleSourceId)
         {
             var styleSource = await dbContext
                 .AiStudioAssets.AsNoTracking()
-                .Include(a => a.Job)
                 .FirstOrDefaultAsync(a => a.Id == styleSourceId, cancellationToken);
             if (styleSource is not null)
                 await eventNotifier.NotifyAsync(styleSource, AiStudioAssetEventType.ReproduceSourced);
