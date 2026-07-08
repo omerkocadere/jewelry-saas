@@ -23,7 +23,8 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<ImageOptions>(ImageOptions.SectionName)
             .AddValidatedOptions<LabelOptions>(LabelOptions.SectionName)
             .AddValidatedOptions<OpenTelemetryOptions>(OpenTelemetryOptions.SectionName)
-            .AddValidatedOptions<AiStudioOptions>(AiStudioOptions.SectionName);
+            .AddValidatedOptions<AiStudioOptions>(AiStudioOptions.SectionName)
+            .AddValidatedOptions<WelcomeCreditOptions>(WelcomeCreditOptions.SectionName);
 
         return services;
     }

@@ -54,62 +54,66 @@ public static class JewelryRenderRules
             _ => string.Empty,
         };
         return $"Keep the {noun} completely unchanged — preserve {Possessive(type)} exact metal colour, "
-            + $"stone count and layout, proportions, engraving, texture and reflections{tail}.";
+            + $"stone count and layout, proportions, engraving, texture and reflections{tail}. "
+            + $"If the requested presentation cannot be achieved without redrawing the {noun}, "
+            + $"keep {Possessive(type)} original angle and appearance exactly as captured.";
     }
 
-    // ─── Placement pools (type-default presentation; evidence: ring angled 6/22 · necklace drape 5/22,
-    //     bust only 2/22 = an OPTION in the pool, never the default · earrings hanging 4/22 / flat pair 2/22 ·
-    //     bracelet via targeted sweep 2026-07: coiled/semi-circular (Tom Crowl) + flat-lay from directly above
-    //     (Pixel Retouching); "clasp readable" is our inference, no source states it · set: pieces separated with
-    //     breathing room (JCK ≤3 pieces + Tom Crowl visual-flow) — playbook §5.2 has the per-claim tags).
-    //     These are CONCRETE scene decisions the viewer can see — the axis the old adjective pools never had. ──
+    // ─── Placement pools (approved card list §B, evidence report §1 — every line is a DIFFERENT photograph,
+    //     never an angle variant of its neighbour. Channel/scene weighting note (evidence §7.1): studio/PDP
+    //     favours upright-neat, lifestyle favours lying/leaning — both worlds live in the pool; the draw
+    //     spreads a 4-set across them. Scene-specific poses (box cushion, coiled-in-dish) live in the owning
+    //     tile's PROP cards, not here. ────────────────────────────────────────────────────────────────────
 
     private static readonly string[] RingPlacements =
     [
-        "standing upright at a gentle angle so the stone and the band both read clearly",
-        "standing upright, tilted three-quarters toward the camera",
-        "resting at a relaxed 45-degree lean against a low element of the scene",
-        "upright and centred, facing the camera straight on",
+        "lying flat on the scene's main surface, tilted just enough for the stone to read clearly",
+        "standing upright, turned three-quarters toward the camera",
+        "leaning at a relaxed 45-degree angle against a low element of the scene",
+        "standing upright against a vertical element of the scene, editorial and architectural",
+        "in exact side profile, the band's thickness and curve reading clearly",
+        "laid flat facing straight up, the stone and setting seen from directly above",
     ];
 
     private static readonly string[] NecklacePlacements =
     [
-        "draped naturally over a low element of the scene in a soft curve",
         "laid in a relaxed, natural S-curve with the pendant centred",
+        "draped over the edge of a raised element of the scene, the chain flowing down naturally",
+        "laid in a full open circle with the pendant centred",
         "hanging so the chain falls naturally and the pendant sits centred",
         "displayed on a simple, elegant display bust",
     ];
 
     private static readonly string[] EarringPlacements =
     [
-        "shown as a perfectly symmetric pair hanging side by side",
-        "laid flat as a mirrored pair with even spacing",
-        "one hanging from a minimal stand, its pair resting just beside it",
-        "propped upright side by side, angled slightly toward each other",
+        "shown as a perfectly symmetric pair side by side",
+        "hanging as a pair with a gentle sense of movement",
+        "one standing upright facing the camera, its pair lying flat just in front",
+        "both leaning against a low riser of the scene, each fully readable",
     ];
 
     private static readonly string[] BraceletPlacements =
     [
         "resting in its natural oval curve with the clasp readable",
+        "laid open in a gentle line across the surface, end to end",
         "standing on its edge in a gentle circle",
         "draped softly over a low rounded form from the scene",
-        "laid flat in an open curve, photographed from directly above",
     ];
 
     private static readonly string[] SetPlacements =
     [
-        "arranged as an orderly group, every piece clearly separated",
         "composed in a balanced triangle with breathing room between the pieces",
         "laid out in a clean row with even spacing",
-        "grouped around the hero piece, the companions set slightly back",
+        "the necklace laid in an open circle framing the smaller pieces arranged inside",
+        "the necklace draped over a raised element, the companion pieces arranged neatly in front",
     ];
 
     private static readonly string[] NeutralPlacements =
     [
-        "presented naturally on the scene's surface",
-        "placed at a gentle angle that flatters its form",
-        "resting with its most detailed side toward the camera",
-        "positioned slightly off-centre with generous negative space",
+        "presented naturally on the scene's main surface",
+        "raised on a low element of the scene",
+        "leaning against a vertical element of the scene",
+        "laid flat, seen from directly above",
     ];
 
     /// <summary>Type-default placement pool (playbook §5.2). Unknown gets safe, type-neutral presentations.</summary>
@@ -164,10 +168,11 @@ public static class JewelryRenderRules
                 "a clean hero shot at a flattering three-quarter angle, an 85mm look, the piece filling most of the frame",
             CompositionRole.Detail =>
                 "an extreme macro close-up on the finest detail — stone facets, engraving or metalwork — a 100mm macro look, the piece edge-to-edge sharp",
-            CompositionRole.Scale =>
-                "a slightly pulled-back frame that shows the piece at a believable real-world size within the scene",
             CompositionRole.Styled =>
                 "an editorial frame with the scene styled around the piece, generous negative space and no more than three props",
+            CompositionRole.TopDown =>
+                "a true top-down flat-lay composition with real depth — the piece on a subtly raised, textured "
+                    + "surface, controlled shadows keeping the frame dimensional, never a flat lifeless spread",
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown composition role."),
         };
 
@@ -184,7 +189,7 @@ public static class JewelryRenderRules
             [
                 CompositionRole.Main,
                 CompositionRole.Detail,
-                CompositionRole.Scale,
+                CompositionRole.TopDown,
                 CompositionRole.Styled,
             ],
             AiStudioChannel.Website =>
@@ -192,38 +197,39 @@ public static class JewelryRenderRules
                 CompositionRole.Main,
                 CompositionRole.Styled,
                 CompositionRole.Detail,
-                CompositionRole.Scale,
+                CompositionRole.TopDown,
             ],
             AiStudioChannel.InstagramFeed =>
             [
                 CompositionRole.Styled,
                 CompositionRole.Main,
+                CompositionRole.TopDown,
                 CompositionRole.Detail,
-                CompositionRole.Scale,
             ],
+            // 9:16 vertical: top-down reads weakest in a tall frame, so it closes the set.
             AiStudioChannel.StoryReels =>
             [
                 CompositionRole.Styled,
                 CompositionRole.Main,
-                CompositionRole.Scale,
                 CompositionRole.Detail,
+                CompositionRole.TopDown,
             ],
             AiStudioChannel.Square =>
             [
                 CompositionRole.Styled,
                 CompositionRole.Main,
+                CompositionRole.TopDown,
                 CompositionRole.Detail,
-                CompositionRole.Scale,
             ],
             AiStudioChannel.Magazine =>
             [
                 CompositionRole.Styled,
                 CompositionRole.Detail,
                 CompositionRole.Main,
-                CompositionRole.Scale,
+                CompositionRole.TopDown,
             ],
             // Unknown channel → the balanced Main-first default.
-            _ => [CompositionRole.Main, CompositionRole.Detail, CompositionRole.Styled, CompositionRole.Scale],
+            _ => [CompositionRole.Main, CompositionRole.Detail, CompositionRole.Styled, CompositionRole.TopDown],
         };
 
     // ─── Final guard (short END repeat — OpenAI: repeat the preserve list; kept to ONE sentence) ──
@@ -237,7 +243,9 @@ public static class JewelryRenderRules
     /// </summary>
     public static string EndGuard(JewelryType type, string? sceneAvoid = null)
     {
-        var core = $"Do not add text, letters, logos, watermarks, people or hands; do not alter the {TypeNoun(type)}";
+        var core =
+            $"Do not add text, letters, logos, watermarks, people or hands; keep every prop secondary, "
+            + $"never covering or cutting across the {TypeNoun(type)}; do not alter or repose the {TypeNoun(type)}";
         return sceneAvoid is null ? $"{core}." : $"{core}; avoid {sceneAvoid}.";
     }
 
@@ -276,12 +284,37 @@ public static class JewelryRenderRules
 
     /// <summary>
     /// Distinct-draw sampling: for one job seed and dimension salt, consecutive variation indices walk the pool
-    /// from a seed-chosen offset — so within one Explore set every variation draws a DIFFERENT entry (as long as
-    /// the pool holds ≥ the variation count; smaller pools wrap, which merely repeats a draw), while a different
-    /// job seed starts the walk somewhere else entirely.
+    /// from a seed-chosen offset with a golden-ratio stride coprime to the pool size — so a 4-image set lands in
+    /// four SEPARATE regions of a large pool instead of four neighbouring lines, while still guaranteeing no
+    /// repeat until the pool is exhausted (a coprime stride visits every entry exactly once per cycle). A
+    /// different job seed starts the walk somewhere else entirely.
     /// </summary>
-    public static string PickVaried(IReadOnlyList<string> pool, int seed, int salt, int index) =>
-        pool[(int)((uint)(Mix(seed, salt) + index) % (uint)pool.Count)];
+    public static T PickVaried<T>(IReadOnlyList<T> pool, int seed, int salt, int index)
+    {
+        var count = pool.Count;
+        var offset = (int)((uint)Mix(seed, salt) % (uint)count);
+        return pool[(int)(((uint)offset + (uint)index * (uint)CoprimeStride(count)) % (uint)count)];
+    }
+
+    /// <summary>Golden-ratio step adjusted to be coprime with the pool size, so the index walk cycles through
+    /// the whole pool without repeats. Pools of 1-2 entries degrade to step 1 (nothing to spread).</summary>
+    private static int CoprimeStride(int count)
+    {
+        if (count <= 2)
+            return 1;
+
+        var stride = Math.Clamp((int)Math.Round(count * 0.618), 1, count - 1);
+        while (Gcd(stride, count) != 1)
+            stride = stride == count - 1 ? 1 : stride + 1;
+        return stride;
+    }
+
+    private static int Gcd(int a, int b)
+    {
+        while (b != 0)
+            (a, b) = (b, a % b);
+        return a;
+    }
 
     /// <summary>Deterministic mixer so each dimension draws an independent value from the same job seed.</summary>
     private static int Mix(int seed, int salt) => (int)(((uint)(seed * 31 + salt) * 2654435761) & int.MaxValue);

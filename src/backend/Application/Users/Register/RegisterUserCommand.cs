@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
@@ -24,10 +24,12 @@ public sealed class RegisterUserCommandHandler(
     IUserManager userManager,
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> subscriptionOptions,
+    IOptions<WelcomeCreditOptions> welcomeCreditOptions,
     TimeProvider timeProvider
 ) : ICommandHandler<RegisterUserCommand, int>
 {
     private readonly SubscriptionOptions _subscriptionOptions = subscriptionOptions.Value;
+    private readonly WelcomeCreditOptions _welcomeCredit = welcomeCreditOptions.Value;
 
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
@@ -98,6 +100,26 @@ public sealed class RegisterUserCommandHandler(
                 );
 
                 dbContext.Subscriptions.Add(subscription);
+
+                // 6. Welcome-credit gift (config-driven): a short-lived promo lot so the new jeweler can try
+                //    AI Studio before buying. No Payment row — the PromoGrant transaction type is the audit
+                //    trail. Explicit TenantId: there is no current-user tenant yet for the interceptor to
+                //    derive. Only Add() here — the final SaveChangesAsync below flushes this together with
+                //    Store/Subscription in one round-trip.
+                if (_welcomeCredit.Enabled)
+                {
+                    var (lot, transaction) = CreditGrant.Create(
+                        tenant.Id,
+                        _welcomeCredit.Credits,
+                        timeProvider.GetUtcNow(),
+                        _welcomeCredit.ValidityDays,
+                        CreditSource.Promo,
+                        new CreditLotSnapshot("Hoş geldin hediyesi", UnitPrice: 0m, PaymentId: null),
+                        description: "Welcome gift on registration"
+                    );
+                    dbContext.CreditLots.Add(lot);
+                    dbContext.CreditTransactions.Add(transaction);
+                }
 
                 await dbContext.SaveChangesAsync(ct);
 

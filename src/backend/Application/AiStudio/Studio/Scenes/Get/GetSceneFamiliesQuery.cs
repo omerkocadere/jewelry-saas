@@ -52,10 +52,10 @@ internal sealed class GetSceneFamiliesQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        // Project only picker-facing columns at SQL level — the creative content (SceneSentence, pools, Avoid)
-        // stays internal. RecommendedChannels/CompatibleLightModes ARE projected: the picker highlights tiles
-        // for the chosen channel and only offers supported light modes. ThumbnailUrl is resolved in-memory via
-        // the asset service after materialization, as it can't translate to SQL.
+        // Project only picker-facing columns at SQL level — the creative content (SceneSentence, pools, Avoid,
+        // light modes) stays internal; light is drawn by the composer, never asked of the user (catalog v2).
+        // RecommendedChannels IS projected: the picker highlights tiles for the chosen channel. ThumbnailUrl is
+        // resolved in-memory via the asset service after materialization, as it can't translate to SQL.
         var rows = await dbContext
             .SceneFamilies.AsNoTracking()
             .WhereIf(request.ActiveOnly, s => s.IsActive)
@@ -72,7 +72,6 @@ internal sealed class GetSceneFamiliesQueryHandler(
                 s.IsActive,
                 s.ThumbnailKey,
                 s.RecommendedChannels,
-                s.CompatibleLightModes,
             })
             .ToListAsync(cancellationToken);
 
@@ -92,7 +91,6 @@ internal sealed class GetSceneFamiliesQueryHandler(
                 IsActive = s.IsActive,
                 ThumbnailUrl = string.IsNullOrEmpty(s.ThumbnailKey) ? null : assets.GetAssetUrl(s.ThumbnailKey),
                 RecommendedChannels = s.RecommendedChannels,
-                CompatibleLightModes = s.CompatibleLightModes,
             }),
         ];
 

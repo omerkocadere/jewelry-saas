@@ -1,6 +1,7 @@
 using System.Reflection;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
@@ -75,6 +76,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // AI Studio render pipeline entities
     public DbSet<AiStudioJob> AiStudioJobs => Set<AiStudioJob>();
     public DbSet<AiStudioAsset> AiStudioAssets => Set<AiStudioAsset>();
+    public DbSet<AiStudioAssetEvent> AiStudioAssetEvents => Set<AiStudioAssetEvent>();
     public DbSet<SceneFamily> SceneFamilies => Set<SceneFamily>();
 
     /// <summary>

@@ -1,6 +1,7 @@
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -18,8 +19,6 @@ namespace KuyumSmart.Application.AiStudio.Studio.Create;
 /// not that it matters here, since this command is never bound directly; both endpoints construct it manually.</param>
 /// <param name="Channel">Publish target — drives aspect ratio, quality tier, and per-variation credit cost
 /// (<see cref="AiStudioChannels"/>).</param>
-/// <param name="LightMode">Light-mood axis (playbook §5.5 axis 2), validated against the scene tile's compatible
-/// modes. Null resolves to the handler default (SoftStudio).</param>
 /// <param name="JewelryType">Jewelry product family (playbook §5.2). Null/Unknown composes type-neutral.</param>
 /// <param name="PinnedRole">Optional pinned composition role; null spreads the channel-ranked roles across the set.</param>
 /// <param name="Mode">Explore (default) varies the scene per variation; Consistent holds one scene across the
@@ -34,7 +33,6 @@ public sealed record CreateAiStudioJobCommand(
     int VariationCount,
     int SceneFamilyId,
     AiStudioChannel Channel,
-    LightMode? LightMode = null,
     JewelryType? JewelryType = null,
     CompositionRole? PinnedRole = null,
     VariationMode? Mode = null,
@@ -52,14 +50,14 @@ internal sealed class CreateAiStudioJobCommandHandler(
     IAiStudioCreditService credits,
     IAiStudioJobQueue jobQueue,
     IProductImageService productImages,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    AiStudioAssetEventNotifier eventNotifier
 ) : ICommandHandler<CreateAiStudioJobCommand, int>
 {
     // Defaults applied when the client omits an optional creative lever (the one-click flow). Named for
     // discoverability (these are product-tuning knobs) and private since the handler is their only consumer.
     // Living here rather than on the command record also avoids the parameter-name-shadows-the-type collision
     // that would otherwise force each enum to be written fully qualified.
-    private const LightMode DefaultLightMode = LightMode.SoftStudio;
     private const JewelryType DefaultJewelryType = JewelryType.Unknown;
     private const VariationMode DefaultMode = VariationMode.Explore;
 
@@ -67,10 +65,9 @@ internal sealed class CreateAiStudioJobCommandHandler(
     {
         var tenantId = currentUser.TenantId!.Value;
 
-        var lightMode = request.LightMode ?? DefaultLightMode;
         var mode = request.Mode ?? DefaultMode;
 
-        var scene = await ResolveSceneAsync(request, lightMode, cancellationToken);
+        var scene = await ResolveSceneAsync(request, cancellationToken);
         if (scene.IsFailure)
             return Result.Failure<int>(scene.Error);
 
@@ -90,7 +87,7 @@ internal sealed class CreateAiStudioJobCommandHandler(
             return Result.Failure<int>(balanceCheck.Error);
 
         // Persist first (AwaitingSource, not yet processable) to get the job id the source S3 key embeds.
-        var job = NewJob(request, tenantId, scene.Value, ResolveJewelryType(request, productSource), lightMode, mode);
+        var job = NewJob(request, tenantId, scene.Value, ResolveJewelryType(request, productSource), mode);
 
         Result<string> upload;
         try
@@ -131,6 +128,19 @@ internal sealed class CreateAiStudioJobCommandHandler(
 
         // Enqueue only after commit, so the (possibly remote) worker always finds a persisted, Queued row.
         jobQueue.Enqueue(job.Id);
+
+        // Post-commit analytics: being picked as a style source ("generate in this style") is a like-signal
+        // for the SOURCE asset. Loaded fresh (rare path) — no Job include needed, the event reads only the
+        // asset's own denormalized columns (JewelryType/SceneKeySnapshot/Role/Channel/RecipeJson).
+        if (request.SourceRecipeAssetId is int styleSourceId)
+        {
+            var styleSource = await dbContext
+                .AiStudioAssets.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == styleSourceId, cancellationToken);
+            if (styleSource is not null)
+                await eventNotifier.NotifyAsync(styleSource, AiStudioAssetEventType.ReproduceSourced);
+        }
+
         return job.Id;
     }
 
@@ -184,11 +194,9 @@ internal sealed class CreateAiStudioJobCommandHandler(
     }
 
     /// <summary>Recipe-reuse takes the scene id from the source asset's job (works even if the tile was later
-    /// deactivated, and skips the light-mode check). Otherwise validates the client-picked tile against the
-    /// catalog, including light-mode compatibility.</summary>
+    /// deactivated). Otherwise validates the client-picked tile against the catalog.</summary>
     private async Task<Result<int>> ResolveSceneAsync(
         CreateAiStudioJobCommand request,
-        LightMode lightMode,
         CancellationToken cancellationToken
     )
     {
@@ -207,20 +215,13 @@ internal sealed class CreateAiStudioJobCommandHandler(
         var scene = await dbContext
             .SceneFamilies.AsNoTracking()
             .Where(s => s.Id == request.SceneFamilyId)
-            .Select(s => new
-            {
-                s.Id,
-                s.IsActive,
-                s.CompatibleLightModes,
-            })
+            .Select(s => new { s.Id, s.IsActive })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (scene is null)
             return Result.Failure<int>(AiStudioErrors.SceneNotFound(request.SceneFamilyId));
         if (!scene.IsActive)
             return Result.Failure<int>(AiStudioErrors.SceneInactive);
-        if (!scene.CompatibleLightModes.Contains(lightMode))
-            return Result.Failure<int>(AiStudioErrors.LightModeIncompatible);
 
         return scene.Id;
     }
@@ -230,7 +231,6 @@ internal sealed class CreateAiStudioJobCommandHandler(
         int tenantId,
         int sceneFamilyId,
         JewelryType jewelryType,
-        LightMode lightMode,
         VariationMode mode
     ) =>
         new()
@@ -239,7 +239,6 @@ internal sealed class CreateAiStudioJobCommandHandler(
             VariationCount = request.VariationCount,
             SceneFamilyId = sceneFamilyId,
             Channel = request.Channel,
-            LightMode = lightMode,
             JewelryType = jewelryType,
             PinnedRole = request.PinnedRole,
             Mode = mode,

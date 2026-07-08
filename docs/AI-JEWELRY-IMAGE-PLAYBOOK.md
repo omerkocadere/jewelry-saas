@@ -245,13 +245,22 @@ değildir; SceneBrief'in deterministik render'ıdır ve karar asset provenance'�
 `JewelryType` = **Ring · Necklace · Earring · Bracelet · Set** (+ `Unknown` fallback — tip bilinmiyorsa tip-nötr
 güvenli prompt). Ürün yolunda Category-map bedava; upload'da opsiyonel ucuz VLM classify. Tip başına bilgi:
 
-| Tip | Default sunum | Koruma listesi eki | Anti-pattern |
-|---|---|---|---|
-| **Ring** | dik/açılı 45° (6/22) | prong yapısı, band form/kalınlık | tamamen düz-yatık |
-| **Necklace** | doğal drape (5/22); büst OPSİYONU (2/22) | zincir baklası, kapama, pandantif form | bağlamsız floating, stiff düz-yatık |
-| **Earring** | asılı (4/22) ya da simetrik çift-düz (2/22) | çift aynılığı, post/kanca | tek parça, asimetrik çift |
-| **Bracelet** | doğal kavis/yarım-daire (Tom Crowl) ya da üstten düz kavis (PixelRetouching); "kapama görünür" = çıkarım | halka deseni, en/kalınlık profili | kavissiz düz çizgi halinde açılmış |
-| **Set** | düzenli grup, parçalar ayrık + her parçaya nefes alanı, ≤3 parça (JCK · Tom Crowl) | her parçanın kendi kimliği | parçaların karışması |
+Poz havuzları katalog v2'de (2026-07-06) üç turlu kanıt taramasıyla yeniden yazıldı — kanıt raporu:
+`docs/superpowers/specs/2026-07-06-scene-catalog-v2-evidence.md` §1. Kural: **her satır ayrı bir fotoğraf**,
+açı/sıfat varyantı ikinci satır olamaz. Kanal nüansı (kanıt §7.1): beyaz-stüdyo/PDP dünyasında dik-düzgün poz
+konvansiyondur, yaşam-tarzı/editoryal karelerde yatık/yaslı/drape hâkimdir — havuz iki dünyayı da taşır.
+
+| Tip | Poz havuzu (v2) | Koruma listesi eki |
+|---|---|---|
+| **Ring** (6) | yatık (taş okunur) · dik 3/4 · alçağa 45° yaslı · dik elemana yaslı (editoryal) · profil · tam tepeden tabla | prong yapısı, band form/kalınlık |
+| **Necklace** (5) | S-kıvrımı serili · yükseltiden drape (zincir akar) · tam çember pandantif merkez · asılı · büst | zincir baklası, kapama, pandantif form |
+| **Earring** (4) | simetrik çift · asılı çift (hareket) · asimetrik (biri dik, eşi yatık) · risere yaslı çift | çift aynılığı, post/kanca |
+| **Bracelet** (4) | doğal oval (kapama okunur) · açık serili (düz/hafif kavis) · kenarında dik daire · forma drape | halka deseni, en/kalınlık profili |
+| **Set** (4) | dengeli üçgen · temiz sıra · çember-çerçeve (kolye çember, parçalar içinde) · kademeli (kolye yükseltiden sarkar) | her parçanın kendi kimliği |
+
+Eski "anti-pattern: tamamen düz-yatık (yüzük)" hükmü v2 kanıtıyla ÇÜRÜDÜ — yatık yüzük, yaşam-tarzı karelerinin
+ana pozudur (görsel kanıt 4/8 yüzük karesi); dik-düzgün poz PDP bağlamına özgüdür. Sahneye-özel pozlar (kutu
+yastığında, kapta toplanmış) poz havuzuna değil ilgili karonun sahne kartlarına gömülüdür.
 
 ### 5.3 Kompozisyon rolleri (Framing'in yerine)
 
@@ -263,10 +272,12 @@ süzülme = "floating jewelry syndrome"; bilinçli Levitasyon yalnız kullanıc�
 |---|---|---|
 | **Main** | Ana satış karesi — tip-default sunum | "85mm, f/4", ürün kadranın %50-70'i |
 | **Detail** | Taş/işçilik makrosu | "100mm macro, f/8"; taşlıysa sparkle aksanı (3/22) |
-| **Scale** | Gerçek boyut algısı — bağlam nesnesiyle | "at its true real-world size" + temas gölgesi (4/22) |
 | **Styled** | Sahne/prop ağırlıklı editoryal | geniş kadraj, negatif alan, ≤3 prop (JCK) |
+| **TopDown** | Boyutlu tepeden flat-lay (v2, kanıt §2: adanmış rehberler + 25 karenin 5'i) | tam tepeden; yükselti + doku + kontrollü gölgeyle BOYUTLU — düz-cansız seriliş yasak (Hogan) |
 
-Auto dağılımı kanala göre (satış yüzeyleri Main+Detail önde, sosyal Styled önde); kullanıcı rolü pinleyebilir.
+**Scale v2'de emekli edildi** (2026-07-06): Main'in %90 kopyasıydı; "true real-world size" güvencesi zaten her
+prompt'ta cümle olarak yaşıyor. Auto dağılımı kanala göre (satış yüzeyleri Main+Detail önde, sosyal Styled önde,
+TopDown sosyal/e-ticarette orta sırada, 9:16 Story'de sonda); kullanıcı rolü pinleyebilir.
 
 ### 5.4 Prompt şablonu — vendor-hizalı (3-5 cümle)
 
@@ -483,6 +494,19 @@ Her kaynak hangi iddiayı desteklediğiyle etiketli. Format: **Kaynak** — dest
 
 ---
 
+### 7.8 Katalog v2 kanıt turu (2026-07-06 — poz/sahne-kartı havuzlarının kaynağı)
+
+Üç turlu tarama (tam döküm + 25 incelenen Pexels karesinin ID listesi:
+`docs/superpowers/specs/2026-07-06-scene-catalog-v2-evidence.md`):
+- Squareshot (tip-başına açılar) · Photta gift-box (18 kutu düzeni) · Photta flat-lay · Photta 2026 ideas ·
+  Photoroom 1000+ satıcı anketi (%82 karma stil; alıcı 8-12 görsel) · SellerPic necklace · Picsera rings/earrings
+  (PDP dik-düzgün konvansiyonu) · Ganoksin posing-rings · Welpix styling · Shopify (PDP'de prop minimal) ·
+  Felix Gaertner 2026 · LenFlash kampanya analizi (Georg Jensen monokrom/chiaroscuro) · Chrono24 (saat — kuyum
+  genellemesi YAPILMAZ, 2. turda düzeltildi).
+- Güzellik kanıtı (3. tur): Timothy Hogan styling rehberi (5 amatörlük hatası → kart yazım kuralları) ·
+  ImageExpert/Cartier ("yansımalı siyahta bileklik, sıfır prop") · Katerina Perez (editoryal bağlam).
+- Rakip envanterleri: CreatorKit 22 adlı sahne · Pebblely 12 örnek/40+ tema.
+
 ## 8. Bakım Kuralları
 
 - **Çeyreklik model/fiyat denetimi:** sıra otoritesi = bağımsız arenalar (A/M/AA); fal sayfası = fiyat/spec gerçeği.
@@ -500,7 +524,7 @@ Her kaynak hangi iddiayı desteklediğiyle etiketli. Format: **Kaynak** — dest
 - **Reference-guided edit:** Ürünü referans + prompt verip modele tüm görseli yeniden render ettirme.
 - **SceneBrief:** Prompt'tan önce gelen yapılandırılmış sahne kararı (§5.1). Prompt bunun render'ı.
 - **SceneFamily:** Sahne ailesi karosu — somut sahne cümlesi + prop/palet/mesafe havuzları (§5.5).
-- **Kompozisyon rolü:** Main/Detail/Scale/Styled — bir varyasyonun işlevi (§5.3).
+- **Kompozisyon rolü:** Main/Detail/Styled/TopDown — bir varyasyonun işlevi (§5.3; Scale v2'de emekli).
 - **Consistent / Explore:** İki-mod varyasyon — sabit estetik vs sahne-ekseni keşfi (§5.6).
 - **RecipeV2:** Bir varyasyonun saklanan tam tarifi (scene+placement+lighting+palette+props+**userDirection**+version).
 - **Ground truth:** Korunması gereken asıl veri = yüklenen ürün fotoğrafı.

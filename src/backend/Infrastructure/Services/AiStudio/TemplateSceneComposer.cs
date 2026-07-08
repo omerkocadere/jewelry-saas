@@ -73,8 +73,9 @@ public sealed class TemplateSceneComposer : ISceneComposer
     /// <item><b>Consistent</b>: draws once (index 0), holds it across the set — only roles vary.</item>
     /// <item><b>Explore</b> (default): a distinct draw per variation.</item>
     /// </list>
-    /// The light clause comes from the job's <see cref="LightMode"/> and is stored verbatim, so reproduce pins
-    /// the exact light regardless of a later job's default.
+    /// The light clause is DRAWN from the tile's compatible modes like any other card (salt 14, catalog v2 —
+    /// the user is never asked for light); Consistent holds one light across the set, and the recipe stores the
+    /// clause verbatim so reproduce pins the exact light.
     /// </summary>
     private static RenderRecipe ResolveRecipe(SceneBrief brief, int jobSeed, int index, string? direction)
     {
@@ -87,7 +88,9 @@ public sealed class TemplateSceneComposer : ISceneComposer
         return new RenderRecipe(
             Scene: brief.Scene.Key,
             Placement: JewelryRenderRules.PickVaried(placements, jobSeed, salt: 11, drawIndex),
-            Lighting: JewelryRenderRules.LightClause(brief.LightMode),
+            Lighting: JewelryRenderRules.LightClause(
+                JewelryRenderRules.PickVaried(brief.Scene.LightModes, jobSeed, salt: 14, drawIndex)
+            ),
             Palette: JewelryRenderRules.PickVaried(brief.Scene.PalettePool, jobSeed, salt: 12, drawIndex),
             Props: JewelryRenderRules.PickVaried(brief.Scene.PropPool, jobSeed, salt: 13, drawIndex),
             UserDirection: direction

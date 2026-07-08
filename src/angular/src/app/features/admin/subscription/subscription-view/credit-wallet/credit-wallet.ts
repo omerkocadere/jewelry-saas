@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -8,11 +8,13 @@ import {
   CreditPackageDto,
   CreditTransactionDto,
   CreditTransactionType,
+  GrantAiStudioCreditsCommand,
   PaymentMethod,
 } from '@core/api/api-client';
+import { CoreContext } from '@core/context/core.context';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { TableState, ToastHelper } from '@core/ui';
+import { TableState } from '@core/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -21,7 +23,8 @@ import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Textarea } from 'primeng/textarea';
-import { EMPTY, finalize, of } from 'rxjs';
+import { EMPTY, finalize, Observable, of } from 'rxjs';
+import { getPaymentMethodLabel } from '../../subscription.utils';
 import { CreditWalletStore } from './credit-wallet.store';
 
 /**
@@ -52,7 +55,8 @@ export class CreditWallet {
   protected readonly creditWallet = inject(CreditWalletStore);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly client = inject(AiStudioCreditsClient);
-  private readonly toast = inject(ToastHelper);
+  private readonly core = inject(CoreContext);
+  private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
 
@@ -71,10 +75,15 @@ export class CreditWallet {
   protected readonly isSubmitting = signal(false);
 
   private readonly packagesResource = rxResource({
-    stream: () => (this.sessionStore.isSuperAdmin() ? this.client.getPackages(true) : of([])),
+    params: () => ({ isSuperAdmin: this.sessionStore.isSuperAdmin() }),
+    stream: ({ params }) => (params.isSuperAdmin ? this.client.getPackages(true) : of([])),
   });
 
-  readonly packages = computed<CreditPackageDto[]>(() => this.packagesResource.value() ?? []);
+  // hasValue() guard: reading value() of an errored resource THROWS (ResourceValueError) and this computed
+  // is read during template render — see ai-studio.store.ts's scenes/channels for the same pattern.
+  readonly packages = computed<CreditPackageDto[]>(() =>
+    this.packagesResource.hasValue() ? this.packagesResource.value() : [],
+  );
 
   readonly packageOptions = computed(() =>
     this.packages().map((p) => ({
@@ -95,12 +104,12 @@ export class CreditWallet {
     return this.paymentMethodIcon[method] ?? 'pi pi-circle';
   }
 
-  // Payment method choices mirror subscription payments so the unified money journal is consistent.
-  readonly paymentMethodOptions = computed<{ label: string; value: PaymentMethod }[]>(() => [
-    { label: this.t('subscription.paymentMethod.manual'), value: 'Manual' },
-    { label: this.t('subscription.paymentMethod.bankTransfer'), value: 'BankTransfer' },
-    { label: this.t('subscription.paymentMethod.creditCard'), value: 'CreditCard' },
-  ]);
+  // Payment method choices mirror subscription payments — labels come from the same shared helper
+  // (subscription.utils.ts) every other payment-method display in the app uses, so the two can't drift.
+  private static readonly PAYMENT_METHODS: PaymentMethod[] = ['Manual', 'BankTransfer', 'CreditCard'];
+  readonly paymentMethodOptions = computed<{ label: string; value: PaymentMethod }[]>(() =>
+    CreditWallet.PAYMENT_METHODS.map((value) => ({ label: getPaymentMethodLabel(this.t, value), value })),
+  );
 
   readonly purchaseForm = this.fb.group({
     packageId: [null as number | null, Validators.required],
@@ -108,6 +117,24 @@ export class CreditWallet {
     transactionReference: [undefined as string | undefined],
     notes: [undefined as string | undefined],
   });
+
+  /** Gift form ("üyelere özel hediye"): free promo credits, no Payment row — defaults mirror the
+   * welcome-gift config (150 credits / 30 days) so a manual gift feels like the same product gesture. */
+  private static readonly GIFT_FORM_DEFAULTS = { credits: 150, validityDays: 30 };
+
+  readonly giftForm = this.fb.group({
+    credits: [
+      CreditWallet.GIFT_FORM_DEFAULTS.credits,
+      [Validators.required, Validators.min(1), Validators.max(10000)],
+    ],
+    validityDays: [
+      CreditWallet.GIFT_FORM_DEFAULTS.validityDays,
+      [Validators.required, Validators.min(1), Validators.max(730)],
+    ],
+    note: [undefined as string | undefined, Validators.maxLength(200)],
+  });
+
+  protected readonly isGifting = signal(false);
 
   constructor() {
     // Signal tracked directly in params() — no effect(), no FormGroup, no patchValue().
@@ -130,17 +157,22 @@ export class CreditWallet {
       });
   }
 
+  // Exhaustive Record (not if/else) so the compiler flags any new CreditTransactionType left unmapped.
+  private readonly transactionSeverity: Record<CreditTransactionType, NonNullable<Tag['severity']>> = {
+    Consumption: 'danger',
+    Expiry: 'danger',
+    Purchase: 'success',
+    Refund: 'success',
+    PromoGrant: 'success',
+    ManualAdjustment: 'info',
+  };
+
   /** Maps a ledger transaction type to a localized label + tag severity. */
   typeMeta(type: CreditTransactionType): {
     label: string;
     severity: NonNullable<Tag['severity']>;
   } {
-    const label = this.t(`aiStudioCredits.type.${type}`);
-    let severity: NonNullable<Tag['severity']> = 'info';
-    if (type === 'Consumption' || type === 'Expiry') severity = 'danger';
-    else if (type === 'Purchase' || type === 'Refund' || type === 'PromoGrant')
-      severity = 'success';
-    return { label, severity };
+    return { label: this.t(`aiStudioCredits.type.${type}`), severity: this.transactionSeverity[type] };
   }
 
   recordPurchase(): void {
@@ -157,14 +189,43 @@ export class CreditWallet {
       notes: value.notes ?? null,
     };
 
-    this.isSubmitting.set(true);
-    this.client
-      .createPurchase(command)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+    this.submit(this.isSubmitting, this.client.createPurchase(command), 'aiStudioCredits.purchaseSuccess', () =>
+      this.purchaseForm.reset(),
+    );
+  }
+
+  recordGift(): void {
+    this.giftForm.markAllAsTouched();
+    const tenantId = this.creditWallet.tenantId();
+    const value = this.giftForm.getRawValue();
+    if (this.giftForm.invalid || tenantId == null) return;
+
+    const command: GrantAiStudioCreditsCommand = {
+      tenantId,
+      credits: value.credits,
+      validityDays: value.validityDays,
+      note: value.note ?? null,
+    };
+
+    this.submit(this.isGifting, this.client.createGrant(command), 'aiStudioCredits.giftSuccess', () =>
+      this.giftForm.reset(CreditWallet.GIFT_FORM_DEFAULTS),
+    );
+  }
+
+  /** Shared submit tail for both forms above: loading signal, toast, form reset, wallet + ledger reload. */
+  private submit(
+    loading: WritableSignal<boolean>,
+    call$: Observable<unknown>,
+    successKey: string,
+    resetForm: () => void,
+  ): void {
+    loading.set(true);
+    call$
+      .pipe(finalize(() => loading.set(false)), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.toast.success(this.t('aiStudioCredits.purchaseSuccess'));
-          this.purchaseForm.reset();
+          this.core.msg.success(this.t(successKey));
+          resetForm();
           this.creditWallet.reload();
           this.ledgerTable.reload();
         },

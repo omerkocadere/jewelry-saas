@@ -20,13 +20,6 @@ public static class AiStudioErrors
         "The selected AI Studio scene is no longer available."
     );
 
-    // The scene declares which light moods suit it (CompatibleLightModes); a mismatch is a client error —
-    // the picker only offers compatible modes, so hitting this means a stale or hand-crafted request.
-    public static readonly Error LightModeIncompatible = Error.Validation(
-        "AiStudio.Create.LightModeIncompatible",
-        "The selected light mode is not available for this scene."
-    );
-
     // ─── Retrieval ────────────────────────────────────────────────────────────
     public static Error NotFound(int id) =>
         Error.NotFound("AiStudio.Get.NotFound", "AI Studio job with ID {0} was not found.", id);
@@ -43,11 +36,7 @@ public static class AiStudioErrors
     // The scene is validated and delete-restricted at job creation, so a missing one at render time means it
     // was force-removed out of band; the render fails cleanly (and refunds) rather than rendering a default scene.
     public static Error SceneMissing(int id) =>
-        Error.Failure(
-            "AiStudio.Render.SceneMissing",
-            "AI Studio scene with ID {0} was not found at render time.",
-            id
-        );
+        Error.Failure("AiStudio.Render.SceneMissing", "AI Studio scene with ID {0} was not found at render time.", id);
 
     // Surfaced when the background runner re-receives a job that was already mid-flight (e.g. the worker
     // crashed or shut down between steps). The forward-only lifecycle makes partial state unsafe to resume,

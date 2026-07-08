@@ -1,20 +1,23 @@
-using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Delete;
 
 /// <summary>
-/// Permanently removes one library asset: commits the row deletion first, then deletes the stored S3 object
-/// as a best-effort follow-up. Tenant-scoped — the global filter ensures a tenant can only delete its own
-/// assets. The DB is the source of truth for what the library contains, so it is committed first (mirrors the
-/// product-image and job-cleanup paths); a failed storage delete then leaves at most an orphaned object
-/// (storage cost only, surfaced by the StorageDeletionsFailed metric) rather than a committed row pointing at
-/// a file that is already gone — the more user-visible failure.
+/// Removes one library asset from the tenant's library as a SOFT delete (user decision, 2026-07-06): the
+/// SoftDeleteInterceptor converts <c>Remove</c> into IsDeleted=true, the row and its S3 object both stay.
+/// Rationale: these are PAID images — a misclick must be recoverable, and usage analytics needs deleted
+/// rows (they carry the strongest "disliked" signal; hard-deleting them biased every like-rate upward).
+/// The stored WebP is small, so keeping the bytes is the cheap price of restorability; a purge/trash flow
+/// can be added later if storage ever matters. Tenant-scoped — the global filter ensures a tenant can only
+/// delete its own assets.
 /// </summary>
 public sealed record DeleteAiStudioAssetCommand(int AssetId) : ICommand, ITenantScoped;
 
-internal sealed class DeleteAiStudioAssetCommandHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
-    : ICommandHandler<DeleteAiStudioAssetCommand>
+internal sealed class DeleteAiStudioAssetCommandHandler(
+    IApplicationDbContext dbContext,
+    AiStudioAssetEventNotifier eventNotifier
+) : ICommandHandler<DeleteAiStudioAssetCommand>
 {
     public async Task<Result> Handle(DeleteAiStudioAssetCommand request, CancellationToken cancellationToken)
     {
@@ -22,16 +25,13 @@ internal sealed class DeleteAiStudioAssetCommandHandler(IApplicationDbContext db
         if (asset is null)
             return Result.Failure(AiStudioErrors.AssetNotFound(request.AssetId));
 
-        // Capture the key before the entity is detached, then commit the removal. If SaveChanges fails the
-        // object is left untouched, so there is never a committed row pointing at a deleted file.
-        var assetKey = asset.AssetKey;
+        // Soft delete via the interceptor: the entity leaves every filtered query (library, exports, link)
+        // but its row, provenance and S3 object survive for restore and analytics.
         dbContext.AiStudioAssets.Remove(asset);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Best-effort cleanup: DeleteAsync is idempotent and logs/metrics its own failures. The row is already
-        // gone from the user's library, so a storage fault must not fail the command. CancellationToken.None:
-        // the commit succeeded, so a cancellation now must not skip cleanup and orphan the object.
-        await assets.DeleteAsync(assetKey, CancellationToken.None);
+        // Post-commit analytics: the delete IS the negative vote — the whole reason this stayed soft.
+        await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Deleted);
 
         return Result.Success();
     }

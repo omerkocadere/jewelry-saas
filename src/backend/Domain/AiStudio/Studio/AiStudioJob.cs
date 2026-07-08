@@ -46,10 +46,6 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     /// scene across the set and varies only the role (playbook §5.6).</summary>
     public VariationMode Mode { get; set; } = VariationMode.Explore;
 
-    /// <summary>The light-mood axis, independent of the scene tile (playbook §5.5 axis 2). Must be one of the
-    /// scene's <see cref="Scenes.SceneFamily.CompatibleLightModes"/> — enforced at job creation.</summary>
-    public LightMode LightMode { get; set; } = LightMode.SoftStudio;
-
     /// <summary>When this job re-uses a previous variation's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }

@@ -1,6 +1,7 @@
 using KuyumSmart.Application.AiStudio.Studio.Common;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Download;
 
@@ -13,8 +14,11 @@ public sealed record DownloadAiStudioAssetQuery(int AssetId, AiStudioExportForma
     : IQuery<AiStudioFileDownload>,
         ITenantScoped;
 
-internal sealed class DownloadAiStudioAssetQueryHandler(IApplicationDbContext dbContext, IAiStudioAssetService assets)
-    : IQueryHandler<DownloadAiStudioAssetQuery, AiStudioFileDownload>
+internal sealed class DownloadAiStudioAssetQueryHandler(
+    IApplicationDbContext dbContext,
+    IAiStudioAssetService assets,
+    AiStudioAssetEventNotifier eventNotifier
+) : IQueryHandler<DownloadAiStudioAssetQuery, AiStudioFileDownload>
 {
     public async Task<Result<AiStudioFileDownload>> Handle(
         DownloadAiStudioAssetQuery request,
@@ -35,6 +39,11 @@ internal sealed class DownloadAiStudioAssetQueryHandler(IApplicationDbContext db
 
         var fileName =
             $"ai-studio-{asset.JobId}-v{asset.VariationNumber}-{request.Format.ToString().ToLowerInvariant()}.webp";
+
+        // Analytics fact from a QUERY handler — a deliberate exception to CQRS purity: the download IS the
+        // signal ("took it to use it") and this streaming endpoint is its only observation point. Best-effort
+        // via the notifier, so a stats hiccup can never fail the export.
+        await eventNotifier.NotifyAsync(asset, AiStudioAssetEventType.Downloaded);
 
         // Hand the stream straight to the endpoint — it's already a seekable, position-0 MemoryStream (S3 fetch
         // and resize both buffer in memory). Do NOT dispose it here: ownership transfers to Results.File, which

@@ -37,7 +37,8 @@ public static class DependencyInjection
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
-        services.AddScoped<ISubscriptionStatusChangeNotifier, SubscriptionStatusChangeNotifier>();
+        services.AddScoped<SubscriptionStatusChangeNotifier>();
+        services.AddScoped<AiStudioAssetEventNotifier>();
 
         return services;
     }

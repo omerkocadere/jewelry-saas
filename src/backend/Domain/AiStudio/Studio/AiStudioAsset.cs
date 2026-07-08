@@ -3,9 +3,11 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 /// <summary>
 /// One generated variation belonging to an <see cref="AiStudioJob"/>. Each asset is a stored WebP in S3
 /// and a tenant-scoped library item. Assets can be exported in several sizes or linked into a product's
-/// image gallery (see the AI Studio library endpoints).
+/// image gallery (see the AI Studio library endpoints). Soft-deletable (<see cref="FullAuditableEntity{T}"/>):
+/// these are PAID images — a delete must be recoverable, and usage analytics must keep counting deleted rows
+/// (a hard delete would erase exactly the "disliked" evidence and bias every like-rate upward).
 /// </summary>
-public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
+public sealed class AiStudioAsset : FullAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
@@ -56,6 +58,11 @@ public sealed class AiStudioAsset : BaseAuditableEntity<int>, ITenantEntity
     /// for audit/display ("what job does this image do"). Structural metadata only: deliberately NOT part of
     /// <see cref="RecipeJson"/> — reproduction re-varies the role per the new job rather than pinning it.</summary>
     public CompositionRole Role { get; set; }
+
+    /// <summary>Snapshot of the owning job's jewelry type at render time — copied here for the same reason as
+    /// <see cref="SceneKeySnapshot"/>/<see cref="Channel"/>/<see cref="Tier"/>/<see cref="Role"/>: analytics and
+    /// audit consumers read the asset's own row instead of joining back to <c>AiStudioJob</c>.</summary>
+    public JewelryType JewelryType { get; set; }
 
     /// <summary>When this variation re-used another asset's recipe ("generate in the style of that image"),
     /// the source asset id. Null for normal generations.</summary>

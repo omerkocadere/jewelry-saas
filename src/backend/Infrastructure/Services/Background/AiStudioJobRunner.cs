@@ -2,6 +2,7 @@ using Hangfire;
 using KuyumSmart.Application.AiStudio.Studio.Rendering;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.AiStudio;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,7 @@ public sealed partial class AiStudioJobRunner(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IOptionsMonitor<AiStudioOptions> options,
+    AiStudioAssetEventNotifier eventNotifier,
     ILogger<AiStudioJobRunner> logger
 ) : IAiStudioJobRunner
 {
@@ -131,8 +133,14 @@ public sealed partial class AiStudioJobRunner(
         // jobs on the same tile draw different combinations.
         var brief = new SceneBrief(
             job.Id,
-            new SceneFamilyBrief(scene.Key, scene.SceneSentence, scene.PropPool, scene.PalettePool, scene.Avoid),
-            job.LightMode,
+            new SceneFamilyBrief(
+                scene.Key,
+                scene.SceneSentence,
+                scene.PropPool,
+                scene.PalettePool,
+                scene.Avoid,
+                scene.CompatibleLightModes
+            ),
             job.Channel,
             job.VariationCount,
             job.JewelryType,
@@ -460,6 +468,13 @@ public sealed partial class AiStudioJobRunner(
     {
         EnsureSuccess(job.Complete(timeProvider.GetUtcNow()));
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        // Post-commit analytics: one Produced fact per newly persisted variation — the like-rate denominator.
+        // The tracked rows are on job.Assets via EF navigation fixup (same context, matching JobId). Batched
+        // into one publish (RecordAiStudioAssetEvent writes all rows in a single SaveChanges) rather than one
+        // round-trip per variation. Best-effort by contract: the notifier swallows failures, a lost fact never
+        // fails a delivered job.
+        await eventNotifier.NotifyManyAsync(job.Assets, AiStudioAssetEventType.Produced);
     }
 
     // ============================================================
@@ -532,6 +547,7 @@ public sealed partial class AiStudioJobRunner(
                         RecipeJson = v.RecipeJson,
                         SceneKeySnapshot = stamp.SceneKey,
                         Channel = job.Channel,
+                        JewelryType = job.JewelryType,
                         Tier = stamp.Tier,
                         Role = v.Role,
                         // SourceRecipeAssetId (reference slice) / IsFavorite (favorite slice): defaults.
@@ -541,9 +557,8 @@ public sealed partial class AiStudioJobRunner(
         }
         finally
         {
-            foreach (var render in renders)
-                if (render.IsSuccess)
-                    await render.Value.DisposeAsync();
+            foreach (var render in renders.Where(r => r.IsSuccess))
+                await render.Value.DisposeAsync();
         }
     }
 

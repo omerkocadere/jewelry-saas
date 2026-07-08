@@ -20,6 +20,10 @@ export class ModeBanner {
   readonly subtitle = input.required<string>();
   /** While true, a skeleton replaces the subtitle (the product banner's label loads async). */
   readonly loading = input(false);
+  /** Adds a pointer cursor + hover affordance to the thumbnail/title block and enables {@link activate}
+   *  (the product banner opens a detail drawer on click; other modes leave this off). */
+  readonly clickable = input(false);
+  readonly activate = output<void>();
   readonly exitLabel = input.required<string>();
   readonly exit = output<void>();
 }

@@ -22,7 +22,9 @@
       <!-- Credit balance -->
       <div class="bg-surface-50 border-surface-200 rounded-lg border px-4 py-2 text-center">
         <div class="text-surface-500 text-sm">{{ t('aiStudioCredits.balance') }}</div>
-        @if (store.balanceLoading()) {
+        <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the balance
+             never flashes to a skeleton and back on every completed render. -->
+        @if (store.balanceFirstLoad()) {
           <p-skeleton height="1.5rem" width="4rem" />
         } @else {
           <!-- Number only — the "Remaining Credits" label above already names the unit. -->
@@ -50,6 +52,8 @@
       [title]="t('aiStudio.product.banner')"
       [subtitle]="productLabel()"
       [loading]="productLoading()"
+      [clickable]="true"
+      (activate)="productDrawerVisible.set(true)"
       [exitLabel]="t('aiStudio.product.exit')"
       (exit)="exitProductMode()"
     />
@@ -158,9 +162,6 @@
                       class="border-surface-200 mt-3 max-h-40 w-full rounded-xl border object-contain"
                     />
                   }
-                  <p class="text-surface-400 mt-2 text-sm">
-                    {{ t('aiStudio.product.typeAutoHint') }}
-                  </p>
                 }
               }
             } @else {
@@ -422,7 +423,9 @@
       } @else if (store.busy()) {
         <!-- Rendering: skeleton ghosts of the incoming variations, holding the layout so results drop in with zero jump. -->
         <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
-          <div class="mb-4 flex items-center justify-between gap-3">
+          <!-- min-h-8 (both result headers): locks the row height so the title + grid never shift when the
+               busy status pill swaps for the completed state's slightly taller start-over button. -->
+          <div class="mb-4 flex min-h-8 items-center justify-between gap-3">
             <h3 class="text-surface-800 font-semibold">{{ t('aiStudio.step.result') }}</h3>
             <span
               class="bg-surface-100 text-surface-600 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium"
@@ -438,10 +441,19 @@
           <div [class]="resultGridClass(pendingSlots().length)">
             @for (slot of pendingSlots(); track slot) {
               <div
-                class="flex max-h-[70dvh] animate-pulse items-center justify-center rounded-xl bg-surface-300"
-                [style.aspect-ratio]="channelAspect()"
+                class="bg-surface-300 relative mx-auto w-fit max-w-full animate-pulse overflow-hidden rounded-xl"
               >
-                <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                <!-- Transparent spacer in the channel's exact shape, sized like the real photo — keeps the ghost
+                     the same shape as what lands (never portrait for a square/landscape channel). -->
+                <img
+                  [src]="channelSpacer(pendingChannel())"
+                  alt=""
+                  class="block w-auto max-w-full"
+                  style="max-height: clamp(400px, 65dvh, 740px)"
+                />
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <i class="pi pi-sparkles text-2xl text-surface-500"></i>
+                </div>
               </div>
             }
           </div>
@@ -464,13 +476,16 @@
         } @else if (job.status === 'Completed') {
           <!-- Completed: the finished variations — the product is the hero. -->
           <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
-            <div class="mb-4 flex items-center justify-between gap-3">
+            <div class="mb-4 flex min-h-8 items-center justify-between gap-3">
               <h3 class="text-surface-800 font-semibold">{{ t('aiStudio.step.result') }}</h3>
+              <!-- Small + the row's min-h-8: keeps this button within the locked row height so the title and
+                   grid stay put when results replace the skeleton. -->
               <p-button
                 [label]="t('aiStudio.startOver')"
                 icon="pi pi-refresh"
                 [text]="true"
                 severity="secondary"
+                size="small"
                 (onClick)="startOver()"
               />
             </div>
@@ -482,101 +497,105 @@
             }
             <div [class]="resultGridClass(job.assets.length)">
               @for (asset of job.assets; track asset.variationNumber) {
+                <!-- The finished photo. An invisible spacer reserves the channel's exact shape so the box never
+                     collapses and object-cover never crops (box ratio ≡ photo ratio); the gray fill shows until
+                     the photo paints over it. <p-image> gives a click-to-zoom full-screen preview (attached to
+                     the body so it isn't clipped by the card). -->
                 <div
-                  class="group relative overflow-hidden rounded-xl transition-shadow hover:shadow-lg"
+                  class="group bg-surface-300 relative mx-auto w-fit max-w-full overflow-hidden rounded-xl transition-shadow hover:shadow-lg"
                 >
                   <img
-                    [src]="asset.url"
-                    [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
-                    class="mx-auto max-h-[70dvh] w-full object-contain"
-                    [style.aspect-ratio]="channelAspect()"
-                    (load)="onAssetImageLoad(asset.id)"
-                    (error)="onAssetImageLoad(asset.id)"
+                    [src]="channelSpacer(asset.channel)"
+                    alt=""
+                    class="invisible block w-auto max-w-full"
+                    style="max-height: clamp(400px, 65dvh, 740px)"
                   />
-                  @if (!loadedAssetIds().has(asset.id)) {
-                    <!-- The job turns Completed (and the skeleton canvas above unmounts) a moment before the
-                         browser has actually fetched these bytes — keep the same pulse on top of THIS card
-                         until its own image fires (load), so it never swaps for a blank gap. -->
-                    <div
-                      class="bg-surface-300 absolute inset-0 flex max-h-[70dvh] animate-pulse items-center justify-center rounded-xl"
-                      [style.aspect-ratio]="channelAspect()"
-                    >
-                      <i class="pi pi-sparkles text-2xl text-surface-500"></i>
-                    </div>
-                  } @else {
+                  <p-image
+                    [src]="asset.url"
+                    [preview]="true"
+                    [appendTo]="'body'"
+                    [alt]="t('aiStudio.variation', { index: asset.variationNumber })"
+                    class="absolute inset-0"
+                    imageClass="h-full w-full object-cover"
+                  />
+                  <span
+                    class="pointer-events-none absolute top-2 right-2 z-10 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
+                  >
+                    {{ t('aiStudio.role.' + asset.role) }}
+                  </span>
+                  @if (linkedAssetIds().has(asset.id)) {
                     <span
-                      class="pointer-events-none absolute top-2 right-2 rounded-full bg-black/40 px-2 py-1 text-sm font-medium text-white backdrop-blur-sm"
+                      class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
                     >
-                      {{ t('aiStudio.role.' + asset.role) }}
+                      <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
                     </span>
-                    @if (linkedAssetIds().has(asset.id)) {
-                      <span
-                        class="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-green-600/90 px-2 py-1 text-sm font-medium text-white"
-                      >
-                        <i class="pi pi-check text-sm"></i> {{ t('aiStudio.product.linked') }}
-                      </span>
-                    }
-                    <div
-                      class="absolute right-2 bottom-2 flex gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-                    >
-                      @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
-                        <button
-                          type="button"
-                          class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                          [disabled]="linkingAssetId() !== null"
-                          (click)="linkToProduct(asset)"
-                        >
-                          @if (linkingAssetId() === asset.id) {
-                            <i class="pi pi-spin pi-spinner text-sm"></i>
-                          } @else {
-                            <i class="pi pi-link text-sm"></i>
-                          }
-                          {{ t('aiStudio.product.addToProduct') }}
-                        </button>
-                      }
-                      <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
+                  }
+                  <div
+                    class="absolute right-2 bottom-2 z-10 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+                  >
+                    @if (isProductMode() && !linkedAssetIds().has(asset.id)) {
                       <button
                         type="button"
-                        class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                        (click)="editResult(asset)"
+                        class="bg-primary-600/90 hover:bg-primary-600 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white disabled:opacity-60"
+                        [disabled]="linkingAssetId() !== null"
+                        (click)="linkToProduct(asset)"
                       >
-                        <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
+                        @if (linkingAssetId() === asset.id) {
+                          <i class="pi pi-spin pi-spinner text-sm"></i>
+                        } @else {
+                          <i class="pi pi-link text-sm"></i>
+                        }
+                        {{ t('aiStudio.product.addToProduct') }}
                       </button>
-                      @if (!store.isUpscaleJob()) {
-                        <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
-                        <button
-                          type="button"
-                          class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
-                          (click)="upscaleResult(asset)"
-                        >
-                          <i class="pi pi-expand text-sm"></i> 4K
-                        </button>
-                      }
-                      <a
-                        [href]="asset.url"
-                        target="_blank"
-                        rel="noopener"
-                        class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-white"
+                    }
+                    <!-- Chain an edit: this result becomes the next edit's source (one instruction per hop). -->
+                    <button
+                      type="button"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      (click)="editResult(asset)"
+                    >
+                      <i class="pi pi-pencil text-sm"></i> {{ t('aiStudio.edit.action') }}
+                    </button>
+                    @if (!store.isUpscaleJob()) {
+                      <!-- Print/4K: pixel-upscale this exact image; hidden when the result already IS a 4K master. -->
+                      <button
+                        type="button"
+                        class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                        (click)="upscaleResult(asset)"
                       >
-                        <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
-                      </a>
-                    </div>
-                  }
+                        <i class="pi pi-expand text-sm"></i> 4K
+                      </button>
+                    }
+                    <a
+                      [href]="asset.url"
+                      target="_blank"
+                      rel="noopener"
+                      class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                    >
+                      <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
+                    </a>
+                  </div>
                 </div>
               }
             </div>
           </div>
         }
       } @else if (isEditing()) {
-        <!-- Iterate-edit: the source variation being changed, shown big. -->
-        <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
+        <!-- Iterate-edit: the source variation being changed, shown as big as the stage allows. The card fills
+             the stage height (lg:h-full) and is a flex column so the image area takes whatever is LEFT under the
+             label — the stage itself already measures the height remaining after the banners, so the image scales
+             to fit regardless of how many banners are open. A viewport clamp (dvh) can't: it ignores the banners
+             and overflows into a scroll when they stack up. -->
+        <div
+          class="bg-surface-0 border-surface-200 flex flex-col rounded-2xl border p-5 lg:h-full lg:min-h-0"
+        >
           <span
-            class="text-surface-400 mb-3 block text-sm font-semibold tracking-wider uppercase"
+            class="text-surface-400 mb-3 block shrink-0 text-sm font-semibold tracking-wider uppercase"
             >{{ t('aiStudio.edit.source') }}</span
           >
           @if (editAssetLoading()) {
             <div
-              class="flex h-80 animate-pulse items-center justify-center rounded-xl bg-surface-100"
+              class="flex h-80 min-h-0 flex-1 animate-pulse items-center justify-center rounded-xl bg-surface-100"
             >
               <i class="pi pi-spin pi-spinner text-surface-300 text-2xl"></i>
             </div>
@@ -585,11 +604,18 @@
               t('aiStudio.edit.loadError')
             }}</p-message>
           } @else if (editAsset(); as asset) {
-            <img
-              [src]="asset.url"
-              [alt]="t('aiStudio.edit.title')"
-              class="mx-auto max-h-128 w-full rounded-xl object-contain"
-            />
+            <!-- Image area = the height left under the label (flex-1). The image fits inside it, uncropped
+                 (object-contain, width follows the ratio), so it shrinks to the available stage height rather
+                 than spilling. A 400px floor (lg:min-h) stops the product shrinking to a stamp when the banners
+                 leave little room — below it the stage scrolls instead (acceptable). Mobile has no bounded stage
+                 height, so a dvh cap keeps the image sane there. -->
+            <div class="flex min-h-0 flex-1 justify-center lg:min-h-[400px]">
+              <img
+                [src]="asset.url"
+                [alt]="t('aiStudio.edit.title')"
+                class="max-h-[70dvh] w-auto max-w-full self-start rounded-xl object-contain lg:max-h-full"
+              />
+            </div>
           }
         </div>
       } @else if (isReproducing()) {
@@ -625,34 +651,13 @@
 
           <!-- Light mood: a modifier on the selected tile; only its compatible modes are offered. -->
           @if (selectedScene(); as scene) {
-            <div
-              class="border-surface-100 mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-t pt-4"
-            >
-              <p class="text-surface-600 min-w-0 flex-1 basis-64 text-sm">
+            <!-- Light is no longer a user choice (catalog v2): the composer draws it per variation from the
+                 tile's compatible moods — one less photography question for the jeweler. -->
+            <div class="border-surface-100 mt-5 border-t pt-4">
+              <p class="text-surface-600 min-w-0 text-sm">
                 <span class="text-surface-900 font-semibold">{{ scene.displayName }}</span>
                 — {{ scene.description }}
               </p>
-              <div>
-                <span
-                  id="aiStudioLightModeLabel"
-                  class="text-surface-700 mb-1 block text-sm font-medium"
-                  >{{ t('aiStudio.lightMode.label') }}</span
-                >
-                <p-selectbutton
-                  ariaLabelledBy="aiStudioLightModeLabel"
-                  [options]="lightModeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  size="small"
-                  [ngModel]="lightMode()"
-                  (ngModelChange)="lightMode.set($event)"
-                  [allowEmpty]="false"
-                  [pt]="{ root: 'flex-wrap' }"
-                />
-                <p class="text-surface-400 mt-1 text-sm">
-                  {{ t('aiStudio.lightModeDesc.' + lightMode()) }}
-                </p>
-              </div>
             </div>
           }
         </div>
@@ -702,3 +707,20 @@
     />
   </ng-template>
 </p-dialog>
+
+<!-- Product Detail Drawer: opened from the product-mode banner, without leaving the AI Studio session.
+     @defer code-splits ProductDetail (+ its form/mark-sold/galleria deps) into its own chunk, loaded only
+     when the drawer is first opened; `when` latches, so it stays mounted after (close animation plays,
+     reopening is instant), and `prefetch on idle` warms the chunk in the background for an instant first open.
+     [productSeed] hands it the product THIS page already loaded, so it renders without repeating the same
+     getProductById — it re-fetches only if the user edits from inside the drawer, after which (productSaved)
+     refreshes this page's own copy (banner + source gallery) too. -->
+@defer (when productDrawerVisible(); prefetch on idle) {
+  <app-product-detail
+    [productId]="productContextId()"
+    [productSeed]="product()"
+    [drawerMode]="true"
+    [(visible)]="productDrawerVisible"
+    (productSaved)="reloadProductContext()"
+  />
+}

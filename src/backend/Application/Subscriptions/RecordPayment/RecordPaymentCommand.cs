@@ -23,7 +23,7 @@ public sealed record RecordPaymentCommand(
 public sealed partial class RecordPaymentCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> options,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier,
+    SubscriptionStatusChangeNotifier statusChangeNotifier,
     TimeProvider timeProvider,
     ILogger<RecordPaymentCommandHandler> logger
 ) : ICommandHandler<RecordPaymentCommand, int>

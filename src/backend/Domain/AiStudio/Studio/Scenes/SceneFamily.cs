@@ -5,8 +5,9 @@ namespace KuyumSmart.Domain.AiStudio.Studio.Scenes;
 /// scene FAMILY: a concrete scene sentence plus small per-scene pools (props, palettes) the composer draws
 /// different combinations from on every job — that draw variety is what keeps a tenant's feed from going
 /// monotone. Global and SuperAdmin/seed-managed — not tenant-scoped, like <c>CreditPackage</c>. A render job
-/// binds to exactly one scene family plus an independent <see cref="LightMode"/> (the second axis); the scene
-/// composer expands both into the actual per-variation prompts. Soft-deactivate via <see cref="IsActive"/>:
+/// binds to exactly one scene family; the light-mood axis (<see cref="LightMode"/>) is drawn per variation by
+/// the composer from the tile's <see cref="CompatibleLightModes"/>, never picked by the user (catalog v2). The
+/// composer expands both scene and light into the actual per-variation prompts. Soft-deactivate via <see cref="IsActive"/>:
 /// existing jobs keep their reference, but the tile disappears from the picker for new jobs.
 /// </summary>
 public sealed class SceneFamily : BaseAuditableEntity<int>
@@ -59,7 +60,8 @@ public sealed class SceneFamily : BaseAuditableEntity<int>
     public IReadOnlyList<AiStudioChannel> RecommendedChannels { get; private set; } = [];
 
     /// <summary>Light modes that suit this scene, in recommendation order (first = the tile's natural default —
-    /// e.g. Levitation leads with HardShadow). Enforced at job creation (JSON list).</summary>
+    /// e.g. Levitation leads with HardShadow). The composer draws one per variation (catalog v2 — never asked of
+    /// the user); a scene must declare at least one, enforced in <see cref="Apply"/> (JSON list).</summary>
     public IReadOnlyList<LightMode> CompatibleLightModes { get; private set; } = [];
 
     private SceneFamily() { }

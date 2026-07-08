@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
+import { DisplayCurrency, ProductDto, ProductsClient } from '@core/api/api-client';
 import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
@@ -77,6 +77,11 @@ export class ProductDetail {
   shortCode = input<string | null>(null);
   /** When set, bypasses scanProduct and loads the product via the authenticated getProductById endpoint. */
   productId = input<number | null>(null);
+  /** Optional pre-loaded product from a parent that already fetched it (AI Studio holds it for its banner +
+   *  source picker). When set, the initial view shows it directly instead of repeating the same getProductById
+   *  the parent just made; any reload (edit / mark-sold / rescan) clears it and re-fetches fresh via productId,
+   *  so stale data never lingers. Callers that omit it fetch exactly as before. */
+  productSeed = input<ProductDto | null>(null);
   visible = model<boolean>(true);
   drawerMode = input<boolean>(false);
   productSaved = output<void>();
@@ -101,13 +106,18 @@ export class ProductDetail {
    */
   private readonly currentCode = linkedSignal(() => this.shortCode());
 
+  /** Writable copy of {@link productSeed}: any reload clears it so the id-backed resource takes over with
+   *  fresh data (while a seed is present the resource stays idle, avoiding the duplicate initial fetch). */
+  private readonly seed = linkedSignal(() => this.productSeed());
+
   /**
    * Fetches product data. Re-fetches automatically when currentCode changes.
    * Returns EMPTY (stays idle) when there is no code yet — previously throwError
    * was used here, which put the resource into an error state before any scan.
    */
   private readonly productResource = rxResource({
-    params: () => ({ code: this.currentCode(), id: this.productId() }),
+    // A parent-supplied seed backs the initial view; stay idle (no duplicate fetch) until a reload clears it.
+    params: () => (this.seed() ? undefined : { code: this.currentCode(), id: this.productId() }),
     stream: ({ params }) => {
       if (params.id) return this.client.getProductById(params.id);
       if (params.code) return this.client.scanProduct(params.code);
@@ -130,7 +140,7 @@ export class ProductDetail {
         if (this.currentCode() === code) {
           // Same product rescanned — code didn't change so the resource won't
           // auto-refetch. Force a reload to get updated exchange rates.
-          this.productResource.reload();
+          this.refetch();
         } else {
           // Different product scanned — update the code and the resource
           // will automatically fetch the new product.
@@ -155,9 +165,10 @@ export class ProductDetail {
     });
   }
 
-  // Exposed reactive state from resource
-  readonly product = computed(() =>
-    this.productResource.hasValue() ? this.productResource.value() : null,
+  // Exposed reactive state from resource. Prefer the parent-supplied seed (already fetched); the resource
+  // backs the fetch paths (scan, id, or a post-edit reload once the seed is cleared).
+  readonly product = computed(
+    () => this.seed() ?? (this.productResource.hasValue() ? this.productResource.value() : null),
   );
   readonly loading = computed(() => this.productResource.isLoading());
   // Always reflect the latest error — including after a failed reload where hasValue() may still be true.
@@ -233,7 +244,7 @@ export class ProductDetail {
     // No code yet — show the loading skeleton/placeholder. productResource returns EMPTY
     // (not throwError), so the resource itself stays in idle state; this guard prevents
     // viewState from falling through to 'error' before a product code is available.
-    if (!this.currentCode() && !this.productId()) return 'loading';
+    if (!this.currentCode() && !this.productId() && !this.seed()) return 'loading';
     // Only show skeleton on initial load — preserve existing product during background reload.
     if (this.loading() && !this.product()) return 'loading';
     if (this.error()) return 'error';
@@ -295,6 +306,13 @@ export class ProductDetail {
    * Call this from parent component after product updates
    */
   reloadProduct(): void {
+    this.refetch();
+  }
+
+  /** Reload fresh from the server. Drops any parent-supplied seed first so the id-backed resource actually
+   *  re-fetches — while a seed is present the resource is idle, so a bare reload() would be a no-op. */
+  private refetch(): void {
+    this.seed.set(null);
     this.productResource.reload();
   }
 
@@ -355,7 +373,7 @@ export class ProductDetail {
   onProductSaved(): void {
     this.createOrEditDialogVisible.set(false);
     // Reload product data after save
-    this.productResource.reload();
+    this.refetch();
     // Notify parent (e.g. product-list) so it can reload the table too
     this.productSaved.emit();
   }
@@ -366,7 +384,7 @@ export class ProductDetail {
   }
 
   onMarkAsSoldSaved(): void {
-    this.productResource.reload();
+    this.refetch();
     this.productSaved.emit();
   }
 
@@ -384,7 +402,7 @@ export class ProductDetail {
       successMessage: this.t('productDetail.markAsAvailableSuccess'),
       messageHeader: this.t('productDetail.markAsAvailable'),
       onSuccess: () => {
-        this.productResource.reload();
+        this.refetch();
         this.productSaved.emit();
       },
     });

@@ -9,24 +9,48 @@ namespace KuyumSmart.Infrastructure.Data.Seeders;
 /// gives the concrete scene sentence plus small per-scene pools (props, palettes) the composer draws different
 /// combinations from per job; light mood is a SEPARATE axis (<see cref="LightMode"/>), so e.g. "Marble ×
 /// Golden Hour" needs no extra tile. The seasonal tiles are first-class — no competitor ships them (0/8),
-/// and they map straight onto the Turkish jewelry sales calendar. Idempotent: inserts only tiles whose
-/// <c>Key</c> is missing, so re-running never duplicates and never overwrites SuperAdmin edits.
+/// and they map straight onto the Turkish jewelry sales calendar. Idempotent by <c>Key</c>: re-running never
+/// duplicates. While <see cref="SyncExistingContent"/> is true (the one-shot catalog-v2 pre-launch window),
+/// existing tiles are content-synced from code; once flipped to false the seeder is insert-only again and
+/// SuperAdmin edits are never overwritten.
 /// </summary>
 public static partial class SceneFamilySeeder
 {
+    // One-shot pre-launch content sync (scene catalog v2, 2026-07): existing tiles are UPDATED to the new
+    // card content by key. Set to false once v2 has shipped — from that day the seeder is insert-only again
+    // and SuperAdmin edits are never overwritten (design spec §5.5). Deliberately a readonly field, not a
+    // const: a const true makes the insert-only branch provably unreachable (CS0162 warning).
+    private static readonly bool SyncExistingContent = true;
+
+    /// <summary>The code-authored default catalog as ready entities — used by the seeder and by offline
+    /// tooling (tools/PromptDump) that needs the REAL content without a database.</summary>
+    public static IReadOnlyList<SceneFamily> BuildDefaultCatalog() =>
+        [
+            .. BuildCatalog()
+                .Select(s =>
+                    SceneFamily.Create(s.Key, s.DisplayName, s.Description, s.Category, s.SortOrder, s.Content)
+                ),
+        ];
+
     public static async Task SeedAsync(ApplicationDbContext context, ILogger logger)
     {
         var defaults = BuildCatalog();
 
-        var existingKeys = (await context.SceneFamilies.Select(s => s.Key).ToListAsync()).ToHashSet(
-            StringComparer.Ordinal
-        );
+        var existing = await context.SceneFamilies.ToDictionaryAsync(s => s.Key, StringComparer.Ordinal);
 
         var added = 0;
+        var updated = 0;
         foreach (var seed in defaults)
         {
-            if (existingKeys.Contains(seed.Key))
+            if (existing.TryGetValue(seed.Key, out var scene))
+            {
+                if (!SyncExistingContent)
+                    continue;
+
+                scene.Update(seed.DisplayName, seed.Description, seed.Category, seed.SortOrder, seed.Content);
+                updated++;
                 continue;
+            }
 
             context.SceneFamilies.Add(
                 SceneFamily.Create(
@@ -41,10 +65,10 @@ public static partial class SceneFamilySeeder
             added++;
         }
 
-        if (added > 0)
+        if (added > 0 || updated > 0)
         {
             await context.SaveChangesAsync();
-            LogScenesSeeded(logger, added);
+            LogScenesSeeded(logger, added, updated);
         }
         else
         {
@@ -104,10 +128,10 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "an infinite seamless pure white studio sweep with a soft, true-to-life contact shadow directly beneath the piece",
                     [
-                        "styled perfectly minimal and prop-free",
-                        "styled prop-free, the piece slightly off-centre with generous negative space",
-                        "styled prop-free on a barely-visible low white block",
-                        "styled prop-free with the sweep curving softly up behind the piece",
+                        "styled perfectly minimal and prop-free, the piece alone with a soft, true-to-life contact shadow",
+                        "styled prop-free on a low white block riser, a subtle step of depth",
+                        "styled prop-free with the seamless sweep curving softly upward behind the piece",
+                        "styled prop-free inside a single soft pool of light fading gently toward the edges",
                     ],
                     [
                         "in a clean neutral pure-white palette",
@@ -128,10 +152,10 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a smooth seamless studio gradient sweep with a subtle grounding shadow",
                     [
-                        "styled perfectly minimal and prop-free",
-                        "styled prop-free with the gradient's darkest tone framing the top of the frame",
-                        "styled prop-free, the piece low in the frame under generous gradient sky",
-                        "styled prop-free on a barely-visible acrylic base",
+                        "styled perfectly minimal and prop-free on the smooth gradient",
+                        "styled prop-free with the gradient's darkest tone closing the top of the frame",
+                        "styled prop-free on a barely-visible clear acrylic block, the gradient behind",
+                        "styled prop-free with a soft floor reflection meeting the gradient",
                     ],
                     [
                         "in a neutral light-to-mid grey gradient palette",
@@ -153,10 +177,10 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a deep matte charcoal-black studio surface and backdrop, the piece clearly separated from the dark ground by a defined rim of light",
                     [
-                        "styled perfectly minimal and prop-free",
-                        "styled prop-free with one soft pool of light around the piece",
+                        "styled perfectly minimal and prop-free, a fine rim of light separating the piece from the dark",
+                        "styled prop-free inside one pool of light, the rest falling into darkness",
                         "styled prop-free on a low matte black block",
-                        "styled prop-free with a faint gradient of grey opening behind the piece",
+                        "styled prop-free with a faint breath of grey opening in the backdrop",
                     ],
                     [
                         "in a deep, moody low-key palette",
@@ -203,10 +227,10 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a clean solid pastel seamless backdrop with a matching soft shadow, modern and youthful",
                     [
-                        "styled perfectly minimal and prop-free",
-                        "styled with one small ceramic shape in a matching pastel tone",
-                        "styled prop-free, the piece slightly off-centre with playful negative space",
+                        "styled perfectly minimal and prop-free with a soft matching shadow",
+                        "styled with one small ceramic form in a matching pastel tone",
                         "styled with two tiny geometric risers in complementary pastels",
+                        "styled prop-free in broad soft light, a gentle deepening of tone in one corner",
                     ],
                     [
                         "in a soft powder-pink palette",
@@ -235,6 +259,7 @@ public static partial class SceneFamilySeeder
                         "styled with a second, smaller marble block as a low riser",
                         "styled with a soft out-of-focus architectural edge far behind",
                         "styled with one thin brass line inlaid in the marble, softly blurred",
+                        "styled on a small round marble disc, a low stepped stage",
                     ],
                     [
                         "in a cool white-and-grey palette",
@@ -287,7 +312,7 @@ public static partial class SceneFamilySeeder
                     [
                         "styled perfectly minimal and prop-free",
                         "styled with one soft velvet fold rising behind the piece",
-                        "styled with the velvet pooling in gentle waves around the piece",
+                        "styled with the velvet pooling in gentle waves around a clear resting area",
                         "styled with a small velvet-covered riser lifting the piece",
                     ],
                     [
@@ -359,9 +384,8 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a polished glossy black acrylic surface producing one crisp, controlled mirror reflection of the piece, fading into a dark backdrop",
                     [
-                        "styled perfectly minimal and prop-free",
+                        "styled with zero props — one crisp, controlled mirror reflection and nothing else",
                         "styled prop-free with a thin horizon line of light far behind",
-                        "styled prop-free, the reflection clipped low so the piece stays dominant",
                         "styled with one narrow beam of light raking across the acrylic",
                     ],
                     [
@@ -410,9 +434,9 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a matte natural stone slab with soft mineral texture and organically broken edges",
                     [
-                        "styled perfectly minimal and prop-free",
+                        "styled perfectly minimal and prop-free on the bare stone",
+                        "styled with two flat stones stacked as a low natural stage",
                         "styled with one smooth river pebble beside the piece",
-                        "styled with a smaller stone fragment as a natural riser",
                         "styled with fine mineral dust texture softly visible in the foreground",
                     ],
                     [
@@ -434,10 +458,10 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "fine smooth sand with gentle dune-like ripples, sculpted by light and shadow",
                     [
-                        "styled perfectly minimal and prop-free",
+                        "styled with a single sweeping ripple line flowing toward the piece",
                         "styled with one smooth pale pebble half-buried nearby",
-                        "styled with a single sweeping ripple line leading to the piece",
                         "styled with a small flat sandstone tile keeping the piece clean above the sand",
+                        "styled prop-free, the rippled dunes throwing long sculptural shadows",
                     ],
                     ["in a warm beige palette", "in a sun-bleached ivory palette", "in a soft terracotta-sand palette"],
                     "footprints, shells and beach clutter, sand grains on the jewelry itself",
@@ -506,6 +530,7 @@ public static partial class SceneFamilySeeder
                         "styled with a soft pampas plume blurred at the frame's edge",
                         "styled with two crossed wheat stems behind the piece",
                         "styled with a single dried eucalyptus branch, softly out of focus",
+                        "styled with a sprig of dried gypsophila entering from a corner",
                     ],
                     [
                         "in a dusty lavender-and-oat palette",
@@ -526,9 +551,8 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a shallow, still water surface over a pale ground, with soft concentric ripples and gentle caustic light patterns",
                     [
-                        "styled with the piece resting on a barely-submerged pale stone tile, dry above the waterline",
+                        "styled with a barely-submerged pale stone tile offering a dry stage above the mirror-calm water",
                         "styled with one ring of ripples spreading from a single fallen drop nearby",
-                        "styled perfectly minimal, the water mirror-calm around the piece",
                         "styled with soft caustic light patterns dancing on the ground below the water",
                     ],
                     ["in a cool aqua palette", "in a pale blue-and-silver palette", "in a warm shallow-lagoon palette"],
@@ -546,12 +570,15 @@ public static partial class SceneFamilySeeder
                 "An opened premium gift box — the moment of giving, without the giver.",
                 190,
                 MakeContent(
-                    "an opened premium jewelry gift box on a softly styled tabletop, the piece presented on or draped over the box",
+                    "a premium jewelry gift box on a softly styled tabletop, the box a quiet supporting stage for the piece",
                     [
+                        "styled with just the box and the piece — the box open, its velvet cushion catching the light",
+                        "styled with the box closed, standing like a low pedestal",
+                        "styled with the lid removed and set beside the box, the interior visible",
+                        "styled with the box closed, a satin ribbon bow about a third of the box's width",
+                        "styled with silk pooling gently beneath the box",
                         "styled with a single white flower resting beside the box",
-                        "styled with a loosely tied satin ribbon trailing from the lid",
-                        "styled with champagne silk pooling under the box",
-                        "styled perfectly minimal, just the box and the piece",
+                        "styled with a sprig of dried gypsophila entering from a corner over pooled silk",
                     ],
                     [
                         "in a warm cream monochrome palette",
@@ -573,10 +600,11 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a small ceramic jewelry dish on an elegant vanity tabletop, styled like a quiet morning ritual",
                     [
-                        "styled with a corner of soft linen cloth under the dish",
+                        "styled with a corner of soft linen cloth under the ceramic dish",
+                        "styled with the dish set on a round mirror tray, one controlled reflection",
                         "styled with a frosted-glass bottle softly blurred in the background",
                         "styled with a second, empty dish stacked slightly askew",
-                        "styled perfectly minimal, just the dish and the piece",
+                        "styled with soft morning window-light stripes across the surface, the piece in clear light",
                     ],
                     ["in a warm cream palette", "in a soft sage-and-ivory palette", "in a muted terracotta palette"],
                     "bathroom clutter, brand labels, busy props, the dish swallowing the piece",
@@ -593,8 +621,9 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a glass boutique display shelf with a softly lit, out-of-focus jewelry-store interior glowing behind it",
                     [
-                        "styled with a small clear glass riser lifting the piece",
-                        "styled with a fine leather display pad under the piece",
+                        "styled with a small clear glass riser at the centre of the shelf",
+                        "styled with a fine leather display pad on the glass",
+                        "styled with a small suede display wedge, the jeweler's classic stand",
                         "styled perfectly minimal on the bare glass",
                         "styled with warm spotlights from the ceiling pooling on the shelf",
                     ],
@@ -620,7 +649,6 @@ public static partial class SceneFamilySeeder
                         "styled perfectly minimal and prop-free",
                         "styled with a low clear acrylic riser hinted beneath, nearly invisible",
                         "styled with one bold geometric shadow shape cast across the backdrop",
-                        "styled with a second, smaller element of the scene floating lower in the frame",
                     ],
                     ["in a bone-white palette", "in a warm grey palette", "in a single bold accent-colour palette"],
                     "visible cables or supports, multiple confusing shadows, the piece tilted unnaturally",
@@ -644,13 +672,15 @@ public static partial class SceneFamilySeeder
                         "styled with a few scattered rose petals, sparse and deliberate",
                         "styled with a narrow red silk ribbon trailing through the frame",
                         "styled perfectly minimal, the romance carried by tone alone",
+                        "styled as a dark romantic still life — near-black surroundings, one warm pool of light, velvet texture",
                     ],
                     [
                         "in a soft red-and-cream palette",
                         "in a blush-rose palette",
                         "in a deep burgundy-and-champagne palette",
+                        "in a deep near-black palette with rich crimson accents",
                     ],
-                    "kitsch hearts everywhere, glitter, text, overcrowded props",
+                    "kitsch hearts everywhere, glitter, text, overcrowded props, red colour cast on the metal",
                     Social,
                     WarmLights
                 )
@@ -690,8 +720,8 @@ public static partial class SceneFamilySeeder
                     [
                         "styled with a single tulip laid beside the piece",
                         "styled with one open peony softly blurred behind",
+                        "styled with a few ranunculus buds scattered sparsely",
                         "styled with a small blank folded note card resting nearby",
-                        "styled with a few tiny spring blossoms scattered sparsely",
                     ],
                     [
                         "in a soft pastel-pink palette",
@@ -715,7 +745,7 @@ public static partial class SceneFamilySeeder
                         "styled with a fine lace edge entering one side of the frame",
                         "styled with a loosely knotted white satin ribbon beside the piece",
                         "styled with a soft cloud of tulle blurred behind the piece",
-                        "styled with a tiny sprig of white myrtle laid nearby",
+                        "styled with a single sprig of lily of the valley laid nearby",
                     ],
                     ["in a pure white-on-white palette", "in a champagne-ivory palette", "in a blush-white palette"],
                     "fabric covering the product, busy lace overpowering the piece, text",
@@ -725,8 +755,8 @@ public static partial class SceneFamilySeeder
             ),
         ];
 
-    [LoggerMessage(LogLevel.Information, "Seeded {Count} AI Studio scene tile(s)")]
-    private static partial void LogScenesSeeded(ILogger logger, int count);
+    [LoggerMessage(LogLevel.Information, "Seeded AI Studio scene tiles: {Added} added, {Updated} content-synced")]
+    private static partial void LogScenesSeeded(ILogger logger, int added, int updated);
 
     [LoggerMessage(LogLevel.Information, "AI Studio scene tiles already seeded; skipping")]
     private static partial void LogScenesAlreadyExist(ILogger logger);

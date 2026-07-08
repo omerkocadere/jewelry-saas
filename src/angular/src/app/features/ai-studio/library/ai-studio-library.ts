@@ -187,7 +187,7 @@ export class AiStudioLibrary {
   private static readonly ROLE_ICONS: Record<CompositionRole, string> = {
     Main: 'pi-image',
     Detail: 'pi-search-plus',
-    Scale: 'pi-arrows-alt',
+    TopDown: 'pi-th-large',
     Styled: 'pi-sparkles',
   };
 
@@ -224,13 +224,20 @@ export class AiStudioLibrary {
     if (asset.isUpscale || this.upscalingAssetId() != null) return;
 
     this.core.confirm.confirmAction(
-      () =>
-        this.client.createUpscaleJob({ sourceAssetId: asset.id }).pipe(
-          tap((jobId) => {
-            this.upscalingAssetId.set(asset.id);
-            this.trackUpscale(jobId);
+      () => {
+        // Arm the in-flight guard SYNCHRONOUSLY, the moment the user accepts — before the request leaves.
+        // Setting it inside the response `tap` (after the round-trip) left a latency-wide window where a
+        // second accept slipped past the guard above and queued a duplicate paid job (double-charged credit).
+        this.upscalingAssetId.set(asset.id);
+        return this.client.createUpscaleJob({ sourceAssetId: asset.id }).pipe(
+          tap({
+            next: (jobId) => this.trackUpscale(jobId),
+            // Release the guard if the create itself fails so the user can retry; on success trackUpscale's
+            // finalize owns the release once polling ends.
+            error: () => this.upscalingAssetId.set(null),
           }),
-        ),
+        );
+      },
       {
         header: this.t('aiStudio.upscale.confirmTitle'),
         message: this.t('aiStudio.upscale.confirmMessage'),

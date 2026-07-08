@@ -23,9 +23,6 @@ public sealed class CreateAiStudioJobCommandValidator : AbstractValidator<Create
 
         // Channel-aware inputs. Channel is required and must be a known value (it drives cost + output size).
         RuleFor(x => x.Channel).IsInEnum();
-        // LightMode must be a known value; whether the chosen SCENE supports it is a catalog rule, checked in
-        // the handler (it needs a DB read).
-        RuleFor(x => x.LightMode).IsInEnum();
         RuleFor(x => x.JewelryType).IsInEnum();
         RuleFor(x => x.Mode).IsInEnum();
         // Nullable enum: IsInEnum passes when null (null = spread the channel-ranked roles across the set).

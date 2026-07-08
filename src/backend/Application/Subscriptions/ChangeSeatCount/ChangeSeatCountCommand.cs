@@ -12,7 +12,7 @@ public sealed record ChangeSeatCountCommand(int TenantId, int NewSeatCount) : IC
 public sealed class ChangeSeatCountCommandHandler(
     IApplicationDbContext dbContext,
     ISubscriptionLimitService limitService,
-    ISubscriptionStatusChangeNotifier statusChangeNotifier
+    SubscriptionStatusChangeNotifier statusChangeNotifier
 ) : ICommandHandler<ChangeSeatCountCommand>
 {
     public async Task<Result> Handle(ChangeSeatCountCommand request, CancellationToken cancellationToken)
