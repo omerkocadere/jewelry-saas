@@ -3,33 +3,46 @@
 <div class="lg:flex lg:h-(--page-h) lg:flex-col lg:overflow-hidden" [style.--page-h]="pageHeight()">
   <app-page-header [title]="t('aiStudio.title')" [subtitle]="t('aiStudio.subtitle')">
     <ng-template #actions>
-      <p-button
-        icon="pi pi-question-circle"
-        severity="secondary"
-        [text]="true"
-        [rounded]="true"
-        [pTooltip]="t('aiStudio.guide.open')"
-        (onClick)="guideVisible.set(true)"
-      />
-      <p-button
-        [label]="t('aiStudio.library.link')"
-        icon="pi pi-images"
-        severity="secondary"
-        [outlined]="true"
-        routerLink="/ai-studio/library"
-      />
+      <!-- One flat group of 4, right-aligned; items-start keeps tops flush despite the taller credit chip. -->
+      <div class="flex w-full items-start justify-end gap-2">
+        <!-- Reopen the before/after showcase on demand. -->
+        <p-button
+          icon="pi pi-eye"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          [pTooltip]="t('aiStudio.showcase.reopen')"
+          (onClick)="openShowcase()"
+        />
+        <p-button
+          icon="pi pi-question-circle"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          [pTooltip]="t('aiStudio.guide.open')"
+          (onClick)="guideVisible.set(true)"
+        />
+        <p-button
+          [label]="t('aiStudio.library.link')"
+          icon="pi pi-images"
+          severity="secondary"
+          [outlined]="true"
+          routerLink="/ai-studio/library"
+        />
 
-      <!-- Credit balance -->
-      <div class="bg-surface-50 border-surface-200 rounded-lg border px-4 py-2 text-center">
-        <div class="text-surface-500 text-sm">{{ t('aiStudioCredits.balance') }}</div>
-        <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the balance
-             never flashes to a skeleton and back on every completed render. -->
-        @if (store.balanceFirstLoad()) {
-          <p-skeleton height="1.5rem" width="4rem" />
-        } @else {
-          <!-- Number only — the "Remaining Credits" label above already names the unit. -->
-          <div class="text-primary-600 text-xl font-bold">{{ store.totalCredits() | number }}</div>
-        }
+        <!-- Credit balance — border-surface-400 matches the outlined Library button's border exactly (both
+             resolve to PrimeNG's surface.400 token), so the two don't read as different components. -->
+        <div class="bg-surface-50 border-surface-400 rounded-lg border px-4 py-2 text-center">
+          <div class="text-surface-500 text-sm">{{ t('aiStudioCredits.balance') }}</div>
+          <!-- Skeleton ONLY on the first load — a post-job reload keeps the prior number visible, so the balance
+               never flashes to a skeleton and back on every completed render. -->
+          @if (store.balanceFirstLoad()) {
+            <p-skeleton height="1.5rem" width="4rem" />
+          } @else {
+            <!-- Number only — the "Remaining Credits" label above already names the unit. -->
+            <div class="text-primary-600 text-xl font-bold">{{ store.totalCredits() | number }}</div>
+          }
+        </div>
       </div>
     </ng-template>
   </app-page-header>
@@ -83,7 +96,7 @@
            asset, which is previewed big in the stage). -->
       <aside
         [attr.aria-label]="t('aiStudio.edit.panelLabel')"
-        class="bg-surface-0 border-surface-200 divide-surface-100 flex flex-col divide-y rounded-2xl border lg:min-h-0"
+        class="bg-surface-0 border-surface-200 divide-surface-100 order-2 flex flex-col divide-y rounded-2xl border lg:order-1 lg:min-h-0"
       >
         <section class="p-4">
           <label
@@ -128,7 +141,7 @@
       <!-- Card fills the column (h-full): the settings body scrolls inside it, the cost+Üret foot stays put. -->
       <aside
         [attr.aria-label]="t('aiStudio.settingsPanelLabel')"
-        class="bg-surface-0 border-surface-200 flex flex-col rounded-2xl border lg:h-full lg:overflow-hidden lg:min-h-0"
+        class="bg-surface-0 border-surface-200 order-2 flex flex-col rounded-2xl border lg:order-1 lg:h-full lg:overflow-hidden lg:min-h-0"
       >
         <!-- Settings body — scrolls on its own; everything except the pinned foot. -->
         <div class="divide-surface-100 divide-y lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
@@ -398,7 +411,11 @@
     }
 
     <!-- ─────────────────────── RIGHT STAGE — scrolls on its own (scene gallery / result) ─────────────────────── -->
-    <section class="min-w-0 lg:min-h-0 lg:overflow-y-auto">
+    <!-- order-1: on mobile (single column) the scene gallery/preview must render before the settings rail, or
+         the Generate button (rail foot) shows up disabled — sceneId is required by canGenerate() — before the
+         user has even scrolled down to pick a scene. lg:order-2 restores the normal left-rail/right-stage
+         reading order once the two-column grid is active. -->
+    <section class="order-1 min-w-0 lg:order-2 lg:min-h-0 lg:overflow-y-auto">
       @if (store.pollLost()) {
         <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
           <!-- Connection lost while polling: the render runs server-side and may have completed — point the
@@ -566,18 +583,24 @@
                         <i class="pi pi-expand text-sm"></i> 4K
                       </button>
                     }
-                    <a
-                      [href]="asset.url"
-                      target="_blank"
-                      rel="noopener"
-                      class="bg-surface-900/70 flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                    <!-- Real "download as…" (format menu + browser save) — not a raw <a href> to the
+                         CloudFront URL, which just opens the image in a new tab with no format choice. -->
+                    <button
+                      type="button"
+                      class="bg-surface-900/70 hover:bg-surface-900 flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-white"
+                      (click)="downloadMenu().open($event, asset.id)"
                     >
                       <i class="pi pi-download text-sm"></i> {{ t('aiStudio.download') }}
-                    </a>
+                    </button>
                   </div>
                 </div>
               }
             </div>
+
+            <!-- ONE shared download popup for the whole result grid (never one per card — see
+                 DownloadMenu's docs). Each card's download button calls
+                 downloadMenu().open($event, asset.id) against this instance. -->
+            <app-download-menu #downloadMenuEl />
           </div>
         }
       } @else if (isEditing()) {
@@ -668,6 +691,69 @@
 
 <!-- "?" help drawer: how it works, source-photo tips, frame types, set modes, credits. -->
 <app-ai-studio-guide [(visible)]="guideVisible" />
+
+<!-- Before/after showcase: a first-time hook and, afterwards, a manually reopenable proof of render
+     quality. It's appended to the document body rather than rendered in place, which escapes this page's
+     hidden-overflow app-view wrapper — otherwise the dialog's fixed-position mask would be clipped or
+     mis-centered by it. -->
+<p-dialog
+  [header]="t('aiStudio.showcase.title')"
+  [visible]="showcaseVisible()"
+  (visibleChange)="closeShowcase()"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  appendTo="body"
+  [style]="{ maxWidth: '95vw', maxHeight: '95vh' }"
+>
+  <!-- PrimeNG's #left/#right slots are visually INVERTED: it stacks both images absolutely and clips the
+       #right one over the on-screen LEFT half, leaving #left as the base that shows on the RIGHT. So to get the
+       conventional "before → after, left → right" read, "before" goes in #right and "after" in #left. The
+       component supplies its own overflow:hidden and img width/height:100% — we only add object-cover (square
+       container, non-square sources must not distort), the corner rounding, and the sizing below. The square is
+       width-driven, so its height tracks its width. Each min() term guards one overflow: `calc(90vh - 10rem)`
+       reserves ~10rem for the dialog's header/footer/padding before spending the rest on the image, so
+       image+chrome never exceeds the dialog's 95vh cap; `calc(95vw - 3rem)` does the same horizontally — it
+       reserves the dialog's own 2×1.25rem content padding (PrimeNG `overlay.modal.padding` token) before
+       spending the rest, because a flat 85vw ignores that padding and overflows below a ~400px viewport
+       (0.85vw + 2.5rem > dialog's 95vw cap once vw < 400px) — Chrome renders that 1-tap overflow as a hairline
+       horizontal scrollbar under the image. `40rem` is the only term that isn't overflow-driven: it just caps
+       the image at a sane size on very large screens. The dialog sets no width, so it hugs the result. -->
+  <p-imagecompare
+    class="mx-auto block rounded-2xl shadow-lg"
+    style="width: min(calc(95vw - 3rem), 40rem, calc(90vh - 10rem)); aspect-ratio: 1 / 1"
+  >
+    <ng-template #left>
+      <img [src]="showcaseSample.afterUrl" [alt]="t('aiStudio.showcase.after')" class="object-cover" />
+    </ng-template>
+    <ng-template #right>
+      <img [src]="showcaseSample.beforeUrl" [alt]="t('aiStudio.showcase.before')" class="object-cover" />
+    </ng-template>
+  </p-imagecompare>
+
+  <ng-template #footer>
+    <div class="flex w-full flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <p-checkbox
+          inputId="showcaseDontShowAgain"
+          [binary]="true"
+          [ngModel]="showcaseDontShowAgain()"
+          [ngModelOptions]="{ standalone: true }"
+          (onChange)="showcaseDontShowAgain.set($event.checked)"
+        />
+        <label for="showcaseDontShowAgain" class="cursor-pointer text-sm font-medium select-none">
+          {{ t('aiStudio.showcase.dontShowAgain') }}
+        </label>
+      </div>
+      <p-button
+        [label]="t('common.close')"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="closeShowcase()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>
 
 <!-- "Değiştir" (replace) picker: the gallery is full, so the user — never the system — picks which photo
      gives up its slot. Two deliberate steps (pick, then confirm) because the old photo is deleted. -->
