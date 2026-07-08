@@ -135,7 +135,7 @@
               icon="pi pi-download"
               size="small"
               [text]="true"
-              (onClick)="openDownloadMenu($event, asset)"
+              (onClick)="downloadMenu().open($event, asset.id, downloadFilenameStem(asset))"
             />
             <div class="flex items-center gap-1">
               <p-button
@@ -194,6 +194,10 @@
       }
     </div>
 
+    <!-- ONE shared download popup for the whole grid (never one per tile — see DownloadMenu's docs).
+         Each tile's download button calls downloadMenu().open($event, asset.id) against this instance. -->
+    <app-download-menu #downloadMenuEl />
+
     <!-- Infinite-scroll sentinel: fires loadMore() when scrolled near the bottom.
          [disabled] gates emissions during a fetch and lets the directive auto-continue
          if an appended page is too short to push the sentinel out of view. -->
@@ -230,9 +234,6 @@
     </div>
   }
 </div>
-
-<!-- Shared popup menu for export sizes (anchored to the clicked download button) -->
-<p-menu #downloadMenu [model]="downloadItems()" [popup]="true" appendTo="body" />
 
 <!-- Link-to-product dialog: copies the variation into a product's gallery -->
 <p-dialog

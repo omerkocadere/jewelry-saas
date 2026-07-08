@@ -584,7 +584,7 @@ export class SubscriptionStore {
 | Component                       | Purpose                                              |
 | ------------------------------- | ---------------------------------------------------- |
 | `SubscriptionBanner`            | Warning banner for `Overdue` / `Suspended`           |
-| `SubscriptionNotifications`     | Bell icon with badge                                 |
+| `NotificationBell` (`shared/components/notification-bell`) | Merged bell — subscription status section (TenantAdmin only) rendered above the transfer-request notification list, one shared badge/popover (formerly a separate `SubscriptionNotifications` bell) |
 | `SubscriptionView`              | Unified subscription management panel                |
 | `subscription-plans` (platform) | SuperAdmin CRUD for `SubscriptionPlan` catalog       |
 | `SubscriptionRequiredDirective` | Disables form controls when not Full access          |

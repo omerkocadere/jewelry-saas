@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   AiStudioClient,
-  AiStudioExportFormat,
   AiStudioLibraryItemDto,
   CompositionRole,
   ProductsClient,
@@ -15,13 +14,11 @@ import { injectT } from '@core/i18n';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { IMAGE_MAX_COUNT } from '@core/utils/image-compression';
 import { PageHeader } from '@shared/ui';
-import { MenuItem } from 'primeng/api';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Dialog } from 'primeng/dialog';
 import { ImageModule } from 'primeng/image';
-import { Menu } from 'primeng/menu';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -37,27 +34,19 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { DownloadMenu } from '../download-menu/download-menu';
 import { pollJobUntilTerminal$ } from '../job-polling';
 import { productDisplayLabel } from '../product-label';
 
 const PAGE_SIZE = 24;
-const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
-  'Original',
-  'Web2048',
-  'Web1024',
-  'Social1080',
-  'Preview512',
-  'Thumbnail256',
-];
 
 /**
  * Rendered-variation library (S4): an infinite-scroll gallery of the tenant's generated assets with
- * per-item export (six sizes, free), delete, and link-to-product. Pages are accumulated via the shared
- * {@link TableState} so a scroll sentinel can fetch the next page without paginator clicks, and the
- * running total is surfaced in the header. Each tile uses `<p-image>` so a click opens a full-size
- * preview overlay. Downloads fetch the (optionally resized) bytes via the generated client (which now
- * returns a binary FileResponse) and hand the blob to FileDownloadHelper to trigger a browser save.
- * Linking copies the variation into a product's gallery (0 credits).
+ * per-item export (six sizes, free — via the shared {@link DownloadMenu}), delete, and link-to-product.
+ * Pages are accumulated via the shared {@link TableState} so a scroll sentinel can fetch the next page
+ * without paginator clicks, and the running total is surfaced in the header. Each tile uses `<p-image>`
+ * so a click opens a full-size preview overlay. Linking copies the variation into a product's gallery
+ * (0 credits).
  */
 @Component({
   selector: 'app-ai-studio-library',
@@ -69,7 +58,7 @@ const EXPORT_FORMATS: readonly AiStudioExportFormat[] = [
     Card,
     ImageModule,
     InfiniteScroll,
-    Menu,
+    DownloadMenu,
     Message,
     Skeleton,
     Dialog,
@@ -92,8 +81,17 @@ export class AiStudioLibrary {
   // running total, and exposes hasMore()/status() to gate the scroll sentinel.
   protected readonly library = inject(TableState<AiStudioLibraryItemDto>);
 
-  private readonly activeAsset = signal<AiStudioLibraryItemDto | null>(null);
-  protected readonly downloadMenu = viewChild.required<Menu>('downloadMenu');
+  /** The ONE shared download popup for the whole grid — never one per tile. The grid is unbounded
+   *  infinite-scroll (TableState accumulates every loaded page, no virtualization), so each tile's download
+   *  button calls `downloadMenu().open($event, asset.id, downloadFilenameStem(asset))` against this single
+   *  instance instead of the template owning one `<app-download-menu>` per row. */
+  protected readonly downloadMenu = viewChild.required<DownloadMenu>('downloadMenuEl');
+
+  /** Richer filename than the shared component's `ai-studio-{id}` default — the library's DTO carries the
+   *  job/variation pair, so downloads stay traceable back to the render that produced them. */
+  protected downloadFilenameStem(asset: AiStudioLibraryItemDto): string {
+    return `ai-studio-${asset.jobId}-v${asset.variationNumber}`;
+  }
 
   /** When true, the gallery shows only starred variations (server-side filter). */
   protected readonly favoritesOnly = signal(false);
@@ -297,21 +295,6 @@ export class AiStudioLibrary {
     this.favoriteOverrides.update((m) => new Map(m).set(id, value));
   }
 
-  protected readonly downloadItems = computed<MenuItem[]>(() => {
-    const asset = this.activeAsset();
-    if (!asset) return [];
-    return EXPORT_FORMATS.map((format) => ({
-      label: this.t('aiStudio.format.' + format),
-      icon: 'pi pi-download',
-      command: () => this.download(asset, format),
-    }));
-  });
-
-  protected openDownloadMenu(event: Event, asset: AiStudioLibraryItemDto): void {
-    this.activeAsset.set(asset);
-    this.downloadMenu().toggle(event);
-  }
-
   protected confirmDelete(asset: AiStudioLibraryItemDto): void {
     // reload() restarts accumulation at page 1, so the deleted tile drops out of the grid — a
     // page-preserving refresh would only append and leave the stale tile on screen.
@@ -361,17 +344,5 @@ export class AiStudioLibrary {
           this.linkDialogVisible.set(false);
         },
       });
-  }
-
-  private download(asset: AiStudioLibraryItemDto, format: AiStudioExportFormat): void {
-    // The generated client returns a FileResponse (real Blob) now that the endpoint declares a binary
-    // response schema; the auth cookie rides along via the global credentials interceptor.
-    this.client.downloadAsset(asset.id, format).subscribe({
-      next: (file) =>
-        this.core.fileDownload.saveAs(
-          file.data,
-          `ai-studio-${asset.jobId}-v${asset.variationNumber}-${format}.webp`,
-        ),
-    });
   }
 }

@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, viewChild } from '@angular/core';
+import { Component, computed, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { NotificationDto } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
+import { SessionStore, SubscriptionStore } from '@core/state';
 import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
 import { Popover } from 'primeng/popover';
 import { TooltipModule } from 'primeng/tooltip';
 
@@ -17,17 +19,45 @@ interface TransferNotificationPayload {
   actorName?: string;
 }
 
+/** Merged notification bell — combines the old separate subscription-status bell and transfer-feed bell
+ *  into one icon/popover. Subscription section (TenantAdmin only) renders above the transfer list. */
 @Component({
   selector: 'app-notification-bell',
-  imports: [ButtonModule, Popover, TooltipModule, DatePipe],
+  imports: [ButtonModule, Popover, TooltipModule, DatePipe, MessageModule],
   templateUrl: './notification-bell.html',
 })
 export class NotificationBell {
   readonly notificationManager = inject(NotificationManager);
+  readonly subscriptionStore = inject(SubscriptionStore);
+  private readonly sessionStore = inject(SessionStore);
   private readonly router = inject(Router);
   protected readonly t = injectT();
 
   private readonly popover = viewChild.required<Popover>('op');
+
+  /** Subscription section shows only for TenantAdmin with an active warning. */
+  readonly showSubscriptionSection = computed(
+    () => this.sessionStore.isTenantAdmin() && this.subscriptionStore.showNotification(),
+  );
+
+  /** Dot shows for unread transfers OR an active subscription warning — must not hide the latter
+   *  just because unreadCount() is 0. */
+  readonly hasAlert = computed(
+    () => this.notificationManager.unreadCount() > 0 || this.showSubscriptionSection(),
+  );
+
+  /** Subscription severity outranks the default unread-transfers red when it applies. */
+  readonly dotColorClass = computed(() => {
+    if (!this.showSubscriptionSection()) return 'bg-red-600';
+    switch (this.subscriptionStore.subsSeverity().severity) {
+      case 'danger':
+        return 'bg-red-600';
+      case 'warn':
+        return 'bg-orange-500';
+      default:
+        return 'bg-blue-500';
+    }
+  });
 
   togglePanel(event: Event): void {
     this.popover().toggle(event);

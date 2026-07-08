@@ -640,15 +640,13 @@ When a SuperAdmin impersonates a tenant, a warning banner appears:
 
 ## 11. Subscription Notifications
 
-Two components for subscription status alerts:
-
 ### Subscription Banner (`<app-subscription-banner>`)
 
 Full-width `<p-message>` at top of content area with severity based on subscription state. Contains a payment button.
 
-### Subscription Notifications (`<app-subscription-notifications>`)
+### Merged Notification Bell (`<app-notification-bell>`)
 
-Bell icon with overlay badge. Opens a `<p-popover>` with title + message. Only shown for TenantAdmin role.
+One bell icon/badge/popover for the whole app shell — folds together the subscription status alert and the transfer-request feed (formerly two separate bell icons, `SubscriptionNotifications` + `NotificationBell`). The badge combines both sources (`unreadCount() > 0 || subscriptionActive()`, so an active subscription warning is never hidden by zero unread transfers); the dot color escalates to the subscription severity when that section is showing. The popover renders the subscription `<p-message>` section on top (TenantAdmin only, gated on `SubscriptionStore.showNotification()`) and the scrollable transfer-notification list below it.
 
 ---
 

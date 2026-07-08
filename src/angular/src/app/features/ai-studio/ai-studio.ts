@@ -37,8 +37,10 @@ import {
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { Dialog } from 'primeng/dialog';
 import { ImageModule } from 'primeng/image';
+import { ImageCompareModule } from 'primeng/imagecompare';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -48,10 +50,12 @@ import { finalize } from 'rxjs';
 import { AiStudioGuide } from './ai-studio-guide/ai-studio-guide';
 import { AiStudioStore, SubmitRenderInput } from './ai-studio.store';
 import { ChannelPicker } from './channel-picker/channel-picker';
+import { DownloadMenu } from './download-menu/download-menu';
 import { ImageTilePicker } from './image-tile-picker/image-tile-picker';
 import { ModeBanner } from './mode-banner/mode-banner';
 import { productDisplayLabel } from './product-label';
 import { ScenePicker } from './scene-picker/scene-picker';
+import { ShowcaseDismissedFlag } from './showcase-dismissed-flag';
 
 /** A single variation by default — cheapest first render; the picker offers up to four for a full set. */
 const DEFAULT_VARIATIONS = 1;
@@ -67,6 +71,14 @@ function channelSpacerUri(width: number, height: number): string {
 
 /** 1×1 fallback spacer, used before the channel catalog resolves (or for an unknown channel). */
 const SQUARE_SPACER = channelSpacerUri(1, 1);
+
+/** Fixed keys in the public `kuyumsmart-public` S3 bucket — a full admin-screen stack was overkill for 2
+ *  images that change once a year. Swapping them is a manual `aws s3 cp`, no code change. See
+ *  AI-STUDIO-SYSTEM.md §5.8. */
+const SHOWCASE_SAMPLE = {
+  beforeUrl: 'https://kuyumsmart-public.s3.eu-north-1.amazonaws.com/showcase/before.webp',
+  afterUrl: 'https://kuyumsmart-public.s3.eu-north-1.amazonaws.com/showcase/after.webp',
+} as const;
 
 /** Parses a query-param-carried id (`?editFrom=`, `?productId=`, `?recipeFrom=`) into a positive integer,
  * or null when absent/invalid — the shared shape behind every "which entity does this URL point at" mode flag. */
@@ -90,7 +102,9 @@ function parsePositiveId(raw: string | undefined): number | null {
     DecimalPipe,
     PageHeader,
     ButtonModule,
+    CheckboxModule,
     Dialog,
+    ImageCompareModule,
     ImageModule,
     Message,
     SelectButton,
@@ -99,6 +113,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     TooltipModule,
     AiStudioGuide,
     ChannelPicker,
+    DownloadMenu,
     ImageTilePicker,
     ModeBanner,
     ProductDetail,
@@ -117,6 +132,7 @@ export class AiStudio {
   private readonly destroyRef = inject(DestroyRef);
   private readonly aiClient = inject(AiStudioClient);
   private readonly productsClient = inject(ProductsClient);
+  private readonly showcaseFlag = inject(ShowcaseDismissedFlag);
   private readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
 
@@ -146,6 +162,14 @@ export class AiStudio {
       this.destroyed = true;
       this.revokePreview();
     });
+
+    // Auto-open hook: a plain one-time check, not a reactive effect (Angular's own guidance: don't use
+    // effect() to propagate state into another signal). showcaseDontShowAgain's field initializer already
+    // read the persisted flag (field initializers all run before this constructor body), so reuse it here
+    // instead of hitting localStorage a second time for the same answer.
+    if (!this.showcaseDontShowAgain()) {
+      this.showcaseVisible.set(true);
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -779,7 +803,41 @@ export class AiStudio {
   }
 
   // ══════════════════════════════════════════════════════════════════════
+  // ─── Before/after showcase — first-visit hook + manual reopen ───────────
+  // ══════════════════════════════════════════════════════════════════════
+  protected readonly showcaseSample = SHOWCASE_SAMPLE;
+
+  protected readonly showcaseVisible = signal(false);
+
+  /** "Don't show again" checkbox in the showcase footer — the single source of truth for whether the modal
+   *  auto-opens. Ticking it and closing persists the opt-out via {@link ShowcaseDismissedFlag}. Starts
+   *  reflecting whatever was persisted before, so a manual reopen shows the user's last actual choice. */
+  protected readonly showcaseDontShowAgain = signal(this.showcaseFlag.isDismissed());
+
+  /** Header button: always available so the user can re-open the showcase on demand. */
+  protected openShowcase(): void {
+    this.showcaseVisible.set(true);
+  }
+
+  /** Single close path for the X icon, the mask, and the footer's own "Close" button — syncs the persisted
+   *  flag to the checkbox both ways, so unchecking it undoes a prior opt-out. */
+  protected closeShowcase(): void {
+    this.showcaseVisible.set(false);
+    if (this.showcaseDontShowAgain()) {
+      this.showcaseFlag.dismiss();
+    } else {
+      this.showcaseFlag.restore();
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
   // ─── Help drawer ────────────────────────────────────────────────────────
   // ══════════════════════════════════════════════════════════════════════
   protected readonly guideVisible = signal(false);
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ─── Download popup ─────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════
+  /** One shared download popup for all results — not one per result card. All cards use the same popup: downloadMenu().open($event, asset.id). */
+  protected readonly downloadMenu = viewChild.required<DownloadMenu>('downloadMenuEl');
 }

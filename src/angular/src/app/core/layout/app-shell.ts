@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthManager, ImpersonationManager } from '@core/auth';
 import { SubscriptionBanner } from '@core/components/subscription-banner/subscription-banner';
-import { SubscriptionNotifications } from '@core/components/subscription-notifications/subscription-notifications';
 import { injectT } from '@core/i18n';
 import {
   ErrorStore,
@@ -56,7 +55,6 @@ import { MobileNavMenu } from './mobile-nav-menu';
     ButtonModule,
     MenuModule,
     Ripple,
-    SubscriptionNotifications,
     SubscriptionBanner,
     TooltipModule,
     MobileNavMenu,

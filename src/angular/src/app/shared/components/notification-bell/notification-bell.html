@@ -1,6 +1,8 @@
 <!-- Wrapper lets us manually position the dot right on the icon,
      because p-overlaybadge anchors to the bounding box which is much
-     larger than the visual area of a text+rounded button. -->
+     larger than the visual area of a text+rounded button. This still
+     applies post-merge: the bell keeps its ghost/text button look, so
+     the manual dot (now color-driven by hasAlert()/dotColorClass()) stays. -->
 <div class="relative inline-flex">
   <p-button
     icon="pi pi-bell"
@@ -9,12 +11,33 @@
     [text]="true"
     (onClick)="togglePanel($event)"
   />
-  @if (notificationManager.unreadCount() > 0) {
-    <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-600 pointer-events-none"></span>
+  @if (hasAlert()) {
+    <span
+      class="absolute top-2 right-2 w-2 h-2 rounded-full pointer-events-none"
+      [class]="dotColorClass()"
+    ></span>
   }
 </div>
 
 <p-popover #op styleClass="w-80">
+  <!-- Subscription banner section (TenantAdmin only, reused from the former
+       standalone subscription-notifications component) — always rendered above
+       the transfer feed so a billing warning is never missed just because the
+       user opened the bell to check transfer updates. -->
+  @if (showSubscriptionSection()) {
+    <div class="mb-3">
+      <p-message
+        [icon]="subscriptionStore.subsSeverity().icon"
+        [severity]="subscriptionStore.subsSeverity().messageSeverity"
+      >
+        <p class="font-semibold text-sm text-surface-900 mb-1">
+          {{ subscriptionStore.subsMessage().title }}
+        </p>
+        <p class="text-sm text-surface-600">{{ subscriptionStore.subsMessage().message }}</p>
+      </p-message>
+    </div>
+  }
+
   <div class="flex items-center justify-between mb-3">
     <span class="font-semibold text-sm">{{ t('notification.title') }}</span>
     @if (notificationManager.notifications().length > 0) {

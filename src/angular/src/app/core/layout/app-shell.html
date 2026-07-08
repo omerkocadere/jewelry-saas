@@ -74,12 +74,8 @@
 
     <!-- RIGHT: User profile -->
     <div class="flex items-center gap-2 shrink-0">
-      <!-- Subscription Notifications (TenantAdmin ONLY) -->
-      @if (sessionStore.isTenantAdmin()) {
-        <app-subscription-notifications />
-      }
-
-      <!-- Transfer event feed (created/approved/rejected); dot signals unread -->
+      <!-- Merged bell: transfer event feed for everyone, plus a TenantAdmin-only
+           subscription status section inside the popover (see NotificationBell). -->
       <app-notification-bell />
 
       <!-- User Profile Dropdown -->
@@ -273,9 +269,6 @@
 
           <!-- Notifications + Signout (only when expanded) -->
           @if (!sidebarCollapsed()) {
-            @if (sessionStore.isTenantAdmin()) {
-              <app-subscription-notifications />
-            }
             <app-notification-bell />
             <p-button
               icon="pi pi-sign-out"
