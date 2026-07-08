@@ -96,7 +96,7 @@
            asset, which is previewed big in the stage). -->
       <aside
         [attr.aria-label]="t('aiStudio.edit.panelLabel')"
-        class="bg-surface-0 border-surface-200 divide-surface-100 flex flex-col divide-y rounded-2xl border lg:min-h-0"
+        class="bg-surface-0 border-surface-200 divide-surface-100 order-2 flex flex-col divide-y rounded-2xl border lg:order-1 lg:min-h-0"
       >
         <section class="p-4">
           <label
@@ -141,7 +141,7 @@
       <!-- Card fills the column (h-full): the settings body scrolls inside it, the cost+Üret foot stays put. -->
       <aside
         [attr.aria-label]="t('aiStudio.settingsPanelLabel')"
-        class="bg-surface-0 border-surface-200 flex flex-col rounded-2xl border lg:h-full lg:overflow-hidden lg:min-h-0"
+        class="bg-surface-0 border-surface-200 order-2 flex flex-col rounded-2xl border lg:order-1 lg:h-full lg:overflow-hidden lg:min-h-0"
       >
         <!-- Settings body — scrolls on its own; everything except the pinned foot. -->
         <div class="divide-surface-100 divide-y lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
@@ -411,7 +411,11 @@
     }
 
     <!-- ─────────────────────── RIGHT STAGE — scrolls on its own (scene gallery / result) ─────────────────────── -->
-    <section class="min-w-0 lg:min-h-0 lg:overflow-y-auto">
+    <!-- order-1: on mobile (single column) the scene gallery/preview must render before the settings rail, or
+         the Generate button (rail foot) shows up disabled — sceneId is required by canGenerate() — before the
+         user has even scrolled down to pick a scene. lg:order-2 restores the normal left-rail/right-stage
+         reading order once the two-column grid is active. -->
+    <section class="order-1 min-w-0 lg:order-2 lg:min-h-0 lg:overflow-y-auto">
       @if (store.pollLost()) {
         <div class="bg-surface-0 border-surface-200 rounded-2xl border p-5">
           <!-- Connection lost while polling: the render runs server-side and may have completed — point the
@@ -689,8 +693,9 @@
 <app-ai-studio-guide [(visible)]="guideVisible" />
 
 <!-- Before/after showcase: a first-time hook and, afterwards, a manually reopenable proof of render
-     quality. appendTo="body" escapes this page's overflow-hidden app-view wrapper (its fixed-position mask
-     would otherwise be clipped/mis-centered by it). -->
+     quality. It's appended to the document body rather than rendered in place, which escapes this page's
+     hidden-overflow app-view wrapper — otherwise the dialog's fixed-position mask would be clipped or
+     mis-centered by it. -->
 <p-dialog
   [header]="t('aiStudio.showcase.title')"
   [visible]="showcaseVisible()"
