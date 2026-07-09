@@ -8,7 +8,7 @@
 
 KuyumSmart, kuyumcular için uçtan uca işletme yönetimi sunan bulut tabanlı bir sistemdir. Kurulum gerektirmez, her cihazdan tarayıcıyla açılır, abonelik bazlı çalışır.
 
-**Özetle ne yapar:** Canlı altın/gümüş fiyatına göre otomatik fiyatlandırma, stok ve etiket yönetimi, RFID sayım, satış kaydı, çoklu şube kontrolü, müşteriye açık dijital vitrin/kiosk ve AI destekli profesyonel görsel üretimi.
+**Özetle ne yapar:** Canlı altın/gümüş fiyatına göre otomatik fiyatlandırma, stok ve etiket yönetimi, RFID sayım, satış kaydı, çoklu şube kontrolü, satış/stok raporlama, müşteriye açık dijital vitrin/kiosk ve AI destekli profesyonel görsel üretimi.
 
 ---
 
@@ -59,6 +59,10 @@ Her satışta fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı o
 
 Tek hesap altında sınırsız şube. Şubeler arası toplu ürün transferi. Her şubenin stok, satış ve performans raporu ayrı ayrı ya da birleşik görülür.
 
+#### E-Fatura
+
+Satıştan doğrudan e-fatura oluşturulur; satış kaydı ile fatura tek akışta bağlanır — ayrı bir programa geçmeye gerek yoktur.
+
 ### Müşteri Deneyimi
 
 #### Müşteri Vitrini
@@ -87,7 +91,7 @@ Fotoğraf yüklenir (ya da envanterdeki üründen tek tıkla seçilir), arka pla
 - *Premium:* mermer, podyum, kadife, ipek/saten, traverten, ayna yansıması
 - *Doğal:* ahşap, mat taş, kum, yeşillik, taze çiçek, kuru botanik, su
 - *Bağlam:* hediye kutusu, seramik tabak, vitrin camı, levitasyon
-- *Sezonluk:* Sevgililer Günü, Yılbaşı/Kış, Anneler Günü, Düğün/Gelin — Türk kuyum satış takvimine özel, rakiplerde yok
+- *Sezonluk:* Sevgililer Günü, Yılbaşı/Kış, Anneler Günü, Düğün/Gelin — kuyum satış sezonlarına özel, rakiplerde yok
 
 Sahnenin üzerine **ışık ruhu** seçilir (Yumuşak Stüdyo / Sert Gölge / Sıcak Altın Işık) ve istenirse serbest metinle yönlendirilir ("arkaya palmiye ekle" gibi).
 
@@ -110,6 +114,14 @@ Satış raporları: hangi mağaza kaç ürün sattı, kim sattı, kaç gram, han
 
 ### Yönetim & Altyapı
 
+#### Cihaz Bağımsız Erişim
+
+Sistem tarayıcıdan çalışır — telefon, tablet, dizüstü ya da masaüstü, marka ve işletim sistemi fark etmez. Belirli bir cihaza (yalnızca iPad, yalnızca şu bilgisayar gibi) kilitli değildir; uygulama indirmeye ya da kurulum yapmaya gerek yoktur. Mağazadan, evden ya da yoldan aynı hesaba erişilir.
+
+#### Kolay Kurulum ve Kullanım
+
+Kuyumcu kayıt olup kendi mağazasını dakikalar içinde kurar ve hemen kullanmaya başlar. Arayüz jenerik bir stok programı değil, kuyumcu mağazasının gerçek işleyişine göre kurgulandı: ayar, gram, işçilik, RFID sayım — hepsi kuyumcunun zaten bildiği akışta. Sadelik, kuyumcuya özel tasarımın doğal sonucudur; personel eğitim almadan kısa sürede kavrar.
+
 #### Kullanıcı ve Personel Yönetimi
 
 İki rol: Mağaza Sahibi (tam yetki) ve Personel (günlük operasyon yetkisi). Tek kullanıcı bir anda yalnızca tek cihazdan oturum açabilir. Şifre değişiminde tüm oturumlar otomatik sonlanır.
@@ -118,9 +130,19 @@ Satış raporları: hangi mağaza kaç ürün sattı, kim sattı, kaç gram, han
 
 Tek mağaza yalnızca tek mağaza öder; küçük kuyumcuya büyük sistem maliyeti yok. Çok şubeli zincirler kullanıcı başı öder — ekip büyüdükçe maliyet ölçeklenir. Plan değiştirme, kullanıcı ekleme ve çıkarma anında uygulanır. Mağaza sahibi kendi panelinden ödeme, iptal ve iptali geri alma işlemlerini yönetir.
 
-#### Çok Dil, Bulut, Güvenlik
+Yeni işletmeler **30 gün ücretsiz deneme** ile başlar — kredi kartı istenmez, kayıt olup sistemin tamamı denenir.
 
-Sistem Türkçe, İngilizce ve Almanca destekler. Kurulum yok, güncelleme yok — tarayıcıdan açılır, her cihazdan erişilir. Veriler bulutta yedeklenir; bilgisayar bozulsa ya da çalınsa hiçbir şey kaybolmaz. Her mağazanın verisi tamamen izole; başka bir işletme ürünleri, fiyatları veya satış geçmişini göremez.
+#### Çok Dil Desteği
+
+Arayüz Türkçe, İngilizce ve Almanca destekler; kullanıcı kendi dilinde çalışır, müşteri vitrini de ziyaretçinin diline göre görüntülenir.
+
+#### Bulut ve Yedekleme
+
+Sistem bulutta çalışır; güncellemeler otomatiktir, herkes her zaman en güncel sürümü kullanır. Veriler bulutta düzenli olarak yedeklenir.
+
+#### Güvenlik ve Veri Bütünlüğü
+
+Her işletmenin verisi tam olarak izole edilir; işletmeler birbirinin ürün, fiyat veya satış verisine erişemez. Kimlik doğrulama ve oturum yönetimi şifrelidir; hesap başına tek aktif oturum kuralı parola paylaşımını engeller, şifre değiştiğinde tüm oturumlar sonlanır. Her satış personel, şube, tarih ve para birimiyle kalıcı kaydedilir; bu denetlenebilir kayıt, geçmişe dönük anlaşmazlıkların çözümünü sağlar.
 
 ---
 
@@ -135,46 +157,104 @@ Sistem Türkçe, İngilizce ve Almanca destekler. Kurulum yok, güncelleme yok �
 | Online satış yapan kuyumcu | Ürün sayfası yok | QR katalog + çok dilli dijital vitrin |
 | Sarraf / altıncı | Satış geçmişi kayıt altında değil | Tam denetim kaydı + canlı gram fiyatı |
 
-**Öncelikli coğrafya:** Türkiye. Almanca destekle Almanya'daki Türk kuyumcular da hedef kitle içinde.
+**Pazar:** Sistem coğrafya bağımsızdır — canlı altın/gümüş kuru global bir emtia fiyatıdır, herhangi bir ülkeye bağlı değildir. Pratikteki tek sınır arayüz dilidir: şu an Türkçe, İngilizce ve Almanca desteklenir. Bu nedenle birincil kitle Türkçe konuşan kuyumcular (Türkiye ve Almanya dâhil), ancak İngilizce arayüzle diğer pazarlara da açıktır.
 
 ---
 
-## Diferansiyasyon — Rakiplerden Farkı
+## Marka Sesi ve Tonu
 
-KuyumSmart'ın rakipleri iki grupta:
+**Ses** kim olduğumuzdur, her yerde sabittir. **Ton** bağlama göre değişir — hata mesajı ile reklam başlığı aynı tonda konuşmaz. İkisini ayrı tutun. (Çerçeve: Nielsen Norman Group, dört tonlama ekseni.)
 
-1. **Jenerik stok / ERP yazılımları** — kuyumculuğa özel değil. Ayar farkındalığı yok, canlı metal fiyatı yok, RFID yok. Kuyumcu bu yazılımları "idare etmek" için kullanıyor.
-2. **Kâğıt + Excel** — hâlâ sektörün büyük çoğunluğunun yöntemi.
+### Marka Sesi — her zaman sabit (5 kişilik özelliği)
 
-**Temel ayrım:** KuyumSmart daha iyi bir yazılım değil, **kuyumculuğu anlayan tek yazılım.** Ayar farkındalıklı fiyatlandırma, RFID envanter, dijital vitrin, ürünün kimliğini koruyan AI görsel hattı — bunlar sonradan eklenen modüller değil, sistemin temelidir.
+- **Sektörü bilen:** Ayar, saflık, işçilik, EPC, ZPL, snapshot — jargonu bilir, gerektiğinde açıklar.
+- **Doğrudan ve somut:** Sayılar ve gerçek vaatler; "Saatler süren iş 30 dakikaya iner" — soyut övgü yok.
+- **Güven veren:** "Personel ayrılsa da kayıt bozulmaz" — güvenilirlik öne çıkar.
+- **Saygılı ama modernleştirici:** Köklü kuyum kültürüne saygılı, dijital dönüşümü zorlamadan teşvik eder.
+- **Abartısız:** Net ve iddialı, şişirilmemiş.
+
+### Böyle — Böyle Değil
+
+Sesi tek bakışta kalibre eden çizelge (bir marka sesi belgesinin en çok kullanılan parçası):
+
+| KuyumSmart böyle konuşur | Böyle konuşmaz |
+|---|---|
+| Somut, sayısal ("30 dakikaya iner") | Muğlak, süslü ("muhteşem verim") |
+| Güven veren ("kayıt bozulmaz") | Böbürlenen ("sektör lideri") |
+| Sektör diliyle (ayar, HAS, işçilik) | Teknik/SaaS jargonuyla (API, multi-tenant) |
+| Sıcak, esnafın diliyle | Soğuk kurumsal ya da laubali |
+| Saygıyla modernleştiren | Küçümseyen ("hâlâ kâğıt mı kullanıyorsun?") |
+
+### Ses Konumu — dört eksende nerede durur
+
+- **Resmî ↔ Samimi:** Ortadan samimiye yakın — profesyonel ama "siz" diliyle sıcak.
+- **Ciddi ↔ Esprili:** Ciddiye yakın — güven işi; espri değil netlik satar.
+- **Saygılı ↔ Laubali:** Net saygılı.
+- **Ölçülü ↔ Coşkulu:** Ölçülü — coşku değil, kanıt ikna eder.
+
+### Ton — yüzeye göre esner
+
+Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey tahmin etmezsiniz — hangi yüzeye ne yazdığınızı zaten bilirsiniz, ton oradan belli olur:
+
+- **Reklam / afiş başlığı:** En kısa, en iddialı hâli — "İki günlük sayım, 30 dakika."
+- **Web sitesi / özellik anlatımı:** Açıklayıcı, somut fayda odaklı.
+- **Sosyal medya:** Daha sıcak ve gündelik; tek bir fikir, tek bir cümle.
+
+### Yazım İlkeleri
+
+- **Etken çatı:** "Sistem fiyatı günceller" — "fiyat güncellenir" değil; fâili göster.
+- **Olumlu dil:** Faydayı olumlu kur — "Dükkânı kapatmanıza gerek yok", "sayımda kapatmayın" değil.
+- **Doğru jargon:** Sektör terimleri (ayar, saflık, HAS, işçilik) güven verir; teknik/SaaS jargonu (API, bulut-native, multi-tenant) uzaklaştırır — ondan kaçının.
+
+### Kullanılmayacak İfadeler (anti-ton)
+
+❌ "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey çözülüyor"  
+❌ "Yapay zekâ destekli geleceğin platformu" / "Benzersiz fırsat"  
+❌ Jenerik SaaS pazarlama dili; kaynaksız iddialar ("%X büyüme", "sertifikalı")
+
+> Doğru sesle hazır cümleler için **Sloganlar** bölümüne bakın.
 
 ---
 
-## Marka Tonu
+## Sloganlar
 
-### Nasıl Konuşur
+> Başlık, afiş, sosyal medya ve reklam için hazır kısa cümleler. Tonla uyumlu; abartısız, somut. İçerik üretirken doğrudan kullanılabilir ya da esin kaynağı alınabilir.
 
-- **Sektörü bilen:** Ayar, saflık, işçilik, EPC, ZPL, snapshot — jargonu bilir, gerektiğinde açıklar
-- **Doğrudan ve somut:** Sayılar ve gerçek vaatler. "Saatler süren iş 30 dakikaya iner" — soyut övgü yok
-- **Güven veren:** "Personel ayrılsa da kayıt bozulmaz" — güvenilirlik öne çıkar
-- **Saygılı ama modernleştirici:** Kuyumculuğun köklü kültürüne saygılı, dijital dönüşümü zorlamadan teşvik eder
-- **Abartısız:** Net ve iddialı, şişirilmemiş
+**Erişim / cihaz bağımsızlığı:**
+- "Dünyanın neresinde olursanız olun — tek ihtiyacınız bir tarayıcı."
+- "Kurulum yok, indirme yok. Aç ve çalış."
+- "Mağazadan, evden, yoldan — aynı ekran."
 
-### Kullanılmayacak İfadeler
+**Canlı fiyat:**
+- "Altın fiyatı değişti. Etiketleriniz zaten güncel."
+- "Fiyatı siz değil, sistem takip eder."
 
-❌ "Devrim niteliğinde"  
-❌ "Oyun değiştirici"  
-❌ "Tek tıkla her şey çözülüyor"  
-❌ "Yapay zekâ destekli geleceğin platformu"  
-❌ "Benzersiz fırsat"  
-❌ Jenerik SaaS pazarlama dili
+**RFID sayım:**
+- "İki günlük sayım, 30 dakika. Dükkânı kapatmadan."
+- "Vitrini turla, sayım bitsin."
 
-### Doğru Ton Örnekleri
+**Satış kaydı / güven:**
+- "Personel ayrılır, altın fiyatı değişir — kayıt bozulmaz."
+- "Kim, ne zaman, kaça sattı? Hepsi kayıtta."
 
-✅ "Altın fiyatı değişti. Fiyatlarınız otomatik güncellendi."  
-✅ "Çeyrek sayımı için dükkânı kapatmak yok."  
-✅ "Personel ayrılmış, altın fiyatı değişmiş — kayıt yine de bozulmamış."  
-✅ "Tek fotoğraftan Instagram Feed, e-ticaret ve dergi formatı — aynı anda."
+**AI Studio:**
+- "Telefonla çek, profesyonel görsel çıksın."
+- "Tek fotoğraf, her kanala hazır."
+
+**Deneme / başlangıç:**
+- "30 gün ücretsiz deneyin, sonra karar verin."
+- "Kredi kartı yok, kayıt ol ve başla."
+- "Görmeden karar vermeyin: 30 gün bedava."
+- "İndirme yok, kurulum yok — tarayıcıdan aç, başla."
+- "Anlatmıyoruz, gösteriyoruz — çalışırken görün."
+
+**Kolay kullanım:**
+- "Personeliniz eğitim almadan kullanmaya başlar."
+- "Kuyumcuya göre tasarlandı; ilk günden tanıdık gelir."
+
+**Genel:**
+- "Kuyumculuğu anlayan sistem."
+- "Kâğıt etiketten dijital vitrine."
 
 ---
 
@@ -189,6 +269,8 @@ KuyumSmart'ın rakipleri iki grupta:
 | Satış kaydı | Personel ayrılmış, altın fiyatı değişmiş — kayıt yine de bozulmamış |
 | Çok şube yönetimi | Hangi şubede ne var, kim ne sattı — telefonla aramak yok |
 | Kiosk modu | Personel meşgulken müşteri beklemek zorunda değil |
+| Cihaz bağımsız erişim | Tek bir tablete/bilgisayara mahkûm değilsin — telefon, tablet ya da bilgisayar, hepsinden aynı hesap |
+| Sade, kuyumcuya özel arayüz | Personel eğitim almadan kısa sürede kullanır; teknolojiye uzak ekip için engel yok |
 | QR ürün sayfası | Instagramdan linke tıklayan müşteri fiyatı gerçek zamanlı görür |
 | AI Studio | Profesyonel fotoğraf çekimi maliyeti ve zamanı yok; beğenilen tarzı yeni ürünlere de anında uygula |
 | Geri dönüşüm kutusu | Yanlışlıkla silinen ürün için paniklemek yok |
@@ -227,14 +309,17 @@ Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün lis
 - Facebook, Instagram, X entegrasyonu — platformlara doğrudan paylaşım
 - WhatsApp: ürün linki ve güncel fiyat doğrudan müşteriye
 - Trendyol, Hepsiburada, Etsy entegrasyonu — stok tek noktadan
-- E-fatura: satış kayıtlarından otomatik üretim
+- GBP (İngiliz Sterlini) para birimi desteği
+- Masraf takibi: işletme giderlerinin HAS altın karşılığına çevrilerek raporlanması
 
 **Orta dönem:**
+- Cari hesap takibi: müşteri/tedarikçi/esnaf borç-alacak kayıtları, çok birimli (TL + gram altın) bakiye, HAS karşılığı tek bakiye
 - POS / kasa entegrasyonu
 - Müşteri CRM: alıcı profili, satın alma geçmişi, doğum günü hatırlatıcıları
 - Taksitli / layaway satış takibi
 - Tedarikçi ve alım yönetimi
 - Online ödeme entegrasyonu (Iyzico / Stripe / PayTR)
+- Kâr/zarar (P&L) analizi: ürün maliyeti ile satış fiyatı üzerinden kârlılık raporu
 - Fiyat geçmişi grafikleri: ürün bazında altın fiyatı ile satış fiyatı karşılaştırması
 - Google / Meta reklam pikseli entegrasyonu
 - Muhasebe yazılımı entegrasyonu (Logo, Mikro, SAP)
