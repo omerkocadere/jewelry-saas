@@ -6,15 +6,15 @@
 
 ## KuyumSmart Nedir
 
-Türkiye'deki kuyumcular için özel geliştirilmiş, bulut tabanlı işletme yönetim platformu.
+KuyumSmart, kuyumcular için uçtan uca işletme yönetimi sunan bulut tabanlı bir sistemdir. Kurulum gerektirmez, her cihazdan tarayıcıyla açılır, abonelik bazlı çalışır.
 
-Kuyumcunun günlük işini tek sistemde çözer: canlı altın ve gümüş fiyatı takibi, otomatik fiyatlandırma, stok ve etiket yönetimi, RFID sayım, satış kaydı, çoklu şube kontrolü, müşteriye açık dijital vitrin ve AI destekli profesyonel görsel üretimi.
+**Özetle ne yapar:** Canlı altın/gümüş fiyatına göre otomatik fiyatlandırma, stok ve etiket yönetimi, RFID sayım, satış kaydı, çoklu şube kontrolü, müşteriye açık dijital vitrin/kiosk ve AI destekli profesyonel görsel üretimi.
 
 ---
 
 ## Problem — Neden Var
 
-Kuyumcu sektörü Türkiye'de en az dijitalleşmiş sektörlerden biri. Tipik bir kuyumcunun günlük gerçeği:
+Kuyumcu sektörü, dünyanın birçok yerinde hâlâ en az dijitalleşmiş sektörlerden biri. Tipik bir kuyumcunun günlük gerçeği:
 
 - Altın fiyatı dakikada değişiyor — elle güncelleme mümkün değil
 - Ürünler kâğıt etiket veya Word belgesiyle yönetiliyor
@@ -31,43 +31,51 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ## Ne Yapar
 
-### Canlı Fiyat ve Akıllı Fiyatlandırma
+### Fiyatlandırma & Envanter
+
+#### Canlı Fiyat ve Akıllı Fiyatlandırma
 
 Her ürünün fiyatı, anlık altın ve gümüş kuruna göre otomatik hesaplanır. Harem Altın ve Altınkaynak'tan çekilen canlı veri; ayar, işçilik ve kâr marjıyla birleşerek her görüntülemede yeniden hesaplanır. Elle güncelleme gerektirmez. TL, USD ve EUR desteklenir; 8K'dan 24K'ya tüm altın ayarları, 800–999 gümüş saflıkları tanımlanır.
 
-### Stok ve Ürün Yönetimi
+#### Stok ve Ürün Yönetimi
 
 Sınırsız ürün ve fotoğraf. Her ürün için kategori, mağaza, ölçüm, açıklama, barkod, otomatik QR kodu. Beş aşamalı yaşam döngüsü: Taslak → Aktif → Satıldı / Arşivlendi / Silindi. Yanlışlıkla silinen ürünler 30 günlük geri dönüşüm kutusundan kurtarılır. Toplu silme, toplu mağaza transferi, toplu etiket basımı.
 
-### RFID ile Hızlı Sayım
+#### RFID ile Hızlı Sayım
 
 Zebra RFID okuyucuyla vitrin turlanır; dakikalar içinde sayım tamamlanır. Eskiden iki günü bulan iş 30 dakikaya iner, dükkânı kapatmak gerekmez. Eksik ve fazla ürünler otomatik karşılaştırılır; toplam stok gramı, bulunan gram, fark tek raporda.
 
-### Etiket Basımı
+#### Etiket Basımı
 
 QR kodu, barkod, ürün kodu, ayar ve ağırlık tek etikette. PDF termal (A4/A5/Letter) ve Zebra ZD621R RFID etiketi. 50 ürün tek seferde basılır.
 
-### Satış Kaydı
+### Satış & Çoklu Şube
+
+#### Satış Kaydı
 
 Her satışta fiyat, para birimi, tarih, saat, personel adı ve şube kalıcı olarak kaydedilir. Metal fiyatı sonradan değişse de, personel ayrılsa da kayıt bozulmaz.
 
-### Çoklu Mağaza / Şube
+#### Çoklu Mağaza / Şube
 
 Tek hesap altında sınırsız şube. Şubeler arası toplu ürün transferi. Her şubenin stok, satış ve performans raporu ayrı ayrı ya da birleşik görülür.
 
-### Müşteri Vitrini
+### Müşteri Deneyimi
+
+#### Müşteri Vitrini
 
 Her ürünün QR kodu, müşteriye mobil uyumlu ürün sayfası açar. Fiyat gerçek zamanlı hesaplanmış olarak görünür. Türkçe, İngilizce ve Almanca desteği.
 
-### Kiosk Modu
+#### Kiosk Modu
 
 Mağazaya yerleştirilen ekran ya da tabletten çalışır. Müşteri QR veya barkod okutarak ürün detayına, fiyata ve fotoğraflara anında erişir. Personel meşgulken müşteri beklemek zorunda kalmaz.
 
-### Görsel İşleme Altyapısı
+### Görsel & AI
+
+#### Görsel İşleme Altyapısı
 
 Her ürün fotoğrafı yüklenirken sistem otomatik olarak konum ve kişisel veri içeren EXIF verilerini temizler, dört farklı boyutta (küçük, orta, büyük, orijinal) yedek üretir ve dünya çapında CDN üzerinden hızlı sunuma hazır hale getirir. Bu altyapı tüm fotoğraflar için, AI Studio kullanılmaksızın devreye girer.
 
-### AI Studio — Profesyonel Görsel Üretimi
+#### AI Studio — Profesyonel Görsel Üretimi
 
 Kuyumcunun telefonla çektiği tek ürün fotoğrafından, kanal ve tarza göre hazır profesyonel görseller üretir.
 
@@ -94,19 +102,23 @@ Sahnenin üzerine **ışık ruhu** seçilir (Yumuşak Stüdyo / Sert Gölge / S�
 - Beğenilen görseli tek talimatla düzelt ("kurdeleyi kaldır") ve 4K baskı boyutuna büyüt
 - Prepaid kredi sistemi: kredi abonelikten bağımsız ayrı satılır; 1 kredi = 1 standart varyasyon, 2 kredi = 1 yüksek çözünürlük varyasyonu
 
-### Kullanıcı ve Personel Yönetimi
+### Raporlama & Analiz
+
+#### Satış ve Stok Raporları
+
+Satış raporları: hangi mağaza kaç ürün sattı, kim sattı, kaç gram, hangi tarihte, hangi para birimiyle — şube/personel/dönem bazında filtrelenebilir. Stok raporları: hangi mağazada kaç ürün var, hangi kategoride, toplam stok değeri ve metal bazlı ağırlık. Excel ve CSV export muhasebe ve vergi denetimine hazır.
+
+### Yönetim & Altyapı
+
+#### Kullanıcı ve Personel Yönetimi
 
 İki rol: Mağaza Sahibi (tam yetki) ve Personel (günlük operasyon yetkisi). Tek kullanıcı bir anda yalnızca tek cihazdan oturum açabilir. Şifre değişiminde tüm oturumlar otomatik sonlanır.
 
-### Abonelik Sistemi
+#### Abonelik Sistemi
 
 Tek mağaza yalnızca tek mağaza öder; küçük kuyumcuya büyük sistem maliyeti yok. Çok şubeli zincirler kullanıcı başı öder — ekip büyüdükçe maliyet ölçeklenir. Plan değiştirme, kullanıcı ekleme ve çıkarma anında uygulanır. Mağaza sahibi kendi panelinden ödeme, iptal ve iptali geri alma işlemlerini yönetir.
 
-### Raporlar ve Dışa Aktarma
-
-Stok değeri, metal bazlı ağırlık, satış raporları şube/personel/dönem bazında filtrelenebilir. Excel ve CSV export muhasebe ve vergi denetimine hazır.
-
-### Çok Dil, Bulut, Güvenlik
+#### Çok Dil, Bulut, Güvenlik
 
 Sistem Türkçe, İngilizce ve Almanca destekler. Kurulum yok, güncelleme yok — tarayıcıdan açılır, her cihazdan erişilir. Veriler bulutta yedeklenir; bilgisayar bozulsa ya da çalınsa hiçbir şey kaybolmaz. Her mağazanın verisi tamamen izole; başka bir işletme ürünleri, fiyatları veya satış geçmişini göremez.
 
