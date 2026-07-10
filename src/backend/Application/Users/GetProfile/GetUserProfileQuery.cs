@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Users.Common;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.GetProfile;
@@ -8,7 +9,8 @@ public sealed record GetUserProfileQuery : IQuery<UserProfileDto>, ITenantScoped
 public sealed class GetUserProfileQueryHandler(
     ICurrentUser currentUser,
     IApplicationDbContext dbContext,
-    IUserManager userManager
+    IUserManager userManager,
+    ISubscriptionStatusService subscriptionStatus
 ) : IQueryHandler<GetUserProfileQuery, UserProfileDto>
 {
     public async Task<Result<UserProfileDto>> Handle(GetUserProfileQuery request, CancellationToken cancellationToken)
@@ -56,7 +58,26 @@ public sealed class GetUserProfileQueryHandler(
                 Roles = [.. roles],
                 IsImpersonating = currentUser.ImpersonatorId is not null,
                 ImpersonatorName = impersonatorName,
+                EnabledModules = await GetEnabledModulesAsync(user.TenantId, cancellationToken),
             }
         );
+    }
+
+    /// <summary>
+    /// The tenant's plan modules as individual flag values — read from the same cached snapshot
+    /// <c>ModuleGateBehaviour</c> enforces against, so menu gating and command gating share one truth.
+    /// Empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
+    /// </summary>
+    private async Task<IReadOnlyList<TenantModules>> GetEnabledModulesAsync(
+        int? tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        if (tenantId is not { } id)
+            return [];
+
+        var status = await subscriptionStatus.GetStatusAsync(id, cancellationToken);
+        var enabled = status.Plan?.EnabledModules ?? TenantModules.None;
+        return [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && enabled.HasFlag(m))];
     }
 }

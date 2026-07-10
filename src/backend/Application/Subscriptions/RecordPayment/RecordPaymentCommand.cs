@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.Subscriptions;
@@ -29,6 +28,12 @@ public sealed partial class RecordPaymentCommandHandler(
 ) : ICommandHandler<RecordPaymentCommand, int>
 {
     private readonly SubscriptionOptions _options = options.Value;
+
+    /// <summary>
+    /// Window within which a second identical reference-less standard payment is treated as an
+    /// accidental resubmission (double-click / network retry) rather than a genuine new payment.
+    /// </summary>
+    private static readonly TimeSpan DuplicatePaymentWindow = TimeSpan.FromMinutes(2);
 
     public async Task<Result<int>> Handle(RecordPaymentCommand request, CancellationToken cancellationToken)
     {
@@ -71,6 +76,25 @@ public sealed partial class RecordPaymentCommandHandler(
             {
                 return Result.Failure<int>(SubscriptionErrors.DuplicateTransactionReference);
             }
+        }
+        else if (!request.IsSupplementary)
+        {
+            // Reference-less standard payments have no unique-index backstop, so a double-submit
+            // (double-click, network retry) would mint a SECOND billing period and hand the tenant
+            // a duplicate service window. Guard accidental resubmission with a short dedupe window;
+            // a genuinely separate same-amount payment can still be recorded by attaching a reference.
+            var since = timeProvider.GetUtcNow() - DuplicatePaymentWindow;
+            var recentDuplicateExists = await dbContext.Payments.AnyAsync(
+                p =>
+                    p.TenantId == request.TenantId
+                    && p.Purpose == PaymentPurpose.Subscription
+                    && p.Amount == amount
+                    && p.PaidAt >= since,
+                cancellationToken
+            );
+
+            if (recentDuplicateExists)
+                return Result.Failure<int>(SubscriptionErrors.DuplicatePayment);
         }
 
         // When a new billing period payment arrives for a cancel-scheduled subscription, the admin
@@ -133,7 +157,18 @@ public sealed partial class RecordPaymentCommandHandler(
             LogSupplementaryPaymentRecorded(request.TenantId, amount);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (!string.IsNullOrWhiteSpace(request.TransactionReference))
+        {
+            // The filtered unique index on (TenantId, TransactionReference) rejected a concurrent
+            // insert that slipped past the AnyAsync pre-check above (classic TOCTOU under parallel
+            // submits). Translate to the clean 409 instead of letting the raw DbUpdateException
+            // surface as a 500.
+            return Result.Failure<int>(SubscriptionErrors.DuplicateTransactionReference);
+        }
 
         await statusChangeNotifier.NotifyChangedAsync(request.TenantId);
 

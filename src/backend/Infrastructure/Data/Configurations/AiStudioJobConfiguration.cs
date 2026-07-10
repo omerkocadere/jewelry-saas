@@ -9,24 +9,27 @@ public class AiStudioJobConfiguration : IEntityTypeConfiguration<AiStudioJob>
     {
         builder.Property(j => j.SourceImageKey).HasMaxLength(512).IsRequired();
         builder.Property(j => j.FailureReason).HasMaxLength(1024);
-        // Per-variation prompts now live on each AiStudioAsset (the composer makes every variation distinct);
-        // the job no longer carries a single ComposedPrompt.
-        // Optional free-text creative direction the jeweler can type in the advanced flow.
+        // Per-variation prompts live on each AiStudioAsset now, so the job has no single ComposedPrompt.
+        // Optional free-text direction the jeweler can type in the advanced flow.
         builder.Property(j => j.UserDirection).HasMaxLength(500);
-        // Iterate-edit: the single instruction of an Edit-kind job — same budget as UserDirection (one clause,
-        // not an essay; the anti-drift contract is ONE change per job).
+        // Iterate-edit: the one instruction of an Edit-kind job. Same length as UserDirection — one clause,
+        // not an essay, since only one change is allowed per job.
         builder.Property(j => j.EditInstruction).HasMaxLength(500);
 
-        // No index on Status: jobs are dispatched to the background runner by Id through the durable Hangfire
-        // queue (CreateAiStudioJobCommand enqueues job.Id; the runner reloads by Id), and the runner's own
-        // Status check happens in memory on that loaded row — no query filters by Status. Add a {Status} index
-        // only if a real cross-tenant "scan Queued jobs" sweep is introduced (e.g. an S5 recovery pass).
+        // SQL Server rowversion for optimistic concurrency. Makes the first status SaveChanges the real
+        // claim of a Queued job, so Hangfire's at-least-once redelivery can't double-charge or double-render
+        // it — the losing worker's write throws DbUpdateConcurrencyException and gives up. See AiStudioJob.RowVersion.
+        builder.Property(j => j.RowVersion).IsRowVersion();
 
-        // Only the non-default delete behavior is configured; the relationship and its SceneFamilyId FK are
-        // discovered by convention. Override the convention default (Cascade, for a required FK) with Restrict
-        // so a scene in use can't be hard-deleted (scenes are soft-deactivated via IsActive, never removed).
-        // The Job→Assets relationship is left fully conventional: bidirectional navigations + required JobId FK
-        // already default to Cascade, which is exactly what we want.
+        // No index on Status: jobs go to the background runner by Id through the durable Hangfire queue
+        // (CreateAiStudioJobCommand enqueues job.Id, the runner reloads by Id), and the Status check happens
+        // in memory on that loaded row, not as a query filter. Add a Status index only if a real
+        // cross-tenant "scan Queued jobs" sweep is added later (e.g. a recovery pass).
+
+        // Only the delete behavior is set here; the relationship and its SceneFamilyId FK are found by
+        // convention. Override the default Cascade with Restrict so a scene in use can't be hard-deleted
+        // (scenes are soft-deactivated via IsActive, never removed). The Job→Assets relationship stays fully
+        // conventional: bidirectional navigations + required JobId FK already default to Cascade, which is right.
         builder.HasOne(j => j.SceneFamily).WithMany().OnDelete(DeleteBehavior.Restrict);
     }
 }

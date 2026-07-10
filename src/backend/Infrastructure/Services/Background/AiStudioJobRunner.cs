@@ -94,6 +94,16 @@ public sealed partial class AiStudioJobRunner(
             // Host is stopping. Propagate so Hangfire re-queues the job; the guard above fails it on next pickup.
             throw;
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Lost the claim: a concurrent worker (Hangfire at-least-once redelivery) advanced this job's row
+            // first, so our status write was rejected by the rowversion token. Abandon SILENTLY — the winning
+            // worker owns the job. Crucially we must NOT fall through to FailJobAsync below, which would refund
+            // and fail the row out from under the winner. Losing the claim before the charge means no credits
+            // were consumed by this worker; if it lost after the charge, the winner's own lifecycle (or the
+            // interrupted-guard on a later pickup) handles the refund via ledger netting.
+            LogJobClaimLost(jobId);
+        }
         catch (Exception ex)
         {
             // Business/provider failure: record it on the job and refund. Not rethrown — this is a handled
@@ -670,6 +680,12 @@ public sealed partial class AiStudioJobRunner(
 
     [LoggerMessage(LogLevel.Warning, "AiStudioJobRunner: job {JobId} (tenant {TenantId}) failed; marking Failed.")]
     private partial void LogJobFailed(Exception exception, int jobId, int tenantId);
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "AiStudioJobRunner: job {JobId} claim lost to a concurrent worker (rowversion conflict); abandoning silently."
+    )]
+    private partial void LogJobClaimLost(int jobId);
 
     [LoggerMessage(
         LogLevel.Error,
