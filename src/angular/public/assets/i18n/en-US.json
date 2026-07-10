@@ -323,6 +323,7 @@
   "nav.inventory": "Inventory Scan",
   "nav.kiosk": "Kiosk Mode",
   "nav.management": "Management",
+  "nav.moduleLocked": "This module is not included in your plan — see the subscription page to add it",
   "nav.platformManagement": "Platform Management",
   "nav.platformUsers": "Users",
   "nav.products": "Products",

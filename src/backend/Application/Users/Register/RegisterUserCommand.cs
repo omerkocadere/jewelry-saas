@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Subscriptions;
@@ -17,7 +18,8 @@ public sealed record RegisterUserCommand(
     string Password,
     DisplayCurrency PreferredCurrency = DisplayCurrency.TRY,
     string? FirstName = null,
-    string? LastName = null
+    string? LastName = null,
+    string? TurnstileToken = null
 ) : ICommand<int>;
 
 public sealed class RegisterUserCommandHandler(
@@ -25,6 +27,7 @@ public sealed class RegisterUserCommandHandler(
     IApplicationDbContext dbContext,
     IOptions<SubscriptionOptions> subscriptionOptions,
     IOptions<WelcomeCreditOptions> welcomeCreditOptions,
+    ITurnstileVerifier turnstileVerifier,
     TimeProvider timeProvider
 ) : ICommandHandler<RegisterUserCommand, int>
 {
@@ -33,6 +36,11 @@ public sealed class RegisterUserCommandHandler(
 
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
+        // Human check FIRST — before any DB work. Blocks scripted sign-ups from farming the welcome-credit
+        // grant (per-IP rate limiting can't: attackers rotate IPs). No-op when Turnstile is disabled in config.
+        if (!await turnstileVerifier.VerifyAsync(request.TurnstileToken, cancellationToken))
+            return Result.Failure<int>(UserErrors.CaptchaFailed);
+
         // Check before entering the transaction — avoids creating a Tenant unnecessarily.
         // IsEmailTakenAsync covers soft-deleted accounts via IgnoreQueryFilters() internally.
         if (await userManager.IsEmailTakenAsync(request.Email, cancellationToken: cancellationToken))

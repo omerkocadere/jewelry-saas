@@ -63,7 +63,9 @@ public class Users : IEndpointGroup
             .MapPost(Register, "register")
             .WithName("RegisterUser")
             .Produces(StatusCodes.Status201Created)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(SecurityExtensions.RegisterRateLimitPolicy);
 
         anonGroup.MapPost(Logout, "logout");
 

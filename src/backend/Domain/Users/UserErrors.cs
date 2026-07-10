@@ -12,6 +12,11 @@ public static class UserErrors
         "A user with this email address already exists."
     );
 
+    public static readonly Error CaptchaFailed = Error.Validation(
+        "User.Register.CaptchaFailed",
+        "Human verification failed. Please try again."
+    );
+
     // Authentication errors
     public static readonly Error Unauthorized = Error.Unauthorized(
         "User.Auth.Unauthorized",

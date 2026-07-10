@@ -257,6 +257,7 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 **Satış kaydı / güven:**
 - "Personel ayrılır, altın fiyatı değişir — kayıt bozulmaz."
 - "Kim, ne zaman, kaça sattı? Hepsi kayıtta."
+- "Her satış, her gram, her kuruş kayıt altında."
 
 **AI Studio:**
 - "Telefonla çek, profesyonel görsel çıksın."
@@ -418,7 +419,7 @@ Evet — doğrudan, kişisel destek. Çağrı merkezi ya da bilet kuyruğu deği
 
 **Orta dönem:**
 - Cari hesap takibi: müşteri/tedarikçi/esnaf/atölye/çantacı borç-alacak kayıtları, emanet takibi (müşteriden alınan altın/eşya + iade tarihi), döviz ve ziynet dahil çok birimli bakiye, HAS karşılığı tek bakiye, hesap dönüştürme (ör. 10.000 USD borç → 177 gr HAS)
-- POS / kasa entegrasyonu: müşteriden alım (bozdurma/hurda), işlem bekletme, gün sonu kasa denkliği, yeni nesil ÖKC/yazarkasa entegrasyonu (satış → kart ödemesi → yasal fiş tek akışta) — bir ÖKC aracısının (aggregator) bulut API'si üzerinden yapılır; markaya özel entegrasyon gerekmez, orta zorlukta bir iş
+- POS / kasa entegrasyonu: hızlı satış (barkod + F-tuşu kısayolları, taksitli POS), müşteriden alım ve **satış+alış tek ekranda** (KARMA usulü: eski altın alımı + yeni takı satışı tek işlem/tek belge; net pozisyon ve has gram dönüşümü otomatik), işlem bekletme, gün sonu kasa denkliği, yeni nesil ÖKC/yazarkasa entegrasyonu (satış → kart ödemesi → yasal fiş tek akışta) — bir ÖKC aracısının (aggregator) bulut API'si üzerinden yapılır; markaya özel entegrasyon gerekmez, orta zorlukta bir iş
 - Müşteri CRM: alıcı profili, satın alma geçmişi, doğum günü hatırlatıcıları
 - Taksitli / layaway satış takibi
 - Tedarikçi ve alım yönetimi
@@ -426,10 +427,29 @@ Evet — doğrudan, kişisel destek. Çağrı merkezi ya da bilet kuyruğu deği
 - Kâr/zarar (P&L) ve mağaza pozisyon raporu: ürün maliyeti ile satış fiyatı üzerinden kârlılık; net metal pozisyonu (long/short) ve bilanço tek ekranda
 - Fiyat geçmişi grafikleri: ürün bazında altın fiyatı ile satış fiyatı karşılaştırması
 - Google / Meta reklam pikseli entegrasyonu
-- Muhasebe yazılımı entegrasyonu (Logo, Mikro, SAP)
+- Muhasebe yazılımı entegrasyonu (Logo, Mikro, SAP), e-defter ve mali müşavir portalına aktarım
 
 **Değerlendiriliyor (uzun vade, henüz taahhüt yok):**
-- MASAK/AML + KYC + banka entegrasyonu — Türkiye'ye özgü regüle alanlar (araştırma: Tem 2026). Hiçbiri "basit API" değil; asıl engel teknik değil, erişim hakkı + hukuki uyum. Zorluk/sıra: **KYC** (ücretli sağlayıcı ya da KPS kurumsal üyelik — kolay; ücretsiz devlet API'si Eyl 2025'te kapandı) → **MASAK** (bağlanacak API yok, ŞİB portal-manuel; iş = 185.000 TL üstü kimlik tespiti + 8 yıl kayıt, KYC ile çözülür) → **banka** (TCMB lisansı ya da lisanslı aracı ortaklığı — en ağır). Girilirse: KYC + MASAK birlikte, banka sonra.
+- MASAK/AML + KYC + banka entegrasyonu — Türkiye'ye özgü regüle alanlar (araştırma: Tem 2026). Hiçbiri "basit API" değil; asıl engel teknik değil, erişim hakkı + hukuki uyum. Zorluk/sıra: **KYC** (ücretli sağlayıcı ya da KPS kurumsal üyelik — kolay; ücretsiz devlet API'si Eyl 2025'te kapandı) → **MASAK** (bağlanacak API yok, ŞİB portal-manuel; iş = 185.000 TL üstü kimlik tespiti + 8 yıl kayıt, KYC ile çözülür) → **banka** (TCMB lisansı ya da lisanslı aracı ortaklığı — en ağır; ama bir rakip 19 banka ile otomatik entegrasyonu canlıya almış — yani lisanslı aracı üzerinden **yapılabilir olduğu kanıtlı**, engel teknik değil ticari/lisans). Girilirse: KYC + MASAK birlikte, banka sonra.
+
+---
+
+## Web Sitesi — Yapı Notları
+
+> Ana sayfa / içerik üreten AI için **düzen** önerileri (içeriğin kendisi yukarıdaki bölümlerden gelir). Rakip sitelerde işe yaradığı görülen, bize uyarlanmış paternler.
+
+**"Nasıl Çalışır" akış diyagramı** — ürünün sistemdeki yolculuğunu tek satırda göster:
+- Görsel akışı: *Fotoğraf çek → AI arka planı temizler → sahne + kanal seç → profesyonel görsel hazır.*
+- Fiyat/vitrin akışı: *Ürün ekle → canlı fiyat hesaplanır → QR etiket bas → müşteri vitrinde güncel fiyatı görür.*
+
+**"Eski Yöntem → KuyumSmart" karşılaştırması** — iki kolon, önce/sonra:
+- ❌ Eski: dağınık Excel, elle fiyat güncelleme, günler süren sayım, kâğıt etiket, kayıp satış geçmişi.
+- ✅ KuyumSmart: otomatik canlı fiyat, 30 dakikada RFID sayım, QR/dijital etiket, kalıcı satış kaydı, müşteriye açık vitrin.
+- Malzeme hazır: **Problem** bölümü = eski yöntem tarafı; **Özellikler** = KuyumSmart tarafı. Mümkünse zaman kazancını sayısallaştır (ör. "banka mutabakatı: günde ~45 dk → anında").
+
+**Gerçek ekran görüntüleri (pazarlama değil):** Uygulamanın canlı ekranlarını göster (gizli veriler bulanıklaştırılmış). "Modern/kolay" yazmak yerine ekranı göster — bu, **"gösteriyoruz, anlatmıyoruz"** ilkesinin sitedeki somut uygulamasıdır.
+
+**Dönüşüm modeli — self-serve önceliklidir:** Ana çağrı her yerde **"30 gün ücretsiz başla" (kayıt ol, hemen kullan)** — kredi kartı yok, satış görüşmesi beklemek yok. Rakiplerin çoğu erişimi "demo talep et, sizi arayalım" formuyla kapatır; bizim üstünlüğümüz kapıyı açık tutmaktır. İletişim sayfası olur ama **ikincildir** (soru/destek için), ana dönüşüm yolu değil.
 
 ---
 

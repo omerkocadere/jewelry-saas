@@ -323,6 +323,7 @@
   "nav.inventory": "Inventurscan",
   "nav.kiosk": "Kiosk-Modus",
   "nav.management": "Verwaltung",
+  "nav.moduleLocked": "Dieses Modul ist nicht in Ihrem Plan enthalten — Details auf der Abonnementseite",
   "nav.platformManagement": "Plattformverwaltung",
   "nav.platformUsers": "Benutzer",
   "nav.products": "Produkte",

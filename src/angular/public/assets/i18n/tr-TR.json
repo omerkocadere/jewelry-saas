@@ -323,6 +323,7 @@
   "nav.inventory": "Envanter Sayımı",
   "nav.kiosk": "Kiosk Modu",
   "nav.management": "Yönetim",
+  "nav.moduleLocked": "Bu modül planınıza dahil değil — eklemek için abonelik sayfasına göz atın",
   "nav.platformManagement": "Platform Yönetimi",
   "nav.platformUsers": "Kullanıcılar",
   "nav.products": "Ürünler",
