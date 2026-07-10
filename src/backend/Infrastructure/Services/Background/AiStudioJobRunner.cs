@@ -139,7 +139,8 @@ public sealed partial class AiStudioJobRunner(
                 scene.PropPool,
                 scene.PalettePool,
                 scene.Avoid,
-                scene.CompatibleLightModes
+                scene.CompatibleLightModes,
+                scene.PlacementPool
             ),
             job.Channel,
             job.VariationCount,

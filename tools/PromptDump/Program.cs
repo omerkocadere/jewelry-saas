@@ -43,7 +43,8 @@ foreach (var scene in SceneFamilySeeder.BuildDefaultCatalog())
                 scene.PropPool,
                 scene.PalettePool,
                 scene.Avoid,
-                scene.CompatibleLightModes
+                scene.CompatibleLightModes,
+                scene.PlacementPool
             ),
             channel,
             VariationCount: 4,
