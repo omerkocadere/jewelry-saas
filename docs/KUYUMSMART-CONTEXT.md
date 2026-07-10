@@ -31,6 +31,8 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ## Özellikler
 
+> Aşağıdaki çekirdek bugün sağlam çalışır — KuyumSmart aktif geliştirilen, canlı bir üründür; düzenli olarak yeni yetenekler eklenir (yol haritası: **Yakında Gelecek**) ve kuyumcunun geri bildirimi bu yönü şekillendirir.
+
 ### Fiyatlandırma & Envanter
 
 #### Canlı Fiyat ve Akıllı Fiyatlandırma
@@ -160,6 +162,10 @@ Her işletmenin verisi tam olarak izole edilir; işletmeler birbirinin ürün, f
 
 **Konumlanma:** KuyumSmart, kuyumcunun günlük işini uçtan uca yöneten **tam bir işletme yönetim sistemidir** — stok ve ürün yönetimi, canlı fiyatlandırma, **RFID sayım**, etiket basımı, satış kaydı, çoklu şube ve raporlama çekirdekte ve güçlüdür. Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı fiyat, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yani yarışı "kim daha çok modül" ile değil, bu üstün katman ve sunum kalitesiyle veririz. Derin muhasebe/uyum (cari, MASAK, ÖKC) yol haritasındadır — orada breadth ile değil, "yeterince iyi + üstün sunum" ile kazanılır. En iyi oturduğu yer modern perakende/butik kuyumcu; ama yönetim çekirdeği her kuyumcuya hitap eder.
 
+**Kalıcı tema — sizinle birlikte gelişen sistem:** Sağlam bir çekirdekle bugün işinizi görürsünüz; sistem burada durmaz, kuyumcuyu anlayan bir ekiple ve sizin geri bildiriminizle büyür — bugün yol haritasında olan, yarının güncellemesi olur. Odaklı bir ekibin gerçek üstünlüğü budur: ihtiyacınıza hızlı yanıt verir, yönü geri bildiriminizle belirleriz.
+>
+> _Guardrail (iç not, site metnine geçmez): Bu tema her zaman güçlü çekirdekle birlikte söylenir — "eksik, sizinle tamamlarız" değil, "sağlam, sizinle büyür"; "her istediğinizi yaparız" değil, "geri bildiriminiz yol haritasını şekillendirir". Ana kanca değil, somut değerin üstüne gelen ortaklık/güven katmanıdır._
+
 | Kim | Temel Sorunu | KuyumSmart'ın Karşılığı |
 |---|---|---|
 | Tek mağaza bağımsız kuyumcu | Excel + kâğıt etiket | Profesyonel sistem, KOBİ dostu fiyat |
@@ -276,9 +282,15 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 - "500 ürünü baştan girmek yok — geçişi biz yaparız."
 - "Mevcut listenizi bize gönderin, sisteme dolu başlayın."
 
+**Ortaklık / birlikte gelişim:**
+- "Sizinle birlikte gelişen sistem."
+- "İhtiyacınızı söyleyin, yol haritasına girsin."
+- "Bugün yol haritasında, yarın ekranınızda."
+
 **Genel:**
 - "Kuyumculuğu anlayan sistem."
 - "Kâğıt etiketten dijital vitrine."
+- "Fotoğraftan vitrine."
 
 ---
 
@@ -316,13 +328,25 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 Yönetici A şubesinden B şubesine 20 ürünü toplu transfer eder. Raporlar tüm şubelerin satışını birleştirir; hangi şubenin hangi personeli, ne zaman, kaç liraya sattı tek ekranda görülür.
 
 **Çeyrek dönemlik RFID sayım:**  
-Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik ürünler ve ağırlık farkları saniyeler içinde raporlanır. 2 günlük iş 30 dakikaya iner.
+Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik ürünler ve ağırlık farkları anında raporlanır. 2 günlük iş 30 dakikaya iner.
 
 **Satış geçmişi sorgusu:**  
 3 ay sonra yönetici bir marj farkını araştırır. Sistem; o ürünü hangi personelin, hangi şubeden, hangi tarihte, hangi para birimiyle sattığını gösterir. Personel çoktan ayrılmış, altın fiyatı değişmiş — kayıt yine de bozulmamış.
 
 **AI Studio ile içerik üretimi:**  
 Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün listesinden kolyeyi seçer, galeriden "Hediye Kutusu" sahnesini ve Instagram Feed kanalını seçer. Sistem arka planı temizler, 4 farklı sahne varyasyonu üretir. Beğenilen görseli tek tıkla ürün galerisine bağlar; aynı tarzı yeni gelen ürüne "bu tarzda üret" ile birkaç saniyede uygular.
+
+---
+
+## Biz Kimiz (Hakkımızda)
+
+> Web sitesi "Hakkımızda" sayfasının içeriği. İlkeler (uzman kaynaklardan): **önce okurun derdi, sonra biz** (reader-first — okur asla "bana ne?" dememeli); misyon/vizyon kuru "Misyon:/Vizyon:" başlığıyla değil **anlatıya gömülü**; güveni **rakamla değil, sektör uzmanlığıyla** kur. **Boyut/yaş konusunu (genç, küçük, yeni) narrative'de açma** — kendine güvenen marka boyutunu ilan etmez; "legit misiniz" kuşkusunu 30 gün ücretsiz deneme zaten sessizce cevaplar. Kuşku doğrudan sorulursa cevabı burada değil, FAQ'da ver. Uydurma metrik (müşteri sayısı, uptime) yok.
+
+KuyumSmart, kuyumcunun her gün yaşadığı sürtünmeyi — elle fiyat güncelleme, günler süren vitrin sayımı, kâğıt kayıt, pahalı fotoğraf çekimi — yakından görüp "bunu modern bir sisteme taşıyalım" diyen bir ekibin işi. Kuyum operasyonunu ve yazılımı birlikte biliyoruz; o yüzden jenerik bir stok programını kuyumculuğa uyarlamıyor, sistemi baştan kuyumcunun gerçek işleyişine göre kuruyoruz — ayar, gram, işçilik, RFID sayım, canlı fiyat, hepsi kuyumcunun zaten bildiği akışta.
+
+Amacımız net: kuyumcunun günlük yükünü hafifletmek ve ürününü en iyi şekilde gösterip müşteriye ulaştırmak. İstediğimiz yer, kuyumcuyu kâğıt-kalemden modern bir dijital vitrine taşımak — sunum ve müşteri deneyiminde çıtayı yükseltmek.
+
+Kuyumcuyu anlayan, kullandıkça sizinle birlikte gelişen bir sistem kuruyoruz. Ama en iyi anlatım denemektir: 30 gün ücretsiz, kredi kartsız — önce görün, sonra karar verin.
 
 ---
 
@@ -359,6 +383,9 @@ Güven, geçmişteki yıl sayısıyla değil, işin ne kadar bilindiğiyle gelir
 
 **Verilerimi dışa aktarabilir miyim?**
 Evet. Stok ve satış raporları Excel ve CSV olarak dışa aktarılır — muhasebe ve vergi denetimine hazır.
+
+**E-fatura kesebilir miyim?**
+Evet. Satıştan doğrudan e-fatura oluşturulur; satış kaydıyla fatura tek akışta bağlanır, ayrı bir programa geçmenize gerek kalmaz.
 
 **Kaç şube ve kullanıcı ekleyebilirim?**
 Tek hesap altında sınırsız şube. Kullanıcı ekleme/çıkarma anında uygulanır; çok şubeli zincirler kullanıcı başı öder.
