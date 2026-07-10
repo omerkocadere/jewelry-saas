@@ -1,15 +1,15 @@
 using KuyumSmart.Domain.AiStudio.Studio;
+using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Common.Behaviours;
 
 /// <summary>
-/// Pipeline behavior that validates subscription-module access for requests marked with IRequiresModule.
-/// Reads through the cached ISubscriptionStatusService — SubscriptionStatusMiddleware already warms this
-/// same cache entry on every request, so this gate never costs an extra DB round-trip. Caveat: editing a
-/// plan's own EnabledModules directly (UpdateSubscriptionPlanCommand) does not invalidate this cache, so a
-/// module removed that way can stay enforceable as enabled for up to 24h — see
-/// docs/SUBSCRIPTION-BILLING-SYSTEM.md § Caching Strategy.
+/// Checks subscription-module access for requests marked with IRequiresModule. Reads through the cached
+/// ISubscriptionStatusService — SubscriptionStatusMiddleware already warms this cache entry on every
+/// request, so this gate never costs an extra DB call. When a plan's EnabledModules changes
+/// (UpdateSubscriptionPlanCommand), cache invalidation fans out to every affected tenant, so a removed
+/// module is enforced right away, no stale window. See docs/SUBSCRIPTION-BILLING-SYSTEM.md § Caching Strategy.
 /// </summary>
 /// <typeparam name="TRequest">The request type</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>
@@ -26,8 +26,8 @@ public sealed class ModuleGateBehaviour<TRequest, TResponse>(
         CancellationToken cancellationToken
     )
     {
-        // Requires a resolved TenantId — SuperAdmin requests (no TenantId) carry no plan to gate against,
-        // so they pass through untouched, same as every other tenant-scoped concern in this pipeline.
+        // Needs a TenantId — SuperAdmin requests have none, so they have no plan to check and pass through,
+        // same as every other tenant-scoped check in this pipeline.
         if (request is not IRequiresModule moduleRequest || currentUser.TenantId is not { } tenantId)
         {
             return await next(cancellationToken);
@@ -43,15 +43,15 @@ public sealed class ModuleGateBehaviour<TRequest, TResponse>(
     }
 
     /// <summary>
-    /// The registered "not enabled" error for a gated module — a fixed 1:1 lookup, not a fact each
-    /// <see cref="IRequiresModule"/> command re-declares (every command gating the same module must fail with
-    /// the same error, so this is the one place that pairing lives). Add an entry here when a new module starts
-    /// gating commands.
+    /// The "not enabled" error for a gated module — one fixed lookup, not something each
+    /// <see cref="IRequiresModule"/> command declares itself (every command gating the same module fails
+    /// with the same error). Add an entry here when a new module starts gating commands.
     /// </summary>
     private static Error ModuleNotEnabledError(TenantModules module) =>
         module switch
         {
             TenantModules.AiStudio => AiStudioErrors.ModuleNotEnabled,
+            TenantModules.Rfid => InventoryStockErrors.ModuleNotEnabled,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(module),
                 module,

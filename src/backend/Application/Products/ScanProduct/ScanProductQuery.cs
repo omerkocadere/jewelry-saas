@@ -153,6 +153,16 @@ internal sealed class ScanProductQueryHandler(
         dto.FixedCostCurrency = null;
         dto.MetalRateProvider = null;
         dto.CustomBarcode = null;
+
+        // A Sold product may still be publicly scannable (OnlyScannable admits Active + Sold),
+        // so a stranger scanning the QR of a sold piece would otherwise see the realized sale
+        // price and — worse — the salesperson's name (employee PII). Strip the whole sale block
+        // for non-owners; the State itself may remain, but the who/how-much must not leak.
+        dto.SoldPrice = null;
+        dto.SoldCurrencyCode = null;
+        dto.SoldAt = null;
+        dto.SoldByUserId = null;
+        dto.SoldByUserFullName = null;
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

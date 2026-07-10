@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
@@ -93,8 +92,12 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             ? subscription.GetLatestValidPeriod()
             : null;
 
+        // Floor at 0: during Overdue the latest paid period's PeriodEnd is already in the past,
+        // which would otherwise render as a negative "days until expiry" in the UI. This is the
+        // paid-through countdown (paired with PaidUntilDate); the X-Days-Remaining header measures
+        // the different next-status-transition distance and is computed from the snapshot.
         var daysUntilExpiry = latestValidPeriod is not null
-            ? (int?)(latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber)
+            ? (int?)Math.Max(0, latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber)
             : null;
         var paidUntilDate = latestValidPeriod?.PeriodEnd;
 

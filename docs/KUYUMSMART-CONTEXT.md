@@ -65,6 +65,8 @@ Satıştan doğrudan e-fatura oluşturulur; satış kaydı ile fatura tek akış
 
 ### Müşteri Deneyimi
 
+> Bu bölümün özü sadece kolaylık değil, **müşteride güven ve premium alışveriş hissi**: fiyatın canlı kurdan, gerçek zamanlı ve şeffaf görünmesi "uydurma fiyat yok" güveni verir; dijital kiosk ve vitrin mağazaya modern, profesyonel bir duruş kazandırır — kuyumcunun markasını müşteri gözünde yükseltir.
+
 #### Müşteri Vitrini
 
 Her ürünün QR kodu, müşteriye mobil uyumlu ürün sayfası açar. Fiyat gerçek zamanlı hesaplanmış olarak görünür. Türkçe, İngilizce ve Almanca desteği.
@@ -114,7 +116,7 @@ Sahnenin üzerine **ışık ruhu** seçilir (Yumuşak Stüdyo / Sert Gölge / S�
 
 #### Satış ve Stok Raporları
 
-Satış raporları: hangi mağaza kaç ürün sattı, kim sattı, kaç gram, hangi tarihte, hangi para birimiyle — şube/personel/dönem bazında filtrelenebilir. Stok raporları: hangi mağazada kaç ürün var, hangi kategoride, toplam stok değeri ve metal bazlı ağırlık. Excel ve CSV export muhasebe ve vergi denetimine hazır.
+Satış raporları: hangi mağaza kaç ürün sattı, kim sattı, kaç gram, hangi tarihte, hangi para birimiyle — şube/personel/dönem bazında filtrelenebilir. Stok raporları: hangi mağazada kaç ürün var, hangi kategoride, toplam stok değeri ve metal bazlı ağırlık. Rakamların yanında görsel grafikler: altın ve gümüş saflık dağılımı, kategori dağılımı, şube dağılımı — durum tek bakışta görülür. Excel ve CSV export muhasebe ve vergi denetimine hazır.
 
 ### Yönetim & Altyapı
 
@@ -155,6 +157,8 @@ Her işletmenin verisi tam olarak izole edilir; işletmeler birbirinin ürün, f
 ---
 
 ## Hedef Kitle
+
+**Konumlanma:** KuyumSmart, kuyumcunun günlük işini uçtan uca yöneten **tam bir işletme yönetim sistemidir** — stok ve ürün yönetimi, canlı fiyatlandırma, **RFID sayım**, etiket basımı, satış kaydı, çoklu şube ve raporlama çekirdekte ve güçlüdür. Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı fiyat, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yani yarışı "kim daha çok modül" ile değil, bu üstün katman ve sunum kalitesiyle veririz. Derin muhasebe/uyum (cari, MASAK, ÖKC) yol haritasındadır — orada breadth ile değil, "yeterince iyi + üstün sunum" ile kazanılır. En iyi oturduğu yer modern perakende/butik kuyumcu; ama yönetim çekirdeği her kuyumcuya hitap eder.
 
 | Kim | Temel Sorunu | KuyumSmart'ın Karşılığı |
 |---|---|---|
@@ -210,6 +214,7 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 
 ### Yazım İlkeleri
 
+- **Sıfat değil, kanıt:** Öznel sıfat ("modern", "hızlı", "kolay", "güvenli") *tek başına* boştur — herkes yazar, doğrulanmaz; okur "sen söylüyorsun" der. Sorun sıfatın yanlış olması değil (ürün gerçekten modern/hızlı olabilir), sıfatın tek başına iş görmemesi. İki çıkışı var: **(1) kanıtla destekle/değiştir** — "daha hızlı" değil "ürünü 10 saniyede ekle", "daha güvenli" değil "personel ayrılsa da kayıt bozulmaz"; sıfatı bırakacaksan hemen ardından kanıt gelsin ("modern, sade arayüz: personel eğitim almadan kavrar"). **(2) Göster** — özellikle "modern" yazıyla değil ekran görüntüsü/kısa videoyla ispatlanır; bir screenshot "modern" kelimesinden çok daha inandırıcıdır. Testi: cümleyi bir restoran POS'u da kelimesi kelimesine kullanabiliyorsa, jeneriktir. (NN/g ölçümü: övünen/öznel dili atıp nesnel yazmak kullanılabilirliği +%27; okur "platitude değil, kanıt" ister.)
 - **Etken çatı:** "Sistem fiyatı günceller" — "fiyat güncellenir" değil; fâili göster.
 - **Olumlu dil:** Faydayı olumlu kur — "Dükkânı kapatmanıza gerek yok", "sayımda kapatmayın" değil.
 - **Doğru jargon:** Sektör terimleri (ayar, saflık, HAS, işçilik) güven verir; teknik/SaaS jargonu (API, bulut-native, multi-tenant) uzaklaştırır — ondan kaçının.
@@ -240,6 +245,8 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 **RFID sayım:**
 - "İki günlük sayım, 30 dakika. Dükkânı kapatmadan."
 - "Vitrini turla, sayım bitsin."
+- "Elle sayımın hata payı yok — RFID okur, sistem eksiği fazlayı kendi bulur."
+- "Sayım o kadar hızlı ki her gün yapabilirsiniz — stok her sabah doğru."
 
 **Satış kaydı / güven:**
 - "Personel ayrılır, altın fiyatı değişir — kayıt bozulmaz."
@@ -347,6 +354,9 @@ Evet. Her işletmenin veri yapısı farklı olduğu için mevcut yapınızı inc
 **Verilerim güvende mi? Başka mağazalar görebilir mi?**
 Her işletmenin verisi tam izole edilir; başka bir işletme ürünlerinizi, fiyatlarınızı veya satış geçmişinizi göremez. Erişim rol bazlıdır ve veriler bulutta düzenli yedeklenir.
 
+**KuyumSmart yeni bir sistem — neden güveneyim?**
+Güven, geçmişteki yıl sayısıyla değil, işin ne kadar bilindiğiyle gelir. KuyumSmart'ı kuyum operasyonunu bilen bir ekip geliştiriyor; RFID sayım, ayar/HAS/işçilik hesabı, ZPL etiket gibi sektörün gerçek detayları sisteme işlenmiştir — jenerik bir stok programı değildir. Üstelik körlemesine bağlanmazsınız: 30 gün ücretsiz, kredi kartsız denersiniz; verileriniz tam izole ve SSL ile korunur; her satış personel, şube ve tarihle kalıcı kaydedilir. Önce görür, sonra karar verirsiniz.
+
 **Verilerimi dışa aktarabilir miyim?**
 Evet. Stok ve satış raporları Excel ve CSV olarak dışa aktarılır — muhasebe ve vergi denetimine hazır.
 
@@ -380,13 +390,13 @@ Evet — doğrudan, kişisel destek. Çağrı merkezi ya da bilet kuyruğu deği
 - Masraf takibi: işletme giderlerinin HAS altın karşılığına çevrilerek raporlanması
 
 **Orta dönem:**
-- Cari hesap takibi: müşteri/tedarikçi/esnaf borç-alacak kayıtları, çok birimli (TL + gram altın) bakiye, HAS karşılığı tek bakiye
-- POS / kasa entegrasyonu
+- Cari hesap takibi: müşteri/tedarikçi/esnaf/atölye/çantacı borç-alacak kayıtları, emanet takibi (müşteriden alınan altın/eşya + iade tarihi), döviz ve ziynet dahil çok birimli bakiye, HAS karşılığı tek bakiye, hesap dönüştürme (ör. 10.000 USD borç → 177 gr HAS)
+- POS / kasa entegrasyonu: müşteriden alım (bozdurma/hurda), işlem bekletme, gün sonu kasa denkliği, yeni nesil ÖKC/yazarkasa entegrasyonu (satış → kart ödemesi → yasal fiş tek akışta) — bir ÖKC aracısının (aggregator) bulut API'si üzerinden yapılır; markaya özel entegrasyon gerekmez, orta zorlukta bir iş
 - Müşteri CRM: alıcı profili, satın alma geçmişi, doğum günü hatırlatıcıları
 - Taksitli / layaway satış takibi
 - Tedarikçi ve alım yönetimi
 - Online ödeme entegrasyonu (Iyzico / Stripe / PayTR)
-- Kâr/zarar (P&L) analizi: ürün maliyeti ile satış fiyatı üzerinden kârlılık raporu
+- Kâr/zarar (P&L) ve mağaza pozisyon raporu: ürün maliyeti ile satış fiyatı üzerinden kârlılık; net metal pozisyonu (long/short) ve bilanço tek ekranda
 - Fiyat geçmişi grafikleri: ürün bazında altın fiyatı ile satış fiyatı karşılaştırması
 - Google / Meta reklam pikseli entegrasyonu
 - Muhasebe yazılımı entegrasyonu (Logo, Mikro, SAP)
