@@ -3,17 +3,17 @@ using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 namespace KuyumSmart.Domain.AiStudio.Studio;
 
 /// <summary>
-/// A render request: one source image transformed into N stub variations. Status advances forward-only
-/// through the guarded methods below; the background processor is the only caller that drives transitions.
+/// A render request: one source image turned into N variations. Status only moves forward, through the
+/// guarded methods below. Only the background processor calls them.
 /// </summary>
 public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
-    /// <summary>S3 object key of the validated, normalized source image.</summary>
+    /// <summary>S3 key of the validated, normalized source image.</summary>
     public string SourceImageKey { get; set; } = string.Empty;
 
-    /// <summary>The scene tile this job renders against (required). Validated at job creation.</summary>
+    /// <summary>The scene tile this job renders against. Required, checked when the job is created.</summary>
     public int SceneFamilyId { get; set; }
 
     public SceneFamily? SceneFamily { get; set; }
@@ -25,66 +25,74 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
 
     // --- Channel-aware generation inputs (shared across this job's variations) ---
 
-    /// <summary>Where the output will be used. Drives aspect ratio, quality tier, and credit cost per
+    /// <summary>Where the output will be used. Sets aspect ratio, quality tier, and credit cost per
     /// variation (<see cref="AiStudioChannels"/>). Defaults to <see cref="AiStudioChannel.Square"/>.</summary>
     public AiStudioChannel Channel { get; set; } = AiStudioChannel.Square;
 
-    /// <summary>Optional free-text creative direction the jeweler typed (e.g. "snowy backdrop, evening light").
-    /// Folded into every variation's prompt by the scene composer; null when not provided.</summary>
+    /// <summary>Optional free-text direction from the jeweler (e.g. "snowy backdrop, evening light").
+    /// Added to every variation's prompt by the scene composer; null if not given.</summary>
     public string? UserDirection { get; set; }
 
-    /// <summary>The jewelry product family, driving type-aware presentation and identity locks (playbook §5.2).
-    /// <see cref="Studio.JewelryType.Unknown"/> (default) composes with type-neutral safe wording. Set from an
-    /// optional user hint today; the product path (Category map) and VLM classification fill it in later phases.</summary>
+    /// <summary>The jewelry type, used for type-aware presentation and identity locks (playbook §5.2).
+    /// Defaults to <see cref="JewelryType.Unknown"/>, which uses safe, type-neutral wording. Set from
+    /// an optional user hint for now; category mapping and VLM classification will fill it in later.</summary>
     public JewelryType JewelryType { get; set; } = JewelryType.Unknown;
 
-    /// <summary>Optional pinned composition role; null (default) lets the composer spread the channel-ranked
+    /// <summary>Optional pinned composition role. If null (default), the composer spreads the channel-ranked
     /// roles across the set (playbook §5.3).</summary>
     public CompositionRole? PinnedRole { get; set; }
 
-    /// <summary>Explore (default) draws a different concrete scene per variation; Consistent holds one drawn
-    /// scene across the set and varies only the role (playbook §5.6).</summary>
+    /// <summary>Explore (default) picks a different scene per variation; Consistent keeps one scene across
+    /// the set and only varies the role (playbook §5.6).</summary>
     public VariationMode Mode { get; set; } = VariationMode.Explore;
 
-    /// <summary>When this job re-uses a previous variation's recipe ("generate in the style of that image"),
-    /// the source asset id. Null for normal generations.</summary>
+    /// <summary>When this job reuses a previous variation's recipe ("generate in the style of that image"),
+    /// this is the source asset id. Null for normal generations.</summary>
     public int? SourceRecipeAssetId { get; set; }
 
     // --- Asset-sourced kinds (Edit "Düzenle" / Upscale "Print/4K") ---
 
-    /// <summary>What kind of work this job performs; see <see cref="AiStudioJobKind"/>. Defaults to Render.</summary>
+    /// <summary>What kind of work this job does; see <see cref="AiStudioJobKind"/>. Defaults to Render.</summary>
     public AiStudioJobKind Kind { get; set; } = AiStudioJobKind.Render;
 
-    /// <summary>Edit/Upscale jobs: the library asset being edited or upscaled. Its stored image IS this job's
-    /// source (<see cref="SourceImageKey"/> points straight at the asset's key — no copy), and its
-    /// channel/type/recipe are inherited. Plain reference (no FK), like <see cref="SourceRecipeAssetId"/> —
-    /// deleting the asset later must not touch job history. Null for Render jobs.</summary>
+    /// <summary>Edit/Upscale jobs: the library asset being edited or upscaled. Its stored image is this
+    /// job's source directly (<see cref="SourceImageKey"/> points at the asset's key, no copy), and its
+    /// channel/type/recipe are inherited. Plain reference, no FK, like <see cref="SourceRecipeAssetId"/> —
+    /// deleting the asset later must not affect job history. Null for Render jobs.</summary>
     public int? SourceAssetId { get; set; }
 
-    /// <summary>Edit jobs: the jeweler's single free-text instruction ("remove the flower"). Exactly ONE
-    /// instruction per job — the anti-drift contract; a follow-up change is a new edit job from the result.
-    /// Null for Render jobs.</summary>
+    /// <summary>Edit jobs: the jeweler's one free-text instruction ("remove the flower"). Only one
+    /// instruction per job; a follow-up change becomes a new edit job on the result. Null for Render jobs.</summary>
     public string? EditInstruction { get; set; }
 
     /// <summary>
-    /// Denormalized display/audit copy of the credits consumed for this job; 0 until the
-    /// <see cref="AiStudioJobStatus.Rendering"/> step. NOT authoritative for refunds — the credit ledger
-    /// (<c>CreditTransaction</c>) is the single source of truth, since this field can lag the ledger if the
-    /// charge commits but its job write does not. Refund logic reads the ledger, not this value.
+    /// Copy of the credits spent on this job, for display/audit only; 0 until the
+    /// <see cref="AiStudioJobStatus.Rendering"/> step. Not authoritative for refunds — the credit ledger
+    /// (<c>CreditTransaction</c>) is the source of truth, since this field can fall behind it if the charge
+    /// saves but the job update doesn't. Refund logic reads the ledger, not this value.
     /// </summary>
     public int CreditsCharged { get; set; }
 
-    /// <summary>Developer-facing reason set when the job ends <see cref="AiStudioJobStatus.Failed"/>.</summary>
+    /// <summary>Developer-facing reason set when the job ends up <see cref="AiStudioJobStatus.Failed"/>.</summary>
     public string? FailureReason { get; set; }
 
     public DateTimeOffset? CompletedAt { get; set; }
 
+    /// <summary>
+    /// SQL Server rowversion for optimistic concurrency. A single background worker drives status forward,
+    /// but Hangfire can hand the same Queued job to a second worker (e.g. the first one stalls past its
+    /// timeout). Without this, both workers would pass the Queued check, both charge credits, both render.
+    /// This token makes the first SaveChanges the real claim: the losing worker's write throws
+    /// <c>DbUpdateConcurrencyException</c> before it reaches the credit charge, so it just gives up quietly.
+    /// </summary>
+    public byte[] RowVersion { get; set; } = [];
+
     public ICollection<AiStudioAsset> Assets { get; set; } = [];
 
     /// <summary>
-    /// Promotes a freshly created job from <see cref="AiStudioJobStatus.AwaitingSource"/> to
-    /// <see cref="AiStudioJobStatus.Queued"/> once its source image has been stored. Called by the create
-    /// handler — the only writer before the processor takes over — so a keyless job is never made processable.
+    /// Moves a new job from <see cref="AiStudioJobStatus.AwaitingSource"/> to
+    /// <see cref="AiStudioJobStatus.Queued"/> once its source image is stored. Called by the create
+    /// handler only, so a job without a source key never becomes processable.
     /// </summary>
     public Result MarkQueued() => Transition(AiStudioJobStatus.AwaitingSource, AiStudioJobStatus.Queued);
 
@@ -93,7 +101,7 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
     public Result StartBackgroundRemoval() =>
         Transition(AiStudioJobStatus.Validating, AiStudioJobStatus.RemovingBackground);
 
-    /// <summary>Enters the rendering step and records the credits charged for it.</summary>
+    /// <summary>Enters the rendering step and records the credits charged.</summary>
     public Result StartRendering(int creditsCharged)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(creditsCharged);
@@ -112,7 +120,7 @@ public sealed class AiStudioJob : BaseAuditableEntity<int>, ITenantEntity
         return result;
     }
 
-    /// <summary>Terminal failure from any non-terminal state. Idempotent guard: already-terminal jobs are rejected.</summary>
+    /// <summary>Fails the job from any non-terminal state. Already-terminal jobs are rejected, so this is safe to call twice.</summary>
     public Result Fail(string reason, DateTimeOffset now)
     {
         if (Status is AiStudioJobStatus.Completed or AiStudioJobStatus.Failed)

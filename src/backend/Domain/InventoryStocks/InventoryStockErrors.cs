@@ -2,6 +2,15 @@ namespace KuyumSmart.Domain.InventoryStocks;
 
 public static class InventoryStockErrors
 {
+    /// <summary>
+    /// The tenant's plan does not include the RFID/inventory-scan module. Paired with
+    /// <see cref="Domain.Subscriptions.TenantModules.Rfid"/> in ModuleGateBehaviour.
+    /// </summary>
+    public static readonly Error ModuleNotEnabled = Error.Forbidden(
+        "InventoryStock.Rfid.ModuleNotEnabled",
+        "Inventory scanning (RFID) is not enabled for this tenant's subscription plan."
+    );
+
     public static Error NotFound(int id) =>
         Error.NotFound("InventoryStock.Get.NotFound", "Inventory scan session with ID {0} was not found.", id);
 

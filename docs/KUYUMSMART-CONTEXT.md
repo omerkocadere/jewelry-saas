@@ -29,7 +29,7 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ---
 
-## Ne Yapar
+## Özellikler
 
 ### Fiyatlandırma & Envanter
 
@@ -72,6 +72,10 @@ Her ürünün QR kodu, müşteriye mobil uyumlu ürün sayfası açar. Fiyat ger
 #### Kiosk Modu
 
 Mağazaya yerleştirilen ekran ya da tabletten çalışır. Müşteri QR veya barkod okutarak ürün detayına, fiyata ve fotoğraflara anında erişir. Personel meşgulken müşteri beklemek zorunda kalmaz.
+
+#### WhatsApp ile Paylaşım
+
+Ürün listesinden bir ya da birden fazla ürünü seçip WhatsApp'tan müşteriye gönderin — her biri canlı fiyat, fotoğraflar ve müşterinin dilinde bir sayfa açar. AI Studio görselleri de aynı şekilde paylaşılır. Müşteri linke dokununca fiyatı o anki kurla güncel görür; telefonla tek tek fiyat okuyup yazmaya gerek kalmaz.
 
 ### Görsel & AI
 
@@ -122,6 +126,10 @@ Sistem tarayıcıdan çalışır — telefon, tablet, dizüstü ya da masaüstü
 
 Kuyumcu kayıt olup kendi mağazasını dakikalar içinde kurar ve hemen kullanmaya başlar. Arayüz jenerik bir stok programı değil, kuyumcu mağazasının gerçek işleyişine göre kurgulandı: ayar, gram, işçilik, RFID sayım — hepsi kuyumcunun zaten bildiği akışta. Sadelik, kuyumcuya özel tasarımın doğal sonucudur; personel eğitim almadan kısa sürede kavrar.
 
+#### Kolay Geçiş (Veri Aktarımı)
+
+Mevcut sisteminizden (Excel, başka bir yazılım, kâğıt kayıt) geçiş sizi yormaz. Her işletmenin veri yapısı farklı olduğu için hazır bir "içe aktar" düğmesi değil — mevcut yapınızı inceleyip size özel bir aktarım hazırlar, ürünlerinizi ve kayıtlarınızı sizin yerinize taşırız. Baştan tek tek veri girmezsiniz; dolu, hazır bir sisteme oturursunuz.
+
 #### Kullanıcı ve Personel Yönetimi
 
 İki rol: Mağaza Sahibi (tam yetki) ve Personel (günlük operasyon yetkisi). Tek kullanıcı bir anda yalnızca tek cihazdan oturum açabilir. Şifre değişiminde tüm oturumlar otomatik sonlanır.
@@ -142,7 +150,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes her zaman en gün
 
 #### Güvenlik ve Veri Bütünlüğü
 
-Her işletmenin verisi tam olarak izole edilir; işletmeler birbirinin ürün, fiyat veya satış verisine erişemez. Kimlik doğrulama ve oturum yönetimi şifrelidir; hesap başına tek aktif oturum kuralı parola paylaşımını engeller, şifre değiştiğinde tüm oturumlar sonlanır. Her satış personel, şube, tarih ve para birimiyle kalıcı kaydedilir; bu denetlenebilir kayıt, geçmişe dönük anlaşmazlıkların çözümünü sağlar.
+Her işletmenin verisi tam olarak izole edilir; işletmeler birbirinin ürün, fiyat veya satış verisine erişemez. Bağlantı SSL/HTTPS ile şifrelenir; kimlik doğrulama ve oturum yönetimi de şifrelidir; hesap başına tek aktif oturum kuralı parola paylaşımını engeller, şifre değiştiğinde tüm oturumlar sonlanır. Her satış personel, şube, tarih ve para birimiyle kalıcı kaydedilir; bu denetlenebilir kayıt, geçmişe dönük anlaşmazlıkların çözümünü sağlar.
 
 ---
 
@@ -241,6 +249,11 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 - "Telefonla çek, profesyonel görsel çıksın."
 - "Tek fotoğraf, her kanala hazır."
 
+**WhatsApp paylaşımı:**
+- "Ürünü WhatsApp'tan gönder, müşteri canlı fiyatı görsün."
+- "'Fiyat ne?' dedi — linki yolla, gerisini sistem anlatsın."
+- "Beğendiği ürünleri seç, tek mesajda WhatsApp'tan yolla."
+
 **Deneme / başlangıç:**
 - "30 gün ücretsiz deneyin, sonra karar verin."
 - "Kredi kartı yok, kayıt ol ve başla."
@@ -252,15 +265,19 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 - "Personeliniz eğitim almadan kullanmaya başlar."
 - "Kuyumcuya göre tasarlandı; ilk günden tanıdık gelir."
 
+**Geçiş / veri aktarımı:**
+- "500 ürünü baştan girmek yok — geçişi biz yaparız."
+- "Mevcut listenizi bize gönderin, sisteme dolu başlayın."
+
 **Genel:**
 - "Kuyumculuğu anlayan sistem."
 - "Kâğıt etiketten dijital vitrine."
 
 ---
 
-## Özellik → Müşteri Faydası
+## Mesaj Rehberi — Özellikten Faydaya
 
-İçerik üretirken özelliği değil, müşterinin zihnindeki karşılığını kullan:
+> Ne özellik listesidir (o **Özellikler** bölümünde), ne hazır slogan (o **Sloganlar** bölümünde). Burası ikisinin arasındaki ham içgörü: her özelliğin müşterinin kafasında hangi kaygıyı kaldırdığı. Yeni metin ve slogan bu içgörüden türer. Özelliği değil, karşılığını anlat:
 
 | Özellik | Müşterinin Duyduğu Fayda |
 |---|---|
@@ -272,6 +289,8 @@ Ses sabittir; ton metnin çıktığı yüzeye göre değişir. Anlık bir şey t
 | Cihaz bağımsız erişim | Tek bir tablete/bilgisayara mahkûm değilsin — telefon, tablet ya da bilgisayar, hepsinden aynı hesap |
 | Sade, kuyumcuya özel arayüz | Personel eğitim almadan kısa sürede kullanır; teknolojiye uzak ekip için engel yok |
 | QR ürün sayfası | Instagramdan linke tıklayan müşteri fiyatı gerçek zamanlı görür |
+| WhatsApp ile paylaşım | Müşteriye tek tek fiyat yazmak yok — linki gönder, güncel fiyatı kendi görür |
+| Kolay geçiş (veri aktarımı) | "500 ürünümü baştan mı gireceğim?" korkusu yok — mevcut verinizi biz taşırız |
 | AI Studio | Profesyonel fotoğraf çekimi maliyeti ve zamanı yok; beğenilen tarzı yeni ürünlere de anında uygula |
 | Geri dönüşüm kutusu | Yanlışlıkla silinen ürün için paniklemek yok |
 | Toplu etiket basımı | 50 ürün için 50 kez tıklamak yok |
@@ -300,6 +319,54 @@ Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün lis
 
 ---
 
+## Sık Sorulan Sorular
+
+> Web sitesi SSS bölümü, satış öncesi tereddütlere hazır cevaplar. Ton: net, dürüst, abartısız.
+
+**KuyumSmart nedir?**
+Kuyumcular için envanter, fiyatlandırma, satış, çoklu şube ve AI görsel üretimini tek yerde toplayan bulut tabanlı bir işletme yönetim sistemidir.
+
+**Kimler kullanabilir?**
+Tek mağaza kuyumcular, çok şubeli zincirler, toptancı ve atölyeler, butik/tasarımcı kuyumcular, sarraf ve altıncılar. Tek şube de çok şube de olabilir.
+
+**Kurulum gerekiyor mu, hangi cihazlarda çalışır?**
+Kurulum ya da indirme yok. Tarayıcıdan açılır; telefon, tablet, dizüstü ve masaüstünde, marka ve işletim sistemi fark etmeksizin çalışır. Belirli bir cihaza (yalnızca iPad gibi) kilitli değildir.
+
+**İnternet olmadan çalışır mı?**
+Hayır — bulut tabanlı olduğu için internet bağlantısı gerekir. Karşılığında kurulum/güncelleme derdi olmaz, her cihazdan ve her yerden erişirsiniz, veriniz tek bir bilgisayara bağlı kalmaz.
+
+**Ücretsiz deneyebilir miyim?**
+Evet. 30 gün ücretsiz deneme sunulur; kredi kartı istenmez, kayıt olup sistemin tamamını denersiniz.
+
+**Nasıl başlarım?**
+Kayıt olur, kendi mağazanızı dakikalar içinde kurar ve hemen kullanmaya başlarsınız.
+
+**Mevcut sistemimden / Excel'den veri aktarabilir miyim?**
+Evet. Her işletmenin veri yapısı farklı olduğu için mevcut yapınızı inceleyip size özel bir aktarım hazırlar, ürünlerinizi ve kayıtlarınızı sizin yerinize taşırız — baştan tek tek veri girmezsiniz.
+
+**Verilerim güvende mi? Başka mağazalar görebilir mi?**
+Her işletmenin verisi tam izole edilir; başka bir işletme ürünlerinizi, fiyatlarınızı veya satış geçmişinizi göremez. Erişim rol bazlıdır ve veriler bulutta düzenli yedeklenir.
+
+**Verilerimi dışa aktarabilir miyim?**
+Evet. Stok ve satış raporları Excel ve CSV olarak dışa aktarılır — muhasebe ve vergi denetimine hazır.
+
+**Kaç şube ve kullanıcı ekleyebilirim?**
+Tek hesap altında sınırsız şube. Kullanıcı ekleme/çıkarma anında uygulanır; çok şubeli zincirler kullanıcı başı öder.
+
+**Hangi dilleri destekler?**
+Arayüz Türkçe, İngilizce ve Almanca. Müşteri vitrini de ziyaretçinin diline göre görüntülenir.
+
+**AI Studio nedir?**
+Telefonla çekilen tek ürün fotoğrafından, kanal ve tarza göre profesyonel görseller üretir; arka planı otomatik temizler, ürün kimliğini korur. Ayrı bir fotoğraf çekimi maliyeti ve zamanı gerektirmez.
+
+**Nasıl ücretlendiriliyor?**
+Abonelik modeliyle: tek mağaza yalnızca tek mağaza öder, çok şubeli zincirler kullanıcı başı öder. Plan değişikliği anında uygulanır.
+
+**Destek alabilir miyim?**
+Evet — doğrudan, kişisel destek. Çağrı merkezi ya da bilet kuyruğu değil; sistemi geliştiren ekiple konuşur, sorununuza hızlı çözüm alırsınız.
+
+---
+
 ## Yakında Gelecek
 
 > İçeriklerde "yakında" veya "geliştiriliyor" ifadesiyle kullanılabilir.
@@ -307,7 +374,7 @@ Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün lis
 **Yakın dönem:**
 - AI içerik üretimi: ürün fotoğrafından otomatik ürün açıklaması ve sosyal medya metni
 - Facebook, Instagram, X entegrasyonu — platformlara doğrudan paylaşım
-- WhatsApp: ürün linki ve güncel fiyat doğrudan müşteriye
+- WhatsApp otomasyonu: otomatik bildirim, toplu koleksiyon duyurusu ve canlı fiyat push (temel paylaşım zaten var)
 - Trendyol, Hepsiburada, Etsy entegrasyonu — stok tek noktadan
 - GBP (İngiliz Sterlini) para birimi desteği
 - Masraf takibi: işletme giderlerinin HAS altın karşılığına çevrilerek raporlanması
@@ -323,6 +390,9 @@ Butik kuyumcu yeni koleksiyonunu Instagram için hazırlamak istiyor. Ürün lis
 - Fiyat geçmişi grafikleri: ürün bazında altın fiyatı ile satış fiyatı karşılaştırması
 - Google / Meta reklam pikseli entegrasyonu
 - Muhasebe yazılımı entegrasyonu (Logo, Mikro, SAP)
+
+**Değerlendiriliyor (uzun vade, henüz taahhüt yok):**
+- MASAK/AML + KYC + banka entegrasyonu — Türkiye'ye özgü regüle alanlar (araştırma: Tem 2026). Hiçbiri "basit API" değil; asıl engel teknik değil, erişim hakkı + hukuki uyum. Zorluk/sıra: **KYC** (ücretli sağlayıcı ya da KPS kurumsal üyelik — kolay; ücretsiz devlet API'si Eyl 2025'te kapandı) → **MASAK** (bağlanacak API yok, ŞİB portal-manuel; iş = 185.000 TL üstü kimlik tespiti + 8 yıl kayıt, KYC ile çözülür) → **banka** (TCMB lisansı ya da lisanslı aracı ortaklığı — en ağır). Girilirse: KYC + MASAK birlikte, banka sonra.
 
 ---
 
