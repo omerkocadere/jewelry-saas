@@ -25,12 +25,12 @@
   }
 
   <!-- Upload Progress Indicator (Sticky at dialog top for mobile visibility) -->
-  @if (uploading()) {
+  @if (upload.active()) {
     <div class="sticky top-0 z-10 -mx-5 mb-5">
       <p-card class="bg-blue-50 border-0 border-b-2 border-blue-200 rounded-none">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            @if (isProcessing()) {
+            @if (upload.processing()) {
               <p-progressSpinner
                 [style]="{ width: '24px', height: '24px' }"
                 strokeWidth="4"
@@ -41,17 +41,17 @@
             }
             <div>
               <p class="font-semibold text-blue-900 text-sm">{{ uploadPhaseText() }}</p>
-              @if (!isProcessing() && uploadSpeed()) {
-                <p class="text-xs text-blue-600 font-mono">{{ uploadSpeed() }}</p>
+              @if (!upload.processing() && upload.speed()) {
+                <p class="text-xs text-blue-600 font-mono">{{ upload.speed() }}</p>
               }
             </div>
           </div>
-          <span class="text-2xl font-bold text-blue-700 font-mono">{{ uploadProgress() }}%</span>
+          <span class="text-2xl font-bold text-blue-700 font-mono">{{ upload.progress() }}%</span>
         </div>
 
-        <p-progressbar [value]="uploadProgress()" [showValue]="true" [style]="{ height: '10px' }" />
+        <p-progressbar [value]="upload.progress()" [showValue]="true" [style]="{ height: '10px' }" />
         <div class="flex items-center gap-2 mt-3 text-xs text-blue-700">
-          @if (isProcessing()) {
+          @if (upload.processing()) {
             <i class="pi pi-image"></i>
             <span>{{ t('productForm.uploadOptimizing') }}</span>
           } @else {
@@ -667,7 +667,7 @@
       />
       <p-button
         [label]="isEditMode() ? t('productForm.update') : t('productForm.create')"
-        [icon]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+        [icon]="upload.active() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
         [loading]="isSaving()"
         [disabled]="isFormDisabled()"
         (onClick)="onSubmit()"

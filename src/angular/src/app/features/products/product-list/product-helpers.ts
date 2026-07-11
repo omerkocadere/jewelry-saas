@@ -69,6 +69,24 @@ export function isValidWorkmanship(rate: number): boolean {
   return rate >= 0 && rate <= 999;
 }
 
+/**
+ * Derives the UI-only "cost" (milyem) shown next to the workmanship field:
+ * `cost = workmanship + finenessMark(purity)`. Returns `null` when either input is missing.
+ * This is the forward half of the product form's cost↔workmanship relationship.
+ */
+export function deriveCostFromWorkmanship(workmanship: number | null, purity: Karat | null): number | null {
+  return workmanship !== null && purity !== null ? workmanship + getKaratFinenessMark(purity) : null;
+}
+
+/**
+ * Back-derives workmanship (milyem) from a user-typed cost: `workmanship = cost − finenessMark(purity)`,
+ * rounded to an integer and clamped to the valid 0–999 range (a cost at/below the fineness floor yields 0).
+ * This is the reverse half of the cost↔workmanship relationship.
+ */
+export function deriveWorkmanshipFromCost(cost: number, purity: Karat): number {
+  return Math.max(0, Math.min(999, Math.round(cost - getKaratFinenessMark(purity))));
+}
+
 const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
   Draft: 'info',
   Active: 'success',
@@ -106,13 +124,4 @@ export function getProductStateOptions(t: TranslateFn): { label: string; value: 
         value: key,
       }))
   );
-}
-
-/**
- * Generates a product code with format: {CategoryCode}-{RandomNumber}
- * Example: PRD-48392
- */
-export function generateProductCode(categoryCode = 'PRD'): string {
-  const random = Math.floor(Math.random() * 90000) + 10000;
-  return `${categoryCode}-${random}`;
 }

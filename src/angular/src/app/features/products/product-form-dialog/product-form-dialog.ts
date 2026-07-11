@@ -59,11 +59,14 @@ import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter, finalize, Observable, of } from 'rxjs';
 import {
+  deriveCostFromWorkmanship,
+  deriveWorkmanshipFromCost,
   getKaratFinenessMark,
   getProductStateOptions,
   KARAT_OPTIONS,
 } from '../product-list/product-helpers';
 import { ProductImageUpload } from './product-image-upload/product-image-upload';
+import { UploadProgressTracker } from './upload-progress-tracker';
 
 function netWeightExceedsGrossWeightValidator(control: AbstractControl): ValidationErrors | null {
   const mode = control.get('pricingMode')?.value as PricingMode | null;
@@ -91,25 +94,6 @@ const PRODUCT_API = {
   CREATE: '/api/products',
   UPDATE: (id: number) => `/api/products/${id}`,
 } as const;
-
-// Upload state interface for consolidated state management
-interface UploadState {
-  active: boolean;
-  progress: number;
-  uploadedBytes: number;
-  totalBytes: number;
-  startTime: number | null;
-  processing: boolean;
-}
-
-const UPLOAD_STATE_RESET: UploadState = {
-  active: false,
-  progress: 0,
-  uploadedBytes: 0,
-  totalBytes: 0,
-  startTime: null,
-  processing: false,
-};
 
 @Component({
   selector: 'app-product-form-dialog',
@@ -141,6 +125,7 @@ const UPLOAD_STATE_RESET: UploadState = {
   ],
   templateUrl: './product-form-dialog.html',
   styleUrl: './product-form-dialog.css',
+  providers: [UploadProgressTracker],
 })
 export class ProductFormDialog {
   imageUpload = viewChild<ProductImageUpload>('imageUpload');
@@ -158,6 +143,7 @@ export class ProductFormDialog {
   protected readonly lookup = inject(LookupData);
   protected readonly t = injectT();
   protected readonly sessionStore = inject(SessionStore);
+  protected readonly upload = inject(UploadProgressTracker);
 
   readonly isEditMode = computed(() => !!this.productId());
   readonly dialogTitle = computed(() =>
@@ -166,26 +152,11 @@ export class ProductFormDialog {
 
   isSaving = signal(false);
 
-  // ── Upload State ──────────────────────────────────────────────────────
-  private readonly uploadState = signal<UploadState>(UPLOAD_STATE_RESET);
-  private processingInterval: ReturnType<typeof setInterval> | null = null;
-
-  // Derived signals from uploadState
-  readonly uploading = computed(() => this.uploadState().active);
-  readonly uploadProgress = computed(() => this.uploadState().progress);
-  readonly isProcessing = computed(() => this.uploadState().processing);
-
-  readonly uploadSpeed = computed(() => {
-    const state = this.uploadState();
-    const elapsed = state.startTime ? (Date.now() - state.startTime) / 1000 : 0;
-    if (elapsed <= 0) return '';
-    const speedMBps = state.uploadedBytes / elapsed / 1024 / 1024;
-    return speedMBps > 1 ? `${speedMBps.toFixed(1)} MB/s` : `${(speedMBps * 1024).toFixed(0)} KB/s`;
-  });
-
+  // ── Upload Phase Text ─────────────────────────────────────────────────
+  // The tracker owns upload state; only the localized phase label lives here (i18n stays in the view).
   readonly uploadPhaseText = computed(() => {
-    if (this.isProcessing()) return this.t('productForm.processingImages');
-    if (this.uploadProgress() > 0) return this.t('productForm.uploading');
+    if (this.upload.processing()) return this.t('productForm.processingImages');
+    if (this.upload.progress() > 0) return this.t('productForm.uploading');
     return '';
   });
 
@@ -211,7 +182,8 @@ export class ProductFormDialog {
   });
 
   readonly isFormDisabled = computed(
-    () => this.isLoadingProduct() || this.isSaving() || this.uploading() || !this.submitEnabled(),
+    () =>
+      this.isLoadingProduct() || this.isSaving() || this.upload.active() || !this.submitEnabled(),
   );
 
   // ── Form ──────────────────────────────────────────────────────────────
@@ -345,13 +317,9 @@ export class ProductFormDialog {
   });
 
   // Cost = Workmanship + Fineness in milyem — never submitted to backend, drives costControl only.
-  private readonly computedCost = computed(() => {
-    const workmanship = this.workmanship();
-    const purity = this.purity();
-    return workmanship !== null && purity !== null
-      ? workmanship + getKaratFinenessMark(purity)
-      : null;
-  });
+  private readonly computedCost = computed(() =>
+    deriveCostFromWorkmanship(this.workmanship(), this.purity()),
+  );
 
   readonly formulaDisplay = computed(() => ({
     netWeight: this.netWeightValue(),
@@ -372,7 +340,6 @@ export class ProductFormDialog {
   private isCostFocused = false; // suppresses sync from computedCost while user is actively typing
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stopProcessingSimulation());
     this.setupPricingModeValidation();
     this.setupStateValidation();
     this.setupMeasurementValidation();
@@ -505,7 +472,7 @@ export class ProductFormDialog {
     this.costControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((cost) => {
       const purity = this.purity();
       if (cost == null || purity == null) return;
-      this.productForm.controls.workmanship.setValue(this.clampWorkmanship(cost, purity));
+      this.productForm.controls.workmanship.setValue(deriveWorkmanshipFromCost(cost, purity));
     });
 
     // Purity selected after cost was already typed: back-derive workmanship on first purity pick.
@@ -517,14 +484,10 @@ export class ProductFormDialog {
         if (cost === null || this.productForm.controls.workmanship.value !== null) return;
         const effectiveCost = Math.max(fineness, cost);
         this.productForm.controls.workmanship.setValue(
-          this.clampWorkmanship(effectiveCost, this.purity()!),
+          deriveWorkmanshipFromCost(effectiveCost, this.purity()!),
         );
         if (effectiveCost !== cost) this.costControl.setValue(effectiveCost, { emitEvent: false });
       });
-  }
-
-  private clampWorkmanship(cost: number, purity: Karat): number {
-    return Math.max(0, Math.min(999, Math.round(cost - getKaratFinenessMark(purity))));
   }
 
   private setupAutoFillEffects(): void {
@@ -660,16 +623,6 @@ export class ProductFormDialog {
       });
   }
 
-  // ── Upload Progress ───────────────────────────────────────────────────
-
-  private updateUploadState(partial: Partial<UploadState>): void {
-    this.uploadState.update((state) => ({ ...state, ...partial }));
-  }
-
-  private resetUploadState(): void {
-    this.uploadState.set(UPLOAD_STATE_RESET);
-  }
-
   // ── Form Initialization & Reset ───────────────────────────────────────
 
   private patchFormFromProduct(product: NonNullable<ReturnType<typeof this.productData>>): void {
@@ -731,10 +684,9 @@ export class ProductFormDialog {
   }
 
   resetForm(): void {
-    this.stopProcessingSimulation();
     this.imageUpload()?.reset();
     this.isSaving.set(false);
-    this.resetUploadState();
+    this.upload.reset();
     this.productForm.controls.storeId.enable({ emitEvent: false });
     this.productForm.reset({
       state: 'Draft' as ProductState,
@@ -781,7 +733,7 @@ export class ProductFormDialog {
     } else {
       files.forEach((file: File) => formData.append('Images', file));
     }
-    if (files.length > 0) this.startUploadTracking();
+    if (files.length > 0) this.upload.begin();
 
     // NOTE: reportProgress is deprecated in Angular v22 in favor of reportUploadProgress /
     // reportDownloadProgress, but the released v22 package does NOT yet implement those options in
@@ -803,46 +755,12 @@ export class ProductFormDialog {
         finalize(() => this.isSaving.set(false)),
       )
       .subscribe({
-        next: (event) => this.handleUploadEvent(event, isUpdate),
-        error: () => this.handleSaveError(),
+        next: (event) => {
+          this.upload.handle(event);
+          if (event.type === HttpEventType.Response) this.handleSaveSuccess(isUpdate);
+        },
+        error: () => this.upload.reset(),
       });
-  }
-
-  private startUploadTracking(): void {
-    this.uploadState.set({ ...UPLOAD_STATE_RESET, active: true, startTime: Date.now() });
-  }
-
-  private handleUploadEvent(event: HttpEvent<number | null>, isUpdate: boolean): void {
-    if (event.type === HttpEventType.UploadProgress) {
-      const loaded = event.loaded;
-      const total = event.total || event.loaded;
-      // Cap at 90% during upload; 90–99% is used for server-side processing simulation.
-      const visualPercent = Math.round((loaded / total) * 90);
-      this.updateUploadState({ uploadedBytes: loaded, totalBytes: total, progress: visualPercent });
-      if (loaded >= total) {
-        this.updateUploadState({ processing: true });
-        this.startProcessingSimulation();
-      }
-    } else if (event.type === HttpEventType.Response) {
-      this.stopProcessingSimulation();
-      this.uploadState.set({ ...UPLOAD_STATE_RESET, progress: 100 });
-      this.handleSaveSuccess(isUpdate);
-    }
-  }
-
-  // Slowly advances from 90% → 99% while the server processes, preventing a frozen bar.
-  private startProcessingSimulation(): void {
-    if (this.processingInterval) return;
-    this.processingInterval = setInterval(() => {
-      this.uploadState.update((s) => ({ ...s, progress: s.progress >= 99 ? 99 : s.progress + 1 }));
-    }, 1000);
-  }
-
-  private stopProcessingSimulation(): void {
-    if (this.processingInterval) {
-      clearInterval(this.processingInterval);
-      this.processingInterval = null;
-    }
   }
 
   private buildFormData(isUpdate: boolean): FormData {
@@ -899,11 +817,6 @@ export class ProductFormDialog {
     );
     this.visible.set(false);
     this.saved.emit();
-  }
-
-  private handleSaveError(): void {
-    this.stopProcessingSimulation();
-    this.resetUploadState();
   }
 
   private buildImageOrder(

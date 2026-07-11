@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -20,6 +20,7 @@ import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { SelectButton } from 'primeng/selectbutton';
 import { switchMap } from 'rxjs';
+import { Turnstile } from '@shared/components/turnstile/turnstile';
 import { AuthCard } from '../auth-card/auth-card';
 
 @Component({
@@ -35,6 +36,7 @@ import { AuthCard } from '../auth-card/auth-card';
     AuthCard,
     FieldErrors,
     SelectButton,
+    Turnstile,
   ],
   templateUrl: './register.html',
   styleUrl: './register.css',
@@ -50,6 +52,10 @@ export class Register {
 
   // Form state
   readonly loading = signal(false);
+
+  // Turnstile bot-check token — the submit button stays disabled until the widget resolves it.
+  readonly turnstileToken = signal<string | null>(null);
+  private readonly turnstile = viewChild(Turnstile);
 
   readonly currencyOptions: { label: string; value: DisplayCurrency }[] = [
     { label: '₺ TRY', value: 'TRY' },
@@ -95,6 +101,7 @@ export class Register {
       preferredCurrency: formValue.preferredCurrency!,
       firstName: undefined,
       lastName: undefined,
+      turnstileToken: this.turnstileToken() ?? undefined,
     };
 
     // Register, then auto-login, then fetch user profile
@@ -128,6 +135,9 @@ export class Register {
         },
         error: (error: ApiException) => {
           this.loading.set(false);
+          // Turnstile tokens are single-use — refresh the widget so the retry gets a fresh one.
+          this.turnstileToken.set(null);
+          this.turnstile()?.reset();
           this.errorStore.setFromParsed(error.result);
         },
       });

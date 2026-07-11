@@ -11945,6 +11945,7 @@ export interface RegisterUserCommand {
     preferredCurrency: DisplayCurrency;
     firstName?: string | null;
     lastName?: string | null;
+    turnstileToken?: string | null;
 
     [key: string]: any;
 }
