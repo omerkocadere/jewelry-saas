@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KuyumSmart — Kuyumcunuzu baştan sona yönetin</title>
+<meta name="description" content="Kuyumcular için canlı altın fiyatıyla otomatik fiyatlandırma, dükkânı kapatmadan RFID sayım, çoklu şube, e-fatura; üstüne AI ürün görseli ve müşteriye açık dijital vitrin. Kurulum yok, her cihazdan. 30 gün ücretsiz." />
+<meta property="og:title" content="KuyumSmart — Kuyumculuğu anlayan sistem" />
+<meta property="og:description" content="Canlı fiyattan dijital vitrine, kuyumcunuzu tek sistemde yönetin. 30 gün ücretsiz, kredi kartsız." />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#161310" />
+<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg" />
+<link rel="apple-touch-icon" href="assets/brand/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --onyx: #161310;
+    --antrasit: #221d17;
+    --antrasit-2: #2c2620;
+    --gold: #c2a15b;
+    --gold-bright: #d4b571;
+    --champagne: #e3cd92;
+    --bronze: #8a6d34;
+    --ivory: #f7f4ec;
+    --ivory-2: #efe9dc;
+    --white: #ffffff;
+    --ink: #211d16;
+    --warm-gray: #6e6659;
+    --warm-gray-light: #a99f8c;
+    --hairline: #e6dfce;
+    --hairline-dark: #3a342b;
+    --on-dark: #ece5d6;
+    --on-dark-dim: #a99f8c;
+
+    --font-display: "Sora", "Century Gothic", "Futura", system-ui, sans-serif;
+    --font-body: "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+    --wrap: 1140px;
+    --gutter: clamp(1.25rem, 4vw, 3rem);
+    --radius: 6px;
+    --radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--ivory);
+    color: var(--ink);
+    line-height: 1.65;
+    font-size: 17px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+
+  .wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
+
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--bronze);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 26px; height: 1px;
+    background: var(--gold);
+    display: inline-block;
+  }
+  .on-dark .eyebrow, .eyebrow.light { color: var(--champagne); }
+
+  /* ---------- Brand logo ---------- */
+  .brand-logo { display: block; width: auto; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 600; font-size: 0.95rem;
+    padding: 0.85rem 1.5rem;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .25s ease, background .2s ease, color .2s ease, border-color .2s ease;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--champagne), var(--gold) 55%, var(--bronze));
+    color: #241c07;
+    box-shadow: 0 6px 22px -8px rgba(138,109,52,0.7);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -10px rgba(138,109,52,0.85); }
+  .btn-ghost { background: transparent; color: inherit; border-color: currentColor; opacity: .9; }
+  .btn-ghost:hover { opacity: 1; border-color: var(--gold); color: var(--gold); }
+  .on-dark .btn-ghost { color: var(--on-dark); }
+  .on-dark .btn-ghost:hover { color: var(--champagne); border-color: var(--champagne); }
+
+  /* ---------- Header ---------- */
+  header.site {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(22,19,16,0.82);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--hairline-dark);
+    color: var(--on-dark);
+  }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 1rem; }
+  .brand { display: inline-flex; align-items: center; }
+  .brand .brand-logo { height: 28px; }
+  .nav-links { display: flex; align-items: center; gap: 2rem; list-style: none; }
+  .nav-links a { font-size: 0.92rem; color: var(--on-dark-dim); transition: color .2s; }
+  .nav-links a:hover { color: var(--champagne); }
+  .nav-actions { display: flex; align-items: center; gap: 1rem; }
+  .nav-toggle { display: none; background: none; border: 0; color: var(--on-dark); cursor: pointer; padding: 8px; }
+
+  @media (max-width: 860px) {
+    .nav-links, .nav-actions .btn-ghost { display: none; }
+    .nav-toggle { display: inline-flex; }
+    .nav-links.open {
+      display: flex; position: absolute; top: 68px; left: 0; right: 0;
+      flex-direction: column; gap: 0; align-items: stretch;
+      background: var(--onyx); border-bottom: 1px solid var(--hairline-dark); padding: 0.5rem 0;
+    }
+    .nav-links.open a { padding: 0.9rem var(--gutter); }
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative; overflow: hidden;
+    background: radial-gradient(120% 120% at 78% 8%, #2b2419 0%, var(--onyx) 46%);
+    color: var(--on-dark);
+    padding: clamp(3.5rem, 8vw, 6.5rem) 0 clamp(3rem, 6vw, 5rem);
+  }
+  .hero::before {
+    content: ""; position: absolute; right: -12%; top: -18%;
+    width: 640px; height: 640px; max-width: 90vw;
+    background: repeating-conic-gradient(from 0deg,
+      rgba(194,161,91,0.10) 0 12deg, transparent 12deg 30deg);
+    border-radius: 50%;
+    -webkit-mask: radial-gradient(closest-side, #000 70%, transparent 100%);
+    mask: radial-gradient(closest-side, #000 70%, transparent 100%);
+    pointer-events: none;
+  }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(2rem, 5vw, 4rem); align-items: center; position: relative; }
+  .hero h1 {
+    font-size: clamp(2.2rem, 5.2vw, 3.6rem); font-weight: 600; margin: 1.3rem 0 1.2rem;
+    color: #fbf7ee;
+  }
+  .hero h1 .accent {
+    background: linear-gradient(100deg, var(--champagne), var(--gold));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p.sub { font-size: 1.12rem; color: var(--on-dark-dim); max-width: 34ch; }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 0.9rem; margin: 1.9rem 0 1.2rem; }
+  .trust { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; font-size: 0.85rem; color: var(--on-dark-dim); }
+  .trust span { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .trust span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
+
+  /* live price ticker card */
+  .ticker {
+    background: linear-gradient(180deg, rgba(44,38,32,0.9), rgba(26,22,18,0.92));
+    border: 1px solid var(--hairline-dark);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.5rem;
+    box-shadow: 0 30px 60px -30px rgba(0,0,0,0.8);
+  }
+  .ticker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; }
+  .ticker-head small { font-family: var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.68rem; color: var(--on-dark-dim); }
+  .live-dot { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.7rem; color: var(--champagne); letter-spacing: 0.1em; }
+  .live-dot i { width: 7px; height: 7px; border-radius: 50%; background: #59c07a; box-shadow: 0 0 0 0 rgba(89,192,122,0.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(89,192,122,0); } 100% { box-shadow: 0 0 0 0 rgba(89,192,122,0); } }
+  @media (prefers-reduced-motion: reduce) { .live-dot i { animation: none; } }
+  .ticker-row { display: flex; align-items: baseline; justify-content: space-between; padding: 0.7rem 0; border-top: 1px solid var(--hairline-dark); }
+  .ticker-row .label { color: var(--on-dark-dim); font-size: 0.9rem; }
+  .ticker-row .val { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; color: #fbf7ee; font-variant-numeric: tabular-nums; }
+  .ticker-row .chg { font-size: 0.78rem; margin-left: 0.5rem; }
+  .up { color: #7bd39a; } .down { color: #e08a7f; }
+
+  /* ---------- Sections ---------- */
+  section { padding: clamp(3.5rem, 8vw, 6rem) 0; }
+  .section-head { max-width: 60ch; margin-bottom: 2.6rem; }
+  .section-head h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); margin-top: 0.9rem; }
+  .section-head p { color: var(--warm-gray); margin-top: 0.8rem; font-size: 1.05rem; }
+  .on-dark .section-head p { color: var(--on-dark-dim); }
+
+  .band-dark { background: var(--onyx); color: var(--on-dark); }
+  .band-dark h2, .band-dark h3 { color: #fbf7ee; }
+
+  /* proof section */
+  .proof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem,4vw,3.5rem); align-items: center; }
+  .proof-copy h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); }
+  .proof-copy p { color: var(--warm-gray); margin-top: 1rem; max-width: 46ch; }
+  .screen {
+    border-radius: var(--radius-lg); overflow: hidden;
+    border: 1px solid var(--hairline);
+    background: var(--white);
+    box-shadow: 0 30px 60px -35px rgba(80,60,20,0.45);
+  }
+  .screen .bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--hairline); background: var(--ivory-2); }
+  .screen .bar i { width: 10px; height: 10px; border-radius: 50%; background: #d9cfb8; }
+  .screen .bar span { margin-left: 0.6rem; font-size: 0.72rem; color: var(--warm-gray); font-family: var(--font-body); }
+  .screen .body { padding: 1.4rem; }
+  .price-card { display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 0; border-bottom: 1px solid var(--hairline); }
+  .price-card:last-child { border-bottom: 0; }
+  .price-card .t { font-weight: 500; }
+  .price-card .t small { display: block; color: var(--warm-gray); font-size: 0.78rem; font-weight: 400; }
+  .price-card .p { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .price-card .p em { display:block; font-style: normal; font-size: 0.72rem; color: var(--bronze); text-align: right; }
+
+  /* how it works */
+  .flow { display: grid; gap: 1.2rem; }
+  .flow-row { display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.2rem; align-items: start; }
+  .flow-row .tag { font-family: var(--font-display); font-size: 0.72rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--champagne); padding-top: 0.35rem; }
+  .steps { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .step { display: inline-flex; align-items: center; gap: 0.6rem; background: var(--antrasit-2); border: 1px solid var(--hairline-dark); border-radius: 40px; padding: 0.5rem 1rem; font-size: 0.92rem; }
+  .step .n { color: var(--gold); font-family: var(--font-display); font-weight: 600; }
+  .arrow { color: var(--bronze); }
+
+  /* feature cards */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+  .card {
+    background: var(--white); border: 1px solid var(--hairline); border-radius: var(--radius-lg);
+    padding: 1.6rem 1.5rem; transition: transform .2s ease, box-shadow .25s ease, border-color .2s;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 24px 40px -28px rgba(90,68,20,0.5); border-color: #ddd0b3; }
+  .card .kick { font-family: var(--font-display); font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bronze); }
+  .card h3 { font-size: 1.22rem; margin: 0.7rem 0 0.6rem; }
+  .card p { color: var(--warm-gray); font-size: 0.96rem; }
+  .card .mark { width: 30px; height: 3px; background: linear-gradient(90deg, var(--gold), transparent); margin-top: 1.1rem; border-radius: 2px; }
+
+  /* comparison */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--hairline-dark); border-radius: var(--radius-lg); overflow: hidden; }
+  .compare .col { padding: 1.6rem clamp(1.2rem,3vw,2rem); }
+  .compare .old { background: rgba(255,255,255,0.02); }
+  .compare .new { background: linear-gradient(160deg, rgba(194,161,91,0.10), transparent); border-left: 1px solid var(--hairline-dark); }
+  .compare h3 { font-size: 1.05rem; letter-spacing: 0.04em; margin-bottom: 1.1rem; display: flex; align-items: center; gap: 0.6rem; }
+  .compare .old h3 { color: var(--on-dark-dim); }
+  .compare .new h3 { color: var(--champagne); }
+  .compare ul { list-style: none; display: grid; gap: 0.85rem; }
+  .compare li { display: grid; grid-template-columns: auto 1fr; gap: 0.7rem; font-size: 0.96rem; align-items: start; }
+  .compare .old li { color: var(--on-dark-dim); }
+  .compare .mk { font-weight: 700; }
+  .compare .old .mk { color: #8a7a63; }
+  .compare .new .mk { color: var(--gold); }
+
+  /* audience */
+  .aud { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: var(--radius-lg); overflow: hidden; }
+  .aud-cell { background: var(--white); padding: 1.3rem 1.5rem; }
+  .aud-cell .who { font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; }
+  .aud-cell .ans { color: var(--warm-gray); font-size: 0.92rem; margin-top: 0.3rem; }
+
+  /* security strip */
+  .sec-strip { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(1.5rem,4vw,3rem); align-items: center; }
+  .sec-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+  .sec-item { display: flex; gap: 0.7rem; align-items: start; font-size: 0.95rem; }
+  .sec-item .ck { color: var(--gold); flex: none; font-weight: 700; }
+
+  /* faq */
+  .faq { max-width: 780px; margin-inline: auto; }
+  .qa { border-bottom: 1px solid var(--hairline); }
+  .qa button {
+    width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
+    padding: 1.2rem 0; font-family: var(--font-display); font-weight: 500; font-size: 1.08rem; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  }
+  .qa button .ic { color: var(--gold); font-size: 1.4rem; transition: transform .25s; flex: none; }
+  .qa[open] button .ic { transform: rotate(45deg); }
+  .qa .a { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+  .qa[open] .a { max-height: 320px; }
+  .qa .a p { color: var(--warm-gray); padding-bottom: 1.2rem; font-size: 0.98rem; }
+
+  /* closing cta */
+  .cta-final { text-align: center; }
+  .cta-final .card2 {
+    background: radial-gradient(120% 140% at 50% 0%, #2c2418, var(--onyx));
+    border: 1px solid var(--hairline-dark);
+    border-radius: 20px;
+    padding: clamp(2.5rem, 6vw, 4.5rem) var(--gutter);
+    position: relative; overflow: hidden;
+  }
+  .cta-final h2 { font-size: clamp(2rem, 5vw, 3rem); color: #fbf7ee; }
+  .cta-final p { color: var(--on-dark-dim); margin: 1rem auto 2rem; max-width: 44ch; }
+
+  /* footer */
+  footer.site { background: var(--onyx); color: var(--on-dark-dim); padding: 3rem 0 2.5rem; border-top: 1px solid var(--hairline-dark); }
+  .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
+  .foot small { font-size: 0.82rem; }
+  .foot-note { font-size: 0.8rem; color: #7d7361; margin-top: 1.6rem; border-top: 1px solid var(--hairline-dark); padding-top: 1.4rem; }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+
+  @media (max-width: 860px) {
+    .hero-grid, .proof-grid, .cards, .compare, .aud, .sec-strip, .sec-list { grid-template-columns: 1fr; }
+    .hero p.sub { max-width: none; }
+    .compare .new { border-left: 0; border-top: 1px solid var(--hairline-dark); }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="KuyumSmart ana sayfa">
+      <img class="brand-logo" src="assets/brand/ks-logo-brand.png" alt="KuyumSmart" width="2013" height="243" />
+    </a>
+    <nav>
+      <ul class="nav-links" id="navlinks">
+        <li><a href="#ozellikler">Özellikler</a></li>
+        <li><a href="#nasil">Nasıl Çalışır</a></li>
+        <li><a href="#guvenlik">Güvenlik</a></li>
+        <li><a href="#sss">SSS</a></li>
+      </ul>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-ghost" href="#kayit">Giriş yap</a>
+      <a class="btn btn-primary" href="#kayit">30 gün ücretsiz başla</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menü" aria-expanded="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero on-dark">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">Kuyumculuğu anlayan sistem</span>
+        <h1>Kuyumcunuzu baştan sona yönetin — <span class="accent">canlı fiyattan dijital vitrine.</span></h1>
+        <p class="sub">Canlı altın fiyatından otomatik etiketleme, dükkânı kapatmadan RFID sayım, çoklu şube — üstüne AI ürün görseli ve müşteriye açık dijital vitrin. Kurulumsuz, her cihazdan.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#kayit">30 gün ücretsiz başla</a>
+          <a class="btn btn-ghost" href="#ozellikler">Özellikleri gör</a>
+        </div>
+        <div class="trust">
+          <span>Kredi kartsız</span>
+          <span>Dakikalar içinde kurulum</span>
+          <span>Her cihazdan</span>
+        </div>
+      </div>
+
+      <aside class="ticker" aria-label="Canlı piyasa fiyatları (örnek)">
+        <div class="ticker-head">
+          <small>Canlı Kur Panosu</small>
+          <span class="live-dot"><i></i> CANLI</span>
+        </div>
+        <div class="ticker-row"><span class="label">Gram Altın</span><span><span class="val" data-base="6228" data-fmt="try">₺6.228,15</span><span class="chg up">▲</span></span></div>
+        <div class="ticker-row"><span class="label">Ons Altın</span><span><span class="val" data-base="4119" data-fmt="usd">$4.119,48</span><span class="chg up">▲</span></span></div>
+        <div class="ticker-row"><span class="label">USD/TRY</span><span><span class="val" data-base="38.4" data-fmt="rate">38,42</span><span class="chg down">▼</span></span></div>
+        <div class="ticker-row"><span class="label">22 Ayar Altın</span><span><span class="val" data-base="5712" data-fmt="try">₺5.712,16</span><span class="chg up">▲</span></span></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- PROOF: canlı fiyat -->
+  <section class="band-dark on-dark" id="ozellikler">
+    <div class="wrap proof-grid">
+      <div class="proof-copy reveal">
+        <span class="eyebrow">Canlı fiyat</span>
+        <h2>Altın fiyatı değişti. Etiketleriniz zaten güncel.</h2>
+        <p>Her ürün, Harem Altın ve Altınkaynak'tan gelen canlı kura göre otomatik fiyatlanır — ayar, işçilik ve kâr marjıyla, her görüntülemede yeniden hesaplanır. Elle etiket değiştirmek, "acaba yanlış mı yazdım" diye tereddüt etmek yok.</p>
+      </div>
+      <div class="screen reveal" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i><span>kuyumsmart · ürün fiyatı</span></div>
+        <div class="body">
+          <div class="price-card"><span class="t">Bilezik · 22 Ayar<small>14,20 gr · işçilik dahil</small></span><span class="p">₺81.126<em>canlı</em></span></div>
+          <div class="price-card"><span class="t">Kolye · 14 Ayar<small>6,80 gr · işçilik dahil</small></span><span class="p">₺24.964<em>canlı</em></span></div>
+          <div class="price-card"><span class="t">Yüzük · 18 Ayar<small>4,10 gr · işçilik dahil</small></span><span class="p">₺19.363<em>canlı</em></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="band-dark on-dark" id="nasil" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Nasıl çalışır</span>
+        <h2>Fotoğraftan vitrine, tek akışta.</h2>
+      </div>
+      <div class="flow reveal">
+        <div class="flow-row">
+          <span class="tag">Görsel</span>
+          <div class="steps">
+            <span class="step"><span class="n">1</span> Fotoğraf çek</span><span class="arrow">→</span>
+            <span class="step"><span class="n">2</span> AI arka planı temizler</span><span class="arrow">→</span>
+            <span class="step"><span class="n">3</span> Sahne + kanal seç</span><span class="arrow">→</span>
+            <span class="step"><span class="n">4</span> Profesyonel görsel hazır</span>
+          </div>
+        </div>
+        <div class="flow-row">
+          <span class="tag">Fiyat / Vitrin</span>
+          <div class="steps">
+            <span class="step"><span class="n">1</span> Ürün ekle</span><span class="arrow">→</span>
+            <span class="step"><span class="n">2</span> Canlı fiyat hesaplanır</span><span class="arrow">→</span>
+            <span class="step"><span class="n">3</span> QR etiket bas</span><span class="arrow">→</span>
+            <span class="step"><span class="n">4</span> Müşteri güncel fiyatı görür</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURE CARDS -->
+  <section>
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Özellikler</span>
+        <h2>Kuyumcunun günlük işi, tek sistemde.</h2>
+        <p>Her biri bir iddia değil, çözülmüş bir sorun.</p>
+      </div>
+      <div class="cards">
+        <article class="card reveal">
+          <span class="kick">Doğru fiyat, her an</span>
+          <h3>Fiyatı sistem takip eder, siz değil.</h3>
+          <p>Canlı altın/gümüş kuru; ayar, işçilik ve kâr marjıyla birleşip her ürünü otomatik fiyatlar. Kur değişince etiketler kendiliğinden güncel.</p>
+          <div class="mark"></div>
+        </article>
+        <article class="card reveal">
+          <span class="kick">Dakikalar içinde biter</span>
+          <h3>Vitrini turlayın, sayım bitsin.</h3>
+          <p>Zebra RFID okuyucuyla onlarca etiket aynı anda okunur — elle tek tek saymadan, dükkânı kapatmadan. Eksik, fazla ve gram farkı tek raporda.</p>
+          <div class="mark"></div>
+        </article>
+        <article class="card reveal">
+          <span class="kick">Hiçbir satış kaybolmaz</span>
+          <h3>Personel ayrılır, fiyat değişir — kayıt bozulmaz.</h3>
+          <p>Her satış fiyat, para birimi, tarih, personel ve şubeyle kalıcı kaydedilir. Aylar sonra "kim, kaça sattı" tek ekranda.</p>
+          <div class="mark"></div>
+        </article>
+        <article class="card reveal">
+          <span class="kick">Telefonla çek, profesyonel çıksın</span>
+          <h3>Tek fotoğraf, her kanala hazır görsel.</h3>
+          <p>Telefonla çektiğiniz ürünü AI profesyonel sahnelere taşır; arka planı temizler, ürün kimliğini korur. Çekim maliyeti yok.</p>
+          <div class="mark"></div>
+        </article>
+        <article class="card reveal">
+          <span class="kick">Müşteri kendi görsün</span>
+          <h3>Canlı fiyatlı dijital vitrin ve kiosk.</h3>
+          <p>Her ürünün QR'ı müşteriye kendi dilinde, canlı fiyatlı bir sayfa açar; mağazadaki kiosktan ürünü kendi inceler. Bekleme yok.</p>
+          <div class="mark"></div>
+        </article>
+        <article class="card reveal">
+          <span class="kick">Tüm şubeler tek ekranda</span>
+          <h3>Hangi şubede ne var, kim ne sattı?</h3>
+          <p>Sınırsız şube tek hesapta; şubeler arası toplu transfer, birleşik satış ve stok raporu. Her şubeyi ayrı aramak yok.</p>
+          <div class="mark"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARISON -->
+  <section class="band-dark on-dark">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Eski yöntem → KuyumSmart</span>
+        <h2>Kâğıt-kalemden tek dijital sisteme.</h2>
+      </div>
+      <div class="compare reveal">
+        <div class="col old">
+          <h3>Eski yöntem</h3>
+          <ul>
+            <li><span class="mk">✕</span> Dağınık Excel ve kâğıt etiket</li>
+            <li><span class="mk">✕</span> Elle fiyat güncelleme</li>
+            <li><span class="mk">✕</span> Elle, dükkânı kapatarak sayım</li>
+            <li><span class="mk">✕</span> Kayıp satış geçmişi</li>
+            <li><span class="mk">✕</span> Müşteriye tek tek fiyat okuma</li>
+          </ul>
+        </div>
+        <div class="col new">
+          <h3>KuyumSmart</h3>
+          <ul>
+            <li><span class="mk">✓</span> Canlı fiyattan otomatik etiket</li>
+            <li><span class="mk">✓</span> Kur değişince etiket kendiliğinden güncel</li>
+            <li><span class="mk">✓</span> Dükkânı kapatmadan RFID sayım</li>
+            <li><span class="mk">✓</span> Kalıcı, değişmez satış kaydı</li>
+            <li><span class="mk">✓</span> QR vitrin + WhatsApp'tan canlı fiyat</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUDIENCE -->
+  <section>
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Kimin için</span>
+        <h2>Kuyumcunuzun ölçeği ne olursa olsun.</h2>
+      </div>
+      <div class="aud reveal">
+        <div class="aud-cell"><div class="who">Tek mağaza bağımsız kuyumcu</div><div class="ans">Profesyonel sistem, KOBİ dostu fiyat</div></div>
+        <div class="aud-cell"><div class="who">Çok şubeli zincir</div><div class="ans">Birleşik stok ve satış raporu</div></div>
+        <div class="aud-cell"><div class="who">Toptancı / atölye</div><div class="ans">RFID + B2B sabit maliyet fiyatlandırma</div></div>
+        <div class="aud-cell"><div class="who">Butik / tasarımcı kuyumcu</div><div class="ans">AI Studio — tek fotoğraftan kanal bazlı görsel</div></div>
+        <div class="aud-cell"><div class="who">Online satan kuyumcu</div><div class="ans">QR katalog + çok dilli dijital vitrin</div></div>
+        <div class="aud-cell"><div class="who">Sarraf / altıncı</div><div class="ans">Kalıcı satış kaydı + canlı gram fiyatı</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECURITY -->
+  <section class="band-dark on-dark" id="guvenlik">
+    <div class="wrap sec-strip">
+      <div class="reveal">
+        <span class="eyebrow">Güven &amp; güvenlik</span>
+        <h2>Verileriniz sadece size ait.</h2>
+        <p class="section-head" style="margin:0.8rem 0 0">Somut koruma, abartısız taahhüt — yalnızca kanıtlayabildiğimizi söyleriz.</p>
+      </div>
+      <div class="sec-list reveal">
+        <div class="sec-item"><span class="ck">✓</span> Tam veri izolasyonu — başka mağaza göremez</div>
+        <div class="sec-item"><span class="ck">✓</span> SSL/HTTPS şifreleme</div>
+        <div class="sec-item"><span class="ck">✓</span> Hesap başına tek aktif oturum</div>
+        <div class="sec-item"><span class="ck">✓</span> Rol bazlı erişim</div>
+        <div class="sec-item"><span class="ck">✓</span> Düzenli otomatik yedekleme</div>
+        <div class="sec-item"><span class="ck">✓</span> Değişmez satış kaydı</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="sss">
+    <div class="wrap">
+      <div class="section-head reveal" style="text-align:center; margin-inline:auto">
+        <span class="eyebrow" style="justify-content:center">Sık sorulan sorular</span>
+        <h2>Merak edilenler.</h2>
+      </div>
+      <div class="faq reveal">
+        <details class="qa" open><summary hidden></summary>
+          <button type="button" aria-expanded="true">Kurulum gerekiyor mu, hangi cihazlarda çalışır?<span class="ic">+</span></button>
+          <div class="a"><p>Kurulum ya da indirme yok; ayrı bir mobil uygulamaya da gerek yok. Tarayıcıdan açılır; telefon, tablet, dizüstü, masaüstünde çalışır. Sunucu/lisans/ek donanım gerekmez (RFID sayım için yalnızca opsiyonel bir Zebra okuyucu).</p></div>
+        </details>
+        <details class="qa">
+          <button type="button" aria-expanded="false">Ücretsiz deneyebilir miyim, nasıl başlarım?<span class="ic">+</span></button>
+          <div class="a"><p>Evet — 30 gün ücretsiz, kredi kartsız. Kayıt olur, mağazanızı dakikalar içinde kurar, hemen kullanmaya başlarsınız.</p></div>
+        </details>
+        <details class="qa">
+          <button type="button" aria-expanded="false">Ne kadar? Nasıl fiyatlanıyor?<span class="ic">+</span></button>
+          <div class="a"><p>Tek mağaza tek öder; çok şube kullanıcı başı. Kurulum ücreti ve uzun dönem taahhüt yoktur; plan, ödeme ve iptal kendi panelinizdedir.</p></div>
+        </details>
+        <details class="qa">
+          <button type="button" aria-expanded="false">Verilerim güvende mi? Başka mağazalar görebilir mi?<span class="ic">+</span></button>
+          <div class="a"><p>Her işletmenin verisi tam izole edilir — başka mağaza göremez. Bağlantı SSL/HTTPS ile şifreli, erişim rol bazlı, veriler düzenli yedeklenir; verileriniz sadece size aittir.</p></div>
+        </details>
+        <details class="qa">
+          <button type="button" aria-expanded="false">Mevcut Excel'imden veri aktarabilir miyim?<span class="ic">+</span></button>
+          <div class="a"><p>Evet. Mevcut yapınızı inceleyip size özel bir aktarım hazırlar, ürün ve kayıtlarınızı sizin yerinize taşırız — baştan tek tek girmezsiniz.</p></div>
+        </details>
+        <details class="qa">
+          <button type="button" aria-expanded="false">E-fatura kesebilir miyim?<span class="ic">+</span></button>
+          <div class="a"><p>Evet — e-fatura ya da (mükellef değilseniz / son müşteriye) e-arşiv fatura; ikisini de destekler. Satıştan doğrudan, GİB uyumlu akışta; kuyuma özel matrah dahil (KDV sadece işçilikte).</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="cta-final" id="kayit">
+    <div class="wrap">
+      <div class="card2 reveal">
+        <span class="eyebrow light" style="justify-content:center">Başlamaya hazır mısınız?</span>
+        <h2>Görmeden karar vermeyin.</h2>
+        <p>30 gün ücretsiz, kredi kartsız. Kayıt olun, mağazanızı dakikalar içinde kurun, sistemin tamamını deneyin.</p>
+        <a class="btn btn-primary" href="#" style="font-size:1.05rem; padding:1rem 2rem">30 gün ücretsiz başla</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="#top"><img class="brand-logo" src="assets/brand/ks-logo-brand.png" alt="KuyumSmart" width="2013" height="243" style="height:32px" /></a>
+      <div style="display:flex; gap:1.6rem; flex-wrap:wrap; font-size:0.9rem">
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#nasil">Nasıl Çalışır</a>
+        <a href="#guvenlik">Güvenlik</a>
+        <a href="#sss">SSS</a>
+      </div>
+    </div>
+    <p class="foot-note">Kuyumculuğu anlayan bulut tabanlı işletme sistemi — canlı fiyat, RFID sayım, çoklu şube, e-fatura, AI görsel ve dijital vitrin. Her cihazdan, kurulumsuz.</p>
+  </div>
+</footer>
+
+<script>
+  // Mobile nav
+  var toggle = document.getElementById('navToggle');
+  var links = document.getElementById('navlinks');
+  if (toggle) {
+    toggle.addEventListener('click', function () {
+      var open = links.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    links.addEventListener('click', function (e) {
+      if (e.target.tagName === 'A') { links.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+
+  // FAQ accordion (details + animated body; keep one-open optional)
+  document.querySelectorAll('.qa').forEach(function (qa) {
+    var btn = qa.querySelector('button');
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var isOpen = qa.hasAttribute('open');
+      if (isOpen) { qa.removeAttribute('open'); btn.setAttribute('aria-expanded','false'); }
+      else { qa.setAttribute('open',''); btn.setAttribute('aria-expanded','true'); }
+    });
+  });
+
+  // Live ticker — gentle simulated movement (decorative)
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    var fmt = {
+      try: function (v) { return '₺' + v.toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); },
+      usd: function (v) { return '$' + v.toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); },
+      rate: function (v) { return v.toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+    };
+    setInterval(function () {
+      document.querySelectorAll('.val').forEach(function (el) {
+        var base = parseFloat(el.getAttribute('data-base'));
+        var f = el.getAttribute('data-fmt');
+        var jitter = base * (0.9985 + Math.random() * 0.003);
+        var chg = el.parentElement.querySelector('.chg');
+        if (chg) {
+          var up = Math.random() > 0.45;
+          chg.textContent = up ? '▲' : '▼';
+          chg.className = 'chg ' + (up ? 'up' : 'down');
+        }
+        el.textContent = fmt[f](jitter);
+      });
+    }, 2400);
+  }
+
+  // Scroll reveal
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+  }
+</script>
+
+</body>
+</html>

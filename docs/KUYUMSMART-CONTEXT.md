@@ -1,10 +1,8 @@
 # KuyumSmart — Bağlam Dosyası
 
-> **Tek kaynak referans.** Web sitesi, sosyal medya (Instagram, Facebook, vb.), görsel, video ve her türlü içerik üreten AI sistemi bu dosyayı **gerçek** kabul eder. Bu yüzden **platformdan bağımsızdır** — içinde platforma özel yapı/düzen bulunmaz. (Web sitesi sayfa düzeni ayrı dosyada: **`KUYUMSMART-WEB-SITESI.md`**.)
+> **Tek kaynak referans.** İçerik üreten her AI (web, sosyal medya, görsel, video) bu dosyayı gerçek kabul eder; platformdan bağımsızdır — web sayfa düzeni ayrı dosyadadır: **`KUYUMSMART-WEB-SITESI.md`**.
 >
-> **⛔ Altın kural — pazarlama sınırı:** **Özellikler** = bugün canlı, "var" diye pazarlanabilir. **Yakında Gelecek** = henüz canlı değil, asla "var" denmez, yalnızca "yakında" dilinde geçer. Bu ayrım dosyanın dürüstlük garantisidir: olmayan özelliği satan içerik üretme; uydurma metrik, sahte referans, kaynaksız iddia yasaktır.
->
-> **⚙️ Yapı kuralı:** Her özellik yalnızca **Özellikler** bölümünde açıklanır. Sloganlar, SSS, Senaryolar ve Mesaj Rehberi bu özellikleri *kullanır* — yeniden açıklamaz.
+> **⛔ Dürüstlük sınırı:** Yalnızca **Özellikler** bölümündekiler "var" diye pazarlanır; **Yakında Gelecek** için asla "var" denmez. Uydurma metrik, sahte referans, kaynaksız iddia yasaktır.
 
 ---
 
@@ -20,7 +18,7 @@ Kuyumcu sektörü dünyanın birçok yerinde hâlâ en az dijitalleşmiş sektö
 
 - Altın fiyatı dakikada değişiyor — elle güncelleme mümkün değil
 - Ürünler kâğıt etiket veya Word belgesiyle yönetiliyor
-- Vitrin sayımı saatler, bazen iki gün sürüyor; dükkân kapatılıyor
+- Vitrin sayımı elle tek tek yapılıyor; uzun sürüyor, çoğu zaman dükkân kapatılıyor
 - Şubeler arası stok görünürlüğü yok; yönetici her şubeyi ayrı arıyor
 - Kim, ne zaman, neyi, hangi fiyata sattı? Kayıt yok
 - Müşteriye bilgi vermek için personel şart — personel meşgulse müşteri bekliyor
@@ -72,7 +70,7 @@ Sınırsız ürün ve fotoğraf. Her ürün için kategori, mağaza, ölçüm, a
 
 #### RFID ile Hızlı Sayım
 
-Zebra RFID okuyucuyla vitrin turlanır; eskiden iki günü bulan sayım 30 dakikaya iner, dükkânı kapatmak gerekmez. Eksik ve fazla ürünler otomatik karşılaştırılır; toplam stok gramı, bulunan gram ve fark tek raporda.
+Zebra RFID okuyucuyla vitrin turlanır; onlarca etiket aynı anda okunur — elle tek tek saymadan, dükkânı kapatmadan sayım dakikalar içinde biter (süre mağaza boyutuna göre değişir). Eksik ve fazla ürünler otomatik karşılaştırılır; toplam stok gramı, bulunan gram ve fark tek raporda.
 
 #### Etiket Basımı
 
@@ -179,7 +177,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 **Ses — beş sabit kişilik özelliği:**
 - **Sektörü bilen:** ayar, saflık, işçilik, HAS, EPC, ZPL — jargonu bilir, gerektiğinde açıklar.
-- **Doğrudan ve somut:** sayı ve gerçek vaat ("saatler süren iş 30 dakikaya iner"), soyut övgü değil.
+- **Doğrudan ve somut:** gerçek, kanıtlanabilir vaat ("kur değişince etiketler kendiliğinden güncel"), soyut övgü değil.
 - **Güven veren:** "personel ayrılsa da kayıt bozulmaz".
 - **Saygılı ama modernleştirici:** köklü kuyum kültürüne saygılı, dönüşümü zorlamadan teşvik eder.
 - **Abartısız:** net ve iddialı, şişirilmemiş.
@@ -188,7 +186,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 | Böyle | Böyle değil |
 |---|---|
-| Somut, sayısal ("30 dakikaya iner") | Muğlak, süslü ("muhteşem verim") |
+| Somut, kanıtlanabilir ("kur değişince etiket güncel") | Muğlak, süslü ("muhteşem verim") |
 | Güven veren ("kayıt bozulmaz") | Böbürlenen ("sektör lideri") |
 | Sektör diliyle (ayar, HAS, işçilik) | Teknik/SaaS jargonuyla (API, multi-tenant) |
 | Sıcak, esnafın diliyle | Soğuk kurumsal ya da laubali |
@@ -196,46 +194,22 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 **Ses konumu (dört eksen):** Resmî↔Samimi: samimiye yakın ("siz" diliyle sıcak) · Ciddi↔Esprili: ciddiye yakın · Saygılı↔Laubali: net saygılı · Ölçülü↔Coşkulu: ölçülü (kanıt ikna eder, coşku değil).
 
-**Ton yüzeye göre esner:** reklam başlığı → en kısa, en iddialı ("İki günlük sayım, 30 dakika"); özellik anlatımı → açıklayıcı, fayda odaklı; sosyal medya → sıcak, tek fikir tek cümle.
+**Ton yüzeye göre esner:** reklam başlığı → en kısa, en iddialı ("Kur değişti, etiketleriniz zaten güncel"); özellik anlatımı → açıklayıcı, fayda odaklı; sosyal medya → sıcak, tek fikir tek cümle.
 
 **Yazım ilkeleri:**
 - **Sıfat değil, kanıt:** öznel sıfat ("modern/hızlı/kolay/güvenli") tek başına boştur — herkes yazar, okur "sen söylüyorsun" der. Ya kanıtla değiştir ("daha hızlı" değil "ürünü 10 saniyede ekle") ya da göster (ekran görüntüsü "modern" kelimesinden inandırıcıdır). Testi: cümleyi bir restoran POS'u da aynen kullanabiliyorsa jeneriktir. (NN/g: öznel dili atmak kullanılabilirliği +%27.)
 - **Etken çatı:** "Sistem fiyatı günceller" — fâili göster.
 - **Olumlu dil:** "Dükkânı kapatmanıza gerek yok".
 
-**Kullanılmayacak (anti-ton):** "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey" / "Geleceğin platformu" / "Benzersiz fırsat" / kaynaksız iddia ("%X büyüme", "sertifikalı").
+**Kullanılmayacak (anti-ton):** "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey" / "Geleceğin platformu" / "Benzersiz fırsat" / kaynaksız iddia ve uydurma sayı/süre ("%X büyüme", "2 günlük iş 30 dakikada", "sertifikalı").
 
 ---
 
 ## Görsel Kimlik
 
-> Görsel ve video üreten her AI bu bölümü referans alır. **North-star: güven veren kurumsallık** — lüks ama abartısız.
-
-**Logo:**
-- **Simge:** altın folyo dokulu, 12 dilimli geometrik değerli-taş / pinwheel formu (elmas kesimi). Marka boyunca tekrar eden motif: favicon, uygulama ikonu, yükleme durumu, bölüm ayracı, bullet.
-- **Kelime-logo:** "KUYUMSMART" — geometrik, yuvarlak-uçlu, monoline, tümü büyük harf, antika altın.
-- **Kullanım:** simge tek başına (küçük alan) ya da simge + kelime-logo yatay kilit. Koyu zeminde altın parlar (tercih edilen).
-
-**Renk paleti** — 60-30-10 kuralı: ~%60 nötr, ~%30 koyu/ikincil, ~%10 altın vurgu. Altın her yerde değil, vurgudadır; kısıtlama "flashy"yi "kurumsal"a çevirir.
-
-| Renk | Hex | Kullanım |
-|---|---|---|
-| **Marka Altın** (antika) | `#C2A15B` | Logo, birincil vurgu, CTA, önemli highlight |
-| Şampanya | `#E3CD92` | Gradyan üst tonu, hover, ışıltı |
-| Bronz | `#8A6D34` | Gradyan alt tonu, altın üstü metin, gölge |
-| **Onyx** (sıcak siyah) | `#161310` | Birincil koyu zemin, birincil metin |
-| Antrasit | `#26221C` | Koyu kart/panel |
-| **Fildişi** (krem) | `#F7F4EC` | Birincil açık zemin (premium sıcaklık) |
-| Beyaz | `#FFFFFF` | Kart, açık yüzey |
-| Sıcak Gri | `#6E6659` | İkincil metin |
-| Hairline (açık/koyu) | `#E7E1D5` / `#3A342B` | İnce ayraç, kenarlık |
-| Başarı/Uyarı/Hata | `#3F7D5A` / `#C08A2E` / `#B3453B` | İşlevsel — doygun değil |
-
-**Tipografi:** başlık **Sora** (geometrik, kendinden emin — logonun diline uyar), gövde **Inter** (nötr, yüksek okunurluk, fintech güven fontu). İkisi de ücretsiz (Google Fonts), tam Türkçe glyph. Serif bilinçli yok — premium his altın + boşluk + hizadan gelir.
-
-**Görsel stil — modern lüks + kurumsal netlik:** koyu, ferah, kısıtlı (hero'lar onyx üstünde altın vurgu; bol boşluk) · kanıt > dekor (gerçek ürün makro + gerçek uygulama ekranı) · ince altın doku az (hairline ayraç, CTA gradyanı) · sakin mikro-hareket (fade/slide, simgede hafif ışıltı — asla zıpzıp). Serbest malzeme: stok, 3D, illustration, AI, animation. **Kaçın:** neon, doygun sarı-altın, kalabalık kolaj, klişe stok, aşırı efekt.
-
-**Neden bu yön:** doygun sarı ucuz durur, antika altın sofistike (logo zaten böyle); koyu onyx çapa ciddiyet ve kurumsal ağırlık verir, altını vurgu yapar; krem + boşluk premium sıcaklık; nötr modern sans distinctive logoyla yarışmaz. Hepsi: **güven veren kurumsallık.**
+> Marka görsel kimliği ve tasarım sistemi tek kaynak dosyada: **`KUYUMSMART-BRAND-KIT.md`** — logo, renk paleti (hex), tipografi, boşluk, token, görsel stil kuralları. Görsel/video üreten AI oradan referans alır.
+>
+> **Öz:** North-star **güven veren kurumsallık** (premium, lüks ama abartısız). Palet **Onyx + Antika Altın + Fildişi**; tipografi **Playfair Display** (başlık) + **Inter** (gövde).
 
 ---
 
@@ -247,7 +221,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 **Canlı fiyat:** "Doğru fiyat, her an." · "Altın fiyatı değişti. Etiketleriniz zaten güncel." · "Fiyatı siz değil, sistem takip eder." · "Bugün altın kaç? Cevabı duvardaki ekranda — canlı, ayar ayar."
 
-**RFID sayım:** "İki günlük sayım, 30 dakika. Dükkânı kapatmadan." · "Vitrini turla, sayım bitsin." · "Elle sayımın hata payı yok — sistem eksiği fazlayı kendi bulur." · "O kadar hızlı ki her gün yapabilirsiniz — stok her sabah doğru."
+**RFID sayım:** "Vitrini turla, sayım bitsin — dükkânı kapatmadan." · "Elle sayımın hata payı yok — sistem eksiği fazlayı kendi bulur." · "O kadar hızlı ki her gün yapabilirsiniz — stok her sabah doğru."
 
 **Satış kaydı / güven:** "Personel ayrılır, altın fiyatı değişir — kayıt bozulmaz." · "Kim, ne zaman, kaça sattı? Hepsi kayıtta." · "Her satış, her gram, her kuruş kayıt altında."
 
@@ -296,7 +270,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 **6 şubeli zincir:** Yönetici A şubesinden B şubesine 20 ürünü toplu transfer eder. Raporlar tüm şubelerin satışını birleştirir; hangi şubenin hangi personeli ne zaman kaça sattı tek ekranda görülür.
 
-**Çeyrek dönemlik RFID sayım:** Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik ürünler ve ağırlık farkları anında raporlanır; 2 günlük iş 30 dakikaya iner.
+**Çeyrek dönemlik RFID sayım:** Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik ürünler ve ağırlık farkları anında raporlanır; ürünler elle tek tek geçilmeden, dükkân kapatılmadan tamamlanır.
 
 **AI Studio ile içerik:** Butik yeni koleksiyonunu Instagram'a hazırlıyor. Kolyeyi seçer, "Hediye Kutusu" sahnesini ve Instagram Feed kanalını seçer; sistem arka planı temizler, 4 varyasyon üretir. Beğenileni ürün galerisine bağlar; aynı tarzı yeni ürüne "bu tarzda üret" ile saniyeler içinde uygular.
 
@@ -306,7 +280,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 > İlkeler (uzman kaynaklardan): önce okurun derdi, sonra biz (reader-first); misyon/vizyon başlıkla değil anlatıya gömülü; güveni rakamla değil sektör uzmanlığıyla kur; boyut/yaş (genç/küçük/yeni) narrative'de açılmaz. Uydurma metrik yok.
 
-KuyumSmart, kuyumcunun her gün yaşadığı sürtünmeyi — elle fiyat güncelleme, günler süren sayım, kâğıt kayıt, pahalı fotoğraf — yakından görüp "bunu modern bir sisteme taşıyalım" diyen bir ekibin işi. Kuyum operasyonunu ve yazılımı birlikte biliyoruz; o yüzden jenerik bir programı kuyuma uyarlamıyor, sistemi baştan kuyumcunun gerçek işleyişine göre kuruyoruz.
+KuyumSmart, kuyumcunun her gün yaşadığı sürtünmeyi — elle fiyat güncelleme, elle tek tek sayım, kâğıt kayıt, pahalı fotoğraf — yakından görüp "bunu modern bir sisteme taşıyalım" diyen bir ekibin işi. Kuyum operasyonunu ve yazılımı birlikte biliyoruz; o yüzden jenerik bir programı kuyuma uyarlamıyor, sistemi baştan kuyumcunun gerçek işleyişine göre kuruyoruz.
 
 Amacımız net: kuyumcunun günlük yükünü hafifletmek, ürününü en iyi şekilde gösterip müşteriye ulaştırmak — kâğıt-kalemden modern bir dijital vitrine. Kuyumcuyu anlayan, kullandıkça sizinle gelişen bir sistem kuruyoruz; en iyi anlatım ise denemektir.
 
@@ -388,5 +362,5 @@ Doğrudan, kişisel destek — çağrı merkezi ya da bilet kuyruğu değil; sis
 
 ---
 
-_KuyumSmart canlı içerik bağlam belgesidir; yeni özellik ve pazar değişimiyle güncel tutulur. Web sitesi düzeni: `KUYUMSMART-WEB-SITESI.md`._  
+_KuyumSmart canlı içerik bağlam belgesidir; yeni özellik ve pazar değişimiyle güncel tutulur. Görsel kimlik/tasarım: `KUYUMSMART-BRAND-KIT.md` · web sitesi düzeni: `KUYUMSMART-WEB-SITESI.md`._  
 _Son güncelleme: Temmuz 2026_
