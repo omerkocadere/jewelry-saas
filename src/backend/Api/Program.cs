@@ -48,7 +48,7 @@ builder.Services.AddExceptionHandling();
 builder.Services.AddOpenTelemetryObservability(builder.Configuration, builder.Environment, serviceInstanceId);
 builder.Services.AddSecurity();
 builder.Services.AddOpenApiWithSecurity();
-builder.Services.AddCorsPolicy();
+builder.Services.AddCorsPolicy(builder.Environment, builder.Configuration);
 builder.Services.AddHealthCheckServices();
 
 var app = builder.Build();
@@ -77,6 +77,10 @@ app.UseProxyHeaders();
 // Must precede UseHttpsRedirection, UseStaticFiles, and UseSecurity.
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
+
+// 3b. Security response headers (nosniff / anti-clickjacking / referrer) — placed before
+// static files so wwwroot SPA assets are covered too. HSTS is emitted separately above.
+app.UseSecurityHeaders();
 
 // 4. Swagger/OpenAPI (development only — gated inside UseOpenApiWithSecurity)
 app.UseOpenApiWithSecurity();

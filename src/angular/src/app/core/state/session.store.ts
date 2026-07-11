@@ -106,6 +106,18 @@ export class SessionStore {
   readonly storeId = computed(() => (this.#user()?.['storeId'] as number | null) ?? null);
 
   /**
+   * Modules enabled by the tenant's plan (e.g. 'Rfid', 'AiStudio') — mirrors the backend's
+   * ModuleGateBehaviour truth, so menu gating can never disagree with command gating.
+   * Empty for SuperAdmin (no tenant) and tenants without a plan.
+   */
+  readonly enabledModules = computed(() => this.#user()?.enabledModules ?? []);
+
+  /** Whether the tenant's plan includes the given module. Backend enforces regardless — this is UX gating only. */
+  hasModule(module: 'Core' | 'Rfid' | 'Ecommerce' | 'EInvoice' | 'Accounting' | 'AiStudio'): boolean {
+    return this.enabledModules().includes(module);
+  }
+
+  /**
    * True when the current session is an impersonation (SuperAdmin acting as this user).
    * Derived directly from the backend profile — no client-side state management needed.
    */

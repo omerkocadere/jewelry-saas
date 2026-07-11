@@ -79,7 +79,12 @@ public sealed class TemplateSceneComposer : ISceneComposer
     /// </summary>
     private static RenderRecipe ResolveRecipe(SceneBrief brief, int jobSeed, int index, string? direction)
     {
-        var placements = JewelryRenderRules.PlacementsFor(brief.JewelryType);
+        // A tile whose placement IS the scene (Levitation = floating, Still Water = a dry stage) owns its
+        // placements outright — the type pool's "lying flat on the surface" would contradict the scene sentence.
+        var placements =
+            brief.Scene.PlacementPool.Count > 0
+                ? brief.Scene.PlacementPool
+                : JewelryRenderRules.PlacementsFor(brief.JewelryType);
 
         if (brief.Reproduce is { } source)
             return source with { UserDirection = direction ?? source.UserDirection };
@@ -125,13 +130,17 @@ public sealed class TemplateSceneComposer : ISceneComposer
         sb.Append(' ').Append(JewelryRenderRules.IdentityLock(type));
 
         // 3. Placement + scale reality: contact shadow (4/22) + true real-world size (FormaNova: scale = 27%).
+        //    The shadow clause is adjective-free — its CHARACTER (soft vs crisp) belongs to the light clause
+        //    alone, so a HardShadow draw never fights a hardcoded "soft". Scene-owned placements (Levitation,
+        //    Still Water) skip it entirely: their cards carry their own grounding language, and "resting with a
+        //    contact shadow" would contradict a floating piece.
         sb.Append(" Place ")
             .Append(JewelryRenderRules.Pronoun(type))
             .Append(' ')
-            .Append(recipe.Placement)
-            .Append(", resting naturally with a soft contact shadow, at ")
-            .Append(JewelryRenderRules.Possessive(type))
-            .Append(" true real-world size.");
+            .Append(recipe.Placement);
+        if (brief.Scene.PlacementPool.Count == 0)
+            sb.Append(", grounded by a natural contact shadow");
+        sb.Append(", at ").Append(JewelryRenderRules.Possessive(type)).Append(" true real-world size.");
 
         // 4. Light mood (recipe-pinned clause) + the role's purpose-built composition (vertical channels keep
         //    top space clean).

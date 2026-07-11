@@ -44,6 +44,16 @@
         <i [class]="item.icon + ' text-lg shrink-0'"></i>
         <span class="font-medium text-sm flex-1">{{ item.label }}</span>
       </div>
+    } @else if (item.locked) {
+      <div
+        class="flex items-center gap-3 p-3 rounded-lg text-surface-700 transition-colors shrink-0 cursor-pointer opacity-50"
+        [pTooltip]="t('nav.moduleLocked')"
+        tooltipPosition="right"
+      >
+        <i [class]="item.icon + ' text-lg shrink-0'"></i>
+        <span class="font-medium text-sm flex-1">{{ item.label }}</span>
+        <i class="pi pi-lock text-xs shrink-0"></i>
+      </div>
     } @else {
       <a
         pRipple

@@ -1,9 +1,11 @@
 using Amazon.S3;
+using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
 using KuyumSmart.Infrastructure.Services.Products;
 using KuyumSmart.Infrastructure.Services.QRCode;
+using KuyumSmart.Infrastructure.Services.Security;
 using KuyumSmart.Infrastructure.Services.ShortCode;
 using KuyumSmart.Infrastructure.Services.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +47,12 @@ internal static class InfrastructureServicesExtensions
 
         // ZPL label renderer for Zebra RFID printers — stateless, only depends on IOptions<LabelOptions>.
         services.AddSingleton<IZplLabelRenderer, ZplLabelRenderer>();
+
+        // Cloudflare Turnstile verification — typed HttpClient with a short timeout so a slow siteverify
+        // can't stall a registration; the verifier fails closed on timeout. See TurnstileVerifier.
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(client =>
+            client.Timeout = TimeSpan.FromSeconds(10)
+        );
 
         return services;
     }

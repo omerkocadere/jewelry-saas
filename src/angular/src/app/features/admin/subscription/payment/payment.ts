@@ -82,7 +82,7 @@ export class SubscriptionPayment {
 
     const statusDisplay = getSubscriptionStatusDisplay(this.t, sub.currentStatus);
     const planDisplay = getPlanDisplay(this.t, sub.plan);
-    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysUntilExpiry);
+    const daysUntilExpiryDisplay = getDaysUntilExpiryDisplay(this.t, sub.daysRemaining);
 
     return {
       status: {

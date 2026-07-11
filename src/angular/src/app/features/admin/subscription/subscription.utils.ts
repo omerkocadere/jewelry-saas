@@ -147,14 +147,10 @@ export function getDaysUntilExpiryDisplay(
     return { label: '', severity: 'success' };
   }
 
-  let label: string;
-  if (days > 0) {
-    label = t('subscription.days.remaining', { days });
-  } else if (days === 0) {
-    label = t('subscription.days.expiresToday');
-  } else {
-    label = t('subscription.days.expired', { days: Math.abs(days) });
-  }
+  // No "expired" case: both callers pass the snapshot's daysRemaining, which is always >= 0 (or null,
+  // handled above) — so a non-positive value just means the current status ends today.
+  const label =
+    days > 0 ? t('subscription.days.remaining', { days }) : t('subscription.days.expiresToday');
 
   // Severity logic from TenantSubscription.getDaysSeverity
   let severity: PrimeNGTagSeverity;

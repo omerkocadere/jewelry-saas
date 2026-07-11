@@ -149,14 +149,14 @@ Secrets live in **`src/backend/.env`** (loaded by DotNetEnv at startup, git-igno
 
 ## API Layer
 
-Endpoint groups inherit `EndpointGroupBase` in `Api/Endpoints/`; class name → URL prefix (`Products` → `api/products`, override `GroupName` to differ). Implement `Map(RouteGroupBuilder)`. Use **named static methods, not lambdas** (required for OpenAPI operation names). `MapEndpoints()` auto-discovers all groups.
+Endpoint groups implement the `IEndpointGroup` interface (`Api/Common/IEndpointGroup.cs`) in `Api/Endpoints/`; class name → URL prefix (`Products` → `/api/Products`). Override the `static virtual string? RoutePrefix` to differ, including nested paths (`/api/TodoLists/{todoListId}/TodoItems`). Implement `static void Map(RouteGroupBuilder)`. Use **named static methods, not lambdas** (required for OpenAPI operation names). `MapEndpoints()` auto-discovers all groups.
 
 ```csharp
-public class Products : EndpointGroupBase
+public class Products : IEndpointGroup
 {
-    public override void Map(RouteGroupBuilder group) => group.MapGet(GetProduct, "{id}");
-    static async Task<IResult> GetProduct(int id, IMediator mediator) =>
-        (await mediator.Send(new GetProductQuery(id))).Match(Results.Ok, CustomResults.Problem);
+    public static void Map(RouteGroupBuilder groupBuilder) => groupBuilder.MapGet(GetProduct, "{id}");
+    static async Task<IResult> GetProduct(int id, ISender sender) =>
+        (await sender.Send(new GetProductQuery(id))).Match(Results.Ok, CustomResults.Problem);
 }
 ```
 

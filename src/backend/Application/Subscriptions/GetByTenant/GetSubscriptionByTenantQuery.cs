@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
@@ -88,13 +87,10 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Security: Only SuperAdmin can see full period history
         var periodsDto = currentUser.IsSuperAdmin ? subscription.Periods.Adapt<List<SubscriptionPeriodDto>>() : [];
 
-        // Days until expiry based on latest paid/trial period (null for Inactive/Suspended)
+        // Paid-through date = end of the latest paid/valid period (null for Inactive/Suspended). Kept as
+        // an absolute date for the fair-billing preview; the day countdown comes from the snapshot below.
         var latestValidPeriod = snapshot.Status is SubscriptionStatus.Active or SubscriptionStatus.Overdue
             ? subscription.GetLatestValidPeriod()
-            : null;
-
-        var daysUntilExpiry = latestValidPeriod is not null
-            ? (int?)(latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber)
             : null;
         var paidUntilDate = latestValidPeriod?.PeriodEnd;
 
@@ -130,7 +126,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 Payments = paymentsDto,
                 CurrentStatus = snapshot.Status,
                 AccessLevel = snapshot.AccessLevel,
-                DaysUntilExpiry = daysUntilExpiry,
+                DaysRemaining = snapshot.DaysRemaining,
                 PaidUntilDate = paidUntilDate,
                 CurrentPeriod = currentPeriodDto,
                 Usage = usageDto,

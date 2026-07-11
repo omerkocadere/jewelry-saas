@@ -26,8 +26,11 @@ public sealed record SubscriptionDetailDto
     public required SubscriptionStatus CurrentStatus { get; init; }
     public required AccessLevel AccessLevel { get; init; }
 
+    /// <summary>Days until the current status changes — paid period end (Active), grace end (Overdue),
+    /// or suspension end (Suspended); null when Inactive. Same snapshot value the tenant list and the
+    /// global banner show, so all three stay consistent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? DaysUntilExpiry { get; init; }
+    public int? DaysRemaining { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? PaidUntilDate { get; init; }

@@ -99,6 +99,9 @@
       </div>
     }
 
+    <!-- Bot check (Cloudflare Turnstile) — submit stays disabled until it resolves a token -->
+    <app-turnstile (resolved)="turnstileToken.set($event)" />
+
     <!-- Submit Button -->
     <p-button
       type="submit"
@@ -106,7 +109,7 @@
       [loading]="loading()"
       styleClass="w-full"
       icon="pi pi-user-plus"
-      [disabled]="loading()"
+      [disabled]="loading() || !turnstileToken()"
     />
 
     <!-- Divider -->

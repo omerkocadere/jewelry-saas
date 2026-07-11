@@ -2,37 +2,30 @@ using KuyumSmart.Domain.AiStudio.Studio;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Rendering;
 
-/// <summary>The scene-tile fields the composer needs, lifted off the <c>SceneFamily</c> entity so the composer
-/// (Application/Infrastructure) does not depend on entity loading. Built by the runner. The pools are the
-/// tile's per-scene variety sources (playbook §5.6): the composer draws a different prop/palette combination
-/// per variation, which is what makes a tile a scene FAMILY rather than one frozen scene. <c>LightModes</c> is
-/// the tile's compatible light moods in recommendation order — the composer draws one per variation like any
-/// other card (the 4th box); the user is never asked for light (catalog v2).</summary>
+/// <summary>The scene-tile fields the composer needs, copied off the <c>SceneFamily</c> entity by the runner.
+/// The composer draws one prop, palette and light per variation from the pools (playbook §5.6).
+/// <c>PlacementPool</c> is usually empty (jewelry-type placements apply); tiles like Levitation and Still Water
+/// carry their own placements here, which replace the type pool.</summary>
 public sealed record SceneFamilyBrief(
     string Key,
     string SceneSentence,
     IReadOnlyList<string> PropPool,
     IReadOnlyList<string> PalettePool,
     string Avoid,
-    IReadOnlyList<LightMode> LightModes
+    IReadOnlyList<LightMode> LightModes,
+    IReadOnlyList<string> PlacementPool
 );
 
 /// <summary>
-/// Everything the composer needs to produce a variation set (SceneBrief v2 — playbook §5.1). Channel→model/size
-/// is resolved by the runner and is NOT part of the brief — the composer only shapes prompts/roles/recipes.
-/// Channel is still passed so the composer can rank Auto roles and bias composition (e.g. 9:16 Story).
+/// Everything the composer needs to build a variation set (playbook §5.1). Model and output size are the
+/// runner's job, not part of the brief; Channel is passed only to rank roles and bias composition.
 /// </summary>
-/// <param name="JobId">Seeds the recipe draws per job (<c>StableSeed(sceneKey + jobId)</c>) — two jobs on the
-/// same tile draw DIFFERENT scene combinations. The old preset-key-only seed locked every job (every tenant,
-/// forever) to the same draws; this parameter is that fix.</param>
-/// <param name="JewelryType">Drives type-aware placement and the type-specific identity lock (playbook §5.2);
-/// Unknown composes type-neutral.</param>
-/// <param name="PinnedRole">Non-null pins every variation to one composition role; null spreads the
-/// channel-ranked role order across the set.</param>
-/// <param name="Mode">Explore draws a different concrete scene per variation; Consistent draws once and holds it.</param>
-/// <param name="Reproduce">When set ("generate in the style of this image"), the composer pins this recipe's
-/// dimensions — placement, lighting, palette, props and the stored user direction — instead of sampling fresh
-/// ones. The role still varies across variations for useful diversity. Null for a normal render.</param>
+/// <param name="JobId">Seeds the recipe draws — two jobs on the same tile draw different combinations.</param>
+/// <param name="JewelryType">Drives type-aware placement and the identity lock; Unknown is type-neutral.</param>
+/// <param name="PinnedRole">Non-null pins every variation to one role; null spreads the channel's role order.</param>
+/// <param name="Mode">Explore draws a new combination per variation; Consistent draws once and holds it.</param>
+/// <param name="Reproduce">"Generate in this style": pins the source recipe instead of drawing fresh.
+/// Roles still vary. Null for a normal render.</param>
 public sealed record SceneBrief(
     int JobId,
     SceneFamilyBrief Scene,

@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Subscriptions;
+
 namespace KuyumSmart.Application.Users.Common;
 
 public sealed record UserProfileDto
@@ -38,4 +40,12 @@ public sealed record UserProfileDto
     /// Null for TenantAdmin and SuperAdmin.
     /// </summary>
     public int? StoreId { get; init; }
+
+    /// <summary>
+    /// Modules enabled by the tenant's plan, decomposed from the <see cref="TenantModules"/> flags into
+    /// individual values (a flags combination has no clean NSwag representation). Sourced from the same
+    /// cached snapshot <c>ModuleGateBehaviour</c> enforces against, so the frontend menu can never
+    /// disagree with the backend gate. Empty for SuperAdmin (no tenant) and tenants without a plan.
+    /// </summary>
+    public IReadOnlyList<TenantModules> EnabledModules { get; init; } = [];
 }

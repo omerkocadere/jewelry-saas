@@ -1,6 +1,7 @@
 using System.Text.Json;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.InventoryStocks.JoinQrScan;
 
@@ -10,7 +11,10 @@ namespace KuyumSmart.Application.InventoryStocks.JoinQrScan;
 /// </summary>
 /// <remarks>No <c>ICacheInvalidating</c>: joining a live scan session changes no cached read (scan reads are
 /// uncached, live).</remarks>
-public sealed record JoinQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped;
+public sealed record JoinQrScanCommand(int InventoryStockId) : ICommand, ITenantScoped, IRequiresModule
+{
+    TenantModules IRequiresModule.RequiredModule => TenantModules.Rfid;
+}
 
 internal sealed class JoinQrScanCommandHandler(
     IApplicationDbContext dbContext,

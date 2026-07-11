@@ -13,6 +13,8 @@ export interface NavMenuItem {
   key?: string;
   /** When true the item is rendered as non-clickable with a "coming soon" badge. */
   disabled?: boolean;
+  /** When true the module is not in the tenant's plan: rendered non-clickable with a lock icon (upsell cue). */
+  locked?: boolean;
   /** Optional notification count rendered as a right-aligned badge (omitted when falsy). */
   badgeCount?: number;
 }
@@ -80,7 +82,9 @@ export function getMenuItems(
     });
   }
 
-  // Inventory is restricted to TenantAdmin and StockOfficer
+  // Inventory is restricted to TenantAdmin and StockOfficer.
+  // Module-gated items render locked (non-clickable, lock icon) when the plan lacks the module —
+  // mirrors the backend ModuleGateBehaviour so users never click into a "module not enabled" error.
   if (session.canManageStore()) {
     items.push(
       {
@@ -88,12 +92,14 @@ export function getMenuItems(
         icon: 'pi pi-wifi',
         description: t('nav.desc.inventory'),
         routerLink: '/inventory',
+        locked: !session.hasModule('Rfid'),
       },
       {
         label: t('nav.aiStudio'),
         icon: 'pi pi-sparkles',
         description: t('nav.desc.aiStudio'),
         routerLink: '/ai-studio',
+        locked: !session.hasModule('AiStudio'),
       },
 
       {

@@ -18,6 +18,8 @@ public sealed class SceneContentValidator : AbstractValidator<SceneContent>
         RuleForEach(x => x.PropPool).NotEmpty().MaximumLength(300);
         RuleFor(x => x.PalettePool).NotEmpty();
         RuleForEach(x => x.PalettePool).NotEmpty().MaximumLength(300);
+        // PlacementPool is the one OPTIONAL pool (empty = type-default placements) — only its entries are bounded.
+        RuleForEach(x => x.PlacementPool).NotEmpty().MaximumLength(300);
 
         RuleForEach(x => x.RecommendedChannels).IsInEnum();
         RuleFor(x => x.CompatibleLightModes).NotEmpty();

@@ -13,4 +13,10 @@ export interface Environment {
    * Omit in dev (direct S3) to skip preconnect.
    */
   cdnUrl?: string;
+  /**
+   * Cloudflare Turnstile site key (public) for the registration bot-check widget. Dev uses Cloudflare's
+   * always-pass test key; production must set the real site key from the Turnstile dashboard. Empty in
+   * prod means the widget won't render and the backend rejects sign-ups (fail-safe).
+   */
+  turnstileSiteKey: string;
 }

@@ -1,4 +1,5 @@
 ﻿{
+  "RateLimit.TooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
   "Product.AccessWarning.Draft": "Das Produkt befindet sich im Entwurfsstatus und ist nicht öffentlich zugänglich.",
   "Product.AccessWarning.NotPublic": "Das Produkt ist nicht als öffentlich markiert.",
   "Product.AccessWarning.TenantDisabled": "Das Geschäft erlaubt keine öffentlichen Produkte.",
@@ -27,6 +28,7 @@
   "Product.Label.ShortCodeMissing": "Produkt mit ID {0} hat keinen Kurzcode und kann nicht gedruckt werden.",
 
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
+  "User.Register.CaptchaFailed": "Die Verifizierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "User.Auth.Unauthorized": "Benutzer ist nicht authentifiziert oder die Sitzung ist ungültig.",
   "User.Auth.Forbidden": "Sie haben keine Berechtigung, auf diese Ressource zuzugreifen.",
   "User.Auth.InvalidCredentials": "Ungültige E-Mail-Adresse oder Passwort.",
@@ -64,6 +66,7 @@
   "Subscription.Cancel.AlreadyCancelled": "Abonnement wurde bereits gekündigt.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Abonnement ist nicht zur Kündigung vorgemerkt. Nur Abonnements, die zum Periodenende kündigen, können die Kündigung rückgängig machen.",
   "Subscription.Payment.DuplicateReference": "Eine Zahlung mit dieser Transaktionsreferenz existiert bereits. Die gleiche Belegnummer kann nicht erneut verwendet werden.",
+  "Subscription.Payment.Duplicate": "Eine identische Zahlung wurde gerade erfasst. Wenn dies eine separate Zahlung ist, fügen Sie eine Transaktionsreferenz hinzu, um sie zu unterscheiden.",
   "Credit.Consume.InsufficientBalance": "Unzureichendes Guthaben. Angefordert {0}, verfügbar {1}.",
   "Credit.Consume.Concurrency": "Das Guthaben wurde gleichzeitig geändert und der Vorgang konnte nicht abgeschlossen werden. Bitte erneut versuchen.",
   "Credit.Purchase.PackageNotFound": "Kreditpaket mit der ID {0} wurde nicht gefunden.",
@@ -229,6 +232,8 @@
   "Validation.Enum.Invalid": "Ein gültiger Wert muss ausgewählt werden.",
   "Validation.ProductIds.Duplicate": "Doppelte Produkt-IDs sind nicht erlaubt.",
   "Validation.Product.Images.TotalMaxCount": "Gesamtbildanzahl (bestehend + neu) darf {0} nicht überschreiten.",
+  "Validation.Product.Images.DeleteAllWithNew": "Neue Bilder können nicht hochgeladen werden, während alle Bilder gelöscht werden.",
+  "Validation.Product.Images.NewImagesUnordered": "Jedes hochgeladene neue Bild muss in der Bildreihenfolge referenziert werden.",
 
   "Identity.DuplicateEmail": "Die E-Mail-Adresse '{0}' wird bereits verwendet.",
   "Identity.DuplicateUserName": "Der Benutzername '{0}' wird bereits verwendet.",
@@ -285,6 +290,8 @@
   "Product.Label.EpcTenantIdOverflow": "Die Mandanten-ID überschreitet das EPC-Kodierungslimit. Bitte kontaktieren Sie den Support.",
 
   "InventoryStock.Get.NotFound": "Inventur-Sitzung mit ID {0} wurde nicht gefunden.",
+
+  "InventoryStock.Rfid.ModuleNotEnabled": "Die Inventur (RFID) ist für den Abonnementplan dieses Mandanten nicht aktiviert.",
 
   "InventoryStock.Scan.ProductCodeNotFound": "Kein Produkt mit diesem Code wurde in diesem Geschäft gefunden.",
 

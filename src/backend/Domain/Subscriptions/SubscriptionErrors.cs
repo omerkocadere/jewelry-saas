@@ -36,6 +36,11 @@ public static class SubscriptionErrors
         "A payment with this transaction reference already exists."
     );
 
+    public static readonly Error DuplicatePayment = Error.Conflict(
+        "Subscription.Payment.Duplicate",
+        "An identical payment was just recorded. If this is a separate payment, add a transaction reference to distinguish it."
+    );
+
     public static readonly Error NoPeriodToSupplement = Error.Validation(
         "Subscription.Payment.NoPeriodToSupplement",
         "No existing billing period found to attach a supplementary payment to."

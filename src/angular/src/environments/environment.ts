@@ -11,4 +11,6 @@ export const environment: Environment = {
   // is silenced. Only a dev who explicitly removes the backend CloudFront section (S3 fallback) won't
   // hit this host — a harmless unused preconnect in that case.
   cdnUrl: 'https://d3imt6smofqsnj.cloudfront.net',
+  // Cloudflare's official Turnstile test site key — always passes, dev-only. Never use in production.
+  turnstileSiteKey: '1x00000000000000000000AA',
 };

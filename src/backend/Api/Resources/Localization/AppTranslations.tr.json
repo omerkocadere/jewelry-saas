@@ -1,4 +1,5 @@
 ﻿{
+  "RateLimit.TooManyRequests": "Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.",
   "Product.AccessWarning.Draft": "Ürün Taslak durumunda ve herkese açık erişime kapalı.",
   "Product.AccessWarning.NotPublic": "Ürün herkese açık olarak işaretlenmemiş.",
   "Product.AccessWarning.TenantDisabled": "Mağaza herkese açık ürünlere izin vermiyor.",
@@ -27,6 +28,7 @@
   "Product.Label.ShortCodeMissing": "{0} numaralı ürünün kısa kodu yok ve etiket yazdırılamaz.",
 
   "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut.",
+  "User.Register.CaptchaFailed": "İnsan doğrulaması başarısız oldu. Lütfen tekrar deneyin.",
   "User.Auth.Unauthorized": "Kullanıcı doğrulanmamış veya oturum geçersiz.",
   "User.Auth.Forbidden": "Bu kaynağa erişim izniniz yok.",
   "User.Auth.InvalidCredentials": "Geçersiz e-posta veya şifre.",
@@ -64,6 +66,7 @@
   "Subscription.Cancel.AlreadyCancelled": "Abonelik zaten iptal edilmiş.",
   "Subscription.UndoCancellation.NotScheduledForCancellation": "Bu abonelikte planlanmış bir iptal bulunmuyor. Yalnızca dönem sonunda iptal edilecek abonelikler için iptal kararı geri alınabilir.",
   "Subscription.Payment.DuplicateReference": "Bu işlem referansıyla zaten bir ödeme kaydedilmiş. Aynı dekont numarası tekrar kullanılamaz.",
+  "Subscription.Payment.Duplicate": "Az önce aynı ödeme kaydedildi. Bu ayrı bir ödemeyse, ayırt etmek için bir işlem referansı ekleyin.",
   "Credit.Consume.InsufficientBalance": "Yetersiz kredi bakiyesi. İstenen {0}, mevcut {1}.",
   "Credit.Consume.Concurrency": "Kredi bakiyesi eşzamanlı olarak değişti ve işlem tamamlanamadı. Lütfen tekrar deneyin.",
   "Credit.Purchase.PackageNotFound": "{0} kimliğine sahip kredi paketi bulunamadı.",
@@ -229,6 +232,8 @@
   "Validation.Enum.Invalid": "Geçerli bir değer seçilmelidir.",
   "Validation.ProductIds.Duplicate": "Tekrar eden ürün ID'leri kabul edilmez.",
   "Validation.Product.Images.TotalMaxCount": "Toplam görsel sayısı (mevcut + yeni) {0} adedi geçemez.",
+  "Validation.Product.Images.DeleteAllWithNew": "Tüm görseller silinirken aynı anda yeni görsel yüklenemez.",
+  "Validation.Product.Images.NewImagesUnordered": "Yüklenen her yeni görsel, görsel sıralamasında yer almalıdır.",
 
   "Identity.DuplicateEmail": "'{0}' e-posta adresi zaten kullanılıyor.",
   "Identity.DuplicateUserName": "'{0}' kullanıcı adı zaten kullanılıyor.",
@@ -285,6 +290,8 @@
   "Product.Label.EpcTenantIdOverflow": "Kiracı kimliği EPC kodlaması için izin verilen sınırı aşıyor. Lütfen destek ile iletişime geçin.",
 
   "InventoryStock.Get.NotFound": "{0} ID'li envanter sayım oturumu bulunamadı.",
+
+  "InventoryStock.Rfid.ModuleNotEnabled": "Envanter sayımı (RFID) bu kiracının abonelik planında etkin değil.",
 
   "InventoryStock.Scan.ProductCodeNotFound": "Bu koda sahip bir ürün bu mağazada bulunamadı.",
 

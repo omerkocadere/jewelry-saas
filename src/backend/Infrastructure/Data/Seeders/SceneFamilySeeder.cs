@@ -4,26 +4,19 @@ using KuyumSmart.Domain.AiStudio.Studio.Scenes;
 namespace KuyumSmart.Infrastructure.Data.Seeders;
 
 /// <summary>
-/// Seeds the curated AI Studio scene tile catalog — 26 hand-tuned, jewelry-grade scene families from the
-/// playbook §5.5 dual-gap analysis (8 competitor catalogs + real-world maison/DTC/2026-trend sweep). A tile
-/// gives the concrete scene sentence plus small per-scene pools (props, palettes) the composer draws different
-/// combinations from per job; light mood is a SEPARATE axis (<see cref="LightMode"/>), so e.g. "Marble ×
-/// Golden Hour" needs no extra tile. The seasonal tiles are first-class — no competitor ships them (0/8),
-/// and they map straight onto the Turkish jewelry sales calendar. Idempotent by <c>Key</c>: re-running never
-/// duplicates. While <see cref="SyncExistingContent"/> is true (the one-shot catalog-v2 pre-launch window),
-/// existing tiles are content-synced from code; once flipped to false the seeder is insert-only again and
-/// SuperAdmin edits are never overwritten.
+/// Seeds the 26 curated AI Studio scene tiles (playbook §5.5). Each tile carries a scene sentence plus small
+/// pools (props, palettes — and scene-owned placements only for Levitation/Still Water); light mood is a
+/// separate axis (<see cref="LightMode"/>). Idempotent by <c>Key</c>. While <see cref="SyncExistingContent"/>
+/// is true, existing tiles are content-synced from code; once false, the seeder is insert-only.
 /// </summary>
 public static partial class SceneFamilySeeder
 {
-    // One-shot pre-launch content sync (scene catalog v2, 2026-07): existing tiles are UPDATED to the new
-    // card content by key. Set to false once v2 has shipped — from that day the seeder is insert-only again
-    // and SuperAdmin edits are never overwritten (design spec §5.5). Deliberately a readonly field, not a
-    // const: a const true makes the insert-only branch provably unreachable (CS0162 warning).
+    // One-shot pre-launch sync: existing tiles are updated from code by key. Flip to false once catalog v2
+    // ships — then the seeder is insert-only and SuperAdmin edits are never overwritten.
+    // readonly, not const: a const true would make the insert-only branch unreachable (CS0162).
     private static readonly bool SyncExistingContent = true;
 
-    /// <summary>The code-authored default catalog as ready entities — used by the seeder and by offline
-    /// tooling (tools/PromptDump) that needs the REAL content without a database.</summary>
+    /// <summary>The default catalog as ready entities — used by the seeder and by tools/PromptDump (no DB needed).</summary>
     public static IReadOnlyList<SceneFamily> BuildDefaultCatalog() =>
         [
             .. BuildCatalog()
@@ -85,15 +78,17 @@ public static partial class SceneFamilySeeder
         SceneContent Content
     );
 
-    /// <summary>Shorthand so the 26-tile catalog below reads as data, not ceremony.</summary>
+    /// <summary>Shorthand so the catalog below reads as data. <paramref name="placements"/> is the rare
+    /// scene-owned placement pool (Levitation, Still Water); null means jewelry-type placements apply.</summary>
     private static SceneContent MakeContent(
         string sceneSentence,
         string[] props,
         string[] palettes,
         string avoid,
         AiStudioChannel[] channels,
-        LightMode[] lightModes
-    ) => new(sceneSentence, props, palettes, avoid, channels, lightModes);
+        LightMode[] lightModes,
+        string[]? placements = null
+    ) => new(sceneSentence, props, palettes, avoid, channels, lightModes, placements);
 
     // Channel shorthands — the picker highlight sets used across the catalog.
     private static readonly AiStudioChannel[] Selling = [AiStudioChannel.Ecommerce, AiStudioChannel.Website];
@@ -117,8 +112,7 @@ public static partial class SceneFamilySeeder
 
     private static SceneSeed[] BuildCatalog() =>
         [
-            // ─── Studio & colour (evidence: white 8/8 tools · gradient Ganoksin/SellerPic · dark GIA ·
-            //     colour-block CreatorKit 7 solids + BrandVM colour-drench · pastel 3/8) ────────────────
+            // ─── Studio & colour (evidence: playbook §5.5) ───────────────────────────────────────────
             new(
                 "studio-white",
                 SceneCategory.Studio,
@@ -126,9 +120,10 @@ public static partial class SceneFamilySeeder
                 "Crisp seamless white — the marketplace and webshop standard.",
                 10,
                 MakeContent(
-                    "an infinite seamless pure white studio sweep with a soft, true-to-life contact shadow directly beneath the piece",
+                    // Adjective-free shadow wording: the light clause alone defines soft vs hard.
+                    "an infinite seamless pure white studio sweep with a true-to-life contact shadow directly beneath the piece",
                     [
-                        "styled perfectly minimal and prop-free, the piece alone with a soft, true-to-life contact shadow",
+                        "styled perfectly minimal and prop-free, the piece alone with a true-to-life contact shadow",
                         "styled prop-free on a low white block riser, a subtle step of depth",
                         "styled prop-free with the seamless sweep curving softly upward behind the piece",
                         "styled prop-free inside a single soft pool of light fading gently toward the edges",
@@ -138,7 +133,7 @@ public static partial class SceneFamilySeeder
                         "in a bright, airy high-key palette",
                         "in a white palette with the faintest cool-grey shadow tones",
                     ],
-                    "colored background, gradient, props, harsh cast shadow, color cast",
+                    "colored background, gradient, props, messy overlapping shadows, color cast",
                     Selling,
                     StudioLights
                 )
@@ -244,8 +239,7 @@ public static partial class SceneFamilySeeder
                     StudioLights
                 )
             ),
-            // ─── Premium surfaces (marble 6/8 · podium CreatorKit-dominant + Claid · velvet 4/8 ·
-            //     silk 3/8 · travertine 2026 trend · black acrylic SellerPic/CreatorKit) ───────────────
+            // ─── Premium surfaces (evidence: playbook §5.5) ──────────────────────────────────────────
             new(
                 "marble",
                 SceneCategory.Premium,
@@ -387,11 +381,13 @@ public static partial class SceneFamilySeeder
                         "styled with zero props — one crisp, controlled mirror reflection and nothing else",
                         "styled prop-free with a thin horizon line of light far behind",
                         "styled with one narrow beam of light raking across the acrylic",
+                        "styled with a fine streak of specular light running along the acrylic toward the piece",
                     ],
                     [
                         "in a sleek black palette with one cool highlight",
                         "in a black palette with a warm amber glow on the metal",
                         "in a graphite palette with silver accents",
+                        "in a deep black palette with a champagne-gold reflection accent",
                     ],
                     "double or warped reflection confusing the product shape, smudges, dust, the piece lost in black",
                     [
@@ -403,8 +399,7 @@ public static partial class SceneFamilySeeder
                     StudioLights
                 )
             ),
-            // ─── Natural (wood 6/8 · stone 3/8 · sand 2/8 · greenery 2/8+SellerPic · flowers 2/8+4 text ·
-            //     dried botanicals GemFind · water Pebblely/Photta) ─────────────────────────────────────
+            // ─── Natural (evidence: playbook §5.5) ───────────────────────────────────────────────────
             new(
                 "wood",
                 SceneCategory.Natural,
@@ -551,18 +546,31 @@ public static partial class SceneFamilySeeder
                 MakeContent(
                     "a shallow, still water surface over a pale ground, with soft concentric ripples and gentle caustic light patterns",
                     [
-                        "styled with a barely-submerged pale stone tile offering a dry stage above the mirror-calm water",
+                        "styled with a single water drop frozen mid-air just before touching the surface nearby",
                         "styled with one ring of ripples spreading from a single fallen drop nearby",
                         "styled with soft caustic light patterns dancing on the ground below the water",
+                        "styled with a second pale stone visible beneath the surface, softly refracted",
                     ],
-                    ["in a cool aqua palette", "in a pale blue-and-silver palette", "in a warm shallow-lagoon palette"],
+                    [
+                        "in a cool aqua palette",
+                        "in a pale blue-and-silver palette",
+                        "in a warm shallow-lagoon palette",
+                        "in a soft seafoam-and-pearl palette",
+                    ],
                     "the jewelry submerged or wet-looking, splashes covering the piece, murky water",
                     [AiStudioChannel.InstagramFeed, AiStudioChannel.StoryReels],
-                    StudioLights
+                    StudioLights,
+                    // Scene-owned placements: every card gives the piece a dry stage — the type pool's
+                    // "lying flat on the surface" would lay it in the water.
+                    [
+                        "resting on a barely-submerged pale stone tile, perfectly dry just above the mirror-calm water",
+                        "resting on a smooth flat stone rising just above the waterline",
+                        "resting on a slim pale ceramic pedestal emerging from the shallow water",
+                        "resting centred on a dry pale stone disc, soft ripples radiating around it",
+                    ]
                 )
             ),
-            // ─── Context, no humans (gift box 5 text sources + Photta · vanity ProductAI/PhotoTechnoLabs ·
-            //     boutique CreatorKit shopwindow · levitation 2026 trend, user-chosen, never default) ────
+            // ─── Context, no humans (evidence: playbook §5.5; levitation is user-chosen, never default) ─
             new(
                 "gift-box",
                 SceneCategory.Context,
@@ -649,16 +657,29 @@ public static partial class SceneFamilySeeder
                         "styled perfectly minimal and prop-free",
                         "styled with a low clear acrylic riser hinted beneath, nearly invisible",
                         "styled with one bold geometric shadow shape cast across the backdrop",
+                        "styled with one small stone cube resting on the surface nearby, grounding the composition",
                     ],
-                    ["in a bone-white palette", "in a warm grey palette", "in a single bold accent-colour palette"],
+                    [
+                        "in a bone-white palette",
+                        "in a warm grey palette",
+                        "in a single bold accent-colour palette",
+                        "in a pale stone-grey palette with one warm highlight",
+                    ],
                     "visible cables or supports, multiple confusing shadows, the piece tilted unnaturally",
                     [AiStudioChannel.InstagramFeed, AiStudioChannel.StoryReels, AiStudioChannel.Magazine],
-                    // Hard shadow IS the levitation signature (Photta/Felix Gaertner) — it leads as the default.
-                    [LightMode.HardShadow, LightMode.SoftStudio]
+                    // Hard shadow is the levitation signature — it leads as the default.
+                    [LightMode.HardShadow, LightMode.SoftStudio],
+                    // Scene-owned placements: floating IS the scene — the type pool's lying/leaning poses
+                    // would contradict it. The scene sentence already casts the shadow.
+                    [
+                        "floating perfectly level a few centimetres above the surface",
+                        "floating at a gentle, deliberate tilt, one edge slightly higher",
+                        "floating a few centimetres above a low block riser of the scene",
+                        "floating just above the surface, seen from a slightly low, monumental angle",
+                    ]
                 )
             ),
-            // ─── Seasonal — first-class tiles, unmatched by any competitor (0/8); the Turkish jewelry
-            //     sales calendar (Valentine's, Mother's Day, weddings, New Year) made first-class ────────
+            // ─── Seasonal — the Turkish jewelry sales calendar; no competitor ships these ──────────────
             new(
                 "valentines",
                 SceneCategory.Seasonal,

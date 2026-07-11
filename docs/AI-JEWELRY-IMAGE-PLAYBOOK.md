@@ -5,7 +5,8 @@
 > rolleri, sahne kataloğu, iki-mod varyasyon, kimlik-kilit) ve model seçimi tek referansta toplanır.
 > **İmplementasyon:** [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md) (kredi, pipeline, entity, composer sınıfları, config).
 > **Bugünkü model önerisi:** **Nano Banana 2** (sosyal + premium). Gerekçe: §6 tablosu.
-> **Son güncelleme:** 2026-07-02 (**v2** — kanıt tabanı sıfırdan kuruldu).
+> **Son güncelleme:** 2026-07-09 (sahne-sahipli yerleşim havuzu — Levitasyon/Su tip yerleşimi yerine kendi
+> yerleşim kartlarını taşır, §5.5; temas-gölgesi cümlesi ışık-nötr. **v2** kanıt tabanı: 2026-07-02, sıfırdan kuruldu).
 
 Bölümler: **0** Kanıt tabanı nasıl kuruldu · **1** Fotoğraf konsensüsü (n=22) · **2** Nasıl çalışıyor ·
 **3** Girdi: kuyumcunun fotoğrafı · **4** Vendor prompt reçetesi · **5** Yaratıcı standart v2 ·
@@ -232,13 +233,18 @@ değildir; SceneBrief'in deterministik render'ıdır ve karar asset provenance'�
   "mode": "Explore",
   "sceneFamily": "gift-box",
   "role": "Main",
-  "placement": "draped over the closed box",
-  "recipe": { "boxStyle": "cream velvet, closed", "props": ["single white flower"],
-              "palette": "champagne silk monochrome", "cameraDistance": "medium" },
-  "lightMode": "SoftStudio",
+  "recipe": { "scene": "gift-box",
+              "placement": "draped over the edge of a raised element of the scene",
+              "lighting": "soft, diffused studio light … (çekilen ışık cümlesi aynen)",
+              "palette": "in a champagne-and-ivory palette",
+              "props": "styled with a single white flower resting beside the box",
+              "userDirection": null },
   "userDirection": null
 }
 ```
+
+> Recipe alanları **RecipeV2 ile birebir aynıdır** (scene + placement + lighting + palette + props +
+> userDirection — §5.6); ışık ayrı bir istek alanı değil, recipe'ye çekilip pinlenen cümledir (katalog v2).
 
 ### 5.2 Ürün tipi belirleyicidir
 
@@ -306,9 +312,10 @@ Katalog iki boşluk analizinden geçti: **rakip fiilî katalogları** (8 aracın
 ~22 named, podyum-ağırlıklı; FormaNova felsefesi "az ama kuyum-doğrulanmış") + **gerçek dünya** (maison/DTC/Etsy +
 2026 trendleri). Yapısal ders: **zemin ≠ ışık-ruhu** → iki ayrı eksen. Atılan: Buz (0/8 araç, 0 gerçek-dünya).
 
-**Eksen 1 — Sahne karoları (~24, DÜZ grid; her zaman görünür serbest metin kutusu yanında).** Düz karo grid + serbest
+**Eksen 1 — Sahne karoları (26, DÜZ grid; her zaman görünür serbest metin kutusu yanında).** Düz karo grid + serbest
 metin evrenseldir — incelenen hiçbir araçta nested grup yok. Her karo bir **SceneFamily**dir:
-`{Key, ad, somut sahne cümlesi, prop havuzu, palet, kısa avoid, önerilen kanallar, uyumlu ışık modları}` — DB-driven.
+`{Key, ad, somut sahne cümlesi, prop havuzu, palet, kısa avoid, önerilen kanallar, uyumlu ışık modları,
+opsiyonel sahne-sahipli yerleşim havuzu}` — DB-driven.
 
 | Grup | Karolar (kanıt) |
 |---|---|
@@ -324,6 +331,9 @@ metin evrenseldir — incelenen hiçbir araçta nested grup yok. Her karo bir **
 - **Golden Hour sıcak** (Photta; GemFind)
 
 **Placement (tip-bazlı):** büst / stand / dik / drape / tabak — §5.2 default'ları, kullanıcı değiştirebilir.
+İstisna: yerleşimi sahnenin KENDİSİ olan karolar (Levitasyon = süzülme, Su = suyun üstünde kuru taş sahne)
+kendi **sahne-sahipli yerleşim havuzunu** taşır ve tip havuzunun yerine o geçer — tip havuzunun "zeminde düz"
+pozu bu sahnelerin cümlesiyle çelişirdi; temas-gölgesi cümlesi de bu karolarda yerleşim kartına bırakılır (2026-07-09).
 
 **Dürüst kapsam notu:** rakiplerin en yaygın kuyum-özel özelliği **on-model/try-on** (SellerPic, Mokker vd.) — bizde
 **bilinçli yasak** (ürün-only kararı); ikamesi büst/stand/dik form + ölçek bağlamıdır. İkinci boşluk: **görselden-sahne-al**
@@ -331,7 +341,7 @@ metin evrenseldir — incelenen hiçbir araçta nested grup yok. Her karo bir **
 
 ### 5.6 İki-mod varyasyon + job-bazlı çekiliş
 
-Bir karo tek sahne değil, **sahne ailesidir** — içindeki havuzlardan (prop, palet, kamera mesafesi, yerleşim) her
+Bir karo tek sahne değil, **sahne ailesidir** — içindeki havuzlardan (prop, palet, ışık, yerleşim) her
 job'da farklı kombinasyon çekilir:
 
 | | **Consistent** (katalog) | **Explore** (sosyal / keşif — default) |

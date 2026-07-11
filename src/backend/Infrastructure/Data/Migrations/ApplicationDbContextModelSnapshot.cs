@@ -379,6 +379,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("PinnedRole")
                         .HasColumnType("int");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("SceneFamilyId")
                         .HasColumnType("int");
 
@@ -534,6 +540,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.PrimitiveCollection<string>("PalettePool")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.PrimitiveCollection<string>("PlacementPool")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
