@@ -95,10 +95,11 @@ cd src/backend/Api && dotnet run  # http://localhost:5122
 cd src/angular && npm start       # http://localhost:4201
 ```
 
-**Verify before claiming done** (run from repo root). There is **no backend test project** — the bar is "compiles clean + lints clean":
+**Verify before claiming done** (run from repo root) — the bar is "compiles clean + lints clean + backend tests green":
 
 ```powershell
 dotnet build src/backend/Api           # backend: zero errors (builds whole graph via project refs)
+dotnet test src/backend/Tests          # backend: unit tests green
 cd src/angular; npm run lint           # frontend: no new warnings
 cd src/angular; npm run build          # frontend: prod build must succeed
 ```

@@ -33,8 +33,8 @@ jobs:
         working-directory: ./src/angular
         run: npm ci --legacy-peer-deps
 
-      # Quality gate: fail the pipeline on lint errors BEFORE building/deploying. There is no
-      # backend test project, so "compiles clean + lints clean" is the bar this pipeline enforces.
+      # Quality gate: fail the pipeline on lint errors BEFORE building/deploying. Together with the
+      # Angular tests, the production build, and the backend unit tests (below), this is the bar.
       - name: Lint Angular app
         working-directory: ./src/angular
         run: npm run lint

@@ -1,4 +1,5 @@
 ﻿{
+  "RateLimit.TooManyRequests": "Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.",
   "Product.AccessWarning.Draft": "Ürün Taslak durumunda ve herkese açık erişime kapalı.",
   "Product.AccessWarning.NotPublic": "Ürün herkese açık olarak işaretlenmemiş.",
   "Product.AccessWarning.TenantDisabled": "Mağaza herkese açık ürünlere izin vermiyor.",

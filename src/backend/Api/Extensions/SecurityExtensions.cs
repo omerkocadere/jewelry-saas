@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Threading.RateLimiting;
 
 namespace KuyumSmart.Api.Extensions;
@@ -84,6 +85,42 @@ public static class SecurityExtensions
             );
 
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // Write a localized ProblemDetails body (instead of an empty 429) through the app's shared
+            // IProblemDetailsService, so a rejected request looks like every other error response — same
+            // shape, the "code" extension, plus traceId. Serves both the login and register limiters.
+            options.OnRejected = async (context, _) =>
+            {
+                var httpContext = context.HttpContext;
+                if (httpContext.Response.HasStarted)
+                    return;
+
+                // Advertise the window's reset time so clients back off correctly.
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+                    httpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString(
+                        CultureInfo.InvariantCulture
+                    );
+
+                var localizer = httpContext.RequestServices.GetRequiredService<ILocalizer>();
+                var problemDetails = httpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+
+                await problemDetails.WriteAsync(
+                    new ProblemDetailsContext
+                    {
+                        HttpContext = httpContext,
+                        ProblemDetails =
+                        {
+                            Status = StatusCodes.Status429TooManyRequests,
+                            Title = "Too Many Requests",
+                            Detail = localizer[
+                                "RateLimit.TooManyRequests",
+                                "Too many requests. Please wait a moment and try again."
+                            ],
+                            Extensions = { ["code"] = "RateLimit.TooManyRequests" },
+                        },
+                    }
+                );
+            };
         });
 
         // Configure HSTS for production

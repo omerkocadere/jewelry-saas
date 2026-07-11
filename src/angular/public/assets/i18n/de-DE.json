@@ -449,7 +449,6 @@
   "subscription.paymentMethod.creditCard": "Kreditkarte",
   "subscription.paymentMethod.manual": "Manuelle Eingabe",
   "subscription.paymentMethod.unknown": "Unbekannt",
-  "subscription.days.expired": "Vor {{days}} Tagen abgelaufen",
   "subscription.days.expiresToday": "Läuft heute ab",
   "subscription.days.remaining": "Noch {{days}} Tage",
   "subscription.banner.activeMessage": "Ihr Abonnement läuft in {{days}} Tagen ab. Bitte erneuern Sie Ihr Abonnement für ununterbrochenen Dienst.",

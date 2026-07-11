@@ -449,7 +449,6 @@
   "subscription.paymentMethod.creditCard": "Kredi Kartı",
   "subscription.paymentMethod.manual": "Manuel Giriş",
   "subscription.paymentMethod.unknown": "Bilinmeyen",
-  "subscription.days.expired": "{{days}} gün önce sona erdi",
   "subscription.days.expiresToday": "Bugün sona eriyor",
   "subscription.days.remaining": "{{days}} gün kaldı",
   "subscription.banner.activeMessage": "Aboneliğinizin süresi {{days}} gün içinde dolacak. Kesintisiz hizmet almak için lütfen aboneliğinizi yenileyin.",

@@ -1,4 +1,5 @@
 ﻿{
+  "RateLimit.TooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
   "Product.AccessWarning.Draft": "Das Produkt befindet sich im Entwurfsstatus und ist nicht öffentlich zugänglich.",
   "Product.AccessWarning.NotPublic": "Das Produkt ist nicht als öffentlich markiert.",
   "Product.AccessWarning.TenantDisabled": "Das Geschäft erlaubt keine öffentlichen Produkte.",

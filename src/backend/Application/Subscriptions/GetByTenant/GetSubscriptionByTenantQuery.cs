@@ -87,17 +87,10 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         // Security: Only SuperAdmin can see full period history
         var periodsDto = currentUser.IsSuperAdmin ? subscription.Periods.Adapt<List<SubscriptionPeriodDto>>() : [];
 
-        // Days until expiry based on latest paid/trial period (null for Inactive/Suspended)
+        // Paid-through date = end of the latest paid/valid period (null for Inactive/Suspended). Kept as
+        // an absolute date for the fair-billing preview; the day countdown comes from the snapshot below.
         var latestValidPeriod = snapshot.Status is SubscriptionStatus.Active or SubscriptionStatus.Overdue
             ? subscription.GetLatestValidPeriod()
-            : null;
-
-        // Floor at 0: during Overdue the latest paid period's PeriodEnd is already in the past,
-        // which would otherwise render as a negative "days until expiry" in the UI. This is the
-        // paid-through countdown (paired with PaidUntilDate); the X-Days-Remaining header measures
-        // the different next-status-transition distance and is computed from the snapshot.
-        var daysUntilExpiry = latestValidPeriod is not null
-            ? (int?)Math.Max(0, latestValidPeriod.PeriodEnd.DayNumber - now.DayNumber)
             : null;
         var paidUntilDate = latestValidPeriod?.PeriodEnd;
 
@@ -133,7 +126,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 Payments = paymentsDto,
                 CurrentStatus = snapshot.Status,
                 AccessLevel = snapshot.AccessLevel,
-                DaysUntilExpiry = daysUntilExpiry,
+                DaysRemaining = snapshot.DaysRemaining,
                 PaidUntilDate = paidUntilDate,
                 CurrentPeriod = currentPeriodDto,
                 Usage = usageDto,

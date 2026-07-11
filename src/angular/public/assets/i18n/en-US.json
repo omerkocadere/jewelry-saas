@@ -449,7 +449,6 @@
   "subscription.paymentMethod.creditCard": "Credit Card",
   "subscription.paymentMethod.manual": "Manual Entry",
   "subscription.paymentMethod.unknown": "Unknown",
-  "subscription.days.expired": "Expired {{days}} days ago",
   "subscription.days.expiresToday": "Expires today",
   "subscription.days.remaining": "{{days}} days remaining",
   "subscription.banner.activeMessage": "Your subscription expires in {{days}} days. Please renew your subscription to continue uninterrupted service.",

@@ -12062,7 +12062,7 @@ export interface SubscriptionDetailDto {
     payments: PaymentDto[];
     currentStatus: SubscriptionStatus;
     accessLevel: AccessLevel;
-    daysUntilExpiry?: number | null;
+    daysRemaining?: number | null;
     paidUntilDate?: string | null;
     currentPeriod?: SubscriptionPeriodDto | null;
     usage: UsageInfoDto;

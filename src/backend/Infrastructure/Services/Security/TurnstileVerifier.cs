@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using Microsoft.Extensions.Hosting;
@@ -56,11 +57,11 @@ public sealed partial class TurnstileVerifier(
         {
             throw; // Genuine caller cancellation (client disconnect) — not a verification outcome.
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            // Fail closed: an unreachable/slow Cloudflare (incl. the HttpClient timeout, a
-            // TaskCanceledException without our token cancelling) must not become a hole that lets
-            // unverified sign-ups through.
+            // Fail closed on the expected transient failures (network error, HttpClient timeout, or a
+            // malformed response) so an unreachable/slow Cloudflare can't become a hole that lets
+            // unverified sign-ups through. Anything unexpected propagates and surfaces loudly as a 500.
             LogVerificationError(ex);
             return false;
         }
