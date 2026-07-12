@@ -31,7 +31,7 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ## Hedef Kitle & Konumlanma
 
-**Konumlanma:** KuyumSmart, kuyumcunun günlük işini uçtan uca yöneten **tam bir işletme yönetim sistemidir** — stok, canlı fiyatlandırma, RFID sayım, etiket, satış, e-fatura, çoklu şube ve raporlama çekirdekte ve güçlüdür. Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı fiyat, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yarışı "kim daha çok modül" ile değil, bu üstün katman ve sunum kalitesiyle veririz. Derin muhasebe/uyum (cari, MASAK, ÖKC) yol haritasındadır. En iyi oturduğu yer modern perakende/butik kuyumcu; ama yönetim çekirdeği her kuyumcuya hitap eder.
+**Konumlanma:** KuyumSmart, kuyumcunun **günlük operasyonunu** modern, tek bir sisteme taşıyan bir kuyumcu işletme sistemidir — canlı fiyatlandırma, stok ve RFID sayım, etiket, satış ve kalıcı satış kaydı, e-fatura, çoklu şube ve raporlama çekirdekte ve güçlüdür. Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı fiyat, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yarışı "kim daha çok modül" ile değil, bu üstün katman ve sunum kalitesiyle veririz. Derin muhasebe/uyum (cari, MASAK, ÖKC/yazarkasa entegrasyonu) çekirdekte **değil**, yol haritasındadır — bu yüzden "kuyumcuyu baştan sona / uçtan uca yöneten tam ERP" diye **konumlanmayız**; güçlü olduğumuz **operasyon katmanında** iddialıyız. En iyi oturduğu yer modern perakende/butik kuyumcu; ama bu operasyon çekirdeği her kuyumcuya hitap eder.
 
 **Kalıcı tema — sizinle birlikte gelişen sistem:** Sağlam bir çekirdekle bugün işinizi görürsünüz; sistem burada durmaz, kuyumcuyu anlayan bir ekiple ve sizin geri bildiriminizle büyür — bugün yol haritasında olan, yarının güncellemesi olur.
 
@@ -201,7 +201,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 - **Etken çatı:** "Sistem fiyatı günceller" — fâili göster.
 - **Olumlu dil:** "Dükkânı kapatmanıza gerek yok".
 
-**Kullanılmayacak (anti-ton):** "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey" / "Geleceğin platformu" / "Benzersiz fırsat" / kaynaksız iddia ve uydurma sayı/süre ("%X büyüme", "2 günlük iş 30 dakikada", "sertifikalı").
+**Kullanılmayacak (anti-ton):** "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey" / "Geleceğin platformu" / "Benzersiz fırsat" / **"Kuyumcunuzu baştan sona / uçtan uca yönetin"** · **"her şeyi tek yerden yönetin"** (yapmadığımız tam-ERP/muhasebe iması — yalnızca operasyon katmanında iddialıyız) / kaynaksız iddia ve uydurma sayı/süre ("%X büyüme", "2 günlük iş 30 dakikada", "sertifikalı").
 
 ---
 
@@ -209,7 +209,7 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 > Marka görsel kimliği ve tasarım sistemi tek kaynak dosyada: **`KUYUMSMART-BRAND-KIT.md`** — logo, renk paleti (hex), tipografi, boşluk, token, görsel stil kuralları. Görsel/video üreten AI oradan referans alır.
 >
-> **Öz:** North-star **güven veren kurumsallık** (premium, lüks ama abartısız). Palet **Onyx + Antika Altın + Fildişi**; tipografi **Playfair Display** (başlık) + **Inter** (gövde).
+> **Öz:** North-star **premium × çarpıcı** — güven veren kurumsallık *ve* göz alıcı, akılda kalıcı (disiplinli sadelik + tek yerde tam gaz; "abartısız" ≠ "yavan"). Palet **Onyx + Antika Altın + Fildişi**; tipografi **Sora** (başlık) + **Fraunces italic** (tek vurgu kelime) + **Inter** (gövde).
 
 ---
 
