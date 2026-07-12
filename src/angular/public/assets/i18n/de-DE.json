@@ -313,6 +313,8 @@
   "app.logoutTooltip": "Abmelden",
   "app.showNavbar": "Navigationsleiste einblenden",
   "app.viewingAsTenant": "Angezeigt als \"{{tenantName}}\"",
+  "app.whatsappSupportMessage": "Hallo, ich benötige Unterstützung mit KuyumSmart.",
+  "app.whatsappTooltip": "Schreiben Sie uns auf WhatsApp",
   "nav.cacheManagement": "Cache-Verwaltung",
   "nav.categoryMargins": "Kategorie-Margen",
   "nav.dashboard": "Plattformübersicht",

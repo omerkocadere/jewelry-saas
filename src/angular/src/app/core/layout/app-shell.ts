@@ -12,6 +12,7 @@ import {
   TransferAlertsStore,
 } from '@core/state';
 import { NotificationBell } from '@shared/components/notification-bell/notification-bell';
+import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { MenuItem } from 'primeng/api';
 import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
@@ -60,6 +61,7 @@ import { MobileNavMenu } from './mobile-nav-menu';
     MobileNavMenu,
     DesktopNavMenu,
     NotificationBell,
+    WhatsappButton,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',

@@ -313,6 +313,8 @@
   "app.logoutTooltip": "Çıkış Yap",
   "app.showNavbar": "Üst çubuğu göster",
   "app.viewingAsTenant": "\"{{tenantName}}\" olarak görüntülüyorsunuz",
+  "app.whatsappSupportMessage": "Merhaba, KuyumSmart destek ihtiyacım var.",
+  "app.whatsappTooltip": "Bize WhatsApp'tan yazın",
   "nav.cacheManagement": "Önbellek Yönetimi",
   "nav.categoryMargins": "Kategori Kar Marjları",
   "nav.dashboard": "Dashboard",

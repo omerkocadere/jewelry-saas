@@ -74,6 +74,8 @@
 
     <!-- RIGHT: User profile -->
     <div class="flex items-center gap-2 shrink-0">
+      <app-whatsapp-button />
+
       <!-- Merged bell: transfer event feed for everyone, plus a TenantAdmin-only
            subscription status section inside the popover (see NotificationBell). -->
       <app-notification-bell />
@@ -269,6 +271,7 @@
 
           <!-- Notifications + Signout (only when expanded) -->
           @if (!sidebarCollapsed()) {
+            <app-whatsapp-button />
             <app-notification-bell />
             <p-button
               icon="pi pi-sign-out"
