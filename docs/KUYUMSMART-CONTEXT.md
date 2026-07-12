@@ -205,14 +205,6 @@ Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürü
 
 ---
 
-## Görsel Kimlik
-
-> Marka görsel kimliği ve tasarım sistemi tek kaynak dosyada: **`KUYUMSMART-BRAND-KIT.md`** — logo, renk paleti (hex), tipografi, boşluk, token, görsel stil kuralları. Görsel/video üreten AI oradan referans alır.
->
-> **Öz:** North-star **premium × çarpıcı** — güven veren kurumsallık *ve* göz alıcı, akılda kalıcı (disiplinli sadelik + tek yerde tam gaz; "abartısız" ≠ "yavan"). Palet **Onyx + Antika Altın + Fildişi**; tipografi **Sora** (başlık) + **Fraunces italic** (tek vurgu kelime) + **Inter** (gövde).
-
----
-
 ## Sloganlar
 
 > Başlık, afiş, sosyal medya, reklam için hazır kısa cümleler. Doğrudan kullanılabilir ya da esin alınabilir.
