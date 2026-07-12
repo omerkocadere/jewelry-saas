@@ -38,6 +38,8 @@ public sealed class AiStudio : IEndpointGroup
             .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
             .ProducesProblem(StatusCodes.Status404NotFound) // scene (or recipe-reuse source asset) not found
             .ProducesProblem(StatusCodes.Status409Conflict) // scene deactivated since the picker loaded
+            .ProducesProblem(StatusCodes.Status429TooManyRequests) // per-tenant render-rate cap
+            .RequireRateLimiting(SecurityExtensions.AiGenerationRateLimitPolicy)
             .DisableAntiforgery(); // [FromForm]/IFormFile endpoints require this — see backend.md
 
         // Product path ("üründen üret"): same render, source is an existing product gallery image copied
@@ -47,7 +49,9 @@ public sealed class AiStudio : IEndpointGroup
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
             .ProducesProblem(StatusCodes.Status404NotFound) // product image (or recipe-reuse source asset) not found
-            .ProducesProblem(StatusCodes.Status409Conflict); // scene deactivated since the picker loaded
+            .ProducesProblem(StatusCodes.Status409Conflict) // scene deactivated since the picker loaded
+            .ProducesProblem(StatusCodes.Status429TooManyRequests) // per-tenant render-rate cap
+            .RequireRateLimiting(SecurityExtensions.AiGenerationRateLimitPolicy);
 
         // Iterate-edit ("Düzenle"): one finished asset + one instruction → a single edited variation, costing
         // one variation's credits on the asset's own (inherited) channel.
@@ -55,7 +59,9 @@ public sealed class AiStudio : IEndpointGroup
             .MapPost(CreateEditJob, "jobs/edit")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound) // source asset not found
-            .ProducesProblem(StatusCodes.Status402PaymentRequired); // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credit balance
+            .ProducesProblem(StatusCodes.Status429TooManyRequests) // per-tenant render-rate cap
+            .RequireRateLimiting(SecurityExtensions.AiGenerationRateLimitPolicy);
 
         // Print/4K ("4K Baskı"): one finished asset → the same image pixel-upscaled to a print-grade master.
         // Flat 1-credit cost; never a regeneration.
@@ -64,7 +70,9 @@ public sealed class AiStudio : IEndpointGroup
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status404NotFound) // source asset not found
             .ProducesProblem(StatusCodes.Status402PaymentRequired) // insufficient credits
-            .ProducesProblem(StatusCodes.Status409Conflict); // already a 4K master
+            .ProducesProblem(StatusCodes.Status409Conflict) // already a 4K master
+            .ProducesProblem(StatusCodes.Status429TooManyRequests) // per-tenant render-rate cap
+            .RequireRateLimiting(SecurityExtensions.AiGenerationRateLimitPolicy);
 
         group.MapGet(GetChannels, "channels").Produces<IReadOnlyList<AiStudioChannelDto>>(StatusCodes.Status200OK);
 
