@@ -1,21 +1,34 @@
-import { Component, computed } from '@angular/core';
+import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { TooltipModule } from 'primeng/tooltip';
 
 /** Fixed KuyumSmart support number (wa.me format: country code + number, no leading + or 0). */
 const SUPPORT_WHATSAPP_NUMBER = '905523409795';
 
-/** Icon-only WhatsApp support link, rendered in every nav-chrome mode (topbar + compact sidebar footer). */
+/** Icon-only WhatsApp support link. `sm` fits inline in the app-shell menubar; `lg` is for
+ *  standalone floating placements (auth/landing/public product pages with no menubar). */
 @Component({
   selector: 'app-whatsapp-button',
-  imports: [TooltipModule],
   templateUrl: './whatsapp-button.html',
 })
 export class WhatsappButton {
+  readonly size = input<'sm' | 'lg'>('sm');
+  /** Fixed bottom-right placement, for pages with no menubar to anchor into. */
+  readonly floating = input(false, { transform: booleanAttribute });
+
   protected readonly t = injectT();
 
   protected readonly href = computed(
     () =>
       `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(this.t('app.whatsappSupportMessage'))}`,
+  );
+
+  protected readonly linkClass = computed(() => {
+    const position = this.floating() ? 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 ' : '';
+    const dimensions = this.size() === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
+    return `${position}${dimensions} rounded-full flex items-center justify-center bg-whatsapp hover:bg-whatsapp-hover text-white shadow-sm transition-colors cursor-pointer`;
+  });
+
+  protected readonly iconClass = computed(() =>
+    this.size() === 'lg' ? 'pi pi-whatsapp text-2xl' : 'pi pi-whatsapp text-lg',
   );
 }

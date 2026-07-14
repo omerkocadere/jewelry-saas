@@ -1,14 +1,15 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { QRCodeComponent } from 'angularx-qrcode';
 import { injectT } from '@core/i18n';
+import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
+import { QRCodeComponent } from 'angularx-qrcode';
 import { Button } from 'primeng/button';
-import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
 import { SessionStore } from '../../core/state';
+import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
 
 @Component({
   selector: 'app-landing',
-  imports: [QRCodeComponent, Button, RouterLink],
+  imports: [QRCodeComponent, Button, RouterLink, WhatsappButton],
   templateUrl: './landing.html',
   styleUrl: './landing.css',
 })

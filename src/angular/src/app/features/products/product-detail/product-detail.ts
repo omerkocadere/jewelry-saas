@@ -21,6 +21,7 @@ import { ConfirmDialogHelper, ThemeManager } from '@core/ui';
 import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
+import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
@@ -63,6 +64,7 @@ interface DetailItem {
     ButtonModule,
     DrawerModule,
     TooltipModule,
+    WhatsappButton,
   ],
 })
 export class ProductDetail {

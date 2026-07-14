@@ -6,18 +6,14 @@ using KuyumSmart.Infrastructure.Data;
 namespace KuyumSmart.Infrastructure.Services.Background;
 
 /// <summary>
-/// Marks each active, expired <see cref="CreditLot"/> as <see cref="CreditLotStatus.Expired"/> and journals
-/// an Expiry ledger entry for the remaining credits. Runs as a Hangfire recurring job (daily) rather than a
-/// per-instance <c>BackgroundService</c>, so in a multi-instance deployment exactly one worker sweeps — the
-/// old hosted-service approach would have every instance sweep, risking duplicate Expiry ledger entries.
+/// Expires each active <see cref="CreditLot"/> that's past its expiry date and logs the forfeited credits
+/// as an Expiry ledger entry. Runs as a daily Hangfire job, not a per-instance <c>BackgroundService</c>,
+/// so only one worker ever runs this — even with multiple app instances — avoiding duplicate ledger entries.
 /// </summary>
 /// <remarks>
-/// Hangfire resolves this from a per-run DI scope, so the injected <see cref="ApplicationDbContext"/> is scoped
-/// to the execution. The global tenant filter is bypassed (no current-user context on the worker). The sweep
-/// is idempotent: already-expired lots are filtered out, so a Hangfire retry can never double-forfeit.
-/// <see cref="DisableConcurrentExecutionAttribute"/> prevents the startup one-off enqueue (see
-/// <c>HangfireExtensions</c>) from overlapping a recurring run on another instance — both would otherwise race
-/// on the same rowversion-guarded <see cref="CreditLot"/> rows.
+/// Bypasses the tenant filter since there's no logged-in user on a background worker. Safe to run twice:
+/// already-expired lots are skipped, so a retry can't double-charge. <see cref="DisableConcurrentExecutionAttribute"/>
+/// stops the startup one-off run (see <c>HangfireExtensions</c>) from overlapping the scheduled daily run.
 /// </remarks>
 [DisableConcurrentExecution(timeoutInSeconds: 5 * 60)]
 public sealed partial class CreditExpirySweeper(

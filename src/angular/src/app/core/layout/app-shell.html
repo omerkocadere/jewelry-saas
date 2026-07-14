@@ -81,35 +81,12 @@
       <app-notification-bell />
 
       <!-- User Profile Dropdown -->
-      <button
-        type="button"
-        (click)="userMenu.toggle($event)"
-        class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
-      >
-        @if (userInitials(); as initials) {
-          <p-avatar
-            [label]="initials"
-            shape="circle"
-            class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
-          />
-        } @else {
-          <p-avatar
-            icon="pi pi-user"
-            shape="circle"
-            class="bg-surface-200 text-surface-600 shrink-0"
-          />
-        }
-        <div class="text-left hidden sm:block">
-          <div class="text-sm font-semibold text-surface-900 leading-tight">
-            {{ user()?.firstName }}
-          </div>
-          <div class="text-sm text-surface-500 leading-tight">{{ user()?.lastName }}</div>
-        </div>
-        <i class="pi pi-chevron-down text-xs text-surface-500"></i>
-      </button>
-
-      <!-- User Menu -->
-      <p-menu #userMenu [model]="userMenuItems()" popup appendTo="body" />
+      <app-user-avatar-menu
+        [user]="user()"
+        [initials]="userInitials()"
+        [menuItems]="userMenuItems()"
+        [showName]="true"
+      />
     </div>
   </div>
 }
@@ -229,60 +206,33 @@
           </div>
         }
 
-        <!-- Compact mode: user row (avatar+name | notifications + signout) -->
-        <div class="p-2 flex items-center justify-between">
-          <!-- Avatar/Name — opens profile+toggle+logout menu -->
-          <button
-            type="button"
-            pRipple
-            (click)="sidebarUserMenu.toggle($event)"
-            class="flex items-center gap-2.5 min-w-0 p-1.5 rounded-lg hover:bg-surface-100 cursor-pointer border border-transparent hover:border-surface-200 transition-colors"
-            [class.justify-center]="sidebarCollapsed()"
-            [title]="
-              sidebarCollapsed() ? (user()?.firstName ?? '') + ' ' + (user()?.lastName ?? '') : ''
-            "
-          >
-            @if (userInitials(); as initials) {
-              <p-avatar
-                [label]="initials"
-                shape="circle"
-                class="bg-linear-to-br from-surface-100 to-surface-300 border border-surface-200/50 text-surface-800 font-semibold shadow-sm shrink-0"
-              />
-            } @else {
-              <p-avatar
-                icon="pi pi-user"
-                shape="circle"
-                class="bg-surface-200 text-surface-600 shrink-0"
-              />
-            }
-            @if (!sidebarCollapsed()) {
-              <div class="min-w-0 text-left">
-                <div class="text-sm font-semibold text-surface-900 truncate leading-tight">
-                  {{ user()?.firstName }}
-                </div>
-                <div class="text-sm text-surface-500 truncate leading-tight">
-                  {{ user()?.lastName }}
-                </div>
-              </div>
-              <i class="pi pi-chevron-up text-xs text-surface-500 shrink-0"></i>
-            }
-          </button>
-          <p-menu #sidebarUserMenu [model]="userMenuItems()" popup appendTo="body" />
+        <!-- Compact mode: user row — avatar (opens the profile/logout menu) + action
+             icons. No name text here: at this sidebar width, avatar + full name + 3
+             icons cannot fit on one line without truncating the name to a couple of
+             illegible characters, so it's dropped in favor of a name that actually
+             fits (available on hover via the button's title, and inside the profile
+             page). Row↔column is a single binary toggle on sidebarCollapsed() — NOT
+             flex-wrap: wrap reflows continuously as the sidebar's own width animates,
+             which crosses several intermediate line-break thresholds (2 lines, then
+             3, then 4) and reads as flicker. A clean one-shot toggle lets the
+             view-transition-name below cross-fade a single before/after swap instead. -->
+        <div
+          class="p-2 flex items-center justify-center gap-1 [view-transition-name:sidebar-footer-actions]"
+          [class.flex-col]="sidebarCollapsed()"
+        >
+          <app-user-avatar-menu [user]="user()" [initials]="userInitials()" [menuItems]="userMenuItems()" />
 
-          <!-- Notifications + Signout (only when expanded) -->
-          @if (!sidebarCollapsed()) {
-            <app-whatsapp-button />
-            <app-notification-bell />
-            <p-button
-              icon="pi pi-sign-out"
-              severity="secondary"
-              variant="text"
-              rounded
-              [pTooltip]="t('app.logoutTooltip')"
-              tooltipPosition="top"
-              (onClick)="logout()"
-            />
-          }
+          <app-whatsapp-button />
+          <app-notification-bell />
+          <p-button
+            icon="pi pi-sign-out"
+            severity="secondary"
+            variant="text"
+            rounded
+            [pTooltip]="t('app.logoutTooltip')"
+            tooltipPosition="top"
+            (onClick)="logout()"
+          />
         </div>
       } @else {
         <!-- Normal mode: just logout -->
