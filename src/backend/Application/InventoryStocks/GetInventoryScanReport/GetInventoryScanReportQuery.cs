@@ -110,45 +110,18 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
             )
             .ToListAsync(cancellationToken);
 
+        // Roll the finest-grain rows up two ways. Both partition the same base, so one helper sums
+        // the twelve buckets; each call supplies only its grouping key. CategoryName is frozen off
+        // the snapshot (historically accurate, matches the Scope tag) and is identical within a
+        // CategoryId group, so First() reads it directly.
         var purityBreakdowns = rows.GroupBy(r => (r.MetalType, r.Purity))
-            .Select(g => new PurityBreakdownDto
-            {
-                MetalType = g.Key.MetalType,
-                Purity = g.Key.Purity,
-                StockAtCount = g.Sum(x => x.StockAtCount),
-                StockGrossWeight = g.Sum(x => x.StockGrossWeight),
-                FoundCount = g.Sum(x => x.FoundCount),
-                FoundGrossWeight = g.Sum(x => x.FoundGrossWeight),
-                MissingCount = g.Sum(x => x.MissingCount),
-                MissingGrossWeight = g.Sum(x => x.MissingGrossWeight),
-                SurplusCount = g.Sum(x => x.SurplusCount),
-                SurplusGrossWeight = g.Sum(x => x.SurplusGrossWeight),
-                StateChangedCount = g.Sum(x => x.StateChangedCount),
-                StateChangedGrossWeight = g.Sum(x => x.StateChangedGrossWeight),
-                TagsScannedCount = g.Sum(x => x.TagsScannedCount),
-                TagsScannedGrossWeight = g.Sum(x => x.TagsScannedGrossWeight),
-            })
+            .Select(g => RollUp(g, new PurityBreakdownDto { MetalType = g.Key.MetalType, Purity = g.Key.Purity }))
             .ToList();
 
-        // CategoryName is frozen off the snapshot (historically accurate; matches the Scope tag).
         var categoryBreakdowns = rows.GroupBy(r => r.CategoryId)
-            .Select(g => new CategoryBreakdownDto
-            {
-                CategoryId = g.Key,
-                CategoryName = g.Max(x => x.CategoryName) ?? string.Empty,
-                StockAtCount = g.Sum(x => x.StockAtCount),
-                StockGrossWeight = g.Sum(x => x.StockGrossWeight),
-                FoundCount = g.Sum(x => x.FoundCount),
-                FoundGrossWeight = g.Sum(x => x.FoundGrossWeight),
-                MissingCount = g.Sum(x => x.MissingCount),
-                MissingGrossWeight = g.Sum(x => x.MissingGrossWeight),
-                SurplusCount = g.Sum(x => x.SurplusCount),
-                SurplusGrossWeight = g.Sum(x => x.SurplusGrossWeight),
-                StateChangedCount = g.Sum(x => x.StateChangedCount),
-                StateChangedGrossWeight = g.Sum(x => x.StateChangedGrossWeight),
-                TagsScannedCount = g.Sum(x => x.TagsScannedCount),
-                TagsScannedGrossWeight = g.Sum(x => x.TagsScannedGrossWeight),
-            })
+            .Select(g =>
+                RollUp(g, new CategoryBreakdownDto { CategoryId = g.Key, CategoryName = g.First().CategoryName })
+            )
             .ToList();
 
         return dto with
@@ -157,4 +130,24 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
             CategoryBreakdowns = categoryBreakdowns.AsReadOnly(),
         };
     }
+
+    // Sums the twelve scan buckets over a group into a copy of the key-carrying seed. The seed's
+    // grouping key is preserved; only the metric fields on the shared base are overwritten.
+    private static T RollUp<T>(IEnumerable<ScanBreakdownRow> group, T seed)
+        where T : ScanBucketMetrics =>
+        seed with
+        {
+            StockAtCount = group.Sum(x => x.StockAtCount),
+            StockGrossWeight = group.Sum(x => x.StockGrossWeight),
+            FoundCount = group.Sum(x => x.FoundCount),
+            FoundGrossWeight = group.Sum(x => x.FoundGrossWeight),
+            MissingCount = group.Sum(x => x.MissingCount),
+            MissingGrossWeight = group.Sum(x => x.MissingGrossWeight),
+            SurplusCount = group.Sum(x => x.SurplusCount),
+            SurplusGrossWeight = group.Sum(x => x.SurplusGrossWeight),
+            StateChangedCount = group.Sum(x => x.StateChangedCount),
+            StateChangedGrossWeight = group.Sum(x => x.StateChangedGrossWeight),
+            TagsScannedCount = group.Sum(x => x.TagsScannedCount),
+            TagsScannedGrossWeight = group.Sum(x => x.TagsScannedGrossWeight),
+        };
 }

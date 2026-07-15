@@ -23,21 +23,22 @@ export class WhatsappButton {
       `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(this.t('app.whatsappSupportMessage'))}`,
   );
 
-  /** Positions the button itself; the pulse ring (floating only) is absolutely
-   *  positioned against this same box, so it must establish the fixed/relative context. */
-  protected readonly wrapperClass = computed(() =>
-    this.floating() ? 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50' : 'relative inline-flex',
-  );
-
+  // The anchor is the button itself. When floating it also anchors the pulse ring (absolute
+  // inset-0), so it must establish a positioning context — `fixed` does that; otherwise `relative`.
   protected readonly linkClass = computed(() => {
     let dimensions = 'w-10 h-10';
     if (this.floating()) dimensions = 'w-16 h-16';
     else if (this.size() === 'lg') dimensions = 'w-14 h-14';
 
+    const position = this.floating()
+      ? 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50'
+      : 'relative';
+
     const appearance = this.floating()
       ? 'bg-whatsapp hover:bg-whatsapp-hover text-white shadow-lg'
       : 'text-whatsapp hover:bg-whatsapp/20';
-    return `relative ${dimensions} rounded-full flex items-center justify-center ${appearance} transition-colors cursor-pointer`;
+
+    return `${position} ${dimensions} inline-flex items-center justify-center rounded-full ${appearance} transition-colors cursor-pointer`;
   });
 
   protected readonly iconClass = computed(() => {

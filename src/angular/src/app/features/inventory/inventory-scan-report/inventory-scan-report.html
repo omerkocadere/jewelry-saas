@@ -15,8 +15,10 @@
 
   <!-- Loading -->
   @if (isLoading()) {
-    <div class="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-4">
-      @for (_ of [1, 2, 3, 4, 5, 6, 7]; track $index) {
+    <div
+      class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4"
+    >
+      @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
         <p-skeleton height="120px" />
       }
     </div>
@@ -187,7 +189,9 @@
       </div>
     } @else {
       <!-- Summary Cards — clickable cards switch product category -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-4">
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4"
+      >
         @for (card of summaryCards(); track card.title) {
           @if (card.category) {
             <button
@@ -203,11 +207,6 @@
           }
         }
       </div>
-
-      <!-- Per-category breakdown (QR + RFID) — only when snapshots carry categories -->
-      @if (r.categoryBreakdowns.length > 0) {
-        <app-inventory-category-breakdown [breakdowns]="r.categoryBreakdowns" class="block mt-4" />
-      }
     }
 
     <!-- Tabs — category navigation, shown only for active (Open) scans -->

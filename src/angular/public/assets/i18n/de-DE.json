@@ -1363,8 +1363,6 @@
   "inventory.scan.qr.invalidShortCode": "Ungültiger QR-Code",
   "inventory.scan.qr.genericError": "Ein Fehler ist aufgetreten",
   "inventory.report.stateChanged": "Status Geaendert",
-  "inventory.report.categoryBreakdownTitle": "Kategorieaufschlüsselung",
-  "inventory.report.categoryBreakdownCategory": "Kategorie",
   "inventory.report.notesEmpty": "Keine Notizen hinzugefuegt",
   "inventory.report.participants": "Gescannt von",
   "inventory.report.participantsEmpty": "Keine Teilnehmerinformationen gefunden",
