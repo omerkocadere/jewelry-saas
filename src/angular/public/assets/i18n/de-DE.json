@@ -1382,7 +1382,6 @@
   "inventory.scan.qr.productNotFound": "Kein Produkt mit diesem Code gefunden.",
   "inventory.scan.qr.startNotesLabel": "Notiz (optional)",
   "inventory.scan.qr.startNotesPlaceholder": "Notiz zu dieser Zählung hinzufügen...",
-  "inventory.summaryCard.countUnit": "Stk.",
   "notification.title": "Benachrichtigungen",
   "notification.empty": "Keine Benachrichtigungen",
   "notification.markAllRead": "Alle als gelesen markieren",

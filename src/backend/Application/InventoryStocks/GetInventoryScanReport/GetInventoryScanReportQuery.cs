@@ -112,15 +112,23 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
 
         // Roll the finest-grain rows up two ways. Both partition the same base, so one helper sums
         // the twelve buckets; each call supplies only its grouping key. CategoryName is frozen off
-        // the snapshot (historically accurate, matches the Scope tag) and is identical within a
-        // CategoryId group, so First() reads it directly.
+        // the snapshot (historically accurate, matches the Scope tag); Max mirrors the SQL's
+        // MAX(CategoryName) so the label stays deterministic even if a category was renamed mid-scan
+        // (Stock rows freeze at scan-open, Surplus rows at scan-close — see RFID_SPs.sql).
         var purityBreakdowns = rows.GroupBy(r => (r.MetalType, r.Purity))
             .Select(g => RollUp(g, new PurityBreakdownDto { MetalType = g.Key.MetalType, Purity = g.Key.Purity }))
             .ToList();
 
         var categoryBreakdowns = rows.GroupBy(r => r.CategoryId)
             .Select(g =>
-                RollUp(g, new CategoryBreakdownDto { CategoryId = g.Key, CategoryName = g.First().CategoryName })
+                RollUp(
+                    g,
+                    new CategoryBreakdownDto
+                    {
+                        CategoryId = g.Key,
+                        CategoryName = g.Max(r => r.CategoryName) ?? string.Empty,
+                    }
+                )
             )
             .ToList();
 

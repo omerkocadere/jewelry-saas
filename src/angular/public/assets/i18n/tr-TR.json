@@ -1382,7 +1382,6 @@
   "inventory.scan.qr.productNotFound": "Bu koda sahip ürün bulunamadı.",
   "inventory.scan.qr.startNotesLabel": "Not (isteğe bağlı)",
   "inventory.scan.qr.startNotesPlaceholder": "Bu sayım için bir not ekleyin...",
-  "inventory.summaryCard.countUnit": "adet",
   "notification.title": "Bildirimler",
   "notification.empty": "Bildirim yok",
   "notification.markAllRead": "Tümünü okundu işaretle",

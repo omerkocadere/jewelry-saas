@@ -1382,7 +1382,6 @@
   "inventory.scan.qr.productNotFound": "No product found with that code.",
   "inventory.scan.qr.startNotesLabel": "Notes (optional)",
   "inventory.scan.qr.startNotesPlaceholder": "Add a note about this scan...",
-  "inventory.summaryCard.countUnit": "pcs",
   "notification.title": "Notifications",
   "notification.empty": "No notifications",
   "notification.markAllRead": "Mark all as read",
