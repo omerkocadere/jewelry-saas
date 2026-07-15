@@ -1,9 +1,14 @@
-<a
-  [href]="href()"
-  target="_blank"
-  rel="noopener noreferrer"
-  [attr.aria-label]="t('app.whatsappTooltip')"
-  [class]="linkClass()"
->
-  <i [class]="iconClass()" aria-hidden="true"></i>
-</a>
+<div [class]="wrapperClass()">
+  @if (floating()) {
+    <span class="absolute inset-0 rounded-full bg-whatsapp whatsapp-pulse" aria-hidden="true"></span>
+  }
+  <a
+    [href]="href()"
+    target="_blank"
+    rel="noopener noreferrer"
+    [attr.aria-label]="t('app.whatsappTooltip')"
+    [class]="linkClass()"
+  >
+    <i [class]="iconClass()" aria-hidden="true"></i>
+  </a>
+</div>

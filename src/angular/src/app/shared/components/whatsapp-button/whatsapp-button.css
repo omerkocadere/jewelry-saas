@@ -1,0 +1,18 @@
+/* "I'm here" pulse ring for the floating variant: expands+fades over 1s
+ * (same speed as Tailwind's built-in animate-ping), then holds invisible
+ * for a 5s gap before the next cycle — animate-ping has no such gap. */
+@keyframes whatsapp-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  16.6667%,
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+.whatsapp-pulse {
+  animation: whatsapp-pulse 6s ease-out infinite;
+}

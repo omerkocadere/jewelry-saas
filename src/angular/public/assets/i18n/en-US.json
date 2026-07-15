@@ -1363,6 +1363,8 @@
   "inventory.scan.qr.invalidShortCode": "Invalid QR code",
   "inventory.scan.qr.genericError": "An error occurred",
   "inventory.report.stateChanged": "State Changed",
+  "inventory.report.categoryBreakdownTitle": "Category Breakdown",
+  "inventory.report.categoryBreakdownCategory": "Category",
   "inventory.report.notesEmpty": "No notes added",
   "inventory.report.participants": "Scanned By",
   "inventory.report.participantsEmpty": "No participant information found",

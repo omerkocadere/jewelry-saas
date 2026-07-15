@@ -22,8 +22,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("KuyumSmart.Application.InventoryStocks.Common.PurityBreakdownDto", b =>
+            modelBuilder.Entity("KuyumSmart.Application.InventoryStocks.GetInventoryScanReport.ScanBreakdownRow", b =>
                 {
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("FoundCount")
                         .HasColumnType("int");
 
@@ -72,7 +79,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(9, 3)
                         .HasColumnType("decimal(9,3)");
 
-                    b.ToTable("PurityBreakdownDto");
+                    b.ToTable((string)null);
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditLot", b =>

@@ -11094,6 +11094,25 @@ export interface CancelSubscriptionCommand {
     [key: string]: any;
 }
 
+export interface CategoryBreakdownDto {
+    categoryId: number;
+    categoryName: string;
+    stockAtCount: number;
+    stockGrossWeight: number;
+    foundCount: number;
+    foundGrossWeight: number;
+    missingCount: number;
+    missingGrossWeight: number;
+    surplusCount: number;
+    surplusGrossWeight: number;
+    stateChangedCount: number;
+    stateChangedGrossWeight: number;
+    tagsScannedCount: number;
+    tagsScannedGrossWeight: number;
+
+    [key: string]: any;
+}
+
 export interface CategoryDistributionDto {
     categoryId: number;
     categoryName: string;
@@ -11507,6 +11526,7 @@ export interface InventoryStockReportDto {
     stateChangedGrossWeightTotal: number;
     participants: ParticipantSummaryDto[];
     purityBreakdowns: PurityBreakdownDto[];
+    categoryBreakdowns: CategoryBreakdownDto[];
 
     [key: string]: any;
 }

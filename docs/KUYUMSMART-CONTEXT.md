@@ -1,6 +1,6 @@
-# KuyumSmart — Bağlam Dosyası
+# KuyumSmart — Ürün Bağlamı
 
-> **Tek kaynak referans.** İçerik üreten her AI (web, sosyal medya, görsel, video) bu dosyayı gerçek kabul eder; platformdan bağımsızdır — web sayfa düzeni ayrı dosyadadır: **`KUYUMSMART-WEB-SITESI.md`**.
+> Bu belge KuyumSmart'ın ürün, şirket ve pazar bağlamının tek kaynağıdır: ürün gerçekleri, çözülen problemler, hedef kitle, kullanım senaryoları, şirket anlatısı, SSS cevapları, rakip analizi ve yol haritası burada yaşar. Marka dili ve görsel kurallar Brand Kit'in; sayfa kararları tanıtım sitesi belgesinin sorumluluğundadır.
 >
 > **⛔ Dürüstlük sınırı:** Yalnızca **Özellikler** bölümündekiler "var" diye pazarlanır; **Yakında Gelecek** için asla "var" denmez. Uydurma metrik, sahte referans, kaynaksız iddia yasaktır.
 
@@ -8,7 +8,9 @@
 
 ## KuyumSmart Nedir
 
-KuyumSmart, kuyumcular için canlı altın/gümüş fiyatından otomatik fiyatlandırma, RFID stok sayımı, satış ve çoklu şube yönetimini; e-fatura, AI destekli ürün görseli ve müşteriye açık dijital vitrinle birleştiren **bulut tabanlı bir kuyumcu işletme sistemidir.** Kurulum gerektirmez, her cihazdan tarayıcıyla açılır, abonelik bazlı çalışır.
+KuyumSmart, kuyumcuların canlı kurla fiyatlandırma, ürün ve stok, satış, şube, RFID sayım ve e-belge operasyonlarını yönetmesini sağlayan **bulut tabanlı işletme yazılımıdır.** Onu klasik kuyumcu programlarından ayıran kanca, operasyonun müşteriye dönük tarafını da güçlendirmesidir: **AI Studio tek ürün fotoğrafından profesyonel görseller üretir; canlı fiyatlı dijital vitrin, kiosk ve WhatsApp paylaşımı ürünü müşteriye modern ve güven veren bir deneyimle sunar.** Kurulum gerektirmez, her cihazdan tarayıcıyla açılır ve abonelik modeliyle çalışır.
+
+KuyumSmart bir kuyumcu, kuyum markası veya kuyumculara web sitesi yapan ajans değildir. Kuyum işletmelerinin günlük operasyonları için teknoloji ve yazılım geliştirir.
 
 ---
 
@@ -21,7 +23,6 @@ Kuyumcu sektörü dünyanın birçok yerinde hâlâ en az dijitalleşmiş sektö
 - Vitrin sayımı elle tek tek yapılıyor; uzun sürüyor, çoğu zaman dükkân kapatılıyor
 - Şubeler arası stok görünürlüğü yok; yönetici her şubeyi ayrı arıyor
 - Kim, ne zaman, neyi, hangi fiyata sattı? Kayıt yok
-- Müşteriye bilgi vermek için personel şart — personel meşgulse müşteri bekliyor
 - Personel ayrıldığında satış geçmişi de gidiyor
 - Profesyonel fotoğraf çekimi pahalı ve zaman alıcı
 
@@ -31,11 +32,13 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 ## Hedef Kitle & Konumlanma
 
-**Konumlanma:** KuyumSmart, kuyumcunun **günlük operasyonunu** modern, tek bir sisteme taşıyan bir kuyumcu işletme sistemidir — canlı fiyatlandırma, stok ve RFID sayım, etiket, satış ve kalıcı satış kaydı, e-fatura, çoklu şube ve raporlama çekirdekte ve güçlüdür. Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı fiyat, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yarışı "kim daha çok modül" ile değil, bu üstün katman ve sunum kalitesiyle veririz. Derin muhasebe/uyum (cari, MASAK, ÖKC/yazarkasa entegrasyonu) çekirdekte **değil**, yol haritasındadır — bu yüzden "kuyumcuyu baştan sona / uçtan uca yöneten tam ERP" diye **konumlanmayız**; güçlü olduğumuz **operasyon katmanında** iddialıyız. En iyi oturduğu yer modern perakende/butik kuyumcu; ama bu operasyon çekirdeği her kuyumcuya hitap eder.
+**Konumlanma:** KuyumSmart, kuyumcunun **günlük operasyonunu** modern bir sisteme taşıyan bulut tabanlı işletme yazılımıdır. Canlı fiyatlandırma, stok ve RFID sayım, etiket, satış ve kalıcı satış kaydı, e-fatura, çoklu şube ve raporlama güçlü çekirdeğini oluşturur.
 
-**Kalıcı tema — sizinle birlikte gelişen sistem:** Sağlam bir çekirdekle bugün işinizi görürsünüz; sistem burada durmaz, kuyumcuyu anlayan bir ekiple ve sizin geri bildiriminizle büyür — bugün yol haritasında olan, yarının güncellemesi olur.
+Bunların **üstüne**, rakiplerde olmayan kancayı ekler: **AI Studio ile profesyonel görsel; canlı kurla fiyatlandırma, kiosk ve dijital vitrinle müşteride güven ve premium alışveriş hissi; her cihazdan modern deneyim.** Yarışı “kim daha çok modül sunuyor?” üzerinden değil, bu farklılaştırıcı katman ve sunum kalitesiyle veririz.
 
-> _Guardrail (iç not): Bu tema hep güçlü çekirdekle söylenir — "eksik, sizinle tamamlarız" değil, "sağlam, sizinle büyür". Müşteriye dönük metinde eksik modülü isim isim sayma; ileriye çerçevele._
+Derin muhasebe ve mevzuat modülleri çekirdekte olmadığı için KuyumSmart “kuyumcuyu uçtan uca yöneten tam ERP” olarak konumlanmaz. Güçlü olduğu günlük operasyon ve müşteri deneyimi katmanında iddialıdır.
+
+KuyumSmart aktif geliştirilen bir sistemdir; canlı özelliklerle bugün kullanılır, geri bildirimler ve doğrulanan ihtiyaçlar yol haritasını besler.
 
 | Kim | Temel Sorunu | KuyumSmart'ın Karşılığı |
 |---|---|---|
@@ -58,7 +61,7 @@ KuyumSmart bu sürtünme noktalarının tamamını, kuyumculuğu anlayan bir sis
 
 #### Canlı Fiyat ve Akıllı Fiyatlandırma
 
-Her ürünün fiyatı, anlık altın ve gümüş kuruna göre otomatik hesaplanır. Harem Altın ve Altınkaynak'tan çekilen canlı veri; ayar, işçilik ve kâr marjıyla birleşerek her görüntülemede yeniden hesaplanır. Elle güncelleme gerektirmez. TL, USD ve EUR desteklenir; 8K'dan 24K'ya tüm altın ayarları, 800–999 gümüş saflıkları tanımlanır.
+Her ürünün fiyatı, güncel altın ve gümüş kuruna göre otomatik hesaplanır. Harem Altın ve Altınkaynak'tan çekilen canlı veri; ayar, işçilik ve kâr marjıyla birleşir. Elle güncelleme gerektirmez. TL, USD ve EUR desteklenir; 8K'dan 24K'ya tüm altın ayarları, 800–999 gümüş saflıkları tanımlanır.
 
 #### Canlı Kur Panosu (Fiyat Ekranı)
 
@@ -70,7 +73,7 @@ Sınırsız ürün ve fotoğraf. Her ürün için kategori, mağaza, ölçüm, a
 
 #### RFID ile Hızlı Sayım
 
-Zebra RFID okuyucuyla vitrin turlanır; onlarca etiket aynı anda okunur — elle tek tek saymadan, dükkânı kapatmadan sayım dakikalar içinde biter (süre mağaza boyutuna göre değişir). Eksik ve fazla ürünler otomatik karşılaştırılır; toplam stok gramı, bulunan gram ve fark tek raporda.
+RFID okuyucuyla vitrin turlanır; onlarca etiket aynı anda okunur — elle tek tek saymadan, dükkânı kapatmadan sayım dakikalar içinde biter (süre mağaza boyutuna göre değişir). Eksik ve fazla ürünler otomatik karşılaştırılır; toplam stok gramı, bulunan gram ve fark tek raporda.
 
 #### Etiket Basımı
 
@@ -100,11 +103,11 @@ Her ürünün QR kodu, müşteriye mobil uyumlu ürün sayfası açar. Fiyat ger
 
 #### Kiosk Modu
 
-Mağazaya yerleştirilen ekran ya da tabletten çalışır. Müşteri QR veya barkod okutarak ürün detayına, fiyata ve fotoğraflara anında erişir — personel meşgulken bekleme yok.
+Mağazaya yerleştirilen ekran ya da tabletten çalışır. QR veya barkod okutulduğunda ilgili ürünün detayı, canlı fiyatı ve fotoğrafları ekranda açılır.
 
 #### WhatsApp ile Paylaşım
 
-Ürün listesinden bir ya da birden fazla ürünü seçip WhatsApp'tan gönderin — her biri canlı fiyat, fotoğraflar ve müşterinin dilinde bir sayfa açar. AI Studio görselleri de aynı şekilde paylaşılır. Telefonla tek tek fiyat yazmaya gerek kalmaz.
+Ürün listesinden bir ya da birden fazla ürünü seçip WhatsApp'tan gönderin — her biri canlı kurla güncellenen fiyat, fotoğraflar ve müşterinin dilinde bir sayfa açar. AI Studio görselleri de aynı şekilde paylaşılır. Telefonla tek tek fiyat yazmaya gerek kalmaz.
 
 ### Görsel & AI
 
@@ -167,162 +170,75 @@ Arayüz Türkçe, İngilizce ve Almanca; kullanıcı kendi dilinde çalışır, 
 
 Sistem bulutta çalışır; güncellemeler otomatiktir, herkes en güncel sürümdedir; veriler düzenli yedeklenir. Her işletmenin verisi tam izole edilir — işletmeler birbirinin ürün, fiyat veya satış verisine erişemez; **verileriniz sadece size ait.** Bağlantı SSL/HTTPS ile şifrelidir; kimlik doğrulama ve oturum yönetimi şifrelidir. Hesap başına tek aktif oturum kuralı parola paylaşımını ve çalınan oturumu engeller; şifre ya da yetki değişince açık oturumlar kısa sürede kapanır. Her satış personel/şube/tarih/para birimiyle kalıcı ve değişmez kaydedilir.
 
-> _Guardrail (iç not): Yalnızca kanıtlı olan söylenir. **İddia EDİLMEZ:** ISO 27001, "Türkiye'de veri barındırma" (altyapı AWS'de), uptime yüzdesi/SLA, "tam denetim izi/audit log" (yalnızca "satış kaydı değişmez" denir), 2FA, alan bazlı şifreleme. **KVKK** ancak hukuki doğrulama sonrası yazılır. Uydurma/"temsili" referans asla konmaz._
-
----
-
-## Marka Sesi ve Tonu
-
-**Ses** kim olduğumuzdur, her yerde sabittir. **Ton** bağlama göre değişir — hata mesajı ile reklam başlığı aynı tonda konuşmaz. (Çerçeve: Nielsen Norman Group.)
-
-**Ses — beş sabit kişilik özelliği:**
-- **Sektörü bilen:** ayar, saflık, işçilik, HAS, EPC, ZPL — jargonu bilir, gerektiğinde açıklar.
-- **Doğrudan ve somut:** gerçek, kanıtlanabilir vaat ("kur değişince etiketler kendiliğinden güncel"), soyut övgü değil.
-- **Güven veren:** "personel ayrılsa da kayıt bozulmaz".
-- **Saygılı ama modernleştirici:** köklü kuyum kültürüne saygılı, dönüşümü zorlamadan teşvik eder.
-- **Abartısız:** net ve iddialı, şişirilmemiş.
-
-**Böyle konuşur — böyle konuşmaz:**
-
-| Böyle | Böyle değil |
-|---|---|
-| Somut, kanıtlanabilir ("kur değişince etiket güncel") | Muğlak, süslü ("muhteşem verim") |
-| Güven veren ("kayıt bozulmaz") | Böbürlenen ("sektör lideri") |
-| Sektör diliyle (ayar, HAS, işçilik) | Teknik/SaaS jargonuyla (API, multi-tenant) |
-| Sıcak, esnafın diliyle | Soğuk kurumsal ya da laubali |
-| Saygıyla modernleştiren | Küçümseyen ("hâlâ kâğıt mı?") |
-
-**Ses konumu (dört eksen):** Resmî↔Samimi: samimiye yakın ("siz" diliyle sıcak) · Ciddi↔Esprili: ciddiye yakın · Saygılı↔Laubali: net saygılı · Ölçülü↔Coşkulu: ölçülü (kanıt ikna eder, coşku değil).
-
-**Ton yüzeye göre esner:** reklam başlığı → en kısa, en iddialı ("Kur değişti, etiketleriniz zaten güncel"); özellik anlatımı → açıklayıcı, fayda odaklı; sosyal medya → sıcak, tek fikir tek cümle.
-
-**Yazım ilkeleri:**
-- **Sıfat değil, kanıt:** öznel sıfat ("modern/hızlı/kolay/güvenli") tek başına boştur — herkes yazar, okur "sen söylüyorsun" der. Ya kanıtla değiştir ("daha hızlı" değil "ürünü 10 saniyede ekle") ya da göster (ekran görüntüsü "modern" kelimesinden inandırıcıdır). Testi: cümleyi bir restoran POS'u da aynen kullanabiliyorsa jeneriktir. (NN/g: öznel dili atmak kullanılabilirliği +%27.)
-- **Etken çatı:** "Sistem fiyatı günceller" — fâili göster.
-- **Olumlu dil:** "Dükkânı kapatmanıza gerek yok".
-
-**Kullanılmayacak (anti-ton):** "Devrim niteliğinde" / "Oyun değiştirici" / "Tek tıkla her şey" / "Geleceğin platformu" / "Benzersiz fırsat" / **"Kuyumcunuzu baştan sona / uçtan uca yönetin"** · **"her şeyi tek yerden yönetin"** (yapmadığımız tam-ERP/muhasebe iması — yalnızca operasyon katmanında iddialıyız) / kaynaksız iddia ve uydurma sayı/süre ("%X büyüme", "2 günlük iş 30 dakikada", "sertifikalı").
-
----
-
-## Sloganlar
-
-> Başlık, afiş, sosyal medya, reklam için hazır kısa cümleler. Doğrudan kullanılabilir ya da esin alınabilir.
-
-**Erişim:** "Dünyanın neresinde olursanız olun — tek ihtiyacınız bir tarayıcı." · "Kurulum yok, indirme yok. Aç ve çalış." · "Mağazadan, evden, yoldan — aynı ekran."
-
-**Canlı fiyat:** "Doğru fiyat, her an." · "Altın fiyatı değişti. Etiketleriniz zaten güncel." · "Fiyatı siz değil, sistem takip eder." · "Bugün altın kaç? Cevabı duvardaki ekranda — canlı, ayar ayar."
-
-**RFID sayım:** "Vitrini turla, sayım bitsin — dükkânı kapatmadan." · "Elle sayımın hata payı yok — sistem eksiği fazlayı kendi bulur." · "O kadar hızlı ki her gün yapabilirsiniz — stok her sabah doğru."
-
-**Satış kaydı / güven:** "Personel ayrılır, altın fiyatı değişir — kayıt bozulmaz." · "Kim, ne zaman, kaça sattı? Hepsi kayıtta." · "Her satış, her gram, her kuruş kayıt altında."
-
-**E-Fatura:** "Satışı yap, faturası tek akışta çıksın." · "Kuyuma özel matrah dahil — KDV sadece işçilikte." · "E-faturaya geçişte teknik dert yok."
-
-**Güvenlik:** "Verileriniz sadece size ait."
-
-**AI Studio:** "Telefonla çek, profesyonel görsel çıksın." · "Tek fotoğraf, her kanala hazır."
-
-**WhatsApp:** "Ürünü WhatsApp'tan gönder, müşteri canlı fiyatı görsün." · "'Fiyat ne?' dedi — linki yolla, gerisini sistem anlatsın."
-
-**Deneme:** "30 gün ücretsiz deneyin, sonra karar verin." · "Kredi kartı yok, kayıt ol ve başla." · "Anlatmıyoruz, gösteriyoruz — çalışırken görün."
-
-**Kolay kullanım:** "Personeliniz eğitim almadan kullanmaya başlar." · "Kuyumcuya göre tasarlandı; ilk günden tanıdık gelir."
-
-**Geçiş:** "500 ürünü baştan girmek yok — geçişi biz yaparız." · "Mevcut listenizi bize gönderin, sisteme dolu başlayın."
-
-**Ortaklık / birlikte gelişim:** "Sizinle birlikte gelişen sistem." · "İhtiyacınızı söyleyin, yol haritasına girsin." · "Bugün yol haritasında, yarın ekranınızda."
-
-**Genel:** "Kuyumculuğu anlayan sistem." · "Kâğıt etiketten dijital vitrine." · "Fotoğraftan vitrine."
-
----
-
-## Mesaj Rehberi — Özellikten Faydaya
-
-> Sloganların arkasındaki ham içgörü: her özelliğin müşterinin kafasında kaldırdığı kaygı. Yeni metin bu içgörüden türer.
-
-| Özellik | Müşterinin duyduğu fayda |
-|---|---|
-| Canlı metal fiyatı | "Altın fiyatı mı düştü, yoksa ben mi yanlış etiket bastım?" sorgusu yok |
-| RFID sayım | Sayım için dükkânı kapatmak yok |
-| Satış kaydı | Personel ayrılmış, fiyat değişmiş — kayıt yine de bozulmamış |
-| Çok şube yönetimi | Hangi şubede ne var, kim ne sattı — telefonla aramak yok |
-| Kiosk / QR sayfa | Personel meşgulken müşteri kendi bakar; Instagram'dan gelen fiyatı gerçek zamanlı görür |
-| WhatsApp ile paylaşım | Müşteriye tek tek fiyat yazmak yok — linki gönder, güncel fiyatı kendi görür |
-| Kolay geçiş | "500 ürünümü baştan mı gireceğim?" korkusu yok — verinizi biz taşırız |
-| AI Studio | Profesyonel fotoğraf çekimi maliyeti ve zamanı yok |
-
----
+**Güvenlik iddia sınırı:** Yalnızca kanıtlı olan söylenir. **İddia EDİLMEZ:** ISO 27001, "Türkiye'de veri barındırma" (altyapı AWS'de), uptime yüzdesi/SLA, "tam denetim izi/audit log" (yalnızca "satış kaydı değişmez" denir), 2FA, alan bazlı şifreleme. **KVKK** ancak hukuki doğrulama sonrası yazılır. Uydurma/"temsili" referans asla konmaz.
 
 ## Gerçek Hayat Senaryoları
 
 İçeriklerde örnek olarak kullanılabilir:
 
-**Tek mağaza butik:** 200 ürünlü butik telefonla fotoğraf yükler. Sistem fotoğrafı temizler, 4 boyutta yedekler, bugünkü altın fiyatına göre fiyatı hesaplar, QR'lı termal etiket basar. Müşteri QR'ı tarar, kendi dilinde ürün sayfasına düşer.
+**Tek mağaza butik:** 200 ürünlü butik telefonla fotoğraf yükler. Sistem fotoğrafı temizler, dört boyutta yedekler, bugünkü altın fiyatına göre fiyatı hesaplar, QR'lı termal etiket basar. Müşteri QR'ı tarar, kendi dilinde ürün sayfasına ulaşır.
 
-**6 şubeli zincir:** Yönetici A şubesinden B şubesine 20 ürünü toplu transfer eder. Raporlar tüm şubelerin satışını birleştirir; hangi şubenin hangi personeli ne zaman kaça sattı tek ekranda görülür.
+**6 şubeli zincir:** Yönetici A şubesinden B şubesine 20 ürünü toplu transfer eder. Raporlar tüm şubelerin satışını birleştirir; hangi şubenin hangi personeli ne zaman kaça sattığı tek ekranda görülür.
 
 **Çeyrek dönemlik RFID sayım:** Toptancı sayım oturumu başlatır, RFID okuyucuyla showroom'u dolaşır. Eksik ürünler ve ağırlık farkları anında raporlanır; ürünler elle tek tek geçilmeden, dükkân kapatılmadan tamamlanır.
 
-**AI Studio ile içerik:** Butik yeni koleksiyonunu Instagram'a hazırlıyor. Kolyeyi seçer, "Hediye Kutusu" sahnesini ve Instagram Feed kanalını seçer; sistem arka planı temizler, 4 varyasyon üretir. Beğenileni ürün galerisine bağlar; aynı tarzı yeni ürüne "bu tarzda üret" ile saniyeler içinde uygular.
+**AI Studio ile içerik:** Butik yeni koleksiyonunu Instagram'a hazırlar. Kolyeyi, sahneyi ve yayın kanalını seçer; sistem arka planı temizler ve varyasyonları üretir. Beğenilen sonuç ürün galerisine bağlanır; aynı tarz yeni ürüne tekrar uygulanabilir.
 
 ---
 
 ## Hakkımızda
 
-> İlkeler (uzman kaynaklardan): önce okurun derdi, sonra biz (reader-first); misyon/vizyon başlıkla değil anlatıya gömülü; güveni rakamla değil sektör uzmanlığıyla kur; boyut/yaş (genç/küçük/yeni) narrative'de açılmaz. Uydurma metrik yok.
+KuyumSmart, kuyumcunun her gün yaşadığı sürtünmeyi — elle fiyat güncelleme, elle tek tek sayım, kâğıt kayıt, pahalı fotoğraf — yakından görüp bunu modern bir sisteme taşımak isteyen bir ekibin işi. Kuyum operasyonunu ve yazılımı birlikte biliyoruz; jenerik bir programı kuyuma uyarlamak yerine sistemi kuyumcunun gerçek işleyişine göre kuruyoruz.
 
-KuyumSmart, kuyumcunun her gün yaşadığı sürtünmeyi — elle fiyat güncelleme, elle tek tek sayım, kâğıt kayıt, pahalı fotoğraf — yakından görüp "bunu modern bir sisteme taşıyalım" diyen bir ekibin işi. Kuyum operasyonunu ve yazılımı birlikte biliyoruz; o yüzden jenerik bir programı kuyuma uyarlamıyor, sistemi baştan kuyumcunun gerçek işleyişine göre kuruyoruz.
-
-Amacımız net: kuyumcunun günlük yükünü hafifletmek, ürününü en iyi şekilde gösterip müşteriye ulaştırmak — kâğıt-kalemden modern bir dijital vitrine. Kuyumcuyu anlayan, kullandıkça sizinle gelişen bir sistem kuruyoruz; en iyi anlatım ise denemektir.
+Amacımız kuyumcunun günlük yükünü hafifletmek, ürününü en iyi şekilde gösterip müşteriye ulaştırmak: kâğıt kalemden modern bir dijital vitrine. Kuyumcuyu anlayan ve kullandıkça onunla gelişen bir sistem kuruyoruz; en iyi anlatım ise denemektir.
 
 ---
 
 ## Sık Sorulan Sorular
 
-> Satış öncesi tereddütlere kısa, dürüst cevaplar. (Özelliklerin detayı Özellikler bölümünde; buradaki cevaplar kısa tutulur.)
+> Satış öncesi tereddütlere kısa ve dürüst cevapların içerik kaynağıdır. Sayfadaki yerleşim `KUYUMSMART-WEB-SITESI.md` tarafından belirlenir.
 
 **Kimler kullanabilir?**
 Tek mağaza kuyumcular, çok şubeli zincirler, toptancı ve atölyeler, butik/tasarımcı kuyumcular, sarraf ve altıncılar.
 
 **Kurulum gerekiyor mu, hangi cihazlarda çalışır? Mobil uygulama var mı?**
-Kurulum ya da indirme yok; ayrı bir mobil uygulamaya da gerek yok. Tarayıcıdan açılır; telefon, tablet, dizüstü, masaüstünde, iOS/Android/marka fark etmeksizin çalışır. Dilerseniz ana ekrana ekleyip uygulama gibi açarsınız. Sunucu/lisans/ek donanım gerekmez (RFID sayım için yalnızca opsiyonel bir Zebra okuyucu).
+Kurulum ya da indirme yok; ayrı bir mobil uygulamaya gerek yok. Tarayıcıdan açılır; telefon, tablet, dizüstü ve masaüstünde çalışır. Dilerseniz ana ekrana ekleyip uygulama gibi açarsınız. RFID sayım için opsiyonel bir RFID okuyucu gerekir.
 
-**İnternet gerekiyor mu? Bilgisayarımdaki programdan neden buluta geçeyim?**
-Bulut tabanlı olduğu için internet gerekir — karşılığında veriniz tek bir bilgisayara mahkûm kalmaz. Yerel program o makine bozulur/çalınırsa risktedir; KuyumSmart'ta veri izole ve yedekli, her cihazdan erişilir, her zaman en güncel sürüm, üstüne AI ve dijital vitrin gelir.
+**İnternet gerekiyor mu?**
+Bulut tabanlı olduğu için internet gerekir. Karşılığında veri tek bir bilgisayara bağlı kalmaz; izole ve yedekli biçimde her cihazdan erişilir, sistem her zaman güncel kalır.
 
-**Ücretsiz deneyebilir miyim, nasıl başlarım?**
-Evet — 30 gün ücretsiz, kredi kartsız. Kayıt olur, mağazanızı dakikalar içinde kurar, hemen kullanmaya başlarsınız.
+**Ücretsiz deneyebilir miyim?**
+Evet. 30 gün ücretsiz ve kredi kartsız denenebilir; mağaza dakikalar içinde kurulup kullanılmaya başlanır.
 
-**Ne kadar? Nasıl fiyatlanıyor?**
-Tek mağaza tek öder; çok şube kullanıcı başı. Kurulum ücreti ve uzun dönem taahhüt yok. (Detay: Özellikler → Abonelik ve Deneme.)
+**Nasıl fiyatlanıyor?**
+Tek mağaza tek mağaza için ödeme yapar; çok şubeli işletmeler kullanıcı başı öder. Kurulum ücreti ve uzun dönem taahhüt yoktur.
 
-**Sözleşme zorunlu mu, iptal edip verimi alabilir miyim?**
-Taahhüt yok; iptal ve iptali geri alma kendi panelinizde. Stok ve satış verilerinizi Excel/CSV olarak dışa aktarabilirsiniz — verileriniz sadece size aittir.
+**İptal edip verimi alabilir miyim?**
+Taahhüt yoktur; iptal panelden yapılır. Stok ve satış verileri Excel/CSV olarak dışa aktarılabilir; veriler yalnızca işletmeye aittir.
 
-**Mevcut sistemimden / Excel'den veri aktarabilir miyim?**
-Evet. Mevcut yapınızı inceleyip size özel bir aktarım hazırlar, ürün ve kayıtlarınızı sizin yerinize taşırız — baştan tek tek girmezsiniz.
+**Mevcut sistemimden veya Excel'den veri aktarabilir miyim?**
+Evet. Mevcut yapı incelenir, işletmeye özel aktarım hazırlanır ve ürünler ile kayıtlar taşınır.
 
-**Verilerim güvende mi? Başka mağazalar görebilir mi?**
-Her işletmenin verisi tam izole edilir — başka mağaza göremez. Bağlantı SSL/HTTPS ile şifreli, erişim rol bazlı, veriler düzenli yedeklenir. (Detay: Özellikler → Güvenlik & Altyapı.)
+**Verilerim güvende mi?**
+Bağlantı SSL/HTTPS ile şifrelenir, erişim rol bazlıdır ve veriler düzenli yedeklenir.
 
-**KuyumSmart yeni bir sistem — neden güveneyim?**
-Güven, yıl sayısıyla değil işin ne kadar bilindiğiyle gelir. Sistemi kuyum operasyonunu bilen bir ekip geliştiriyor; RFID sayım, ayar/HAS/işçilik hesabı, ZPL etiket gibi sektörün gerçek detayları işlenmiştir. Üstelik körlemesine bağlanmazsınız: 30 gün ücretsiz denersiniz, veriniz izole ve şifrelidir.
+**Yeni bir sistem; neden güveneyim?**
+Sistem kuyum operasyonunu bilen bir ekip tarafından geliştiriliyor; RFID sayım, ayar/HAS/işçilik hesabı ve ZPL etiket gibi sektör detayları üründe karşılık buluyor. 30 günlük deneme karar vermeden önce sistemi görme olanağı sağlar.
 
-**E-fatura kesebilir miyim? Mükellef değilsem?**
-Evet — e-fatura ya da (mükellef değilseniz / son müşteriye) e-arşiv fatura; KuyumSmart ikisini de destekler. Satıştan doğrudan, GİB uyumlu akışta; kuyuma özel matrah dahil (KDV sadece işçilikte).
+**E-fatura ve e-arşiv destekleniyor mu?**
+Evet. Satıştan doğrudan, GİB uyumlu akışta e-fatura veya e-arşiv oluşturulur; kuyuma özel matrah desteklenir.
 
 **Kaç şube ve kullanıcı ekleyebilirim?**
-Sınırsız şube. Kullanıcı ekleme/çıkarma anında; çok şubeli zincirler kullanıcı başı öder.
+Sınırsız şube eklenebilir. Kullanıcı ekleme ve çıkarma anında uygulanır.
 
 **Hangi dilleri destekler?**
-Arayüz Türkçe, İngilizce, Almanca. Müşteri vitrini ziyaretçinin diline göre görüntülenir.
+Arayüz Türkçe, İngilizce ve Almanca; müşteri vitrini ziyaretçinin diline göre görüntülenir.
 
 **AI Studio nedir?**
-Telefonla çekilen tek fotoğraftan kanal ve tarza göre profesyonel görseller üretir; arka planı temizler, ürün kimliğini korur. (Detay: Özellikler → AI Studio.)
+Telefonla çekilen tek fotoğraftan kanal ve tarza göre profesyonel görseller üretir; arka planı temizlerken ürün kimliğini korur.
 
 **Destek alabilir miyim?**
-Doğrudan, kişisel destek — çağrı merkezi ya da bilet kuyruğu değil; sistemi geliştiren ekiple konuşursunuz.
+Evet. Çağrı merkezi veya bilet kuyruğu yerine sistemi geliştiren ekiple doğrudan destek sunulur.
 
 ---
 
@@ -330,7 +246,7 @@ Doğrudan, kişisel destek — çağrı merkezi ya da bilet kuyruğu değil; sis
 
 > **Henüz canlı DEĞİL.** İçerikte yalnızca "yakında / geliştiriliyor" diliyle geçer, asla "var" denmez.
 
-**Yakın dönem:** AI içerik üretimi (fotoğraftan otomatik ürün açıklaması ve sosyal medya metni) · Facebook/Instagram/X'e doğrudan paylaşım · WhatsApp otomasyonu (bildirim, toplu duyuru, canlı fiyat push) · Trendyol/Hepsiburada/Etsy entegrasyonu · Fiyat Ekranı'na coin fiyatları (çeyrek, yarım, tam, cumhuriyet, reşat, ata) · GBP para birimi · masraf takibi (giderin HAS altın karşılığı).
+**Yakın dönem:** AI içerik üretimi (fotoğraftan otomatik ürün açıklaması ve sosyal medya metni) · Facebook/Instagram/X'e doğrudan paylaşım · WhatsApp otomasyonu (bildirim, toplu duyuru, canlı kur push) · Trendyol/Hepsiburada/Etsy entegrasyonu · Fiyat Ekranı'na coin fiyatları (çeyrek, yarım, tam, cumhuriyet, reşat, ata) · GBP para birimi · masraf takibi (giderin HAS altın karşılığı).
 
 **Orta dönem:** Cari hesap takibi (müşteri/tedarikçi/esnaf/atölye/çantacı borç-alacak, emanet, çok birimli + HAS bakiye, hesap dönüştürme) · POS/kasa (hızlı satış, taksitli POS, müşteriden alım ve **KARMA usulü** satış+alış tek belge, gün sonu kasa denkliği, yeni nesil ÖKC — aggregator bulut API'siyle) · Müşteri CRM · yerleşik e-ticaret (sepet/checkout, sipariş→satış→fatura, SEO ürün sayfaları) · taksitli/layaway · tedarikçi ve alım yönetimi · online ödeme (Iyzico/Stripe/PayTR) · kâr-zarar ve mağaza pozisyon raporu · ürün bazlı fiyat geçmişi grafiği · Google/Meta reklam pikseli · muhasebe entegrasyonu (Logo/Mikro/SAP, e-defter, mali müşavir).
 
@@ -338,21 +254,21 @@ Doğrudan, kişisel destek — çağrı merkezi ya da bilet kuyruğu değil; sis
 
 ---
 
-## Rakip Siteler (iç referans)
+## Rakip Firma Analizi (iç referans)
 
-> Konumlanmayı anlamak için taranan rakipler. **İç referanstır — müşteriye dönük içerikte rakip ismi geçmez.** Ortak nokta: **hiçbirinde AI görsel üretimi, müşteri vitrini/kiosk ya da canlı-fiyatlı müşteri deneyimi yok** — wedge'imiz hepsinde boş. Onların gücü derinlik (cari, MASAK, banka, ÖKC); bizde yol haritasında.
+> Konumlanmayı anlamak için taranan rakiplerdir. **İç referanstır; müşteriye dönük içerikte rakip ismi kullanılmaz.** Ortak boşluk: AI görsel üretimi, müşteri vitrini/kiosk ve canlı fiyatlı müşteri deneyimi. Rakiplerin güçlü yanı cari, MASAK, banka ve ÖKC gibi derin operasyon modülleridir; bunlar KuyumSmart'ın yol haritasındadır.
 
-| Rakip | Ne yapıyor | Bizim farkımız / ne aldık |
+| Rakip | Ne yapıyor | KuyumSmart açısından çıkarım |
 |---|---|---|
-| **Kuyum Plus** — kuyumplus.com | Modüler suite (cari, MASAK, banka; parça parça lisans) | Aldık: "Verileriniz sadece size ait" gizlilik açısı |
-| **Kuyumcum** — kuyumcum.net | Modüler kuyumcu yönetimi | Farkımız modern deneyim + AI |
-| **Kuyumcuprogrami** — kuyumcuprogrami.com | Klasik kuyumcu programı ("kullanıcı dostu" dili) | Biz "sıfat değil, kanıt" |
-| **TaxSoft** — taxsoft.com.tr | Muhasebe/vergi odaklı çözüm | Muhasebe onların, sunum/deneyim bizim |
-| **Terminal Gold** — terminal.gold | En güçlü rakip: 19 banka, MASAK, KARMA, native app, fiziksel DB izolasyonu + ISO/Türkiye/SLA iddiaları | Sıfır AI/müşteri-yüzü. Ders: doğrulanamaz iddia (ISO/Türkiye/SLA) yapmayız |
-| **Sarraf.pro / kuyum.pro** — kuyum.pro | Sarraf.pro "Lite"ı: kur/fatura/stok/banka, hızlı kurulum | Aldık: e-arşiv/GİB, Fiyat Ekranı fikri, birçok SSS. Ders: sahte "temsili" referans koyma |
-| **KuyumcuPro** — kuyumcupro.com | Ücretsiz Windows masaüstü, yerel SQLite, cari + coin panosu | Aldık: "bedava lokal varken neden bulut?" SSS; coin fiyatları (roadmap) |
+| **Kuyum Plus** — kuyumplus.com | Cari, MASAK ve banka tarafında modüler ürün ailesi | Veri sahipliği ve gizlilik mesajı somut anlatılmalı |
+| **Kuyumcum** — kuyumcum.net | Modüler kuyumcu yönetimi | Fark modern müşteri deneyimi ve AI ile görünür kılınmalı |
+| **Kuyumcuprogrami** — kuyumcuprogrami.com | Klasik kuyumcu programı, kullanım kolaylığı söylemi | Sıfat yerine gerçek ürün kanıtı kullanılmalı |
+| **TaxSoft** — taxsoft.com.tr | Muhasebe ve vergi odaklı çözüm | KuyumSmart'ın farkı ürün sunumu ve müşteri deneyimidir |
+| **Terminal Gold** — terminal.gold | Banka, MASAK, KARMA satış ve native uygulama tarafında güçlü kapsam | Doğrulanamayan sertifika, barındırma veya SLA iddiası yapılmamalı |
+| **Sarraf.pro / kuyum.pro** — kuyum.pro | Kur, fatura, stok ve banka; hızlı kurulum | E-arşiv/GİB ve fiyat ekranı anlatımı önemli; temsili referans kullanılmamalı |
+| **KuyumcuPro** — kuyumcupro.com | Ücretsiz Windows masaüstü, yerel veri, cari ve coin panosu | Bulutun erişim/yedekleme farkı açıklanmalı; coin fiyatları yol haritasında kalmalı |
 
 ---
 
-_KuyumSmart canlı içerik bağlam belgesidir; yeni özellik ve pazar değişimiyle güncel tutulur. Görsel kimlik/tasarım: `KUYUMSMART-BRAND-KIT.md` · web sitesi düzeni: `KUYUMSMART-WEB-SITESI.md`._  
+_Bu belge yalnızca doğrulanabilir ürün, şirket ve pazar gerçekleriyle güncel tutulur._
 _Son güncelleme: Temmuz 2026_

@@ -1363,6 +1363,8 @@
   "inventory.scan.qr.invalidShortCode": "Geçersiz QR kod",
   "inventory.scan.qr.genericError": "Bir hata oluştu",
   "inventory.report.stateChanged": "Durumu Değişti",
+  "inventory.report.categoryBreakdownTitle": "Kategori Bazlı Dağılım",
+  "inventory.report.categoryBreakdownCategory": "Kategori",
   "inventory.report.notesEmpty": "Not eklenmemiş",
   "inventory.report.participants": "Tarayan Kullanıcılar",
   "inventory.report.participantsEmpty": "Katılımcı bilgisi bulunamadı",

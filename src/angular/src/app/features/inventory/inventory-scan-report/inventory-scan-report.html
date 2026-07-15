@@ -203,6 +203,11 @@
           }
         }
       </div>
+
+      <!-- Per-category breakdown (QR + RFID) — only when snapshots carry categories -->
+      @if (r.categoryBreakdowns.length > 0) {
+        <app-inventory-category-breakdown [breakdowns]="r.categoryBreakdowns" class="block mt-4" />
+      }
     }
 
     <!-- Tabs — category navigation, shown only for active (Open) scans -->

@@ -43,6 +43,7 @@ import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
 import { applyParticipantJoined, applyQrScanItem } from '../inventory-sse.utils';
+import { InventoryCategoryBreakdown } from './inventory-category-breakdown/inventory-category-breakdown';
 import {
   InventorySummaryCard,
   InventorySummaryCardData,
@@ -59,6 +60,7 @@ type ReportCardData = InventorySummaryCardData;
     RouterLink,
     PageHeader,
     InventorySummaryCard,
+    InventoryCategoryBreakdown,
     ProductDetail,
     AvatarModule,
     AvatarGroupModule,
