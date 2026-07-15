@@ -33,11 +33,15 @@ public class Products : IEndpointGroup
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Anonymous ────────────────────────────────────────────────────────────
+        // Rate-limited per IP: the only anonymous, cross-tenant lookup — throttling blunts
+        // shortcode/barcode enumeration and bulk scraping of another tenant's catalog.
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .AllowAnonymous();
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .AllowAnonymous()
+            .RequireRateLimiting(SecurityExtensions.PublicScanRateLimitPolicy);
 
         // ── Any authenticated user ────────────────────────────────────────────────
         var authenticated = groupBuilder.MapGroup(string.Empty).RequireAuthorization();

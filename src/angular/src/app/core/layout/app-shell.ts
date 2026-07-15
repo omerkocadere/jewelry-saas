@@ -12,11 +12,11 @@ import {
   TransferAlertsStore,
 } from '@core/state';
 import { NotificationBell } from '@shared/components/notification-bell/notification-bell';
+import { UserAvatarMenu } from '@shared/components/user-avatar-menu/user-avatar-menu';
+import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { MenuItem } from 'primeng/api';
-import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
-import { MenuModule } from 'primeng/menu';
 import { Ripple } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { filter } from 'rxjs';
@@ -50,16 +50,16 @@ import { MobileNavMenu } from './mobile-nav-menu';
   imports: [
     RouterOutlet,
     RouterLink,
-    AvatarModule,
     DrawerModule,
     ButtonModule,
-    MenuModule,
     Ripple,
     SubscriptionBanner,
     TooltipModule,
     MobileNavMenu,
     DesktopNavMenu,
     NotificationBell,
+    WhatsappButton,
+    UserAvatarMenu,
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css',

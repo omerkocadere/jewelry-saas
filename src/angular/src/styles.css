@@ -23,6 +23,11 @@
 
   /* Custom Premium Colors */
   --color-stone-900: #1e1e24;
+
+  /* WhatsApp brand green — third-party brand mark, deliberate exception to the
+   * design-token palette (same rationale as DecorativeLine's gradient stops). */
+  --color-whatsapp: #25d366;
+  --color-whatsapp-hover: #20bd5a;
 }
 
 /* Use Tailwind's base layer to set global typography defaults */

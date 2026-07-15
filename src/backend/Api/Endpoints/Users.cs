@@ -27,7 +27,12 @@ public class Users : IEndpointGroup
         // manage/2fa, manage/info, refresh.
         // POST /identity/login and POST /identity/register are blocked — use the
         // custom endpoints below which handle SessionVersion and tenant setup.
-        var identityGroup = groupBuilder.MapGroup("identity");
+        // The rate-limit policy is path-aware (see SecurityExtensions.SensitiveEmailRateLimitPolicy):
+        // it only throttles the two email-sending endpoints (forgotPassword, resendConfirmationEmail)
+        // against inbox-bombing; all other Identity endpoints pass through unthrottled.
+        var identityGroup = groupBuilder
+            .MapGroup("identity")
+            .RequireRateLimiting(SecurityExtensions.SensitiveEmailRateLimitPolicy);
         identityGroup
             .MapIdentityApi<ApplicationUser>()
             .AddEndpointFilter(

@@ -1,6 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { injectT, LanguageManager, SupportedLang } from '@core/i18n';
 import { DecorativeLine } from '@shared/components/decorative-line/decorative-line';
+import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { Button } from 'primeng/button';
 
 /**
@@ -9,7 +10,7 @@ import { Button } from 'primeng/button';
  */
 @Component({
   selector: 'app-auth-card',
-  imports: [DecorativeLine, Button],
+  imports: [DecorativeLine, Button, WhatsappButton],
   templateUrl: './auth-card.html',
 })
 export class AuthCard {

@@ -105,8 +105,9 @@ app.UseCorsPolicy();
 // MUST be before authentication so that error messages in auth pipeline are localized.
 app.UseRequestLocalization();
 
-// 11. Security: rate limiting (drop brute-force before auth) + authentication
-// Note: HSTS is applied at step 3 so static files also receive the header.
+// 11. Security: authentication + rate limiting (limiter runs after auth so it can partition
+// authenticated traffic by user/tenant claims). Note: HSTS is applied at step 3 so static
+// files also receive the header.
 app.UseSecurity();
 
 // 12. Observability enrichment — after auth so that user claims are available to log enrichers
