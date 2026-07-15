@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 8, 2026
+**Last Updated**: July 15, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -748,6 +748,20 @@ HttpOnly cookie-based auth (ASP.NET Core Identity, `?useCookies=true`). Cookie `
 
 CSRF mitigated via `SameSite=Lax` cookies + CORS origin validation.
 
+### Rate Limiting
+
+Configured in `Api/Extensions/SecurityExtensions.cs` (`AddSecurity` / `UseSecurity`). No queuing anywhere — excess requests fail fast with **429** carrying a localized `ProblemDetails` body (`code` = `RateLimit.TooManyRequests`) and a `Retry-After` header. `UseAuthentication()` runs **before** `UseRateLimiter()` so authenticated traffic can be partitioned by user/tenant claims; per-IP keys use the real client IP resolved upstream by `UseProxyHeaders`.
+
+A **global** sliding-window limiter applies to every endpoint (300 req/min, partitioned per authenticated user, else per IP) as a volumetric/DoS backstop. Named per-endpoint policies chain on top (both must pass):
+
+| Policy constant                | Name             | Applied to                                    | Limit / key                     |
+| ------------------------------ | ---------------- | --------------------------------------------- | ------------------------------- |
+| `LoginRateLimitPolicy`         | `login`          | Custom login endpoint                         | 10 / min · per IP               |
+| `RegisterRateLimitPolicy`      | `register`       | Anonymous self-service registration           | 5 / hour · per IP               |
+| `PublicScanRateLimitPolicy`    | `public-scan`    | Public `/scan/{code}` lookup (anonymous)      | 30 / min · per IP               |
+| `AiGenerationRateLimitPolicy`  | `ai-generation`  | AI Studio job-creation endpoints              | 15 / min · per **tenant**       |
+| `SensitiveEmailRateLimitPolicy`| `sensitive-email`| Identity `forgotPassword` / `resendConfirmationEmail` (path-aware — rest of the Identity group pass a no-op limiter) | 5 / 15 min · per IP |
+
 ---
 
 ## Impersonation
@@ -812,7 +826,7 @@ cd src/angular && npm run nswag
 ### Request Pipeline
 
 ```
-HTTPS Redirection → CORS → Static Files → Authentication → Subscription Middleware → Authorization → Endpoint Mapping → Fallback (index.html)
+HTTPS Redirection → CORS → Static Files → Authentication → Rate Limiter → Subscription Middleware → Authorization → Endpoint Mapping → Fallback (index.html)
 ```
 
 ---
@@ -841,7 +855,6 @@ HTTPS Redirection → CORS → Static Files → Authentication → Subscription 
 - **Demo Data Generation**: Automated trial tenant setup with sample products
 - **Tenant Logo Upload**: S3-based tenant branding
 - **User Profile Photos**: S3-based profile images
-- **Rate Limiting**: Per-IP rate limiting on anonymous endpoints (not currently implemented — the public `/scan/{code}` ShortCode path is unthrottled)
 - **Email Service**: SMTP integration for email confirmation, password reset, notifications
 - **Impersonation Audit Log**: Persistent `ImpersonationLog` table for compliance (SOC 2, GDPR)
 - **CloudWatch/Application Insights**: Enhanced observability for S3 operations and rate provider health
