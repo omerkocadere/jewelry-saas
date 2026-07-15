@@ -5,5 +5,8 @@
   [attr.aria-label]="t('app.whatsappTooltip')"
   [class]="linkClass()"
 >
+  @if (floating()) {
+    <span class="absolute inset-0 rounded-full bg-whatsapp whatsapp-pulse" aria-hidden="true"></span>
+  }
   <i [class]="iconClass()" aria-hidden="true"></i>
 </a>

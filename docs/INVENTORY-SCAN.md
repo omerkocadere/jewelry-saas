@@ -29,12 +29,15 @@ A scan has two distinct phases separated by the physical act of reading tags.
 │                                                                                  │
 │  Operator                RFID Device               SQL Server                   │
 │  ──────────              ───────────               ──────────                   │
-│  Select store &                                                                  │
-│  tap "Start"   ────────▶ RFID_GetProductSnapshot(@TenantId, @StoreId)           │
+│  Select store            (optional category                                      │
+│  (+ opt. category) &      via RFID_GetCategories)                                │
+│  tap "Start"   ────────▶ RFID_GetProductSnapshot(@TenantId, @StoreId,           │
+│                                                   @CategoryId?)                  │
 │                                    │                                             │
-│                                    │  1. INSERT InventoryStocks row              │
+│                                    │  1. INSERT InventoryStocks row (+ Category) │
 │                                    │  2. INSERT Kind=1 (Stock) snapshots         │
 │                                    │     for every Active product in store        │
+│                                    │     (narrowed to @CategoryId when set)       │
 │                                    │  3. SET StockAtCount = rows inserted         │
 │                                    │                                             │
 │                          ◀─────────┘  Result 1: InventoryStockId                │
@@ -100,7 +103,8 @@ Result 2 gives the device the product list it uses to cross-reference against sc
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RFID_GetUsers`             | Operator login on the device — returns active users for a tenant.                                                                                                                                                                                          |
 | `RFID_GetStores`            | Store selection on the device — returns active stores for a tenant.                                                                                                                                                                                        |
-| `RFID_GetProductSnapshot`   | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags.                                                                                                 |
+| `RFID_GetCategories`        | Category selection on the device — returns the (global) category catalog (`Id`, `Name`, ordered by `DisplayOrder, Code`) so the operator can optionally scope a scan to one category. Mirrors `RFID_GetStores`.                                            |
+| `RFID_GetProductSnapshot`   | Opens a scan session: creates `InventoryStocks` row + per-product snapshot. Returns the new ID + product list for the device to diff against scanned tags. Optional trailing `@CategoryId` (default `NULL` = whole store) narrows the Stock baseline to one category and freezes `CategoryId`/`CategoryName` on the header — RFID parity with the QR category scope. |
 | `RFID_GetProducts`          | Legacy device-defined SP. Returns full product list (TenantId/StoreId hardcoded).                                                                                                                                                                          |
 | `RFID_InsInventoryStock`    | Legacy device-defined SP. Closes a scan session: resolves scanned barcodes, populates details, computes counts.                                                                                                                                            |
 | `QR_FinalizeInventoryStock` | QR-flow only SP. Closes a QR scan session: captures `StateAtClose` for every Stock snapshot, materialises Surplus rows, computes Found/Missing/Surplus/StateChanged buckets and weights, writes summary to scan header. Called by `FinalizeQrScanCommand`. |
@@ -266,7 +270,7 @@ List sortable fields: `created`, `storeName`. Default: `Created desc`. Page size
 
 **List:** `TableState<InventoryStockReportDto>`. Filters: `storeId`, `dateOn`, `scanTypes` (multiselect RFID/QR), `statuses` (multiselect Open/Closed/Canceled), `scannedByUserIds` (multiselect; matches any participant — unified for both RFID and QR). Columns: ID, Date, Scan Type + Status badge, **Scope**, Store, Scanned By (chips with scansCount), StockAt, TotalScanned, Found, Missing, **StateChanged**, Surplus, Match%. The **Scope** column renders the scan's `categoryName` as a tag when set, otherwise the localized "All Store" label (`inventory.scope.allStore`) — so RFID and whole-store QR scans show "All Store" and category-scoped QR scans show the category name. Row coloring — perfect match (stockAtCount > 0, all scanned, no surplus): green; missingCount > 0: red; surplusCount > 0: yellow; Canceled: grey/muted. Match severity tag — 100 success, ≥70 warn, >0 danger, 0 secondary.
 
-**Report:** The session-info header shows the scan **scope** (category name or "All Store") next to the store. Seven summary cards (TagsScanned, StockAt, Found, Missing, Surplus, StateChanged, Match%); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. Each card shows the category total and — for closed scans — a purity breakdown section (Gold/Silver groups, per-karat count + gross weight; zero-value purities hidden). Match% card shows per-karat match percentages. Breakdown data comes from a runtime GROUP BY in `GetInventoryScanReportQuery` over `InventoryStockProductSnapshots` — no migration needed; works retroactively for all historical scans. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
+**Report:** The session-info header shows the scan **scope** (category name or "All Store") next to the store. Seven summary cards (TagsScanned, StockAt, Found, Missing, Surplus, StateChanged, Match%); Found/Missing/Surplus/StateChanged are clickable and switch the product-table source. For closed scans each card shows the card total and, stacked below it, **two embedded breakdowns** (`inventory-summary-card`): a **purity breakdown** (Gold/Silver groups, per-karat count + gross weight; zero-value purities hidden) and a **category breakdown** (per snapshot category by frozen `categoryName`, count + gross weight; zero-value categories hidden). The Match% card shows per-karat and per-category match percentages instead. Both breakdowns come from a **single** runtime aggregation in `GetInventoryScanReportQuery` — one `Database.SqlQuery<ScanBreakdownRow>` grouped at the finest grain (`GROUP BY MetalType, Purity, CategoryId`) that is rolled up in memory into `PurityBreakdownDto` (by metal/purity) and `CategoryBreakdownDto` (by category, `CategoryName` frozen off the snapshot). Because every bucket is a SUM, the two rollups are exact partitions of the same base and can never disagree, and the snapshot is scanned once rather than once per dimension. No migration needed for the data; works retroactively for all historical scans and identically for QR and RFID. The Surplus tab additionally exposes **Current Store** + **Current State** columns and matching p-select filters — both reflect the live product at scan-close, so a surplus row may legitimately appear with `State = Sold` or in a different store than the one being counted. Clicking a row opens the product detail drawer by `ShortCode`.
 
 ### i18n Keys
 
@@ -287,7 +291,9 @@ Frontend: [`src/angular/public/assets/i18n/{tr-TR,en-US,de-DE}.json`](../src/ang
   `AND (@categoryId IS NULL OR p.CategoryId = @categoryId)`). The chosen category is frozen onto
   the scan header as `CategoryId` + `CategoryName` (denormalized like `StoreName`, surviving
   category rename/delete). A missing category id returns `InventoryStock.Start.CategoryNotFound`.
-  **RFID always scans the whole store** — its `CategoryId`/`CategoryName` stay null.
+  **RFID supports the same category scope** via the optional `@CategoryId` on
+  `RFID_GetProductSnapshot` (selected on the device from `RFID_GetCategories`); when the device
+  omits it the scan covers the whole store and `CategoryId`/`CategoryName` stay null.
 - **Open**: Other users can join via `JoinQrScanCommand(scanId)` (idempotent).
   Anyone can join.
 - **Open**: Users scan products via `RegisterQrScanItemCommand(scanId, code, codeType)`

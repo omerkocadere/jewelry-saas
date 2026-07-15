@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   API_BASE_URL,
+  CategoryBreakdownDto,
   InventoryProductDto,
   InventoryScanProductType,
   InventoryStockReportDto,
@@ -44,12 +45,17 @@ import { TagModule } from 'primeng/tag';
 import { throwError } from 'rxjs';
 import { applyParticipantJoined, applyQrScanItem } from '../inventory-sse.utils';
 import {
+  CategoryBreakdownEntry,
   InventorySummaryCard,
   InventorySummaryCardData,
   PurityBreakdownEntry,
 } from './inventory-summary-card/inventory-summary-card';
 
 type ReportCardData = InventorySummaryCardData;
+
+// Purity and category breakdown rows expose the same count/weight fields, so one pair of
+// accessors feeds both — see the `bucket` helper in summaryCards.
+type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
 
 @Component({
   selector: 'app-inventory-scan-report',
@@ -219,41 +225,49 @@ export class InventoryScanReport {
     if (!r) return [];
 
     const bds: PurityBreakdownDto[] = r.purityBreakdowns ?? [];
+    const cbds: CategoryBreakdownDto[] = r.categoryBreakdowns ?? [];
 
-    const toEntries = (
-      countFn: (bd: PurityBreakdownDto) => number,
-      weightFn: (bd: PurityBreakdownDto) => number,
-    ): PurityBreakdownEntry[] =>
-      bds.map((bd) => ({
+    // One bucket (Found, Missing, …) yields both the purity and category breakdown rows from
+    // the same field accessors, since both DTOs share those count/weight fields.
+    const bucket = (
+      count: (m: ScanBucket) => number,
+      weight: (m: ScanBucket) => number,
+    ): Pick<ReportCardData, 'breakdowns' | 'categoryBreakdowns'> => ({
+      breakdowns: bds.map((bd) => ({
         metalType: bd.metalType,
         purity: bd.purity,
-        count: countFn(bd),
-        grossWeight: weightFn(bd),
-      }));
-
-    const tagsScannedGrossWeight = bds.reduce((sum, bd) => sum + bd.tagsScannedGrossWeight, 0);
+        count: count(bd),
+        grossWeight: weight(bd),
+      })),
+      categoryBreakdowns: cbds.map((cb) => ({
+        categoryName: cb.categoryName,
+        count: count(cb),
+        grossWeight: weight(cb),
+      })),
+    });
 
     return [
-      {
-        title: this.t('inventory.report.tagsScanned'),
-        icon: 'pi-wifi',
-        iconColor: 'amber',
-        count: r.tagsScanned,
-        grossWeight: tagsScannedGrossWeight || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.tagsScannedCount,
-          (bd) => bd.tagsScannedGrossWeight,
-        ),
-      },
+      // "Okunan Tag" card — hidden per request. Uncomment to restore it as the first card.
+      // {
+      //   title: this.t('inventory.report.tagsScanned'),
+      //   icon: 'pi-wifi',
+      //   iconColor: 'amber',
+      //   count: r.tagsScanned,
+      //   grossWeight: bds.reduce((sum, bd) => sum + bd.tagsScannedGrossWeight, 0) || undefined,
+      //   ...bucket(
+      //     (m) => m.tagsScannedCount,
+      //     (m) => m.tagsScannedGrossWeight,
+      //   ),
+      // },
       {
         title: this.t('inventory.report.totalActive'),
         icon: 'pi-box',
         iconColor: 'sky',
         count: r.stockAtCount,
         grossWeight: r.stockGrossWeightTotal || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.stockAtCount,
-          (bd) => bd.stockGrossWeight,
+        ...bucket(
+          (m) => m.stockAtCount,
+          (m) => m.stockGrossWeight,
         ),
       },
       {
@@ -263,9 +277,9 @@ export class InventoryScanReport {
         category: 'Found',
         count: r.foundCount,
         grossWeight: r.foundGrossWeightTotal || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.foundCount,
-          (bd) => bd.foundGrossWeight,
+        ...bucket(
+          (m) => m.foundCount,
+          (m) => m.foundGrossWeight,
         ),
       },
       {
@@ -275,9 +289,9 @@ export class InventoryScanReport {
         category: 'Missing',
         count: r.missingCount,
         grossWeight: r.missingGrossWeightTotal || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.missingCount,
-          (bd) => bd.missingGrossWeight,
+        ...bucket(
+          (m) => m.missingCount,
+          (m) => m.missingGrossWeight,
         ),
       },
       {
@@ -287,9 +301,9 @@ export class InventoryScanReport {
         category: 'Surplus',
         count: r.surplusCount,
         grossWeight: r.surplusGrossWeightTotal || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.surplusCount,
-          (bd) => bd.surplusGrossWeight,
+        ...bucket(
+          (m) => m.surplusCount,
+          (m) => m.surplusGrossWeight,
         ),
       },
       {
@@ -299,9 +313,9 @@ export class InventoryScanReport {
         category: 'StateChanged',
         count: r.stateChangedCount,
         grossWeight: r.stateChangedGrossWeightTotal || undefined,
-        breakdowns: toEntries(
-          (bd) => bd.stateChangedCount,
-          (bd) => bd.stateChangedGrossWeight,
+        ...bucket(
+          (m) => m.stateChangedCount,
+          (m) => m.stateChangedGrossWeight,
         ),
       },
       {
@@ -322,6 +336,19 @@ export class InventoryScanReport {
               matchPercentage: Math.min(
                 100,
                 Math.round((bd.foundCount / bd.stockAtCount) * 1000) / 10,
+              ),
+            }),
+          ),
+        categoryBreakdowns: cbds
+          .filter((cb) => cb.stockAtCount > 0)
+          .map(
+            (cb): CategoryBreakdownEntry => ({
+              categoryName: cb.categoryName,
+              count: 0,
+              grossWeight: 0,
+              matchPercentage: Math.min(
+                100,
+                Math.round((cb.foundCount / cb.stockAtCount) * 1000) / 10,
               ),
             }),
           ),

@@ -35,49 +35,50 @@
         {{ data().count | number: '1.0-0' }}
       </span>
       @if (data().grossWeight) {
-        <span class="font-medium shrink-0" [class]="colors().secondary">
+        <span class="font-medium tabular-nums shrink-0" [class]="colors().secondary">
           {{ data().grossWeight | number: '1.2-2' }} gr
         </span>
       }
     </div>
   }
 
-  <!-- Purity breakdown -->
-  <div class="mt-2 pt-2" [class]="separatorClass()">
-    @for (group of metalGroups(); track group.metalType) {
-      @if (metalGroups().length > 1) {
-        <p class="text-xs font-semibold mt-1 mb-0.5" [class]="colors().title">
-          {{
-            group.metalType === 'Gold'
-              ? t('productForm.metalTypeGold')
-              : t('productForm.metalTypeSilver')
-          }}
+  <!-- Breakdown — purity + category rows share one grid so counts/weights align in the same
+       columns. The grid renders even when empty, keeping the divider line on zero-value cards. -->
+  <div
+    class="mt-2 pt-2 grid grid-cols-[1fr_auto_auto_auto] gap-x-0 gap-y-1 items-baseline"
+    [class]="separatorClass()"
+  >
+    @for (item of breakdownItems(); track $index) {
+      @if (item.kind === 'header') {
+        <p class="col-span-4 mt-1 text-xs font-semibold" [class]="colors().title">
+          {{ item.label }}
         </p>
-      }
-      @for (entry of group.entries; track entry.purity) {
-        @if (isMatchCard()) {
-          <div class="grid grid-cols-[1fr_auto] gap-x-2 text-sm py-0.5">
-            <span class="font-medium" [class]="colors().secondary">{{ entry.purity }}</span>
-            <span class="font-semibold tabular-nums text-right" [class]="colors().value">
-              {{ entry.matchPercentage | number: '1.1-1' }}%
-            </span>
-          </div>
-        } @else {
-          <div
-            class="grid grid-cols-[auto_auto_1fr_auto_auto] gap-x-1 items-center text-sm py-0.5"
-            [class]="colors().secondary"
-          >
-            <span class="font-semibold" [class]="colors().value">{{ entry.purity }}</span>
-            <span class="opacity-40">·</span>
-            <span class="tabular-nums font-medium text-right">
-              {{ entry.count | number: '1.0-0' }}
-            </span>
-            <span class="opacity-40">-</span>
-            <span class="tabular-nums font-medium text-right"
-              >{{ entry.grossWeight | number: '1.2-2' }}&nbsp;gr</span
-            >
-          </div>
-        }
+      } @else if (item.kind === 'divider') {
+        <div class="col-span-4 mt-1" [class]="separatorClass()"></div>
+      } @else if (isMatchCard()) {
+        <span
+          class="font-medium"
+          [class]="colors().secondary + (item.truncate ? ' truncate min-w-0' : '')"
+          [title]="item.truncate ? (item.label ?? '') : null"
+          >{{ item.label }}</span
+        >
+        <span class="col-span-3 tabular-nums text-right font-semibold" [class]="colors().value"
+          >{{ item.matchPercentage | number: '1.1-1' }}%</span
+        >
+      } @else {
+        <span
+          class="font-semibold"
+          [class]="colors().value + (item.truncate ? ' truncate min-w-0' : '')"
+          [title]="item.truncate ? (item.label ?? '') : null"
+          >{{ item.label }}</span
+        >
+        <span class="pl-2 tabular-nums text-right font-medium" [class]="colors().secondary"
+          >{{ item.count | number: '1.0-0' }}</span
+        >
+        <span class="px-0.5 text-center opacity-40" [class]="colors().secondary">-</span>
+        <span class="tabular-nums text-right font-medium" [class]="colors().secondary"
+          >{{ item.grossWeight | number: '1.2-2' }} gr</span
+        >
       }
     }
   </div>

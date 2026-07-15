@@ -50,4 +50,6 @@ public record InventoryStockReportDto
     public List<ParticipantSummaryDto> Participants { get; init; } = [];
 
     public IReadOnlyList<PurityBreakdownDto> PurityBreakdowns { get; init; } = [];
+
+    public IReadOnlyList<CategoryBreakdownDto> CategoryBreakdowns { get; init; } = [];
 }

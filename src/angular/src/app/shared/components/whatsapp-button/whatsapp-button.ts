@@ -9,6 +9,7 @@ const SUPPORT_WHATSAPP_NUMBER = '905523409795';
 @Component({
   selector: 'app-whatsapp-button',
   templateUrl: './whatsapp-button.html',
+  styleUrl: './whatsapp-button.css',
 })
 export class WhatsappButton {
   readonly size = input<'sm' | 'lg'>('sm');
@@ -22,13 +23,28 @@ export class WhatsappButton {
       `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(this.t('app.whatsappSupportMessage'))}`,
   );
 
+  // The anchor is the button itself. When floating it also anchors the pulse ring (absolute
+  // inset-0), so it must establish a positioning context — `fixed` does that; otherwise `relative`.
   protected readonly linkClass = computed(() => {
-    const position = this.floating() ? 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 ' : '';
-    const dimensions = this.size() === 'lg' ? 'w-14 h-14' : 'w-10 h-10';
-    return `${position}${dimensions} rounded-full flex items-center justify-center bg-whatsapp hover:bg-whatsapp-hover text-white shadow-sm transition-colors cursor-pointer`;
+    let dimensions = 'w-10 h-10';
+    if (this.floating()) dimensions = 'w-16 h-16';
+    else if (this.size() === 'lg') dimensions = 'w-14 h-14';
+
+    const position = this.floating()
+      ? 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50'
+      : 'relative';
+
+    const appearance = this.floating()
+      ? 'bg-whatsapp hover:bg-whatsapp-hover text-white shadow-lg'
+      : 'text-whatsapp hover:bg-whatsapp/20';
+
+    return `${position} ${dimensions} inline-flex items-center justify-center rounded-full ${appearance} transition-colors cursor-pointer`;
   });
 
-  protected readonly iconClass = computed(() =>
-    this.size() === 'lg' ? 'pi pi-whatsapp text-2xl' : 'pi pi-whatsapp text-lg',
-  );
+  protected readonly iconClass = computed(() => {
+    // `relative` keeps the icon above the absolute pulse ring (which paints after
+    // non-positioned siblings), so the ring emanates around it instead of washing over it.
+    if (this.floating()) return 'relative pi pi-whatsapp text-3xl';
+    return this.size() === 'lg' ? 'pi pi-whatsapp text-2xl' : 'pi pi-whatsapp text-lg';
+  });
 }

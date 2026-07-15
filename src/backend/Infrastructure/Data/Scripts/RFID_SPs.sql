@@ -52,33 +52,74 @@ GO
 
 
 -- =============================================================================
+-- RFID_GetCategories
+-- Returns the product-category catalog for the operator to optionally scope a
+-- scan by category (mirrors the QR category picker).
+--
+-- Categories are a GLOBAL catalog (no TenantId / IsDeleted column); every tenant
+-- shares the same list. @TenantId is accepted only for device-contract symmetry
+-- with RFID_GetStores / RFID_GetUsers and is intentionally unused. Ordering
+-- matches the app's GetCategoriesQuery (DisplayOrder, then Code as a stable tiebreak).
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_GetCategories]
+    @DeviceId VARCHAR(100) = 'topaloglu.c5.1',
+    @TenantId INT          = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        Id,
+        Name
+    FROM Categories
+    ORDER BY DisplayOrder, Code;
+END;
+GO
+
+
+-- =============================================================================
 -- RFID_GetProductSnapshot
 -- Opens a scan session: creates the InventoryStocks row + a per-product snapshot,
 -- then returns the new InventoryStockId and the product list for the device.
 --
 -- All three writes run in a single transaction so a partial failure cannot
 -- leave an orphan session.
+--
+-- @CategoryId (optional) scopes the scan to a single product category, mirroring
+-- the QR StartQrScanCommand. NULL = whole store (default / legacy behaviour);
+-- a value narrows the Stock baseline to that category's active products and is
+-- frozen onto the InventoryStocks header (CategoryId + CategoryName) so the report
+-- survives a category rename. The device obtains the category list via RFID_GetCategories.
 -- =============================================================================
 CREATE OR ALTER PROCEDURE [dbo].[RFID_GetProductSnapshot]
-    @DeviceId VARCHAR(100)  = 'topaloglu.c5.1',
-    @TenantId INT           = 1,
-    @StoreId  INT           = 1,
-    @UserId   INT           = 1,
-    @Notes    NVARCHAR(2000) = NULL
-AS    
+    @DeviceId   VARCHAR(100)  = 'topaloglu.c5.1',
+    @TenantId   INT           = 1,
+    @StoreId    INT           = 1,
+    @UserId     INT           = 1,
+    @Notes      NVARCHAR(2000) = NULL,
+    @CategoryId INT           = NULL
+AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @InventoryStockId INT;
 
+    -- Guard: an explicit category scope must reference an existing category.
+    -- Categories are a global catalog, so no tenant check applies. NULL = whole store.
+    IF @CategoryId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Categories WHERE Id = @CategoryId)
+        THROW 50002, 'RFID_GetProductSnapshot: CategoryId does not exist.', 1;
+
     BEGIN TRANSACTION;
 
     -- 1. Create the scan session.
     --    StoreName is denormalized so reports survive a store rename or deletion.
+    --    CategoryId/CategoryName are frozen when the scan is category-scoped (NULL = whole store).
     INSERT INTO dbo.InventoryStocks
-        (TenantId, StoreId, StoreName, Notes, ScanType, Created, CreatedBy)
-    SELECT @TenantId, @StoreId, s.Name, @Notes, 1 /*Rfid*/, SYSDATETIMEOFFSET(), @UserId
+        (TenantId, StoreId, StoreName, CategoryId, CategoryName, Notes, ScanType, Created, CreatedBy)
+    SELECT @TenantId, @StoreId, s.Name,
+           @CategoryId, (SELECT c.Name FROM dbo.Categories c WHERE c.Id = @CategoryId),
+           @Notes, 1 /*Rfid*/, SYSDATETIMEOFFSET(), @UserId
     FROM   dbo.Stores s
     WHERE  s.Id = @StoreId AND s.TenantId = @TenantId AND s.IsDeleted = 0;
 
@@ -121,7 +162,8 @@ BEGIN
     WHERE  p.TenantId  = @TenantId
       AND  p.StoreId   = @StoreId
       AND  p.IsDeleted = 0
-      AND  p.State     = 1; -- only Active products count toward the in-stock baseline
+      AND  p.State     = 1 -- only Active products count toward the in-stock baseline
+      AND  (@CategoryId IS NULL OR p.CategoryId = @CategoryId); -- optional category scope (mirrors QR)
 
     -- StockAtCount equals the number of rows just inserted — capture via @@ROWCOUNT.
     UPDATE dbo.InventoryStocks

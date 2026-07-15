@@ -22,59 +22,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("KuyumSmart.Application.InventoryStocks.Common.PurityBreakdownDto", b =>
-                {
-                    b.Property<int>("FoundCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("FoundGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.Property<int>("MetalType")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MissingCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("MissingGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.Property<int>("Purity")
-                        .HasColumnType("int");
-
-                    b.Property<int>("StateChangedCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("StateChangedGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.Property<int>("StockAtCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("StockGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.Property<int>("SurplusCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("SurplusGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.Property<int>("TagsScannedCount")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("TagsScannedGrossWeight")
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)");
-
-                    b.ToTable("PurityBreakdownDto");
-                });
-
             modelBuilder.Entity("KuyumSmart.Domain.AiStudio.Credits.CreditLot", b =>
                 {
                     b.Property<int>("Id")
