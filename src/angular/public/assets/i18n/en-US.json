@@ -1234,6 +1234,7 @@
   "inventory.report.emptyFound": "No matching products found in this scan.",
   "inventory.report.emptyMissing": "No missing products — great!",
   "inventory.report.emptySurplus": "No surplus products found.",
+  "inventory.report.emptyStateChanged": "No products changed state during this scan.",
   "inventory.report.notFound": "Scan session not found.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} records",
   "nav.subscriptionPlans": "Subscription Plans",

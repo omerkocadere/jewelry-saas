@@ -1234,6 +1234,7 @@
   "inventory.report.emptyFound": "Bu okumada eşleşen ürün bulunamadı.",
   "inventory.report.emptyMissing": "Eksik ürün yok — harika!",
   "inventory.report.emptySurplus": "Sayım fazlası ürün bulunamadı.",
+  "inventory.report.emptyStateChanged": "Bu okumada durumu değişen ürün yok.",
   "inventory.report.notFound": "Sayım oturumu bulunamadı.",
   "inventory.pageReport": "{first} - {last} / {totalRecords} kayıt",
   "nav.subscriptionPlans": "Abonelik Planları",

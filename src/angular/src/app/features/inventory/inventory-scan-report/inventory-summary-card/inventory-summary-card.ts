@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Karat, MetalType, InventoryScanProductType } from '@core/api/api-client';
-import { injectT } from '@core/i18n';
+import { injectT, LanguageManager } from '@core/i18n';
 import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 
@@ -57,6 +57,7 @@ interface BreakdownItem {
 })
 export class InventorySummaryCard {
   protected readonly t = injectT();
+  private readonly lang = inject(LanguageManager);
 
   data = input.required<InventorySummaryCardData>();
 
@@ -94,12 +95,13 @@ export class InventorySummaryCard {
   });
 
   // Category rows visible in this card — non-zero (or, on the Match% card, those with a percentage),
-  // alphabetical. Rendered stacked below the purity breakdown.
-  private readonly categoryEntries = computed<CategoryBreakdownEntry[]>(() =>
-    this.data()
+  // sorted by the active UI locale so Turkish/German collation (İ/ı, ç, ş, ö, ü, ß…) is correct.
+  private readonly categoryEntries = computed<CategoryBreakdownEntry[]>(() => {
+    const locale = this.lang.currentLang();
+    return this.data()
       .categoryBreakdowns.filter(this.isVisible)
-      .sort((a, b) => a.categoryName.localeCompare(b.categoryName)),
-  );
+      .sort((a, b) => a.categoryName.localeCompare(b.categoryName, locale));
+  });
 
   // One flattened list drives a single template loop: metal-group headers (only when both metals
   // are present) and purity rows, then a divider and the category rows. Purity and category share

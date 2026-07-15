@@ -185,7 +185,7 @@
           </span>
           <span class="text-surface-500 font-mono">{{ progressPercent() }}%</span>
         </div>
-        <p-progressbar [value]="progressPercent()" [showValue]="false" calss="h-3" />
+        <p-progressbar [value]="progressPercent()" [showValue]="false" class="h-3" />
       </div>
     } @else {
       <!-- Summary Cards — clickable cards switch product category -->
@@ -442,6 +442,9 @@
                 }
                 @case ('Surplus') {
                   {{ t('inventory.report.emptySurplus') }}
+                }
+                @case ('StateChanged') {
+                  {{ t('inventory.report.emptyStateChanged') }}
                 }
               }
             </td>

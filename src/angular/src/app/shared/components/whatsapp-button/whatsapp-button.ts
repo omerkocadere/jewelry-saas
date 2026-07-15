@@ -42,7 +42,9 @@ export class WhatsappButton {
   });
 
   protected readonly iconClass = computed(() => {
-    if (this.floating()) return 'pi pi-whatsapp text-3xl';
+    // `relative` keeps the icon above the absolute pulse ring (which paints after
+    // non-positioned siblings), so the ring emanates around it instead of washing over it.
+    if (this.floating()) return 'relative pi pi-whatsapp text-3xl';
     return this.size() === 'lg' ? 'pi pi-whatsapp text-2xl' : 'pi pi-whatsapp text-lg';
   });
 }
