@@ -182,6 +182,7 @@
   "Validation.User.Id.Invalid": "Geçerli bir kullanıcı ID'si girilmelidir.",
   "Validation.CategoryId.Invalid": "Kategori ID 0'dan büyük olmalıdır.",
   "Validation.CategoryId.Required": "Kategori gereklidir.",
+  "Validation.Purity.NotGold": "Ayar bir altın ayarı olmalıdır.",
   "Validation.StoreId.Invalid": "Mağaza ID 0'dan büyük olmalıdır.",
   "Validation.StoreId.Required": "Mağaza gereklidir.",
   "Validation.Notes.MaxLength": "Notlar en fazla {0} karakter olabilir.",

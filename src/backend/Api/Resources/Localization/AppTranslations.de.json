@@ -182,6 +182,7 @@
   "Validation.User.Id.Invalid": "Eine gültige Benutzer-ID ist erforderlich.",
   "Validation.CategoryId.Invalid": "Kategorie-ID muss größer als 0 sein.",
   "Validation.CategoryId.Required": "Kategorie ist erforderlich.",
+  "Validation.Purity.NotGold": "Karat muss ein Gold-Karat sein.",
   "Validation.StoreId.Invalid": "Geschäfts-ID muss größer als 0 sein.",
   "Validation.StoreId.Required": "Geschäft ist erforderlich.",
   "Validation.Notes.MaxLength": "Notizen dürfen nicht mehr als {0} Zeichen enthalten.",

@@ -24,6 +24,7 @@ import { CoreContext } from '@core/context/core.context';
 import { BarcodeScanner } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { CameraScanner } from '@core/media';
+import { getKaratLabel } from '@features/products/product-list/product-helpers';
 import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -73,6 +74,7 @@ export class QrScan implements OnInit {
   protected readonly cameraScanner = inject(CameraScanner);
   protected readonly core = inject(CoreContext);
   protected readonly t = injectT();
+  protected readonly karatLabel = getKaratLabel;
 
   private eventSource: EventSource | null = null;
   private cameraSub: Subscription | undefined;

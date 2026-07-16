@@ -78,6 +78,28 @@ GO
 
 
 -- =============================================================================
+-- RFID_GetGoldKarats
+-- Returns the gold karat (ayar) catalog for the operator to optionally scope a
+-- scan by karat (mirrors the QR karat picker). Karats are a fixed enum, not a DB
+-- table, so the list is a hardcoded VALUES set. Id = the numeric karat value the
+-- device passes back as @Purity; Name = its label. @TenantId is accepted only for
+-- device-contract symmetry and is intentionally unused. Silver is out of scope.
+-- =============================================================================
+CREATE OR ALTER PROCEDURE [dbo].[RFID_GetGoldKarats]
+    @DeviceId VARCHAR(100) = 'topaloglu.c5.1',
+    @TenantId INT          = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT Id, Name
+    FROM (VALUES (8, '8K'), (10, '10K'), (14, '14K'), (18, '18K'), (22, '22K'), (24, '24K')) AS k(Id, Name)
+    ORDER BY Id;
+END;
+GO
+
+
+-- =============================================================================
 -- RFID_GetProductSnapshot
 -- Opens a scan session: creates the InventoryStocks row + a per-product snapshot,
 -- then returns the new InventoryStockId and the product list for the device.
@@ -90,6 +112,11 @@ GO
 -- a value narrows the Stock baseline to that category's active products and is
 -- frozen onto the InventoryStocks header (CategoryId + CategoryName) so the report
 -- survives a category rename. The device obtains the category list via RFID_GetCategories.
+--
+-- @Purity (optional) scopes the scan to a single gold karat, mirroring the QR flow.
+-- NULL = all karats; a value narrows the Stock baseline to that karat and is frozen
+-- onto the header (Purity column). Gold only (8-24); the device obtains the list via
+-- RFID_GetGoldKarats. @CategoryId and @Purity are independent (both may be set → intersection).
 -- =============================================================================
 CREATE OR ALTER PROCEDURE [dbo].[RFID_GetProductSnapshot]
     @DeviceId   VARCHAR(100)  = 'topaloglu.c5.1',
@@ -97,7 +124,8 @@ CREATE OR ALTER PROCEDURE [dbo].[RFID_GetProductSnapshot]
     @StoreId    INT           = 1,
     @UserId     INT           = 1,
     @Notes      NVARCHAR(2000) = NULL,
-    @CategoryId INT           = NULL
+    @CategoryId INT           = NULL,
+    @Purity     INT           = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -110,15 +138,20 @@ BEGIN
     IF @CategoryId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Categories WHERE Id = @CategoryId)
         THROW 50002, 'RFID_GetProductSnapshot: CategoryId does not exist.', 1;
 
+    -- Guard: an explicit karat scope must be a gold karat (silver out of scope). NULL = all karats.
+    -- Keep this gold-karat set in sync with RFID_GetGoldKarats (above) and KaratFineness.GoldKarats (C#).
+    IF @Purity IS NOT NULL AND @Purity NOT IN (8, 10, 14, 18, 22, 24)
+        THROW 50003, 'RFID_GetProductSnapshot: Purity must be a gold karat.', 1;
+
     BEGIN TRANSACTION;
 
     -- 1. Create the scan session.
     --    StoreName is denormalized so reports survive a store rename or deletion.
-    --    CategoryId/CategoryName are frozen when the scan is category-scoped (NULL = whole store).
+    --    CategoryId/CategoryName/Purity are frozen when the scan is scoped (NULL = whole store / all karats).
     INSERT INTO dbo.InventoryStocks
-        (TenantId, StoreId, StoreName, CategoryId, CategoryName, Notes, ScanType, Created, CreatedBy)
+        (TenantId, StoreId, StoreName, CategoryId, CategoryName, Purity, Notes, ScanType, Created, CreatedBy)
     SELECT @TenantId, @StoreId, s.Name,
-           @CategoryId, (SELECT c.Name FROM dbo.Categories c WHERE c.Id = @CategoryId),
+           @CategoryId, (SELECT c.Name FROM dbo.Categories c WHERE c.Id = @CategoryId), @Purity,
            @Notes, 1 /*Rfid*/, SYSDATETIMEOFFSET(), @UserId
     FROM   dbo.Stores s
     WHERE  s.Id = @StoreId AND s.TenantId = @TenantId AND s.IsDeleted = 0;
@@ -163,7 +196,8 @@ BEGIN
       AND  p.StoreId   = @StoreId
       AND  p.IsDeleted = 0
       AND  p.State     = 1 -- only Active products count toward the in-stock baseline
-      AND  (@CategoryId IS NULL OR p.CategoryId = @CategoryId); -- optional category scope (mirrors QR)
+      AND  (@CategoryId IS NULL OR p.CategoryId = @CategoryId) -- optional category scope (mirrors QR)
+      AND  (@Purity IS NULL OR p.Purity = @Purity); -- optional gold-karat scope (mirrors QR)
 
     -- StockAtCount equals the number of rows just inserted — capture via @@ROWCOUNT.
     UPDATE dbo.InventoryStocks

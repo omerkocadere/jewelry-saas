@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 
 namespace KuyumSmart.Domain.InventoryStocks;
@@ -22,6 +23,14 @@ public class InventoryStock : BaseAuditableEntity<int>, ITenantEntity
     /// mirroring <see cref="StoreName"/>. <c>null</c> when the whole store was counted.
     /// </summary>
     public string? CategoryName { get; set; }
+
+    /// <summary>
+    /// Karat (ayar) scope. <c>null</c> means all karats were counted; a value means only that gold
+    /// karat's active products. Independent of <see cref="CategoryId"/> (both may be set —
+    /// intersection). No frozen display string: <see cref="Karat"/> is a static enum the client
+    /// renders itself.
+    /// </summary>
+    public Karat? Purity { get; set; }
 
     public string? Notes { get; set; }
 

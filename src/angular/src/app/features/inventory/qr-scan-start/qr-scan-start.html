@@ -46,6 +46,26 @@
       </div>
 
       <div class="flex flex-col gap-1">
+        <label for="purity" class="text-sm font-medium text-surface-700">
+          {{ t('inventory.scan.qr.startKaratLabel') }}
+        </label>
+        <p-select
+          inputId="purity"
+          formControlName="purity"
+          [options]="goldKaratOptions"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="t('inventory.scan.qr.startKaratPlaceholder')"
+          [filter]="true"
+          [showClear]="true"
+          appendTo="body"
+          class="w-full"
+        />
+        <!-- Empty selection (cleared) means "all karats". Independent of the category scope. -->
+        <small class="text-surface-400">{{ t('inventory.scan.qr.startKaratHint') }}</small>
+      </div>
+
+      <div class="flex flex-col gap-1">
         <label for="notes" class="text-sm font-medium text-surface-700">
           {{ t('inventory.scan.qr.startNotesLabel') }}
         </label>

@@ -23,11 +23,20 @@
                 total: data.totalProducts,
               })
             }}
-            <!-- Scope: category name when the scan is narrowed, otherwise the whole store. -->
-            @if (data.categoryName) {
-              <p-tag [value]="data.categoryName" icon="pi pi-tag" severity="contrast" />
+            <!-- Scope chips: category and/or gold karat (independent). Whole store when neither. -->
+            @if (data.categoryName || data.purity) {
+              @if (data.categoryName) {
+                <p-tag [value]="data.categoryName" icon="pi pi-tag" severity="contrast" />
+              }
+              @if (data.purity) {
+                <p-tag [value]="karatLabel(data.purity)" icon="pi pi-star" severity="warn" />
+              }
             } @else {
-              <p-tag [value]="t('inventory.scope.allStore')" icon="pi pi-building" severity="secondary" />
+              <p-tag
+                [value]="t('inventory.scope.allStore')"
+                icon="pi pi-building"
+                severity="secondary"
+              />
             }
           </span>
           <span class="text-surface-500">{{ progressPercent() }}%</span>
@@ -86,7 +95,9 @@
           @if (items().length === 0) {
             <div class="flex flex-col items-center justify-center py-12 gap-3">
               <i class="pi pi-inbox text-5xl text-surface-300"></i>
-              <p class="text-surface-500 font-medium text-sm">{{ t('inventory.scan.qr.emptyFeed') }}</p>
+              <p class="text-surface-500 font-medium text-sm">
+                {{ t('inventory.scan.qr.emptyFeed') }}
+              </p>
             </div>
           } @else {
             <div class="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
@@ -110,7 +121,9 @@
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
-                      <span class="font-mono font-bold text-surface-600">{{ item.productCode }}</span>
+                      <span class="font-mono font-bold text-surface-600">{{
+                        item.productCode
+                      }}</span>
                       @if (item.isDuplicate) {
                         <p-tag
                           severity="warn"
@@ -164,9 +177,9 @@
                     <span class="font-medium text truncate">
                       {{ p.displayName }}
                       @if (isMe(p)) {
-                        <span class="text-primary-600 text-sm"
-                          >{{ t('inventory.scan.qr.youLabel') }}</span
-                        >
+                        <span class="text-primary-600 text-sm">{{
+                          t('inventory.scan.qr.youLabel')
+                        }}</span>
                       }
                     </span>
                     @if (p.relativeTime) {
@@ -266,10 +279,14 @@
   (onHide)="closeManualEntry()"
 >
   <div class="flex flex-col gap-3 pt-2">
+    <label for="qrManualProductCode" class="sr-only">{{
+      t('inventory.scan.qr.manualEntryPlaceholder')
+    }}</label>
     <p-inputgroup>
       <input
         pInputText
         #manualInput
+        id="qrManualProductCode"
         class="font-mono"
         [placeholder]="t('inventory.scan.qr.manualEntryPlaceholder')"
         [value]="manualCode()"

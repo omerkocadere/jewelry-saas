@@ -23,6 +23,7 @@ import { injectT } from '@core/i18n';
 import { TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import {
+  getKaratLabel,
   getProductStateLabel,
   getProductStateOptions,
   getProductStateSeverity,
@@ -106,6 +107,15 @@ export class InventoryScanReport {
   // Expose product-state helpers to the template (Surplus rows show live state).
   protected readonly stateLabel = getProductStateLabel;
   protected readonly stateSeverity = getProductStateSeverity;
+  protected readonly karatLabel = getKaratLabel;
+
+  // Scope label for the report header: category and/or gold karat joined by ·, else "All Store".
+  protected scopeText(r: InventoryStockReportDto): string {
+    const parts = [r.categoryName, r.purity ? this.karatLabel(r.purity) : null].filter(
+      (p): p is string => !!p,
+    );
+    return parts.length > 0 ? parts.join(' · ') : this.t('inventory.scope.allStore');
+  }
 
   // Route param
   id = input.required<string>();

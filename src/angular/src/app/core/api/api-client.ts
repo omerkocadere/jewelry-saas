@@ -11503,6 +11503,7 @@ export interface InventoryStockReportDto {
     storeName: string;
     categoryId?: number | null;
     categoryName?: string | null;
+    purity?: Karat | null;
     notes?: string | null;
     created: string;
     createdBy?: number | null;
@@ -11923,6 +11924,7 @@ export interface QrScanItemDto {
 export interface QrScanLiveDto {
     storeName: string;
     categoryName?: string | null;
+    purity?: Karat | null;
     createdBy?: number | null;
     status?: InventoryStockStatus | null;
     totalProducts: number;
@@ -12073,6 +12075,7 @@ export interface SetTenantVipCommand {
 export interface StartQrScanCommand {
     storeId: number;
     categoryId?: number | null;
+    purity?: Karat | null;
     notes?: string | null;
 
     [key: string]: any;
