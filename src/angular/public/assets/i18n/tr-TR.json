@@ -1379,6 +1379,7 @@
   "inventory.report.inProgressBadge": "Devam Ediyor",
   "inventory.report.auditDetailsTitle": "Tarama Detayları",
   "inventory.scan.qr.manualEntryTitle": "Manuel Ürün Girişi",
+  "inventory.scan.qr.manualEntryLabel": "Ürün Kodu",
   "inventory.scan.qr.manualEntryPlaceholder": "Ürün kodunu giriniz",
   "inventory.scan.qr.manualEntryButton": "Manuel Giriş",
   "inventory.scan.qr.scannerActive": "Tarayıcı aktif",

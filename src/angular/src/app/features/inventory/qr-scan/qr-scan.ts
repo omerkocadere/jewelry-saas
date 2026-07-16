@@ -30,7 +30,6 @@ import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { ChipModule } from 'primeng/chip';
 import { DialogModule } from 'primeng/dialog';
-import { InputGroupModule } from 'primeng/inputgroup';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -55,7 +54,6 @@ type ParticipantView = WithRelativeTime<ParticipantSummaryDto>;
     Card,
     ChipModule,
     DialogModule,
-    InputGroupModule,
     InputTextModule,
     MessageModule,
     ProgressBarModule,

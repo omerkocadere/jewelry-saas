@@ -1379,6 +1379,7 @@
   "inventory.report.inProgressBadge": "In Bearbeitung",
   "inventory.report.auditDetailsTitle": "Scan-Details",
   "inventory.scan.qr.manualEntryTitle": "Manuelle Produkteingabe",
+  "inventory.scan.qr.manualEntryLabel": "Produktcode",
   "inventory.scan.qr.manualEntryPlaceholder": "Produktcode eingeben",
   "inventory.scan.qr.manualEntryButton": "Manuelle Eingabe",
   "inventory.scan.qr.scannerActive": "Scanner aktiv",

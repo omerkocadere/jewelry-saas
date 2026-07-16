@@ -278,20 +278,29 @@
   [style]="{ width: '28rem' }"
   (onHide)="closeManualEntry()"
 >
-  <div class="flex flex-col gap-3 pt-2">
-    <label for="qrManualProductCode" class="sr-only">{{
-      t('inventory.scan.qr.manualEntryPlaceholder')
-    }}</label>
-    <p-inputgroup>
-      <input
-        pInputText
-        #manualInput
-        id="qrManualProductCode"
-        class="font-mono"
-        [placeholder]="t('inventory.scan.qr.manualEntryPlaceholder')"
-        [value]="manualCode()"
-        (input)="manualCode.set(manualInput.value)"
-        (keydown.enter)="submitManualEntry()"
+  <div class="flex flex-col gap-1 pt-2">
+    <label for="qrManualProductCode" class="text-sm font-medium text-surface-700">
+      {{ t('inventory.scan.qr.manualEntryLabel') }}
+    </label>
+    <input
+      pInputText
+      #manualInput
+      id="qrManualProductCode"
+      class="font-mono w-full"
+      [placeholder]="t('inventory.scan.qr.manualEntryPlaceholder')"
+      [value]="manualCode()"
+      (input)="manualCode.set(manualInput.value)"
+      (keydown.enter)="submitManualEntry()"
+    />
+  </div>
+
+  <ng-template #footer>
+    <div class="flex gap-2 justify-end">
+      <p-button
+        [label]="t('common.cancel')"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="closeManualEntry()"
       />
       <p-button
         icon="pi pi-check"
@@ -299,13 +308,6 @@
         [disabled]="!manualCode().trim()"
         (onClick)="submitManualEntry()"
       />
-    </p-inputgroup>
-    <p-button
-      [label]="t('common.cancel')"
-      severity="secondary"
-      [text]="true"
-      [fluid]="true"
-      (onClick)="closeManualEntry()"
-    />
-  </div>
+    </div>
+  </ng-template>
 </p-dialog>
