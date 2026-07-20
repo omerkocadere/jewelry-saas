@@ -20,11 +20,26 @@ public record TenantReportDto
     /// </summary>
     public decimal TotalPureSilverGrams { get; init; }
 
+    /// <summary>
+    /// Total gross (scale) weight in grams for gold — sum over all gold GramBased products.
+    /// This is the physical weight a jeweler reads on the scale, before purity is applied.
+    /// </summary>
+    public decimal TotalGrossGoldGrams { get; init; }
+
+    /// <summary>
+    /// Total gross (scale) weight in grams for silver — sum over all silver GramBased products.
+    /// </summary>
+    public decimal TotalGrossSilverGrams { get; init; }
+
+    /// <summary>
+    /// Number of active products that contribute nothing to the weight totals — FixedCost
+    /// products, or GramBased products missing purity, metal type, or gross weight.
+    /// Surfaced as a note so the gap between product count and weight totals is never silent.
+    /// </summary>
+    public int TotalWeightlessProducts { get; init; }
+
     /// <summary>Number of active FixedCost products (no metal weight/purity).</summary>
     public int TotalFixedCostProducts { get; init; }
-
-    /// <summary>Total number of active stores.</summary>
-    public int TotalStores { get; init; }
 
     /// <summary>Gold product distribution by karat level.</summary>
     public List<PurityDistributionDto> GoldPurityDistribution { get; init; } = [];
@@ -51,14 +66,14 @@ public record PurityDistributionDto
     /// <summary>Purity integer value (8/10/14/18/22/24 for gold; 800/835/925/999 for silver).</summary>
     public int Purity { get; init; }
 
-    /// <summary>Display label (e.g., "14 Ayar" for gold, "925 Ayar" for silver).</summary>
-    public string PurityLabel { get; init; } = string.Empty;
-
     /// <summary>Number of products with this purity level.</summary>
     public int ProductCount { get; init; }
 
     /// <summary>Total pure metal in grams for this purity level (NetWeight × fineness).</summary>
     public decimal PureMetalGrams { get; init; }
+
+    /// <summary>Total gross (scale) weight in grams for this purity level.</summary>
+    public decimal GrossWeightGrams { get; init; }
 }
 
 /// <summary>
@@ -80,6 +95,12 @@ public record CategoryDistributionDto
 
     /// <summary>Total pure silver in grams for this category.</summary>
     public decimal PureSilverGrams { get; init; }
+
+    /// <summary>Total gross (scale) gold weight in grams for this category.</summary>
+    public decimal GrossGoldGrams { get; init; }
+
+    /// <summary>Total gross (scale) silver weight in grams for this category.</summary>
+    public decimal GrossSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -101,4 +122,10 @@ public record StoreDistributionDto
 
     /// <summary>Total pure silver in grams for this store.</summary>
     public decimal PureSilverGrams { get; init; }
+
+    /// <summary>Total gross (scale) gold weight in grams for this store.</summary>
+    public decimal GrossGoldGrams { get; init; }
+
+    /// <summary>Total gross (scale) silver weight in grams for this store.</summary>
+    public decimal GrossSilverGrams { get; init; }
 }
