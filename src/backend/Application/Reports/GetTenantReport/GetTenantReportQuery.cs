@@ -46,7 +46,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 p.PricingMode != PricingMode.GramBased
                 || p.Purity == null
                 || p.MetalType == null
-                || p.GrossWeight == null,
+                || p.GrossWeight == null
+                || p.NetWeight == null,
             cancellationToken
         );
 

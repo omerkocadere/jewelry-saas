@@ -57,7 +57,7 @@ export class Reports {
   /**
    * Purity is rendered from the numeric karat, not from a server-supplied string: gold reads as
    * karat ("14 Ayar" / "14K"), silver as a millesimal mark ("925"), and both follow the active
-   * language. The API still returns a `purityLabel`, but it is hardcoded Turkish — do not use it.
+   * language. The API deliberately sends no display label — it cannot know the caller's locale.
    */
   private readonly purityLabel = (purity: number, metal: 'gold' | 'silver') =>
     this.t(metal === 'gold' ? 'reports.purityLabelGold' : 'reports.purityLabelSilver', {
