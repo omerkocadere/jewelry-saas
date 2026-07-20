@@ -1,4 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
+import { ThemeManager } from '@core/ui/theme-manager';
 import { ChartModule } from 'primeng/chart';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import { TailwindColor } from '@shared/types';
@@ -15,6 +17,11 @@ export interface ChartCardConfig {
   color?: TailwindColor;
   type?: 'line' | 'bar' | 'doughnut' | 'pie';
   horizontal?: boolean;
+  /**
+   * Localized unit appended to tooltip values (e.g. "adet", "pcs", "gr").
+   * The caller supplies it because a chart cannot know what it is counting.
+   */
+  valueSuffix?: string;
 }
 
 /**
@@ -30,11 +37,28 @@ export interface ChartCardConfig {
 export class ChartCard {
   config = input.required<ChartCardConfig>();
 
+  private readonly locale = inject(LOCALE_ID);
+  private readonly theme = inject(ThemeManager);
+
+  /** Chart.js renders outside Angular's template, so DecimalPipe cannot reach it — format here instead. */
+  private readonly format = (value: number) => formatNumber(value, this.locale, '1.0-2');
+
+  /**
+   * Chart.js wants resolved colour strings, not CSS variables, so the theme tokens have to be read
+   * off the document. Reading `isDark()` first is what makes that read reactive — without it this
+   * computed would cache the palette it saw on creation and the chart would stay in light colours
+   * after a theme switch.
+   */
+  private readonly tokens = computed(() => {
+    this.theme.isDark();
+    return getComputedStyle(document.documentElement);
+  });
+
   readonly chartOptions = computed(() => {
     const cfg = this.config();
     const chartType = cfg.type ?? 'line';
     const isDoughnutOrPie = chartType === 'doughnut' || chartType === 'pie';
-    const doc = getComputedStyle(document.documentElement);
+    const doc = this.tokens();
 
     const baseOptions = {
       maintainAspectRatio: false,
@@ -50,17 +74,21 @@ export class ChartCard {
         },
         tooltip: {
           callbacks: {
-            label: (context: { label?: string; parsed?: number; formattedValue?: string }) =>
-              isDoughnutOrPie
-                ? `${context.label || ''}: ${context.parsed || 0} adet`
-                : context.formattedValue || '',
+            label: (context: { label?: string; parsed?: number | { x: number; y: number } }) => {
+              const raw = context.parsed;
+              const value = typeof raw === 'number' ? raw : (raw?.[cfg.horizontal ? 'x' : 'y'] ?? 0);
+              const suffix = cfg.valueSuffix ? ` ${cfg.valueSuffix}` : '';
+              return isDoughnutOrPie
+                ? `${context.label || ''}: ${this.format(value)}${suffix}`
+                : `${this.format(value)}${suffix}`;
+            },
           },
         },
         datalabels: {
           display: isDoughnutOrPie,
           color: '#fff',
           font: { weight: 'bold' as const, size: 14 },
-          formatter: (value: number) => (value > 0 ? value : ''),
+          formatter: (value: number) => (value > 0 ? this.format(value) : ''),
         },
       },
     };
@@ -76,8 +104,10 @@ export class ChartCard {
         x: {
           ticks: {
             color: doc.getPropertyValue('--p-text-muted-color'),
-            // Horizontal bar'da X ekseni değer ekseni, tam sayı göster
-            ...(cfg.horizontal ? { precision: 0, stepSize: 1 } : {}),
+            // For a horizontal bar the X axis carries the values — show whole numbers.
+            ...(cfg.horizontal
+              ? { precision: 0, stepSize: 1, callback: (v: number | string) => this.format(+v) }
+              : {}),
           },
           grid: { color: doc.getPropertyValue('--p-content-border-color') },
           ...(cfg.horizontal ? { beginAtZero: true } : {}),
@@ -85,8 +115,10 @@ export class ChartCard {
         y: {
           ticks: {
             color: doc.getPropertyValue('--p-text-muted-color'),
-            // Normal bar veya line'da Y ekseni değer ekseni, tam sayı göster
-            ...(cfg.horizontal ? {} : { precision: 0, stepSize: 1 }),
+            // For a vertical bar or line the Y axis carries the values — show whole numbers.
+            ...(cfg.horizontal
+              ? {}
+              : { precision: 0, stepSize: 1, callback: (v: number | string) => this.format(+v) }),
           },
           grid: { color: doc.getPropertyValue('--p-content-border-color') },
           ...(cfg.horizontal ? {} : { beginAtZero: true }),
@@ -100,7 +132,7 @@ export class ChartCard {
     const chartType = cfg.type ?? 'line';
     const labels = cfg.data.map((item) => item.label);
     const values = cfg.data.map((item) => item.value);
-    const doc = getComputedStyle(document.documentElement);
+    const doc = this.tokens();
 
     if (chartType === 'doughnut' || chartType === 'pie') {
       const colors = ['cyan', 'orange', 'purple', 'pink', 'green', 'blue', 'yellow', 'red'].map(
