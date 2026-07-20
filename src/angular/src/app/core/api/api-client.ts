@@ -11119,6 +11119,8 @@ export interface CategoryDistributionDto {
     productCount: number;
     pureGoldGrams: number;
     pureSilverGrams: number;
+    grossGoldGrams: number;
+    grossSilverGrams: number;
 
     [key: string]: any;
 }
@@ -11900,9 +11902,9 @@ export interface PurityBreakdownDto {
 
 export interface PurityDistributionDto {
     purity: number;
-    purityLabel: string;
     productCount: number;
     pureMetalGrams: number;
+    grossWeightGrams: number;
 
     [key: string]: any;
 }
@@ -12089,6 +12091,8 @@ export interface StoreDistributionDto {
     productCount: number;
     pureGoldGrams: number;
     pureSilverGrams: number;
+    grossGoldGrams: number;
+    grossSilverGrams: number;
 
     [key: string]: any;
 }
@@ -12200,8 +12204,10 @@ export interface TenantReportDto {
     totalProducts: number;
     totalPureGoldGrams: number;
     totalPureSilverGrams: number;
+    totalGrossGoldGrams: number;
+    totalGrossSilverGrams: number;
+    totalWeightlessProducts: number;
     totalFixedCostProducts: number;
-    totalStores: number;
     goldPurityDistribution: PurityDistributionDto[];
     silverPurityDistribution: PurityDistributionDto[];
     categoryDistribution: CategoryDistributionDto[];
