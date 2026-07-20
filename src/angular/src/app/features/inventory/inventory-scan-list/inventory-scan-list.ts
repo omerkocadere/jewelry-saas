@@ -14,6 +14,7 @@ import {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
+import { getKaratLabel } from '@features/products/product-list/product-helpers';
 import { TableState, TableStateDirective } from '@core/ui';
 import { LabeledOption } from '@shared/types';
 import { FilterPanel, PageHeader } from '@shared/ui';
@@ -58,6 +59,7 @@ export class InventoryScanList implements OnInit {
   protected readonly lookupData = inject(LookupData);
   protected readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
+  protected readonly karatLabel = getKaratLabel;
   private readonly fb = inject(FormBuilder);
   readonly inventoryTable = inject(TableState<InventoryStockReportDto>);
 

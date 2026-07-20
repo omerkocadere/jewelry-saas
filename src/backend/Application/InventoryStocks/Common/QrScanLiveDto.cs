@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.InventoryStocks.Common;
 
@@ -12,6 +13,9 @@ public sealed record QrScanLiveDto
 
     /// <summary>Category name frozen at scan-open. Null = whole store was counted.</summary>
     public string? CategoryName { get; init; }
+
+    /// <summary>Karat (ayar) scope frozen at scan-open. Null = all karats were counted.</summary>
+    public Karat? Purity { get; init; }
 
     public int? CreatedBy { get; init; }
     public InventoryStockStatus? Status { get; init; }

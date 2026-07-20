@@ -27,6 +27,7 @@ internal sealed class GetQrScanLiveQueryHandler(
             {
                 s.StoreName,
                 s.CategoryName,
+                s.Purity,
                 s.CreatedBy,
                 s.Status,
                 TotalProducts = s.ProductSnapshots.Count(ps => ps.Kind == SnapshotKind.Stock),
@@ -96,6 +97,7 @@ internal sealed class GetQrScanLiveQueryHandler(
         {
             StoreName = header.StoreName,
             CategoryName = header.CategoryName,
+            Purity = header.Purity,
             CreatedBy = header.CreatedBy,
             Status = header.Status,
             TotalProducts = header.TotalProducts,

@@ -24,6 +24,7 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
                 StoreName = s.StoreName,
                 CategoryId = s.CategoryId,
                 CategoryName = s.CategoryName,
+                Purity = s.Purity,
                 Notes = s.Notes,
                 Created = s.Created,
                 CreatedBy = s.CreatedBy,

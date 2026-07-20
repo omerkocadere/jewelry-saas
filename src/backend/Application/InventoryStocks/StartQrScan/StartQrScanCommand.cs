@@ -9,14 +9,15 @@ namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 /// row, the Stock baseline snapshots for the products in scope, and registers the current user
 /// as the first participant. Atomic — all-or-nothing via DB transaction.
 /// <para>
-/// <paramref name="CategoryId"/> narrows the scope: <c>null</c> counts the whole store, a value
-/// counts only that category's active products. (RFID always counts the whole store.)
+/// <paramref name="CategoryId"/> and <paramref name="Purity"/> are independent optional scopes:
+/// <c>null</c> means "all". Both set → intersection (only that category AND that karat). Purity is
+/// gold-only (validated). (RFID mirrors these via the device SP.)
 /// </para>
 /// </summary>
 /// <remarks>No <c>ICacheInvalidating</c>: an open scan session is live data that nothing caches
 /// (GetQrScanLive et al. read straight through) — no cached read to invalidate. Only FinalizeQrScan
 /// refreshes a cache (the tenant report).</remarks>
-public sealed record StartQrScanCommand(int StoreId, int? CategoryId = null, string? Notes = null)
+public sealed record StartQrScanCommand(int StoreId, int? CategoryId = null, Karat? Purity = null, string? Notes = null)
     : ICommand<int>,
         ITenantScoped,
         IRequiresModule
@@ -74,6 +75,7 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                     StoreName = storeName,
                     CategoryId = request.CategoryId,
                     CategoryName = categoryName,
+                    Purity = request.Purity,
                     ScanType = InventoryScanType.QrCode,
                     Status = InventoryStockStatus.Open,
                     Notes = request.Notes,
@@ -104,6 +106,7 @@ internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext,
                       AND p.State = {(int)ProductState.Active}
                       AND p.IsDeleted = 0
                       AND ({request.CategoryId} IS NULL OR p.CategoryId = {request.CategoryId})
+                      AND ({(int?)request.Purity} IS NULL OR p.Purity = {(int?)request.Purity})
                     """,
                     ct
                 );

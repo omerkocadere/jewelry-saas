@@ -156,15 +156,18 @@
               </div>
             </td>
             <td>
-              <!-- Scope: a category name (QR category scan) or "whole store" (RFID + all-store QR). -->
-              @if (scan.categoryName) {
-                <p-tag
-                  [value]="scan.categoryName"
-                  icon="pi pi-tag"
-                  severity="contrast"
-                />
+              <!-- Scope chips: category and/or gold karat (independent). "Whole store" when neither. -->
+              @if (scan.categoryName || scan.purity) {
+                <div class="flex flex-wrap gap-1">
+                  @if (scan.categoryName) {
+                    <p-tag [value]="scan.categoryName" icon="pi pi-tag" severity="contrast" />
+                  }
+                  @if (scan.purity) {
+                    <p-tag [value]="karatLabel(scan.purity)" icon="pi pi-star" severity="warn" />
+                  }
+                </div>
               } @else {
-                <span class="text-surface-400 text-sm ">{{ t('inventory.scope.allStore') }}</span>
+                <span class="text-surface-400 text-sm">{{ t('inventory.scope.allStore') }}</span>
               }
             </td>
             <td>{{ scan.storeName }}</td>

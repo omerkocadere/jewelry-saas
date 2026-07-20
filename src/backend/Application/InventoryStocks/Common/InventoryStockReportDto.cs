@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.InventoryStocks.Common;
 
@@ -13,6 +14,9 @@ public record InventoryStockReportDto
 
     /// <summary>Category name frozen at scan-open. Null = whole store (also for all RFID scans).</summary>
     public string? CategoryName { get; init; }
+
+    /// <summary>Karat (ayar) scope. Null = all karats; a value means only that gold karat was counted.</summary>
+    public Karat? Purity { get; init; }
 
     public string? Notes { get; init; }
     public DateTimeOffset Created { get; init; }

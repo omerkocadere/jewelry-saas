@@ -1,9 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { InventoryStocksClient, StartQrScanCommand } from '@core/api/api-client';
+import { InventoryStocksClient, Karat, StartQrScanCommand } from '@core/api/api-client';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
@@ -33,10 +34,14 @@ export class QrScanStart {
   protected readonly t = injectT();
   protected readonly submitting = signal(false);
 
+  // Gold karats only (silver out of scope). Static enum — no API call, unlike categories.
+  protected readonly goldKaratOptions = KARAT_OPTIONS.filter((k) => k.metalType === 'Gold');
+
   protected readonly form = this.fb.group({
     storeId: [null as number | null, Validators.required],
-    // Optional scope: null = whole store, a value = only that category is counted.
+    // Optional scopes: null = all. Category and karat are independent — both may be set (intersection).
     categoryId: [null as number | null],
+    purity: [null as Karat | null],
     notes: [null as string | null, Validators.maxLength(500)],
   });
 
@@ -49,6 +54,7 @@ export class QrScanStart {
     const command: StartQrScanCommand = {
       storeId: this.form.value.storeId!,
       categoryId: this.form.value.categoryId ?? undefined,
+      purity: this.form.value.purity ?? undefined,
       notes: this.form.value.notes ?? undefined,
     };
 

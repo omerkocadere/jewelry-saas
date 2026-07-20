@@ -41,8 +41,7 @@
         ><strong>{{ t('inventory.report.store') }}:</strong> {{ r.storeName }}</span
       >
       <span
-        ><strong>{{ t('inventory.report.scope') }}:</strong>
-        {{ r.categoryName || t('inventory.scope.allStore') }}</span
+        ><strong>{{ t('inventory.report.scope') }}:</strong> {{ scopeText(r) }}</span
       >
       <span
         ><strong>{{ t('inventory.report.date') }}:</strong> {{ r.created | date: 'short' }}</span
