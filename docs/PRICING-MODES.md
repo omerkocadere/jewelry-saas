@@ -40,22 +40,25 @@ Only relevant for GramBased products. Determines which metal gram rate is fetche
 
 **`DisplayCurrency`** (`Domain/Common/DisplayCurrency.cs`)
 
-| Value  | Int | Notes                                                                     |
-| ------ | --- | ------------------------------------------------------------------------- |
-| `None` | 0   | Sentinel — used on GramBased products where no fixed-cost currency exists |
-| `TRY`  | 1   | Turkish Lira                                                              |
-| `USD`  | 2   | US Dollar                                                                 |
-| `EUR`  | 3   | Euro                                                                      |
+| Value | Int | Notes         |
+| ----- | --- | ------------- |
+| `TRY` | 1   | Turkish Lira  |
+| `USD` | 2   | US Dollar     |
+| `EUR` | 3   | Euro          |
+
+There is no `None` member — the enum starts at `1`. Absence is expressed by the column being null (`DisplayCurrency?`), not by a sentinel.
 
 **`Karat`** (`Domain/Products/Karat.cs`)
 
 Purity values for both gold and silver:
 
-| Gold Karats                                                                                  | Silver Ayar                                                                | Sentinel   |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------- |
-| `Karat8` (8), `Karat10` (10), `Karat14` (14), `Karat18` (18), `Karat22` (22), `Karat24` (24) | `Silver800` (800), `Silver835` (835), `Silver925` (925), `Silver999` (999) | `None` (0) |
+| Gold Karats                                                                                  | Silver Ayar                                                                |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `Karat8` (8), `Karat10` (10), `Karat14` (14), `Karat18` (18), `Karat22` (22), `Karat24` (24) | `Silver800` (800), `Silver835` (835), `Silver925` (925), `Silver999` (999) |
 
-Each value has a corresponding fineness constant in `KaratFineness` (e.g. `Karat14Fineness = 0.585m`). These constants are EF LINQ-safe and can be referenced directly in expression trees. Runtime helpers (`GetFineness()`, `GetFinenessMark()`, `GetDisplayString()`) live in `KaratExtensions` as extension methods on `Karat` and must only be called after data is materialized.
+Like `DisplayCurrency`, `Karat` declares no `None` member. A product without a purity carries `null` (`Karat?`).
+
+Each value has a corresponding fineness constant in `KaratFineness` (e.g. `Karat14Fineness = 0.585m`). These constants are EF LINQ-safe and can be referenced directly in expression trees. Runtime helpers (`GetFineness()`, `GetDisplayString()`, `ToLabelString()`, `IsValidFor()`) live in `KaratExtensions` as extension methods on `Karat` and must only be called after data is materialized.
 
 Cross-field validation enforces that gold karats are only used with `MetalType.Gold` and silver ayar values only with `MetalType.Silver`, via the `Karat.IsValidFor(MetalType)` extension method.
 
@@ -78,8 +81,8 @@ Cross-field validation enforces that gold karats are only used with `MetalType.G
 
 | Property      | Type        | Notes                                                                                |
 | ------------- | ----------- | ------------------------------------------------------------------------------------ |
-| `MetalType`   | `MetalType` | Gold or Silver. Defaults to `Gold`.                                                  |
-| `Purity`      | `Karat`     | Metal purity. `Karat.None` for FixedCost products.                                   |
+| `MetalType`   | `MetalType?` | Gold or Silver. Null for FixedCost products.                                        |
+| `Purity`      | `Karat?`    | Metal purity. Null for FixedCost products.                                          |
 | `GrossWeight` | `decimal?`  | Scale weight (tarti agirligi). Informational — printed on labels.                    |
 | `NetWeight`   | `decimal?`  | Calculation weight. Defaults to GrossWeight; can differ for stone-subtracted pieces. |
 | `Workmanship` | `decimal?`  | Dimensionless coefficient added to fineness. Range: [0, 100).                        |
@@ -89,13 +92,13 @@ Cross-field validation enforces that gold karats are only used with `MetalType.G
 | Property            | Type              | Notes                                                                                              |
 | ------------------- | ----------------- | -------------------------------------------------------------------------------------------------- |
 | `FixedCost`         | `decimal?`        | Cost basis (maliyet fiyati). User-entered amount.                                                  |
-| `FixedCostCurrency` | `DisplayCurrency` | Currency of the fixed cost. `DisplayCurrency.None` for GramBased.                                  |
+| `FixedCostCurrency` | `DisplayCurrency?` | Currency of the fixed cost. Null for GramBased.                                                   |
 | `FixedCostInfo`     | `FixedCostInfo?`  | Computed property — combines `FixedCost` + `FixedCostCurrency` into a value object. Not persisted. |
 
-**Mode invariant:** When one mode's fields are populated, the other mode's fields must be null/sentinel:
+**Mode invariant:** When one mode's fields are populated, the other mode's fields are null:
 
-- GramBased: `Purity != None`, `GrossWeight/NetWeight/Workmanship` are set, `FixedCost = null`, `FixedCostCurrency = None`
-- FixedCost: `FixedCost` and `FixedCostCurrency` are set, `Purity = None`, `GrossWeight/NetWeight/Workmanship = null`
+- GramBased: `MetalType/Purity/GrossWeight/NetWeight/Workmanship` are set, `FixedCost = null`, `FixedCostCurrency = null`
+- FixedCost: `FixedCost` and `FixedCostCurrency` are set, `MetalType/Purity/GrossWeight/NetWeight/Workmanship = null`
 
 ### FixedCostInfo Value Object
 
@@ -131,13 +134,13 @@ Product pricing errors are defined as `static readonly` in `ProductErrors.cs`. C
 | Column              | SQL Type        | Nullable | Default         | Notes                                                                           |
 | ------------------- | --------------- | -------- | --------------- | ------------------------------------------------------------------------------- |
 | `PricingMode`       | `int`           | No       | `0` (GramBased) | Enum -> int conversion                                                          |
-| `MetalType`         | `int`           | No       | `0` (Gold)      | Enum -> int conversion                                                          |
-| `Purity`            | `int`           | No       | `0` (None)      | Karat enum -> int. Uses `None` sentinel instead of null.                        |
-| `GrossWeight`       | `decimal(9,3)`  | Yes      | —               | Up to 999,999.999 g                                                             |
-| `NetWeight`         | `decimal(9,3)`  | Yes      | —               | Up to 999,999.999 g                                                             |
+| `MetalType`         | `int`           | Yes      | —               | Enum -> int. Nullable (`MetalType?`); null on FixedCost.                        |
+| `Purity`            | `int`           | Yes      | —               | Karat enum -> int. Nullable (`Karat?`); null on FixedCost.                      |
+| `GrossWeight`       | `decimal(9,2)`  | Yes      | —               | Up to 9,999,999.99 g. Two decimals — a jeweler's scale reads 2, never 3.        |
+| `NetWeight`         | `decimal(9,2)`  | Yes      | —               | Up to 9,999,999.99 g. Same precision as `GrossWeight`.                          |
 | `Workmanship`       | `decimal(8,3)`  | Yes      | —               | 5 integer + 3 decimal digits. Intentionally wider than domain rule — see below. |
 | `FixedCost`         | `decimal(18,2)` | Yes      | —               | Standard monetary precision                                                     |
-| `FixedCostCurrency` | `int`           | No       | `0` (None)      | Enum -> int. Uses `None` sentinel.                                              |
+| `FixedCostCurrency` | `int`           | Yes      | —               | Enum -> int. Nullable; null on GramBased.                                       |
 | `ProfitMargin`      | `decimal(6,2)`  | No       | —               | Up to 9,999.99%                                                                 |
 
 **`FixedCostInfo`** is ignored by EF Core (`builder.Ignore(p => p.FixedCostInfo)`).
@@ -286,7 +289,7 @@ Three-level DTO hierarchy:
 | Mode      | Required Fields                                      | Opposing-Mode Fields                                                 |
 | --------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | GramBased | `Purity`, `GrossWeight`, `NetWeight`, `Workmanship`  | `FixedCost`, `FixedCostCurrency` — not validated, cleared by handler |
-| FixedCost | `FixedCost` (> 0.01), `FixedCostCurrency` (not None) | `Purity`, weights, `Workmanship` — not validated, cleared by handler |
+| FixedCost | `FixedCost` (> 0.01), `FixedCostCurrency` (not null) | `Purity`, weights, `Workmanship` — not validated, cleared by handler |
 
 Additional cross-field rules:
 
@@ -294,47 +297,41 @@ Additional cross-field rules:
 - `Purity.IsValidFor(MetalType)` — gold karats only with Gold, silver ayar only with Silver
 - `ProfitMargin in [0, 10000)` — shared across both modes
 
-The command handlers explicitly clear opposing-mode fields before persisting:
-
-**CreateProductCommand handler** — uses `Adapt<Product>()` to map all fields, then clears the opposing mode:
+Both the create and update commands enforce the mode invariant through **one shared helper** —
+`ProductHandlerHelpers.ApplyPricingMode(product, request)` — rather than each repeating the logic:
 
 ```csharp
-if (request.PricingMode == PricingMode.FixedCost)
+internal static void ApplyPricingMode(Product product, IProductFormCommand request)
 {
-    product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
-    product.Purity = Karat.None;
-    product.GrossWeight = null;
-    product.NetWeight = null;
-    product.Workmanship = null;
-}
-else // GramBased
-{
-    product.FixedCostInfo = null; // clears both FixedCost and FixedCostCurrency
+    product.PricingMode = request.PricingMode;
+    product.ProfitMargin = request.ProfitMargin;
+
+    if (request.PricingMode == PricingMode.FixedCost)
+    {
+        product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
+        // GramBased fields are meaningless for fixed-cost products — always null them out.
+        product.MetalType = null;
+        product.Purity = null;
+        product.GrossWeight = null;
+        product.NetWeight = null;
+        product.Workmanship = null;
+    }
+    else // GramBased
+    {
+        product.MetalType = request.MetalType;
+        product.Purity = request.Purity;
+        product.GrossWeight = request.GrossWeight!.Value;
+        product.NetWeight = request.NetWeight!.Value;
+        product.Workmanship = request.Workmanship!.Value;
+        // FixedCost fields are meaningless for gram-based products — always null them out.
+        product.FixedCostInfo = null;
+    }
 }
 ```
 
-**UpdateProductCommand handler** — explicitly sets all mode-specific fields (no Adapt mapping):
-
-```csharp
-if (request.PricingMode == PricingMode.FixedCost)
-{
-    product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
-    product.Purity = Karat.None;
-    product.GrossWeight = null;
-    product.NetWeight = null;
-    product.Workmanship = null;
-}
-else // GramBased
-{
-    product.Purity = request.Purity!.Value;
-    product.GrossWeight = request.GrossWeight!.Value;
-    product.NetWeight = request.NetWeight!.Value;
-    product.Workmanship = request.Workmanship!.Value;
-    product.FixedCostInfo = null;
-}
-```
-
-Both handlers ensure the mode invariant is maintained even if the client sends extraneous fields.
+Create calls it after `Adapt<Product>()` so Mapster's implicit copies are overridden with
+guaranteed-correct values; update calls it on the loaded entity. Either way the invariant holds
+even if the client sends extraneous fields.
 
 ### Query Handlers
 
@@ -355,7 +352,7 @@ Both handlers ensure the mode invariant is maintained even if the client sends e
 3. **State validation** (applies to ALL callers including SuperAdmin/Owner): only `Draft`, `Active`, and `Sold` products are accessible. `Archived` and `Deleted` products return not-found.
 4. **Authorization**: SuperAdmin always, Owner always, Public only if `Active|Sold + IsPublic + TenantAllowPublicProducts`
 5. Enriches price, metal rate display, category name, image gallery
-6. **Field masking for non-owners** (after price calculation): nulls `ProfitMargin`, `Workmanship`, `FixedCost`, sets `FixedCostCurrency = None`, nulls `MetalRateProvider`
+6. **Field masking for non-owners** (after price calculation): nulls `ProfitMargin`, `Workmanship`, `FixedCost`, `FixedCostCurrency`, and `MetalRateProvider`
 
 > **Critical ordering:** Field masking MUST happen after `CalculatePrice()` — the calculation reads `FixedCostInfo` which is derived from `FixedCost` + `FixedCostCurrency`. Masking before calculation would silently produce zero prices for FixedCost products.
 
@@ -430,7 +427,7 @@ Certain fields reveal the store's cost structure and are masked depending on the
 | `ProfitMargin`      | Visible             | `null`                                        |
 | `Workmanship`       | Visible             | `null`                                        |
 | `FixedCost`         | Visible             | `null`                                        |
-| `FixedCostCurrency` | Visible             | `DisplayCurrency.None`                        |
+| `FixedCostCurrency` | Visible             | `null`                                        |
 | `MetalRateProvider` | Visible             | `null`                                        |
 | `Price`             | Visible             | **Visible** (calculated, final selling price) |
 | `GrossWeight`       | Visible             | **Visible**                                   |
@@ -457,7 +454,7 @@ The handler explicitly clears opposing-mode fields on every update — the clien
 
 ## Key Architectural Decisions
 
-1. **Sentinel values over nulls for enums**: `Karat.None` and `DisplayCurrency.None` are used instead of nullable enum columns. This simplifies SQL expressions and avoids nullable enum handling in C#.
+1. **Nullable enums over sentinel values**: `Purity`, `MetalType` and `FixedCostCurrency` are nullable enum columns (`Karat?`, `MetalType?`, `DisplayCurrency?`); neither `Karat` nor `DisplayCurrency` declares a `None` member. A mode's unused fields are simply null, so "not applicable" is one concept in the schema rather than two (null for decimals, a magic zero for enums). The trade-off is explicit null handling in C#, which the nullable reference types already force anyway.
 
 2. **Direct cross-rates (no TRY intermediary)**: Metal rates are fetched directly in the display currency (e.g. `XAU_USD`). No `XAU_TRY / USD_TRY` conversion chain — eliminates compounding rounding errors.
 

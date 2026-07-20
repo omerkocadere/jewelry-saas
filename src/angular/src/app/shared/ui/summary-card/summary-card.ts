@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
 
@@ -5,8 +6,6 @@ export interface SummaryCardData {
   title: string;
   value: number;
   subtitle?: string;
-  /** When true, renders the subtitle inline to the right of the value instead of below it. */
-  inlineSubtitle?: boolean;
   badge?: {
     value: number;
     label: string;
@@ -21,7 +20,7 @@ export interface SummaryCardData {
  */
 @Component({
   selector: 'app-summary-card',
-  imports: [],
+  imports: [DecimalPipe],
   templateUrl: './summary-card.html',
 })
 export class SummaryCard {

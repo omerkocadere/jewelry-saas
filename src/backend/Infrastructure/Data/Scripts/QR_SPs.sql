@@ -86,11 +86,11 @@ BEGIN
             MissingCount                 = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NULL,     1, 0) AS BIGINT)),
             SurplusCount                 = SUM(CAST(IIF(s.Kind = 2,                                                     1, 0) AS BIGINT)),
             StateChangedCount            = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1,                             1, 0) AS BIGINT)),
-            StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1,                ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
-            StockGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
-            FoundGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NOT NULL, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
-            MissingGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NULL,     ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3))),
-            SurplusGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 2,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 3)))
+            StateChangedGrossWeightTotal = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose <> 1,                ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 2))),
+            StockGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 2))),
+            FoundGrossWeightTotal        = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NOT NULL, ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 2))),
+            MissingGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 1 AND s.StateAtClose = 1 AND dp.ProductId IS NULL,     ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 2))),
+            SurplusGrossWeightTotal      = SUM(CAST(IIF(s.Kind = 2,                                        ISNULL(s.GrossWeight, 0), 0) AS DECIMAL(9, 2)))
         FROM      dbo.InventoryStockProductSnapshots s
         LEFT JOIN DetailProducts                     dp ON dp.ProductId = s.ProductId
         WHERE     s.InventoryStockId = @ScanId

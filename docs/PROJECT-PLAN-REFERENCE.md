@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 16, 2026
+**Last Updated**: July 20, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -410,6 +410,14 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 
 > Full handler details, DTOs, SSE delivery, and cache invalidation rules: [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md).
 
+#### Report Handlers
+
+| Handler                | Returns           | Notes                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GetTenantReportQuery` | `TenantReportDto` | Cacheable (`CacheTags.TenantReport`), `ITenantScoped`; optional `StoreId` filter. Aggregates active products by purity, category, and store. Each grouping carries **two weight bases**: gross (`GrossWeight`, the scale reading) and pure/has (`NetWeight × fineness`). Store distribution is populated only when `StoreId` is null |
+
+Both weight bases cover the same product set — `GramBased`, purity set, metal type matched — so table rows reconcile with their totals. `TotalWeightlessProducts` counts actives outside that set (FixedCost, or missing purity/metal/gross weight) so the gap between product count and weight totals is surfaced rather than silent. Gross totals carry no rounding (a sum of `decimal(9,2)` columns); pure totals round to 3 because the fineness multiplication produces a third decimal.
+
 ---
 
 ## Infrastructure Services
@@ -517,7 +525,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | **Subscriptions**          | `/api/subscriptions`          | Create, record payment, update, change seats, cancel, undo — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | **SubscriptionPlans**      | `/api/SubscriptionPlans`      | List, create, update, set-active (SuperAdmin)                                                                                     |
 | **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                              |
-| **Reports**                | `/api/reports`                | Tenant report (aggregations, metal grams)                                                                                         |
+| **Reports**                | `/api/reports`                | Tenant report — product counts plus both weight bases per purity/category/store: gross (tartı, scale reading) and pure (has, `NetWeight × fineness`) |
 | **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                                           |
 | **Settings**               | `/api/settings`               | Get all settings; update currency, public products, label defaults (TenantAdmin)                                                  |
 | **Admin/Dashboard**        | `/api/Dashboard`              | SuperAdmin aggregated stats                                                                                                       |

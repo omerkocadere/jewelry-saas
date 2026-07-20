@@ -604,8 +604,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("FoundGrossWeightTotal")
                         .ValueGeneratedOnAdd()
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
                         .HasDefaultValue(0m);
 
                     b.Property<DateTimeOffset?>("LastModified")
@@ -621,8 +621,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("MissingGrossWeightTotal")
                         .ValueGeneratedOnAdd()
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
                         .HasDefaultValue(0m);
 
                     b.Property<string>("Notes")
@@ -642,8 +642,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("StateChangedGrossWeightTotal")
                         .ValueGeneratedOnAdd()
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
                         .HasDefaultValue(0m);
 
                     b.Property<int?>("Status")
@@ -656,8 +656,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("StockGrossWeightTotal")
                         .ValueGeneratedOnAdd()
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
                         .HasDefaultValue(0m);
 
                     b.Property<int>("StoreId")
@@ -675,8 +675,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("SurplusGrossWeightTotal")
                         .ValueGeneratedOnAdd()
-                        .HasPrecision(9, 3)
-                        .HasColumnType("decimal(9,3)")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)")
                         .HasDefaultValue(0m);
 
                     b.Property<int>("TagsScanned")

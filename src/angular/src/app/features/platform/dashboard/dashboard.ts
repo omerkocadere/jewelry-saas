@@ -45,7 +45,7 @@ interface HealthStatusDisplay {
  * SuperAdmin Dashboard Component
  *
  * - Consistent pattern for stats and health monitoring
- * - Automatic polling with effect (no manual cleanup needed)
+ * - Health polling via `interval` + `takeUntilDestroyed` (no manual cleanup needed)
  * - Signal-based reactivity throughout
  */
 @Component({
@@ -267,6 +267,7 @@ export class Dashboard {
       subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyTenantRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'emerald',
+      valueSuffix: this.t('common.pieces'),
     };
   });
 
@@ -279,6 +280,7 @@ export class Dashboard {
       subtitle: this.t('dashboard.last12Months'),
       data: stats.monthlyUserRegistrations.map((m) => ({ label: m.month, value: m.count })),
       color: 'sky',
+      valueSuffix: this.t('common.pieces'),
     };
   });
 

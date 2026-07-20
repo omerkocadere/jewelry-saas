@@ -28,11 +28,11 @@ public sealed class InventoryStockConfiguration : IEntityTypeConfiguration<Inven
         builder.Property(s => s.MissingCount).HasDefaultValue(0);
         builder.Property(s => s.SurplusCount).HasDefaultValue(0);
         builder.Property(s => s.StateChangedCount).HasDefaultValue(0);
-        builder.Property(s => s.StateChangedGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
-        builder.Property(s => s.StockGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
-        builder.Property(s => s.FoundGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
-        builder.Property(s => s.MissingGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
-        builder.Property(s => s.SurplusGrossWeightTotal).HasPrecision(9, 3).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.StateChangedGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.StockGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.FoundGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.MissingGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
+        builder.Property(s => s.SurplusGrossWeightTotal).HasPrecision(9, 2).HasDefaultValue(0m).HasSentinel(0m);
 
         builder.HasOne(s => s.Store).WithMany().HasForeignKey(s => s.StoreId).OnDelete(DeleteBehavior.Restrict);
 

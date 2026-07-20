@@ -33,13 +33,23 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         var totalProducts = await baseQuery.CountAsync(cancellationToken);
 
-        // Total stores count (all active stores, not filtered by StoreId)
-        var totalStores = await dbContext.Stores.AsNoTracking().CountAsync(cancellationToken);
-
         // FixedCost product count (no purity/weight — informational)
         var totalFixedCostProducts = await baseQuery
             .Where(p => p.PricingMode == PricingMode.FixedCost)
             .CountAsync(cancellationToken);
+
+        // Products counted in TotalProducts that contribute nothing to either weight total.
+        // Definition matches the UI note verbatim — a GramBased product with a gross weight but
+        // no purity lands in no purity bucket, so counting only NULL gross weight would miss it.
+        var totalWeightlessProducts = await baseQuery.CountAsync(
+            p =>
+                p.PricingMode != PricingMode.GramBased
+                || p.Purity == null
+                || p.MetalType == null
+                || p.GrossWeight == null
+                || p.NetWeight == null,
+            cancellationToken
+        );
 
         // GramBased sub-queries by metal type
         var goldGramBasedQuery = baseQuery.Where(p =>
@@ -60,6 +70,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 Purity = g.Key,
                 ProductCount = g.Count(),
                 TotalWeight = g.Sum(p => p.NetWeight),
+                TotalGrossWeight = g.Sum(p => p.GrossWeight),
             })
             .ToListAsync(cancellationToken);
 
@@ -70,6 +81,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 Purity = g.Key,
                 ProductCount = g.Count(),
                 TotalWeight = g.Sum(p => p.NetWeight),
+                TotalGrossWeight = g.Sum(p => p.GrossWeight),
             })
             .ToListAsync(cancellationToken);
 
@@ -78,9 +90,9 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .Select(g => new PurityDistributionDto
             {
                 Purity = (int)g.Purity!.Value,
-                PurityLabel = $"{(int)g.Purity!.Value} Ayar",
                 ProductCount = g.ProductCount,
                 PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
+                GrossWeightGrams = g.TotalGrossWeight ?? 0m,
             })
             .OrderBy(p => p.Purity)
             .ToList();
@@ -89,9 +101,9 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .Select(g => new PurityDistributionDto
             {
                 Purity = (int)g.Purity!.Value,
-                PurityLabel = $"{(int)g.Purity!.Value} Ayar",
                 ProductCount = g.ProductCount,
                 PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
+                GrossWeightGrams = g.TotalGrossWeight ?? 0m,
             })
             .OrderBy(p => p.Purity)
             .ToList();
@@ -105,6 +117,9 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             silverPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity!.Value.GetFineness()),
             3
         );
+
+        var totalGrossGoldGrams = goldPurityData.Sum(g => g.TotalGrossWeight ?? 0m);
+        var totalGrossSilverGrams = silverPurityData.Sum(g => g.TotalGrossWeight ?? 0m);
 
         // ============================================================
         // Category Distribution
@@ -129,6 +144,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 g.Key.CategoryId,
                 g.Key.Purity,
                 TotalWeight = g.Sum(p => p.NetWeight),
+                TotalGrossWeight = g.Sum(p => p.GrossWeight),
             })
             .ToListAsync(cancellationToken);
 
@@ -139,8 +155,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 g.Key.CategoryId,
                 g.Key.Purity,
                 TotalWeight = g.Sum(p => p.NetWeight),
+                TotalGrossWeight = g.Sum(p => p.GrossWeight),
             })
             .ToListAsync(cancellationToken);
+
+        // Grouped once so each row costs four O(1) lookups instead of four scans of the whole list.
+        var goldByCategory = categoryGoldData.ToLookup(x => x.CategoryId);
+        var silverByCategory = categorySilverData.ToLookup(x => x.CategoryId);
 
         var categoryDistribution = allCategoryCounts
             .Select(cat => new CategoryDistributionDto
@@ -149,17 +170,18 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 CategoryName = cat.CategoryName,
                 ProductCount = cat.ProductCount,
                 PureGoldGrams = Math.Round(
-                    categoryGoldData
-                        .Where(x => x.CategoryId == cat.CategoryId)
+                    goldByCategory[cat.CategoryId]
                         .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                     3
                 ),
                 PureSilverGrams = Math.Round(
-                    categorySilverData
-                        .Where(x => x.CategoryId == cat.CategoryId)
+                    silverByCategory[cat.CategoryId]
                         .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                     3
                 ),
+                GrossGoldGrams = goldByCategory[cat.CategoryId].Sum(x => x.TotalGrossWeight ?? 0m),
+                GrossSilverGrams = silverByCategory[cat.CategoryId]
+                    .Sum(x => x.TotalGrossWeight ?? 0m),
             })
             .OrderByDescending(c => c.ProductCount)
             .ToList();
@@ -189,6 +211,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                     g.Key.StoreId,
                     g.Key.Purity,
                     TotalWeight = g.Sum(p => p.NetWeight),
+                    TotalGrossWeight = g.Sum(p => p.GrossWeight),
                 })
                 .ToListAsync(cancellationToken);
 
@@ -199,8 +222,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                     g.Key.StoreId,
                     g.Key.Purity,
                     TotalWeight = g.Sum(p => p.NetWeight),
+                    TotalGrossWeight = g.Sum(p => p.GrossWeight),
                 })
                 .ToListAsync(cancellationToken);
+
+            // Same grouping as the category block above — one pass, then O(1) lookups per row.
+            var goldByStore = storeGoldData.ToLookup(x => x.StoreId);
+            var silverByStore = storeSilverData.ToLookup(x => x.StoreId);
 
             storeDistribution =
             [
@@ -211,17 +239,19 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                         StoreName = store.StoreName,
                         ProductCount = store.ProductCount,
                         PureGoldGrams = Math.Round(
-                            storeGoldData
-                                .Where(x => x.StoreId == store.StoreId)
+                            goldByStore[store.StoreId]
                                 .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                             3
                         ),
                         PureSilverGrams = Math.Round(
-                            storeSilverData
-                                .Where(x => x.StoreId == store.StoreId)
+                            silverByStore[store.StoreId]
                                 .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
                             3
                         ),
+                        GrossGoldGrams = goldByStore[store.StoreId]
+                            .Sum(x => x.TotalGrossWeight ?? 0m),
+                        GrossSilverGrams = silverByStore[store.StoreId]
+                            .Sum(x => x.TotalGrossWeight ?? 0m),
                     })
                     .OrderByDescending(s => s.ProductCount),
             ];
@@ -238,7 +268,9 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 TotalPureGoldGrams = totalPureGoldGrams,
                 TotalPureSilverGrams = totalPureSilverGrams,
                 TotalFixedCostProducts = totalFixedCostProducts,
-                TotalStores = totalStores,
+                TotalGrossGoldGrams = totalGrossGoldGrams,
+                TotalGrossSilverGrams = totalGrossSilverGrams,
+                TotalWeightlessProducts = totalWeightlessProducts,
                 GoldPurityDistribution = goldPurityDistribution,
                 SilverPurityDistribution = silverPurityDistribution,
                 CategoryDistribution = categoryDistribution,

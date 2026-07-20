@@ -182,6 +182,6 @@ SPA hosting: Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles
 ## Conventions
 
 - **Entities** PascalCase singular (`Product`); **DTOs** suffixed by purpose (`ProductDto`, `CreateProductRequest`).
-- **Decimal precision:** `HasPrecision(18, 2)` prices, `(9, 3)` weights. **Strings:** init `= string.Empty;` or configure in EF.
+- **Decimal precision:** `HasPrecision(18, 2)` prices, `(9, 2)` weights (gram — jeweler's scale reads 2 decimals; never 3). Computed pure-metal (has) grams may be rounded to 3 in memory, but stored weight columns are always `(9, 2)`. **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** don't add a standalone `HasIndex(e => e.TenantId)` for tenant entities — `ApplicationDbContext` auto-creates it. Do add explicit unique/composite indexes for uniqueness or query shape, e.g. filtered unique `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)` or EF emits a sentinel warning.
