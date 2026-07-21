@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 20, 2026
+**Last Updated**: July 21, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -575,7 +575,7 @@ src/angular/src/app/
 ├── shared/
 │   ├── ui/             → PageHeader, DialogHeader, SummaryCard, ChartCard
 │   ├── components/     → FieldErrors, ExchangeRateBar, TenantAutocomplete, NotificationBell
-│   ├── pipes/          → AppCurrencyPipe
+│   ├── pipes/          → AppCurrencyPipe, GramPipe (locale-aware gram formatting)
 │   ├── directives/     → InputNumberLocaleDirective
 │   └── validators/     → Custom form validators
 └── services/           → CameraService, ImageUtils

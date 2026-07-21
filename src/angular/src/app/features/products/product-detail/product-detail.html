@@ -366,6 +366,20 @@
                 </div>
               </div>
             }
+
+            <!-- ARCHIVED overlay — displayed over image gallery when product is archived -->
+            @if (p.state === 'Archived') {
+              <div
+                class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 overflow-hidden"
+              >
+                <div
+                  class="bg-amber-600/90 text-white text-2xl lg:text-3xl font-bold tracking-[0.35em] uppercase px-8 py-3 -rotate-12 shadow-2xl rounded-sm select-none flex items-center gap-3"
+                >
+                  <i class="pi pi-inbox"></i>
+                  {{ t('productDetail.archivedBadge') }}
+                </div>
+              </div>
+            }
           </div>
           <!-- ─── Vertical Gold Separator (desktop only) ─── -->
           <div
@@ -443,7 +457,7 @@
                           {{ item.value ?? '—' }}
                         }
                         @default {
-                          {{ item.value | number: '1.2-2' }} gr
+                          {{ item.value | gram }} {{ t('common.gramUnit') }}
                         }
                       }
                     </span>

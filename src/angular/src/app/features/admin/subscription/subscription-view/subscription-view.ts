@@ -1,10 +1,11 @@
-import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   DestroyRef,
   inject,
   input,
+  LOCALE_ID,
   model,
   output,
   signal,
@@ -32,6 +33,7 @@ import { CreditBalanceCard } from '@features/admin/subscription/subscription-vie
 import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { DialogHeader, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -71,10 +73,10 @@ import {
 @Component({
   selector: 'app-subscription-view',
   imports: [
-    CommonModule,
+    NgTemplateOutlet,
+    AppCurrencyPipe,
     ReactiveFormsModule,
     DatePipe,
-    DecimalPipe,
     ButtonModule,
     Card,
     Checkbox,
@@ -108,6 +110,8 @@ export class SubscriptionView {
   private readonly messageHelper = inject(ToastHelper);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly fb = inject(NonNullableFormBuilder);
+  /** App locale (bootstrap-resolved to the active language) for locale-aware currency inputs. */
+  protected readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   readonly sessionStore = inject(SessionStore);
   protected readonly creditWalletStore = inject(CreditWalletStore);
@@ -165,6 +169,8 @@ export class SubscriptionView {
     this.subscriptionResource.hasValue() ? this.subscriptionResource.value() : null,
   );
   loading = computed(() => this.subscriptionResource.isLoading());
+  /** Load failed (and not loading) — surface an error instead of the "no subscription" form. */
+  readonly loadError = computed(() => this.subscriptionResource.error() !== undefined);
 
   // Tab configuration based on role
   tabs = computed(() => {
@@ -358,31 +364,13 @@ export class SubscriptionView {
       };
     }
 
-    // ✅ Fair Billing v2.0 Logic (matches backend RecordPaymentCommand)
-    // Determine period start date based on subscription status
-    let startDate: Date;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Normalize to midnight
-
-    // Status determines billing logic:
-    // - Active/Overdue (within grace): Continuity → start from paidUntilDate + 1
-    // - Suspended/Inactive (grace expired): Fresh start → start from TODAY (forgiveness)
-    const status = sub.currentStatus;
-    if (status === 'Active' || status === 'Overdue') {
-      // Within grace period → Continuity (charge for grace days)
-      const baseDateString = sub.paidUntilDate ?? sub.currentPeriod?.periodEnd ?? null;
-      if (baseDateString) {
-        // Start from day after last paid period
-        startDate = new Date(baseDateString);
-        startDate.setDate(startDate.getDate() + 1);
-      } else {
-        // Edge case: No paid periods yet → First payment starts from today
-        startDate = today;
-      }
-    } else {
-      // Suspended or Inactive → Grace expired → Fresh start (forgiveness)
-      startDate = today;
-    }
+    // Fair Billing start date + fresh-start flag are server-computed (single source of truth with
+    // RecordPaymentCommand), so the preview can never drift from what a payment actually does. The
+    // client only projects the end date forward by the chosen period count.
+    // Parse the DateOnly string ("yyyy-MM-dd") as LOCAL midnight, matching how DatePipe renders bare
+    // date strings. `new Date("2026-07-21")` would parse as UTC and display a day early in UTC− zones.
+    const [sy, sm, sd] = sub.nextPeriodStartDate.split('-').map(Number);
+    const startDate = new Date(sy, sm - 1, sd);
 
     const newEndDate = new Date(startDate);
     newEndDate.setMonth(newEndDate.getMonth() + periodCount * cycleMonths);
@@ -394,11 +382,11 @@ export class SubscriptionView {
     return {
       billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
       periodCount,
-      startDate: startDate, // ✅ Show start date for transparency
-      newEndDate: newEndDate,
+      startDate,
+      newEndDate,
       perMonth: Number(monthlyEquivalent.toFixed(2)), // Round to 2 decimals
       isYearly: !isMonthly,
-      isFreshStart: status === 'Suspended' || status === 'Inactive', // ✅ Indicate forgiveness
+      isFreshStart: sub.isNextPeriodFreshStart,
       isSupplementary: false,
       monthlyDiscount,
       monthlySubtotal,

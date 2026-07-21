@@ -77,9 +77,9 @@ public sealed class GetSubscriptionByTenantQueryHandler(
             .OrderByDescending(p => p.PaidAt)
             .ProjectToListAsync<PaymentDto>(cancellationToken);
 
-        var now = timeProvider.GetUtcToday();
+        var today = timeProvider.GetUtcToday();
 
-        var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, now);
+        var snapshot = subscription.GetStatusSnapshot(_suspensionPeriodDays, today);
 
         // CurrentPeriod can be null for Inactive subscriptions (all periods expired)
         var currentPeriodDto = snapshot.CurrentPeriod?.Adapt<SubscriptionPeriodDto>();
@@ -110,6 +110,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 
         var standardPrice = effectivePricePerSeat * subscription.SeatCount;
         var monthlyNet = subscription.GetMonthlyNetAmount();
+        var nextPeriodStart = subscription.GetNextPeriodStart(today);
 
         return Result.Success<SubscriptionDetailDto?>(
             new SubscriptionDetailDto
@@ -128,6 +129,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 AccessLevel = snapshot.AccessLevel,
                 DaysRemaining = snapshot.DaysRemaining,
                 PaidUntilDate = paidUntilDate,
+                NextPeriodStartDate = nextPeriodStart.Date,
+                IsNextPeriodFreshStart = nextPeriodStart.IsFreshStart,
                 CurrentPeriod = currentPeriodDto,
                 Usage = usageDto,
                 StandardPrice = standardPrice,

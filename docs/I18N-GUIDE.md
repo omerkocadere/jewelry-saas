@@ -774,7 +774,7 @@ Tenants choose a `DisplayCurrency` (`TRY`, `USD`, or `EUR`) stored via `Tenant.P
 | TRY price | `1.234,56 ₺` | `₺1,234.56` | `1.234,56 ₺` |
 | USD price | `1.234,56 $` | `$1,234.56` | `1.234,56 $` |
 | EUR price | `1.234,56 €` | `€1,234.56` | `1.234,56 €` |
-| Weight    | `3,75 gr`    | `3.75 gr`   | `3,75 gr`    |
+| Weight    | `3,75 gr`    | `3.75 g`    | `3,75 g`     |
 
 Angular's `LOCALE_ID` (set at bootstrap via `LanguageService.currentLang()`) drives built-in pipe formatting. PrimeNG `InputNumber` uses its own locale from PrimeNG translations.
 

@@ -227,7 +227,7 @@ The flat `MonthlyDiscount` is applied **before** the yearly percentage discount,
 
 ## Fair Billing
 
-The fair-billing logic lives in `Subscription.CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)`.
+The fair-billing **start-date** decision lives in `Subscription.GetNextPeriodStart(today)` — the single source of truth called by both `CreatePeriodForPayment` (when a payment mints the period) and `GetSubscriptionByTenantQuery` (to fill the client payment-preview, see below). It returns a `NextPeriodStart(Date, IsFreshStart)` value. `CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)` wraps it with the amount / period-length math.
 
 ### Standard Payments
 
@@ -254,6 +254,10 @@ Set `IsSupplementary = true` in `RecordPaymentCommand`:
 - Use case: upgrade price difference, partial payment, retroactive top-up.
 - Returns `NoPeriodToSupplement` when the subscription has no periods yet.
 - **Does not** reset `CancelAtPeriodEnd` (only standard payments do).
+
+### Payment Preview (client)
+
+The payment-record UI previews the next period's start/end dates and per-month cost live as the operator adjusts seat/period count. To stop that preview from drifting from what a payment actually does, the grace-vs-fresh-start decision is **server-computed**: `GetSubscriptionByTenantQuery` exposes `NextPeriodStartDate` and `IsNextPeriodFreshStart` on `SubscriptionDetailDto` (both from `GetNextPeriodStart(today)`). The client reads those and only projects the end date forward locally (`start + BillingCycle months × periodCount − 1 day`) — it no longer re-derives the forgiveness rule, so the preview and `RecordPaymentCommand` cannot diverge.
 
 ---
 

@@ -291,11 +291,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
         CancelAtPeriodEnd = false;
         CancellationReason = null;
 
-        var lastPeriod = GetLatestValidPeriod();
-
-        // Within grace → continue seamlessly; no history or beyond grace → fresh start (gap forgiven)
-        var periodStart =
-            lastPeriod is not null && today <= lastPeriod.GracePeriodEnd ? lastPeriod.PeriodEnd.AddDays(1) : today;
+        var periodStart = GetNextPeriodStart(today).Date;
 
         var cycleMonths = (int)BillingCycle;
         var periodEnd = periodStart.AddMonths(cycleMonths * periodCount).AddDays(-1);
@@ -323,6 +319,20 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Returns the latest paid or trial period. Used for fair billing start-date calculation.</summary>
     public SubscriptionPeriod? GetLatestValidPeriod() =>
         _periods.Where(p => p.Payments.Count > 0 || p.IsTrial).MaxBy(p => p.PeriodEnd);
+
+    /// <summary>
+    /// Where the next paid period would start under fair billing, given <paramref name="today"/>: inside
+    /// the last valid period's grace window it continues from PeriodEnd + 1; otherwise it's a fresh start
+    /// today (the gap is forgiven). Single source of truth shared by <see cref="CreatePeriodForPayment"/>
+    /// and the payment-preview DTO, so the client preview can never drift from what a payment actually does.
+    /// </summary>
+    public NextPeriodStart GetNextPeriodStart(DateOnly today)
+    {
+        var lastPeriod = GetLatestValidPeriod();
+        return lastPeriod is not null && today <= lastPeriod.GracePeriodEnd
+            ? new NextPeriodStart(lastPeriod.PeriodEnd.AddDays(1), IsFreshStart: false)
+            : new NextPeriodStart(today, IsFreshStart: true);
+    }
 
     // ─── Private Helpers ──────────────────────────────────────────────────────
 

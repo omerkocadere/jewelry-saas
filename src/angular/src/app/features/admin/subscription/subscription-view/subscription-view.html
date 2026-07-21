@@ -106,7 +106,7 @@
 <ng-template #subscriptionContent>
   @if (subscription(); as sub) {
     <!-- Subscription exists - show tabs (even during loading) -->
-    <p-tabs [value]="activeTab()" (activeIndexChange)="activeTab.set($any($event))">
+    <p-tabs [value]="activeTab()" (valueChange)="activeTab.set($any($event))">
       <p-tablist>
         @for (tab of tabs(); track tab.value) {
           <p-tab [value]="tab.value" [disabled]="tab.disabled || loading() || isSubmitting()">
@@ -136,12 +136,12 @@
                     </div>
                   }
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">{{ t('subscriptionView.planLabel') }} :</div>
+                    <div class="text-surface-600">{{ t('subscriptionView.planLabel') }} :</div>
                     <div class="font-semibold">{{ data.plan.label }}</div>
                   </div>
                   @if (sessionStore.isSuperAdmin()) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">
+                      <div class="text-surface-600">
                         {{ t('subscriptionView.billingCycleLabel') }} :
                       </div>
                       <div class="font-semibold">{{ data.billingCycle.label }}</div>
@@ -149,34 +149,34 @@
                   }
                   @if (data.effectivePricePerSeat > 0 && sessionStore.isSuperAdmin()) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">
+                      <div class="text-surface-600">
                         {{ t('subscriptionView.monthlyTotalLabel') }} :
                       </div>
                       <div class="font-semibold">
                         {{
                           data.monthlyNet ?? data.seatCount * data.effectivePricePerSeat
-                            | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                            | appCurrency: 'USD'
                         }}{{ t('subscriptionView.previewPerMonth') }}
                       </div>
                     </div>
                   }
                   @if (subscription()?.paidUntilDate) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
+                      <div class="text-surface-600">{{ t('subscriptionView.paidUntilLabel') }} :</div>
                       <div class="font-semibold">
                         {{ subscription()!.paidUntilDate | date: 'longDate' }}
                       </div>
                     </div>
                   } @else if (data.isTrial && data.currentPeriodEnd) {
                     <div class="grid grid-cols-2 gap-4 items-center">
-                      <div class="text-gray-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
+                      <div class="text-surface-600">{{ t('subscriptionView.trialEndLabel') }} :</div>
                       <div class="font-semibold text-orange-600">
                         {{ data.currentPeriodEnd | date: 'longDate' }}
                       </div>
                     </div>
                   }
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">{{ t('subscriptionView.statusLabel') }} :</div>
+                    <div class="text-surface-600">{{ t('subscriptionView.statusLabel') }} :</div>
                     <p-tag
                       [value]="data.status.label"
                       [severity]="data.status.severity"
@@ -185,7 +185,7 @@
                     />
                   </div>
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">
+                    <div class="text-surface-600">
                       {{ t('subscriptionView.remainingDaysLabel') }} :
                     </div>
                     <p-tag
@@ -196,7 +196,7 @@
                     />
                   </div>
                   <div class="grid grid-cols-2 gap-4 items-center">
-                    <div class="text-gray-600">{{ t('subscriptionView.accessLabel') }} :</div>
+                    <div class="text-surface-600">{{ t('subscriptionView.accessLabel') }} :</div>
                     <p-tag
                       [value]="data.accessLevel.label"
                       [severity]="data.accessLevel.severity"
@@ -277,7 +277,7 @@
                   <ng-template #body let-payment>
                     <tr>
                       <td>{{ payment.paidAt | date: 'medium' }}</td>
-                      <td>${{ payment.amount | number: '1.2-2' }}</td>
+                      <td>{{ payment.amount | appCurrency: 'USD' }}</td>
                       <td>{{ payment.paymentMethodLabel }}</td>
                       <td>{{ payment.transactionReference || '-' }}</td>
                       <td>{{ payment.notes || '-' }}</td>
@@ -319,7 +319,7 @@
                           {{ period.seatCountSnapshot }} ×
                           {{
                             period.effectivePricePerSeatSnapshot
-                              | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                              | appCurrency: 'USD'
                           }}{{ t('subscriptionView.previewPerMonth') }}
                         } @else {
                           —
@@ -329,7 +329,7 @@
                         {{
                           period.isTrial
                             ? t('subscriptionView.periodTrial')
-                            : (period.amount | number: '1.2-2') + ' $'
+                            : (period.amount | appCurrency: 'USD')
                         }}
                       </td>
                     </tr>
@@ -374,7 +374,7 @@
                       formControlName="amount"
                       mode="currency"
                       currency="USD"
-                      locale="en-US"
+                      [locale]="locale"
                       [minFractionDigits]="2"
                     />
                     <label for="amount">{{ t('subscriptionView.amountLabel') }}</label>
@@ -458,12 +458,12 @@
                                   {{ sub.seatCount }} ×
                                   {{
                                     sub.effectivePricePerSeat
-                                      | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                      | appCurrency: 'USD'
                                   }}
                                   =
                                   {{
                                     sub.seatCount * sub.effectivePricePerSeat
-                                      | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                      | appCurrency: 'USD'
                                   }}{{ t('subscriptionView.previewPerMonth') }}
                                 </span>
                               </div>
@@ -473,7 +473,7 @@
                                   <span class="font-medium">
                                     −{{
                                       paymentPreview()!.monthlyDiscount
-                                        | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                        | appCurrency: 'USD'
                                     }}{{ t('subscriptionView.previewPerMonth') }}
                                   </span>
                                 </div>
@@ -482,7 +482,7 @@
                                   <span class="font-semibold text-primary-800">
                                     {{
                                       paymentPreview()!.monthlyNet
-                                        | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                        | appCurrency: 'USD'
                                     }}{{ t('subscriptionView.previewPerMonth') }}
                                   </span>
                                 </div>
@@ -520,7 +520,7 @@
                                 <span class="font-semibold text-lg"
                                   >{{
                                     paymentPreview()!.perMonth
-                                      | currency: 'USD' : 'symbol' : '1.2-2' : 'en-US'
+                                      | appCurrency: 'USD'
                                   }}{{ t('subscriptionView.previewPerMonth') }}</span
                                 >
                               </div>
@@ -684,7 +684,7 @@
                           formControlName="monthlyDiscount"
                           mode="currency"
                           currency="USD"
-                          locale="en-US"
+                          [locale]="locale"
                           [min]="0"
                           [minFractionDigits]="2"
                         />
@@ -841,6 +841,9 @@
         </p-card>
       </div>
     </div>
+  } @else if (loadError()) {
+    <!-- Load failed — surface the error instead of the "no subscription" create form. -->
+    <p-message severity="error" styleClass="w-full">{{ t('subscriptionView.loadError') }}</p-message>
   } @else if (sessionStore.isSuperAdmin()) {
     <!-- No subscription - SuperAdmin can create one -->
     <div class="text-center py-6 max-w-sm mx-auto">

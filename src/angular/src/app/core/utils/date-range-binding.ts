@@ -61,18 +61,4 @@ export class DateRangeBinding {
     }
     return undefined;
   }
-
-  /** Writes after/before keys into an HttpParams-style record when the range is complete. */
-  static applyToParams(
-    params: Record<string, string | string[]>,
-    range: Date[] | null | undefined,
-    afterKey: string,
-    beforeKey: string,
-  ): void {
-    const pair = DateRangeBinding.formatPair(range);
-    if (pair) {
-      params[afterKey] = pair.after;
-      params[beforeKey] = pair.before;
-    }
-  }
 }

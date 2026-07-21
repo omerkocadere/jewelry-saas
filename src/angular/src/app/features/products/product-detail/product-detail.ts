@@ -23,6 +23,7 @@ import { ProductFormDialog } from '@features/products/product-form-dialog/produc
 import { getKaratFineness, getKaratLabel } from '@features/products/product-list/product-helpers';
 import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { GalleriaModule } from 'primeng/galleria';
@@ -56,6 +57,7 @@ interface DetailItem {
     NgTemplateOutlet,
     DatePipe,
     AppCurrencyPipe,
+    GramPipe,
     SkeletonModule,
     ProductFormDialog,
     MarkAsSoldDialog,

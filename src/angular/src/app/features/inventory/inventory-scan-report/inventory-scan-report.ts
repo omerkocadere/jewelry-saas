@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -28,6 +28,7 @@ import {
   getProductStateOptions,
   getProductStateSeverity,
 } from '@features/products/product-list/product-helpers';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { AvatarModule } from 'primeng/avatar';
 import { AvatarGroupModule } from 'primeng/avatargroup';
@@ -62,7 +63,7 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
   selector: 'app-inventory-scan-report',
   imports: [
     DatePipe,
-    DecimalPipe,
+    GramPipe,
     RouterLink,
     PageHeader,
     InventorySummaryCard,
@@ -257,18 +258,6 @@ export class InventoryScanReport {
     });
 
     return [
-      // "Okunan Tag" card — hidden per request. Uncomment to restore it as the first card.
-      // {
-      //   title: this.t('inventory.report.tagsScanned'),
-      //   icon: 'pi-wifi',
-      //   iconColor: 'amber',
-      //   count: r.tagsScanned,
-      //   grossWeight: bds.reduce((sum, bd) => sum + bd.tagsScannedGrossWeight, 0) || undefined,
-      //   ...bucket(
-      //     (m) => m.tagsScannedCount,
-      //     (m) => m.tagsScannedGrossWeight,
-      //   ),
-      // },
       {
         title: this.t('inventory.report.totalActive'),
         icon: 'pi-box',

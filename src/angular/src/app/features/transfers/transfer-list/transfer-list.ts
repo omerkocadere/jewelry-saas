@@ -1,5 +1,5 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +15,7 @@ import { SessionStore } from '@core/state';
 import { TableState, TableStateDirective } from '@core/ui';
 import { DateRangeBinding } from '@core/utils/date-range-binding';
 import { ProductMoveDialog } from '@features/products/product-list/product-move-dialog/product-move-dialog';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -31,7 +32,7 @@ import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-
   selector: 'app-transfer-list',
   imports: [
     DatePipe,
-    DecimalPipe,
+    GramPipe,
     ReactiveFormsModule,
     FormsModule,
     TableModule,
@@ -71,17 +72,17 @@ export class TransferList {
 
   readonly createdAtRange = new DateRangeBinding(this.filterForm.controls.createdAtRange);
 
-  readonly statusOptions: { label: string; value: TransferRequestStatus }[] = [
+  readonly statusOptions = computed<{ label: string; value: TransferRequestStatus }[]>(() => [
     { label: this.t('transferRequest.status.Pending'), value: 'Pending' },
     { label: this.t('transferRequest.status.Approved'), value: 'Approved' },
     { label: this.t('transferRequest.status.Rejected'), value: 'Rejected' },
     { label: this.t('transferRequest.status.Cancelled'), value: 'Cancelled' },
-  ];
+  ]);
 
   // ── Dialog state ─────────────────────────────────────────────────
   readonly detailVisible = signal(false);
   readonly selectedDetail = signal<TransferRequestDetailDto | null>(null);
-  readonly detailLoading = signal(false);
+  readonly detailLoadingId = signal<number | null>(null);
   readonly showCreateTransferDialog = signal(false);
 
   constructor() {
@@ -115,9 +116,9 @@ export class TransferList {
   }
 
   openDetail(id: number): void {
-    this.detailLoading.set(true);
+    this.detailLoadingId.set(id);
     this.client.getTransferRequestDetail(id).pipe(
-      finalize(() => this.detailLoading.set(false)),
+      finalize(() => this.detailLoadingId.set(null)),
     ).subscribe({
       next: (detail) => {
         this.selectedDetail.set(detail);

@@ -35,6 +35,16 @@ public sealed record SubscriptionDetailDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? PaidUntilDate { get; init; }
 
+    /// <summary>
+    /// Start date the next paid period would use under fair billing — server-computed, the single source
+    /// of truth shared with <c>RecordPaymentCommand</c>. The client payment preview reads this instead of
+    /// re-deriving the grace/forgiveness rule, so it can never drift from what a payment actually does.
+    /// </summary>
+    public required DateOnly NextPeriodStartDate { get; init; }
+
+    /// <summary>True when the next period is a fresh start (grace expired, gap forgiven) rather than a seamless continuation.</summary>
+    public required bool IsNextPeriodFreshStart { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SubscriptionPeriodDto? CurrentPeriod { get; init; }
 

@@ -12121,6 +12121,8 @@ export interface SubscriptionDetailDto {
     accessLevel: AccessLevel;
     daysRemaining?: number | null;
     paidUntilDate?: string | null;
+    nextPeriodStartDate: string;
+    isNextPeriodFreshStart: boolean;
     currentPeriod?: SubscriptionPeriodDto | null;
     usage: UsageInfoDto;
     standardPrice?: number | null;

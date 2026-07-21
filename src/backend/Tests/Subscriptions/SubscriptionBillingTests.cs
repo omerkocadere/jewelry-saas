@@ -43,6 +43,32 @@ public class SubscriptionBillingTests
     }
 
     [Fact]
+    public void GetNextPeriodStart_MatchesCreatePeriod_AndFlagsFreshStart()
+    {
+        // No history → fresh start today.
+        var fresh = Subscription.Create(1, Plan(), BillingCycle.Monthly, Start, 1);
+        var firstStart = fresh.GetNextPeriodStart(new DateOnly(2026, 3, 10));
+        Assert.Equal(new DateOnly(2026, 3, 10), firstStart.Date);
+        Assert.True(firstStart.IsFreshStart);
+
+        // Within grace → seamless continuation from previous PeriodEnd + 1, not a fresh start.
+        var paid = PaidMonthly(out _); // 2026-01-01 → 01-31, grace to 02-07
+        var withinGrace = paid.GetNextPeriodStart(new DateOnly(2026, 2, 5));
+        Assert.Equal(new DateOnly(2026, 2, 1), withinGrace.Date);
+        Assert.False(withinGrace.IsFreshStart);
+
+        // Beyond grace → fresh start today, gap forgiven.
+        var beyondGrace = PaidMonthly(out _).GetNextPeriodStart(new DateOnly(2026, 3, 1));
+        Assert.Equal(new DateOnly(2026, 3, 1), beyondGrace.Date);
+        Assert.True(beyondGrace.IsFreshStart);
+
+        // Boundary: today == GracePeriodEnd (02-07) is still within grace → continuity, not fresh.
+        var onGraceEnd = PaidMonthly(out _).GetNextPeriodStart(new DateOnly(2026, 2, 7));
+        Assert.Equal(new DateOnly(2026, 2, 1), onGraceEnd.Date);
+        Assert.False(onGraceEnd.IsFreshStart);
+    }
+
+    [Fact]
     public void CreatePeriod_ResetsScheduledCancellation()
     {
         var sub = PaidMonthly(out _);
