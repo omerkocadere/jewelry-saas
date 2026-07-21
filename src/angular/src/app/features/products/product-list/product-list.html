@@ -706,10 +706,10 @@
               </td>
             }
             @if (isColVisible('grossWeight')) {
-              <td>{{ product.grossWeight | number: '1.2-2' }}</td>
+              <td>{{ product.grossWeight | gram }}</td>
             }
             @if (isColVisible('netWeight')) {
-              <td>{{ product.netWeight | number: '1.2-2' }}</td>
+              <td>{{ product.netWeight | gram }}</td>
             }
             @if (isColVisible('measurementValue')) {
               <td>{{ product.measurementValue ?? '—' }}</td>

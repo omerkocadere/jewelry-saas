@@ -87,6 +87,19 @@ export function deriveWorkmanshipFromCost(cost: number, purity: Karat): number {
   return Math.max(0, Math.min(999, Math.round(cost - getKaratFinenessMark(purity))));
 }
 
+/**
+ * Workmanship is stored on the DTO as a decimal rate (0–0.999) but entered and displayed in the form
+ * as an integer milyem (0–999). `toMilyem`/`fromMilyem` are the single home of that ×1000 scaling —
+ * one for DTO→form, the other for form→DTO — so the two sides can never drift.
+ */
+export function toMilyem(rate: number | null | undefined): number | null {
+  return rate == null ? null : Math.round(rate * 1000);
+}
+
+export function fromMilyem(milyem: number | null | undefined): number | null {
+  return milyem == null ? null : milyem / 1000;
+}
+
 const PRODUCT_STATE_SEVERITY: Record<ProductState, PrimeNGTagSeverity> = {
   Draft: 'info',
   Active: 'success',

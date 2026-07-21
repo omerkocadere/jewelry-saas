@@ -17,7 +17,7 @@
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-6">
         <p-select
           formControlName="status"
-          [options]="statusOptions"
+          [options]="statusOptions()"
           optionLabel="label"
           optionValue="value"
           [placeholder]="t('transferRequest.statusFilter')"
@@ -129,7 +129,7 @@
           </td>
           <td>{{ row.sourceStoreName }}</td>
           <td>{{ row.targetStoreName }}</td>
-          <td class="text-right tabular-nums">{{ row.totalGrossWeight | number: '1.2-2' }}</td>
+          <td class="text-right tabular-nums">{{ row.totalGrossWeight | gram }}</td>
           <td class="text-center">{{ row.itemsCount }}</td>
           <td>
             <p-tag
@@ -147,15 +147,15 @@
               [raised]="true"
               severity="info"
               [pTooltip]="t('common.viewDetails')"
-              [loading]="detailLoading()"
+              [loading]="detailLoadingId() === row.id"
               (onClick)="openDetail(row.id)"
             />
           </td>
         </tr>
       </ng-template>
-      <ng-template #empty>
+      <ng-template #emptymessage>
         <tr>
-          <td colspan="9" class="text-center py-8 text-surface-400">
+          <td colspan="9" class="text-center py-8 text-surface-500">
             {{ t('transferRequest.empty') }}
           </td>
         </tr>

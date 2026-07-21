@@ -40,6 +40,7 @@ import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { DialogHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -49,21 +50,20 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { OverlayBadgeModule } from 'primeng/overlaybadge';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
-import { ToastModule } from 'primeng/toast';
-import { TooltipModule } from 'primeng/tooltip';
 import { filter, finalize, Observable, of } from 'rxjs';
 import {
   deriveCostFromWorkmanship,
   deriveWorkmanshipFromCost,
+  fromMilyem,
   getKaratFinenessMark,
   getProductStateOptions,
   KARAT_OPTIONS,
+  toMilyem,
 } from '../product-list/product-helpers';
 import { ProductImageUpload } from './product-image-upload/product-image-upload';
 import { UploadProgressTracker } from './upload-progress-tracker';
@@ -99,6 +99,7 @@ const PRODUCT_API = {
   selector: 'app-product-form-dialog',
   imports: [
     DecimalPipe,
+    GramPipe,
     ReactiveFormsModule,
     FormsModule,
     ButtonModule,
@@ -107,15 +108,12 @@ const PRODUCT_API = {
     InputTextModule,
     InputNumberModule,
     InputNumberLocaleDirective,
-    OverlayBadgeModule,
     ProgressBarModule,
     ProgressSpinnerModule,
     SelectModule,
     SelectButtonModule,
     TextareaModule,
     CheckboxModule,
-    ToastModule,
-    TooltipModule,
     FieldErrors,
     DialogModule,
     DialogHeader,
@@ -643,7 +641,7 @@ export class ProductFormDialog {
         purity: product.purity ?? null,
         grossWeight: product.grossWeight ?? null,
         netWeight: product.netWeight ?? null,
-        workmanship: product.workmanship == null ? null : Math.round(product.workmanship * 1000),
+        workmanship: toMilyem(product.workmanship),
         fixedCost: product.fixedCost ?? null,
         fixedCostCurrency:
           product.pricingMode !== 'FixedCost' && product.fixedCostCurrency == null
@@ -787,7 +785,7 @@ export class ProductFormDialog {
       if (opt) append('purity', opt.numericValue);
       append('grossWeight', f.grossWeight);
       append('netWeight', f.netWeight);
-      append('workmanship', f.workmanship == null ? null : f.workmanship / 1000);
+      append('workmanship', fromMilyem(f.workmanship));
     } else {
       append('fixedCost', f.fixedCost);
       append('fixedCostCurrency', f.fixedCostCurrency);

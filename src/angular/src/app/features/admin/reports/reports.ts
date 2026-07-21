@@ -1,10 +1,13 @@
-import { CommonModule, formatNumber } from '@angular/common';
+import { formatNumber } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import { Component, computed, inject, LOCALE_ID, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ReportsClient, StoreDto, TenantReportDto } from '@core/api/api-client';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
+import { formatGrams } from '@shared/pipes/gram.pipe';
 import {
   ChartCard,
   ChartCardConfig,
@@ -12,12 +15,11 @@ import {
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
-import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
-import { catchError, throwError } from 'rxjs';
+import { DistributionTable } from './distribution-table/distribution-table';
+import { PurityTable } from './purity-table/purity-table';
 
 /**
  * TenantAdmin Reports Dashboard Component
@@ -32,16 +34,15 @@ import { catchError, throwError } from 'rxjs';
 @Component({
   selector: 'app-reports',
   imports: [
-    CommonModule,
     FormsModule,
     PageHeader,
     SummaryCard,
     ChartCard,
-    CardModule,
+    PurityTable,
+    DistributionTable,
     MessageModule,
     SelectModule,
     SkeletonModule,
-    TableModule,
   ],
   templateUrl: './reports.html',
 })
@@ -51,8 +52,8 @@ export class Reports {
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  /** Card subtitles are plain strings, so they miss DecimalPipe — format them here instead. */
-  private readonly grams = (value: number) => formatNumber(value, this.locale, '1.2-2');
+  /** Card subtitles are plain strings, so they miss the gram pipe — format them here instead. */
+  private readonly grams = (value: number) => formatGrams(value, this.locale);
 
   /**
    * Purity is rendered from the numeric karat, not from a server-supplied string: gold reads as
@@ -84,12 +85,7 @@ export class Reports {
   reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.selectedStoreId() }),
     stream: ({ params }) =>
-      this.api.getTenantReport(params.storeId).pipe(
-        catchError((error) => {
-          console.error('Failed to load report data:', error);
-          return throwError(() => error);
-        }),
-      ),
+      this.api.getTenantReport(params.storeId, new HttpContext().set(SUPPRESS_ERROR_TOAST, true)),
   });
 
   // Computed report data
@@ -115,7 +111,8 @@ export class Reports {
       },
       {
         title: this.t('reports.totalPureGold'),
-        value: Number.parseFloat(r.totalPureGoldGrams.toFixed(2)),
+        value: r.totalPureGoldGrams,
+        valueKind: 'weight',
         subtitle: this.t('reports.grossWeightSubtitle', {
           value: this.grams(r.totalGrossGoldGrams),
         }),
@@ -124,7 +121,8 @@ export class Reports {
       },
       {
         title: this.t('reports.totalPureSilver'),
-        value: Number.parseFloat(r.totalPureSilverGrams.toFixed(2)),
+        value: r.totalPureSilverGrams,
+        valueKind: 'weight',
         subtitle: this.t('reports.grossWeightSubtitle', {
           value: this.grams(r.totalGrossSilverGrams),
         }),
@@ -218,16 +216,20 @@ export class Reports {
   // Table Data (purity tables sort by karat, category/store tables alphabetically)
   // ============================================================
 
+  // The child p-tables own the initial sort (sortField + sortOrder), so these only shape the rows.
+  // `.map()` returns a fresh array, so p-table's in-place sort never mutates the resource's data.
   goldPurityTableData = computed(() =>
-    [...(this.report()?.goldPurityDistribution ?? [])]
-      .sort((a, b) => a.purity - b.purity)
-      .map((p) => ({ ...p, label: this.purityLabel(p.purity, 'gold') })),
+    (this.report()?.goldPurityDistribution ?? []).map((p) => ({
+      ...p,
+      label: this.purityLabel(p.purity, 'gold'),
+    })),
   );
 
   silverPurityTableData = computed(() =>
-    [...(this.report()?.silverPurityDistribution ?? [])]
-      .sort((a, b) => a.purity - b.purity)
-      .map((p) => ({ ...p, label: this.purityLabel(p.purity, 'silver') })),
+    (this.report()?.silverPurityDistribution ?? []).map((p) => ({
+      ...p,
+      label: this.purityLabel(p.purity, 'silver'),
+    })),
   );
 
   goldPurityTotalProducts = computed(
@@ -238,24 +240,13 @@ export class Reports {
     () => this.report()?.silverPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
   );
 
-  categoryTableData = computed(() =>
-    [...(this.report()?.categoryDistribution ?? [])].sort((a, b) =>
-      a.categoryName.localeCompare(b.categoryName),
-    ),
-  );
+  categoryTableData = computed(() => [...(this.report()?.categoryDistribution ?? [])]);
 
-  storeTableData = computed(() =>
-    [...(this.report()?.storeDistribution ?? [])].sort((a, b) =>
-      a.storeName.localeCompare(b.storeName),
-    ),
-  );
+  storeTableData = computed(() => [...(this.report()?.storeDistribution ?? [])]);
 
   // Silver columns render only when the tenant actually holds silver stock — an
   // all-gold jeweler keeps 4-column tables instead of staring at two empty columns.
   hasSilver = computed(() => (this.report()?.silverPurityDistribution.length ?? 0) > 0);
-
-  // Category and store tables share the same column shape, so one colspan serves both.
-  distributionColspan = computed(() => (this.hasSilver() ? 6 : 4));
 
   weightlessProducts = computed(() => this.report()?.totalWeightlessProducts ?? 0);
 

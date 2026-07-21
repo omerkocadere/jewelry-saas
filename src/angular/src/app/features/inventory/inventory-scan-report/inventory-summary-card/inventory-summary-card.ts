@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { Karat, MetalType, InventoryScanProductType } from '@core/api/api-client';
 import { injectT, LanguageManager } from '@core/i18n';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { TAILWIND_COLORS, TailwindColor } from '@shared/types';
 import { KARAT_OPTIONS } from '@features/products/product-list/product-helpers';
 
@@ -52,7 +53,7 @@ interface BreakdownItem {
 
 @Component({
   selector: 'app-inventory-summary-card',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, GramPipe],
   templateUrl: './inventory-summary-card.html',
 })
 export class InventorySummaryCard {

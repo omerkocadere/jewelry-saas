@@ -1,5 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
@@ -11,6 +10,7 @@ import {
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
 import { PageHeader } from '@shared/ui';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -37,7 +37,7 @@ type OptionalModule = (typeof ALL_MODULES)[number];
   selector: 'app-subscription-plans',
   templateUrl: './subscription-plans.html',
   imports: [
-    CurrencyPipe,
+    AppCurrencyPipe,
     ReactiveFormsModule,
     PageHeader,
     ButtonModule,
@@ -56,6 +56,8 @@ type OptionalModule = (typeof ALL_MODULES)[number];
 })
 export class SubscriptionPlans {
   private readonly api = inject(SubscriptionPlansClient);
+  /** App locale (bootstrap-resolved to the active language) for the locale-aware price input. */
+  protected readonly locale = inject(LOCALE_ID);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);

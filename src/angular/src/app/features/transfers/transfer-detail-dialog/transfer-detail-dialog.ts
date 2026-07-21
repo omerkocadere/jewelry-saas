@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -9,6 +9,7 @@ import {
 import { injectT } from '@core/i18n';
 import { SessionStore, TransferAlertsStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -26,7 +27,7 @@ import { finalize } from 'rxjs/operators';
     ButtonModule,
     TableModule,
     DatePipe,
-    DecimalPipe,
+    GramPipe,
     TextareaModule,
     FormsModule,
     ImageModule,
@@ -98,7 +99,10 @@ export class TransferDetailDialog {
   }
 
   reject(): void {
-    this.review((id, body) => this.client.rejectTransferRequest(id, body));
+    this.review(
+      (id, body) => this.client.rejectTransferRequest(id, body),
+      'transferRequest.rejectSuccess',
+    );
   }
 
   /**

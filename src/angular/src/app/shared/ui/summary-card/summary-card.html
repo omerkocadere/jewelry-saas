@@ -6,13 +6,13 @@
     <div class="min-w-0 flex-1">
       <p class="text-xs sm:text-sm font-medium mb-1" [class]="colors().title">{{ data().title }}</p>
       <p class="text-2xl sm:text-3xl font-bold tabular-nums" [class]="colors().value">
-        {{ data().value | number }}
+        {{ data().value | number: valueFormat() }}
       </p>
       @if (data().badge) {
         <p class="text-xs sm:text-sm mt-2 flex items-center gap-1">
           <i class="pi pi-arrow-up text-xs" [class]="colors().secondary"></i>
           <span class="font-semibold tabular-nums" [class]="colors().secondary">{{
-            data().badge!.value | number
+            data().badge!.value | number: badgeFormat
           }}</span>
           <span [class]="colors().secondary">{{ data().badge!.label }}</span>
         </p>

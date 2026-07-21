@@ -36,7 +36,7 @@
       </span>
       @if (data().grossWeight) {
         <span class="font-medium tabular-nums shrink-0" [class]="colors().secondary">
-          {{ data().grossWeight | number: '1.2-2' }} gr
+          {{ data().grossWeight | gram }} {{ t('common.gramUnit') }}
         </span>
       }
     </div>
@@ -77,7 +77,7 @@
         >
         <span class="px-0.5 text-center opacity-40" [class]="colors().secondary">-</span>
         <span class="tabular-nums text-right font-medium" [class]="colors().secondary"
-          >{{ item.grossWeight | number: '1.2-2' }} gr</span
+          >{{ item.grossWeight | gram }} {{ t('common.gramUnit') }}</span
         >
       }
     }

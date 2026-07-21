@@ -1,5 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -20,7 +19,6 @@ import {
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  API_BASE_URL,
   MetalType,
   PricingMode,
   ProductsClient,
@@ -46,6 +44,7 @@ import { ExpandPanel } from '@shared/components/expand-panel/expand-panel';
 import { TenantAutocomplete } from '@shared/components/tenant-autocomplete/tenant-autocomplete';
 import { UserAutocomplete } from '@shared/components/user-autocomplete/user-autocomplete';
 import { AppCurrencyPipe } from '@shared/pipes/app-currency.pipe';
+import { GramPipe } from '@shared/pipes/gram.pipe';
 import { FilterPanel, PageHeader } from '@shared/ui';
 import { format } from 'date-fns';
 import { ButtonModule } from 'primeng/button';
@@ -99,8 +98,8 @@ const CURRENCY_SUFFIX: Record<string, string> = { TRY: ' ₺', USD: ' $', EUR: '
   selector: 'app-products-list',
   imports: [
     AppCurrencyPipe,
+    GramPipe,
     DatePipe,
-    DecimalPipe,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -144,8 +143,6 @@ export class ProductList {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
   private readonly productsClient = inject(ProductsClient);
   private readonly subscriptionsClient = inject(SubscriptionsClient);
   private readonly usersClient = inject(UsersClient);
@@ -264,47 +261,42 @@ export class ProductList {
   readonly exportFileName = (): string =>
     `${this.t('export.filePrefix.products')}-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.xlsx`;
 
-  readonly exportFn = (): Observable<Blob> =>
-    this.http.get(`${this.baseUrl}/api/Products/export`, {
-      params: this.buildExportParams(),
-      responseType: 'blob',
-      withCredentials: true,
-    });
-
-  private buildExportParams(): Record<string, string | string[]> {
+  // Reuses the same NSwag-generated client and filter-arg shape as the grid's connectSource, so the
+  // export can never silently diverge from what's on screen. `exportProducts` returns a FileResponse;
+  // FilterPanel wants the raw Blob.
+  readonly exportFn = (): Observable<Blob> => {
     const f = this.filterForm.getRawValue();
-    const params: Record<string, string | string[]> = {};
+    const sold = DateRangeBinding.formatPair(f.soldAtRange);
+    const created = DateRangeBinding.formatPair(f.createdAtRange);
+    const lm = DateRangeBinding.formatPair(f.lastModifiedAtRange);
 
-    if (f.productCode) params['productCode'] = f.productCode;
-    if (f.productName) params['productName'] = f.productName;
-    if (f.categoryId != null) params['categoryId'] = String(f.categoryId);
-    if (f.state) params['state'] = f.state;
-    if (f.isPublic != null) params['isPublic'] = String(f.isPublic);
-    if (f.storeId != null) params['storeId'] = String(f.storeId);
-    if (f.tenantId != null) params['tenantId'] = String(f.tenantId);
-    if (f.pricingMode) params['pricingMode'] = f.pricingMode;
-    if (f.metalType) params['metalType'] = f.metalType;
-
-    DateRangeBinding.applyToParams(params, f.soldAtRange, 'soldAfter', 'soldBefore');
-    if (f.soldByUserIds?.length) params['soldByUserIds'] = f.soldByUserIds.map(String);
-    if (f.soldPriceMin != null) params['soldPriceMin'] = String(f.soldPriceMin);
-    if (f.soldPriceMax != null) params['soldPriceMax'] = String(f.soldPriceMax);
-    if (f.measurementValue != null) params['measurementValue'] = String(f.measurementValue);
-
-    DateRangeBinding.applyToParams(params, f.createdAtRange, 'createdAfter', 'createdBefore');
-    if (f.createdByUserIds?.length) params['createdByUserIds'] = f.createdByUserIds.map(String);
-
-    DateRangeBinding.applyToParams(
-      params,
-      f.lastModifiedAtRange,
-      'lastModifiedAfter',
-      'lastModifiedBefore',
-    );
-    if (f.lastModifiedByUserIds?.length)
-      params['lastModifiedByUserIds'] = f.lastModifiedByUserIds.map(String);
-
-    return params;
-  }
+    return this.productsClient
+      .exportProducts(
+        f.productCode ?? undefined,
+        f.productName ?? undefined,
+        f.categoryId ?? undefined,
+        f.state ?? undefined,
+        f.isPublic ?? undefined,
+        f.storeId ?? undefined,
+        f.tenantId ?? undefined,
+        f.pricingMode ?? undefined,
+        f.metalType ?? undefined,
+        f.soldByUserIds ?? undefined,
+        sold?.after,
+        sold?.before,
+        f.soldPriceMin ?? undefined,
+        f.soldPriceMax ?? undefined,
+        f.measurementValue ?? undefined,
+        'Excel',
+        created?.after,
+        created?.before,
+        f.createdByUserIds ?? undefined,
+        lm?.after,
+        lm?.before,
+        f.lastModifiedByUserIds ?? undefined,
+      )
+      .pipe(map((response) => response.data));
+  };
 
   // ── Select options ────────────────────────────────────────────
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
@@ -477,7 +469,11 @@ export class ProductList {
       .subscribe(() => {
         this.filterForm.controls.storeId.setValue(null, { emitEvent: false });
         this.filterForm.controls.soldByUserIds.setValue(null, { emitEvent: false });
+        this.filterForm.controls.createdByUserIds.setValue(null, { emitEvent: false });
+        this.filterForm.controls.lastModifiedByUserIds.setValue(null, { emitEvent: false });
         // Reset single-value autocomplete controls too so the displayed selection clears.
+        // These use emitEvent:false, so their bridges (below) won't fire — hence the array
+        // controls above are reset directly.
         this.soldByUserIdCtrl.setValue(null, { emitEvent: false });
         this.createdByUserIdCtrl.setValue(null, { emitEvent: false });
         this.lastModifiedByUserIdCtrl.setValue(null, { emitEvent: false });

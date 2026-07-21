@@ -1,0 +1,70 @@
+<p-card>
+  <ng-template #header>
+    <div class="p-4 pb-0">
+      <h4 class="text-base font-semibold text-surface-700 m-0">{{ title() }}</h4>
+    </div>
+  </ng-template>
+  <p-table [value]="rows()" size="small" [sortField]="firstColumnField()" [sortOrder]="1">
+    <ng-template #header>
+      <tr>
+        <th scope="col" [pSortableColumn]="firstColumnField()">
+          {{ firstColumnLabel() }} <p-sortIcon [field]="firstColumnField()" />
+        </th>
+        <th scope="col" class="text-right" pSortableColumn="productCount">
+          {{ t('reports.columnProductCount') }} <p-sortIcon field="productCount" />
+        </th>
+        <th scope="col" class="text-right" pSortableColumn="grossGoldGrams">
+          {{ t('reports.columnGrossGold') }} <p-sortIcon field="grossGoldGrams" />
+        </th>
+        @if (hasSilver()) {
+          <th scope="col" class="text-right" pSortableColumn="grossSilverGrams">
+            {{ t('reports.columnGrossSilver') }} <p-sortIcon field="grossSilverGrams" />
+          </th>
+        }
+        <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
+          {{ t('reports.columnPureGold') }} <p-sortIcon field="pureGoldGrams" />
+        </th>
+        @if (hasSilver()) {
+          <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
+            {{ t('reports.columnPureSilver') }} <p-sortIcon field="pureSilverGrams" />
+          </th>
+        }
+      </tr>
+    </ng-template>
+    <ng-template #body let-item>
+      <tr>
+        <td>{{ firstCol(item) }}</td>
+        <td class="text-right tabular-nums">{{ item.productCount | number }}</td>
+        <td class="text-right tabular-nums">{{ item.grossGoldGrams | gram }}</td>
+        @if (hasSilver()) {
+          <td class="text-right tabular-nums">{{ item.grossSilverGrams | gram }}</td>
+        }
+        <td class="text-right tabular-nums">{{ item.pureGoldGrams | gram }}</td>
+        @if (hasSilver()) {
+          <td class="text-right tabular-nums">{{ item.pureSilverGrams | gram }}</td>
+        }
+      </tr>
+    </ng-template>
+    <ng-template #footer>
+      <tr class="font-bold bg-surface-50">
+        <td>{{ t('common.total') }}</td>
+        <td class="text-right tabular-nums">{{ totalProducts() | number }}</td>
+        <td class="text-right tabular-nums">{{ totalGrossGold() | gram }}</td>
+        @if (hasSilver()) {
+          <td class="text-right tabular-nums">{{ totalGrossSilver() | gram }}</td>
+        }
+        <td class="text-right tabular-nums">{{ totalPureGold() | gram }}</td>
+        @if (hasSilver()) {
+          <td class="text-right tabular-nums">{{ totalPureSilver() | gram }}</td>
+        }
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td [attr.colspan]="colspan()" class="text-center text-surface-500 py-4">
+          {{ t('reports.noDataFound') }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</p-card>

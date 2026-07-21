@@ -12,11 +12,17 @@ public static class ProductQueryExtensions
         query.Where(p => p.State == ProductState.Deleted);
 
     /// <summary>
-    /// Restricts to states visible during a scan: Draft (owner preview), Active, and Sold (historical lookup).
+    /// Restricts to every non-deleted state — Draft (owner preview), Active, Sold (historical lookup),
+    /// and Archived (retired, still owner-viewable). This is the owner's lookup set; public visibility is
+    /// gated separately in <c>ScanProductQuery</c> (Active/Sold + public only), so widening it here does
+    /// not expose Draft or Archived to non-owners.
     /// </summary>
     public static IQueryable<Product> OnlyScannable(this IQueryable<Product> query) =>
         query.Where(p =>
-            p.State == ProductState.Draft || p.State == ProductState.Active || p.State == ProductState.Sold
+            p.State == ProductState.Draft
+            || p.State == ProductState.Active
+            || p.State == ProductState.Sold
+            || p.State == ProductState.Archived
         );
 
     /// <summary>
