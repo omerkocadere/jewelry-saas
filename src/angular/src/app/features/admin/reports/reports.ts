@@ -216,17 +216,17 @@ export class Reports {
   // Table Data (purity tables sort by karat, category/store tables alphabetically)
   // ============================================================
 
-  // The child p-tables own the initial sort (sortField + sortOrder), so these only shape/copy the
-  // rows — the spread is a defensive copy since p-table sorts the bound array in place.
+  // The child p-tables own the initial sort (sortField + sortOrder), so these only shape the rows.
+  // `.map()` returns a fresh array, so p-table's in-place sort never mutates the resource's data.
   goldPurityTableData = computed(() =>
-    [...(this.report()?.goldPurityDistribution ?? [])].map((p) => ({
+    (this.report()?.goldPurityDistribution ?? []).map((p) => ({
       ...p,
       label: this.purityLabel(p.purity, 'gold'),
     })),
   );
 
   silverPurityTableData = computed(() =>
-    [...(this.report()?.silverPurityDistribution ?? [])].map((p) => ({
+    (this.report()?.silverPurityDistribution ?? []).map((p) => ({
       ...p,
       label: this.purityLabel(p.purity, 'silver'),
     })),

@@ -1,4 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -27,6 +28,7 @@ import {
   UpdateSubscriptionCommand,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
+import { SUPPRESS_ERROR_TOAST } from '@core/interceptors/error/error.interceptor';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
@@ -144,8 +146,12 @@ export class SubscriptionView {
         return of(null);
       }
 
-      // Use tenantId (or 0 for current user's tenant)
-      return this.client.getSubscriptionByTenant(tenantId ?? 0);
+      // Use tenantId (or 0 for current user's tenant). Suppress the interceptor's auto-toast — the
+      // template surfaces the failure inline via loadError() (frontend.md § API & Errors).
+      return this.client.getSubscriptionByTenant(
+        tenantId ?? 0,
+        new HttpContext().set(SUPPRESS_ERROR_TOAST, true),
+      );
     },
   });
 
