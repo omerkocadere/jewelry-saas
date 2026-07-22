@@ -57,14 +57,13 @@ export class SuperAdminFormDialog {
       .createSuperAdmin(command)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
+        // The global error interceptor already toasts the specific backend message (e.g. duplicate
+        // email); a component-level error toast here would be a redundant, less-specific second toast.
         next: () => {
           this.messageHelper.success(this.t('platformUsers.createSuccess'));
           this.visible.set(false);
           this.form.reset();
           this.saved.emit();
-        },
-        error: () => {
-          this.messageHelper.error(this.t('platformUsers.createError'));
         },
       });
   }

@@ -6,6 +6,7 @@
   [dismissableMask]="!loading()"
   [draggable]="false"
   [style]="{ width: '500px' }"
+  (onShow)="syncFormFromTenant()"
 >
   <ng-template pTemplate="header">
     <app-dialog-header [editMode]="true" [title]="dialogTitle()" />

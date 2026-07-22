@@ -39,6 +39,7 @@ import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
 import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 import { GramPipe } from '@shared/pipes/gram.pipe';
 import { DialogHeader } from '@shared/ui';
@@ -235,11 +236,7 @@ export class ProductFormDialog {
   readonly stateOptions = computed(() => getProductStateOptions(this.t));
 
   /** Fixed currencies available for FixedCost pricing mode. */
-  readonly currencyOptions: { label: string; value: DisplayCurrency }[] = [
-    { label: '\u20ba TRY', value: 'TRY' },
-    { label: '$ USD', value: 'USD' },
-    { label: '\u20ac EUR', value: 'EUR' },
-  ];
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
 
   readonly pricingModeOptions = computed(() => [
     { label: this.t('productForm.pricingModeGramBased'), value: 'GramBased' },
