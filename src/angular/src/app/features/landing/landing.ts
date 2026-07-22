@@ -4,6 +4,7 @@ import { injectT } from '@core/i18n';
 import { WhatsappButton } from '@shared/components/whatsapp-button/whatsapp-button';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { Button } from 'primeng/button';
+import { environment } from '../../../environments/environment';
 import { SessionStore } from '../../core/state';
 import { DEMO_BASE_URL, DEMO_PRODUCTS } from '../../shared/constants/demo.constants';
 
@@ -17,6 +18,9 @@ export class Landing {
   private readonly router = inject(Router);
   private readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
+
+  /** Self-registration flag — hides the "Try Free" CTA while sign-up is sales-led. */
+  protected readonly registrationEnabled = environment.registrationEnabled;
 
   /** Base URL for demo product links */
   private readonly baseUrl = DEMO_BASE_URL;

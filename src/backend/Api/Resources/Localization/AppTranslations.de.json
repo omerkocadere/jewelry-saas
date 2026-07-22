@@ -29,6 +29,7 @@
 
   "User.Register.EmailAlreadyExists": "Ein Benutzer mit dieser E-Mail-Adresse existiert bereits.",
   "User.Register.CaptchaFailed": "Die Verifizierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+  "User.Register.Disabled": "Die Selbstregistrierung ist derzeit deaktiviert. Bitte kontaktieren Sie uns, um loszulegen.",
   "User.Auth.Unauthorized": "Benutzer ist nicht authentifiziert oder die Sitzung ist ungültig.",
   "User.Auth.Forbidden": "Sie haben keine Berechtigung, auf diese Ressource zuzugreifen.",
   "User.Auth.InvalidCredentials": "Ungültige E-Mail-Adresse oder Passwort.",

@@ -110,6 +110,14 @@ export function getBillingCycleLabel(t: TranslateFn, cycle?: BillingCycle | null
   }
 }
 
+/** Localized Monthly/Yearly options for a billing-cycle dropdown. */
+export function getBillingCycleOptions(t: TranslateFn): { label: string; value: BillingCycle }[] {
+  return [
+    { label: getBillingCycleLabel(t, 'Monthly'), value: 'Monthly' },
+    { label: getBillingCycleLabel(t, 'Yearly'), value: 'Yearly' },
+  ];
+}
+
 // ==================== PAYMENT METHOD HELPERS ====================
 
 /**

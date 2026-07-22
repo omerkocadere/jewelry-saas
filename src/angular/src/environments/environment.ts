@@ -13,4 +13,6 @@ export const environment: Environment = {
   cdnUrl: 'https://d3imt6smofqsnj.cloudfront.net',
   // Cloudflare's official Turnstile test site key — always passes, dev-only. Never use in production.
   turnstileSiteKey: '1x00000000000000000000AA',
+  // Self-registration is closed (sales-led onboarding) — keep in sync with backend Registration:Enabled.
+  registrationEnabled: false,
 };

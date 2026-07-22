@@ -81,20 +81,23 @@
         {{ t('landing.ctaSubtitle') }}
       </p>
       <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <p-button
-          [label]="t('landing.tryFree')"
-          icon="pi pi-arrow-right"
-          iconPos="right"
-          routerLink="/register"
-          size="large"
-        />
+        <!-- "Try Free" only while self-registration is open; otherwise sign-in is the sole, primary CTA -->
+        @if (registrationEnabled) {
+          <p-button
+            [label]="t('landing.tryFree')"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            routerLink="/register"
+            size="large"
+          />
+        }
         <p-button
           [label]="t('landing.login')"
           icon="pi pi-sign-in"
           routerLink="/login"
-          [outlined]="true"
+          [outlined]="registrationEnabled"
           size="large"
-          styleClass="text-white border-white/50 hover:bg-white/10"
+          [styleClass]="registrationEnabled ? 'text-white border-white/50 hover:bg-white/10' : ''"
         />
       </div>
     </div>

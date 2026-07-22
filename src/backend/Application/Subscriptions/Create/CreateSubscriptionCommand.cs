@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 
@@ -33,14 +32,10 @@ public sealed class CreateSubscriptionCommandHandler(
         if (subscriptionExists)
             return Result.Failure<int>(SubscriptionErrors.TenantAlreadyHasSubscription);
 
-        var plan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(
-            p => p.Id == request.PlanId,
-            cancellationToken
-        );
-        if (plan is null)
-            return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
-        if (!plan.IsActive)
-            return Result.Failure<int>(SubscriptionPlanErrors.Inactive);
+        var planResult = await dbContext.ResolveActivePlanAsync(request.PlanId, cancellationToken);
+        if (planResult.IsFailure)
+            return Result.Failure<int>(planResult.Error);
+        var plan = planResult.Value;
 
         var today = timeProvider.GetUtcToday();
 

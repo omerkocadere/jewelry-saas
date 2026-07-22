@@ -11,6 +11,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
+import { environment } from '../../../../environments/environment';
 import { AuthCard } from '../auth-card/auth-card';
 
 @Component({
@@ -35,6 +36,9 @@ export class Login {
   private readonly router = inject(Router);
   readonly errorStore = inject(ErrorStore);
   private readonly route = inject(ActivatedRoute);
+
+  /** Self-registration flag — hides the "create account" link while sign-up is sales-led. */
+  protected readonly registrationEnabled = environment.registrationEnabled;
 
   // Form state
   readonly loading = signal(false);

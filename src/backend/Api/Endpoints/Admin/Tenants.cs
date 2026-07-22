@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Tenants.Common;
+using KuyumSmart.Application.Tenants.Create;
 using KuyumSmart.Application.Tenants.Delete;
 using KuyumSmart.Application.Tenants.GetAll;
 using KuyumSmart.Application.Tenants.Search;
@@ -29,6 +30,17 @@ public class Tenants : IEndpointGroup
             .WithSummary("Search tenants by name")
             .WithDescription("Lightweight tenant search for autocomplete. Returns id and name only. SuperAdmin only.")
             .Produces<List<TenantSearchDto>>(StatusCodes.Status200OK);
+
+        groupBuilder
+            .MapPost(CreateTenant)
+            .WithSummary("Create a new tenant")
+            .WithDescription(
+                "Provisions a new tenant with its settings, initial admin user, first store, and a subscription "
+                    + "(trial or paid) in one atomic operation. SuperAdmin only."
+            )
+            .Produces<int>(StatusCodes.Status201Created)
+            .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
+            .Produces<ProblemDetails>(StatusCodes.Status409Conflict);
 
         groupBuilder
             .MapPut(UpdateTenant, "{id:int}")
@@ -65,6 +77,12 @@ public class Tenants : IEndpointGroup
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    private static async Task<IResult> CreateTenant(ISender sender, CreateTenantCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(id => Results.Created($"/api/Tenants/{id}", id), CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateTenant(ISender sender, int id, UpdateTenantCommand command)

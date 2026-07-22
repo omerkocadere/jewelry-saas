@@ -29,6 +29,7 @@
 
   "User.Register.EmailAlreadyExists": "Bu e-posta adresiyle zaten bir kullanıcı mevcut.",
   "User.Register.CaptchaFailed": "İnsan doğrulaması başarısız oldu. Lütfen tekrar deneyin.",
+  "User.Register.Disabled": "Kayıt işlemi şu anda kapalıdır. Başlamak için lütfen bizimle iletişime geçin.",
   "User.Auth.Unauthorized": "Kullanıcı doğrulanmamış veya oturum geçersiz.",
   "User.Auth.Forbidden": "Bu kaynağa erişim izniniz yok.",
   "User.Auth.InvalidCredentials": "Geçersiz e-posta veya şifre.",

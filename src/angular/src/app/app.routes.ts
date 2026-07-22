@@ -4,6 +4,7 @@ import { adminGuard } from './core/auth/admin.guard';
 import { authGuard } from './core/auth/auth.guard';
 import { canManageStoreGuard } from './core/auth/can-manage-store.guard';
 import { guestGuard } from './core/auth/guest.guard';
+import { registrationEnabledGuard } from './core/auth/registration-enabled.guard';
 import { superAdminGuard } from './core/auth/super-admin.guard';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 
@@ -23,7 +24,7 @@ export const routes: Routes = [
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
-    canMatch: [guestGuard],
+    canMatch: [registrationEnabledGuard, guestGuard],
     title: 'register',
   },
   // Landing page - public marketing page

@@ -19,4 +19,10 @@ export interface Environment {
    * prod means the widget won't render and the backend rejects sign-ups (fail-safe).
    */
   turnstileSiteKey: string;
+  /**
+   * Mirrors the backend Registration:Enabled kill switch. When false the /register route never
+   * matches and the sign-up links (login page, landing CTA) are hidden — onboarding is sales-led,
+   * tenants are provisioned by SuperAdmin. Flip both flags together to reopen public sign-up.
+   */
+  registrationEnabled: boolean;
 }
