@@ -7,6 +7,11 @@ namespace KuyumSmart.Domain.Users;
 public static class UserErrors
 {
     // Registration errors
+    public static readonly Error RegistrationDisabled = Error.Forbidden(
+        "User.Register.Disabled",
+        "Self-registration is currently disabled. Please contact us to get started."
+    );
+
     public static readonly Error EmailAlreadyExists = Error.Conflict(
         "User.Register.EmailAlreadyExists",
         "A user with this email address already exists."

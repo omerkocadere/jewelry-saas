@@ -1,8 +1,8 @@
 using System.Reflection;
 using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Helpers;
-using KuyumSmart.Application.Common.Services;
 using KuyumSmart.Application.Products.Export;
+using KuyumSmart.Application.Tenants.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Application;
@@ -37,6 +37,7 @@ public static class DependencyInjection
 
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
+        services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
 

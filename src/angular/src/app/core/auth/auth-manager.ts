@@ -1,11 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import {
-  LoginCommand,
-  RegisterUserCommand,
-  UserProfileDto,
-  UsersClient,
-} from '@core/api/api-client';
+import { LoginCommand, UserProfileDto, UsersClient } from '@core/api/api-client';
 import { LanguageManager } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 import { EMPTY, Observable, catchError, finalize, map, switchMap, tap } from 'rxjs';
@@ -77,13 +72,6 @@ export class AuthManager {
       switchMap(() => this.fetchCurrentUserProfile()),
       tap(() => this.crossTab.broadcast({ type: 'LOGIN' })),
     );
-  }
-
-  /**
-   * Register
-   */
-  register(request: RegisterUserCommand): Observable<void> {
-    return this.apiClient.registerUser(request);
   }
 
   /**

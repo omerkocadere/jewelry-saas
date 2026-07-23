@@ -25,7 +25,8 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<OpenTelemetryOptions>(OpenTelemetryOptions.SectionName)
             .AddValidatedOptions<AiStudioOptions>(AiStudioOptions.SectionName)
             .AddValidatedOptions<WelcomeCreditOptions>(WelcomeCreditOptions.SectionName)
-            .AddValidatedOptions<TurnstileOptions>(TurnstileOptions.SectionName);
+            .AddValidatedOptions<TurnstileOptions>(TurnstileOptions.SectionName)
+            .AddValidatedOptions<RegistrationOptions>(RegistrationOptions.SectionName);
 
         return services;
     }

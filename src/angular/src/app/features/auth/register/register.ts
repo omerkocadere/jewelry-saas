@@ -10,8 +10,9 @@ import {
 } from '@core/api/api-client';
 import { AuthManager } from '@core/auth';
 import { injectT } from '@core/i18n';
-import { ErrorStore, SessionStore } from '@core/state';
+import { ErrorStore } from '@core/state';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
+import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
 import { matchValidator } from '@shared/validators';
 import { Button } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -47,7 +48,6 @@ export class Register {
   private readonly authService = inject(AuthManager);
   private readonly apiClient = inject(UsersClient);
   private readonly router = inject(Router);
-  private readonly sessionStore = inject(SessionStore);
   readonly errorStore = inject(ErrorStore);
 
   // Form state
@@ -57,11 +57,7 @@ export class Register {
   readonly turnstileToken = signal<string | null>(null);
   private readonly turnstile = viewChild(Turnstile);
 
-  readonly currencyOptions: { label: string; value: DisplayCurrency }[] = [
-    { label: '₺ TRY', value: 'TRY' },
-    { label: '$ USD', value: 'USD' },
-    { label: '€ EUR', value: 'EUR' },
-  ];
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
 
   // Reactive form with validation
   readonly registerForm = this.fb.group(
@@ -121,12 +117,11 @@ export class Register {
       )
       .subscribe({
         next: () => {
-          // Redirect SuperAdmin to admin dashboard, others to home
+          // A fresh registrant is always provisioned as a TenantAdmin, so home is the only target.
           // Do NOT set loading to false here on success — component is destroyed after navigation.
           // Clearing it early causes a visible gap between spinner disappearing and new route rendering.
           // On failure (guard blocks navigation), clear loading so the user is not stuck.
-          const target = this.sessionStore.isSuperAdmin() ? ['/admin/dashboard'] : ['/home'];
-          void this.router.navigate(target).then(
+          void this.router.navigate(['/home']).then(
             (navigated) => {
               if (!navigated) this.loading.set(false);
             },

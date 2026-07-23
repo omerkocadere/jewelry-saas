@@ -511,7 +511,7 @@ KuyumSmart does **not** use `UseAntiforgery()` or `withXsrfConfiguration()`. Thi
 
 | Method | Path                  | Auth Required       | Notes                               |
 | ------ | --------------------- | ------------------- | ----------------------------------- |
-| POST   | `/api/Users/register` | ❌                  | Custom registration with validation |
+| POST   | `/api/Users/register` | ❌                  | Custom registration with validation (403 while `Registration:Enabled=false` — sales-led onboarding) |
 | GET    | `/api/Users/profile`  | ✅                  | Current user profile                |
 | PUT    | `/api/Users/profile`  | ✅                  | Update profile                      |
 | PATCH  | `/api/Users/language` | ✅                  | Update preferred language           |

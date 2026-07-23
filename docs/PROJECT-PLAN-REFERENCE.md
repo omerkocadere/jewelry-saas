@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference Guide
 
-**Last Updated**: July 21, 2026
+**Last Updated**: July 22, 2026
 
 > High-level architectural reference — what exists and why. For deep implementation details see the specialist docs: [AI-JEWELRY-IMAGE-PLAYBOOK.md](AI-JEWELRY-IMAGE-PLAYBOOK.md), [AI-STUDIO-SYSTEM.md](AI-STUDIO-SYSTEM.md), [CACHE-SYSTEM.md](CACHE-SYSTEM.md), [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md), [COOKIE-AUTH-MIGRATION.md](COOKIE-AUTH-MIGRATION.md), [CROSS-TAB-AUTH-SYNC.md](CROSS-TAB-AUTH-SYNC.md), [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), [EF-GLOBAL-QUERY-FILTER-WARNING.md](EF-GLOBAL-QUERY-FILTER-WARNING.md), [I18N-GUIDE.md](I18N-GUIDE.md), [IMAGE-MANAGEMENT.md](IMAGE-MANAGEMENT.md), [IMPERSONATION.md](IMPERSONATION.md), [INVENTORY-SCAN.md](INVENTORY-SCAN.md), [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md), [NSWAG-CLIENT.md](NSWAG-CLIENT.md), [PRICING-MODES.md](PRICING-MODES.md), [PWA-SETUP.md](PWA-SETUP.md), [SSE-SCALING.md](SSE-SCALING.md), [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md), [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md), [ZPL.md](ZPL.md).
 
@@ -275,8 +275,21 @@ instead of hand-rolling `CreateExecutionStrategy()` + `BeginTransactionAsync`. I
 the SqlServer execution strategy (required since EF rejects a user-initiated transaction that isn't retry-aware),
 clears the change tracker before each retry attempt, and commits only when the delegate returns a successful
 `Result<T>` — a failure path inside the delegate rolls back via disposal instead of persisting a partial write.
-Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCommand`, `StartQrScanCommand`,
+Used by `TenantProvisioningService`, `CreateProductCommand`, `CreateTransferRequestCommand`, `StartQrScanCommand`,
 `CreateCreditPurchaseCommand`.
+
+### Tenant Provisioning
+
+`TenantProvisioningService` (`Application/Tenants/Common/`, scoped DI) is the single shared core that creates
+**Tenant → TenantSettings → admin user (TenantAdmin role) → first Store → Subscription (trial or paid) →
+optional welcome credit** in one transaction, so a tenant never exists without a subscription. Two entry points:
+
+- `RegisterUserCommand` (anonymous self-service) — gated by the `Registration:Enabled` config kill switch
+  (**currently `false`**: returns 403 `User.Register.Disabled`; onboarding is sales-led). Always starts a
+  Monthly trial on the first active plan. Flip the flag (plus frontend `environment.registrationEnabled`)
+  to reopen public sign-up without code changes.
+- `CreateTenantCommand` (SuperAdmin, `POST /api/Tenants`) — explicit plan, billing cycle, seat count, and
+  trial-or-paid choice.
 
 ### Product Handlers
 
@@ -340,10 +353,11 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 
 #### User Handlers
 
-| Handler                     | Returns               | Notes                              |
-| --------------------------- | --------------------- | ---------------------------------- |
-| `SearchUsersQuery`          | `List<UserSearchDto>` | Autocomplete; max 20 results       |
-| `UpdateUserLanguageCommand` | `Result`              | Sets preferred UI language on user |
+| Handler                     | Returns               | Notes                                                                                    |
+| --------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| `SearchUsersQuery`          | `List<UserSearchDto>` | Autocomplete; max 20 results                                                             |
+| `UpdateUserLanguageCommand` | `Result`              | Sets preferred UI language on user                                                       |
+| `RegisterUserCommand`       | `int` (user id)       | Self-service sign-up via `TenantProvisioningService`; disabled while `Registration:Enabled=false` (403) |
 
 #### Tenant Handlers (Admin)
 
@@ -351,9 +365,13 @@ Used by `RegisterUserCommand`, `CreateProductCommand`, `CreateTransferRequestCom
 | ---------------------------------- | -------------------------- | ----------- |
 | `GetAllTenantsQuery`               | `PaginatedList<TenantDto>` | SuperAdmin  |
 | `SearchTenantsQuery`               | `List<TenantSearchDto>`    | SuperAdmin  |
+| `CreateTenantCommand`              | `int` (tenant id)          | SuperAdmin  |
 | `SetTenantVipCommand`              | `Result`                   | SuperAdmin  |
 | `GetTenantSettingsQuery`           | `TenantSettingsDto`        | Any auth    |
 | `UpdateAllowPublicProductsCommand` | `Result`                   | TenantAdmin |
+
+`CreateTenantCommand` provisions the full tenant bundle atomically via `TenantProvisioningService`
+(see [Tenant Provisioning](#tenant-provisioning)) and invalidates the `tenants` cache tag.
 
 #### Subscription Handlers
 
@@ -521,7 +539,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | Group                      | Prefix                        | Key Endpoints                                                                                                                     |
 | -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | **Stores**                 | `/api/stores`                 | CRUD (list, create, update, delete)                                                                                               |
-| **Users**                  | `/api/users`                  | Register, login, profile, update, `GET /search`, `PATCH /language`; admin CRUD; SuperAdmin user list                              |
+| **Users**                  | `/api/users`                  | Register (403 while `Registration:Enabled=false`), login, profile, update, `GET /search`, `PATCH /language`; admin CRUD; SuperAdmin user list |
 | **Subscriptions**          | `/api/subscriptions`          | Create, record payment, update, change seats, cancel, undo — see [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | **SubscriptionPlans**      | `/api/SubscriptionPlans`      | List, create, update, set-active (SuperAdmin)                                                                                     |
 | **ExchangeRates**          | `/api/exchangerates`          | Rate status with provider validation                                                                                              |
@@ -529,7 +547,7 @@ Per-tenant computed subscription status cache. Invalidated on VIP flag or subscr
 | **TenantCategorySettings** | `/api/tenantcategorysettings` | Get/update/remove per-tenant categories                                                                                           |
 | **Settings**               | `/api/settings`               | Get all settings; update currency, public products, label defaults (TenantAdmin)                                                  |
 | **Admin/Dashboard**        | `/api/Dashboard`              | SuperAdmin aggregated stats                                                                                                       |
-| **Admin/Tenants**          | `/api/Tenants`                | List, search, update, delete, set VIP (SuperAdmin)                                                                                |
+| **Admin/Tenants**          | `/api/Tenants`                | List, search, **create (atomic tenant provisioning)**, update, delete, set VIP (SuperAdmin)                                       |
 | **Admin/CacheManagement**  | `/api/CacheManagement`        | List tags, clear all, clear by tag (SuperAdmin)                                                                                   |
 | **Admin/Impersonation**    | `/api/Impersonation`          | Impersonate/exit (SuperAdmin) — see [IMPERSONATION.md](IMPERSONATION.md)                                                          |
 | **Admin/ShortCodes**       | `/api/ShortCodes`             | Encode/decode utilities (SuperAdmin)                                                                                              |
@@ -605,7 +623,7 @@ src/angular/src/app/
 ```
 /                    → redirect to /home
 /login               → [guestGuard] Login
-/register            → [guestGuard] Register
+/register            → [registrationEnabled flag + guestGuard] Register (never matches while environment.registrationEnabled=false)
 /landing             → Public landing page
 /product/:shortCode  → ProductDetail (public QR view)
 /p/:shortCode        → redirect to /product/:shortCode
@@ -765,7 +783,7 @@ A **global** sliding-window limiter applies to every endpoint (300 req/min, part
 | Policy constant                | Name             | Applied to                                    | Limit / key                     |
 | ------------------------------ | ---------------- | --------------------------------------------- | ------------------------------- |
 | `LoginRateLimitPolicy`         | `login`          | Custom login endpoint                         | 10 / min · per IP               |
-| `RegisterRateLimitPolicy`      | `register`       | Anonymous self-service registration           | 5 / hour · per IP               |
+| `RegisterRateLimitPolicy`      | `register`       | Anonymous self-service registration (endpoint currently returns 403 — `Registration:Enabled=false`) | 5 / hour · per IP |
 | `PublicScanRateLimitPolicy`    | `public-scan`    | Public `/scan/{code}` lookup (anonymous)      | 30 / min · per IP               |
 | `AiGenerationRateLimitPolicy`  | `ai-generation`  | AI Studio job-creation endpoints              | 15 / min · per **tenant**       |
 | `SensitiveEmailRateLimitPolicy`| `sensitive-email`| Identity `forgotPassword` / `resendConfirmationEmail` (path-aware — rest of the Identity group pass a no-op limiter) | 5 / 15 min · per IP |

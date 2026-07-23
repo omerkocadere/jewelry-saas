@@ -80,7 +80,7 @@ When writing a new command, pick the tags for all queries whose cached data woul
 | Product (create, update, delete, mark sold/available, bulk move/delete)                         | `TenantReport`           |
 | Store (create, rename, delete)                                                                  | `Stores`, `TenantReport` |
 | Category _(no mutation commands currently)_                                                     | `Categories`             |
-| Tenant metadata (update, delete)                                                                | `Tenants`                |
+| Tenant metadata (create, update, delete)                                                        | `Tenants`                |
 | Tenant settings (currency, label defaults, allow-public products)                               | `TenantSettings`         |
 | Tenant category settings (update, remove)                                                       | `TenantCategorySettings` |
 | Subscription plan (create, update, set-active)                                                  | `SubscriptionPlans`      |
@@ -123,9 +123,9 @@ This is intentional — the pipeline cannot discover which tenants are affected;
 
 ### Manual pattern (`SearchTenantsQuery`)
 
-This query does not implement `ICacheableQuery`. Instead it injects `ICacheService` directly and caches the full tenant list under key `"tenants:all"` with tag `CacheTags.Tenants`. Filtering happens in-memory. The `Tenants` tag is invalidated by `UpdateTenantCommand` and `DeleteTenantCommand` via `ICacheInvalidating`.
+This query does not implement `ICacheableQuery`. Instead it injects `ICacheService` directly and caches the full tenant list under key `"tenants:all"` with tag `CacheTags.Tenants`. Filtering happens in-memory. The `Tenants` tag is invalidated by `CreateTenantCommand`, `RegisterUserCommand`, `UpdateTenantCommand`, and `DeleteTenantCommand` via `ICacheInvalidating` (both `CreateTenantCommand` and `RegisterUserCommand` add a tenant through `TenantProvisioningService`).
 
-> **Trap:** Any future `CreateTenantCommand` **must** implement `ICacheInvalidating` with `[CacheTags.Tenants]`. Without it, new tenants will be invisible in autocomplete until the cache expires.
+> **Trap (resolved 2026-07-22):** `CreateTenantCommand` implements `ICacheInvalidating` with `[CacheTags.Tenants]` as required. Any future tenant-mutating command must do the same — without it, changes are invisible in autocomplete until the cache expires.
 
 ### Manual pattern (`SubscriptionStatus`)
 

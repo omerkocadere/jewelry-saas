@@ -56,23 +56,25 @@
       [disabled]="loading()"
     />
 
-    <!-- Divider -->
-    <div class="flex items-center gap-4">
-      <div class="flex-1 h-px bg-surface-100"></div>
-      <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
-        t('authPage.or')
-      }}</span>
-      <div class="flex-1 h-px bg-surface-100"></div>
-    </div>
+    <!-- Register link — hidden while self-registration is closed (sales-led onboarding) -->
+    @if (registrationEnabled) {
+      <!-- Divider -->
+      <div class="flex items-center gap-4">
+        <div class="flex-1 h-px bg-surface-100"></div>
+        <span class="text-surface-400 text-xs tracking-widest uppercase font-medium">{{
+          t('authPage.or')
+        }}</span>
+        <div class="flex-1 h-px bg-surface-100"></div>
+      </div>
 
-    <!-- Register Link -->
-    <div class="text-center">
-      <span class="text-surface-500 text-sm font-medium">{{ t('authPage.noAccount') }} </span>
-      <a
-        routerLink="/register"
-        class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
-        >{{ t('authPage.createAccount') }}</a
-      >
-    </div>
+      <div class="text-center">
+        <span class="text-surface-500 text-sm font-medium">{{ t('authPage.noAccount') }} </span>
+        <a
+          routerLink="/register"
+          class="text-primary-600 font-semibold hover:text-primary-700 hover:underline"
+          >{{ t('authPage.createAccount') }}</a
+        >
+      </div>
+    }
   </form>
 </app-auth-card>

@@ -1,15 +1,16 @@
 using KuyumSmart.Application.Common.Interfaces.Security;
-using KuyumSmart.Domain.AiStudio.Credits;
-using KuyumSmart.Domain.Stores;
+using KuyumSmart.Application.Subscriptions.Common;
+using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Domain.Subscriptions;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Users;
 
 namespace KuyumSmart.Application.Users.Register;
 
 /// <summary>
-/// Command to register a new user with their first tenant and store.
-/// Creates: Tenant → User (with TenantId) → Store (with TenantId) → Trial Subscription
+/// Command to register a new user with their first tenant and store — the anonymous self-service
+/// counterpart of CreateTenantCommand. Gated by Registration:Enabled (currently off: onboarding is
+/// sales-led, tenants are provisioned by SuperAdmin). Provisioning itself lives in
+/// <see cref="TenantProvisioningService"/>: Tenant → User → Store → Trial Subscription.
 /// </summary>
 public sealed record RegisterUserCommand(
     string TenantName,
@@ -20,120 +21,51 @@ public sealed record RegisterUserCommand(
     string? FirstName = null,
     string? LastName = null,
     string? TurnstileToken = null
-) : ICommand<int>;
+) : ICommand<int>, ICacheInvalidating
+{
+    // Creating a tenant must invalidate the SuperAdmin tenant-autocomplete cache — same contract as
+    // CreateTenantCommand, since both funnel through TenantProvisioningService.
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.Tenants];
+}
 
 public sealed class RegisterUserCommandHandler(
-    IUserManager userManager,
     IApplicationDbContext dbContext,
-    IOptions<SubscriptionOptions> subscriptionOptions,
-    IOptions<WelcomeCreditOptions> welcomeCreditOptions,
+    IOptions<RegistrationOptions> registrationOptions,
     ITurnstileVerifier turnstileVerifier,
-    TimeProvider timeProvider
+    TenantProvisioningService provisioningService
 ) : ICommandHandler<RegisterUserCommand, int>
 {
-    private readonly SubscriptionOptions _subscriptionOptions = subscriptionOptions.Value;
-    private readonly WelcomeCreditOptions _welcomeCredit = welcomeCreditOptions.Value;
-
     public async Task<Result<int>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
-        // Human check FIRST — before any DB work. Blocks scripted sign-ups from farming the welcome-credit
+        // Kill switch FIRST — self-service registration is currently closed (sales-led onboarding).
+        // Flip Registration:Enabled in config to reopen public sign-up without code changes.
+        if (!registrationOptions.Value.Enabled)
+            return Result.Failure<int>(UserErrors.RegistrationDisabled);
+
+        // Human check before any DB work. Blocks scripted sign-ups from farming the welcome-credit
         // grant (per-IP rate limiting can't: attackers rotate IPs). No-op when Turnstile is disabled in config.
         if (!await turnstileVerifier.VerifyAsync(request.TurnstileToken, cancellationToken))
             return Result.Failure<int>(UserErrors.CaptchaFailed);
 
-        // Check before entering the transaction — avoids creating a Tenant unnecessarily.
-        // IsEmailTakenAsync covers soft-deleted accounts via IgnoreQueryFilters() internally.
-        if (await userManager.IsEmailTakenAsync(request.Email, cancellationToken: cancellationToken))
-            return Result.Failure<int>(UserErrors.EmailAlreadyExists);
-
-        // All work here is DB-only, so a transient-failure replay (handled by the execution strategy inside
-        // ExecuteInTransactionAsync) is safe.
-        return await dbContext.ExecuteInTransactionAsync<int>(
-            async ct =>
-            {
-                // 1. Create Tenant first
-                var tenant = new Tenant { Name = request.TenantName, ContactEmail = request.Email };
-
-                dbContext.Tenants.Add(tenant);
-                await dbContext.SaveChangesAsync(ct);
-
-                // 1b. Create TenantSettings (1:1 with Tenant) — staged, flushed with Store+Subscription below
-                var settings = new TenantSettings
-                {
-                    TenantId = tenant.Id,
-                    PreferredCurrency = request.PreferredCurrency,
-                };
-                dbContext.TenantSettings.Add(settings);
-
-                // 2. Create User with TenantId
-                var createResult = await userManager.CreateUserAsync(
-                    request.Email,
-                    request.Password,
-                    request.FirstName ?? string.Empty,
-                    request.LastName ?? string.Empty,
-                    null,
-                    tenant.Id
-                );
-
-                if (createResult.IsFailure)
-                {
-                    return Result.Failure<int>(createResult.Error);
-                }
-
-                var user = createResult.Value;
-
-                // 3. Assign Admin role (first user of tenant is admin)
-                var roleResult = await userManager.AddToRoleAsync(user, Roles.TenantAdmin);
-                if (roleResult.IsFailure)
-                {
-                    return Result.Failure<int>(UserErrors.RoleAssignmentFailed);
-                }
-
-                // 4. Create Store with TenantId
-                var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
-                dbContext.Stores.Add(store);
-
-                // 5. Create trial subscription on the active default plan, Monthly billing.
-                var defaultPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.IsActive, ct);
-                if (defaultPlan is null)
-                    return Result.Failure<int>(SubscriptionPlanErrors.NotFound);
-
-                var subscription = Subscription.StartTrial(
-                    tenant.Id,
-                    defaultPlan,
-                    BillingCycle.Monthly,
-                    timeProvider.GetUtcToday(),
-                    _subscriptionOptions.DefaultTrialDays,
-                    _subscriptionOptions.GracePeriodDays
-                );
-
-                dbContext.Subscriptions.Add(subscription);
-
-                // 6. Welcome-credit gift (config-driven): a short-lived promo lot so the new jeweler can try
-                //    AI Studio before buying. No Payment row — the PromoGrant transaction type is the audit
-                //    trail. Explicit TenantId: there is no current-user tenant yet for the interceptor to
-                //    derive. Only Add() here — the final SaveChangesAsync below flushes this together with
-                //    Store/Subscription in one round-trip.
-                if (_welcomeCredit.Enabled)
-                {
-                    var (lot, transaction) = CreditGrant.Create(
-                        tenant.Id,
-                        _welcomeCredit.Credits,
-                        timeProvider.GetUtcNow(),
-                        _welcomeCredit.ValidityDays,
-                        CreditSource.Promo,
-                        new CreditLotSnapshot("Hoş geldin hediyesi", UnitPrice: 0m, PaymentId: null),
-                        description: "Welcome gift on registration"
-                    );
-                    dbContext.CreditLots.Add(lot);
-                    dbContext.CreditTransactions.Add(transaction);
-                }
-
-                await dbContext.SaveChangesAsync(ct);
-
-                return Result.Success(user.Id);
-            },
+        // Self-service sign-ups always start a Monthly trial on the cheapest active plan (deterministic
+        // entry tier). The resolver runs inside the provisioning transaction, so the plan is tracked there.
+        var result = await provisioningService.ProvisionAsync(
+            new TenantProvisioning(
+                request.TenantName,
+                request.StoreName,
+                request.Email,
+                request.Password,
+                request.FirstName,
+                request.LastName,
+                request.PreferredCurrency,
+                BillingCycle.Monthly,
+                SeatCount: 1,
+                IsTrial: true
+            ),
+            dbContext.ResolveDefaultActivePlanAsync,
             cancellationToken
         );
+
+        return result.Map(provisioned => provisioned.UserId);
     }
 }

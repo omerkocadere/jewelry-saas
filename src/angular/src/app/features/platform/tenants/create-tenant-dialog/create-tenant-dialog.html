@@ -1,0 +1,168 @@
+<p-dialog
+  [(visible)]="visible"
+  [modal]="true"
+  [closable]="false"
+  [draggable]="false"
+  [style]="{ width: '560px' }"
+  (onHide)="onHide()"
+>
+  <ng-template pTemplate="header">
+    <app-dialog-header [title]="t('tenantList.newTenant')" />
+  </ng-template>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-4 mt-2">
+    <!-- Tenant + Store name -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="tenantName" formControlName="tenantName" class="w-full" />
+          <label for="tenantName">{{ t('tenantList.createTenantName') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="tenantName" [label]="t('tenantList.createTenantName')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="storeName" formControlName="storeName" class="w-full" />
+          <label for="storeName">{{ t('tenantList.createStoreName') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="storeName" [label]="t('tenantList.createStoreName')" />
+      </div>
+    </div>
+
+    <!-- Admin email -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="adminEmail" type="email" formControlName="adminEmail" class="w-full" />
+        <label for="adminEmail">{{ t('tenantList.createAdminEmail') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="adminEmail" [label]="t('tenantList.createAdminEmail')" />
+    </div>
+
+    <!-- Admin password -->
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-password
+          id="adminPassword"
+          formControlName="adminPassword"
+          [feedback]="false"
+          [toggleMask]="true"
+          class="w-full"
+          fluid
+        />
+        <label for="adminPassword">{{ t('tenantList.createAdminPassword') }}</label>
+      </p-floatlabel>
+      <app-field-errors for="adminPassword" [label]="t('tenantList.createAdminPassword')" />
+    </div>
+
+    <!-- Admin name (optional) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="adminFirstName" formControlName="adminFirstName" class="w-full" />
+          <label for="adminFirstName">{{ t('tenantList.createFirstName') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="adminFirstName" [label]="t('tenantList.createFirstName')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="adminLastName" formControlName="adminLastName" class="w-full" />
+          <label for="adminLastName">{{ t('tenantList.createLastName') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="adminLastName" [label]="t('tenantList.createLastName')" />
+      </div>
+    </div>
+
+    <!-- Preferred currency -->
+    <div class="flex flex-col gap-2">
+      <label class="text-sm text-surface-600" for="preferredCurrency">
+        {{ t('tenantList.createCurrency') }}
+      </label>
+      <p-selectbutton
+        id="preferredCurrency"
+        formControlName="preferredCurrency"
+        [options]="currencyOptions"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+      />
+    </div>
+
+    <!-- Plan + billing cycle -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            id="planId"
+            formControlName="planId"
+            [options]="planOptions()"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            appendTo="body"
+          />
+          <label for="planId">{{ t('tenantList.createPlan') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="planId" [label]="t('tenantList.createPlan')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            id="billingCycle"
+            formControlName="billingCycle"
+            [options]="billingCycleOptions()"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            appendTo="body"
+          />
+          <label for="billingCycle">{{ t('tenantList.createBillingCycle') }}</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <!-- Seat count + trial -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            inputId="seatCount"
+            formControlName="seatCount"
+            [min]="1"
+            [showButtons]="true"
+            class="w-full"
+            fluid
+          />
+          <label for="seatCount">{{ t('tenantList.createSeatCount') }}</label>
+        </p-floatlabel>
+        <app-field-errors for="seatCount" [label]="t('tenantList.createSeatCount')" />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <p-checkbox inputId="isTrial" formControlName="isTrial" [binary]="true" />
+        <label for="isTrial" class="cursor-pointer select-none">
+          {{ t('tenantList.createIsTrial') }}
+        </label>
+      </div>
+    </div>
+  </form>
+
+  <ng-template #footer>
+    <div class="flex gap-2 justify-end">
+      <p-button
+        [label]="t('common.cancel')"
+        severity="secondary"
+        (onClick)="onCancel()"
+        [outlined]="true"
+        [disabled]="loading()"
+      />
+      <p-button
+        [label]="t('tenantList.createSubmit')"
+        [loading]="loading()"
+        (onClick)="onSubmit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

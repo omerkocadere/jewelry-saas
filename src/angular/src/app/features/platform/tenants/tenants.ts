@@ -9,7 +9,7 @@ import {
   TenantsClient,
 } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, TableState, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, TableState } from '@core/ui';
 import { TableStateDirective } from '@core/ui/table-state.directive';
 import { SubscriptionView } from '@features/admin/subscription/subscription-view/subscription-view';
 import {
@@ -29,6 +29,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { CreateTenantDialog } from './create-tenant-dialog/create-tenant-dialog';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
 
 @Component({
@@ -45,6 +46,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
     TooltipModule,
     NgxMaskPipe,
     PageHeader,
+    CreateTenantDialog,
     TenantFormDialog,
     TableStateDirective,
     UserManagement,
@@ -61,7 +63,6 @@ export class Tenants implements OnInit {
   private readonly api = inject(TenantsClient);
   private readonly plansClient = inject(SubscriptionPlansClient);
   private readonly confirmation = inject(ConfirmDialogHelper);
-  private readonly toast = inject(ToastHelper);
   readonly tenantsTable = inject(TableState<TenantDto>);
   protected readonly t = injectT();
 
@@ -99,6 +100,7 @@ export class Tenants implements OnInit {
   );
 
   // Dialog state
+  createDialogVisible = signal(false);
   editDialogVisible = signal(false);
   tenantUsersDialogVisible = signal(false);
   subscriptionDialogVisible = signal(false);
@@ -122,6 +124,10 @@ export class Tenants implements OnInit {
         ...args,
       );
     });
+  }
+
+  openCreateDialog(): void {
+    this.createDialogVisible.set(true);
   }
 
   openEditDialog(tenant: TenantDto): void {
@@ -149,18 +155,6 @@ export class Tenants implements OnInit {
       header: this.t('tenantList.deleteHeader'),
       message: this.t('tenantList.deleteConfirm', { name: tenant.name }),
       onSuccess: () => this.tenantsTable.reload(),
-    });
-  }
-
-  toggleVip(tenant: TenantDto): void {
-    const newIsVip = !tenant.isVip;
-    this.api.setTenantVip(tenant.id, { tenantId: tenant.id, isVip: newIsVip }).subscribe({
-      next: () => {
-        tenant.isVip = newIsVip;
-        this.toast.success(
-          this.t(newIsVip ? 'tenantList.vipSetSuccess' : 'tenantList.vipRemovedSuccess'),
-        );
-      },
     });
   }
 }

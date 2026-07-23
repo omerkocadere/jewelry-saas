@@ -14,6 +14,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DisplayCurrency, ProductsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { CURRENCY_OPTIONS } from '@shared/constants/currency.constants';
 import { InputNumberLocaleDirective } from '@shared/directives/input-number-locale.directive';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -54,11 +55,7 @@ export class MarkAsSoldDialog {
     currencyCode: ['TRY' as DisplayCurrency, Validators.required],
   });
 
-  protected readonly currencyOptions: { label: string; value: DisplayCurrency }[] = [
-    { label: 'TRY ₺', value: 'TRY' },
-    { label: 'USD $', value: 'USD' },
-    { label: 'EUR €', value: 'EUR' },
-  ];
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
 
   constructor() {
     effect(() => {

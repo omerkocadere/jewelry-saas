@@ -1,5 +1,13 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('tenantList.title')" [subtitle]="t('tenantList.subtitle')" />
+  <app-page-header [title]="t('tenantList.title')" [subtitle]="t('tenantList.subtitle')">
+    <ng-template #actions>
+      <p-button
+        [label]="t('tenantList.newTenant')"
+        icon="pi pi-plus"
+        (onClick)="openCreateDialog()"
+      />
+    </ng-template>
+  </app-page-header>
 
   <!-- Filters -->
   <app-filter-panel>
@@ -241,6 +249,13 @@
     </p-table>
   </p-card>
 </div>
+
+<!-- Create Dialog -->
+<app-create-tenant-dialog
+  [(visible)]="createDialogVisible"
+  [planOptions]="planOptions()"
+  (saved)="tenantsTable.reload()"
+/>
 
 <!-- Edit Dialog -->
 <app-tenant-form-dialog

@@ -1,18 +1,7 @@
-import {
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  input,
-  model,
-  output,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TenantDto, TenantsClient } from '@core/api/api-client';
 import { injectT } from '@core/i18n';
-import { ErrorStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { FieldErrors } from '@shared/components/field-errors/field-errors';
 import { DialogHeader } from '@shared/ui';
@@ -22,7 +11,7 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputMask } from 'primeng/inputmask';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { distinctUntilChanged, finalize } from 'rxjs';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-tenant-form-dialog',
@@ -43,8 +32,6 @@ export class TenantFormDialog {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(TenantsClient);
   private readonly messageHelper = inject(ToastHelper);
-  private readonly destroyRef = inject(DestroyRef);
-  readonly errorStore = inject(ErrorStore);
   protected readonly t = injectT();
 
   visible = model.required<boolean>();
@@ -61,23 +48,18 @@ export class TenantFormDialog {
     contactPhone: [null as string | null, [Validators.maxLength(50)]],
   });
 
-  constructor() {
-    // Sync tenant data to form (signal → form)
-    toObservable(this.tenant)
-      .pipe(
-        distinctUntilChanged((prev, curr) => prev?.id === curr?.id),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((tenantData) => {
-        if (tenantData) {
-          this.tenantForm.patchValue({
-            name: tenantData.name,
-            description: tenantData.description,
-            contactEmail: tenantData.contactEmail,
-            contactPhone: tenantData.contactPhone,
-          });
-        }
-      });
+  // Repatch the form from the source tenant each time the dialog opens (bound to PrimeNG's onShow),
+  // so edits abandoned on a previous close (Cancel, X, ESC, or mask) never linger — including a
+  // same-tenant reopen. Reacting to the dialog's own open event is the right tool; an effect for
+  // form synchronization is discouraged by the Angular reactivity guidelines.
+  protected syncFormFromTenant(): void {
+    const tenant = this.tenant();
+    this.tenantForm.reset({
+      name: tenant.name,
+      description: tenant.description,
+      contactEmail: tenant.contactEmail,
+      contactPhone: tenant.contactPhone,
+    });
   }
 
   onSubmit(): void {
@@ -87,7 +69,6 @@ export class TenantFormDialog {
     }
 
     this.loading.set(true);
-    this.errorStore.clearErrors();
     const formValue = this.tenantForm.getRawValue();
 
     this.api

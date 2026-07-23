@@ -37,11 +37,10 @@ public sealed class UpdateSubscriptionCommandHandler(
         var newPlan = subscription.Plan;
         if (request.NewPlanId is { } planId && planId != subscription.PlanId)
         {
-            newPlan = await dbContext.SubscriptionPlans.FirstOrDefaultAsync(p => p.Id == planId, cancellationToken);
-            if (newPlan is null)
-                return Result.Failure(SubscriptionPlanErrors.NotFound);
-            if (!newPlan.IsActive)
-                return Result.Failure(SubscriptionPlanErrors.Inactive);
+            var planResult = await dbContext.ResolveActivePlanAsync(planId, cancellationToken);
+            if (planResult.IsFailure)
+                return Result.Failure(planResult.Error);
+            newPlan = planResult.Value;
         }
 
         var newCycle = request.NewBillingCycle ?? subscription.BillingCycle;

@@ -393,6 +393,12 @@ All endpoints under `/api/subscriptions` (subscription management) and `/api/sub
 | POST   | `/api/subscriptions/cancel`            | SuperAdmin                      | Schedule cancel-at-period-end                                                                                                                                                                                                  |
 | POST   | `/api/subscriptions/undo-cancellation` | SuperAdmin                      | Revert pending cancellation                                                                                                                                                                                                    |
 
+> A subscription is also created **atomically with the tenant itself** by `POST /api/Tenants`
+> (`CreateTenantCommand` → `TenantProvisioningService`, SuperAdmin) — trial or paid, with explicit plan,
+> billing cycle, and seat count — so a tenant never exists without a subscription. The self-service
+> register flow does the same with a Monthly trial on the first active plan, but is disabled while
+> `Registration:Enabled=false`.
+
 ### SubscriptionPlan endpoints (SuperAdmin only)
 
 | Method | Route                                    | Description                         |

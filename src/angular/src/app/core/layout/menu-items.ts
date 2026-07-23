@@ -95,13 +95,12 @@ export function getMenuItems(
         locked: !session.hasModule('Rfid'),
       },
       {
-        label: t('nav.aiStudio'),
-        icon: 'pi pi-sparkles',
-        description: t('nav.desc.aiStudio'),
-        routerLink: '/ai-studio',
-        locked: !session.hasModule('AiStudio'),
-      },
-
+        // label: t('nav.aiStudio'),
+        // icon: 'pi pi-sparkles',
+        // description: t('nav.desc.aiStudio'),
+        // routerLink: '/ai-studio',
+        // locked: !session.hasModule('AiStudio'),
+      // },
       {
         label: t('nav.eInvoice'),
         icon: 'pi pi-file-edit',

@@ -29,6 +29,7 @@
 
   "User.Register.EmailAlreadyExists": "A user with this email address already exists.",
   "User.Register.CaptchaFailed": "Human verification failed. Please try again.",
+  "User.Register.Disabled": "Self-registration is currently disabled. Please contact us to get started.",
   "User.Auth.Unauthorized": "User is not authenticated or session is invalid.",
   "User.Auth.Forbidden": "You do not have permission to access this resource.",
   "User.Auth.InvalidCredentials": "Invalid email or password.",
@@ -169,6 +170,9 @@
   "PropertyName.Amount": "Amount",
   "PropertyName.PeriodCount": "Period Count",
   "PropertyName.PaymentMethod": "Payment Method",
+  "PropertyName.PlanId": "Subscription Plan",
+  "PropertyName.BillingCycle": "Billing Cycle",
+  "PropertyName.SeatCount": "Seat Count",
   "PropertyName.SearchTerm": "Search Term",
   "PropertyName.PageNumber": "Page Number",
   "PropertyName.PageSize": "Page Size",

@@ -3,11 +3,12 @@ using System.ComponentModel.DataAnnotations;
 namespace KuyumSmart.Application.Common.Options;
 
 /// <summary>
-/// Automatic AI Studio welcome-credit gift for every newly registered tenant (user decision, 2026-07-06:
-/// try-before-you-buy onboarding). Minted as a promo <c>CreditLot</c> inside the registration transaction.
-/// Short-lived by design — a gift should create urgency, not sit on the balance sheet for a year like a
-/// purchased package. Lives in Application (not AiStudioOptions/Infrastructure) because the registration
-/// handler consumes it.
+/// Automatic AI Studio welcome-credit gift for every trial tenant (user decision, 2026-07-06:
+/// try-before-you-buy onboarding) — granted on both self-service registration and SuperAdmin provisioning,
+/// but only when the tenant starts on a trial. Minted as a promo <c>CreditLot</c> inside the
+/// tenant-provisioning transaction. Short-lived by design — a gift should create urgency, not sit on the
+/// balance sheet for a year like a purchased package. Lives in Application (not AiStudioOptions/Infrastructure)
+/// because <c>TenantProvisioningService</c> consumes it.
 /// </summary>
 public sealed class WelcomeCreditOptions
 {

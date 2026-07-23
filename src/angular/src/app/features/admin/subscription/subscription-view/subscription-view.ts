@@ -57,6 +57,7 @@ import { distinctUntilChanged, filter, finalize, map, of } from 'rxjs';
 import {
   getAccessLevelDisplay,
   getBillingCycleLabel,
+  getBillingCycleOptions,
   getDaysUntilExpiryDisplay,
   getPaymentMethodLabel,
   getPlanDisplay,
@@ -317,10 +318,7 @@ export class SubscriptionView {
     })),
   );
 
-  billingCycleOptions = computed(() => [
-    { label: getBillingCycleLabel(this.t, 'Monthly'), value: 'Monthly' },
-    { label: getBillingCycleLabel(this.t, 'Yearly'), value: 'Yearly' },
-  ]);
+  billingCycleOptions = computed(() => getBillingCycleOptions(this.t));
 
   paymentMethods = computed(() => [
     { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' },

@@ -2,9 +2,9 @@ namespace KuyumSmart.Application.Tenants.Search;
 
 public record TenantSearchDto(int Id, string Name);
 
-// NOTE: When CreateTenantCommand is implemented, it must also implement
-// ICacheInvalidating with [CacheTags.Tenants] — otherwise new tenants
-// will be invisible in this autocomplete until the cache expires.
+// NOTE: Any tenant-creating command must implement ICacheInvalidating with [CacheTags.Tenants],
+// or new tenants stay invisible in this autocomplete until the cache expires. Current implementers:
+// CreateTenantCommand and RegisterUserCommand (both via TenantProvisioningService).
 public record SearchTenantsQuery(string? TenantName = null) : IQuery<List<TenantSearchDto>>;
 
 internal sealed class SearchTenantsQueryHandler(IApplicationDbContext dbContext, ICacheService cacheService)
@@ -23,8 +23,8 @@ internal sealed class SearchTenantsQueryHandler(IApplicationDbContext dbContext,
     )
     {
         // Load the full tenant list once and cache it. Subsequent requests are served from
-        // memory — no DB call. Invalidated automatically when UpdateTenantCommand or
-        // DeleteTenantCommand executes (both implement ICacheInvalidating with CacheTags.Tenants).
+        // memory — no DB call. Invalidated automatically by any command with ICacheInvalidating
+        // [CacheTags.Tenants] — Create/Update/DeleteTenantCommand and RegisterUserCommand.
         var all = await cacheService.GetOrCreateAsync(
             CacheKey,
             async ct =>

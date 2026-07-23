@@ -8,4 +8,6 @@ export const environment: Environment = {
   cdnUrl: 'https://d3imt6smofqsnj.cloudfront.net',
   // Cloudflare Turnstile site key (public — safe to commit; the secret key lives only in the prod server env).
   turnstileSiteKey: '0x4AAAAAADzRX0mvKn5T1mhE',
+  // Self-registration is closed (sales-led onboarding) — keep in sync with backend Registration:Enabled.
+  registrationEnabled: false,
 };
