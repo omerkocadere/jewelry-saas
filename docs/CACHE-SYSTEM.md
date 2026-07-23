@@ -123,7 +123,7 @@ This is intentional — the pipeline cannot discover which tenants are affected;
 
 ### Manual pattern (`SearchTenantsQuery`)
 
-This query does not implement `ICacheableQuery`. Instead it injects `ICacheService` directly and caches the full tenant list under key `"tenants:all"` with tag `CacheTags.Tenants`. Filtering happens in-memory. The `Tenants` tag is invalidated by `CreateTenantCommand`, `UpdateTenantCommand`, and `DeleteTenantCommand` via `ICacheInvalidating`.
+This query does not implement `ICacheableQuery`. Instead it injects `ICacheService` directly and caches the full tenant list under key `"tenants:all"` with tag `CacheTags.Tenants`. Filtering happens in-memory. The `Tenants` tag is invalidated by `CreateTenantCommand`, `RegisterUserCommand`, `UpdateTenantCommand`, and `DeleteTenantCommand` via `ICacheInvalidating` (both `CreateTenantCommand` and `RegisterUserCommand` add a tenant through `TenantProvisioningService`).
 
 > **Trap (resolved 2026-07-22):** `CreateTenantCommand` implements `ICacheInvalidating` with `[CacheTags.Tenants]` as required. Any future tenant-mutating command must do the same — without it, changes are invisible in autocomplete until the cache expires.
 

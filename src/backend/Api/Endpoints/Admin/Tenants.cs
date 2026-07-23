@@ -82,7 +82,9 @@ public class Tenants : IEndpointGroup
     private static async Task<IResult> CreateTenant(ISender sender, CreateTenantCommand command)
     {
         var result = await sender.Send(command);
-        return result.Match(id => Results.Created($"/api/Tenants/{id}", id), CustomResults.Problem);
+        // 201 with the new tenant id in the body; no Location header — this group exposes no
+        // GET /api/Tenants/{id} to point at, so a per-item Location would 404.
+        return result.Match(id => Results.Created((string?)null, id), CustomResults.Problem);
     }
 
     private static async Task<IResult> UpdateTenant(ISender sender, int id, UpdateTenantCommand command)
