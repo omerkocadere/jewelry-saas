@@ -94,7 +94,7 @@ export function getMenuItems(
         routerLink: '/inventory',
         locked: !session.hasModule('Rfid'),
       },
-      {
+      // {
         // label: t('nav.aiStudio'),
         // icon: 'pi pi-sparkles',
         // description: t('nav.desc.aiStudio'),
